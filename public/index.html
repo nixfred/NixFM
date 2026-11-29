@@ -269,6 +269,26 @@
     border-radius: 999px;
     letter-spacing: 0.5px;
   }
+  .ask-hero.boss-mode {
+    border-color: rgba(255, 184, 77, 0.72);
+    background: linear-gradient(135deg, rgba(255, 184, 77, 0.14), rgba(13, 21, 29, 0.96));
+    box-shadow: 0 0 24px rgba(255, 184, 77, 0.16);
+  }
+  .ask-hero.boss-mode .ask-hero-title { color: var(--amber); }
+  .ask-hero.boss-mode .ask-badge { background: var(--amber); color: #170d00; }
+  .ask-hero.boss-mode .btn-ask {
+    background: linear-gradient(90deg, #ff9900, var(--amber));
+    color: #170d00;
+    box-shadow: 0 0 18px rgba(255, 184, 77, 0.36);
+  }
+  .pill.boss {
+    color: #170d00;
+    background: linear-gradient(90deg, #ff9900, var(--amber));
+    border-color: var(--amber);
+    font-weight: 800;
+  }
+  .q-item.boss { border-color: rgba(255, 184, 77, 0.6); background: rgba(255, 184, 77, 0.10); }
+  .q-tag.boss { background: rgba(255, 184, 77, 0.25); color: var(--amber); }
   .ask-hero-row { display: flex; gap: 7px; align-items: center; }
   .inp {
     background: #060b10; border: 1px solid #264154; border-radius: 7px;
@@ -669,8 +689,8 @@
         <div class="ask-hero-hdr">
           <div class="ask-hero-title">
             <span class="dot"></span>
-            <span>ASK LARRY ON THE AIR</span>
-            <span class="ask-badge">NEXT UP</span>
+            <span id="askHeroTitleText">ASK LARRY ON THE AIR</span>
+            <span id="askHeroBadge" class="ask-badge">NEXT UP</span>
           </div>
           <div style="display:flex;align-items:center;gap:6px;">
             <button id="askMetaToggle" type="button" class="ask-meta-toggle">+ Name</button>
@@ -1098,10 +1118,28 @@ async function poll() {
     document.getElementById('askCount').textContent = `${d.pendingQuestions || 0} queued`;
 
     const np = d.nowPlaying;
+    // Highlight Verified Boss Hotline UI when Fred connects directly over LAN/Tailnet (http://10.0.0.46:7700)
+    const isBossViewer = Boolean(d.verifiedFredViewer);
+    if (askHero.classList.contains('boss-mode') !== isBossViewer) {
+      askHero.classList.toggle('boss-mode', isBossViewer);
+      const tEl = document.getElementById('askHeroTitleText');
+      const bEl = document.getElementById('askHeroBadge');
+      const btnEl = document.getElementById('askBtn');
+      if (isBossViewer) {
+        if (tEl) tEl.textContent = 'BOSS HOTLINE · VERIFIED FRED';
+        if (bEl) bEl.textContent = 'DIRECT LINE';
+        if (btnEl) btnEl.innerHTML = 'SEND AS FRED &rarr;';
+        askInput.placeholder = 'Send a direct Boss message or question to the studio...';
+        if (!askName.value) askName.placeholder = 'Fred (auto)';
+        if (!askLoc.value) askLoc.placeholder = 'Atlanta (auto)';
+      }
+    }
+
     const pill = document.getElementById('modePill');
     const modeText = document.getElementById('modeText');
-    pill.className = 'pill ' + (np?.type || '');
-    modeText.textContent = np?.questionId ? 'AUDIENCE Q&A LIVE'
+    pill.className = 'pill ' + (np?.verifiedFred ? 'boss' : (np?.type || ''));
+    modeText.textContent = np?.verifiedFred ? 'BOSS ON THE LINE · VERIFIED FRED'
+      : np?.questionId ? 'AUDIENCE Q&A LIVE'
       : np?.type === 'talk' ? 'LIVE TALK SHOW'
       : np?.type === 'bumper' ? 'OMARCHY BUMPER'
       : np?.type === 'commercial' ? 'NIXFRED.CLOUD SPOT'
@@ -1213,8 +1251,8 @@ async function poll() {
       ...(d.history || []).slice(0, 6).map((h) => ({ ...h, badge: 'AIRED' })),
     ];
     qList.innerHTML = rows.map((r) => `
-      <div class="q-item ${r.questionId ? 'qa' : ''}">
-        <span class="q-tag ${r.questionId ? 'qa' : esc(r.type)}">${esc(r.questionId ? 'Q&A NEXT' : r.badge === 'NEXT' ? r.type.toUpperCase() : 'AIRED')}</span>
+      <div class="q-item ${r.verifiedFred ? 'boss' : r.questionId ? 'qa' : ''}">
+        <span class="q-tag ${r.verifiedFred ? 'boss' : r.questionId ? 'qa' : esc(r.type)}">${esc(r.verifiedFred ? 'BOSS NEXT' : r.questionId ? 'Q&A NEXT' : r.badge === 'NEXT' ? r.type.toUpperCase() : 'AIRED')}</span>
         <span class="q-name" title="${esc(r.title)}">${esc(r.title)}</span>
         <span class="q-dur">${fmtTime(r.durationSec)}</span>
       </div>

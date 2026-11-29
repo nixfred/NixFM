@@ -81,6 +81,7 @@ async function archiveTranscript(meta: SegmentMeta, airedAtMs: number): Promise<
     durationSec: meta.durationSec,
     createdAt: meta.createdAt,
     questionId: meta.questionId || null,
+    verifiedFred: Boolean(meta.verifiedFred),
     takeover: meta.takeover || null,
     hosts: meta.hosts || [],
     lines: (meta.lines || []).map((l) => ({
@@ -456,6 +457,32 @@ function inferVisitorLocation(req: Request, explicitLoc?: string): string {
 }
 
 const BIND_HOST = process.env.BIND_HOST || '0.0.0.0';
+// Cloudflare Tunnel connector CT 140 (10.0.0.203) proxies ALL public radio.nixfred.com traffic.
+// Any direct HTTP connection to http://10.0.0.46:7700 from Fred's LAN or Tailnet (NOT from CT 140 and NOT carrying Cloudflare/proxy headers)
+// is cryptographically unreachable from the public internet -> Verified Fred Boss Hotline!
+const TUNNEL_CONNECTOR_IPS = new Set(
+  (process.env.NIXFM_TUNNEL_IPS || '10.0.0.203')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
+);
+
+function isDirectVerifiedFred(req: Request, rawPeerIp: string): boolean {
+  if (isFromPublicEdge(req)) return false;
+  if (req.headers.get('x-forwarded-for') || req.headers.get('cf-connecting-ip') || req.headers.get('cf-ray')) {
+    return false;
+  }
+  const ip = rawPeerIp.replace(/^::ffff:/, '').trim();
+  if (!ip || TUNNEL_CONNECTOR_IPS.has(ip)) return false;
+  return (
+    ip === '127.0.0.1' ||
+    ip === '::1' ||
+    ip.startsWith('10.') ||
+    ip.startsWith('192.168.') ||
+    /^172\.(?:1[6-9]|2\d|3[01])\./.test(ip) ||
+    /^100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(ip)
+  );
+}
 
 Bun.serve({
   port: PORT,
@@ -514,8 +541,9 @@ Bun.serve({
     // Typed Question -> Public RAG lookup -> Priority producer lane -> slides smoothly onto air next!
     if (path === '/api/ask' && req.method === 'POST') {
       try {
+        const verifiedFred = isDirectVerifiedFred(req, peerIp);
         const ip = req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for') || 'local';
-        const isLocal = ip === 'local' || ip === '127.0.0.1';
+        const isLocal = verifiedFred || ip === 'local' || ip === '127.0.0.1';
         const now = Date.now();
         const prev = askRateMap.get(ip) || 0;
         if (!isLocal && now - prev < ASK_COOLDOWN_MS) {
@@ -541,21 +569,23 @@ Bun.serve({
           releaseSlot();
           return Response.json({ ok: false, error: 'Invalid request.' }, { status: 400, headers: CORS_HEADERS });
         }
-        const screened = screenListenerQuestion(String(body?.name || ''), String(body?.question || ''));
+        const rawNameInput = String(body?.name || '').trim();
+        const effectiveName = verifiedFred ? rawNameInput || 'Fred' : rawNameInput;
+        const screened = screenListenerQuestion(effectiveName, String(body?.question || ''));
         if (!screened.ok) {
           releaseSlot();
           return Response.json({ ok: false, error: screened.reason }, { status: 400, headers: CORS_HEADERS });
         }
 
         const pending = await listPendingQuestions();
-        if (pending.length >= 15) {
+        if (!verifiedFred && pending.length >= 15) {
           releaseSlot();
           return Response.json(
             { ok: false, error: 'The studio question queue is packed right now — try again in a few minutes!' },
             { status: 429, headers: CORS_HEADERS },
           );
         }
-        const location = inferVisitorLocation(req, body?.location);
+        const location = inferVisitorLocation(req, body?.location) || (verifiedFred ? 'Atlanta' : '');
         const askedMemory = /\b(lgms|memory|remember|sqlite|sync|brain|database|db|recall|persist|persistence|forget|gitleaks|mcp)\b/i.test(
           screened.question,
         );
@@ -636,19 +666,26 @@ Bun.serve({
           name: screened.name,
           location,
           question: screened.question,
+          verifiedFred,
           createdAt: new Date().toISOString(),
           facts,
           sources,
         };
-        // Atomic: the producer polls QUESTIONS_DIR every second and must never parse a half-written record.
-        await writeFileAtomic(join(QUESTIONS_DIR, `${id}.json`), JSON.stringify(record, null, 2));
-        console.log(`[ask] priority question ${id} from ${screened.name} (${location || 'web'}): "${screened.question}"`);
+        // Verified Fred messages get "000000-boss-" prefix so producer claims them ahead of normal listener questions!
+        const qFilename = verifiedFred ? `000000-boss-${id}.json` : `${id}.json`;
+        await writeFileAtomic(join(QUESTIONS_DIR, qFilename), JSON.stringify(record, null, 2));
+        console.log(
+          `[ask] ${verifiedFred ? 'VERIFIED FRED BOSS HOTLINE' : 'priority question'} ${id} from ${screened.name} (${location || 'web'}): "${screened.question}"`,
+        );
         return Response.json(
           {
             ok: true,
             id,
+            verifiedFred,
             queued: pending.length + 1,
-            message: `Got it, ${screened.name}! Larry is prepping your reply — it will slide smoothly on air next.`,
+            message: verifiedFred
+              ? 'Verified Boss Hotline received! Jumping to the front of the studio line now.'
+              : `Got it, ${screened.name}! Larry is prepping your reply — it will slide smoothly on air next.`,
           },
           { headers: CORS_HEADERS },
         );
@@ -692,6 +729,7 @@ Bun.serve({
         sourceLabel: m.sourceLabel,
         sourceUrl: m.sourceUrl,
         questionId: m.questionId || null,
+        verifiedFred: Boolean(m.verifiedFred),
         hosts: m.hosts || [],
       }));
       const prioOnDeck = prefetchedPriority && prefetchedPriority.id !== current.segment?.id ? 1 : 0;
@@ -701,6 +739,7 @@ Bun.serve({
           station: 'NIX/FM',
           tagline: '24/7 Talk Radio from the Nix Universe',
           listeners: current.listeners,
+          verifiedFredViewer: isDirectVerifiedFred(req, peerIp),
           pendingQuestions: pendingQs.length + prioMetas.length + prioOnDeck,
           elapsedSec: Number(elapsedSec.toFixed(1)),
           nowPlaying: current.segment
@@ -713,6 +752,7 @@ Bun.serve({
                 sourceLabel: current.segment.sourceLabel,
                 durationSec: current.segment.durationSec,
                 questionId: current.segment.questionId || null,
+                verifiedFred: Boolean(current.segment.verifiedFred),
                 hosts: current.segment.hosts || [],
                 lines: current.segment.lines,
               }
