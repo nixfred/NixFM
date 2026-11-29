@@ -3,6 +3,7 @@
 
 import { appendFile, copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { ClipEngine, renderClipPageHtml } from './clip-engine.ts';
 import type { SegmentMeta } from './producer.ts';
 import { PublicRagIndex, screenListenerQuestion } from './rag.ts';
 import { checkUrlLive } from './urlguard.ts';
@@ -108,6 +109,16 @@ try {
     } catch {}
   }
 } catch {}
+
+const clipEngine = new ClipEngine({
+  stateDir: STATE_DIR,
+  airingDir: AIRING_DIR,
+  queueDir: QUEUE_DIR,
+  priorityDir: PRIORITY_DIR,
+  musicTracks: () => fullOmarchyTracks,
+});
+await clipEngine.init();
+const clipRateMap = new Map<string, number[]>();
 
 const rag = new PublicRagIndex();
 await rag.init();
@@ -349,7 +360,7 @@ async function moveNextSegmentToAiring(srcDir: string): Promise<{ path: string; 
   const oldFiles = (await readdir(AIRING_DIR)).filter((f) => f.endsWith('.mp3')).sort();
   let remaining = oldFiles.length;
   for (const fname of oldFiles) {
-    if (remaining <= 12) break;
+    if (remaining <= 20) break;
     const stem = fname.replace(/\.mp3$/, '');
     if (protectedIds.has(stem)) continue;
     await rm(join(AIRING_DIR, fname), { force: true });
@@ -885,6 +896,88 @@ Bun.serve({
       } catch {
         return new Response('Stream unavailable', { status: 503 });
       }
+    }
+
+    // Instant "Clip That" API: package ENTIRE segment with Omarchy intro + outro bumper music on both sides!
+    if (path === '/api/clip' && req.method === 'POST') {
+      try {
+        const verifiedFred = isDirectVerifiedFred(req, peerIp);
+        let body: { segmentId?: string } = {};
+        try {
+          body = (await req.json()) as { segmentId?: string };
+        } catch {}
+        const segId = clipEngine.sanitizeId(body?.segmentId || current.segment?.id || '');
+        if (!segId) {
+          return Response.json({ ok: false, error: 'No active segment to clip right now.' }, { status: 400, headers: CORS_HEADERS });
+        }
+
+        // Fast-path cached clips never count against rate limits
+        const clipId = clipEngine.clipIdForSegment(segId);
+        const alreadyCached = await clipEngine.getClip(clipId);
+        if (!alreadyCached && !verifiedFred) {
+          const ip = req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for') || peerIp || 'anon';
+          const now = Date.now();
+          const recent = (clipRateMap.get(ip) || []).filter((t) => now - t < 5 * 60_000);
+          if (recent.length >= 6) {
+            return Response.json(
+              { ok: false, error: 'Clip limit reached (6 new clips per 5 minutes). Try again shortly!' },
+              { status: 429, headers: CORS_HEADERS },
+            );
+          }
+          recent.push(now);
+          clipRateMap.set(ip, recent);
+        }
+
+        const clip = alreadyCached || (await clipEngine.createOrGetClip(segId));
+        const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
+        return Response.json(
+          {
+            ok: true,
+            cached: Boolean(alreadyCached),
+            clipId: clip.clipId,
+            segmentId: clip.segmentId,
+            title: clip.title,
+            subtitle: clip.subtitle,
+            durationSec: clip.durationSec,
+            introSec: clip.introSec,
+            segmentSec: clip.segmentSec,
+            outroSec: clip.outroSec,
+            introBumperTitle: clip.introBumperTitle,
+            outroBumperTitle: clip.outroBumperTitle,
+            shareUrl: `${publicOrigin}/clip/${encodeURIComponent(clip.clipId)}`,
+            mp3Url: `/clips/${encodeURIComponent(clip.clipId)}.mp3`,
+          },
+          { headers: CORS_HEADERS },
+        );
+      } catch (err) {
+        return Response.json(
+          { ok: false, error: (err as Error).message || 'Could not create clip.' },
+          { status: 400, headers: CORS_HEADERS },
+        );
+      }
+    }
+
+    if (path.startsWith('/clip/')) {
+      const clipId = decodeURIComponent(path.slice('/clip/'.length)).replace(/\/+$/, '');
+      const clip = await clipEngine.getClip(clipId);
+      if (!clip) return new Response('Clip not found', { status: 404 });
+      const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
+      return new Response(renderClipPageHtml(clip, publicOrigin), {
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' },
+      });
+    }
+
+    if (path.startsWith('/clips/') && path.endsWith('.mp3')) {
+      const clipId = decodeURIComponent(path.slice('/clips/'.length, -4));
+      const clip = await clipEngine.getClip(clipId);
+      if (!clip) return new Response('Clip audio not found', { status: 404 });
+      return new Response(Bun.file(clip.mp3Path), {
+        headers: {
+          'Content-Type': 'audio/mpeg',
+          'Cache-Control': 'public, max-age=86400',
+          'Access-Control-Allow-Origin': '*',
+        },
+      });
     }
 
     if (path === '/favicon.svg' || path === '/favicon.ico') {
