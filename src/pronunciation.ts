@@ -278,3 +278,68 @@ export function cleanDisplay(raw: string): string {
     .replace(/\s+/g, ' ')
     .trim();
 }
+
+// Shuffled non-repeating synonym decks to eliminate overused LLM crutch adjectives
+// ("wild", "terrifying", "insane", "mind-blowing", "game-changer", "crazy") on air.
+const ADJECTIVE_DECKS: Record<string, string[]> = {
+  wild: [
+    'unusual', 'bold', 'gnarly', 'unexpected', 'offbeat', 'wicked', 'scrappy',
+    'unruly', 'ambitious', 'surprising', 'striking', 'rowdy', 'inventive', 'gutsy', 'clever', 'sharp',
+  ],
+  terrifying: [
+    'unsettling', 'sobering', 'nerve-wracking', 'alarming', 'grim', 'spooky',
+    'dicey', 'hair-raising', 'eerie', 'jarring', 'heavy', 'daunting', 'chilling', 'uncomfortable',
+  ],
+  insane: ['absurd', 'extreme', 'bonkers', 'outrageous', 'steep', 'fierce', 'staggering', 'relentless'],
+  insanely: ['ridiculously', 'remarkably', 'seriously', 'aggressively', 'strikingly', 'genuinely'],
+  mindblowing: ['eye-opening', 'jaw-dropping', 'remarkable', 'impressive', 'stunning', 'slick'],
+  gamechanger: ['breakthrough', 'big shift', 'turning point', 'serious upgrade', 'real milestone'],
+  crazy: ['bizarre', 'bonkers', 'unusual', 'ambitious', 'unexpected', 'gutsy', 'bold', 'offbeat'],
+};
+
+const activeAdjDecks = new Map<string, string[]>();
+
+function nextFreshAdjective(key: keyof typeof ADJECTIVE_DECKS, match: string): string {
+  let deck = activeAdjDecks.get(key);
+  if (!deck || deck.length === 0) {
+    deck = [...ADJECTIVE_DECKS[key]!];
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j]!, deck[i]!];
+    }
+    activeAdjDecks.set(key, deck);
+  }
+  const picked = deck.pop()!;
+  if (match && match[0] === match[0]!.toUpperCase() && match[0] !== match[0]!.toLowerCase()) {
+    return picked[0]!.toUpperCase() + picked.slice(1);
+  }
+  return picked;
+}
+
+export function pickEpisodeAdjectiveHints(count = 6): string {
+  const pool = [
+    ...ADJECTIVE_DECKS.wild!,
+    ...ADJECTIVE_DECKS.terrifying!,
+    'crisp', 'surgical', 'clean', 'punchy', 'nifty', 'rugged', 'brutal', 'slick', 'solid', 'spiky',
+  ];
+  const copy = [...pool];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j]!, copy[i]!];
+  }
+  return copy.slice(0, count).join(', ');
+}
+
+export function mixUpOverusedAdjectives(text: string): string {
+  return text
+    // Skip replacing "wild" if inside explicit quotes like "wild" (e.g. a listener asking about the word itself)
+    .replace(/(?<!["“'])\bwild\b(?!["”'])/gi, (m) => nextFreshAdjective('wild', m))
+    .replace(/(?<!["“'])\b(?:kind\s+of\s+|kinda\s+|low[- ]key\s+)?terrifying\b(?!["”'])/gi, (m) =>
+      nextFreshAdjective('terrifying', m),
+    )
+    .replace(/\binsanely\b/gi, (m) => nextFreshAdjective('insanely', m))
+    .replace(/\binsane\b/gi, (m) => nextFreshAdjective('insane', m))
+    .replace(/\bmind[- ]blowing\b/gi, (m) => nextFreshAdjective('mindblowing', m))
+    .replace(/\bgame[- ]changer\b/gi, (m) => nextFreshAdjective('gamechanger', m))
+    .replace(/(?<!["“'])\bcrazy\b(?!["”'])/gi, (m) => nextFreshAdjective('crazy', m));
+}

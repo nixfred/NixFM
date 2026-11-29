@@ -5,7 +5,7 @@
 
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { cleanDisplay, prepareForTts } from './pronunciation.ts';
+import { cleanDisplay, mixUpOverusedAdjectives, pickEpisodeAdjectiveHints, prepareForTts } from './pronunciation.ts';
 import {
   formatPromptSfxPalette,
   pickFallbackSfx,
@@ -459,7 +459,7 @@ function parseDialogue(
       body = body.replace(/\[SFX\s*:\s*[A-Z0-9_]+\]/gi, ' ');
     }
 
-    const text = scrubPrices(cleanDisplay(body.replace(/^["']|["']$/g, '')));
+    const text = mixUpOverusedAdjectives(scrubPrices(cleanDisplay(body.replace(/^["']|["']$/g, ''))));
     if (text.length < 15) continue;
 
     items.push({ kind: 'turn', speaker, text });
@@ -694,7 +694,7 @@ FORMAT RULES (STRICT):
 - SOUND EFFECTS (MANDATORY — MULTIPLE EVERY SEGMENT): Place 4 to 6 standalone sound effect cues on their own lines between turns to give the show lively FM radio energy (opening stinger, punchlines, big reveals, tech highlights, and closing swoop). Use ONLY tags from this episode's curated board:
   ${sfxPalette}
   Put each cue on its OWN line like "[SFX:RADIO_STINGER]" (never inside spoken sentences!).
-- NO DAD JOKES, NO GROANERS, NO PUNS, AND NO RECYCLED CATCHPHRASES (HARD RULE): Do NOT tell dad jokes, cheesy puns, or Linux groaners anywhere in the episode. NEVER reuse tired stock reactions or canned phrases ("revoking your sudo privileges", "before listeners unsubscribe", "that's wild", "that's nuts", "kind of terrifying", "that's either genius or...", "trapped in a loop"). Vary every opening, every reaction, and every transition so no two episodes sound alike!
+- NO DAD JOKES, NO GROANERS, NO PUNS, AND VARIED ADJECTIVES (HARD RULE): Do NOT tell dad jokes, cheesy puns, or Linux groaners anywhere in the episode. NEVER use the tired crutch words "wild", "terrifying", "insane", "crazy", "mind-blowing", "game-changer", or "nuts", and NEVER reuse canned reactions ("revoking your sudo privileges", "before listeners unsubscribe", "that's either genius or...", "trapped in a loop"). Mix up your adjectives freshly every single turn (for example: ${pickEpisodeAdjectiveHints(7)}). Vary every opening, every reaction, and every transition so no two episodes sound alike!
 - EVERY spoken line MUST start with either "${h1}: " or "${h2}: " (exact prefix, one turn per line, no blank lines inside a turn, no markdown, no stage directions like [laughs] or (sighs)).
 - ZERO BULLSHIT / TECHNICAL HONESTY (HARD LAW): Our listeners are sharp engineers who will instantly call out fake hype or lies. Stick 100% strictly to the verified facts provided. NEVER exaggerate, oversell, or fabricate quotes, dates, benchmarks, capabilities, architecture, or underlying tech — AND NEVER dismiss a page as "empty", "minimal code", "just a blank 404", or "having nothing behind it". NEVER invent "WebAssembly", "custom kernel", "NixNet deployment", "full operating system", "test real software", fake callers, fake metrics, or fake app names unless that exact fact is explicitly written below. Dry, honest engineering candor beats fake hype every time.
 - URL ACCURACY & CLICKABLE BROWSER LINK RULE (MANDATORY — EVERY SINGLE SEGMENT): NEVER invent, guess, or extrapolate ANY URL, subdomain, /path, or GitHub repo path! ONLY state URLs verbatim from the verified facts below (or radio.nixfred.com). EVERY SINGLE SEGMENT you MUST explicitly tell listeners to click the link in their browser to get to the page in this story (for example: "you can click the link right there in your browser to get to the page in this story" or "just click the link in your browser on the station site to pull up the page in this story"). Listeners are watching in their browser right now — NEVER finish a segment without saying this!
@@ -831,7 +831,7 @@ ${spot.cta}
 
 Write the 20-to-30-second radio commercial now.`;
 
-  const rawScript = scrubPrices(cleanDisplay(await ollamaChat(system, user, 350)));
+  const rawScript = mixUpOverusedAdjectives(scrubPrices(cleanDisplay(await ollamaChat(system, user, 350))));
   const { text: script, blocked: spotBlocked } = await verifyAndSanitizeTextUrls(rawScript, spot.sourceUrl || 'https://nixfred.cloud');
   for (const b of spotBlocked) {
     console.warn(`[url-guard] BLOCKED dead spot URL "${b.raw}" (${b.url} -> HTTP ${b.status || 'ERR'}) -> "${b.replacement}"`);

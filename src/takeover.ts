@@ -10,7 +10,7 @@
 
 import { copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { cleanDisplay } from './pronunciation.ts';
+import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
 import type { TopicBrief } from './sources.ts';
 import {
   applyVoiceEffect,
@@ -94,7 +94,7 @@ export function sanitizeTakeoverLine(text: string, scrubPrices: (s: string) => s
   for (const [re, rep] of FORBIDDEN_INFRA_REPLACEMENTS) {
     out = out.replace(re, rep);
   }
-  return out.replace(/\s+/g, ' ').trim();
+  return mixUpOverusedAdjectives(out.replace(/\s+/g, ' ').trim());
 }
 
 async function writeFileAtomic(path: string, data: string): Promise<void> {
