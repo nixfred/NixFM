@@ -46,12 +46,12 @@
 
 | Component | Runtime / Location | Port / Target | Role |
 | :--- | :--- | :--- | :--- |
-| **Web Player & API** (`src/server.ts`) | Bun 1.4.5 on VM 130 | `127.0.0.1:7700` | Desktop/mobile player, `/widget`, `/voices`, `/manifest.json`, `/api/ask`, `/api/now-playing`, public-only RAG (~307 chunks), loopback-only `/internal/*` Liquidsoap hooks, text-only JSONL transcript archive |
-| **24/7 Show Producer** (`src/producer.ts`) | Bun 1.4.5 on VM 130 | `TARGET_QUEUED_TALKS=6` | Multi-turn talks, 12s Omarchy bumpers, `nixfred.cloud` spots (every 4th talk), priority Larry Q&A drop-ins, live URL gate (`urlguard.ts`), TTS pronunciation rules (`pronunciation.ts`), FFmpeg `-16 LUFS` loudness chain |
+| **Web Player & API** (`src/server.ts`) | Bun 1.4.5 on VM 130 | `0.0.0.0:7700` | Desktop/mobile player, `/widget`, `/voices`, `/manifest.json`, `/api/ask`, `/api/now-playing`, public-only RAG (~306 chunks), strict loopback-only `/internal/*` Liquidsoap hooks, text-only JSONL transcript archive |
+| **24/7 Show Producer** (`src/producer.ts`) | Bun 1.4.5 on VM 130 | `TARGET_QUEUED_TALKS=6` | Multi-turn talks, 75-min rotating 3-format Comedy Takeovers (`takeover.ts` + `takeover-sfx.ts`), 12s Omarchy bumpers, `nixfred.cloud` spots (every 4th talk), priority Larry Q&A drop-ins, live URL gate (`urlguard.ts`), FFmpeg `-16 LUFS` loudness chain |
 | **Local CPU Voice Server** (`src/tts.py`) | FastAPI + CPU PyTorch (`/opt/nixfm/venv`) | `127.0.0.1:8881` | Kyutai PocketTTS (19 rotating male/female hosts) + Kokoro-82M ONNX (`am_eric` at `1.06x` reserved exclusively for Special Guest Larry) |
 | **Broadcaster** (`radio.liq`) | Liquidsoap 2.3.2 on VM 130 | `127.0.0.1:8000` | Two-layer priority Q&A + instant-return buffer music playout graph streaming 192 kbps 44.1 kHz stereo MP3 into Icecast2 |
-| **Stream Server** (`icecast2`) | Icecast 2.4.4 on VM 130 | `127.0.0.1:8000/stream.mp3` | Direct target of Cloudflare Tunnel `^/stream\.mp3$` (`burst-size` 128 KB, `queue-size` 1 MB, CORS + `Accept-Ranges: none`) for zero-drop web/producer restarts |
-| **Public Edge** (`nixfm-tunnel`) | `cloudflared` on VM 130 | `https://radio.nixfred.com` | Outbound Cloudflare Tunnel (`nixfm-radio`), zero open home router ports, plus 301 redirect from `https://nixfred.com/radio/` via `apex-router` KV |
+| **Stream Server** (`icecast2`) | Icecast 2.4.4 on VM 130 | `127.0.0.1:8000` & `10.0.0.46:8000` | Direct target of Cloudflare Tunnel `^/stream\.mp3$` (`burst-size` 128 KB, `queue-size` 1 MB, CORS + `Accept-Ranges: none`) for zero-drop web/producer restarts |
+| **Public Edge** (`cf-tunnel` CT 140) | `cloudflared` on CT 140 (`10.0.0.203`) | `https://radio.nixfred.com` | Shared NixNet outbound Cloudflare Tunnel (`nixfm-radio`), zero open home router ports, plus 301 redirect from `https://nixfred.com/radio/` via `apex-router` KV |
 | **Local LLM & Embeddings** | Ollama on `hex` CT 300 | `http://10.0.0.201:11434` | VRAM-smart model routing (`qwen3-coder:30b`, `gemma3:27b`, `gpt-oss:20b`) + `nomic-embed-text` embeddings |
 | **Transcript Archive** | `larry` hourly timer -> ZFS NAS | `/home/pi/nas/Backups/nixfm-transcripts/` | Additive `rsync` of timestamped text-only `YYYY-MM-DD.jsonl` transcripts (zero audio; 30-day rolling buffer on VM 130, forever on NAS) |
 
@@ -86,10 +86,13 @@ nixfm-radio/
 ├── src/
 │   ├── server.ts                      # Bun HTTP server, /api/ask, RAG, /internal/*, transcript archive
 │   ├── producer.ts                    # 24/7 showrunner, voice deck, 50/50 News+Nix rotation, FFmpeg stitch
+│   ├── takeover.ts                    # Recurring 75-min 3-format comedy takeover engine + dedupe + guardrails
+│   ├── takeover-sfx.ts                # Procedural FFmpeg broadcast SFX + pirate/system/glitch voice filters
 │   ├── sources.ts                     # 50/50 topic engine (Nix Universe + Real News rotation)
 │   ├── news.ts                        # Top-3 real news harvester (The Register, Phoronix, Hacker News) + 7d dedupe
 │   ├── rag.ts                         # Public-only nomic-embed-text vector + keyword RAG index
-│   ├── pronunciation.ts               # Homograph, acronym, URL & stage-direction TTS normalizer
+│   ├── pronunciation.ts               # Homograph, acronym, URL & 337-term tech lexicon TTS normalizer
+│   ├── tech-pronunciation.json        # Data-driven 337-term developer/Linux/AI/infra TTS phonetic lexicon
 │   ├── urlguard.ts                    # Pre-broadcast live HTTP + soft-404 URL verification gate
 │   └── tts.py                         # FastAPI CPU voice server (PocketTTS + Kokoro-82M ONNX)
 ├── public/

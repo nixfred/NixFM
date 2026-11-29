@@ -81,6 +81,7 @@ async function archiveTranscript(meta: SegmentMeta, airedAtMs: number): Promise<
     durationSec: meta.durationSec,
     createdAt: meta.createdAt,
     questionId: meta.questionId || null,
+    takeover: meta.takeover || null,
     hosts: meta.hosts || [],
     lines: (meta.lines || []).map((l) => ({
       speaker: l.speaker,
@@ -132,8 +133,9 @@ interface FullOmarchyTrack {
   durationSec?: number;
 }
 
+const BUFFER_SONG_INDEX_FILE = join(STATE_DIR, 'buffer-song-index.json');
 const fullOmarchyTracks: FullOmarchyTrack[] = [];
-let fullOmarchyDeck: FullOmarchyTrack[] = [];
+let fullOmarchyCursor = 0;
 let standbyBufferTrack: FullOmarchyTrack | null = null;
 
 async function indexFullOmarchyTracks(): Promise<void> {
@@ -145,8 +147,12 @@ async function indexFullOmarchyTracks(): Promise<void> {
       };
       if (Array.isArray(raw.tracks)) manifest = raw.tracks;
     } catch {}
+    const manifestOrder = new Map<string, number>();
+    manifest.forEach((t, idx) => {
+      manifestOrder.set(t.title.toLowerCase().slice(0, 14).replace(/[<>:"/\\|?*]/g, '-'), idx);
+    });
 
-    const found: FullOmarchyTrack[] = [];
+    const found: Array<FullOmarchyTrack & { file: string; order: number }> = [];
     const walk = async (dir: string) => {
       for (const e of await readdir(dir, { withFileTypes: true })) {
         const full = join(dir, e.name);
@@ -157,21 +163,31 @@ async function indexFullOmarchyTracks(): Promise<void> {
             e.name.toLowerCase().includes(t.title.toLowerCase().slice(0, 14).replace(/[<>:"/\\|?*]/g, '-')),
           );
           if (m?.explicit) continue; // keep public broadcast clean
+          const key = m ? m.title.toLowerCase().slice(0, 14).replace(/[<>:"/\\|?*]/g, '-') : '';
           found.push({
             title: m?.title || e.name.replace(/^\d+\s+/, '').replace(/\.mp3$/i, ''),
             artist: m?.artist || 'Omarchy Community',
             fullPath: full,
+            file: e.name,
+            order: m && manifestOrder.has(key) ? manifestOrder.get(key)! : 9999,
           });
         }
       }
     };
     await walk(MUSIC_DIR);
+    // Strict sequential order down the list, then wrap cleanly back to index 0
+    found.sort((a, b) => a.order - b.order || a.file.localeCompare(b.file, undefined, { numeric: true }));
     fullOmarchyTracks.length = 0;
     fullOmarchyTracks.push(...found);
-    fullOmarchyDeck = [];
+    try {
+      const saved = JSON.parse(await readFile(BUFFER_SONG_INDEX_FILE, 'utf8')) as { cursor?: number };
+      if (typeof saved.cursor === 'number' && Number.isFinite(saved.cursor) && fullOmarchyTracks.length > 0) {
+        fullOmarchyCursor = ((Math.floor(saved.cursor) % fullOmarchyTracks.length) + fullOmarchyTracks.length) % fullOmarchyTracks.length;
+      }
+    } catch {}
     standbyBufferTrack = drawNextStandbyTrack();
     console.log(
-      `[server] indexed ${fullOmarchyTracks.length} full-length Official Omarchy Radio buffer tracks (standby ready: "${standbyBufferTrack?.title || 'none'}")`,
+      `[server] indexed ${fullOmarchyTracks.length} full-length Official Omarchy Radio buffer tracks in order (cursor=${fullOmarchyCursor}/${fullOmarchyTracks.length}, standby="${standbyBufferTrack?.title || 'none'}")`,
     );
   } catch (err) {
     console.warn('[server] could not index omarchy-music buffer tracks:', (err as Error).message);
@@ -180,14 +196,14 @@ async function indexFullOmarchyTracks(): Promise<void> {
 
 function drawNextStandbyTrack(): FullOmarchyTrack | null {
   if (!fullOmarchyTracks.length) return null;
-  if (!fullOmarchyDeck.length) {
-    fullOmarchyDeck = [...fullOmarchyTracks];
-    for (let i = fullOmarchyDeck.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [fullOmarchyDeck[i], fullOmarchyDeck[j]] = [fullOmarchyDeck[j]!, fullOmarchyDeck[i]!];
-    }
-  }
-  return fullOmarchyDeck.pop() || null;
+  const idx = fullOmarchyCursor % fullOmarchyTracks.length;
+  const track = fullOmarchyTracks[idx]!;
+  fullOmarchyCursor = (idx + 1) % fullOmarchyTracks.length;
+  void writeFileAtomic(
+    BUFFER_SONG_INDEX_FILE,
+    JSON.stringify({ cursor: fullOmarchyCursor, lastTrack: track.title }, null, 2),
+  ).catch(() => {});
+  return track;
 }
 
 async function probeTrackDuration(filePath: string): Promise<number> {

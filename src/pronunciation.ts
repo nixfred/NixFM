@@ -1,4 +1,47 @@
-// Broadcast speech cleanup & universal URL/domain/acronym pronunciation for natural human TTS.
+// Broadcast speech cleanup & universal URL/domain/tech-term pronunciation for natural human TTS.
+import techLexicon from './tech-pronunciation.json' with { type: 'json' };
+
+interface TechLexiconEntry {
+  term: string;
+  spoken: string;
+  caseSensitive?: boolean;
+  category?: string;
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// Compile data-driven tech pronunciation lexicon longest-term-first so compound terms
+// (PostgreSQL, NoSQL, JSONL, HTTP/3, x86_64, llama.cpp) always win over shorter stems.
+const LEXICON_RULES: Array<[RegExp, string]> = [...(techLexicon.entries as TechLexiconEntry[])]
+  .sort((a, b) => b.term.length - a.term.length)
+  .map((entry) => [
+    new RegExp(
+      `(?<![A-Za-z0-9_])${escapeRegExp(entry.term)}(?![A-Za-z0-9_])`,
+      entry.caseSensitive ? 'g' : 'gi',
+    ),
+    entry.spoken,
+  ]);
+
+const UNIT_RULES: Array<[RegExp, string]> = [
+  [/\b(\d+(?:\.\d+)?)\s*Gbps\b/g, '$1 gigabits per second'],
+  [/\b(\d+(?:\.\d+)?)\s*Mbps\b/g, '$1 megabits per second'],
+  [/\b(\d+(?:\.\d+)?)\s*kbps\b/gi, '$1 kilobits per second'],
+  [/\b(\d+(?:\.\d+)?)\s*kHz\b/gi, '$1 kilohertz'],
+  [/\b(\d+(?:\.\d+)?)\s*MHz\b/g, '$1 megahertz'],
+  [/\b(\d+(?:\.\d+)?)\s*GHz\b/g, '$1 gigahertz'],
+  [/\b(\d+(?:\.\d+)?)\s*ms\b/g, '$1 milliseconds'],
+  [/\b(\d+(?:\.\d+)?)\s*TiB\b/g, '$1 tebibytes'],
+  [/\b(\d+(?:\.\d+)?)\s*GiB\b/g, '$1 gibibytes'],
+  [/\b(\d+(?:\.\d+)?)\s*MiB\b/g, '$1 mebibytes'],
+  [/\b(\d+(?:\.\d+)?)\s*TB\b/g, '$1 terabytes'],
+  [/\b(\d+(?:\.\d+)?)\s*GB\b/g, '$1 gigabytes'],
+  [/\b(\d+(?:\.\d+)?)\s*MB\b/g, '$1 megabytes'],
+  [/\b(\d+(?:\.\d+)?)\s*KB\b/g, '$1 kilobytes'],
+];
+
+export const TECH_LEXICON_COUNT = LEXICON_RULES.length;
 
 const TLD_SET = new Set([
   'com', 'org', 'net', 'io', 'dev', 'cloud', 'app', 'tech', 'ai', 'live',
@@ -142,58 +185,17 @@ function fixLiveHomograph(text: string, engine: 'pocket' | 'kokoro' = 'pocket'):
 
 const CORRECTIONS: Array<[RegExp, string]> = [
   [/\bblue\s*ally\b/gi, ''],
-  [/\baiwatch\b/gi, 'A I watch'],
-  [/\bnixfred\b/gi, 'nix fred'],
-  [/\bNixNet\b/gi, 'Nix Net'],
-  [/\bInfomarchy\b/gi, 'Info-mar-chee'],
-  [/\bOmarchy\b/gi, 'Oh-mar-chee'],
-  [/\bOmarki\b/gi, 'Oh-mar-chee'],
-  [/\bOh-Mah-Chee\b/gi, 'Oh-mar-chee'],
-  [/\bHyprland\b/gi, 'Hyper-land'],
-  [/\bOATLUG\b/gi, 'Oat-lug'],
-  [/\bSIGKILL\b/gi, 'Sig-kill'],
-  [/\bNix64\b/gi, 'Nix sixty four'],
-  [/\bInfoDash\b/gi, 'Info Dash'],
-  [/\bvm2lxc\b/gi, 'V M to L X C'],
-  [/\bLGMS\b/gi, 'L G M S'],
-  [/\bSQLite\b/gi, 'S Q Lite'],
-  [/\bTTL\b/g, 'T T L'],
-  [/\bProxmox\b/gi, 'Procks-mocks'],
-  [/\bQML\b/g, 'Q M L'],
-  [/\bGTK4\b/gi, 'G T K four'],
-  [/\bNPU\b/g, 'N P U'],
-  [/\bLXC\b/g, 'L X C'],
-  [/\bZFS\b/g, 'Z F S'],
-  [/\bMCP\b/g, 'M C P'],
-  [/\bLLM\b/g, 'L L M'],
-  [/\bLLMs\b/g, "L L M's"],
-  [/\bGPU\b/g, 'G P U'],
-  [/\bGPUs\b/g, 'G P use'],
-  [/\bAPI\b/g, 'A P I'],
-  [/\bAPIs\b/g, 'A P eyes'],
-  [/\bCLI\b/g, 'C L I'],
-  [/\bCLIs\b/g, 'C L eyes'],
-  [/\bVM\b/g, 'V M'],
-  [/\bVMs\b/g, "V M's"],
-  [/\bNAS\b/g, 'N A S'],
-  [/\bPBS\b/g, 'P B S'],
-  [/\bHUD\b/g, 'H U D'],
   [/\b127\.0\.0\.1\b/g, 'one twenty seven dot zero dot zero dot one'],
   [/\b127\s+dot\s+0\s+dot\s+0\s+dot\s+1\b/gi, 'one twenty seven dot zero dot zero dot one'],
-  [/\bsystemctl\b/gi, 'system control'],
-  [/\bLUFS\b/g, 'luffs'],
-  [/\bPID\b/g, 'P I D'],
-  [/\bPTO\b/g, 'P T O'],
-  [/\bSOS\b/g, 'S O S'],
-  [/\bSSH\b/g, 'S S H'],
-  [/\bLAN\b/g, 'L A N'],
-  [/\bFPS\b/g, 'F P S'],
+  ...UNIT_RULES,
+  ...LEXICON_RULES,
 ];
 
 export function prepareForTts(raw: string, voice = ''): string {
   const engine: 'pocket' | 'kokoro' = /^(?:am|bm|af|bf)_/.test(voice) ? 'kokoro' : 'pocket';
   let text = raw
     .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/\bx86_64\b/gi, 'X eighty six sixty four')
     .replace(/[*_`#>~|]/g, '')
     .replace(/\[[^\]]{1,40}\]/g, ' ')
     .replace(/\((?:dry\s+)?(?:laugh(?:s|ing)?|chuckle(?:s|ing)?|sigh(?:s|ing)?|groan(?:s|ing)?|whisper(?:s|ing)?|pause(?:s)?|deadpan|beat|laughs\s+softly|snicker(?:s)?)\)/gi, ' ')

@@ -7,6 +7,7 @@ import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/p
 import { join } from 'node:path';
 import { cleanDisplay, prepareForTts } from './pronunciation.ts';
 import { UniverseHarvester, type CommercialBrief, type TopicBrief } from './sources.ts';
+import { buildTakeoverSegment, TakeoverScheduler, type TakeoverDeps, type TakeoverFormat } from './takeover.ts';
 import { checkUrlLive, verifyAndSanitizeTextUrls, verifyDialogueTurns } from './urlguard.ts';
 
 const STATE_DIR = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
@@ -56,6 +57,11 @@ export interface SegmentMeta {
   createdAt: string;
   questionId?: string;
   hosts?: HostInfo[];
+  takeover?: {
+    format: 1 | 2 | 3;
+    label: string;
+    persona: string;
+  };
   lines: TranscriptLine[];
 }
 
@@ -240,6 +246,20 @@ class VoiceCastRotator {
       host1: { slot: 'host1', name: lead.name, role: 'FM Anchor', voice: lead.voice },
       host2: { slot: 'host2', name: cohost.name, role: 'Tech Co-Host', voice: cohost.voice },
       isLarryGuest: false,
+    };
+  }
+
+  async nextRegularPair(): Promise<{ host1: HostInfo; host2: HostInfo }> {
+    const avoid = new Set<string>([...this.lastTalkVoices, this.lastSpotVoice, LARRY_GUEST_VOICE]);
+    const male = this.drawFrom(this.maleDeck, MALE_CAST, avoid);
+    const female = this.drawFrom(this.femaleDeck, FEMALE_CAST, avoid);
+    const [lead, cohost] = this.flipLead ? [female, male] : [male, female];
+    this.flipLead = !this.flipLead;
+    this.lastTalkVoices = [lead.voice, cohost.voice];
+    await this.save();
+    return {
+      host1: { slot: 'host1', name: lead.name, role: 'FM Anchor', voice: lead.voice },
+      host2: { slot: 'host2', name: cohost.name, role: 'Tech Co-Host', voice: cohost.voice },
     };
   }
 
@@ -644,43 +664,59 @@ interface OmarchyTrack {
 
 class OmarchyBumperPicker {
   private tracks: OmarchyTrack[] = [];
-  private seen = new Set<string>();
+  private cursor = 0;
+  private readonly statePath = join(STATE_DIR, 'bumper-index.json');
 
   async load() {
     if (this.tracks.length) return;
     const raw = await readFile(join(MUSIC_DIR, 'playlist.json'), 'utf8');
     const parsed = JSON.parse(raw) as { tracks: Array<{ title: string; artist: string; file: string }> };
-    const found: OmarchyTrack[] = [];
+    const manifestOrder = new Map<string, number>();
+    parsed.tracks.forEach((t, idx) => {
+      manifestOrder.set(t.title.toLowerCase().slice(0, 14).replace(/[<>:"/\\|?*]/g, '-'), idx);
+    });
+    const found: Array<OmarchyTrack & { order: number }> = [];
     // Walk MUSIC_DIR to match downloaded files
     const walk = async (dir: string) => {
       for (const e of await readdir(dir, { withFileTypes: true })) {
         const full = join(dir, e.name);
         if (e.isDirectory()) await walk(full);
         else if (e.name.endsWith('.mp3')) {
-          const m = parsed.tracks.find((t) => e.name.toLowerCase().includes(t.title.toLowerCase().slice(0, 14).replace(/[<>:"/\\|?*]/g, '-')));
+          const m = parsed.tracks.find((t) =>
+            e.name.toLowerCase().includes(t.title.toLowerCase().slice(0, 14).replace(/[<>:"/\\|?*]/g, '-')),
+          );
+          const key = m ? m.title.toLowerCase().slice(0, 14).replace(/[<>:"/\\|?*]/g, '-') : '';
           found.push({
             title: m?.title || e.name.replace(/^\d+\s+/, '').replace(/\.mp3$/i, ''),
             artist: m?.artist || 'Omarchy Community',
             file: e.name,
             fullPath: full,
+            order: m && manifestOrder.has(key) ? manifestOrder.get(key)! : 9999,
           });
         }
       }
     };
     await walk(MUSIC_DIR);
+    // Strict deterministic order down the playlist, then natural filename tiebreaker
+    found.sort((a, b) => a.order - b.order || a.file.localeCompare(b.file, undefined, { numeric: true }));
     this.tracks = found;
-    console.log(`[bumpers] indexed ${this.tracks.length} Official Omarchy Radio tracks`);
+    try {
+      const saved = JSON.parse(await readFile(this.statePath, 'utf8')) as { cursor?: number };
+      if (typeof saved.cursor === 'number' && Number.isFinite(saved.cursor) && this.tracks.length > 0) {
+        this.cursor = ((Math.floor(saved.cursor) % this.tracks.length) + this.tracks.length) % this.tracks.length;
+      }
+    } catch {}
+    console.log(
+      `[bumpers] indexed ${this.tracks.length} Official Omarchy Radio tracks (sequential rotation, cursor=${this.cursor}/${this.tracks.length})`,
+    );
   }
 
   async nextBumper(seq: number, seconds = BUMPER_SEC): Promise<SegmentMeta> {
     await this.load();
-    let pool = this.tracks.filter((t) => !this.seen.has(t.fullPath));
-    if (!pool.length) {
-      this.seen.clear();
-      pool = this.tracks;
-    }
-    const track = pool[Math.floor(Math.random() * pool.length)]!;
-    this.seen.add(track.fullPath);
+    const idx = this.cursor % this.tracks.length;
+    const track = this.tracks[idx]!;
+    this.cursor = (idx + 1) % this.tracks.length;
+    await writeFileAtomic(this.statePath, JSON.stringify({ cursor: this.cursor, lastTrack: track.title }, null, 2)).catch(() => {});
 
     const totalDur = await probeDuration(track.fullPath);
     // Start into the hook/chorus (25-50s in when track is long enough) so every 12s bumper slaps!
@@ -1002,25 +1038,74 @@ async function cleanupAfterUncleanExit(): Promise<void> {
 }
 
 async function main() {
+  const isTestTakeovers = process.argv.includes('--test-takeovers');
   await mkdir(QUEUE_DIR, { recursive: true });
   await mkdir(PRIORITY_DIR, { recursive: true });
   await mkdir(TMP_DIR, { recursive: true });
   await mkdir(QUESTIONS_DIR, { recursive: true });
-  await cleanupAfterUncleanExit();
-  await recoverInflightQuestions();
+  if (!isTestTakeovers) {
+    await cleanupAfterUncleanExit();
+    await recoverInflightQuestions();
+  }
   await waitForKokoro();
 
   const harvester = new UniverseHarvester();
   const bumpers = new OmarchyBumperPicker();
   const cast = new VoiceCastRotator();
+  const takeoverScheduler = new TakeoverScheduler(STATE_DIR);
   await bumpers.load();
   await cast.load();
+  await takeoverScheduler.load();
+
+  const takeoverDeps: TakeoverDeps = {
+    stateDir: STATE_DIR,
+    tmpDir: TMP_DIR,
+    queueDir: QUEUE_DIR,
+    timeOffsetMin: TIME_OFFSET_MIN,
+    ollamaChat,
+    synthesizeTurn,
+    probeDuration,
+    runCmd,
+    scrubPrices,
+  };
+
+  // One-shot test mode: build one of each Takeover format (1, 2, 3), verify loudness/guardrails, then exit.
+  if (process.argv.includes('--test-takeovers')) {
+    const testOutDir = process.env.TAKEOVER_TEST_DIR || join(TMP_DIR, 'takeover-test');
+    await mkdir(testOutDir, { recursive: true });
+    console.log(`[producer] Running Takeover self-test (Formats 1, 2, 3) -> ${testOutDir}`);
+    for (const fmt of [1, 2, 3] as TakeoverFormat[]) {
+      const topic = await harvester.nextTopic();
+      const pair = await cast.nextRegularPair();
+      const { meta } = await buildTakeoverSegment(
+        9000 + fmt,
+        fmt,
+        topic,
+        { host1: pair.host1, host2: pair.host2, larryVoice: LARRY_GUEST_VOICE },
+        takeoverScheduler,
+        takeoverDeps,
+        { outDir: testOutDir, advanceSchedule: false },
+      );
+      const { stderr } = await runCmd([
+        'ffmpeg', '-i', meta.audioPath,
+        '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json',
+        '-f', 'null', '-',
+      ]);
+      const lufs = stderr.match(/"input_i"\s*:\s*"([^"]+)"/)?.[1] || '?';
+      const tp = stderr.match(/"input_tp"\s*:\s*"([^"]+)"/)?.[1] || '?';
+      console.log(
+        `[test-takeover] Format ${fmt} (${meta.takeover?.label}): dur=${meta.durationSec}s turns=${meta.lines.length} I=${lufs} LUFS TP=${tp} dBTP file=${meta.audioPath}`,
+      );
+    }
+    return;
+  }
 
   let seq = await nextSeq();
   let talkCount = 0;
+  const tState = takeoverScheduler.getState();
 
   console.log(
-    `[producer] NIX/FM Talk Show Producer started (Ollama=${OLLAMA_URL} model=${PRIMARY_MODEL}, bumper=${BUMPER_SEC}s, voices=${ALL_CAST.length} real PocketTTS hosts + Larry)`,
+    `[producer] NIX/FM Talk Show Producer started (Ollama=${OLLAMA_URL} model=${PRIMARY_MODEL}, bumper=${BUMPER_SEC}s, voices=${ALL_CAST.length} real PocketTTS hosts + Larry, takeoverNext=F${takeoverScheduler.nextFormat()}@${new Date(tState.nextDueAtMs).toISOString()})`,
   );
 
   const drainListenerQuestions = async (): Promise<boolean> => {
@@ -1055,23 +1140,45 @@ async function main() {
 
       const queuedTalks = await listQueuedTalks();
       if (queuedTalks < TARGET_QUEUED_TALKS) {
-        // 1. Produce a 3-4 minute multi-turn talk show segment with a fresh rotating voice pair
+        // 1. Produce either a scheduled 75-minute rotating TAKEOVER (1 -> 2 -> 3) or a normal talk segment
         const topic = pendingTopic ?? (await harvester.nextTopic());
         pendingTopic = topic;
         seq += 1;
         await saveSeq(seq);
+        const runTakeoverNow = takeoverScheduler.isDue();
         try {
-          await buildTalkSegment(seq, topic, cast, false);
+          if (runTakeoverNow) {
+            const fmt = takeoverScheduler.nextFormat();
+            const pair = await cast.nextRegularPair();
+            await buildTakeoverSegment(
+              seq,
+              fmt,
+              topic,
+              { host1: pair.host1, host2: pair.host2, larryVoice: LARRY_GUEST_VOICE },
+              takeoverScheduler,
+              takeoverDeps,
+            );
+          } else {
+            await buildTalkSegment(seq, topic, cast, false);
+          }
           pendingTopic = null;
           pendingTopicAttempts = 0;
         } catch (err) {
-          pendingTopicAttempts += 1;
-          if (pendingTopicAttempts >= 3) {
-            console.error(`[producer] dropping topic "${topic.title}" after ${pendingTopicAttempts} failed renders`);
+          if (runTakeoverNow) {
+            // Never stall the air queue on a takeover failure; fall back cleanly to normal talk on next tick
+            console.error(`[producer] takeover render failed, falling back to regular talk: ${(err as Error).message}`);
+            await buildTalkSegment(seq, topic, cast, false);
             pendingTopic = null;
             pendingTopicAttempts = 0;
+          } else {
+            pendingTopicAttempts += 1;
+            if (pendingTopicAttempts >= 3) {
+              console.error(`[producer] dropping topic "${topic.title}" after ${pendingTopicAttempts} failed renders`);
+              pendingTopic = null;
+              pendingTopicAttempts = 0;
+            }
+            throw err;
           }
-          throw err;
         }
         talkCount += 1;
 
