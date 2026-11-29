@@ -59,11 +59,48 @@ except Exception as exc:
     print(f"[tts] Kokoro fallback unavailable: {exc!r}", flush=True)
 
 
-def to_wav(arr: np.ndarray, sr: int) -> bytes:
+def trim_and_polish(arr: np.ndarray, sr: int) -> np.ndarray:
+    """Trim excess dead silence at turn edges (preserving natural breath/plosives),
+    level per-turn RMS evenly across voices, and apply click-free micro-fades."""
     arr = np.asarray(arr, dtype=np.float32).reshape(-1)
+    if arr.size < int(sr * 0.15):
+        return arr
+
+    # Remove DC offset
+    arr = arr - float(np.mean(arr))
+
+    # Trim dead silence below -44 dBFS (~0.0063) while keeping 35ms lead-in and 55ms natural tail
+    abs_arr = np.abs(arr)
+    active = np.flatnonzero(abs_arr > 0.0063)
+    if active.size > 0:
+        start = max(0, int(active[0]) - int(sr * 0.035))
+        end = min(arr.size, int(active[-1]) + int(sr * 0.055))
+        if end - start >= int(sr * 0.12):
+            arr = arr[start:end].copy()
+
+    # Smooth per-turn RMS leveling (-18.5 dBFS target ~ 0.119) so every voice sits evenly in the mix
+    rms = float(np.sqrt(np.mean(arr * arr))) if arr.size else 0.0
+    if rms > 0.008:
+        gain = min(1.65, max(0.55, 0.119 / rms))
+        arr = arr * gain
+
+    # Soft ceiling at 0.92 before int16 quantization
     peak = float(np.max(np.abs(arr))) if arr.size else 0.0
-    if peak > 0.95:
-        arr = arr * (0.95 / peak)
+    if peak > 0.92:
+        arr = arr * (0.92 / peak)
+
+    # Silky 10ms fade-in and 15ms fade-out so stitched speaker turns never click
+    fin = min(int(sr * 0.010), arr.size // 4)
+    fout = min(int(sr * 0.015), arr.size // 4)
+    if fin > 1:
+        arr[:fin] *= 0.5 * (1.0 - np.cos(np.linspace(0.0, np.pi, fin, dtype=np.float32)))
+    if fout > 1:
+        arr[-fout:] *= 0.5 * (1.0 + np.cos(np.linspace(0.0, np.pi, fout, dtype=np.float32)))
+    return arr
+
+
+def to_wav(arr: np.ndarray, sr: int) -> bytes:
+    arr = trim_and_polish(arr, sr)
     pcm = np.clip(arr * 32767.0, -32768.0, 32767.0).astype(np.int16)
     buf = io.BytesIO()
     with wave.open(buf, "wb") as wf:

@@ -6,6 +6,15 @@
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { cleanDisplay, prepareForTts } from './pronunciation.ts';
+import {
+  formatPromptSfxPalette,
+  pickFallbackSfx,
+  prewarmSfxCache,
+  renderSfxWav,
+  SFX_COUNT,
+  VALID_SFX_KINDS,
+  type SfxKind,
+} from './sfx-library.ts';
 import { UniverseHarvester, type CommercialBrief, type TopicBrief } from './sources.ts';
 import { buildTakeoverSegment, TakeoverScheduler, type TakeoverDeps, type TakeoverFormat } from './takeover.ts';
 import { checkUrlLive, verifyAndSanitizeTextUrls, verifyDialogueTurns } from './urlguard.ts';
@@ -341,14 +350,24 @@ async function ollamaChat(system: string, user: string, maxTokens = 1800): Promi
 }
 
 function pickProsodyTemp(text: string): number {
-  // Higher PocketTTS sampling temp on excited, surprised, or laughing turns for natural human inflection
-  if (/[!?]{2}|\b(haha|whoa|wait a second|no way|seriously|oh man|love that|wild|awesome|incredible)\b/i.test(text) || text.includes('!')) {
-    return 0.78;
+  // Lower temp on dense technical/URL/acronym turns for razor-sharp PocketTTS articulation;
+  // slightly higher temp on short expressive reactions for natural human warmth without slurring.
+  const hasDenseTech =
+    /(?:\b[A-Z]{2,6}\b.*){2,}|(?:[a-z0-9-]+\.(?:com|org|net|io|dev|cloud|ai)\b)|(?:\bv?\d+\.\d+)/.test(text);
+  if (hasDenseTech) {
+    return 0.62;
+  }
+  if (
+    text.length < 160 &&
+    (/[!?]{2}|\b(haha|whoa|wait a second|no way|seriously|oh man|love that|awesome|incredible)\b/i.test(text) ||
+      text.includes('!'))
+  ) {
+    return 0.73;
   }
   if (text.includes('?') || text.includes('...')) {
-    return 0.74;
+    return 0.70;
   }
-  return 0.70;
+  return 0.67;
 }
 
 async function synthesizeTurn(text: string, voice: string, outWav: string): Promise<number> {
@@ -372,12 +391,28 @@ function escapeRe(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+type ParsedDialogueItem =
+  | { kind: 'turn'; speaker: 'host1' | 'host2'; text: string }
+  | { kind: 'sfx'; sfx: SfxKind };
+
+type StitchItem =
+  | { kind: 'turn'; speaker: SpeakerSlot; name: string; voice: string; text: string }
+  | { kind: 'sfx'; sfx: SfxKind };
+
+function parseSfxTag(raw: string): SfxKind | null {
+  const m = /^\s*\[SFX\s*:\s*([A-Z0-9_]+)\]\s*$/i.exec(raw);
+  if (!m) return null;
+  const k = m[1]!.toUpperCase() as SfxKind;
+  return VALID_SFX_KINDS.has(k) ? k : null;
+}
+
 function parseDialogue(
   raw: string,
   host1Name: string,
   host2Name: string,
-): Array<{ speaker: 'host1' | 'host2'; text: string }> {
-  const lines: Array<{ speaker: 'host1' | 'host2'; text: string }> = [];
+): ParsedDialogueItem[] {
+  const items: ParsedDialogueItem[] = [];
+  let turnCount = 0;
   const r1 = new RegExp(`^(?:\\*\\*)?(?:${escapeRe(host1Name)}|HOST\\s*1)(?:\\*\\*)?\\s*:\\s*(.+)$`, 'i');
   const r2 = new RegExp(`^(?:\\*\\*)?(?:${escapeRe(host2Name)}|HOST\\s*2)(?:\\*\\*)?\\s*:\\s*(.+)$`, 'i');
   const outroRe = /\b(music bumper|omarchy radio (?:music )?bumper|12[- ]second|twelve[- ]second|never ends|coming right back|be right back|right back after)\b/i;
@@ -386,6 +421,16 @@ function parseDialogue(
   for (const rawLine of raw.split('\n')) {
     const trimmed = rawLine.trim();
     if (!trimmed) continue;
+
+    // Standalone [SFX:KIND] line
+    const standaloneSfx = parseSfxTag(trimmed);
+    if (standaloneSfx) {
+      if (items[items.length - 1]?.kind !== 'sfx') {
+        items.push({ kind: 'sfx', sfx: standaloneSfx });
+      }
+      continue;
+    }
+
     let speaker: 'host1' | 'host2' | null = null;
     let body = '';
     const m1 = r1.exec(trimmed);
@@ -398,74 +443,187 @@ function parseDialogue(
       body = m2[1]!;
     }
     if (!speaker) continue;
+
+    // Extract any inline [SFX:KIND] tag before cleaning the spoken text so tags never leak into transcripts
+    const inlineSfxMatch = /\[SFX\s*:\s*([A-Z0-9_]+)\]/i.exec(body);
+    let trailingSfx: SfxKind | null = null;
+    if (inlineSfxMatch) {
+      const k = inlineSfxMatch[1]!.toUpperCase() as SfxKind;
+      if (VALID_SFX_KINDS.has(k)) {
+        if (inlineSfxMatch.index < 6) {
+          if (items[items.length - 1]?.kind !== 'sfx') items.push({ kind: 'sfx', sfx: k });
+        } else {
+          trailingSfx = k;
+        }
+      }
+      body = body.replace(/\[SFX\s*:\s*[A-Z0-9_]+\]/gi, ' ');
+    }
+
     const text = scrubPrices(cleanDisplay(body.replace(/^["']|["']$/g, '')));
     if (text.length < 15) continue;
 
-    // Avoid consecutive duplicate speaker lines at the very end
-    lines.push({ speaker, text });
+    items.push({ kind: 'turn', speaker, text });
+    if (trailingSfx) items.push({ kind: 'sfx', sfx: trailingSfx });
+    turnCount += 1;
 
     // Allow at most ONE co-host closing reaction turn after the first outro/bumper line,
     // then hard-stop so the LLM can NEVER loop goodbye lines across multiple turns!
-    if (outroHitAt >= 0 && lines.length >= outroHitAt + 2) {
+    if (outroHitAt >= 0 && turnCount >= outroHitAt + 2) {
       break;
     }
-    if (outroHitAt < 0 && lines.length >= 8 && outroRe.test(text)) {
-      outroHitAt = lines.length;
+    if (outroHitAt < 0 && turnCount >= 8 && outroRe.test(text)) {
+      outroHitAt = turnCount;
     }
-    if (lines.length >= 24) {
+    if (turnCount >= 24) {
       break;
     }
   }
-  return lines;
+  return items;
 }
 
+// Guarantee every segment uses multiple fresh, well-spaced SFX (never zero, never back-to-back spam).
+function ensureSegmentSfx(
+  items: StitchItem[],
+  mode: 'talk' | 'news' | 'qa' | 'larry' | 'commercial',
+  minCount: number,
+  maxCount: number,
+): StitchItem[] {
+  // Collapse adjacent SFX and cap total SFX to maxCount
+  const cleaned: StitchItem[] = [];
+  const used = new Set<SfxKind>();
+  let sfxCount = 0;
+  for (const it of items) {
+    if (it.kind === 'sfx') {
+      if (cleaned[cleaned.length - 1]?.kind === 'sfx') continue;
+      if (sfxCount >= maxCount) continue;
+      cleaned.push(it);
+      used.add(it.sfx);
+      sfxCount += 1;
+    } else {
+      cleaned.push(it);
+    }
+  }
+
+  // 1. Opening stinger if missing at index 0
+  if (sfxCount < minCount && cleaned[0]?.kind !== 'sfx') {
+    cleaned.unshift({ kind: 'sfx', sfx: pickFallbackSfx(mode, used, 'open') });
+    sfxCount += 1;
+  }
+
+  // 2. Closing lead-out SFX if missing at the very end
+  if (sfxCount < minCount && cleaned[cleaned.length - 1]?.kind !== 'sfx') {
+    cleaned.push({ kind: 'sfx', sfx: pickFallbackSfx(mode, used, 'close') });
+    sfxCount += 1;
+  }
+
+  // 3. Evenly spaced mid-segment SFX beats so every segment has multiple rich accents
+  if (sfxCount < minCount) {
+    const turnIndices: number[] = [];
+    for (let i = 0; i < cleaned.length; i++) {
+      if (cleaned[i]!.kind === 'turn') turnIndices.push(i);
+    }
+    const needed = minCount - sfxCount;
+    if (turnIndices.length >= 2) {
+      const insertPositions: number[] = [];
+      for (let k = 1; k <= needed; k++) {
+        const ti = Math.floor((k * turnIndices.length) / (needed + 1));
+        const pos = turnIndices[Math.min(turnIndices.length - 1, Math.max(1, ti))]!;
+        if (!insertPositions.includes(pos)) insertPositions.push(pos);
+      }
+      insertPositions.sort((a, b) => b - a);
+      for (const pos of insertPositions) {
+        if (cleaned[pos - 1]?.kind === 'sfx' || cleaned[pos]?.kind === 'sfx') continue;
+        cleaned.splice(pos, 0, { kind: 'sfx', sfx: pickFallbackSfx(mode, used, 'mid') });
+        sfxCount += 1;
+      }
+    }
+  }
+
+  return cleaned;
+}
+
+const BROADCAST_VOICE_MASTER_AF =
+  'highpass=f=75,' +
+  'equalizer=f=180:t=q:w=1.2:g=1.6,' +
+  'equalizer=f=3200:t=q:w=1.5:g=1.3,' +
+  'equalizer=f=6800:t=q:w=2.0:g=-1.8,' +
+  'acompressor=threshold=-20dB:ratio=2.4:attack=12:release=160,' +
+  'loudnorm=I=-16:TP=-1.5:LRA=11';
+
 async function stitchSpokenMp3(
-  turns: Array<{ speaker: SpeakerSlot; name: string; voice: string; text: string }>,
+  items: StitchItem[],
   workDir: string,
   outMp3: string,
-): Promise<{ durationSec: number; timeline: TranscriptLine[] }> {
-  // Always remove the work dir, even when a TTS turn or ffmpeg fails (VM 130 had 14 orphaned
-  // tmp/<id> dirs, 68 MB, on 2026-11-29). Render the mp3 inside it and rename into place last, so a
-  // kill mid-encode can never leave a truncated mp3 sitting in QUEUE_DIR or PRIORITY_DIR.
+): Promise<{ durationSec: number; timeline: TranscriptLine[]; sfxCount: number }> {
   try {
-    return await stitchSpokenMp3Inner(turns, workDir, outMp3);
+    return await stitchSpokenMp3Inner(items, workDir, outMp3);
   } finally {
     await rm(workDir, { recursive: true, force: true }).catch(() => {});
   }
 }
 
 async function stitchSpokenMp3Inner(
-  turns: Array<{ speaker: SpeakerSlot; name: string; voice: string; text: string }>,
+  items: StitchItem[],
   workDir: string,
   outMp3: string,
-): Promise<{ durationSec: number; timeline: TranscriptLine[] }> {
+): Promise<{ durationSec: number; timeline: TranscriptLine[]; sfxCount: number }> {
   await mkdir(workDir, { recursive: true });
-  const gapWav = join(workDir, 'gap.wav');
-  // 0.42s natural studio breath between speaker turns
-  await runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=mono', '-t', '0.42', gapWav]);
+  const gapNormal = join(workDir, 'gap-normal.wav');
+  const gapQuick = join(workDir, 'gap-quick.wav');
+  const gapSfx = join(workDir, 'gap-sfx.wav');
+  // Tight, natural studio conversation cadence (tts.py already trims excess dead silence cleanly)
+  await Promise.all([
+    runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=mono', '-t', '0.18', gapNormal]),
+    runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=mono', '-t', '0.11', gapQuick]),
+    runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=mono', '-t', '0.09', gapSfx]),
+  ]);
 
   const concatEntries: string[] = [];
   const timeline: TranscriptLine[] = [];
   let cursor = 0;
+  let turnIdx = 0;
+  let sfxIdx = 0;
 
-  for (let i = 0; i < turns.length; i++) {
-    const t = turns[i]!;
-    const turnWav = join(workDir, `turn-${String(i).padStart(2, '0')}.wav`);
-    const dur = await synthesizeTurn(t.text, t.voice, turnWav);
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i]!;
+    if (it.kind === 'sfx') {
+      const sfxWav = join(workDir, `sfx-${String(sfxIdx++).padStart(2, '0')}-${it.sfx}.wav`);
+      const dur = await renderSfxWav(it.sfx, sfxWav);
+      concatEntries.push(`file '${sfxWav}'`);
+      cursor += dur;
+      if (i < items.length - 1) {
+        concatEntries.push(`file '${gapSfx}'`);
+        cursor += 0.09;
+      }
+      continue;
+    }
+
+    const turnWav = join(workDir, `turn-${String(turnIdx++).padStart(2, '0')}.wav`);
+    const dur = await synthesizeTurn(it.text, it.voice, turnWav);
     const startSec = Number(cursor.toFixed(2));
     cursor += dur;
     timeline.push({
-      speaker: t.speaker,
-      name: t.name,
-      voice: t.voice,
-      text: t.text,
+      speaker: it.speaker,
+      name: it.name,
+      voice: it.voice,
+      text: it.text,
       startSec,
       endSec: Number(cursor.toFixed(2)),
     });
     concatEntries.push(`file '${turnWav}'`);
-    if (i < turns.length - 1) {
-      concatEntries.push(`file '${gapWav}'`);
-      cursor += 0.42;
+    if (i < items.length - 1) {
+      const nextIsSfx = items[i + 1]?.kind === 'sfx';
+      const isQuickCue = it.text.length < 95 || it.text.endsWith('?') || it.text.endsWith('!');
+      if (nextIsSfx) {
+        concatEntries.push(`file '${gapSfx}'`);
+        cursor += 0.09;
+      } else if (isQuickCue) {
+        concatEntries.push(`file '${gapQuick}'`);
+        cursor += 0.11;
+      } else {
+        concatEntries.push(`file '${gapNormal}'`);
+        cursor += 0.18;
+      }
     }
   }
 
@@ -473,11 +631,11 @@ async function stitchSpokenMp3Inner(
   await writeFile(listFile, concatEntries.join('\n') + '\n');
   const stagedMp3 = join(workDir, 'out.mp3');
 
-  // Stitch, warm radio voice EQ + gentle compression + -16 LUFS loudnorm, 192k stereo 44.1kHz MP3
+  // Stitch with studio mic warmth/clarity/de-ess EQ + gentle compression + -16 LUFS broadcast loudnorm
   const { code, stderr } = await runCmd([
     'ffmpeg', '-y',
     '-f', 'concat', '-safe', '0', '-i', listFile,
-    '-af', 'highpass=f=75,acompressor=threshold=-20dB:ratio=2.5:attack=15:release=180,loudnorm=I=-16:TP=-1.5:LRA=11',
+    '-af', BROADCAST_VOICE_MASTER_AF,
     '-ar', '44100', '-ac', '2', '-c:a', 'libmp3lame', '-b:a', '192k',
     stagedMp3,
   ]);
@@ -486,7 +644,7 @@ async function stitchSpokenMp3Inner(
   const durationSec = await probeDuration(stagedMp3);
   if (durationSec <= 0) throw new Error('ffmpeg stitch produced unreadable audio');
   await rename(stagedMp3, outMp3);
-  return { durationSec, timeline };
+  return { durationSec, timeline, sfxCount: sfxIdx };
 }
 
 async function buildTalkSegment(
@@ -522,6 +680,9 @@ async function buildTalkSegment(
     ? `You are writing an honest, rigorously grounded TECH & LINUX NEWS DESK segment for NIX/FM (radio.nixfred.com). Cover ONLY the real verified news story provided below — cite the real publication/outlet clearly, break down what actually happened using ONLY the verified article facts, and discuss why it matters to engineers and builders. Do NOT shoehorn Fred Nix, nixfred.com, Omarchy, NixNet, or Cognition Mesh into an unrelated news story!`
     : `You are writing an honest, grounded broadcast talk radio segment for NIX/FM (radio.nixfred.com), a 24/7 tech talk show covering the nixfred.com portal, the open-source APPs Fred Nix builds, his 80+ active websites & B-Side deep cuts, and NixNet (nixfred.cloud). Stay focused tightly on the assigned TOPIC below — do NOT shoehorn Cognition Mesh into unrelated episodes unless Cognition Mesh IS the assigned topic.`;
 
+  const sfxMode: 'news' | 'larry' | 'talk' = isNews ? 'news' : isLarryGuest ? 'larry' : 'talk';
+  const sfxPalette = formatPromptSfxPalette(sfxMode, 14);
+
   const system = `${stationIntro}
 
 ${hostBlock}
@@ -529,9 +690,12 @@ ${hostBlock}
 FORMAT RULES (STRICT):
 - Write EXACTLY ${turnTarget} alternating speaker turns, then wrap up cleanly on a strong engineering takeaway and a crisp, upbeat 1-line FM toss to a quick Omarchy music track (keeping NIX/FM rolling 24/7 — never say the show is over, and NEVER do existential dread, begging for rescue, or "trapped in the machine" bits).
 - Aim for ${wordTarget} across the conversation.
-- Write natural, human, contractions-heavy spoken English with sharp, grounded curiosity and crisp studio chemistry. Use expressive punctuation (!, ?, ...) naturally.
+- SMOOTH BROADCAST SPEECH (PRIORITY): Write for the EAR, not the eye! Use natural, contractions-heavy spoken English, crisp breathable clauses with natural commas, and smooth conversational rhythm. Keep every sentence easy to speak aloud — no nested parentheses, no raw CLI flags stacked together, and no stiff robotic phrasing. Use expressive punctuation (!, ?, ...) naturally.
+- SOUND EFFECTS (MANDATORY — MULTIPLE EVERY SEGMENT): Place 4 to 6 standalone sound effect cues on their own lines between turns to give the show lively FM radio energy (opening stinger, punchlines, big reveals, tech highlights, and closing swoop). Use ONLY tags from this episode's curated board:
+  ${sfxPalette}
+  Put each cue on its OWN line like "[SFX:RADIO_STINGER]" (never inside spoken sentences!).
 - NO DAD JOKES, NO GROANERS, NO PUNS, AND NO RECYCLED CATCHPHRASES (HARD RULE): Do NOT tell dad jokes, cheesy puns, or Linux groaners anywhere in the episode. NEVER reuse tired stock reactions or canned phrases ("revoking your sudo privileges", "before listeners unsubscribe", "that's wild", "that's nuts", "kind of terrifying", "that's either genius or...", "trapped in a loop"). Vary every opening, every reaction, and every transition so no two episodes sound alike!
-- EVERY line MUST start with either "${h1}: " or "${h2}: " (exact prefix, one turn per line, no blank lines inside a turn, no markdown, no stage directions like [laughs] or (sighs)).
+- EVERY spoken line MUST start with either "${h1}: " or "${h2}: " (exact prefix, one turn per line, no blank lines inside a turn, no markdown, no stage directions like [laughs] or (sighs)).
 - ZERO BULLSHIT / TECHNICAL HONESTY (HARD LAW): Our listeners are sharp engineers who will instantly call out fake hype or lies. Stick 100% strictly to the verified facts provided. NEVER exaggerate, oversell, or fabricate quotes, dates, benchmarks, capabilities, architecture, or underlying tech — AND NEVER dismiss a page as "empty", "minimal code", "just a blank 404", or "having nothing behind it". NEVER invent "WebAssembly", "custom kernel", "NixNet deployment", "full operating system", "test real software", fake callers, fake metrics, or fake app names unless that exact fact is explicitly written below. Dry, honest engineering candor beats fake hype every time.
 - URL ACCURACY & CLICKABLE STATION-SITE RULE (MANDATORY — EVERY SINGLE TIME): NEVER invent, guess, or extrapolate ANY URL, subdomain, /path, or GitHub repo path! ONLY state URLs verbatim from the verified facts below (or radio.nixfred.com). EVERY SINGLE TIME you talk about a website, project URL, or news article URL, you MUST explicitly tell listeners they can click the URL right there on the station site (for example: "you can click the URL right there on the station site", "just click the link right there on the station site while you listen", or "the clickable URL is sitting right there on the station site"). Listeners are already on the station site and can see it — NEVER mention a site or news URL without reminding them they can click it right there on the station site!
 - When speaking ANY URL, speak EVERY dot and EVERY slash explicitly.
@@ -554,32 +718,75 @@ FORMAT RULES (STRICT):
 TOPIC: ${topic.title}
 SUBTITLE: ${topic.subtitle}
 SOURCE: ${topic.sourceLabel}
+CLICKABLE URL ON THE STATION SITE: ${topic.sourceUrl}
 ANGLE: ${topic.angle}
 EPISODE CONVERSATION VIBE (keep host reactions fresh and varied): ${convoVibe}
 
 VERIFIED FACTS TO WEAVE INTO THE CONVERSATION:
 ${topic.facts.map((f) => `- ${f}`).join('\n')}
 
-Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now. Keep every technical fact 100% honest and grounded in ONLY the verified facts above, use fresh varied phrasing with zero canned catchphrases or dad jokes, EVERY SINGLE TIME you mention a site or news URL explicitly tell listeners they can click the URL right there on the station site, and close cleanly with a quick, warm FM toss into an Omarchy music track (no existential dread or trapped-AI jokes).`;
+Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 4 to 6 standalone [SFX:...] cues from this episode's board. Keep every technical fact 100% honest and grounded in ONLY the verified facts above, write smooth breathable radio English, use fresh varied phrasing with zero canned catchphrases or dad jokes, EVERY SINGLE TIME you mention a site or news URL explicitly tell listeners they can click the URL right there on the station site, and close cleanly with a quick, warm FM toss into an Omarchy music track (no existential dread or trapped-AI jokes).`;
 
-  const raw = await ollamaChat(system, user, 1300);
+  const raw = await ollamaChat(system, user, 1450);
   const parsedBody = parseDialogue(raw, host1.name, host2.name);
-  if (parsedBody.length < 4) {
-    throw new Error(`Parsed only ${parsedBody.length} dialogue turns for ${host1.name}/${host2.name}`);
+  const parsedTurnsCount = parsedBody.filter((x) => x.kind === 'turn').length;
+  if (parsedTurnsCount < 4) {
+    throw new Error(`Parsed only ${parsedTurnsCount} dialogue turns for ${host1.name}/${host2.name}`);
   }
-  const parsed = parsedBody.slice(0, 14);
+
+  // Keep up to 14 spoken turns while preserving interleaved SFX cues
+  const capped: ParsedDialogueItem[] = [];
+  let keptTurns = 0;
+  for (const item of parsedBody) {
+    if (item.kind === 'turn') {
+      if (keptTurns >= 14) break;
+      capped.push(item);
+      keptTurns += 1;
+    } else {
+      capped.push(item);
+    }
+  }
 
   const verifiedSourceUrl = (await checkUrlLive(topic.sourceUrl)).ok ? topic.sourceUrl : 'https://nixfred.com';
-  const turns = await verifyDialogueTurns(
-    parsed.map((t) => {
+  const rawTurns = capped
+    .filter((x): x is { kind: 'turn'; speaker: 'host1' | 'host2'; text: string } => x.kind === 'turn')
+    .map((t) => {
       const h = t.speaker === 'host1' ? host1 : host2;
       return { speaker: h.slot, name: h.name, voice: h.voice, text: t.text };
-    }),
-    verifiedSourceUrl,
+    });
+  const verifiedTurns = await verifyDialogueTurns(rawTurns, verifiedSourceUrl);
+
+  // Guarantee EVERY site/news episode explicitly reminds listeners they can click the URL right on the station site
+  const hasUrlCallout = verifiedTurns.some((t) =>
+    /\b(?:station\s+site|click\s+(?:the\s+)?(?:url|link))\b/i.test(t.text),
   );
+  if (!hasUrlCallout && verifiedTurns.length > 0 && /^https?:\/\//i.test(verifiedSourceUrl)) {
+    const callouts = [
+      ' And remember, you can click the URL right there on the station site to pull it up while you listen.',
+      ' You can click the URL right there on the station site if you want to check out the full page.',
+      ' Just click the URL right there on the station site to read along while the stream rolls.',
+      ' The clickable URL is sitting right there on the station site, so give it a click anytime.',
+    ];
+    const targetIdx = verifiedTurns.length >= 2 ? verifiedTurns.length - 2 : verifiedTurns.length - 1;
+    const t = verifiedTurns[targetIdx]!;
+    const suffix = callouts[seq % callouts.length]!;
+    t.text = `${t.text.replace(/\s+$/, '')}${/[.!?]$/.test(t.text.trim()) ? '' : '.'}${suffix}`;
+  }
+
+  let vtIdx = 0;
+  const interleaved: StitchItem[] = [];
+  for (const item of capped) {
+    if (item.kind === 'sfx') {
+      interleaved.push({ kind: 'sfx', sfx: item.sfx });
+    } else {
+      const vt = verifiedTurns[vtIdx++];
+      if (vt) interleaved.push({ kind: 'turn', ...vt });
+    }
+  }
+  const stitchItems = ensureSegmentSfx(interleaved, sfxMode, 4, 6);
 
   const outMp3 = join(QUEUE_DIR, `${id}.mp3`);
-  const { durationSec, timeline } = await stitchSpokenMp3(turns, join(TMP_DIR, id), outMp3);
+  const { durationSec, timeline, sfxCount } = await stitchSpokenMp3(stitchItems, join(TMP_DIR, id), outMp3);
   const meta: SegmentMeta = {
     id,
     seq,
@@ -598,7 +805,7 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now. Keep ever
   };
   await writeFileAtomic(join(QUEUE_DIR, `${id}.json`), JSON.stringify(meta, null, 2));
   console.log(
-    `[producer] built ${isNews ? 'NEWS TALK' : isLarryGuest ? 'LARRY GUEST TALK' : 'TALK'} ${id} (${durationSec.toFixed(1)}s, ${turns.length} turns, voices=${host1.name}:${host1.voice} + ${host2.name}:${host2.voice}) — ${topic.title}`,
+    `[producer] built ${isNews ? 'NEWS TALK' : isLarryGuest ? 'LARRY GUEST TALK' : 'TALK'} ${id} (${durationSec.toFixed(1)}s, ${verifiedTurns.length} turns, ${sfxCount} SFX, voices=${host1.name}:${host1.voice} + ${host2.name}:${host2.voice}) — ${topic.title}`,
   );
   return meta;
 }
@@ -630,8 +837,14 @@ Write the 20-to-30-second radio commercial now.`;
     console.warn(`[url-guard] BLOCKED dead spot URL "${b.raw}" (${b.url} -> HTTP ${b.status || 'ERR'}) -> "${b.replacement}"`);
   }
   const outMp3 = join(QUEUE_DIR, `${id}.mp3`);
-  const { durationSec, timeline } = await stitchSpokenMp3(
-    [{ speaker: 'announcer', name: announcer.name, voice: announcer.voice, text: script }],
+  const spotItems = ensureSegmentSfx(
+    [{ kind: 'turn', speaker: 'announcer', name: announcer.name, voice: announcer.voice, text: script }],
+    'commercial',
+    2,
+    2,
+  );
+  const { durationSec, timeline, sfxCount } = await stitchSpokenMp3(
+    spotItems,
     join(TMP_DIR, id),
     outMp3,
   );
@@ -651,7 +864,7 @@ Write the 20-to-30-second radio commercial now.`;
     lines: timeline,
   };
   await writeFileAtomic(join(QUEUE_DIR, `${id}.json`), JSON.stringify(meta, null, 2));
-  console.log(`[producer] built COMMERCIAL ${id} (${durationSec.toFixed(1)}s, voice=${announcer.voice}) — ${spot.title}`);
+  console.log(`[producer] built COMMERCIAL ${id} (${durationSec.toFixed(1)}s, ${sfxCount} SFX, voice=${announcer.voice}) — ${spot.title}`);
   return meta;
 }
 
@@ -930,6 +1143,8 @@ async function buildListenerQaSegment(
   ];
   const angle = handoffAngles[Math.floor(Math.random() * handoffAngles.length)]!;
 
+  const qaSfxPalette = formatPromptSfxPalette('qa', 10);
+
   const system = `You are writing a tight, honest, laser-focused live audience Q&A drop-in for NIX/FM (radio.nixfred.com) that slides seamlessly into the 24/7 broadcast.
 
 HOSTS ON THE MIC:
@@ -948,8 +1163,10 @@ ANSWER-THE-QUESTION RULES (HARD LAWS — NEVER VIOLATE):
 
 FORMAT RULES (STRICT):
 - Write 4 to 8 alternating speaker turns matching the depth of the question (4-6 turns for casual/simple questions, 6-8 turns for deep webpage or technical questions).
-- EVERY line MUST start with either "${h1}: " or "LARRY: " (exact prefix, one turn per line, no markdown, NO stage directions like [laughs], (dry laugh), or "Groans").
-- Use natural spoken contractions and expressive punctuation (!, ?, ...) so the delivery feels alive while staying accurate.
+- EVERY spoken line MUST start with either "${h1}: " or "LARRY: " (exact prefix, one turn per line, no markdown, NO stage directions like [laughs], (dry laugh), or "Groans").
+- SOUND EFFECTS (MANDATORY — 2 TO 4 PER Q&A): Place 2 to 4 standalone [SFX:...] cues on their own lines (for example on incoming hotline arrival, Larry's sharpest punchline, and smooth sign-off) using ONLY tags from:
+  ${qaSfxPalette}
+- SMOOTH BROADCAST SPEECH: Write crisp, breathable spoken clauses with natural contractions and expressive punctuation (!, ?, ...) so delivery flows effortlessly on air.
 - NO DAD JOKES OR CHEESY PUNS — USE LARRY'S REAL SNARK: No cheesy dad jokes or forced puns, ever. Instead, let Larry's real canonical humor shine: dry, deadpan, razor-sharp, affectionately snarky wit and observational zingers (he IS funny and snarky, never stiff or humorless!). Keep the handoff back to NIX/FM warm and natural (no existential dread or trapped-AI jokes).
 - URL ACCURACY & CLICKABLE STATION-SITE RULE (MANDATORY — EVERY SINGLE TIME): NEVER invent, guess, or extrapolate ANY URL or GitHub repo path. ONLY mention URLs that appear verbatim in the verified facts below (or nixfred.com, omarchy.nixfred.com, nixfred.cloud, radio.nixfred.com). Do NOT promote nixfredos.com. EVERY SINGLE TIME you mention a website or news URL, explicitly tell the listener they can click the URL right there on the station site!
 - NEVER say the show is ending. Slide smoothly back into NIX/FM (24/7 nonstop).
@@ -969,24 +1186,49 @@ ${(q.facts || []).map((f) => `- ${f}`).join('\n')}
 
 Answer the listener's EXACT question ("${q.question}") directly, honestly, and accurately using ONLY the verified facts above. Do NOT go off on unrelated tangents (do NOT lecture about LGMS unless they asked about memory/LGMS), and do NOT invent anything to pad the length.`;
 
-  const raw = await ollamaChat(system, user, 900);
+  const raw = await ollamaChat(system, user, 950);
   const parsed = parseDialogue(raw, host1.name, host2.name);
-  if (parsed.length < 2) {
-    throw new Error(`Parsed only ${parsed.length} Q&A turns`);
+  const parsedQaTurns = parsed.filter((x) => x.kind === 'turn').length;
+  if (parsedQaTurns < 2) {
+    throw new Error(`Parsed only ${parsedQaTurns} Q&A turns`);
+  }
+
+  const cappedQa: ParsedDialogueItem[] = [];
+  let keptQa = 0;
+  for (const item of parsed) {
+    if (item.kind === 'turn') {
+      if (keptQa >= 10) break;
+      cappedQa.push(item);
+      keptQa += 1;
+    } else {
+      cappedQa.push(item);
+    }
   }
 
   const qaFallbackUrl = q.sources?.[0] || 'https://nixfred.com';
   const verifiedQaSourceUrl = (await checkUrlLive(qaFallbackUrl)).ok ? qaFallbackUrl : 'https://nixfred.com';
-  const turns = await verifyDialogueTurns(
-    parsed.slice(0, 10).map((t) => {
+  const rawQaTurns = cappedQa
+    .filter((x): x is { kind: 'turn'; speaker: 'host1' | 'host2'; text: string } => x.kind === 'turn')
+    .map((t) => {
       const h = t.speaker === 'host1' ? host1 : host2;
       return { speaker: h.slot, name: h.name, voice: h.voice, text: t.text };
-    }),
-    verifiedQaSourceUrl,
-  );
+    });
+  const verifiedQaTurns = await verifyDialogueTurns(rawQaTurns, verifiedQaSourceUrl);
+
+  let qIdx = 0;
+  const interleavedQa: StitchItem[] = [];
+  for (const item of cappedQa) {
+    if (item.kind === 'sfx') {
+      interleavedQa.push({ kind: 'sfx', sfx: item.sfx });
+    } else {
+      const vt = verifiedQaTurns[qIdx++];
+      if (vt) interleavedQa.push({ kind: 'turn', ...vt });
+    }
+  }
+  const stitchQaItems = ensureSegmentSfx(interleavedQa, 'qa', 3, 4);
 
   const outMp3 = join(PRIORITY_DIR, `${id}.mp3`);
-  const { durationSec, timeline } = await stitchSpokenMp3(turns, join(TMP_DIR, id), outMp3);
+  const { durationSec, timeline } = await stitchSpokenMp3(stitchQaItems, join(TMP_DIR, id), outMp3);
   const shortQ = q.question.length > 64 ? q.question.slice(0, 61) + '...' : q.question;
   const meta: SegmentMeta = {
     id,
@@ -1048,6 +1290,8 @@ async function main() {
     await recoverInflightQuestions();
   }
   await waitForKokoro();
+  const warmedSfx = await prewarmSfxCache();
+  console.log(`[sfx] broadcast SFX library ready (${SFX_COUNT} effects total, ${warmedSfx} freshly cached)`);
 
   const harvester = new UniverseHarvester();
   const bumpers = new OmarchyBumperPicker();

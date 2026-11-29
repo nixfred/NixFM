@@ -191,11 +191,57 @@ const CORRECTIONS: Array<[RegExp, string]> = [
   ...LEXICON_RULES,
 ];
 
+function smoothVersionsAndSymbols(text: string): string {
+  let s = text;
+  // Expand semantic/version strings: v2.14.3 -> "version 2 point 14 point 3", 6.12.1 -> "6 point 12 point 1"
+  // (skip 4-octet IPv4 addresses like 127.0.0.1)
+  s = s.replace(/\bv(\d+(?:\.\d+){1,2})\b/gi, (_, ver: string) => `version ${ver.replace(/\./g, ' point ')}`);
+  s = s.replace(/(?<![\d.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\d.])/g, '$1 point $2 point $3');
+  // Spoken operators & technical symbols
+  s = s
+    .replace(/\s*(?:->|=>)\s*/g, ' to ')
+    .replace(/\s*>=\s*/g, ' greater than or equal to ')
+    .replace(/\s*<=\s*/g, ' less than or equal to ')
+    .replace(/\s*!=\s*/g, ' not equal to ')
+    .replace(/\s*&&\s*/g, ' and ')
+    .replace(/\s+[&+]\s+/g, ' and ')
+    .replace(/(\d+(?:\.\d+)?)%/g, '$1 percent')
+    .replace(/#(\d+)\b/g, 'number $1')
+    .replace(/\b(\d+)\/(\d+)\b/g, '$1 of $2');
+  return s;
+}
+
+function smoothBroadcastCadence(text: string): string {
+  let s = text
+    // Smooth any remaining mid-word slashes (like "FP4/BF16" or "read/write") after URL & lexicon passes
+    .replace(/([A-Za-z0-9])\/([A-Za-z0-9])/g, '$1 and $2')
+    // Turn short parenthetical asides into natural comma-paused spoken clauses
+    .replace(/\(([^()]{2,65})\)/g, ', $1, ')
+    // Semicolons and mid-sentence colons pause smoother as commas for neural TTS
+    .replace(/\s*;\s*/g, ', ')
+    .replace(/([A-Za-z0-9]):\s+/g, '$1, ')
+    // Collapse awkward repeated or trailing punctuation
+    .replace(/,\s*([.!?])/g, '$1')
+    .replace(/,\s*,+/g, ', ')
+    .replace(/\s+([,!?])/g, '$1')
+    .replace(/\.{4,}/g, '...')
+    .replace(/\s+/g, ' ')
+    .trim();
+  // Ensure every spoken turn ends with clean terminal punctuation so PocketTTS resolves intonation smoothly
+  if (s && !/[.!?]$/.test(s)) {
+    s += '.';
+  }
+  return s;
+}
+
 export function prepareForTts(raw: string, voice = ''): string {
   const engine: 'pocket' | 'kokoro' = /^(?:am|bm|af|bf)_/.test(voice) ? 'kokoro' : 'pocket';
   let text = raw
     .replace(/```[\s\S]*?```/g, ' ')
-    .replace(/\bx86_64\b/gi, 'X eighty six sixty four')
+    .replace(/\bx86[_-]64\b/gi, 'X eighty six sixty four')
+    .replace(/\s*(?:->|=>)\s*/g, ' to ')
+    .replace(/\s*>=\s*/g, ' greater than or equal to ')
+    .replace(/\s*<=\s*/g, ' less than or equal to ')
     .replace(/[*_`#>~|]/g, '')
     .replace(/\[[^\]]{1,40}\]/g, ' ')
     .replace(/\((?:dry\s+)?(?:laugh(?:s|ing)?|chuckle(?:s|ing)?|sigh(?:s|ing)?|groan(?:s|ing)?|whisper(?:s|ing)?|pause(?:s)?|deadpan|beat|laughs\s+softly|snicker(?:s)?)\)/gi, ' ')
@@ -213,11 +259,14 @@ export function prepareForTts(raw: string, voice = ''): string {
   // Convert any remaining standalone word/path slashes like "/portfolio" -> "slash portfolio"
   text = text.replace(/(^|\s)\/([a-z0-9][a-z0-9._-]*)/gi, (_, pre: string, seg: string) => `${pre}slash ${speakPathSegment(seg)}`);
 
+  // Smooth versions, operators, and technical symbols before lexicon pass
+  text = smoothVersionsAndSymbols(text);
+
   for (const [re, rep] of CORRECTIONS) {
     text = text.replace(re, rep);
   }
   text = fixLiveHomograph(text, engine);
-  return text.replace(/\s+/g, ' ').trim();
+  return smoothBroadcastCadence(text);
 }
 
 export function cleanDisplay(raw: string): string {

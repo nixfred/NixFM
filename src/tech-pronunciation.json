@@ -1,350 +1,3872 @@
 {
   "name": "nixfm-tech-pronunciation-lexicon",
-  "version": "1.0.0",
-  "description": "Plain-English TTS phonetic respelling lexicon for Linux, AI/ML, networking, cloud, databases, audio, and developer terminology. Designed for neural TTS engines without IPA phoneme dictionaries (PocketTTS, Kokoro, Piper, ElevenLabs).",
+  "version": "2.0.0",
+  "description": "Comprehensive 600+ term plain-English TTS phonetic respelling lexicon for Linux, Arch/Omarchy, AI/ML, networking, security, cloud, databases, audio, and developer terminology. Tuned for neural TTS engines (Kyutai PocketTTS, Kokoro) with case-sensitive acronym guards.",
   "entries": [
-    { "term": "PostgreSQL", "spoken": "post-gress Q L", "category": "databases" },
-    { "term": "Postgres", "spoken": "post-gress", "category": "databases" },
-    { "term": "SQLite", "spoken": "S Q Lite", "category": "databases" },
-    { "term": "MySQL", "spoken": "my sequel", "category": "databases" },
-    { "term": "MariaDB", "spoken": "Maria D B", "category": "databases" },
-    { "term": "DuckDB", "spoken": "Duck D B", "category": "databases" },
-    { "term": "MongoDB", "spoken": "Mongo D B", "category": "databases" },
-    { "term": "NoSQL", "spoken": "no sequel", "category": "databases" },
-    { "term": "GraphQL", "spoken": "Graph Q L", "category": "databases" },
-    { "term": "ClickHouse", "spoken": "Click House", "category": "databases" },
-    { "term": "SQL", "spoken": "sequel", "caseSensitive": true, "category": "databases" },
-    { "term": "ORM", "spoken": "O R M", "caseSensitive": true, "category": "databases" },
-    { "term": "WAL", "spoken": "W A L", "caseSensitive": true, "category": "databases" },
-    { "term": "CRUD", "spoken": "crud", "caseSensitive": true, "category": "databases" },
-    { "term": "ACID", "spoken": "acid", "caseSensitive": true, "category": "databases" },
-
-    { "term": "Kubernetes", "spoken": "koober-net-eez", "category": "infra" },
-    { "term": "kubectl", "spoken": "kube control", "category": "infra" },
-    { "term": "k8s", "spoken": "koober-net-eez", "category": "infra" },
-    { "term": "k3s", "spoken": "K three S", "category": "infra" },
-    { "term": "nginx", "spoken": "engine X", "category": "infra" },
-    { "term": "Traefik", "spoken": "traffic", "category": "infra" },
-    { "term": "HAProxy", "spoken": "H A proxy", "category": "infra" },
-    { "term": "Ceph", "spoken": "seff", "category": "infra" },
-    { "term": "Proxmox", "spoken": "Procks-mocks", "category": "infra" },
-    { "term": "cloudflared", "spoken": "Cloudflare D", "category": "infra" },
-    { "term": "WireGuard", "spoken": "Wire Guard", "category": "infra" },
-    { "term": "Tailscale", "spoken": "Tail scale", "category": "infra" },
-    { "term": "Grafana", "spoken": "gruh-fah-nuh", "category": "infra" },
-    { "term": "Prometheus", "spoken": "Pro-me-thee-us", "category": "infra" },
-    { "term": "Istio", "spoken": "ees-tee-oh", "category": "infra" },
-    { "term": "Terraform", "spoken": "Terra-form", "category": "infra" },
-    { "term": "OpenTofu", "spoken": "Open Tofu", "category": "infra" },
-    { "term": "Ansible", "spoken": "An-sih-bul", "category": "infra" },
-    { "term": "Podman", "spoken": "Pod man", "category": "infra" },
-    { "term": "containerd", "spoken": "container D", "category": "infra" },
-    { "term": "systemd", "spoken": "system D", "category": "linux" },
-    { "term": "systemctl", "spoken": "system control", "category": "linux" },
-    { "term": "journalctl", "spoken": "journal control", "category": "linux" },
-    { "term": "loginctl", "spoken": "login control", "category": "linux" },
-    { "term": "hostnamectl", "spoken": "hostname control", "category": "linux" },
-    { "term": "timedatectl", "spoken": "time date control", "category": "linux" },
-    { "term": "networkctl", "spoken": "network control", "category": "linux" },
-    { "term": "resolvectl", "spoken": "resolve control", "category": "linux" },
-    { "term": "sysctl", "spoken": "sys control", "category": "linux" },
-    { "term": "dmesg", "spoken": "D message", "category": "linux" },
-    { "term": "fsck", "spoken": "F S C K", "category": "linux" },
-    { "term": "chmod", "spoken": "ch-mod", "category": "linux" },
-    { "term": "chown", "spoken": "ch-own", "category": "linux" },
-    { "term": "chgrp", "spoken": "ch-group", "category": "linux" },
-    { "term": "sudo", "spoken": "soo-doo", "category": "linux" },
-    { "term": "sudoers", "spoken": "soo-doo-ers", "category": "linux" },
-    { "term": "rsync", "spoken": "R sync", "category": "linux" },
-    { "term": "tmux", "spoken": "tee-mux", "category": "linux" },
-    { "term": "htop", "spoken": "H top", "category": "linux" },
-    { "term": "btop", "spoken": "B top", "category": "linux" },
-    { "term": "nvtop", "spoken": "N V top", "category": "linux" },
-    { "term": "iotop", "spoken": "I O top", "category": "linux" },
-    { "term": "lsof", "spoken": "L S O F", "category": "linux" },
-    { "term": "strace", "spoken": "S trace", "category": "linux" },
-    { "term": "ltrace", "spoken": "L trace", "category": "linux" },
-    { "term": "grep", "spoken": "grep", "category": "linux" },
-    { "term": "ripgrep", "spoken": "rip grep", "category": "linux" },
-    { "term": "awk", "spoken": "awk", "category": "linux" },
-    { "term": "xargs", "spoken": "X args", "category": "linux" },
-    { "term": "fzf", "spoken": "F Z F", "category": "linux" },
-    { "term": "jq", "spoken": "J Q", "category": "linux" },
-    { "term": "yq", "spoken": "Y Q", "category": "linux" },
-    { "term": "cURL", "spoken": "curl", "caseSensitive": true, "category": "linux" },
-    { "term": "eBPF", "spoken": "E B P F", "category": "linux" },
-    { "term": "cgroups", "spoken": "C groups", "category": "linux" },
-    { "term": "cgroup", "spoken": "C group", "category": "linux" },
-    { "term": "glibc", "spoken": "G lib C", "category": "linux" },
-    { "term": "musl", "spoken": "muscle", "category": "linux" },
-    { "term": "Btrfs", "spoken": "butter F S", "category": "linux" },
-    { "term": "ext4", "spoken": "E X T four", "category": "linux" },
-    { "term": "XFS", "spoken": "X F S", "caseSensitive": true, "category": "linux" },
-    { "term": "ZFS", "spoken": "Z F S", "caseSensitive": true, "category": "linux" },
-    { "term": "FUSE", "spoken": "fuse", "caseSensitive": true, "category": "linux" },
-    { "term": "tmpfs", "spoken": "temp F S", "category": "linux" },
-    { "term": "procfs", "spoken": "proc F S", "category": "linux" },
-    { "term": "sysfs", "spoken": "sys F S", "category": "linux" },
-    { "term": "initramfs", "spoken": "init ram F S", "category": "linux" },
-    { "term": "udev", "spoken": "U dev", "category": "linux" },
-    { "term": "dbus", "spoken": "D bus", "category": "linux" },
-    { "term": "D-Bus", "spoken": "D bus", "category": "linux" },
-    { "term": "PipeWire", "spoken": "Pipe Wire", "category": "linux" },
-    { "term": "PulseAudio", "spoken": "Pulse Audio", "category": "linux" },
-    { "term": "ALSA", "spoken": "Al-suh", "caseSensitive": true, "category": "linux" },
-    { "term": "Wayland", "spoken": "Way-land", "category": "linux" },
-    { "term": "XWayland", "spoken": "X Way-land", "category": "linux" },
-    { "term": "X11", "spoken": "X eleven", "category": "linux" },
-    { "term": "Xorg", "spoken": "X org", "category": "linux" },
-    { "term": "Hyprland", "spoken": "Hyper-land", "category": "linux" },
-    { "term": "Waybar", "spoken": "Way bar", "category": "linux" },
-    { "term": "Neovim", "spoken": "neo vim", "category": "linux" },
-    { "term": "Alacritty", "spoken": "alacrity", "category": "linux" },
-    { "term": "Ghostty", "spoken": "Ghost-ee", "category": "linux" },
-    { "term": "Zellij", "spoken": "Zell-idge", "category": "linux" },
-    { "term": "NixOS", "spoken": "Nix O S", "category": "linux" },
-    { "term": "Arch", "spoken": "Arch", "caseSensitive": true, "category": "linux" },
-    { "term": "Debian", "spoken": "Deb-ee-an", "category": "linux" },
-    { "term": "Ubuntu", "spoken": "oo-boon-too", "category": "linux" },
-    { "term": "Fedora", "spoken": "Feh-dor-ah", "category": "linux" },
-    { "term": "Gentoo", "spoken": "Gen-too", "category": "linux" },
-    { "term": "openSUSE", "spoken": "open soo-zuh", "category": "linux" },
-    { "term": "SUSE", "spoken": "soo-zuh", "caseSensitive": true, "category": "linux" },
-    { "term": "GNOME", "spoken": "guh-nome", "caseSensitive": true, "category": "linux" },
-    { "term": "KDE", "spoken": "K D E", "caseSensitive": true, "category": "linux" },
-    { "term": "XFCE", "spoken": "X F C E", "caseSensitive": true, "category": "linux" },
-    { "term": "GTK4", "spoken": "G T K four", "category": "linux" },
-    { "term": "GTK", "spoken": "G T K", "caseSensitive": true, "category": "linux" },
-    { "term": "QML", "spoken": "Q M L", "caseSensitive": true, "category": "linux" },
-    { "term": "dpkg", "spoken": "D package", "category": "linux" },
-    { "term": "Flatpak", "spoken": "Flat pack", "category": "linux" },
-    { "term": "AppImage", "spoken": "App Image", "category": "linux" },
-    { "term": "AUR", "spoken": "A U R", "caseSensitive": true, "category": "linux" },
-    { "term": "RPM", "spoken": "R P M", "caseSensitive": true, "category": "linux" },
-    { "term": "DNF", "spoken": "D N F", "caseSensitive": true, "category": "linux" },
-    { "term": "APK", "spoken": "A P K", "caseSensitive": true, "category": "linux" },
-    { "term": "GNU", "spoken": "guh-new", "caseSensitive": true, "category": "linux" },
-    { "term": "POSIX", "spoken": "pah-zix", "caseSensitive": true, "category": "linux" },
-    { "term": "SIGKILL", "spoken": "Sig-kill", "category": "linux" },
-    { "term": "SIGTERM", "spoken": "Sig-term", "category": "linux" },
-    { "term": "SIGHUP", "spoken": "Sig-hup", "category": "linux" },
-    { "term": "SIGINT", "spoken": "Sig-int", "category": "linux" },
-    { "term": "SELinux", "spoken": "S E Linux", "category": "linux" },
-    { "term": "AppArmor", "spoken": "App Armor", "category": "linux" },
-    { "term": "nftables", "spoken": "N F tables", "category": "linux" },
-    { "term": "iptables", "spoken": "I P tables", "category": "linux" },
-    { "term": "ufw", "spoken": "U F W", "category": "linux" },
-    { "term": "cron", "spoken": "krawn", "category": "linux" },
-    { "term": "crontab", "spoken": "krawn tab", "category": "linux" },
-    { "term": "stdin", "spoken": "standard in", "category": "linux" },
-    { "term": "stdout", "spoken": "standard out", "category": "linux" },
-    { "term": "stderr", "spoken": "standard error", "category": "linux" },
-    { "term": "stdio", "spoken": "standard I O", "category": "linux" },
-    { "term": "tty", "spoken": "T T Y", "category": "linux" },
-    { "term": "pty", "spoken": "P T Y", "category": "linux" },
-    { "term": "sshd", "spoken": "S S H D", "category": "linux" },
-    { "term": "Phoronix", "spoken": "for-on-ix", "category": "linux" },
-
-    { "term": "Ollama", "spoken": "Oh-lah-mah", "category": "ai" },
-    { "term": "vLLM", "spoken": "V L L M", "category": "ai" },
-    { "term": "llama.cpp", "spoken": "llama C plus plus", "category": "ai" },
-    { "term": "GGUF", "spoken": "G G U F", "category": "ai" },
-    { "term": "LoRA", "spoken": "lore-ah", "caseSensitive": true, "category": "ai" },
-    { "term": "QLoRA", "spoken": "Q lore-ah", "category": "ai" },
-    { "term": "PyTorch", "spoken": "Pie Torch", "category": "ai" },
-    { "term": "ONNX", "spoken": "onyx", "caseSensitive": true, "category": "ai" },
-    { "term": "CUDA", "spoken": "koo-dah", "caseSensitive": true, "category": "ai" },
-    { "term": "ROCm", "spoken": "rock-em", "category": "ai" },
-    { "term": "Vulkan", "spoken": "Vulcan", "category": "ai" },
-    { "term": "OpenCL", "spoken": "Open C L", "category": "ai" },
-    { "term": "WebGPU", "spoken": "Web G P U", "category": "ai" },
-    { "term": "WebGL", "spoken": "Web G L", "category": "ai" },
-    { "term": "VRAM", "spoken": "V ram", "caseSensitive": true, "category": "ai" },
-    { "term": "SRAM", "spoken": "S ram", "caseSensitive": true, "category": "ai" },
-    { "term": "DRAM", "spoken": "D ram", "caseSensitive": true, "category": "ai" },
-    { "term": "HBM", "spoken": "H B M", "caseSensitive": true, "category": "ai" },
-    { "term": "TPU", "spoken": "T P U", "caseSensitive": true, "category": "ai" },
-    { "term": "TPUs", "spoken": "T P use", "caseSensitive": true, "category": "ai" },
-    { "term": "NPU", "spoken": "N P U", "caseSensitive": true, "category": "ai" },
-    { "term": "NPUs", "spoken": "N P use", "caseSensitive": true, "category": "ai" },
-    { "term": "GPU", "spoken": "G P U", "caseSensitive": true, "category": "ai" },
-    { "term": "GPUs", "spoken": "G P use", "caseSensitive": true, "category": "ai" },
-    { "term": "CPU", "spoken": "C P U", "caseSensitive": true, "category": "ai" },
-    { "term": "CPUs", "spoken": "C P use", "caseSensitive": true, "category": "ai" },
-    { "term": "LLM", "spoken": "L L M", "caseSensitive": true, "category": "ai" },
-    { "term": "LLMs", "spoken": "L L M's", "caseSensitive": true, "category": "ai" },
-    { "term": "SLM", "spoken": "S L M", "caseSensitive": true, "category": "ai" },
-    { "term": "VLM", "spoken": "V L M", "caseSensitive": true, "category": "ai" },
-    { "term": "RAG", "spoken": "rag", "caseSensitive": true, "category": "ai" },
-    { "term": "MCP", "spoken": "M C P", "caseSensitive": true, "category": "ai" },
-    { "term": "A2A", "spoken": "A to A", "caseSensitive": true, "category": "ai" },
-    { "term": "TTS", "spoken": "T T S", "caseSensitive": true, "category": "ai" },
-    { "term": "STT", "spoken": "S T T", "caseSensitive": true, "category": "ai" },
-    { "term": "ASR", "spoken": "A S R", "caseSensitive": true, "category": "ai" },
-    { "term": "RLHF", "spoken": "R L H F", "caseSensitive": true, "category": "ai" },
-    { "term": "MoE", "spoken": "M O E", "caseSensitive": true, "category": "ai" },
-    { "term": "BF16", "spoken": "B F sixteen", "caseSensitive": true, "category": "ai" },
-    { "term": "FP16", "spoken": "F P sixteen", "caseSensitive": true, "category": "ai" },
-    { "term": "FP8", "spoken": "F P eight", "caseSensitive": true, "category": "ai" },
-    { "term": "INT8", "spoken": "int eight", "caseSensitive": true, "category": "ai" },
-    { "term": "INT4", "spoken": "int four", "caseSensitive": true, "category": "ai" },
-    { "term": "QAT", "spoken": "Q A T", "caseSensitive": true, "category": "ai" },
-    { "term": "Qwen", "spoken": "Kwen", "category": "ai" },
-    { "term": "Kyutai", "spoken": "Kyu-tie", "category": "ai" },
-    { "term": "Kokoro", "spoken": "Ko-ko-ro", "category": "ai" },
-    { "term": "PocketTTS", "spoken": "Pocket T T S", "category": "ai" },
-
-    { "term": "x86_64", "spoken": "X eighty six sixty four", "category": "hardware" },
-    { "term": "x86", "spoken": "X eighty six", "category": "hardware" },
-    { "term": "ARM64", "spoken": "arm sixty four", "category": "hardware" },
-    { "term": "aarch64", "spoken": "A arch sixty four", "category": "hardware" },
-    { "term": "RISC-V", "spoken": "risk five", "category": "hardware" },
-    { "term": "SIMD", "spoken": "sim-dee", "caseSensitive": true, "category": "hardware" },
-    { "term": "AVX-512", "spoken": "A V X five twelve", "category": "hardware" },
-    { "term": "AVX2", "spoken": "A V X two", "category": "hardware" },
-    { "term": "AVX", "spoken": "A V X", "caseSensitive": true, "category": "hardware" },
-    { "term": "NVMe", "spoken": "N V M E", "category": "hardware" },
-    { "term": "PCIe", "spoken": "P C I E", "category": "hardware" },
-    { "term": "SATA", "spoken": "say-tah", "caseSensitive": true, "category": "hardware" },
-    { "term": "UEFI", "spoken": "U E F I", "caseSensitive": true, "category": "hardware" },
-    { "term": "BIOS", "spoken": "bye-oss", "caseSensitive": true, "category": "hardware" },
-    { "term": "OVMF", "spoken": "O V M F", "caseSensitive": true, "category": "hardware" },
-    { "term": "QEMU", "spoken": "Q E M U", "caseSensitive": true, "category": "hardware" },
-    { "term": "KVM", "spoken": "K V M", "caseSensitive": true, "category": "hardware" },
-    { "term": "LXC", "spoken": "L X C", "caseSensitive": true, "category": "hardware" },
-    { "term": "VM", "spoken": "V M", "caseSensitive": true, "category": "hardware" },
-    { "term": "VMs", "spoken": "V M's", "caseSensitive": true, "category": "hardware" },
-    { "term": "NAS", "spoken": "N A S", "caseSensitive": true, "category": "hardware" },
-    { "term": "PBS", "spoken": "P B S", "caseSensitive": true, "category": "hardware" },
-    { "term": "SoC", "spoken": "S O C", "caseSensitive": true, "category": "hardware" },
-    { "term": "FPGA", "spoken": "F P G A", "caseSensitive": true, "category": "hardware" },
-    { "term": "ASIC", "spoken": "ay-sick", "caseSensitive": true, "category": "hardware" },
-
-    { "term": "JSONL", "spoken": "jay-sawn L", "category": "dev" },
-    { "term": "JSON", "spoken": "jay-sawn", "caseSensitive": true, "category": "dev" },
-    { "term": "YAML", "spoken": "yammel", "category": "dev" },
-    { "term": "TOML", "spoken": "tommel", "category": "dev" },
-    { "term": "WASM", "spoken": "waz-um", "caseSensitive": true, "category": "dev" },
-    { "term": "WebAssembly", "spoken": "Web Assembly", "category": "dev" },
-    { "term": "TypeScript", "spoken": "Type Script", "category": "dev" },
-    { "term": "JavaScript", "spoken": "Java Script", "category": "dev" },
-    { "term": "Node.js", "spoken": "Node J S", "category": "dev" },
-    { "term": "Next.js", "spoken": "Next J S", "category": "dev" },
-    { "term": "Vue.js", "spoken": "View J S", "category": "dev" },
-    { "term": "FastAPI", "spoken": "Fast A P I", "category": "dev" },
-    { "term": "gRPC", "spoken": "G R P C", "category": "dev" },
-    { "term": "WebRTC", "spoken": "Web R T C", "category": "dev" },
-    { "term": "WebSocket", "spoken": "Web Socket", "category": "dev" },
-    { "term": "WebSockets", "spoken": "Web Sockets", "category": "dev" },
-    { "term": "SSE", "spoken": "S S E", "caseSensitive": true, "category": "dev" },
-    { "term": "OAuth", "spoken": "oh-auth", "category": "dev" },
-    { "term": "OIDC", "spoken": "O I D C", "caseSensitive": true, "category": "dev" },
-    { "term": "JWT", "spoken": "J W T", "caseSensitive": true, "category": "dev" },
-    { "term": "HMAC", "spoken": "H mac", "caseSensitive": true, "category": "dev" },
-    { "term": "SHA-256", "spoken": "sha two fifty six", "category": "dev" },
-    { "term": "SHA256", "spoken": "sha two fifty six", "category": "dev" },
-    { "term": "Ed25519", "spoken": "ed twenty five five nineteen", "category": "dev" },
-    { "term": "UTF-8", "spoken": "U T F eight", "category": "dev" },
-    { "term": "ASCII", "spoken": "ass-kee", "caseSensitive": true, "category": "dev" },
-    { "term": "Base64", "spoken": "base sixty four", "category": "dev" },
-    { "term": "Regex", "spoken": "rej-ex", "category": "dev" },
-    { "term": "RegExp", "spoken": "rej-ex", "category": "dev" },
-    { "term": "GUI", "spoken": "gooey", "caseSensitive": true, "category": "dev" },
-    { "term": "TUI", "spoken": "too-ee", "caseSensitive": true, "category": "dev" },
-    { "term": "CLI", "spoken": "C L I", "caseSensitive": true, "category": "dev" },
-    { "term": "CLIs", "spoken": "C L eyes", "caseSensitive": true, "category": "dev" },
-    { "term": "API", "spoken": "A P I", "caseSensitive": true, "category": "dev" },
-    { "term": "APIs", "spoken": "A P eyes", "caseSensitive": true, "category": "dev" },
-    { "term": "SDK", "spoken": "S D K", "caseSensitive": true, "category": "dev" },
-    { "term": "SDKs", "spoken": "S D K's", "caseSensitive": true, "category": "dev" },
-    { "term": "IDE", "spoken": "I D E", "caseSensitive": true, "category": "dev" },
-    { "term": "IDEs", "spoken": "I D E's", "caseSensitive": true, "category": "dev" },
-    { "term": "LLVM", "spoken": "L L V M", "caseSensitive": true, "category": "dev" },
-    { "term": "GCC", "spoken": "G C C", "caseSensitive": true, "category": "dev" },
-    { "term": "Clang", "spoken": "see-lang", "caseSensitive": true, "category": "dev" },
-    { "term": "PyPI", "spoken": "pie P I", "category": "dev" },
-    { "term": "npm", "spoken": "N P M", "caseSensitive": true, "category": "dev" },
-    { "term": "pnpm", "spoken": "P N P M", "category": "dev" },
-    { "term": "esbuild", "spoken": "E S build", "category": "dev" },
-    { "term": "Vite", "spoken": "veet", "caseSensitive": true, "category": "dev" },
-    { "term": "CI/CD", "spoken": "C I C D", "caseSensitive": true, "category": "dev" },
-    { "term": "DevOps", "spoken": "Dev Ops", "category": "dev" },
-    { "term": "GitOps", "spoken": "Git Ops", "category": "dev" },
-    { "term": "SaaS", "spoken": "sass", "caseSensitive": true, "category": "dev" },
-    { "term": "PaaS", "spoken": "pass", "caseSensitive": true, "category": "dev" },
-    { "term": "IaaS", "spoken": "I as a service", "caseSensitive": true, "category": "dev" },
-    { "term": "CVE", "spoken": "C V E", "caseSensitive": true, "category": "security" },
-    { "term": "CVEs", "spoken": "C V E's", "caseSensitive": true, "category": "security" },
-    { "term": "XSS", "spoken": "X S S", "caseSensitive": true, "category": "security" },
-    { "term": "CSRF", "spoken": "C S R F", "caseSensitive": true, "category": "security" },
-    { "term": "SSRF", "spoken": "S S R F", "caseSensitive": true, "category": "security" },
-    { "term": "RCE", "spoken": "R C E", "caseSensitive": true, "category": "security" },
-    { "term": "GPG", "spoken": "G P G", "caseSensitive": true, "category": "security" },
-    { "term": "PGP", "spoken": "P G P", "caseSensitive": true, "category": "security" },
-    { "term": "mTLS", "spoken": "mutual T L S", "category": "networking" },
-    { "term": "TLS", "spoken": "T L S", "caseSensitive": true, "category": "networking" },
-    { "term": "SSL", "spoken": "S S L", "caseSensitive": true, "category": "networking" },
-    { "term": "SSH", "spoken": "S S H", "caseSensitive": true, "category": "networking" },
-    { "term": "QUIC", "spoken": "quick", "caseSensitive": true, "category": "networking" },
-    { "term": "HTTP/3", "spoken": "H T T P three", "category": "networking" },
-    { "term": "HTTP/2", "spoken": "H T T P two", "category": "networking" },
-    { "term": "HTTP", "spoken": "H T T P", "caseSensitive": true, "category": "networking" },
-    { "term": "HTTPS", "spoken": "H T T P S", "caseSensitive": true, "category": "networking" },
-    { "term": "DNSSEC", "spoken": "D N S sec", "category": "networking" },
-    { "term": "DNS", "spoken": "D N S", "caseSensitive": true, "category": "networking" },
-    { "term": "CNAME", "spoken": "C name", "caseSensitive": true, "category": "networking" },
-    { "term": "CIDR", "spoken": "cider", "caseSensitive": true, "category": "networking" },
-    { "term": "BGP", "spoken": "B G P", "caseSensitive": true, "category": "networking" },
-    { "term": "VLAN", "spoken": "V lan", "caseSensitive": true, "category": "networking" },
-    { "term": "VLANs", "spoken": "V lans", "caseSensitive": true, "category": "networking" },
-    { "term": "LAN", "spoken": "L A N", "caseSensitive": true, "category": "networking" },
-    { "term": "WAN", "spoken": "W A N", "caseSensitive": true, "category": "networking" },
-    { "term": "NAT", "spoken": "nat", "caseSensitive": true, "category": "networking" },
-    { "term": "DHCP", "spoken": "D H C P", "caseSensitive": true, "category": "networking" },
-    { "term": "IPv4", "spoken": "I P V four", "category": "networking" },
-    { "term": "IPv6", "spoken": "I P V six", "category": "networking" },
-    { "term": "TCP", "spoken": "T C P", "caseSensitive": true, "category": "networking" },
-    { "term": "UDP", "spoken": "U D P", "caseSensitive": true, "category": "networking" },
-    { "term": "MQTT", "spoken": "M Q T T", "caseSensitive": true, "category": "networking" },
-    { "term": "TTL", "spoken": "T T L", "caseSensitive": true, "category": "networking" },
-    { "term": "CDN", "spoken": "C D N", "caseSensitive": true, "category": "networking" },
-    { "term": "WAF", "spoken": "waff", "caseSensitive": true, "category": "networking" },
-    { "term": "CORS", "spoken": "cores", "caseSensitive": true, "category": "networking" },
-
-    { "term": "FFmpeg", "spoken": "F F mpeg", "category": "audio" },
-    { "term": "FFprobe", "spoken": "F F probe", "category": "audio" },
-    { "term": "LUFS", "spoken": "luffs", "caseSensitive": true, "category": "audio" },
-    { "term": "dBTP", "spoken": "D B true peak", "category": "audio" },
-    { "term": "FLAC", "spoken": "flack", "caseSensitive": true, "category": "audio" },
-    { "term": "AAC", "spoken": "A A C", "caseSensitive": true, "category": "audio" },
-    { "term": "PCM", "spoken": "P C M", "caseSensitive": true, "category": "audio" },
-    { "term": "WAV", "spoken": "wave", "caseSensitive": true, "category": "audio" },
-    { "term": "MP3", "spoken": "M P three", "caseSensitive": true, "category": "audio" },
-    { "term": "FPS", "spoken": "F P S", "caseSensitive": true, "category": "audio" },
-    { "term": "HUD", "spoken": "H U D", "caseSensitive": true, "category": "audio" },
-    { "term": "PID", "spoken": "P I D", "caseSensitive": true, "category": "linux" },
-    { "term": "PTO", "spoken": "P T O", "caseSensitive": true, "category": "general" },
-    { "term": "SOS", "spoken": "S O S", "caseSensitive": true, "category": "general" },
-    { "term": "PWA", "spoken": "P W A", "caseSensitive": true, "category": "dev" },
-    { "term": "HTML", "spoken": "H T M L", "caseSensitive": true, "category": "dev" },
-    { "term": "CSS", "spoken": "C S S", "caseSensitive": true, "category": "dev" },
-    { "term": "SVG", "spoken": "S V G", "caseSensitive": true, "category": "dev" },
-    { "term": "RSS", "spoken": "R S S", "caseSensitive": true, "category": "dev" },
-    { "term": "GPL", "spoken": "G P L", "caseSensitive": true, "category": "dev" },
-    { "term": "BSD", "spoken": "B S D", "caseSensitive": true, "category": "dev" },
-    { "term": "MIT", "spoken": "M I T", "caseSensitive": true, "category": "dev" },
-
-    { "term": "Infomarchy", "spoken": "Info-mar-chee", "category": "nix" },
-    { "term": "Omarchy", "spoken": "Oh-mar-chee", "category": "nix" },
-    { "term": "Omarki", "spoken": "Oh-mar-chee", "category": "nix" },
-    { "term": "Oh-Mah-Chee", "spoken": "Oh-mar-chee", "category": "nix" },
-    { "term": "nixfred", "spoken": "nix fred", "category": "nix" },
-    { "term": "NixNet", "spoken": "Nix Net", "category": "nix" },
-    { "term": "OATLUG", "spoken": "Oat-lug", "category": "nix" },
-    { "term": "Nix64", "spoken": "Nix sixty four", "category": "nix" },
-    { "term": "InfoDash", "spoken": "Info Dash", "category": "nix" },
-    { "term": "vm2lxc", "spoken": "V M to L X C", "category": "nix" },
-    { "term": "LGMS", "spoken": "L G M S", "category": "nix" },
-    { "term": "aiwatch", "spoken": "A I watch", "category": "nix" }
+    {
+      "term": "PostgreSQL",
+      "spoken": "post-gress Q L",
+      "category": "databases"
+    },
+    {
+      "term": "Postgres",
+      "spoken": "post-gress",
+      "category": "databases"
+    },
+    {
+      "term": "SQLite",
+      "spoken": "S Q Lite",
+      "category": "databases"
+    },
+    {
+      "term": "MySQL",
+      "spoken": "my sequel",
+      "category": "databases"
+    },
+    {
+      "term": "MariaDB",
+      "spoken": "Maria D B",
+      "category": "databases"
+    },
+    {
+      "term": "DuckDB",
+      "spoken": "Duck D B",
+      "category": "databases"
+    },
+    {
+      "term": "MongoDB",
+      "spoken": "Mongo D B",
+      "category": "databases"
+    },
+    {
+      "term": "NoSQL",
+      "spoken": "no sequel",
+      "category": "databases"
+    },
+    {
+      "term": "GraphQL",
+      "spoken": "Graph Q L",
+      "category": "databases"
+    },
+    {
+      "term": "ClickHouse",
+      "spoken": "Click House",
+      "category": "databases"
+    },
+    {
+      "term": "SQL",
+      "spoken": "sequel",
+      "caseSensitive": true,
+      "category": "databases"
+    },
+    {
+      "term": "ORM",
+      "spoken": "O R M",
+      "caseSensitive": true,
+      "category": "databases"
+    },
+    {
+      "term": "WAL",
+      "spoken": "W A L",
+      "caseSensitive": true,
+      "category": "databases"
+    },
+    {
+      "term": "CRUD",
+      "spoken": "crud",
+      "caseSensitive": true,
+      "category": "databases"
+    },
+    {
+      "term": "ACID",
+      "spoken": "acid",
+      "caseSensitive": true,
+      "category": "databases"
+    },
+    {
+      "term": "Kubernetes",
+      "spoken": "koober-net-eez",
+      "category": "infra"
+    },
+    {
+      "term": "kubectl",
+      "spoken": "kube control",
+      "category": "infra"
+    },
+    {
+      "term": "k8s",
+      "spoken": "koober-net-eez",
+      "category": "infra"
+    },
+    {
+      "term": "k3s",
+      "spoken": "K three S",
+      "category": "infra"
+    },
+    {
+      "term": "nginx",
+      "spoken": "engine X",
+      "category": "infra"
+    },
+    {
+      "term": "Traefik",
+      "spoken": "traffic",
+      "category": "infra"
+    },
+    {
+      "term": "HAProxy",
+      "spoken": "H A proxy",
+      "category": "infra"
+    },
+    {
+      "term": "Ceph",
+      "spoken": "seff",
+      "category": "infra"
+    },
+    {
+      "term": "Proxmox",
+      "spoken": "Procks-mocks",
+      "category": "infra"
+    },
+    {
+      "term": "cloudflared",
+      "spoken": "Cloudflare D",
+      "category": "infra"
+    },
+    {
+      "term": "WireGuard",
+      "spoken": "Wire Guard",
+      "category": "infra"
+    },
+    {
+      "term": "Tailscale",
+      "spoken": "Tail scale",
+      "category": "infra"
+    },
+    {
+      "term": "Grafana",
+      "spoken": "gruh-fah-nuh",
+      "category": "infra"
+    },
+    {
+      "term": "Prometheus",
+      "spoken": "Pro-me-thee-us",
+      "category": "infra"
+    },
+    {
+      "term": "Istio",
+      "spoken": "ees-tee-oh",
+      "category": "infra"
+    },
+    {
+      "term": "Terraform",
+      "spoken": "Terra-form",
+      "category": "infra"
+    },
+    {
+      "term": "OpenTofu",
+      "spoken": "Open Tofu",
+      "category": "infra"
+    },
+    {
+      "term": "Ansible",
+      "spoken": "An-sih-bul",
+      "category": "infra"
+    },
+    {
+      "term": "Podman",
+      "spoken": "Pod man",
+      "category": "infra"
+    },
+    {
+      "term": "containerd",
+      "spoken": "container D",
+      "category": "infra"
+    },
+    {
+      "term": "systemd",
+      "spoken": "system D",
+      "category": "linux"
+    },
+    {
+      "term": "systemctl",
+      "spoken": "system control",
+      "category": "linux"
+    },
+    {
+      "term": "journalctl",
+      "spoken": "journal control",
+      "category": "linux"
+    },
+    {
+      "term": "loginctl",
+      "spoken": "login control",
+      "category": "linux"
+    },
+    {
+      "term": "hostnamectl",
+      "spoken": "hostname control",
+      "category": "linux"
+    },
+    {
+      "term": "timedatectl",
+      "spoken": "time date control",
+      "category": "linux"
+    },
+    {
+      "term": "networkctl",
+      "spoken": "network control",
+      "category": "linux"
+    },
+    {
+      "term": "resolvectl",
+      "spoken": "resolve control",
+      "category": "linux"
+    },
+    {
+      "term": "sysctl",
+      "spoken": "sys control",
+      "category": "linux"
+    },
+    {
+      "term": "dmesg",
+      "spoken": "D message",
+      "category": "linux"
+    },
+    {
+      "term": "fsck",
+      "spoken": "F S C K",
+      "category": "linux"
+    },
+    {
+      "term": "chmod",
+      "spoken": "ch-mod",
+      "category": "linux"
+    },
+    {
+      "term": "chown",
+      "spoken": "ch-own",
+      "category": "linux"
+    },
+    {
+      "term": "chgrp",
+      "spoken": "ch-group",
+      "category": "linux"
+    },
+    {
+      "term": "sudo",
+      "spoken": "soo-doo",
+      "category": "linux"
+    },
+    {
+      "term": "sudoers",
+      "spoken": "soo-doo-ers",
+      "category": "linux"
+    },
+    {
+      "term": "rsync",
+      "spoken": "R sync",
+      "category": "linux"
+    },
+    {
+      "term": "tmux",
+      "spoken": "tee-mux",
+      "category": "linux"
+    },
+    {
+      "term": "htop",
+      "spoken": "H top",
+      "category": "linux"
+    },
+    {
+      "term": "btop",
+      "spoken": "B top",
+      "category": "linux"
+    },
+    {
+      "term": "nvtop",
+      "spoken": "N V top",
+      "category": "linux"
+    },
+    {
+      "term": "iotop",
+      "spoken": "I O top",
+      "category": "linux"
+    },
+    {
+      "term": "lsof",
+      "spoken": "L S O F",
+      "category": "linux"
+    },
+    {
+      "term": "strace",
+      "spoken": "S trace",
+      "category": "linux"
+    },
+    {
+      "term": "ltrace",
+      "spoken": "L trace",
+      "category": "linux"
+    },
+    {
+      "term": "grep",
+      "spoken": "grep",
+      "category": "linux"
+    },
+    {
+      "term": "ripgrep",
+      "spoken": "rip grep",
+      "category": "linux"
+    },
+    {
+      "term": "awk",
+      "spoken": "awk",
+      "category": "linux"
+    },
+    {
+      "term": "xargs",
+      "spoken": "X args",
+      "category": "linux"
+    },
+    {
+      "term": "fzf",
+      "spoken": "F Z F",
+      "category": "linux"
+    },
+    {
+      "term": "jq",
+      "spoken": "J Q",
+      "category": "linux"
+    },
+    {
+      "term": "yq",
+      "spoken": "Y Q",
+      "category": "linux"
+    },
+    {
+      "term": "cURL",
+      "spoken": "curl",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "eBPF",
+      "spoken": "E B P F",
+      "category": "linux"
+    },
+    {
+      "term": "cgroups",
+      "spoken": "C groups",
+      "category": "linux"
+    },
+    {
+      "term": "cgroup",
+      "spoken": "C group",
+      "category": "linux"
+    },
+    {
+      "term": "glibc",
+      "spoken": "G lib C",
+      "category": "linux"
+    },
+    {
+      "term": "musl",
+      "spoken": "muscle",
+      "category": "linux"
+    },
+    {
+      "term": "Btrfs",
+      "spoken": "butter F S",
+      "category": "linux"
+    },
+    {
+      "term": "ext4",
+      "spoken": "E X T four",
+      "category": "linux"
+    },
+    {
+      "term": "XFS",
+      "spoken": "X F S",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "ZFS",
+      "spoken": "Z F S",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "FUSE",
+      "spoken": "fuse",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "tmpfs",
+      "spoken": "temp F S",
+      "category": "linux"
+    },
+    {
+      "term": "procfs",
+      "spoken": "proc F S",
+      "category": "linux"
+    },
+    {
+      "term": "sysfs",
+      "spoken": "sys F S",
+      "category": "linux"
+    },
+    {
+      "term": "initramfs",
+      "spoken": "init ram F S",
+      "category": "linux"
+    },
+    {
+      "term": "udev",
+      "spoken": "U dev",
+      "category": "linux"
+    },
+    {
+      "term": "dbus",
+      "spoken": "D bus",
+      "category": "linux"
+    },
+    {
+      "term": "D-Bus",
+      "spoken": "D bus",
+      "category": "linux"
+    },
+    {
+      "term": "PipeWire",
+      "spoken": "Pipe Wire",
+      "category": "linux"
+    },
+    {
+      "term": "PulseAudio",
+      "spoken": "Pulse Audio",
+      "category": "linux"
+    },
+    {
+      "term": "ALSA",
+      "spoken": "Al-suh",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "Wayland",
+      "spoken": "Way-land",
+      "category": "linux"
+    },
+    {
+      "term": "XWayland",
+      "spoken": "X Way-land",
+      "category": "linux"
+    },
+    {
+      "term": "X11",
+      "spoken": "X eleven",
+      "category": "linux"
+    },
+    {
+      "term": "Xorg",
+      "spoken": "X org",
+      "category": "linux"
+    },
+    {
+      "term": "Hyprland",
+      "spoken": "Hyper-land",
+      "category": "linux"
+    },
+    {
+      "term": "Waybar",
+      "spoken": "Way bar",
+      "category": "linux"
+    },
+    {
+      "term": "Neovim",
+      "spoken": "neo vim",
+      "category": "linux"
+    },
+    {
+      "term": "Alacritty",
+      "spoken": "alacrity",
+      "category": "linux"
+    },
+    {
+      "term": "Ghostty",
+      "spoken": "Ghost-ee",
+      "category": "linux"
+    },
+    {
+      "term": "Zellij",
+      "spoken": "Zell-idge",
+      "category": "linux"
+    },
+    {
+      "term": "NixOS",
+      "spoken": "Nix O S",
+      "category": "linux"
+    },
+    {
+      "term": "Arch",
+      "spoken": "Arch",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "Debian",
+      "spoken": "Deb-ee-an",
+      "category": "linux"
+    },
+    {
+      "term": "Ubuntu",
+      "spoken": "oo-boon-too",
+      "category": "linux"
+    },
+    {
+      "term": "Fedora",
+      "spoken": "Feh-dor-ah",
+      "category": "linux"
+    },
+    {
+      "term": "Gentoo",
+      "spoken": "Gen-too",
+      "category": "linux"
+    },
+    {
+      "term": "openSUSE",
+      "spoken": "open soo-zuh",
+      "category": "linux"
+    },
+    {
+      "term": "SUSE",
+      "spoken": "soo-zuh",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "GNOME",
+      "spoken": "guh-nome",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "KDE",
+      "spoken": "K D E",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "XFCE",
+      "spoken": "X F C E",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "GTK4",
+      "spoken": "G T K four",
+      "category": "linux"
+    },
+    {
+      "term": "GTK",
+      "spoken": "G T K",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "QML",
+      "spoken": "Q M L",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "dpkg",
+      "spoken": "D package",
+      "category": "linux"
+    },
+    {
+      "term": "Flatpak",
+      "spoken": "Flat pack",
+      "category": "linux"
+    },
+    {
+      "term": "AppImage",
+      "spoken": "App Image",
+      "category": "linux"
+    },
+    {
+      "term": "AUR",
+      "spoken": "A U R",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "RPM",
+      "spoken": "R P M",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "DNF",
+      "spoken": "D N F",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "APK",
+      "spoken": "A P K",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "GNU",
+      "spoken": "guh-new",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "POSIX",
+      "spoken": "pah-zix",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "SIGKILL",
+      "spoken": "Sig-kill",
+      "category": "linux"
+    },
+    {
+      "term": "SIGTERM",
+      "spoken": "Sig-term",
+      "category": "linux"
+    },
+    {
+      "term": "SIGHUP",
+      "spoken": "Sig-hup",
+      "category": "linux"
+    },
+    {
+      "term": "SIGINT",
+      "spoken": "Sig-int",
+      "category": "linux"
+    },
+    {
+      "term": "SELinux",
+      "spoken": "S E Linux",
+      "category": "linux"
+    },
+    {
+      "term": "AppArmor",
+      "spoken": "App Armor",
+      "category": "linux"
+    },
+    {
+      "term": "nftables",
+      "spoken": "N F tables",
+      "category": "linux"
+    },
+    {
+      "term": "iptables",
+      "spoken": "I P tables",
+      "category": "linux"
+    },
+    {
+      "term": "ufw",
+      "spoken": "U F W",
+      "category": "linux"
+    },
+    {
+      "term": "cron",
+      "spoken": "krawn",
+      "category": "linux"
+    },
+    {
+      "term": "crontab",
+      "spoken": "krawn tab",
+      "category": "linux"
+    },
+    {
+      "term": "stdin",
+      "spoken": "standard in",
+      "category": "linux"
+    },
+    {
+      "term": "stdout",
+      "spoken": "standard out",
+      "category": "linux"
+    },
+    {
+      "term": "stderr",
+      "spoken": "standard error",
+      "category": "linux"
+    },
+    {
+      "term": "stdio",
+      "spoken": "standard I O",
+      "category": "linux"
+    },
+    {
+      "term": "tty",
+      "spoken": "T T Y",
+      "category": "linux"
+    },
+    {
+      "term": "pty",
+      "spoken": "P T Y",
+      "category": "linux"
+    },
+    {
+      "term": "sshd",
+      "spoken": "S S H D",
+      "category": "linux"
+    },
+    {
+      "term": "Phoronix",
+      "spoken": "for-on-ix",
+      "category": "linux"
+    },
+    {
+      "term": "Ollama",
+      "spoken": "Oh-lah-mah",
+      "category": "ai"
+    },
+    {
+      "term": "vLLM",
+      "spoken": "V L L M",
+      "category": "ai"
+    },
+    {
+      "term": "llama.cpp",
+      "spoken": "llama C plus plus",
+      "category": "ai"
+    },
+    {
+      "term": "GGUF",
+      "spoken": "G G U F",
+      "category": "ai"
+    },
+    {
+      "term": "LoRA",
+      "spoken": "lore-ah",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "QLoRA",
+      "spoken": "Q lore-ah",
+      "category": "ai"
+    },
+    {
+      "term": "PyTorch",
+      "spoken": "Pie Torch",
+      "category": "ai"
+    },
+    {
+      "term": "ONNX",
+      "spoken": "onyx",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "CUDA",
+      "spoken": "koo-dah",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "ROCm",
+      "spoken": "rock-em",
+      "category": "ai"
+    },
+    {
+      "term": "Vulkan",
+      "spoken": "Vulcan",
+      "category": "ai"
+    },
+    {
+      "term": "OpenCL",
+      "spoken": "Open C L",
+      "category": "ai"
+    },
+    {
+      "term": "WebGPU",
+      "spoken": "Web G P U",
+      "category": "ai"
+    },
+    {
+      "term": "WebGL",
+      "spoken": "Web G L",
+      "category": "ai"
+    },
+    {
+      "term": "VRAM",
+      "spoken": "V ram",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "SRAM",
+      "spoken": "S ram",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "DRAM",
+      "spoken": "D ram",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "HBM",
+      "spoken": "H B M",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "TPU",
+      "spoken": "T P U",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "TPUs",
+      "spoken": "T P use",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "NPU",
+      "spoken": "N P U",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "NPUs",
+      "spoken": "N P use",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "GPU",
+      "spoken": "G P U",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "GPUs",
+      "spoken": "G P use",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "CPU",
+      "spoken": "C P U",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "CPUs",
+      "spoken": "C P use",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "LLM",
+      "spoken": "L L M",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "LLMs",
+      "spoken": "L L M's",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "SLM",
+      "spoken": "S L M",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "VLM",
+      "spoken": "V L M",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "RAG",
+      "spoken": "rag",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "MCP",
+      "spoken": "M C P",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "A2A",
+      "spoken": "A to A",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "TTS",
+      "spoken": "T T S",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "STT",
+      "spoken": "S T T",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "ASR",
+      "spoken": "A S R",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "RLHF",
+      "spoken": "R L H F",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "MoE",
+      "spoken": "M O E",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "BF16",
+      "spoken": "B F sixteen",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "FP16",
+      "spoken": "F P sixteen",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "FP8",
+      "spoken": "F P eight",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "INT8",
+      "spoken": "int eight",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "INT4",
+      "spoken": "int four",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "QAT",
+      "spoken": "Q A T",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "Qwen",
+      "spoken": "Kwen",
+      "category": "ai"
+    },
+    {
+      "term": "Kyutai",
+      "spoken": "Kyu-tie",
+      "category": "ai"
+    },
+    {
+      "term": "Kokoro",
+      "spoken": "Ko-ko-ro",
+      "category": "ai"
+    },
+    {
+      "term": "PocketTTS",
+      "spoken": "Pocket T T S",
+      "category": "ai"
+    },
+    {
+      "term": "x86_64",
+      "spoken": "X eighty six sixty four",
+      "category": "hardware"
+    },
+    {
+      "term": "x86",
+      "spoken": "X eighty six",
+      "category": "hardware"
+    },
+    {
+      "term": "ARM64",
+      "spoken": "arm sixty four",
+      "category": "hardware"
+    },
+    {
+      "term": "aarch64",
+      "spoken": "A arch sixty four",
+      "category": "hardware"
+    },
+    {
+      "term": "RISC-V",
+      "spoken": "risk five",
+      "category": "hardware"
+    },
+    {
+      "term": "SIMD",
+      "spoken": "sim-dee",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "AVX-512",
+      "spoken": "A V X five twelve",
+      "category": "hardware"
+    },
+    {
+      "term": "AVX2",
+      "spoken": "A V X two",
+      "category": "hardware"
+    },
+    {
+      "term": "AVX",
+      "spoken": "A V X",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "NVMe",
+      "spoken": "N V M E",
+      "category": "hardware"
+    },
+    {
+      "term": "PCIe",
+      "spoken": "P C I E",
+      "category": "hardware"
+    },
+    {
+      "term": "SATA",
+      "spoken": "say-tah",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "UEFI",
+      "spoken": "U E F I",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "BIOS",
+      "spoken": "bye-oss",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "OVMF",
+      "spoken": "O V M F",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "QEMU",
+      "spoken": "Q E M U",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "KVM",
+      "spoken": "K V M",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "LXC",
+      "spoken": "L X C",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "VM",
+      "spoken": "V M",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "VMs",
+      "spoken": "V M's",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "NAS",
+      "spoken": "N A S",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "PBS",
+      "spoken": "P B S",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "SoC",
+      "spoken": "S O C",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "FPGA",
+      "spoken": "F P G A",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "ASIC",
+      "spoken": "ay-sick",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "JSONL",
+      "spoken": "jay-sawn L",
+      "category": "dev"
+    },
+    {
+      "term": "JSON",
+      "spoken": "jay-sawn",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "YAML",
+      "spoken": "yammel",
+      "category": "dev"
+    },
+    {
+      "term": "TOML",
+      "spoken": "tommel",
+      "category": "dev"
+    },
+    {
+      "term": "WASM",
+      "spoken": "waz-um",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "WebAssembly",
+      "spoken": "Web Assembly",
+      "category": "dev"
+    },
+    {
+      "term": "TypeScript",
+      "spoken": "Type Script",
+      "category": "dev"
+    },
+    {
+      "term": "JavaScript",
+      "spoken": "Java Script",
+      "category": "dev"
+    },
+    {
+      "term": "Node.js",
+      "spoken": "Node J S",
+      "category": "dev"
+    },
+    {
+      "term": "Next.js",
+      "spoken": "Next J S",
+      "category": "dev"
+    },
+    {
+      "term": "Vue.js",
+      "spoken": "View J S",
+      "category": "dev"
+    },
+    {
+      "term": "FastAPI",
+      "spoken": "Fast A P I",
+      "category": "dev"
+    },
+    {
+      "term": "gRPC",
+      "spoken": "G R P C",
+      "category": "dev"
+    },
+    {
+      "term": "WebRTC",
+      "spoken": "Web R T C",
+      "category": "dev"
+    },
+    {
+      "term": "WebSocket",
+      "spoken": "Web Socket",
+      "category": "dev"
+    },
+    {
+      "term": "WebSockets",
+      "spoken": "Web Sockets",
+      "category": "dev"
+    },
+    {
+      "term": "SSE",
+      "spoken": "S S E",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "OAuth",
+      "spoken": "oh-auth",
+      "category": "dev"
+    },
+    {
+      "term": "OIDC",
+      "spoken": "O I D C",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "JWT",
+      "spoken": "J W T",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "HMAC",
+      "spoken": "H mac",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "SHA-256",
+      "spoken": "sha two fifty six",
+      "category": "dev"
+    },
+    {
+      "term": "SHA256",
+      "spoken": "sha two fifty six",
+      "category": "dev"
+    },
+    {
+      "term": "Ed25519",
+      "spoken": "ed twenty five five nineteen",
+      "category": "dev"
+    },
+    {
+      "term": "UTF-8",
+      "spoken": "U T F eight",
+      "category": "dev"
+    },
+    {
+      "term": "ASCII",
+      "spoken": "ass-kee",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "Base64",
+      "spoken": "base sixty four",
+      "category": "dev"
+    },
+    {
+      "term": "Regex",
+      "spoken": "rej-ex",
+      "category": "dev"
+    },
+    {
+      "term": "RegExp",
+      "spoken": "rej-ex",
+      "category": "dev"
+    },
+    {
+      "term": "GUI",
+      "spoken": "gooey",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "TUI",
+      "spoken": "too-ee",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "CLI",
+      "spoken": "C L I",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "CLIs",
+      "spoken": "C L eyes",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "API",
+      "spoken": "A P I",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "APIs",
+      "spoken": "A P eyes",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "SDK",
+      "spoken": "S D K",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "SDKs",
+      "spoken": "S D K's",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "IDE",
+      "spoken": "I D E",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "IDEs",
+      "spoken": "I D E's",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "LLVM",
+      "spoken": "L L V M",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "GCC",
+      "spoken": "G C C",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "Clang",
+      "spoken": "see-lang",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "PyPI",
+      "spoken": "pie P I",
+      "category": "dev"
+    },
+    {
+      "term": "npm",
+      "spoken": "N P M",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "pnpm",
+      "spoken": "P N P M",
+      "category": "dev"
+    },
+    {
+      "term": "esbuild",
+      "spoken": "E S build",
+      "category": "dev"
+    },
+    {
+      "term": "Vite",
+      "spoken": "veet",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "CI/CD",
+      "spoken": "C I C D",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "DevOps",
+      "spoken": "Dev Ops",
+      "category": "dev"
+    },
+    {
+      "term": "GitOps",
+      "spoken": "Git Ops",
+      "category": "dev"
+    },
+    {
+      "term": "SaaS",
+      "spoken": "sass",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "PaaS",
+      "spoken": "pass",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "IaaS",
+      "spoken": "I as a service",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "CVE",
+      "spoken": "C V E",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "CVEs",
+      "spoken": "C V E's",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "XSS",
+      "spoken": "X S S",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "CSRF",
+      "spoken": "C S R F",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "SSRF",
+      "spoken": "S S R F",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "RCE",
+      "spoken": "R C E",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "GPG",
+      "spoken": "G P G",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "PGP",
+      "spoken": "P G P",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "mTLS",
+      "spoken": "mutual T L S",
+      "category": "networking"
+    },
+    {
+      "term": "TLS",
+      "spoken": "T L S",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "SSL",
+      "spoken": "S S L",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "SSH",
+      "spoken": "S S H",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "QUIC",
+      "spoken": "quick",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "HTTP/3",
+      "spoken": "H T T P three",
+      "category": "networking"
+    },
+    {
+      "term": "HTTP/2",
+      "spoken": "H T T P two",
+      "category": "networking"
+    },
+    {
+      "term": "HTTP",
+      "spoken": "H T T P",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "HTTPS",
+      "spoken": "H T T P S",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "DNSSEC",
+      "spoken": "D N S sec",
+      "category": "networking"
+    },
+    {
+      "term": "DNS",
+      "spoken": "D N S",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "CNAME",
+      "spoken": "C name",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "CIDR",
+      "spoken": "cider",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "BGP",
+      "spoken": "B G P",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "VLAN",
+      "spoken": "V lan",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "VLANs",
+      "spoken": "V lans",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "LAN",
+      "spoken": "L A N",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "WAN",
+      "spoken": "W A N",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "NAT",
+      "spoken": "nat",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "DHCP",
+      "spoken": "D H C P",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "IPv4",
+      "spoken": "I P V four",
+      "category": "networking"
+    },
+    {
+      "term": "IPv6",
+      "spoken": "I P V six",
+      "category": "networking"
+    },
+    {
+      "term": "TCP",
+      "spoken": "T C P",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "UDP",
+      "spoken": "U D P",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "MQTT",
+      "spoken": "M Q T T",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "TTL",
+      "spoken": "T T L",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "CDN",
+      "spoken": "C D N",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "WAF",
+      "spoken": "waff",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "CORS",
+      "spoken": "cores",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "FFmpeg",
+      "spoken": "F F mpeg",
+      "category": "audio"
+    },
+    {
+      "term": "FFprobe",
+      "spoken": "F F probe",
+      "category": "audio"
+    },
+    {
+      "term": "LUFS",
+      "spoken": "luffs",
+      "caseSensitive": true,
+      "category": "audio"
+    },
+    {
+      "term": "dBTP",
+      "spoken": "D B true peak",
+      "category": "audio"
+    },
+    {
+      "term": "FLAC",
+      "spoken": "flack",
+      "caseSensitive": true,
+      "category": "audio"
+    },
+    {
+      "term": "AAC",
+      "spoken": "A A C",
+      "caseSensitive": true,
+      "category": "audio"
+    },
+    {
+      "term": "PCM",
+      "spoken": "P C M",
+      "caseSensitive": true,
+      "category": "audio"
+    },
+    {
+      "term": "WAV",
+      "spoken": "wave",
+      "caseSensitive": true,
+      "category": "audio"
+    },
+    {
+      "term": "MP3",
+      "spoken": "M P three",
+      "caseSensitive": true,
+      "category": "audio"
+    },
+    {
+      "term": "FPS",
+      "spoken": "F P S",
+      "caseSensitive": true,
+      "category": "audio"
+    },
+    {
+      "term": "HUD",
+      "spoken": "H U D",
+      "caseSensitive": true,
+      "category": "audio"
+    },
+    {
+      "term": "PID",
+      "spoken": "P I D",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "PTO",
+      "spoken": "P T O",
+      "caseSensitive": true,
+      "category": "general"
+    },
+    {
+      "term": "SOS",
+      "spoken": "S O S",
+      "caseSensitive": true,
+      "category": "general"
+    },
+    {
+      "term": "PWA",
+      "spoken": "P W A",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "HTML",
+      "spoken": "H T M L",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "CSS",
+      "spoken": "C S S",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "SVG",
+      "spoken": "S V G",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "RSS",
+      "spoken": "R S S",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "GPL",
+      "spoken": "G P L",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "BSD",
+      "spoken": "B S D",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "MIT",
+      "spoken": "M I T",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "Infomarchy",
+      "spoken": "Info-mar-kee",
+      "category": "nix"
+    },
+    {
+      "term": "Omarchy",
+      "spoken": "Oh-mar-kee",
+      "category": "nix"
+    },
+    {
+      "term": "Omarki",
+      "spoken": "Oh-mar-kee",
+      "category": "nix"
+    },
+    {
+      "term": "nixfred",
+      "spoken": "nix fred",
+      "category": "nix"
+    },
+    {
+      "term": "NixNet",
+      "spoken": "Nix Net",
+      "category": "nix"
+    },
+    {
+      "term": "OATLUG",
+      "spoken": "Oat-lug",
+      "category": "nix"
+    },
+    {
+      "term": "Nix64",
+      "spoken": "Nix sixty four",
+      "category": "nix"
+    },
+    {
+      "term": "InfoDash",
+      "spoken": "Info Dash",
+      "category": "nix"
+    },
+    {
+      "term": "vm2lxc",
+      "spoken": "V M to L X C",
+      "category": "nix"
+    },
+    {
+      "term": "LGMS",
+      "spoken": "L G M S",
+      "category": "nix"
+    },
+    {
+      "term": "aiwatch",
+      "spoken": "A I watch",
+      "category": "nix"
+    },
+    {
+      "term": "AI",
+      "spoken": "A I",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "AIs",
+      "spoken": "A eyes",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "AGI",
+      "spoken": "A G I",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "ASI",
+      "spoken": "A S I",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "UI",
+      "spoken": "U I",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "UIs",
+      "spoken": "U eyes",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "UX",
+      "spoken": "U X",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "UI/UX",
+      "spoken": "U I U X",
+      "category": "dev"
+    },
+    {
+      "term": "GUIs",
+      "spoken": "gooeys",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "TUIs",
+      "spoken": "T U eyes",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "JS",
+      "spoken": "J S",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "TS",
+      "spoken": "T S",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "OS",
+      "spoken": "O S",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "OSes",
+      "spoken": "O S-ez",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "README",
+      "spoken": "read me",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "READMEs",
+      "spoken": "read meez",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "PR",
+      "spoken": "P R",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "PRs",
+      "spoken": "P Rz",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "AKB",
+      "spoken": "A K B",
+      "caseSensitive": true,
+      "category": "nix"
+    },
+    {
+      "term": "C64",
+      "spoken": "C sixty four",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "BYO",
+      "spoken": "B Y O",
+      "caseSensitive": true,
+      "category": "general"
+    },
+    {
+      "term": "BYO-AI",
+      "spoken": "B Y O A I",
+      "category": "ai"
+    },
+    {
+      "term": "URL",
+      "spoken": "U R L",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "URLs",
+      "spoken": "U R Lz",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "URI",
+      "spoken": "U R I",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "URIs",
+      "spoken": "U R eyes",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "USB",
+      "spoken": "U S B",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "USB4",
+      "spoken": "U S B four",
+      "category": "hardware"
+    },
+    {
+      "term": "USB-C",
+      "spoken": "U S B C",
+      "category": "hardware"
+    },
+    {
+      "term": "ISP",
+      "spoken": "I S P",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "ISPs",
+      "spoken": "I S Peez",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "AWS",
+      "spoken": "A W S",
+      "caseSensitive": true,
+      "category": "infra"
+    },
+    {
+      "term": "GCP",
+      "spoken": "G C P",
+      "caseSensitive": true,
+      "category": "infra"
+    },
+    {
+      "term": "NVIDIA",
+      "spoken": "En-vid-ee-uh",
+      "category": "hardware"
+    },
+    {
+      "term": "AMD",
+      "spoken": "A M D",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "ARM",
+      "spoken": "arm",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "PHP",
+      "spoken": "P H P",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "CMS",
+      "spoken": "C M S",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "RGB",
+      "spoken": "R G B",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "DDN",
+      "spoken": "D D N",
+      "caseSensitive": true,
+      "category": "infra"
+    },
+    {
+      "term": "HAEB",
+      "spoken": "H A E B",
+      "caseSensitive": true,
+      "category": "nix"
+    },
+    {
+      "term": "IP",
+      "spoken": "I P",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "IPs",
+      "spoken": "I Peez",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "ID",
+      "spoken": "I D",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "IDs",
+      "spoken": "I Deez",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "PDF",
+      "spoken": "P D F",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "PDFs",
+      "spoken": "P D Effs",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "JUCE",
+      "spoken": "juice",
+      "caseSensitive": true,
+      "category": "audio"
+    },
+    {
+      "term": "HLS",
+      "spoken": "H L S",
+      "caseSensitive": true,
+      "category": "audio"
+    },
+    {
+      "term": "MSI",
+      "spoken": "M S I",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "CI",
+      "spoken": "C I",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "CD",
+      "spoken": "C D",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "I/O",
+      "spoken": "I O",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "HTML/CSS",
+      "spoken": "H T M L and C S S",
+      "category": "dev"
+    },
+    {
+      "term": "TCP/IP",
+      "spoken": "T C P I P",
+      "category": "networking"
+    },
+    {
+      "term": "HTTP/MCP",
+      "spoken": "H T T P and M C P",
+      "category": "ai"
+    },
+    {
+      "term": "FP64",
+      "spoken": "F P sixty four",
+      "category": "ai"
+    },
+    {
+      "term": "FP32",
+      "spoken": "F P thirty two",
+      "category": "ai"
+    },
+    {
+      "term": "FP4",
+      "spoken": "F P four",
+      "category": "ai"
+    },
+    {
+      "term": "OOM",
+      "spoken": "out of memory",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "DERP",
+      "spoken": "derp",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "ACL",
+      "spoken": "A C L",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "ACLs",
+      "spoken": "A C Elz",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "KPI",
+      "spoken": "K P I",
+      "caseSensitive": true,
+      "category": "general"
+    },
+    {
+      "term": "KPIs",
+      "spoken": "K P eyes",
+      "caseSensitive": true,
+      "category": "general"
+    },
+    {
+      "term": "HUDs",
+      "spoken": "huds",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "PC",
+      "spoken": "P C",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "PCs",
+      "spoken": "P Ceez",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "CT",
+      "spoken": "C T",
+      "caseSensitive": true,
+      "category": "infra"
+    },
+    {
+      "term": "CTs",
+      "spoken": "C Teez",
+      "caseSensitive": true,
+      "category": "infra"
+    },
+    {
+      "term": "LXCs",
+      "spoken": "L X Ceez",
+      "caseSensitive": true,
+      "category": "infra"
+    },
+    {
+      "term": "APU",
+      "spoken": "A P U",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "APUs",
+      "spoken": "A P Yooz",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "VLMs",
+      "spoken": "V L Emz",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "GGUFs",
+      "spoken": "G G U Effs",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "MCPs",
+      "spoken": "M C Peez",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "SSDs",
+      "spoken": "S S Deez",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "HDDs",
+      "spoken": "H D Deez",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "ROMs",
+      "spoken": "romz",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "UUVs",
+      "spoken": "U U Veez",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "KBs",
+      "spoken": "K Beez",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "MS-S1",
+      "spoken": "M S S one",
+      "category": "hardware"
+    },
+    {
+      "term": "arXiv",
+      "spoken": "archive",
+      "category": "ai"
+    },
+    {
+      "term": "arXivLabs",
+      "spoken": "archive labs",
+      "category": "ai"
+    },
+    {
+      "term": "digiKam",
+      "spoken": "digi cam",
+      "category": "linux"
+    },
+    {
+      "term": "SFace",
+      "spoken": "S face",
+      "category": "ai"
+    },
+    {
+      "term": "YuNet",
+      "spoken": "you net",
+      "category": "ai"
+    },
+    {
+      "term": "qwen3-coder",
+      "spoken": "Kwen three coder",
+      "category": "ai"
+    },
+    {
+      "term": "qwen3",
+      "spoken": "Kwen three",
+      "category": "ai"
+    },
+    {
+      "term": "qwen2.5",
+      "spoken": "Kwen two point five",
+      "category": "ai"
+    },
+    {
+      "term": "gemma4",
+      "spoken": "Gemma four",
+      "category": "ai"
+    },
+    {
+      "term": "gemma3",
+      "spoken": "Gemma three",
+      "category": "ai"
+    },
+    {
+      "term": "fcitx5",
+      "spoken": "F citix five",
+      "category": "linux"
+    },
+    {
+      "term": "sbin/nologin",
+      "spoken": "S bin slash no login",
+      "category": "linux"
+    },
+    {
+      "term": "TokenOps",
+      "spoken": "Token ops",
+      "category": "ai"
+    },
+    {
+      "term": "NixWeb",
+      "spoken": "Nix Web",
+      "category": "nix"
+    },
+    {
+      "term": "LlamaIndex",
+      "spoken": "Llama Index",
+      "category": "ai"
+    },
+    {
+      "term": "LangChain",
+      "spoken": "Lang Chain",
+      "category": "ai"
+    },
+    {
+      "term": "HuggingFace",
+      "spoken": "Hugging Face",
+      "category": "ai"
+    },
+    {
+      "term": "DeepMind",
+      "spoken": "Deep Mind",
+      "category": "ai"
+    },
+    {
+      "term": "TensorFlow",
+      "spoken": "Tensor Flow",
+      "category": "ai"
+    },
+    {
+      "term": "AppleScript",
+      "spoken": "Apple Script",
+      "category": "dev"
+    },
+    {
+      "term": "BitTorrent",
+      "spoken": "Bit Torrent",
+      "category": "networking"
+    },
+    {
+      "term": "WordPress",
+      "spoken": "Word Press",
+      "category": "dev"
+    },
+    {
+      "term": "LinkedIn",
+      "spoken": "Linked In",
+      "category": "general"
+    },
+    {
+      "term": "HubSpot",
+      "spoken": "Hub Spot",
+      "category": "general"
+    },
+    {
+      "term": "VMware",
+      "spoken": "V M ware",
+      "category": "infra"
+    },
+    {
+      "term": "NinjaOne",
+      "spoken": "Ninja One",
+      "category": "infra"
+    },
+    {
+      "term": "PowerPoint",
+      "spoken": "Power Point",
+      "category": "general"
+    },
+    {
+      "term": "WhatsApp",
+      "spoken": "Whats App",
+      "category": "general"
+    },
+    {
+      "term": "AirPlay",
+      "spoken": "Air Play",
+      "category": "hardware"
+    },
+    {
+      "term": "iMessage",
+      "spoken": "eye message",
+      "category": "hardware"
+    },
+    {
+      "term": "iMessages",
+      "spoken": "eye messages",
+      "category": "hardware"
+    },
+    {
+      "term": "iPhone",
+      "spoken": "eye phone",
+      "category": "hardware"
+    },
+    {
+      "term": "iPhones",
+      "spoken": "eye phones",
+      "category": "hardware"
+    },
+    {
+      "term": "iPad",
+      "spoken": "eye pad",
+      "category": "hardware"
+    },
+    {
+      "term": "MacBooks",
+      "spoken": "Mac Books",
+      "category": "hardware"
+    },
+    {
+      "term": "MysticLight",
+      "spoken": "Mystic Light",
+      "category": "hardware"
+    },
+    {
+      "term": "2 Hackrz",
+      "spoken": "Two Hackers",
+      "category": "nix"
+    },
+    {
+      "term": "Boomux",
+      "spoken": "Boom-ucks",
+      "category": "nix"
+    },
+    {
+      "term": "Clipsync",
+      "spoken": "Clip sync",
+      "category": "nix"
+    },
+    {
+      "term": "Dayflow",
+      "spoken": "Day flow",
+      "category": "nix"
+    },
+    {
+      "term": "Gliff",
+      "spoken": "glyph",
+      "category": "nix"
+    },
+    {
+      "term": "LANarchy",
+      "spoken": "Lan-arki",
+      "category": "nix"
+    },
+    {
+      "term": "LightShow",
+      "spoken": "Light Show",
+      "category": "nix"
+    },
+    {
+      "term": "MenuBar",
+      "spoken": "Menu Bar",
+      "category": "nix"
+    },
+    {
+      "term": "Mycelium",
+      "spoken": "my-see-lee-um",
+      "category": "nix"
+    },
+    {
+      "term": "OMyPhone",
+      "spoken": "Oh My Phone",
+      "category": "nix"
+    },
+    {
+      "term": "OmaGuard",
+      "spoken": "Oma Guard",
+      "category": "nix"
+    },
+    {
+      "term": "OmaSpotify",
+      "spoken": "Oma Spotify",
+      "category": "nix"
+    },
+    {
+      "term": "Omacontra",
+      "spoken": "Oma contra",
+      "category": "nix"
+    },
+    {
+      "term": "Omagotchi",
+      "spoken": "Oma-gotchi",
+      "category": "nix"
+    },
+    {
+      "term": "Omalaunch",
+      "spoken": "Oma launch",
+      "category": "nix"
+    },
+    {
+      "term": "Omamail",
+      "spoken": "Oma mail",
+      "category": "nix"
+    },
+    {
+      "term": "Omastorm",
+      "spoken": "Oma storm",
+      "category": "nix"
+    },
+    {
+      "term": "Omavoice",
+      "spoken": "Oma voice",
+      "category": "nix"
+    },
+    {
+      "term": "OmiDocker",
+      "spoken": "Omi Docker",
+      "category": "nix"
+    },
+    {
+      "term": "Orrery",
+      "spoken": "or-er-ee",
+      "category": "nix"
+    },
+    {
+      "term": "Pastey",
+      "spoken": "Paste-ee",
+      "category": "nix"
+    },
+    {
+      "term": "Pingboard",
+      "spoken": "Ping board",
+      "category": "nix"
+    },
+    {
+      "term": "prOdiMARCHY",
+      "spoken": "prodi-marki",
+      "category": "nix"
+    },
+    {
+      "term": "Shepr",
+      "spoken": "Shep-er",
+      "category": "nix"
+    },
+    {
+      "term": "Herdr",
+      "spoken": "Herd-er",
+      "category": "nix"
+    },
+    {
+      "term": "Sonomarchy",
+      "spoken": "Sono-marki",
+      "category": "nix"
+    },
+    {
+      "term": "claude-on-mac",
+      "spoken": "Claude on Mac",
+      "category": "nix"
+    },
+    {
+      "term": "IPTV",
+      "spoken": "I P T V",
+      "caseSensitive": true,
+      "category": "nix"
+    },
+    {
+      "term": "Subwave",
+      "spoken": "Sub wave",
+      "category": "nix"
+    },
+    {
+      "term": "Navidrome",
+      "spoken": "Navi-drome",
+      "category": "audio"
+    },
+    {
+      "term": "Icecast2",
+      "spoken": "Ice cast two",
+      "category": "audio"
+    },
+    {
+      "term": "Icecast",
+      "spoken": "Ice cast",
+      "category": "audio"
+    },
+    {
+      "term": "Liquidsoap",
+      "spoken": "Liquid soap",
+      "category": "audio"
+    },
+    {
+      "term": "ElevenLabs",
+      "spoken": "Eleven Labs",
+      "category": "audio"
+    },
+    {
+      "term": "LRMS",
+      "spoken": "L R M S",
+      "caseSensitive": true,
+      "category": "nix"
+    },
+    {
+      "term": "TELOS",
+      "spoken": "tee-loss",
+      "caseSensitive": true,
+      "category": "nix"
+    },
+    {
+      "term": "Tailnet",
+      "spoken": "tail net",
+      "category": "networking"
+    },
+    {
+      "term": "Headscale",
+      "spoken": "head scale",
+      "category": "networking"
+    },
+    {
+      "term": "Homelab",
+      "spoken": "home lab",
+      "category": "infra"
+    },
+    {
+      "term": "Homelabs",
+      "spoken": "home labs",
+      "category": "infra"
+    },
+    {
+      "term": "DeepSeek",
+      "spoken": "Deep Seek",
+      "category": "ai"
+    },
+    {
+      "term": "Mixtral",
+      "spoken": "Mix-trull",
+      "category": "ai"
+    },
+    {
+      "term": "Mistral",
+      "spoken": "Miss-trull",
+      "category": "ai"
+    },
+    {
+      "term": "SGLang",
+      "spoken": "S G Lang",
+      "category": "ai"
+    },
+    {
+      "term": "TensorRT",
+      "spoken": "Tensor R T",
+      "category": "ai"
+    },
+    {
+      "term": "FlashAttention",
+      "spoken": "Flash Attention",
+      "category": "ai"
+    },
+    {
+      "term": "ExLlama",
+      "spoken": "Ex Llama",
+      "category": "ai"
+    },
+    {
+      "term": "EXL2",
+      "spoken": "E X L two",
+      "category": "ai"
+    },
+    {
+      "term": "AWQ",
+      "spoken": "A W Q",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "GPTQ",
+      "spoken": "G P T Q",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "GRPO",
+      "spoken": "G R P O",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "DPO",
+      "spoken": "D P O",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "SFT",
+      "spoken": "S F T",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "RoPE",
+      "spoken": "rope",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "HNSW",
+      "spoken": "H N S W",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "FAISS",
+      "spoken": "face",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "BM25",
+      "spoken": "B M twenty five",
+      "category": "ai"
+    },
+    {
+      "term": "KV cache",
+      "spoken": "K V cash",
+      "category": "ai"
+    },
+    {
+      "term": "Qdrant",
+      "spoken": "quadrant",
+      "category": "databases"
+    },
+    {
+      "term": "Milvus",
+      "spoken": "mill-vus",
+      "category": "databases"
+    },
+    {
+      "term": "Weaviate",
+      "spoken": "wee-vee-ate",
+      "category": "databases"
+    },
+    {
+      "term": "ChromaDB",
+      "spoken": "Chroma D B",
+      "category": "databases"
+    },
+    {
+      "term": "pgvector",
+      "spoken": "P G vector",
+      "category": "databases"
+    },
+    {
+      "term": "Quantization",
+      "spoken": "kwon-tih-zay-shun",
+      "category": "ai"
+    },
+    {
+      "term": "Quantized",
+      "spoken": "kwon-tized",
+      "category": "ai"
+    },
+    {
+      "term": "Tokenization",
+      "spoken": "toe-ken-ih-zay-shun",
+      "category": "ai"
+    },
+    {
+      "term": "rclone",
+      "spoken": "R clone",
+      "category": "linux"
+    },
+    {
+      "term": "mkinitcpio",
+      "spoken": "make init C P I O",
+      "category": "linux"
+    },
+    {
+      "term": "dracut",
+      "spoken": "dray-cut",
+      "category": "linux"
+    },
+    {
+      "term": "systemd-boot",
+      "spoken": "system D boot",
+      "category": "linux"
+    },
+    {
+      "term": "systemd-resolved",
+      "spoken": "system D resolved",
+      "category": "linux"
+    },
+    {
+      "term": "systemd-networkd",
+      "spoken": "system D network D",
+      "category": "linux"
+    },
+    {
+      "term": "NetworkManager",
+      "spoken": "Network Manager",
+      "category": "linux"
+    },
+    {
+      "term": "wpa_supplicant",
+      "spoken": "W P A supplicant",
+      "category": "linux"
+    },
+    {
+      "term": "iwd",
+      "spoken": "I W D",
+      "category": "linux"
+    },
+    {
+      "term": "Hypridle",
+      "spoken": "Hyper idle",
+      "category": "linux"
+    },
+    {
+      "term": "Hyprlock",
+      "spoken": "Hyper lock",
+      "category": "linux"
+    },
+    {
+      "term": "Hyprpaper",
+      "spoken": "Hyper paper",
+      "category": "linux"
+    },
+    {
+      "term": "Niri",
+      "spoken": "nee-ree",
+      "category": "linux"
+    },
+    {
+      "term": "WirePlumber",
+      "spoken": "Wire Plumber",
+      "category": "audio"
+    },
+    {
+      "term": "GStreamer",
+      "spoken": "G Streamer",
+      "category": "audio"
+    },
+    {
+      "term": "Lavapipe",
+      "spoken": "Lava pipe",
+      "category": "linux"
+    },
+    {
+      "term": "RADV",
+      "spoken": "rad V",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "DXVK",
+      "spoken": "D X V K",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "overlayfs",
+      "spoken": "overlay F S",
+      "category": "linux"
+    },
+    {
+      "term": "devtmpfs",
+      "spoken": "dev temp F S",
+      "category": "linux"
+    },
+    {
+      "term": "dm-crypt",
+      "spoken": "D M crypt",
+      "category": "security"
+    },
+    {
+      "term": "F2FS",
+      "spoken": "F two F S",
+      "category": "linux"
+    },
+    {
+      "term": "seccomp",
+      "spoken": "sek-comp",
+      "category": "security"
+    },
+    {
+      "term": "polkit",
+      "spoken": "pole kit",
+      "category": "linux"
+    },
+    {
+      "term": "paru",
+      "spoken": "pah-roo",
+      "category": "linux"
+    },
+    {
+      "term": "PKGBUILD",
+      "spoken": "package build",
+      "category": "linux"
+    },
+    {
+      "term": "PKGBUILDs",
+      "spoken": "package builds",
+      "category": "linux"
+    },
+    {
+      "term": "makepkg",
+      "spoken": "make package",
+      "category": "linux"
+    },
+    {
+      "term": "Nixpkgs",
+      "spoken": "Nix packages",
+      "category": "linux"
+    },
+    {
+      "term": "nix-shell",
+      "spoken": "Nix shell",
+      "category": "linux"
+    },
+    {
+      "term": "WezTerm",
+      "spoken": "Wez term",
+      "category": "linux"
+    },
+    {
+      "term": "Nushell",
+      "spoken": "New shell",
+      "category": "linux"
+    },
+    {
+      "term": "Zoxide",
+      "spoken": "zox-ide",
+      "category": "linux"
+    },
+    {
+      "term": "eza",
+      "spoken": "ee-zuh",
+      "category": "linux"
+    },
+    {
+      "term": "vmstat",
+      "spoken": "V M stat",
+      "category": "linux"
+    },
+    {
+      "term": "iostat",
+      "spoken": "I O stat",
+      "category": "linux"
+    },
+    {
+      "term": "lsblk",
+      "spoken": "list block",
+      "category": "linux"
+    },
+    {
+      "term": "blkid",
+      "spoken": "block I D",
+      "category": "linux"
+    },
+    {
+      "term": "fdisk",
+      "spoken": "F disk",
+      "category": "linux"
+    },
+    {
+      "term": "tcpdump",
+      "spoken": "T C P dump",
+      "category": "networking"
+    },
+    {
+      "term": "iperf3",
+      "spoken": "eye perf three",
+      "category": "networking"
+    },
+    {
+      "term": "ethtool",
+      "spoken": "eth tool",
+      "category": "networking"
+    },
+    {
+      "term": "iproute2",
+      "spoken": "I P route two",
+      "category": "networking"
+    },
+    {
+      "term": "socat",
+      "spoken": "so cat",
+      "category": "networking"
+    },
+    {
+      "term": "netcat",
+      "spoken": "net cat",
+      "category": "networking"
+    },
+    {
+      "term": "mosh",
+      "spoken": "mosh",
+      "category": "networking"
+    },
+    {
+      "term": "sftp",
+      "spoken": "S F T P",
+      "category": "networking"
+    },
+    {
+      "term": "ioctl",
+      "spoken": "I O control",
+      "category": "linux"
+    },
+    {
+      "term": "chroot",
+      "spoken": "change root",
+      "category": "linux"
+    },
+    {
+      "term": "umask",
+      "spoken": "you mask",
+      "category": "linux"
+    },
+    {
+      "term": "errno",
+      "spoken": "error number",
+      "category": "linux"
+    },
+    {
+      "term": "symlink",
+      "spoken": "sim link",
+      "category": "linux"
+    },
+    {
+      "term": "symlinks",
+      "spoken": "sim links",
+      "category": "linux"
+    },
+    {
+      "term": "dotfiles",
+      "spoken": "dot files",
+      "category": "linux"
+    },
+    {
+      "term": "dotfile",
+      "spoken": "dot file",
+      "category": "linux"
+    },
+    {
+      "term": "libc",
+      "spoken": "lib C",
+      "category": "linux"
+    },
+    {
+      "term": "Libadwaita",
+      "spoken": "lib ad-wy-tuh",
+      "category": "linux"
+    },
+    {
+      "term": "Qt6",
+      "spoken": "cute six",
+      "category": "dev"
+    },
+    {
+      "term": "VXLAN",
+      "spoken": "V X lan",
+      "category": "networking"
+    },
+    {
+      "term": "CGNAT",
+      "spoken": "C G nat",
+      "category": "networking"
+    },
+    {
+      "term": "DoH",
+      "spoken": "D O H",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "DoT",
+      "spoken": "D O T",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "OSPF",
+      "spoken": "O S P F",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "SNI",
+      "spoken": "S N I",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "ALPN",
+      "spoken": "A L P N",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "MSS",
+      "spoken": "M S S",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "STUN",
+      "spoken": "stun",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "TURN",
+      "spoken": "turn",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "XDP",
+      "spoken": "X D P",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "OAuth2",
+      "spoken": "O auth two",
+      "category": "security"
+    },
+    {
+      "term": "SAML",
+      "spoken": "sammel",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "PKCE",
+      "spoken": "pixie",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "JWK",
+      "spoken": "J W K",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "PKI",
+      "spoken": "P K I",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "X.509",
+      "spoken": "X five oh nine",
+      "category": "security"
+    },
+    {
+      "term": "ACME",
+      "spoken": "acme",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "SQLi",
+      "spoken": "sequel injection",
+      "category": "security"
+    },
+    {
+      "term": "LPE",
+      "spoken": "L P E",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "CVSS",
+      "spoken": "C V S S",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "CWE",
+      "spoken": "C W E",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "SBOM",
+      "spoken": "S bomb",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "SLSA",
+      "spoken": "salsa",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "OSINT",
+      "spoken": "oh-sint",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "SIEM",
+      "spoken": "sim",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "EDR",
+      "spoken": "E D R",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "XDR",
+      "spoken": "X D R",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "RBAC",
+      "spoken": "R back",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "ABAC",
+      "spoken": "A back",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "IAM",
+      "spoken": "I A M",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "KMS",
+      "spoken": "K M S",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "HSM",
+      "spoken": "H S M",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "TPM2",
+      "spoken": "T P M two",
+      "category": "security"
+    },
+    {
+      "term": "TPM",
+      "spoken": "T P M",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "FIDO2",
+      "spoken": "fy-doh two",
+      "category": "security"
+    },
+    {
+      "term": "WebAuthn",
+      "spoken": "web auth en",
+      "category": "security"
+    },
+    {
+      "term": "YubiKey",
+      "spoken": "Yoo-bee Key",
+      "category": "security"
+    },
+    {
+      "term": "SOPS",
+      "spoken": "sops",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "Infisical",
+      "spoken": "In-fizz-ih-kul",
+      "category": "security"
+    },
+    {
+      "term": "Forgejo",
+      "spoken": "For-jay-oh",
+      "category": "dev"
+    },
+    {
+      "term": "Gitea",
+      "spoken": "Git-tea",
+      "category": "dev"
+    },
+    {
+      "term": "Jujutsu",
+      "spoken": "joo-joot-soo",
+      "category": "dev"
+    },
+    {
+      "term": "Cilium",
+      "spoken": "sill-ee-um",
+      "category": "infra"
+    },
+    {
+      "term": "Envoy",
+      "spoken": "en-voy",
+      "category": "infra"
+    },
+    {
+      "term": "ArgoCD",
+      "spoken": "Argo C D",
+      "category": "infra"
+    },
+    {
+      "term": "Kustomize",
+      "spoken": "customize",
+      "category": "infra"
+    },
+    {
+      "term": "etcd",
+      "spoken": "etsy D",
+      "category": "infra"
+    },
+    {
+      "term": "MinIO",
+      "spoken": "min eye oh",
+      "category": "infra"
+    },
+    {
+      "term": "Valkey",
+      "spoken": "Val key",
+      "category": "databases"
+    },
+    {
+      "term": "NATS",
+      "spoken": "nats",
+      "caseSensitive": true,
+      "category": "infra"
+    },
+    {
+      "term": "ZeroMQ",
+      "spoken": "Zero M Q",
+      "category": "infra"
+    },
+    {
+      "term": "RabbitMQ",
+      "spoken": "Rabbit M Q",
+      "category": "infra"
+    },
+    {
+      "term": "LibSQL",
+      "spoken": "Lib sequel",
+      "category": "databases"
+    },
+    {
+      "term": "Turso",
+      "spoken": "tur-so",
+      "category": "databases"
+    },
+    {
+      "term": "Supabase",
+      "spoken": "Soopa-base",
+      "category": "databases"
+    },
+    {
+      "term": "PocketBase",
+      "spoken": "Pocket Base",
+      "category": "databases"
+    },
+    {
+      "term": "Meilisearch",
+      "spoken": "May-lee search",
+      "category": "databases"
+    },
+    {
+      "term": "OpenTelemetry",
+      "spoken": "Open Telemetry",
+      "category": "infra"
+    },
+    {
+      "term": "OTel",
+      "spoken": "oh-tell",
+      "caseSensitive": true,
+      "category": "infra"
+    },
+    {
+      "term": "Jaeger",
+      "spoken": "yay-ger",
+      "category": "infra"
+    },
+    {
+      "term": "SvelteKit",
+      "spoken": "Svelt Kit",
+      "category": "dev"
+    },
+    {
+      "term": "Svelte",
+      "spoken": "Svelt",
+      "category": "dev"
+    },
+    {
+      "term": "SolidJS",
+      "spoken": "Solid J S",
+      "category": "dev"
+    },
+    {
+      "term": "HTMX",
+      "spoken": "H T M X",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "SWC",
+      "spoken": "S W C",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "Turbopack",
+      "spoken": "Turbo pack",
+      "category": "dev"
+    },
+    {
+      "term": "Mypy",
+      "spoken": "my pie",
+      "category": "dev"
+    },
+    {
+      "term": "Pyright",
+      "spoken": "pie right",
+      "category": "dev"
+    },
+    {
+      "term": "Pydantic",
+      "spoken": "pie-dan-tik",
+      "category": "dev"
+    },
+    {
+      "term": "Uvicorn",
+      "spoken": "yoo-vih-corn",
+      "category": "dev"
+    },
+    {
+      "term": "Gunicorn",
+      "spoken": "G unicorn",
+      "category": "dev"
+    },
+    {
+      "term": "SQLAlchemy",
+      "spoken": "sequel alchemy",
+      "category": "dev"
+    },
+    {
+      "term": "NumPy",
+      "spoken": "num pie",
+      "category": "dev"
+    },
+    {
+      "term": "SciPy",
+      "spoken": "sigh pie",
+      "category": "dev"
+    },
+    {
+      "term": "Pytest",
+      "spoken": "pie test",
+      "category": "dev"
+    },
+    {
+      "term": "Vitest",
+      "spoken": "vee test",
+      "category": "dev"
+    },
+    {
+      "term": "Tauri",
+      "spoken": "tow-ree",
+      "category": "dev"
+    },
+    {
+      "term": "OCaml",
+      "spoken": "oh camel",
+      "category": "dev"
+    },
+    {
+      "term": "Clojure",
+      "spoken": "closure",
+      "category": "dev"
+    },
+    {
+      "term": "Golang",
+      "spoken": "Go lang",
+      "category": "dev"
+    },
+    {
+      "term": "rustc",
+      "spoken": "rust C",
+      "category": "dev"
+    },
+    {
+      "term": "rustfmt",
+      "spoken": "rust format",
+      "category": "dev"
+    },
+    {
+      "term": "Tokio",
+      "spoken": "toe-kee-oh",
+      "category": "dev"
+    },
+    {
+      "term": "Serde",
+      "spoken": "sir-dee",
+      "category": "dev"
+    },
+    {
+      "term": "WASI",
+      "spoken": "wah-zee",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "Protobuf",
+      "spoken": "proto buff",
+      "category": "dev"
+    },
+    {
+      "term": "MsgPack",
+      "spoken": "message pack",
+      "category": "dev"
+    },
+    {
+      "term": "CBOR",
+      "spoken": "C bore",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "Parquet",
+      "spoken": "par-kay",
+      "category": "databases"
+    },
+    {
+      "term": "PCRE",
+      "spoken": "P C R E",
+      "caseSensitive": true,
+      "category": "dev"
+    },
+    {
+      "term": "LPDDR5X",
+      "spoken": "L P D D R five X",
+      "category": "hardware"
+    },
+    {
+      "term": "DDR5",
+      "spoken": "D D R five",
+      "category": "hardware"
+    },
+    {
+      "term": "DDR4",
+      "spoken": "D D R four",
+      "category": "hardware"
+    },
+    {
+      "term": "GDDR7",
+      "spoken": "G D D R seven",
+      "category": "hardware"
+    },
+    {
+      "term": "GDDR6",
+      "spoken": "G D D R six",
+      "category": "hardware"
+    },
+    {
+      "term": "HBM3e",
+      "spoken": "H B M three E",
+      "category": "hardware"
+    },
+    {
+      "term": "HBM3",
+      "spoken": "H B M three",
+      "category": "hardware"
+    },
+    {
+      "term": "cuDNN",
+      "spoken": "koo D N N",
+      "category": "hardware"
+    },
+    {
+      "term": "ACPI",
+      "spoken": "A C P I",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "PXE",
+      "spoken": "pixie",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "dBFS",
+      "spoken": "D B full scale",
+      "category": "audio"
+    },
+    {
+      "term": "daemon",
+      "spoken": "dee-mun",
+      "category": "linux"
+    },
+    {
+      "term": "daemons",
+      "spoken": "dee-munz",
+      "category": "linux"
+    },
+    {
+      "term": "cache",
+      "spoken": "cash",
+      "category": "dev"
+    },
+    {
+      "term": "cached",
+      "spoken": "cashed",
+      "category": "dev"
+    },
+    {
+      "term": "caching",
+      "spoken": "cashing",
+      "category": "dev"
+    },
+    {
+      "term": "caches",
+      "spoken": "cashes",
+      "category": "dev"
+    },
+    {
+      "term": "tuple",
+      "spoken": "too-pul",
+      "category": "dev"
+    },
+    {
+      "term": "tuples",
+      "spoken": "too-pulz",
+      "category": "dev"
+    },
+    {
+      "term": "deque",
+      "spoken": "deck",
+      "category": "dev"
+    },
+    {
+      "term": "enum",
+      "spoken": "ee-num",
+      "category": "dev"
+    },
+    {
+      "term": "enums",
+      "spoken": "ee-numz",
+      "category": "dev"
+    },
+    {
+      "term": "async",
+      "spoken": "ay-sink",
+      "category": "dev"
+    },
+    {
+      "term": "asynchronous",
+      "spoken": "ay-sing-kruh-nus",
+      "category": "dev"
+    },
+    {
+      "term": "distro",
+      "spoken": "diss-tro",
+      "category": "linux"
+    },
+    {
+      "term": "distros",
+      "spoken": "diss-tros",
+      "category": "linux"
+    },
+    {
+      "term": "repo",
+      "spoken": "ree-po",
+      "category": "dev"
+    },
+    {
+      "term": "repos",
+      "spoken": "ree-poz",
+      "category": "dev"
+    },
+    {
+      "term": "monorepo",
+      "spoken": "mono ree-po",
+      "category": "dev"
+    },
+    {
+      "term": "monorepos",
+      "spoken": "mono ree-poz",
+      "category": "dev"
+    },
+    {
+      "term": "semver",
+      "spoken": "sem-ver",
+      "category": "dev"
+    },
+    {
+      "term": "idempotent",
+      "spoken": "eye-dem-po-tent",
+      "category": "dev"
+    },
+    {
+      "term": "idempotency",
+      "spoken": "eye-dem-po-ten-see",
+      "category": "dev"
+    },
+    {
+      "term": "ephemeral",
+      "spoken": "eh-fem-er-ul",
+      "category": "infra"
+    },
+    {
+      "term": "heuristic",
+      "spoken": "hyoo-riss-tik",
+      "category": "ai"
+    },
+    {
+      "term": "heuristics",
+      "spoken": "hyoo-riss-tiks",
+      "category": "ai"
+    },
+    {
+      "term": "memoization",
+      "spoken": "mem-oh-eye-zay-shun",
+      "category": "dev"
+    },
+    {
+      "term": "mnemonic",
+      "spoken": "neh-mon-ik",
+      "category": "dev"
+    },
+    {
+      "term": "epoch",
+      "spoken": "ep-uk",
+      "category": "dev"
+    },
+    {
+      "term": "epochs",
+      "spoken": "ep-uks",
+      "category": "dev"
+    },
+    {
+      "term": "modulo",
+      "spoken": "mod-yoo-lo",
+      "category": "dev"
+    },
+    {
+      "term": "mutex",
+      "spoken": "myoo-tex",
+      "category": "dev"
+    },
+    {
+      "term": "mutexes",
+      "spoken": "myoo-tex-ez",
+      "category": "dev"
+    },
+    {
+      "term": "coroutine",
+      "spoken": "co-roo-teen",
+      "category": "dev"
+    },
+    {
+      "term": "coroutines",
+      "spoken": "co-roo-teens",
+      "category": "dev"
+    },
+    {
+      "term": "paxos",
+      "spoken": "packs-ohs",
+      "category": "infra"
+    },
+    {
+      "term": "merkle",
+      "spoken": "mur-kul",
+      "category": "security"
+    },
+    {
+      "term": "baremetal",
+      "spoken": "bare metal",
+      "category": "infra"
+    },
+    {
+      "term": "airgapped",
+      "spoken": "air gapped",
+      "category": "security"
+    },
+    {
+      "term": "sidecar",
+      "spoken": "side car",
+      "category": "infra"
+    }
   ]
 }

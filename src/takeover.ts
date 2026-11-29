@@ -440,8 +440,8 @@ async function stitchTakeoverMp3(
     await mkdir(workDir, { recursive: true });
     const turnGapWav = join(workDir, 'gap-turn.wav');
     const sfxGapWav = join(workDir, 'gap-sfx.wav');
-    await deps.runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=mono', '-t', '0.36', turnGapWav]);
-    await deps.runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=mono', '-t', '0.12', sfxGapWav]);
+    await deps.runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=mono', '-t', '0.18', turnGapWav]);
+    await deps.runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=mono', '-t', '0.09', sfxGapWav]);
 
     const concatEntries: string[] = [];
     const timeline: TranscriptLine[] = [];
@@ -458,7 +458,7 @@ async function stitchTakeoverMp3(
         concatEntries.push(`file '${sfxWav}'`);
         if (i < items.length - 1) {
           concatEntries.push(`file '${sfxGapWav}'`);
-          cursor += 0.12;
+          cursor += 0.09;
         }
         continue;
       }
@@ -484,7 +484,7 @@ async function stitchTakeoverMp3(
       if (i < items.length - 1) {
         const nextIsSfx = items[i + 1]?.kind === 'sfx';
         concatEntries.push(`file '${nextIsSfx ? sfxGapWav : turnGapWav}'`);
-        cursor += nextIsSfx ? 0.12 : 0.36;
+        cursor += nextIsSfx ? 0.09 : 0.18;
       }
     }
 
@@ -492,11 +492,12 @@ async function stitchTakeoverMp3(
     await writeFile(listFile, concatEntries.join('\n') + '\n');
     const stagedMp3 = join(workDir, 'out.mp3');
 
-    // Exact same broadcast master chain as normal talk segments (-16 LUFS, -1.5 dBTP, zero clipping)
+    // Exact same broadcast master chain as normal talk segments (studio vocal EQ + -16 LUFS, -1.5 dBTP, zero clipping)
     const { code, stderr } = await deps.runCmd([
       'ffmpeg', '-y',
       '-f', 'concat', '-safe', '0', '-i', listFile,
-      '-af', 'highpass=f=75,acompressor=threshold=-20dB:ratio=2.5:attack=15:release=180,loudnorm=I=-16:TP=-1.5:LRA=11',
+      '-af',
+      'highpass=f=75,equalizer=f=180:t=q:w=1.2:g=1.6,equalizer=f=3200:t=q:w=1.5:g=1.3,equalizer=f=6800:t=q:w=2.0:g=-1.8,acompressor=threshold=-20dB:ratio=2.4:attack=12:release=160,loudnorm=I=-16:TP=-1.5:LRA=11',
       '-ar', '44100', '-ac', '2', '-c:a', 'libmp3lame', '-b:a', '192k',
       stagedMp3,
     ]);
@@ -541,8 +542,8 @@ function buildTakeoverPrompts(
 - NEVER claim the takeover is "live" or "unscripted" or "actually hacked" (avoid the word "live" as an adjective — say "on the air" instead).
 - CLICKABLE STATION-SITE URL RULE (MANDATORY): Whenever you mention a real website or news URL during the opening or closing normal turns, explicitly tell listeners they can click the URL right there on the station site!
 - SOUND EFFECT CUES: Insert standalone SFX lines on their own lines using ONLY these exact tags:
-  [SFX:STATIC_BURST], [SFX:GLITCH], [SFX:CYBER_CONNECT], [SFX:COMPUTER_LOCK], [SFX:TERMINAL_DENY], [SFX:SYSTEM_CHIME], [SFX:DROPOUT], [SFX:SIGNAL_RESTORE]
-  Use 5 to 7 SFX lines placed right where the audio breaks, cyber connections hit, locks trigger, or signal snaps back!
+  [SFX:STATIC_BURST], [SFX:GLITCH], [SFX:CYBER_CONNECT], [SFX:COMPUTER_LOCK], [SFX:TERMINAL_DENY], [SFX:SYSTEM_CHIME], [SFX:DROPOUT], [SFX:SIGNAL_RESTORE], [SFX:ALERT_KLAXON], [SFX:RECORD_SCRATCH], [SFX:TAPE_STOP], [SFX:DRAMATIC_BOOM], [SFX:SUSPENSE_STING], [SFX:LASER_ZAP], [SFX:MATRIX_CASCADE], [SFX:POWER_DOWN], [SFX:SCANNER_SWEEP], [SFX:TELEPORT_WARP]
+  Use 6 to 8 SFX lines placed right where the audio breaks, cyber connections hit, locks trigger, dramatic twists land, or the signal snaps back!
 - NO markdown, NO asterisks, NO stage directions like [laughs] or (panics) inside spoken lines!
 - CLEAN RETURN TO NORMAL (MANDATORY): The final 2 to 3 spoken lines MUST clearly return to normal NIX/FM programming with ZERO indication anything ever happened or went wrong, ending with a crisp normal FM toss into the next Omarchy music track!`;
 
