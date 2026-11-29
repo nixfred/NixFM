@@ -1647,8 +1647,16 @@ async function main() {
   // A drawn topic that failed to render (Ollama timeout, TTS error) is retried instead of discarded:
   // nextTopic() has already consumed its omarchy-deck apps and stamped their 1-hour cooldowns, so dropping
   // it meant those 2-4 apps never aired in this deck lap.
+  // Persist pre-picked next topic across restarts so no app popped from an exhaustive deck is ever lost.
+  const NEXT_TOPIC_FILE = join(STATE_DIR, 'next-topic-preview.json');
   let pendingTopic: TopicBrief | null = null;
   let queuedNextTopic: TopicBrief | null = null;
+  try {
+    const savedNext = JSON.parse(await readFile(NEXT_TOPIC_FILE, 'utf8')) as TopicBrief | null;
+    if (savedNext && typeof savedNext.id === 'string' && typeof savedNext.title === 'string') {
+      queuedNextTopic = savedNext;
+    }
+  } catch {}
   let pendingTopicAttempts = 0;
 
   while (true) {
@@ -1678,7 +1686,10 @@ async function main() {
           topic = await harvester.nextTopic(pollWinner.id);
         } else {
           topic = pendingTopic ?? queuedNextTopic ?? (await harvester.nextTopic());
-          if (topic === queuedNextTopic) queuedNextTopic = null;
+          if (topic === queuedNextTopic) {
+            queuedNextTopic = null;
+            await rm(NEXT_TOPIC_FILE, { force: true }).catch(() => {});
+          }
         }
         pendingTopic = topic;
         seq += 1;
@@ -1686,6 +1697,9 @@ async function main() {
         const runTakeoverNow = takeoverScheduler.isDue();
         if (!runTakeoverNow && !queuedNextTopic) {
           queuedNextTopic = await harvester.nextTopic().catch(() => null);
+          if (queuedNextTopic) {
+            await writeFileAtomic(NEXT_TOPIC_FILE, JSON.stringify(queuedNextTopic, null, 2)).catch(() => {});
+          }
         }
         try {
           if (runTakeoverNow) {

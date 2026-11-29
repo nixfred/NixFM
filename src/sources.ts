@@ -8,6 +8,7 @@ import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CommunityPulseHarvester } from './community-pulse.ts';
 import { RealNewsHarvester } from './news.ts';
+import { OmarchyNewsHarvester } from './omarchy-news.ts';
 
 // topic-cooldowns.json and omarchy-deck.json are rewritten on every topic; the producer restarts often
 // during deploys, and a SIGTERM mid-write left truncated JSON that silently reset the 1-hour cooldowns
@@ -634,6 +635,21 @@ function shuffleStrings(arr: string[]): string[] {
   return a;
 }
 
+type ExhaustiveDeckName = 'sites' | 'v8' | 'github' | 'spotlights' | 'portal';
+
+interface ExhaustiveDeckBucket {
+  lap: number;
+  remaining: string[];
+}
+
+interface ExhaustiveDecksState {
+  cycle: number;
+  newsMixTurn: number;
+  decks: Record<ExhaustiveDeckName, ExhaustiveDeckBucket>;
+}
+
+const EXHAUSTIVE_DECKS_FILE = join(process.env.NIXFM_STATE_DIR || '/var/lib/nixfm', 'exhaustive-decks.json');
+
 export class UniverseHarvester {
   private seenIds = new Set<string>();
   private seenSpots = new Set<string>();
@@ -644,6 +660,18 @@ export class UniverseHarvester {
   private omarchyDeck: string[] = [];
   private omarchyDeckLap = 1;
   private omarchyDeckLoaded = false;
+  private decksLoaded = false;
+  private decksState: ExhaustiveDecksState = {
+    cycle: 0,
+    newsMixTurn: 0,
+    decks: {
+      sites: { lap: 1, remaining: [] },
+      v8: { lap: 1, remaining: [] },
+      github: { lap: 1, remaining: [] },
+      spotlights: { lap: 1, remaining: [] },
+      portal: { lap: 1, remaining: [] },
+    },
+  };
   private registryCache: RegistrySite[] = [];
   private registryAt = 0;
   private bSideCache: V8BSideEntry[] = [];
@@ -655,8 +683,64 @@ export class UniverseHarvester {
   private aiWatchSlice = 0;
   private cycle = 0;
   private splitTurn = 0;
+  private newsMixTurn = 0;
   private newsHarvester = new RealNewsHarvester();
+  private omarchyNewsHarvester = new OmarchyNewsHarvester();
   private communityPulse = new CommunityPulseHarvester();
+
+  private async ensureDecksLoaded() {
+    if (this.decksLoaded) return;
+    this.decksLoaded = true;
+    try {
+      const parsed = JSON.parse(await readFile(EXHAUSTIVE_DECKS_FILE, 'utf8')) as Partial<ExhaustiveDecksState>;
+      if (typeof parsed.cycle === 'number' && Number.isFinite(parsed.cycle)) this.cycle = parsed.cycle;
+      if (typeof parsed.newsMixTurn === 'number' && Number.isFinite(parsed.newsMixTurn)) this.newsMixTurn = parsed.newsMixTurn;
+      if (parsed.decks && typeof parsed.decks === 'object') {
+        for (const name of ['sites', 'v8', 'github', 'spotlights', 'portal'] as ExhaustiveDeckName[]) {
+          const b = parsed.decks[name];
+          if (b && Array.isArray(b.remaining)) {
+            this.decksState.decks[name] = {
+              lap: typeof b.lap === 'number' && b.lap >= 1 ? b.lap : 1,
+              remaining: b.remaining.filter((x) => typeof x === 'string'),
+            };
+          }
+        }
+      }
+    } catch {}
+  }
+
+  private async saveDecksState() {
+    this.decksState.cycle = this.cycle;
+    this.decksState.newsMixTurn = this.newsMixTurn;
+    await writeFileAtomic(EXHAUSTIVE_DECKS_FILE, JSON.stringify(this.decksState, null, 2)).catch(() => {});
+  }
+
+  // Strictly deal EVERY item in a catalog before ANY item repeats (persisted across restarts!).
+  private async drawExhaustive<T>(
+    deckName: ExhaustiveDeckName,
+    items: T[],
+    getId: (item: T) => string,
+  ): Promise<T | null> {
+    if (!items.length) return null;
+    await this.ensureDecksLoaded();
+    const byId = new Map(items.map((it) => [getId(it), it]));
+    const bucket = this.decksState.decks[deckName];
+
+    // Drop stale IDs no longer in the live catalog
+    bucket.remaining = bucket.remaining.filter((id) => byId.has(id));
+
+    // ONLY start a fresh shuffled lap when 100% of remaining items have been covered (remaining.length === 0)!
+    if (bucket.remaining.length === 0) {
+      const allIds = [...byId.keys()];
+      bucket.remaining = shuffleStrings(allIds);
+      bucket.lap = (bucket.lap || 0) + 1;
+      console.log(`[harvester] ${deckName} exhaustive deck reset -> lap ${bucket.lap} (${bucket.remaining.length} items)`);
+    }
+
+    const pickedId = bucket.remaining.shift()!;
+    await this.saveDecksState();
+    return byId.get(pickedId) || null;
+  }
 
   private async ensureCooldownsLoaded() {
     if (this.cooldownsLoaded) return;
@@ -785,7 +869,8 @@ export class UniverseHarvester {
     for (const k of usedKeys) {
       this.cooldowns[k] = now;
     }
-    // If an app aired in ANY other slot, also remove it from omarchyDeck so it never airs twice in the same lap!
+    // Cross-deck dedupe: if an app/site aired in ANY slot, remove matching IDs from omarchyDeck AND
+    // all other exhaustive decks so the same app NEVER airs twice in the same full-catalog pass!
     if (this.omarchyCatalog.length && this.omarchyDeck.length) {
       const prevLen = this.omarchyDeck.length;
       const byId = new Map(this.omarchyCatalog.map((c) => [c.id, c]));
@@ -797,6 +882,23 @@ export class UniverseHarvester {
       if (this.omarchyDeck.length !== prevLen) {
         await this.saveOmarchyDeck(this.omarchyCatalog.length);
       }
+    }
+    if (this.decksLoaded) {
+      let pruned = false;
+      const compactUsed = new Set(
+        [...usedKeys].map((k) => k.replace(/^(?:app|site|host|v8|repo):/, '').replace(/[^a-z0-9]/g, '')).filter((k) => k.length >= 4),
+      );
+      for (const name of ['sites', 'v8', 'github', 'spotlights', 'portal'] as ExhaustiveDeckName[]) {
+        const b = this.decksState.decks[name];
+        const before = b.remaining.length;
+        b.remaining = b.remaining.filter((id) => {
+          const norm = id.replace(/^(?:site|v8|gh-repo|app|portal):/, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+          if (norm.length >= 4 && compactUsed.has(norm)) return false;
+          return true;
+        });
+        if (b.remaining.length !== before) pruned = true;
+      }
+      if (pruned) await this.saveDecksState();
     }
     if (topic.kind === 'cogmesh') {
       this.lastCogMeshAt = now;
@@ -822,19 +924,21 @@ export class UniverseHarvester {
     return { ...topic, facts: topic.facts.map(scrubPriceFacts), angle: scrubPriceFacts(topic.angle) };
   }
 
-  // Exact 50% / 50% split (Fred 2026-11-29):
-  // - 50% (odd turns: 1, 3, 5, ...) = Real Tech, Linux & AI News rotating strictly across Top 3 feeds
-  //   (The Register -> Phoronix -> Hacker News) with 7-day persisted NO-DUPLICATE dedupe & live article grounding!
-  // - 50% (even turns: 2, 4, 6, ...) = Existing Nix Universe rotation as-is (aiwatch 30m, cogmesh 1/hr,
-  //   40% omarchy.nixfred.com exhaustive deck, nixfred.com portal, v8 B-Sides, GitHub + READMEs, NixNet).
+  // News Mix (Fred 2026-11-29):
+  // - 50% of all talks = News Slots, split STRICTLY 70% Omarchy News (Popular Omarchy X Posts +
+  //   Upstream Omarchy Releases/PRs + Omarchy Community GitHub Repos) / 30% General Tech News
+  //   (The Register -> Phoronix -> Hacker News)!
+  // - 50% of all talks = Exhaustive Zero-Repeat Nix Universe Decks (every Omarchy app, every
+  //   nixfred.com portal site, every v8 B-Side, every GitHub app gets covered 100% before any repeat!).
   async nextTopic(preferredCategory?: 'omarchy' | 'ai' | 'nix'): Promise<TopicBrief> {
     await this.ensureCooldownsLoaded();
+    await this.ensureDecksLoaded();
     await this.loadOmarchyCatalog();
 
     // Honor listener studio poll votes directly when listeners voted for a theme!
     if (preferredCategory === 'omarchy') {
-      const pulse = await this.communityPulse.nextPulseTopic().catch(() => null);
-      if (pulse) return await this.markUsed(pulse);
+      const omNews = await this.omarchyNewsHarvester.nextOmarchyNewsTopic().catch(() => null);
+      if (omNews) return await this.markUsed(omNews);
       const om = await this.nextOmarchyCatalogSegment();
       if (om) return await this.markUsed(om);
     } else if (preferredCategory === 'ai') {
@@ -852,11 +956,22 @@ export class UniverseHarvester {
     this.splitTurn += 1;
     const isNewsSlot = this.splitTurn % 2 === 1;
     if (isNewsSlot) {
+      this.newsMixTurn += 1;
+      await this.saveDecksState();
+      // Exact 70% Omarchy News / 30% General Tech News (slots 3, 6, 9 out of 10 = general; other 7 = Omarchy!)
+      const slot10 = ((this.newsMixTurn - 1) % 10) + 1;
+      const isOmarchyNews = slot10 !== 3 && slot10 !== 6 && slot10 !== 9;
+      if (isOmarchyNews) {
+        const omTopic = await this.omarchyNewsHarvester.nextOmarchyNewsTopic().catch(() => null);
+        if (omTopic) {
+          return await this.markUsed(omTopic);
+        }
+      }
       const newsTopic = await this.newsHarvester.nextRealNewsTopic();
       if (newsTopic) {
         return await this.markUsed(newsTopic);
       }
-      console.warn('[harvester] all 3 real news feeds unavailable/exhausted — falling back to Nix Universe for this slot');
+      console.warn('[harvester] news feeds unavailable/exhausted — falling back to Nix Universe for this slot');
     }
 
     const now = Date.now();
@@ -871,24 +986,21 @@ export class UniverseHarvester {
     }
 
     this.cycle++;
+    await this.saveDecksState();
     const slot = this.cycle % 5;
     const lap = Math.floor(this.cycle / 5);
 
     const tryPick = async (): Promise<TopicBrief | null> => {
-      // Slots 1 and 3 = 2/5 = 40% omarchy.nixfred.com exhaustive multi-app segments (2-4 apps per show!)
+      // Slots 1 and 3 = 40% omarchy.nixfred.com exhaustive multi-app deck (ZERO repeats until all 55 air!)
       if (slot === 1 || slot === 3) return await this.nextOmarchyCatalogSegment();
-      // Slot 2 = Live Website from nixfred.com/sites.json
+      // Slot 2 = Exhaustive nixfred.com/sites.json deck (ZERO repeats until all 80+ sites air!)
       if (slot === 2) return await this.nextPortalRegistrySite();
-      // Slot 4 = nixfred.com/v8/ B-Side Webpage
+      // Slot 4 = Exhaustive nixfred.com/v8/ B-Side deck (ZERO repeats until all B-Sides air!)
       if (slot === 4) return await this.nextV8BSideTopic();
-      // Slot 0 = Rotate Community Pulse ("Who Shipped Today") + real apps & GitHub/Portal/NixNet
-      if (lap % 3 === 0) {
-        const pulse = await this.communityPulse.nextPulseTopic().catch(() => null);
-        if (pulse) return pulse;
-        return this.pickFrom(APP_SPOTLIGHTS);
-      }
+      // Slot 0 = Exhaustive real apps, GitHub repos & Portal/NixNet
+      if (lap % 3 === 0) return await this.pickFromExhaustive('spotlights', APP_SPOTLIGHTS);
       if (lap % 3 === 1) return await this.fetchLiveGithubTopic();
-      return this.pickFrom(PORTAL_AND_NIXNET);
+      return await this.pickFromExhaustive('portal', PORTAL_AND_NIXNET);
     };
 
     const chosen = await tryPick();
@@ -899,8 +1011,8 @@ export class UniverseHarvester {
       () => this.nextV8BSideTopic(),
       () => this.nextPortalRegistrySite(),
       () => this.fetchLiveGithubTopic(true),
-      async () => this.pickFrom(APP_SPOTLIGHTS),
-      async () => this.pickFrom(PORTAL_AND_NIXNET),
+      () => this.pickFromExhaustive('spotlights', APP_SPOTLIGHTS),
+      () => this.pickFromExhaustive('portal', PORTAL_AND_NIXNET),
     ];
     for (const fn of fallbacks) {
       const f = await fn();
@@ -1027,46 +1139,24 @@ export class UniverseHarvester {
     const byId = new Map(catalog.map((c) => [c.id, c]));
     const now = Date.now();
 
-    const eligibleInDeck = () =>
-      this.omarchyDeck.filter((id) => {
-        const item = byId.get(id);
-        return Boolean(item && !this.isOmarchyItemOnCooldown(item, now));
-      });
-
-    // If fewer than 2 eligible apps remain at the tail of the current lap, top up cleanly with a fresh lap
-    // (never-aired first, then oldest-aired) so every segment mixes 2-4 fresh apps and never repeats early!
-    if (eligibleInDeck().length < 2) {
-      const existing = new Set(this.omarchyDeck);
-      const freshLap = this.buildFreshOmarchyDeck(catalog).filter((id) => !existing.has(id));
-      this.omarchyDeck = [...this.omarchyDeck, ...freshLap];
+    // STRICT EXHAUSTIVE INVARIANT: NEVER refill or start a new lap until 100% of remaining apps have aired (length === 0)!
+    if (this.omarchyDeck.length === 0) {
+      this.omarchyDeck = shuffleStrings(catalog.map((c) => c.id));
       this.omarchyDeckLap += 1;
-      console.log(`[harvester] omarchy.nixfred.com deck topped up (lap ${this.omarchyDeckLap}, ${this.omarchyDeck.length} apps)`);
+      console.log(`[harvester] omarchy.nixfred.com exhaustive deck completed -> starting lap ${this.omarchyDeckLap} (${this.omarchyDeck.length} apps)`);
     }
 
-    // Mix 2 to 4 eligible (non-cooldown) apps per segment, never-aired first!
-    const desiredCount = 2 + Math.floor(Math.random() * 3); // 2, 3, or 4
+    // Deal strictly from the front of the remaining exhaustive deck (2-4 apps, or final 1 app to finish 55/55 cleanly!)
+    const desiredCount = Math.min(this.omarchyDeck.length, 2 + Math.floor(Math.random() * 3));
     const picks: OmarchyCatalogItem[] = [];
     const pickedIds = new Set<string>();
-    // Sort candidate indices so any never-aired item in the deck goes before already-aired items
-    const orderedDeck = [
-      ...this.omarchyDeck.filter((id) => {
-        const item = byId.get(id);
-        return Boolean(item && !this.isOmarchyItemOnCooldown(item, now) && this.lastOmarchyItemAiredAt(item) === 0);
-      }),
-      ...this.omarchyDeck.filter((id) => {
-        const item = byId.get(id);
-        return Boolean(item && !this.isOmarchyItemOnCooldown(item, now) && this.lastOmarchyItemAiredAt(item) > 0);
-      }),
-    ];
-    for (const id of orderedDeck) {
+    for (const id of this.omarchyDeck) {
       if (picks.length >= desiredCount) break;
       const item = byId.get(id);
       if (!item || pickedIds.has(id)) continue;
       picks.push(item);
       pickedIds.add(id);
     }
-
-    // If literally every app in the catalog aired within the 4-hour window, skip cleanly to a fresh portal/B-Side webpage
     if (!picks.length) return null;
 
     this.omarchyDeck = this.omarchyDeck.filter((id) => !pickedIds.has(id));
@@ -1126,6 +1216,12 @@ export class UniverseHarvester {
 
   private pickFrom(list: TopicBrief[]): TopicBrief | null {
     const pick = this.pickLeastRecentlyAired(list, (i) => i);
+    if (pick) this.seenIds.add(pick.id);
+    return pick;
+  }
+
+  private async pickFromExhaustive(deckName: ExhaustiveDeckName, list: TopicBrief[]): Promise<TopicBrief | null> {
+    const pick = await this.drawExhaustive(deckName, list, (i) => i.id);
     if (pick) this.seenIds.add(pick.id);
     return pick;
   }
@@ -1248,14 +1344,8 @@ export class UniverseHarvester {
     const sites = await this.loadPortalRegistry();
     if (!sites.length) return null;
 
-    // Strictly pick NEVER-AIRED sites first (persisted 24h history), favoring Flagships/Signal/Labs when unplayed exist!
-    const toKey = (s: RegistrySite) => ({ id: `site:${s.id}`, title: s.title, sourceLabel: s.host, sourceUrl: s.url });
-    const priority = sites.filter((s) => ['Flagships', 'Signal', 'Labs'].includes(s.section));
-    const priorityUnplayed = priority.filter((s) => !this.isOnCooldown(toKey(s)) && this.lastAiredAt(toKey(s)) === 0);
-    const pick =
-      (priorityUnplayed.length && Math.random() < 0.72
-        ? priorityUnplayed[Math.floor(Math.random() * priorityUnplayed.length)]!
-        : this.pickLeastRecentlyAired(sites, toKey));
+    // Strict exhaustive deck across ALL 80+ sites — ZERO repeats until 100% of sites have aired!
+    const pick = await this.drawExhaustive('sites', sites, (s) => `site:${s.id}`);
     if (!pick) return null;
     this.seenIds.add(`site:${pick.id}`);
 
@@ -1337,12 +1427,7 @@ export class UniverseHarvester {
 
   private async nextV8BSideTopic(): Promise<TopicBrief | null> {
     const items = await this.loadV8BSides();
-    const pick = this.pickLeastRecentlyAired(items, (b) => ({
-      id: b.id,
-      title: b.title,
-      sourceLabel: b.host,
-      sourceUrl: b.url,
-    }));
+    const pick = await this.drawExhaustive('v8', items, (b) => b.id);
     if (!pick) return null;
     this.seenIds.add(pick.id);
 
@@ -1504,7 +1589,7 @@ export class UniverseHarvester {
 
     if (!this.ghCache.length) return null;
     const base = bSideAppsOnly ? this.ghCache.filter((i) => i.id.startsWith('gh-repo:')) : this.ghCache;
-    const pick = this.pickLeastRecentlyAired(base.length ? base : this.ghCache, (i) => i);
+    const pick = await this.drawExhaustive('github', base.length ? base : this.ghCache, (i) => i.id);
     if (!pick) return null;
     this.seenIds.add(pick.id);
 
