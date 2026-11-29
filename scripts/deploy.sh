@@ -13,6 +13,7 @@ WITH_RADIO=0
 echo "==> Type-checking TypeScript sources locally"
 bun build --no-bundle "${ROOT_DIR}/src/server.ts" --outdir /tmp/nixfm-deploy-check >/dev/null
 bun build --no-bundle "${ROOT_DIR}/src/producer.ts" --outdir /tmp/nixfm-deploy-check >/dev/null
+bun build --no-bundle "${ROOT_DIR}/src/news.ts" --outdir /tmp/nixfm-deploy-check >/dev/null
 bun build --no-bundle "${ROOT_DIR}/src/sources.ts" --outdir /tmp/nixfm-deploy-check >/dev/null
 bun build --no-bundle "${ROOT_DIR}/src/rag.ts" --outdir /tmp/nixfm-deploy-check >/dev/null
 rm -rf /tmp/nixfm-deploy-check

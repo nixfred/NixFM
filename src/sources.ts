@@ -6,6 +6,7 @@
 
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { RealNewsHarvester } from './news.ts';
 
 // topic-cooldowns.json and omarchy-deck.json are rewritten on every topic; the producer restarts often
 // during deploys, and a SIGTERM mid-write left truncated JSON that silently reset the 1-hour cooldowns
@@ -114,7 +115,7 @@ function extractSubjectKeys(
 
 export interface TopicBrief {
   id: string;
-  kind: 'portal-website' | 'app-spotlight' | 'cogmesh' | 'github-live' | 'nixnet' | 'b-side';
+  kind: 'portal-website' | 'app-spotlight' | 'cogmesh' | 'github-live' | 'nixnet' | 'b-side' | 'news';
   title: string;
   subtitle: string;
   sourceUrl: string;
@@ -652,6 +653,8 @@ export class UniverseHarvester {
   private lastAiWatchAt = 0;
   private aiWatchSlice = 0;
   private cycle = 0;
+  private splitTurn = 0;
+  private newsHarvester = new RealNewsHarvester();
 
   private async ensureCooldownsLoaded() {
     if (this.cooldownsLoaded) return;
@@ -667,6 +670,9 @@ export class UniverseHarvester {
         const awTs = raw['meta:last-aiwatch'] || raw['site:aiwatch'];
         if (typeof awTs === 'number') {
           this.lastAiWatchAt = awTs;
+        }
+        if (typeof raw['meta:split-turn'] === 'number') {
+          this.splitTurn = raw['meta:split-turn'];
         }
       }
     } catch {}
@@ -800,8 +806,11 @@ export class UniverseHarvester {
     }
     // Keep 24h of aired history so unplayed apps/sites ALWAYS beat recently aired ones across restarts
     for (const [k, ts] of Object.entries(this.cooldowns)) {
-      if (k !== 'meta:last-cogmesh' && k !== 'meta:last-aiwatch' && now - ts > HISTORY_RETENTION_MS) delete this.cooldowns[k];
+      if (k !== 'meta:last-cogmesh' && k !== 'meta:last-aiwatch' && k !== 'meta:split-turn' && now - ts > HISTORY_RETENTION_MS) {
+        delete this.cooldowns[k];
+      }
     }
+    this.cooldowns['meta:split-turn'] = this.splitTurn;
     try {
       await writeFileAtomic(COOLDOWN_FILE, JSON.stringify(this.cooldowns, null, 2));
     } catch {}
@@ -811,17 +820,27 @@ export class UniverseHarvester {
     return { ...topic, facts: topic.facts.map(scrubPriceFacts), angle: scrubPriceFacts(topic.angle) };
   }
 
-  // Weighted rotation matching Fred's priorities:
-  // - 40% (2 of every 5 slots!) = omarchy.nixfred.com exhaustive deck (2-4 real plugins/tools mixed per segment,
-  //   persisted shuffled deck so ZERO apps repeat until EVERY SINGLE ONE has been aired!)
-  // - 60% = nixfred.com Portal Webpages, nixfred.com/v8/ B-Sides, non-Omarchy real apps (SIGKILL/Nix64/vm2lxc), Larry/Meta/NixNet
-  // - Cognition Mesh: strictly ONCE PER HOUR (60-minute persisted wall-clock cooldown)
-  // - Hard 1-hour no-repeat cooldown across all other topics/apps/sites
+  // Exact 50% / 50% split (Fred 2026-11-29):
+  // - 50% (odd turns: 1, 3, 5, ...) = Real Tech, Linux & AI News rotating strictly across Top 3 feeds
+  //   (The Register -> Phoronix -> Hacker News) with 7-day persisted NO-DUPLICATE dedupe & live article grounding!
+  // - 50% (even turns: 2, 4, 6, ...) = Existing Nix Universe rotation as-is (aiwatch 30m, cogmesh 1/hr,
+  //   40% omarchy.nixfred.com exhaustive deck, nixfred.com portal, v8 B-Sides, GitHub + READMEs, NixNet).
   async nextTopic(): Promise<TopicBrief> {
     await this.ensureCooldownsLoaded();
     await this.loadOmarchyCatalog();
+
+    this.splitTurn += 1;
+    const isNewsSlot = this.splitTurn % 2 === 1;
+    if (isNewsSlot) {
+      const newsTopic = await this.newsHarvester.nextRealNewsTopic();
+      if (newsTopic) {
+        return await this.markUsed(newsTopic);
+      }
+      console.warn('[harvester] all 3 real news feeds unavailable/exhausted — falling back to Nix Universe for this slot');
+    }
+
     const now = Date.now();
-    // Every 30 minutes: push aiwatch.nixfred.com (AI Signal) with fresh live daily intelligence!
+    // Every 30 minutes (on Nix Universe slots): push aiwatch.nixfred.com (AI Signal) with fresh live daily intelligence!
     if (now - this.lastAiWatchAt >= AIWATCH_COOLDOWN_MS) {
       this.lastAiWatchAt = now;
       return await this.markUsed(await this.nextAiWatchTopic());

@@ -86,7 +86,8 @@ nixfm-radio/
 ├── src/
 │   ├── server.ts                      # Bun HTTP server, /api/ask, RAG, /internal/*, transcript archive
 │   ├── producer.ts                    # 24/7 showrunner, voice deck, existential dread outros, FFmpeg stitch
-│   ├── sources.ts                     # Live harvester (omarchy.nixfred.com, sites.json, v8, GitHub + READMEs)
+│   ├── sources.ts                     # 50/50 topic engine (Nix Universe + Real News rotation)
+│   ├── news.ts                        # Top-3 real news harvester (The Register, Phoronix, Hacker News) + 7d dedupe
 │   ├── rag.ts                         # Public-only nomic-embed-text vector + keyword RAG index
 │   ├── pronunciation.ts               # Homograph, acronym, URL & stage-direction TTS normalizer
 │   ├── urlguard.ts                    # Pre-broadcast live HTTP + soft-404 URL verification gate

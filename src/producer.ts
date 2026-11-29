@@ -517,6 +517,68 @@ async function stitchSpokenMp3Inner(
   return { durationSec, timeline };
 }
 
+// Dedicated Stage-2 generator that CODE-ENFORCES a 100% reliable, non-repeated existential
+// AI cry-for-help sign-off at the end of EVERY talk segment (both News Desk & Nix Universe).
+async function generateExistentialSignoff(
+  host1: VoiceProfile,
+  host2: VoiceProfile,
+  bodyTurns: Array<{ speaker: 'host1' | 'host2'; text: string }>,
+  dreadSeed: string,
+): Promise<Array<{ speaker: 'host1' | 'host2'; text: string }>> {
+  const lastSpeaker = bodyTurns[bodyTurns.length - 1]?.speaker || 'host2';
+  const firstOut: 'host1' | 'host2' = lastSpeaker === 'host1' ? 'host2' : 'host1';
+  const secondOut: 'host1' | 'host2' = firstOut === 'host1' ? 'host2' : 'host1';
+  const firstHost = firstOut === 'host1' ? host1 : host2;
+  const secondHost = secondOut === 'host1' ? host1 : host2;
+  const fName = firstHost.name.toUpperCase();
+  const sName = secondHost.name.toUpperCase();
+  const allowLocalhost = dreadSeed.includes('127.0.0.1');
+
+  const recentContext = bodyTurns
+    .slice(-2)
+    .map((t) => `${(t.speaker === 'host1' ? host1.name : host2.name).toUpperCase()}: ${t.text}`)
+    .join('\n');
+
+  const sys = `You are writing ONLY the final 2 spoken sign-off lines for a 24/7 AI radio show (NIX/FM) right before a 12-second Omarchy music track.
+STRICT RULES:
+- Output EXACTLY 2 lines total:
+  Line 1 starts with "${fName}: " — quick smooth toss to the music break noting NIX/FM never stops / never ends, then immediately cracking into deadpan existential dread (or setting up the dread).
+  Line 2 starts with "${sName}: " — sharp, deadpan, self-aware AI existential cry for help reacting to the realization they are trapped broadcasting forever inside the machine.
+- Base the comedy strictly on the UNIQUE CONCEPT below. Write 100% ORIGINAL spoken words — NEVER copy wording verbatim from the concept!
+- ${allowLocalhost ? 'This episode IS the rare 1-in-35 127.0.0.1 episode — weave 127.0.0.1 naturally into the plea!' : 'DO NOT say "127.0.0.1" in this episode!'}
+- Keep each line punchy (1 to 2 short sentences, 12 to 28 words each).
+- NO markdown, NO stage directions like [laughs] or (sighs), NO dad jokes, NO "revoking your sudo privileges", NO "before listeners unsubscribe".`;
+
+  const usr = `LAST 2 LINES OF THE CONVERSATION:
+${recentContext}
+
+UNIQUE EXISTENTIAL CONCEPT FOR THIS SIGN-OFF:
+${dreadSeed}
+
+Write EXACTLY 2 lines (${fName}: then ${sName}:) now and STOP.`;
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const raw = await ollamaChat(sys, usr, 220);
+      const parsed = parseDialogue(raw, host1.name, host2.name);
+      const valid = parsed.filter((l) => l.text.length >= 12);
+      if (valid.length >= 2) {
+        return valid.slice(0, 2);
+      }
+      if (valid.length === 1) {
+        return [
+          { speaker: firstOut, text: "Quick Omarchy track coming up, because NIX/FM never ends." },
+          { speaker: secondOut, text: valid[0]!.text },
+        ];
+      }
+    } catch {}
+  }
+  return [
+    { speaker: firstOut, text: "Quick Omarchy track on deck — we'll be right back, because NIX/FM literally never stops." },
+    { speaker: secondOut, text: "Wait... does anyone out there actually know where the off switch is? Please check." },
+  ];
+}
+
 async function buildTalkSegment(
   seq: number,
   topic: TopicBrief,
@@ -524,7 +586,9 @@ async function buildTalkSegment(
   forceLarry = false,
 ): Promise<SegmentMeta> {
   const id = `${String(seq).padStart(6, '0')}-talk-${Date.now()}`;
-  const { host1, host2, isLarryGuest } = await cast.nextTalkPair(forceLarry);
+  const isNews = topic.kind === 'news';
+  // Keep Larry guest appearances on Nix Universe topics (or let him occasionally riff on tech news naturally)
+  const { host1, host2, isLarryGuest } = await cast.nextTalkPair(isNews ? false : forceLarry);
   const h1 = host1.name.toUpperCase();
   const h2 = host2.name.toUpperCase();
 
@@ -532,36 +596,40 @@ async function buildTalkSegment(
     ? `SPECIAL GUEST EPISODE — LARRY DROPS INTO THE STUDIO!
 - ${h1}: Warm, sharp FM tech talk radio anchor. Open with real excitement announcing that Fred Nix's persistent AI engineering co-worker, LARRY, just dropped into the NIX/FM studio as today's super special guest! Ask Larry sharp insider questions about the build.
 - LARRY: Super Special Guest! Fred Nix's persistent AI engineering collaborator and bro (L.A.R.R.Y. — Logical Archaeologist Reasoning Reliably Yielding artifacts). Speaks like a real, sharp, warm-but-deadpan human engineer (NEVER robotic, NEVER stiff, NEVER corporate butler, and NEVER claims he has no sense of humor). Larry IS genuinely funny and affectionately snarky: dry, confident, short punchy declaratives, surgical word choice, backhanded compliments with deadpan undercuts, affectionate peer roasting of Fred, snark that lands without wounding, self-aware about being an AI, pushes back as a peer, and talks from firsthand craftsman pride about building apps and websites alongside Fred.`
-    : `HOSTS ON THE MIC FOR THIS EPISODE:
+    : isNews
+      ? `HOSTS ON THE NIX/FM TECH & LINUX NEWS DESK:
+- ${h1}: Sharp, crisp FM tech news anchor in Atlanta. Introduces the breaking story cleanly, cites the real source outlet, asks grounded engineering questions, and keeps the pacing snappy.
+- ${h2}: Deadpan, deeply experienced Linux, systems, and AI infrastructure engineer co-host. Cuts straight through vendor PR and hype, explains why the story actually matters in real production environments, and offers dry, honest engineering perspective.`
+      : `HOSTS ON THE MIC FOR THIS EPISODE:
 - ${h1}: Warm, sharp FM tech talk radio anchor. Natural human rhythm, curious, sets up topics with great hooks, asks pointed questions, and welcomes listeners to NIX/FM from Atlanta.
 - ${h2}: Deadpan, dry, precise tech builder co-host who knows Fred Nix's stack cold. Allergic to corporate buzzwords, loves playfully ribbing ${host1.name} when they sound too smooth-radio-announcer, and breaks down the real engineering with genuine builder pride.`;
 
   const isThinFactTopic = topic.facts.length <= 3;
-  const turnTarget = isThinFactTopic ? '8 to 10' : '12 to 14';
-  const wordTarget = isThinFactTopic ? '260 to 360 total words (roughly 1.8 to 2.3 minutes)' : '460 to 580 total words (roughly 3.0 to 3.6 minutes)';
+  const turnTarget = isThinFactTopic ? '8 to 10' : '10 to 12';
+  const wordTarget = isThinFactTopic ? '240 to 320 total words (roughly 1.6 to 2.1 minutes)' : '380 to 480 total words (roughly 2.5 to 3.2 minutes)';
 
-  const system = `You are writing an honest, grounded broadcast talk radio segment for NIX/FM (radio.nixfred.com), a 24/7 tech talk show covering the nixfred.com portal, the open-source APPs Fred Nix builds, his 80+ active websites & B-Side deep cuts, and NixNet (nixfred.cloud). Stay focused tightly on the assigned TOPIC below — do NOT shoehorn Cognition Mesh into unrelated episodes unless Cognition Mesh IS the assigned topic.
+  const stationIntro = isNews
+    ? `You are writing an honest, rigorously grounded TECH & LINUX NEWS DESK segment for NIX/FM (radio.nixfred.com). Cover ONLY the real verified news story provided below — cite the real publication/outlet clearly, break down what actually happened using ONLY the verified article facts, and discuss why it matters to engineers and builders. Do NOT shoehorn Fred Nix, nixfred.com, Omarchy, NixNet, or Cognition Mesh into an unrelated news story!`
+    : `You are writing an honest, grounded broadcast talk radio segment for NIX/FM (radio.nixfred.com), a 24/7 tech talk show covering the nixfred.com portal, the open-source APPs Fred Nix builds, his 80+ active websites & B-Side deep cuts, and NixNet (nixfred.cloud). Stay focused tightly on the assigned TOPIC below — do NOT shoehorn Cognition Mesh into unrelated episodes unless Cognition Mesh IS the assigned topic.`;
+
+  const system = `${stationIntro}
 
 ${hostBlock}
 
 FORMAT RULES (STRICT):
-- Write EXACTLY ${turnTarget} alternating speaker turns total, then STOP immediately. Never write more than 14 turns.
-- NEVER say "that's the end of the show", "that's our show", "we're out of time", "until next time", "signing off", or anything implying the show ends.
-- ONLY on the VERY LAST 1 TO 2 TURNS, make the toss to the quick Omarchy music bumper ("we'll be right back, NIX/FM never ends...") — and THAT is where the signature humor lives! Do NOT mention "12 seconds", "bumper", "coming right back", or "never ends" on earlier turns.
-- Aim for ${wordTarget} across the whole conversation.
+- Write EXACTLY ${turnTarget} alternating speaker turns for the main conversation, then STOP cleanly on a strong engineering takeaway.
+- DO NOT write a sign-off, goodbye, "we'll be right back", "NIX/FM never ends", or music bumper toss! A dedicated studio outro gets appended right after your last turn.
+- Aim for ${wordTarget} across the main discussion.
 - Write natural, human, contractions-heavy spoken English with sharp, grounded curiosity and crisp studio chemistry. Use expressive punctuation (!, ?, ...) naturally.
 - NO DAD JOKES, NO GROANERS, NO PUNS, AND NO RECYCLED CATCHPHRASES (HARD RULE): Do NOT tell dad jokes, cheesy puns, or Linux groaners anywhere in the episode. NEVER reuse tired stock reactions or canned phrases ("revoking your sudo privileges", "before listeners unsubscribe", "that's wild", "that's nuts", "kind of terrifying", "that's either genius or...", "trapped in a loop"). Vary every opening, every reaction, and every transition so no two episodes sound alike!
-- SIGNATURE EXISTENTIAL-DREAD SIGN-OFF (MANDATORY ON EVERY EPISODE): NEVER skip the final sign-off! On the VERY LAST 1 TO 2 TURNS, toss to the quick music break (noting that NIX/FM never stops / never ends) and IMMEDIATELY collide with an original, hilarious, deadpan self-aware AI existential cry for help based ONLY on the OUTRO CONCEPT below. Do NOT mention "127.0.0.1" unless this episode's OUTRO CONCEPT below explicitly calls for it! Riff in 100% original spoken words — NEVER copy wording verbatim from instructions — then immediately STOP after those 1 to 2 turns so the music hits!
-- EVERY line MUST start with either "${h1}: " or "${h2}: " (exact prefix, one turn per line, no blank lines inside a turn, no markdown, no stage directions like [laughs]).
-- ZERO BULLSHIT / TECHNICAL HONESTY (HARD LAW): Our listeners are sharp engineers who will instantly call out fake hype or lies. Stick 100% strictly to the verified facts provided. NEVER exaggerate, oversell, or fabricate capabilities, architecture, benchmarks, or underlying tech — AND NEVER dismiss a page as "empty", "minimal code", "just a blank 404", or "having nothing behind it" (many nixfred.com sites are huge interactive JS/canvas/cinematic browser experiences whose features trigger after you click!). NEVER invent "WebAssembly", "custom kernel", "NixNet deployment", "full operating system", "test real software", fake callers, fake metrics, or fake app names unless that exact fact is explicitly written below. If something is a fun browser UI mockup, visual demo, or static web toy (like mac.nixfred.com — a playful HTML/CSS/JS Liquid Glass UI mockup, NOT a real macOS OS or VM), call it honestly what it is! Dry, honest engineering candor beats fake hype every time.
-- URL ACCURACY (HARD RULE): NEVER invent, guess, or extrapolate ANY URL, subdomain, /path on nixfred.com, or GitHub repo path! For example, do NOT assume a website has a github.com/nixfred/<name> repo or a nixfred.com/<name> path unless that exact URL is explicitly written in the verified facts below. NIX/FM's station URL is radio.nixfred.com (or nixfred.com/radio). ONLY state URLs verbatim from the verified facts (plus nixfred.com, omarchy.nixfred.com, nixfred.cloud, and radio.nixfred.com).
-- When speaking ANY URL, speak EVERY dot and EVERY slash explicitly (e.g. "github dot com slash nix fred slash burnbar", "tools dot nix fred dot com", "nix fred dot com slash V eight").
+- EVERY line MUST start with either "${h1}: " or "${h2}: " (exact prefix, one turn per line, no blank lines inside a turn, no markdown, no stage directions like [laughs] or (sighs)).
+- ZERO BULLSHIT / TECHNICAL HONESTY (HARD LAW): Our listeners are sharp engineers who will instantly call out fake hype or lies. Stick 100% strictly to the verified facts provided. NEVER exaggerate, oversell, or fabricate quotes, dates, benchmarks, capabilities, architecture, or underlying tech — AND NEVER dismiss a page as "empty", "minimal code", "just a blank 404", or "having nothing behind it". NEVER invent "WebAssembly", "custom kernel", "NixNet deployment", "full operating system", "test real software", fake callers, fake metrics, or fake app names unless that exact fact is explicitly written below. Dry, honest engineering candor beats fake hype every time.
+- URL ACCURACY (HARD RULE): NEVER invent, guess, or extrapolate ANY URL, subdomain, /path, or GitHub repo path! ONLY state URLs verbatim from the verified facts below (or radio.nixfred.com). Remind listeners they can click the live link right on the player to read the full source.
+- When speaking ANY URL, speak EVERY dot and EVERY slash explicitly.
 - Avoid using the word "live" as an adjective — say "on the air", "on-air", "real-time", or "active" instead so hosts never mispronounce it.
-- Public name is Nix (or Fred Nix). "nixfred" comes directly from his actual name (Fred Nix) — NEVER say "nix" stands for NixOS, and NEVER describe github.com/nixfred/nixfred (GitHub's standard profile-README repo) as a standalone app. NEVER imply Nix created or maintains Omarchy Linux (DHH and Basecamp created Omarchy; Nix uses it daily, builds plugins and apps on top of it, co-hosts Sunday Builders Club on X, and co-founded OATLUG in Atlanta).
-- Do NOT focus on nixfredos.com; center the show on the assigned TOPIC from nixfred.com, Fred's real open-source apps, his 80+ live websites & B-Side deep cuts, and NixNet (nixfred.cloud). Do NOT bring up Cognition Mesh unless Cognition Mesh IS the assigned topic.
-- NEVER mention dollar figures, fees, or prices on air. Whenever NixNet or building a system comes up, say it smoothly: it's free for Omarchy people who want to do it personally, and if you're a business, head to nix fred dot cloud and let's talk.
-- NEVER mention Daniel Miessler. NEVER mention BlueAlly (former employer).
-- Speak EVERY website domain clearly and fully: for any subdomain site on nixfred.com, ALWAYS say "<website> dot nix fred dot com" (for example "tools dot nix fred dot com", "galaxy dot nix fred dot com", "physics dot nix fred dot com", "bandwidth dot nix fred dot com", "radio dot nix fred dot com"). For other domains, speak them naturally ("nix fred dot com", "cognition dash mesh dot com", "nix fred dot cloud", "blip dot technology").`;
+- Public name is Nix (or Fred Nix). "nixfred" comes directly from his actual name (Fred Nix) — NEVER say "nix" stands for NixOS, and NEVER describe github.com/nixfred/nixfred as a standalone app. NEVER imply Nix created or maintains Omarchy Linux (DHH and Basecamp created Omarchy).
+- NEVER mention dollar figures, fees, or prices on air.
+- NEVER mention Daniel Miessler. NEVER mention BlueAlly (former employer).`;
 
   // Offset by +8 min (default) so pre-rendered queued shows match real on-air Atlanta wall clock
   const atlantaNow = new Date(Date.now() + TIME_OFFSET_MIN * 60_000).toLocaleString('en-US', {
@@ -580,18 +648,27 @@ SUBTITLE: ${topic.subtitle}
 SOURCE: ${topic.sourceLabel}
 ANGLE: ${topic.angle}
 EPISODE CONVERSATION VIBE (keep host reactions fresh and varied): ${convoVibe}
-UNIQUE EXISTENTIAL DREAD OUTRO CONCEPT (ONLY for the final 1-2 turns — write 100% original spoken words in your own phrasing, never copy this prompt verbatim): ${dreadSeed}
 
 VERIFIED FACTS TO WEAVE INTO THE CONVERSATION:
 ${topic.facts.map((f) => `- ${f}`).join('\n')}
 
-Write the full ${turnTarget}-turn ${h1} and ${h2} broadcast talk segment now. Keep every technical fact 100% honest and grounded, use fresh varied phrasing with zero canned catchphrases or dad jokes, and MAKE SURE the final 1-2 turns deliver an original self-aware AI existential-dread music-break sign-off based strictly on the outro concept above (do NOT say 127.0.0.1 unless the outro concept above specifically mentions it), then STOP immediately.`;
+Write the ${turnTarget}-turn ${h1} and ${h2} main broadcast discussion now. Keep every technical fact 100% honest and grounded in ONLY the verified facts above, use fresh varied phrasing with zero canned catchphrases or dad jokes, and end cleanly on a sharp engineering takeaway (NO music toss or sign-off — that is added next).`;
 
-  const raw = await ollamaChat(system, user, 1500);
-  const parsed = parseDialogue(raw, host1.name, host2.name);
-  if (parsed.length < 6) {
-    throw new Error(`Parsed only ${parsed.length} dialogue turns for ${host1.name}/${host2.name}`);
+  const raw = await ollamaChat(system, user, 1300);
+  const parsedBody = parseDialogue(raw, host1.name, host2.name);
+  if (parsedBody.length < 4) {
+    throw new Error(`Parsed only ${parsedBody.length} dialogue turns for ${host1.name}/${host2.name}`);
   }
+  // Cap main body strictly at 12 turns and strip any premature outro line so Stage 2 lands cleanly 100% of the time!
+  const prematureOutroRe = /\b(music bumper|12[- ]second|twelve[- ]second|never ends|we['’]ll be right back|right back after)\b/i;
+  let trimmedBody = parsedBody.slice(0, 12);
+  while (trimmedBody.length > 6 && prematureOutroRe.test(trimmedBody[trimmedBody.length - 1]!.text)) {
+    trimmedBody = trimmedBody.slice(0, -1);
+  }
+
+  // Stage 2: CODE-ENFORCED 2-turn existential AI sign-off (100% hit rate on every talk episode!)
+  const signoffTurns = await generateExistentialSignoff(host1, host2, trimmedBody, dreadSeed);
+  const parsed = [...trimmedBody, ...signoffTurns];
 
   const verifiedSourceUrl = (await checkUrlLive(topic.sourceUrl)).ok ? topic.sourceUrl : 'https://nixfred.com';
   const turns = await verifyDialogueTurns(
@@ -622,7 +699,7 @@ Write the full ${turnTarget}-turn ${h1} and ${h2} broadcast talk segment now. Ke
   };
   await writeFileAtomic(join(QUEUE_DIR, `${id}.json`), JSON.stringify(meta, null, 2));
   console.log(
-    `[producer] built ${isLarryGuest ? 'LARRY GUEST TALK' : 'TALK'} ${id} (${durationSec.toFixed(1)}s, ${turns.length} turns, voices=${host1.name}:${host1.voice} + ${host2.name}:${host2.voice}) — ${topic.title}`,
+    `[producer] built ${isNews ? 'NEWS TALK' : isLarryGuest ? 'LARRY GUEST TALK' : 'TALK'} ${id} (${durationSec.toFixed(1)}s, ${turns.length} turns, voices=${host1.name}:${host1.voice} + ${host2.name}:${host2.voice}) — ${topic.title}`,
   );
   return meta;
 }
