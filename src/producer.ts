@@ -697,7 +697,7 @@ FORMAT RULES (STRICT):
 - NO DAD JOKES, NO GROANERS, NO PUNS, AND NO RECYCLED CATCHPHRASES (HARD RULE): Do NOT tell dad jokes, cheesy puns, or Linux groaners anywhere in the episode. NEVER reuse tired stock reactions or canned phrases ("revoking your sudo privileges", "before listeners unsubscribe", "that's wild", "that's nuts", "kind of terrifying", "that's either genius or...", "trapped in a loop"). Vary every opening, every reaction, and every transition so no two episodes sound alike!
 - EVERY spoken line MUST start with either "${h1}: " or "${h2}: " (exact prefix, one turn per line, no blank lines inside a turn, no markdown, no stage directions like [laughs] or (sighs)).
 - ZERO BULLSHIT / TECHNICAL HONESTY (HARD LAW): Our listeners are sharp engineers who will instantly call out fake hype or lies. Stick 100% strictly to the verified facts provided. NEVER exaggerate, oversell, or fabricate quotes, dates, benchmarks, capabilities, architecture, or underlying tech — AND NEVER dismiss a page as "empty", "minimal code", "just a blank 404", or "having nothing behind it". NEVER invent "WebAssembly", "custom kernel", "NixNet deployment", "full operating system", "test real software", fake callers, fake metrics, or fake app names unless that exact fact is explicitly written below. Dry, honest engineering candor beats fake hype every time.
-- URL ACCURACY & CLICKABLE STATION-SITE RULE (MANDATORY — EVERY SINGLE TIME): NEVER invent, guess, or extrapolate ANY URL, subdomain, /path, or GitHub repo path! ONLY state URLs verbatim from the verified facts below (or radio.nixfred.com). EVERY SINGLE TIME you talk about a website, project URL, or news article URL, you MUST explicitly tell listeners they can click the URL right there on the station site (for example: "you can click the URL right there on the station site", "just click the link right there on the station site while you listen", or "the clickable URL is sitting right there on the station site"). Listeners are already on the station site and can see it — NEVER mention a site or news URL without reminding them they can click it right there on the station site!
+- URL ACCURACY & CLICKABLE BROWSER LINK RULE (MANDATORY — EVERY SINGLE SEGMENT): NEVER invent, guess, or extrapolate ANY URL, subdomain, /path, or GitHub repo path! ONLY state URLs verbatim from the verified facts below (or radio.nixfred.com). EVERY SINGLE SEGMENT you MUST explicitly tell listeners to click the link in their browser to get to the page in this story (for example: "you can click the link right there in your browser to get to the page in this story" or "just click the link in your browser on the station site to pull up the page in this story"). Listeners are watching in their browser right now — NEVER finish a segment without saying this!
 - When speaking ANY URL, speak EVERY dot and EVERY slash explicitly.
 - Avoid using the word "live" as an adjective — say "on the air", "on-air", "real-time", or "active" instead so hosts never mispronounce it.
 - Public name is Nix (or Fred Nix). "nixfred" comes directly from his actual name (Fred Nix) — NEVER say "nix" stands for NixOS, and NEVER describe github.com/nixfred/nixfred as a standalone app. NEVER imply Nix created or maintains Omarchy Linux (DHH and Basecamp created Omarchy).
@@ -756,16 +756,16 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 4 to 
     });
   const verifiedTurns = await verifyDialogueTurns(rawTurns, verifiedSourceUrl);
 
-  // Guarantee EVERY site/news episode explicitly reminds listeners they can click the URL right on the station site
+  // Guarantee EVERY single talk/news segment explicitly tells listeners to click the link in their browser to get to the page in this story
   const hasUrlCallout = verifiedTurns.some((t) =>
-    /\b(?:station\s+site|click\s+(?:the\s+)?(?:url|link))\b/i.test(t.text),
+    /\bclick\s+(?:the\s+)?(?:url|link)\b/i.test(t.text) && /\b(?:browser|station\s+site|page\s+in\s+this\s+story)\b/i.test(t.text),
   );
   if (!hasUrlCallout && verifiedTurns.length > 0 && /^https?:\/\//i.test(verifiedSourceUrl)) {
     const callouts = [
-      ' And remember, you can click the URL right there on the station site to pull it up while you listen.',
-      ' You can click the URL right there on the station site if you want to check out the full page.',
-      ' Just click the URL right there on the station site to read along while the stream rolls.',
-      ' The clickable URL is sitting right there on the station site, so give it a click anytime.',
+      ' And remember, you can click the link right there in your browser to get to the page in this story.',
+      ' Just click the link in your browser right here on the station site to get to the page in this story.',
+      ' You can click the link in your browser anytime to pull up the page in this story while you listen.',
+      ' Don\'t forget, you can click the link right there in your browser to jump straight to the page in this story.',
     ];
     const targetIdx = verifiedTurns.length >= 2 ? verifiedTurns.length - 2 : verifiedTurns.length - 1;
     const t = verifiedTurns[targetIdx]!;
@@ -884,33 +884,34 @@ class OmarchyBumperPicker {
     if (this.tracks.length) return;
     const raw = await readFile(join(MUSIC_DIR, 'playlist.json'), 'utf8');
     const parsed = JSON.parse(raw) as { tracks: Array<{ title: string; artist: string; file: string }> };
-    const manifestOrder = new Map<string, number>();
-    parsed.tracks.forEach((t, idx) => {
-      manifestOrder.set(t.title.toLowerCase().slice(0, 14).replace(/[<>:"/\\|?*]/g, '-'), idx);
-    });
     const found: Array<OmarchyTrack & { order: number }> = [];
-    // Walk MUSIC_DIR to match downloaded files
+    // Walk MUSIC_DIR and match EVERY mp3 1-to-1 by its leading track number ("01 ...", "02 ...", ..., "33 ...")
+    // so tracks with similar titles ("Omarchy Oligarchy" vs "Beware the Omarchy Oligarchy", or both "We Can Fix Everything")
+    // NEVER collide or repeat!
     const walk = async (dir: string) => {
       for (const e of await readdir(dir, { withFileTypes: true })) {
         const full = join(dir, e.name);
         if (e.isDirectory()) await walk(full);
-        else if (e.name.endsWith('.mp3')) {
-          const m = parsed.tracks.find((t) =>
-            e.name.toLowerCase().includes(t.title.toLowerCase().slice(0, 14).replace(/[<>:"/\\|?*]/g, '-')),
-          );
-          const key = m ? m.title.toLowerCase().slice(0, 14).replace(/[<>:"/\\|?*]/g, '-') : '';
+        else if (e.name.toLowerCase().endsWith('.mp3')) {
+          const numMatch = /^(\d{1,3})\s+/.exec(e.name);
+          const trackNum = numMatch ? Number(numMatch[1]) : 0;
+          const byNum = trackNum >= 1 && trackNum <= parsed.tracks.length ? parsed.tracks[trackNum - 1] : undefined;
+          const cleanStem = e.name.replace(/^\d+\s+/, '').replace(/\.mp3$/i, '').toLowerCase();
+          const m =
+            byNum ||
+            parsed.tracks.find((t) => t.title.toLowerCase().replace(/[<>:"/\\|?*]/g, '-') === cleanStem);
           found.push({
             title: m?.title || e.name.replace(/^\d+\s+/, '').replace(/\.mp3$/i, ''),
             artist: m?.artist || 'Omarchy Community',
             file: e.name,
             fullPath: full,
-            order: m && manifestOrder.has(key) ? manifestOrder.get(key)! : 9999,
+            order: trackNum >= 1 ? trackNum : 9999,
           });
         }
       }
     };
     await walk(MUSIC_DIR);
-    // Strict deterministic order down the playlist, then natural filename tiebreaker
+    // Strict sequential 1..N order down the entire available song list, then wrap cleanly back to #1
     found.sort((a, b) => a.order - b.order || a.file.localeCompare(b.file, undefined, { numeric: true }));
     this.tracks = found;
     try {
@@ -920,7 +921,7 @@ class OmarchyBumperPicker {
       }
     } catch {}
     console.log(
-      `[bumpers] indexed ${this.tracks.length} Official Omarchy Radio tracks (sequential rotation, cursor=${this.cursor}/${this.tracks.length})`,
+      `[bumpers] indexed ${this.tracks.length} unique Official Omarchy Radio tracks in strict order (cursor=${this.cursor + 1}/${this.tracks.length})`,
     );
   }
 
@@ -929,7 +930,10 @@ class OmarchyBumperPicker {
     const idx = this.cursor % this.tracks.length;
     const track = this.tracks[idx]!;
     this.cursor = (idx + 1) % this.tracks.length;
-    await writeFileAtomic(this.statePath, JSON.stringify({ cursor: this.cursor, lastTrack: track.title }, null, 2)).catch(() => {});
+    await writeFileAtomic(
+      this.statePath,
+      JSON.stringify({ cursor: this.cursor, lastTrackNum: idx + 1, totalTracks: this.tracks.length, lastTrack: track.title }, null, 2),
+    ).catch(() => {});
 
     const totalDur = await probeDuration(track.fullPath);
     // Start into the hook/chorus (25-50s in when track is long enough) so every 12s bumper slaps!
@@ -982,14 +986,14 @@ class OmarchyBumperPicker {
       ],
     };
     await writeFileAtomic(join(QUEUE_DIR, `${id}.json`), JSON.stringify(meta, null, 2));
-    console.log(`[producer] built BUMPER ${id} (${durationSec.toFixed(1)}s) — ${track.title} by ${track.artist}`);
+    console.log(`[producer] built BUMPER ${id} (track #${idx + 1}/${this.tracks.length}, ${durationSec.toFixed(1)}s) — ${track.title} by ${track.artist}`);
     return meta;
   }
 }
 
 async function listQueuedTalks(): Promise<number> {
   const files = await readdir(QUEUE_DIR);
-  return files.filter((f) => f.endsWith('.json') && f.includes('-talk-')).length;
+  return files.filter((f) => f.endsWith('.json') && (f.includes('-talk-') || f.includes('-takeover-'))).length;
 }
 
 async function nextSeq(): Promise<number> {
@@ -1214,6 +1218,13 @@ Answer the listener's EXACT question ("${q.question}") directly, honestly, and a
       return { speaker: h.slot, name: h.name, voice: h.voice, text: t.text };
     });
   const verifiedQaTurns = await verifyDialogueTurns(rawQaTurns, verifiedQaSourceUrl);
+  const hasQaLinkCallout = verifiedQaTurns.some((t) =>
+    /\bclick\s+(?:the\s+)?(?:url|link)\b/i.test(t.text) && /\b(?:browser|station\s+site|page\s+in\s+this\s+story)\b/i.test(t.text),
+  );
+  if (!hasQaLinkCallout && verifiedQaTurns.length > 0 && /^https?:\/\//i.test(verifiedQaSourceUrl)) {
+    const last = verifiedQaTurns[verifiedQaTurns.length - 1]!;
+    last.text = `${last.text.replace(/\s+$/, '')}${/[.!?]$/.test(last.text.trim()) ? '' : '.'} And you can click the link right there in your browser to get to the page in this story.`;
+  }
 
   let qIdx = 0;
   const interleavedQa: StitchItem[] = [];
@@ -1346,10 +1357,9 @@ async function main() {
 
   let seq = await nextSeq();
   let talkCount = 0;
-  const tState = takeoverScheduler.getState();
 
   console.log(
-    `[producer] NIX/FM Talk Show Producer started (Ollama=${OLLAMA_URL} model=${PRIMARY_MODEL}, bumper=${BUMPER_SEC}s, voices=${ALL_CAST.length} real PocketTTS hosts + Larry, takeoverNext=F${takeoverScheduler.nextFormat()}@${new Date(tState.nextDueAtMs).toISOString()})`,
+    `[producer] NIX/FM Talk Show Producer started (Ollama=${OLLAMA_URL} model=${PRIMARY_MODEL}, bumper=${BUMPER_SEC}s, voices=${ALL_CAST.length} real PocketTTS hosts + Larry, takeoverEvery=${takeoverScheduler.everyNSegments} talks, next=F${takeoverScheduler.nextFormat()} after ${takeoverScheduler.remainingUntilNext()} normal talks)`,
   );
 
   const drainListenerQuestions = async (): Promise<boolean> => {
@@ -1384,7 +1394,7 @@ async function main() {
 
       const queuedTalks = await listQueuedTalks();
       if (queuedTalks < TARGET_QUEUED_TALKS) {
-        // 1. Produce either a scheduled 75-minute rotating TAKEOVER (1 -> 2 -> 3) or a normal talk segment
+        // 1. Produce either a scheduled every-5th-segment cyberpunk TAKEOVER (1 -> 2 -> 3) or a normal talk segment
         const topic = pendingTopic ?? (await harvester.nextTopic());
         pendingTopic = topic;
         seq += 1;
@@ -1404,6 +1414,7 @@ async function main() {
             );
           } else {
             await buildTalkSegment(seq, topic, cast, false);
+            await takeoverScheduler.recordNormalTalk();
           }
           pendingTopic = null;
           pendingTopicAttempts = 0;

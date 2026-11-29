@@ -1828,14 +1828,8 @@
     },
     {
       "term": "aiwatch",
-      "spoken": "A I watch",
+      "spoken": "AI watch",
       "category": "nix"
-    },
-    {
-      "term": "AI",
-      "spoken": "A I",
-      "caseSensitive": true,
-      "category": "ai"
     },
     {
       "term": "AIs",
@@ -1958,7 +1952,7 @@
     },
     {
       "term": "BYO-AI",
-      "spoken": "B Y O A I",
+      "spoken": "B Y O AI",
       "category": "ai"
     },
     {

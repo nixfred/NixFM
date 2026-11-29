@@ -147,11 +147,6 @@ async function indexFullOmarchyTracks(): Promise<void> {
       };
       if (Array.isArray(raw.tracks)) manifest = raw.tracks;
     } catch {}
-    const manifestOrder = new Map<string, number>();
-    manifest.forEach((t, idx) => {
-      manifestOrder.set(t.title.toLowerCase().slice(0, 14).replace(/[<>:"/\\|?*]/g, '-'), idx);
-    });
-
     const found: Array<FullOmarchyTrack & { file: string; order: number }> = [];
     const walk = async (dir: string) => {
       for (const e of await readdir(dir, { withFileTypes: true })) {
@@ -159,17 +154,20 @@ async function indexFullOmarchyTracks(): Promise<void> {
         if (e.isDirectory()) {
           await walk(full);
         } else if (e.name.toLowerCase().endsWith('.mp3')) {
-          const m = manifest.find((t) =>
-            e.name.toLowerCase().includes(t.title.toLowerCase().slice(0, 14).replace(/[<>:"/\\|?*]/g, '-')),
-          );
+          const numMatch = /^(\d{1,3})\s+/.exec(e.name);
+          const trackNum = numMatch ? Number(numMatch[1]) : 0;
+          const byNum = trackNum >= 1 && trackNum <= manifest.length ? manifest[trackNum - 1] : undefined;
+          const cleanStem = e.name.replace(/^\d+\s+/, '').replace(/\.mp3$/i, '').toLowerCase();
+          const m =
+            byNum ||
+            manifest.find((t) => t.title.toLowerCase().replace(/[<>:"/\\|?*]/g, '-') === cleanStem);
           if (m?.explicit) continue; // keep public broadcast clean
-          const key = m ? m.title.toLowerCase().slice(0, 14).replace(/[<>:"/\\|?*]/g, '-') : '';
           found.push({
             title: m?.title || e.name.replace(/^\d+\s+/, '').replace(/\.mp3$/i, ''),
             artist: m?.artist || 'Omarchy Community',
             fullPath: full,
             file: e.name,
-            order: m && manifestOrder.has(key) ? manifestOrder.get(key)! : 9999,
+            order: trackNum >= 1 ? trackNum : 9999,
           });
         }
       }
