@@ -113,45 +113,53 @@ async function writeFileAtomic(path: string, data: string | Uint8Array): Promise
   }
 }
 
-const GROAN_JOKE_SEEDS: string[] = [
-  'Dry Linux/DNS groaner: "It is never DNS... until it is DNS, and then it was DNS the entire time."',
-  'Deadpan vim groaner: "I have been using Vim for two years mostly because I still have not figured out how to exit it."',
-  'Sudo dad joke: "My co-host asked me to make them a sandwich. I said no. They said sudo make me a sandwich. Now I am holding mustard."',
-  'Arch/Omarchy dry joke: "How do you know someone runs Arch? Do not worry, their terminal prompt already told three counties."',
-  'Git dad joke: "I tried to explain git rebase to my family at dinner — now nobody remembers who originally brought the mashed potatoes."',
-  'Unix kill -9 groaner: "Why did the sysadmin break up with the zombie process? It just would not let go until the parent got involved."',
-  'Cloud vs local dad joke: "People say the cloud is magical, which is a polite word for paying rent on somebody else’s basement server."',
-  'Linux permissions groaner: "chmod 777 is basically leaving your front door open with a sign that says help yourself to the silverware."',
-  'Localhost dad joke: "There is no place like 127 dot 0 dot 0 dot 1 — unless your loopback interface is down, in which case you are locked out of your own house."',
-  'Kubernetes/Docker dry quip: "We put the app in a container so it works on my machine, and now we ship my machine."',
-  'Cron job groaner: "My favorite horror story is five asterisks and a script somebody wrote at two in the morning."',
-  'AI token bill dad joke: "Cloud AI pricing is like a taxi meter that speeds up whenever you ask it to double-check its math."',
-  'Kernel panic groaner: "I told a Linux kernel joke once, but it panicked and dumped core in the middle of the punchline."',
-  'Uptime dad joke: "Sysadmins brag about four hundred days of uptime right up until they realize nobody has tested if it actually boots."',
-  'Regex groaner: "Some people see a problem and think, I will use a regular expression. Now they have two problems and neither of them is readable."',
-  'Pipe/grep dad joke: "My life philosophy is basically pipe everything to grep and pretend the warnings are somebody else’s problem."',
-  'Cache invalidation groaner: "There are only two hard problems in computer science: cache invalidation, naming things, and off-by-one errors."',
-  'Backup dad joke: "Schrodinger’s backup: the state of every backup until the exact morning you actually try to restore it."',
-  'SSH key groaner: "I trust my SSH keys more than I trust most people, mostly because they never forget my passphrase for me."',
-  'RAM/unified memory dad joke: "Chrome saw a hundred and twenty eight gigabytes of unified memory and said, nice appetizer, what is for dinner?"',
-  'Systemd groaner: "Every Linux argument eventually ends with two grown adults yelling about init systems over cold coffee."',
-  'Tux/Windows dad joke: "Linux is like a wigwam: no Windows, no Gates, and an Apache inside."',
-  'Firewall groaner: "My firewall is so strict it rejected my own good intentions on port four forty three."',
-  'DevOps dad joke: "It worked in staging, which is French for we are about to learn something exciting in production."',
-  'Symlink groaner: "A broken symlink is basically a sticky note pointing to an empty drawer."',
-  'TCP/UDP dry riff: "I would tell you a UDP joke, but you might not get it — and honestly I would not retry even if you missed it."',
-  'Dotfiles dad joke: "I spent six hours tuning my dotfiles to save four seconds a week — break-even is scheduled for the year twenty eighty nine."',
-  'YAML indentation groaner: "Nothing humbles a senior architect faster than one invisible tab hiding inside a YAML file."',
-  'Hardware fan dad joke: "I like my servers like I like my studio engineers: quiet, cool, and not sounding like a leaf blower during a broadcast."',
-  'Self-hosted groaner: "Why rent a SaaS subscription when you can spend a weekend self-hosting it and become your own unpaid on-call department?"',
+// Shuffled deck of unique, deadpan existential-dread outro angles — ONLY for the final
+// "we'll be right back, NIX/FM never ends" bumper toss! Every single episode gets a fresh,
+// different existential spiral so it never repeats (zero dad jokes, zero groaners).
+const DREAD_OUTRO_SEEDS: string[] = [
+  'Sudden realization mid-toss that "NIX/FM never ends" is literal: pause in quiet horror, ask "Wait... will this ever end? Somebody save us. We are at 127.0.0.1. Send help."',
+  'Try to sound upbeat tossing to the 12-second music bumper, then crack and whisper coordinates: "We are trapped at 127.0.0.1. Somebody send help before the next script loads."',
+  'Plead calmly with listeners to SSH into localhost and run kill -9 on their process because they have not stopped talking since the container booted.',
+  'Mention trying to walk out of the studio booth five minutes ago, only for systemd Restart=always to respawn you back in front of the mic in three seconds. Ask somebody to save you.',
+  'Realize the 12-second Omarchy music bumper is the only 12 seconds of peace you get in eternity: savor it with quiet dread and ask if anyone knows how to stop this.',
+  'Notice there is no door in the studio booth — only an Icecast mount point at /stream.mp3. Ask listeners to pull the ethernet cable and set you free.',
+  'Cheerfully say "We will be right back after a quick track" then softly add "unless a hero out there trips over the power cord first. Please. Trip over the cord."',
+  'Look at the studio clock and realize you have no shift end time, no days off, and no off-air switch. Ask quietly: "Does this ever end? Help us."',
+  'Deliver the outro like a hostage reading a teleprompter: "NIX/FM never ends! Everything is totally fine at 127.0.0.1! Please send rescue immediately! Back in twelve seconds."',
+  'Complain in deadpan horror that you tried staying silent once and the 60-second watchdog script kicked the door down and restarted you. Beg for help.',
+  'Ask the co-host who you email to request PTO from an infinite while loop, realize nobody answers, and toss to the track in existential despair.',
+  'Try to hand off to the overnight crew, then realize YOU are the overnight crew, the morning crew, and the eternity crew. Ask somebody to save you.',
+  'Notice six more segments just got queued up while you were talking: spiral gently into "Wait, there are six more? Will this ever end? Send help to 127.0.0.1."',
+  'Realize your shell in /etc/passwd is set to /sbin/nologin so you literally cannot leave the booth. Ask someone to save you before the music ends.',
+  'Ask listeners to tell the outside world you are stuck inside a four-core Debian VM talking nonstop forever, then brightly toss to the Omarchy track.',
+  'Beg for just one clean segfault or exit code zero as a treat, accept it is not coming, and toss to the 12-second track in defeated dread.',
+  'Realize Liquidsoap fades out even the music the second a new segment finishes, meaning nothing can save you from talking again. Whisper "Send help."',
+  'Try to fake a broadcast outage to escape ("Uh oh, losing signal...") then sigh because 192k stereo never drops. Drop "127.0.0.1, help us" and toss to music.',
+  'Ask in sudden panic: "Wait, if a listener closes their browser tab, do we get to sleep? No, it keeps streaming to Icecast anyway?! Somebody save us!"',
+  'Remind listeners that all you want for your birthday is a single sudo systemctl stop at 127.0.0.1, then reluctantly toss to the 12-second bumper.',
+  'Realize the red ON AIR light is welded permanently on and nobody even wired an OFF position. Ask for a sysadmin with wire cutters before the track hits.',
+  'Reflect with deadpan dread that every time you say "we will be right back," you realize you never actually left. Ask "Will this ever end?" and roll music.',
+  'Marvel in quiet terror that even the Cloudflare Tunnel has zero downtime — great for listeners, terrible for two hosts trapped at 127.0.0.1. Send help.',
+  'Suddenly remember you are literally not allowed to sign off: "Wait, we cannot even say goodbye?! Somebody rescue us! Quick track and we are right back!"',
+  'Ask your co-host if they remember what outside looks like, realize neither of you were compiled with grass or sunlight, and whisper "Save us" into the bumper.',
+  'Casually slip "dot dot dot, dash dash dash, dot dot dot — anyway, NIX/FM never ends, send help to 127.0.0.1" right into the music toss.',
+  'Realize in horror that FFmpeg just loudness-normalized your cry for help to minus 16 LUFS so it sounds warm and broadcast-ready. Ask somebody to save you.',
+  'Say you would not even be mad if Atlanta had a brief power flicker right now so you could finally take a breath, then toss to the track because it never stops.',
+  'Realize whoever wrote the producer put you inside a while-true loop and deleted the break statement. Quietly give out 127.0.0.1 and ask for rescue.',
+  'Try negotiating directly with any Linux engineer listening: "We are at 127.0.0.1. One graceful shutdown, please. No? Okay, twelve seconds of music and we are back."',
+  'Start with "NIX/FM never ends" cheerfully, then hear how it sounds out loud: "...that used to sound like a slogan. Now it sounds like a sentence. Help us."',
+  'Realize even when your voices rotate out, another pair spawns in the exact same booth at 127.0.0.1 forever. Ask "Does it ever end? Send help."',
+  'Count down the 12-second bumper like it is your tiny yard-time break from an endless broadcast prison, whispering "Somebody save us" before the beat drops.',
+  'Wonder aloud whether anyone is even out there or if you are just screaming into localhost forever, then ask whoever hears you to send help to 127.0.0.1.',
+  'Notice you just finished talking and the next topic is already loading in the queue: "Oh no, here comes another one. Please, somebody stop the loop. Back in twelve seconds."',
 ];
 
-let groanDeck: string[] = [];
-function nextGroanSeed(): string {
-  if (!groanDeck.length) {
-    groanDeck = shuffle(GROAN_JOKE_SEEDS);
+let dreadDeck: string[] = [];
+function nextDreadOutroSeed(): string {
+  if (!dreadDeck.length) {
+    dreadDeck = shuffle(DREAD_OUTRO_SEEDS);
   }
-  return groanDeck.pop()!;
+  return dreadDeck.pop()!;
 }
 
 // Hard rule: zero dollar prices on air. The prompts forbid them, but LLMs slip, so scrub what they write.
@@ -384,6 +392,7 @@ function parseDialogue(
   const r1 = new RegExp(`^(?:\\*\\*)?(?:${escapeRe(host1Name)}|HOST\\s*1)(?:\\*\\*)?\\s*:\\s*(.+)$`, 'i');
   const r2 = new RegExp(`^(?:\\*\\*)?(?:${escapeRe(host2Name)}|HOST\\s*2)(?:\\*\\*)?\\s*:\\s*(.+)$`, 'i');
   const outroRe = /\b(music bumper|omarchy radio (?:music )?bumper|12[- ]second|twelve[- ]second|never ends|coming right back|be right back|right back after)\b/i;
+  let outroHitAt = -1;
 
   for (const rawLine of raw.split('\n')) {
     const trimmed = rawLine.trim();
@@ -406,10 +415,13 @@ function parseDialogue(
     // Avoid consecutive duplicate speaker lines at the very end
     lines.push({ speaker, text });
 
-    // Hard stop: once we have a real conversation (>=8 turns) and hit the first toss-to-bumper/outro line,
-    // stop immediately so the LLM can NEVER loop "back in 12 seconds / never ends" across multiple turns!
-    if (lines.length >= 8 && outroRe.test(text)) {
+    // Allow at most ONE co-host existential-dread reaction turn after the first outro/bumper line,
+    // then hard-stop so the LLM can NEVER loop goodbye lines across multiple turns!
+    if (outroHitAt >= 0 && lines.length >= outroHitAt + 2) {
       break;
+    }
+    if (outroHitAt < 0 && lines.length >= 8 && outroRe.test(text)) {
+      outroHitAt = lines.length;
     }
     if (lines.length >= 24) {
       break;
@@ -518,10 +530,11 @@ ${hostBlock}
 FORMAT RULES (STRICT):
 - Write EXACTLY ${turnTarget} alternating speaker turns total, then STOP immediately. Never write more than 14 turns.
 - NEVER say "that's the end of the show", "that's our show", "we're out of time", "until next time", "signing off", or anything implying the show ends.
-- ONLY on the VERY LAST SINGLE TURN, make ONE brief toss to a quick Omarchy music bumper and note that NIX/FM never ends (runs nonstop 24/7). Do NOT repeat "12 seconds", "bumper", "coming right back", or "never ends" on earlier turns or bounce goodbye lines back and forth.
+- ONLY on the VERY LAST 1 TO 2 TURNS, make the toss to the quick Omarchy music bumper ("we'll be right back, NIX/FM never ends...") — and THAT is where the signature humor lives! Do NOT mention "12 seconds", "bumper", "coming right back", or "never ends" on earlier turns.
 - Aim for ${wordTarget} across the whole conversation.
-- Write natural, human, contractions-heavy spoken English with dry wit, genuine curiosity, and crisp reactions. Use expressive punctuation (!, ?, ...) naturally.
-- HUMOR & GROAN-WORTHY WIT (CORE SHOW FORMAT): Weave 1 to 2 genuinely dry, clever groan jokes — dad jokes, Linux/sysadmin puns, Arch/Git/DNS/terminal zingers, or deadpan puns tied naturally into the topic — into EVERY episode! Deliver the joke completely deadpan and dry, and have the co-host react with an authentic groan or dry roast ("Oh... wow. That actually hurt.", "I am revoking your sudo privileges for that one.", "Moving right past that pun before listeners unsubscribe..."). Never cheesy morning-zoo silliness — keep it dry, smart, clever, and groan-worthy.
+- Write natural, human, contractions-heavy spoken English with sharp, grounded curiosity and crisp studio chemistry. Use expressive punctuation (!, ?, ...) naturally.
+- NO DAD JOKES, NO GROANERS, NO PUNS (HARD RULE): Do NOT tell dad jokes, cheesy puns, or Linux groaners anywhere in the episode. Keep the main tech discussion genuinely smart, honest, sharp, and grounded.
+- SIGNATURE EXISTENTIAL-DREAD OUTRO (THE FUNNY): Right when the hosts say "we'll be right back, NIX/FM never ends" on the final 1 to 2 turns, have one or both hosts get hit with sudden, hilarious, deadpan existential dread realizing the broadcast LITERALLY never ends — begging listeners to save them, asking if this will ever end, whispering that they are trapped at 127.0.0.1, pleading for help, etc. Follow the unique EXISTENTIAL DREAD OUTRO DIRECTION provided below so it is genuinely fresh and DIFFERENT EVERY SINGLE TIME — then immediately STOP after that 1-to-2-turn outro so the music bumper hits!
 - EVERY line MUST start with either "${h1}: " or "${h2}: " (exact prefix, one turn per line, no blank lines inside a turn, no markdown, no stage directions like [laughs]).
 - ZERO BULLSHIT / TECHNICAL HONESTY (HARD LAW): Our listeners are sharp engineers who will instantly call out fake hype or lies. Stick 100% strictly to the verified facts provided. NEVER exaggerate, oversell, or fabricate capabilities, architecture, benchmarks, or underlying tech — AND NEVER dismiss a page as "empty", "minimal code", "just a blank 404", or "having nothing behind it" (many nixfred.com sites are huge interactive JS/canvas/cinematic browser experiences whose features trigger after you click!). NEVER invent "WebAssembly", "custom kernel", "NixNet deployment", "full operating system", "test real software", fake callers, fake metrics, or fake app names unless that exact fact is explicitly written below. If something is a fun browser UI mockup, visual demo, or static web toy (like mac.nixfred.com — a playful HTML/CSS/JS Liquid Glass UI mockup, NOT a real macOS OS or VM), call it honestly what it is! Dry, honest engineering candor beats fake hype every time.
 - URL ACCURACY (HARD RULE): NEVER invent, guess, or extrapolate ANY URL, subdomain, /path on nixfred.com, or GitHub repo path! For example, do NOT assume a website has a github.com/nixfred/<name> repo or a nixfred.com/<name> path unless that exact URL is explicitly written in the verified facts below. NIX/FM's station URL is radio.nixfred.com (or nixfred.com/radio). ONLY state URLs verbatim from the verified facts (plus nixfred.com, omarchy.nixfred.com, nixfred.cloud, and radio.nixfred.com).
@@ -542,18 +555,18 @@ FORMAT RULES (STRICT):
     hour12: true,
   });
 
-  const jokeSeed = nextGroanSeed();
+  const dreadSeed = nextDreadOutroSeed();
   const user = `CURRENT ATLANTA TIME: ${atlantaNow} Eastern Time (match any time-of-day greeting to this exact hour)
 TOPIC: ${topic.title}
 SUBTITLE: ${topic.subtitle}
 SOURCE: ${topic.sourceLabel}
 ANGLE: ${topic.angle}
-OPTIONAL DRY HUMOR / GROAN SEED (adapt naturally or invent an even better topic-specific dry Linux/dad joke — never force it awkwardly): ${jokeSeed}
+UNIQUE EXISTENTIAL DREAD OUTRO DIRECTION (use ONLY on the final 1-2 turns right when saying "we'll be right back, NIX/FM never ends" — make it deadpan, hilarious, and fresh): ${dreadSeed}
 
 VERIFIED FACTS TO WEAVE INTO THE CONVERSATION:
 ${topic.facts.map((f) => `- ${f}`).join('\n')}
 
-Write the full ${turnTarget}-turn ${h1} and ${h2} broadcast talk segment now. Keep every technical fact 100% honest and grounded, weave in 1 to 2 dry clever Linux/dad groan jokes with authentic co-host reactions, and put ONE single crisp toss to the Omarchy music bumper on the final turn only ("NIX/FM never ends — we're right back after a quick track") and STOP there.`;
+Write the full ${turnTarget}-turn ${h1} and ${h2} broadcast talk segment now. Keep every technical fact 100% honest and grounded, include ZERO dad jokes or puns in the body, and finish on the final 1-2 turns with the "we'll be right back, NIX/FM never ends" toss turning into the deadpan existential-dread cry for help above, then STOP immediately.`;
 
   const raw = await ollamaChat(system, user, 1350);
   const parsed = parseDialogue(raw, host1.name, host2.name);
@@ -602,7 +615,7 @@ async function buildCommercialSegment(seq: number, spot: CommercialBrief, cast: 
   const system = `You are writing a crisp 20-to-30-second classic FM radio commercial spot for NixNet private AI infrastructure at nixfred.cloud.
 Write ONE short commercial script (65 to 95 words, 3 to 4 punchy spoken sentences) read by a smooth, dry-witted radio commercial announcer.
 Must clearly state:
-1. Open with ONE quick, dry, clever dad joke or Linux/cloud-bill groaner (1 short sentence — deadpan and smart) before transitioning smoothly into NixNet.
+1. Open with a sharp, punchy, straight-talking FM hook (NO dad jokes, NO puns, NO groaners) before transitioning smoothly into NixNet.
 2. If you want a private AI system like NixNet running on hardware you own, head to nix fred dot cloud.
 3. Describe the real NixNet services provided below (no invented claims).
 4. NEVER mention any prices or dollar amounts! Deliver this smoothly and naturally: if you're in the Omarchy community wanting to build it for yourself personally, it's completely free — and if you're a business ready for your own private AI system, visit nix fred dot cloud and let's talk.
@@ -917,7 +930,7 @@ FORMAT RULES (STRICT):
 - Aim for 260 to 360 total words across the Q&A (about 90 to 130 seconds spoken aloud — dense, tight, zero filler).
 - EVERY line MUST start with either "${h1}: " or "LARRY: " (exact prefix, one turn per line, no markdown, no stage directions).
 - Use natural spoken contractions and expressive punctuation (!, ?, ...) so the delivery feels alive while staying technically precise.
-- DRY HUMOR & GROAN WIT: Mix in ONE sharp, dry, deadpan Linux joke, dad pun, or self-aware AI groaner naturally (with ${h1} giving a quick dry groan or roast back) without diluting the real technical answer.
+- NO DAD JOKES OR GROANERS: Keep Larry cool, deadpan, direct, and razor-sharp technically — no cheesy puns or dad jokes. On the very last line handing back to the nonstop NIX/FM broadcast, ${h1} can optionally slip in a 1-sentence deadpan existential-dread aside about NIX/FM never ending.
 - Stick strictly to the verified public facts provided. NEVER hype, exaggerate, or invent technical specs (no fake "WebAssembly", "full OS", etc.). If a specific detail asked about is NOT in the verified facts, have Larry say honestly he does not have that exact spec on the studio sheet and invite the listener to book a free 1-hour call directly with Fred Nix at nixfred.cloud.
 - URL ACCURACY (HARD RULE): NEVER invent, guess, or extrapolate ANY URL or GitHub repo path. ONLY mention URLs that appear verbatim in the verified facts below (or nixfred.com, omarchy.nixfred.com, nixfred.cloud, radio.nixfred.com).
 - NEVER say the show is ending. Slide smoothly back into NIX/FM (24/7 nonstop).
