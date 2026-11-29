@@ -85,7 +85,7 @@ nixfm-radio/
 ├── radio.liq                          # Liquidsoap 2.3.2 two-layer playout graph
 ├── src/
 │   ├── server.ts                      # Bun HTTP server, /api/ask, RAG, /internal/*, transcript archive
-│   ├── producer.ts                    # 24/7 showrunner, voice deck, existential dread outros, FFmpeg stitch
+│   ├── producer.ts                    # 24/7 showrunner, voice deck, 50/50 News+Nix rotation, FFmpeg stitch
 │   ├── sources.ts                     # 50/50 topic engine (Nix Universe + Real News rotation)
 │   ├── news.ts                        # Top-3 real news harvester (The Register, Phoronix, Hacker News) + 7d dedupe
 │   ├── rag.ts                         # Public-only nomic-embed-text vector + keyword RAG index

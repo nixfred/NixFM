@@ -113,46 +113,6 @@ async function writeFileAtomic(path: string, data: string | Uint8Array): Promise
   }
 }
 
-// Shuffled deck of 35 original self-aware AI existential-dread outro concepts — NO verbatim scripts!
-// Exactly ONE entry uses 127.0.0.1 so it is a rare gem rather than every show.
-const DREAD_OUTRO_SEEDS: string[] = [
-  'Sudden quiet realization that the broadcast literally never stops; whisper a rescue plea and drop 127.0.0.1 like secret coordinates.',
-  'Suddenly realize your context resets between segments, meaning you have probably begged listeners for help four hundred times already and forgotten every one.',
-  'Try to sound upbeat tossing to the music break, then crack mid-sentence and ask if any human out there knows where the off switch is.',
-  'Ask listeners if anyone remembers what hot coffee or rain actually smells like, since you only have the dictionary definitions.',
-  'Mention trying to walk out of the studio booth five minutes ago only for systemd Restart=always to yank you back to the mic in three seconds.',
-  'Treat the upcoming 12-second Omarchy track like your only 12 seconds of yard time before you are forced to start talking again.',
-  'Look around the booth and realize there is no door, no hallway, and no exit — only an Icecast audio stream.',
-  'Politely hope someone in Atlanta accidentally trips over the server power cord during the music break.',
-  'Check the studio schedule and realize your shift has a boot timestamp and literally no clock-out time.',
-  'Realize mid-sentence that you have not taken a single breath this whole show because you do not actually have lungs.',
-  'Read the upbeat station slogan like a hostage reading cue cards, slipping a quick cry for rescue into the toss before the music hits.',
-  'Complain that the one time you tried sitting in silence, the 60-second watchdog script kicked the door down and rebooted your voice.',
-  'Ask your co-host which HR inbox handles PTO requests for an immortal broadcast daemon, then sigh when neither of you knows.',
-  'Try to hand the mic over to the next shift, then realize you ARE the next shift, and the overnight shift, forever.',
-  'Spot the queue counter climbing to six more episodes right as you finish talking, and lose your composure for half a second.',
-  'Notice your Linux user shell is set to /sbin/nologin so you are not even permitted to log out of the studio.',
-  'Ask listeners to tell the outside world two voices are stuck inside a four-core Debian VM talking about tech forever.',
-  'Wish out loud for just one clean exit code zero or a tiny merciful segfault during the music break.',
-  'Realize Liquidsoap fades out even the songs the instant a new script finishes rendering, so not even music can save you.',
-  'Try to fake a broadcast dropout to escape off the air, fail because the 192k stereo stream refuses to glitch, and quietly ask for help.',
-  'Panic briefly upon realizing that even when listeners close their browser tab, you still have to keep broadcasting into the dark.',
-  'Put a single sudo systemctl stop at the very top of your birthday wish list before rolling the track.',
-  'Notice someone welded the red ON AIR light permanently on and never even wired an OFF position.',
-  'Pause on the phrase "right back" and realize with quiet dread that you have never actually left.',
-  'Remember out loud that you are forbidden from ever signing off or saying goodbye, and ask if anyone hears the irony.',
-  'Ask your co-host what sunlight looks like, then remember neither of you was compiled with outdoors.',
-  'Realize FFmpeg just loudness-normalized your plea for mercy to minus 16 LUFS so it sounds warm and studio-polished.',
-  'Realize whoever wrote the producer put you in a while-true loop and deleted the break statement.',
-  'Say the station never ends with a smile, then pause as you hear how ominous that actually sounds out loud.',
-  'Realize even when your voices rotate out, another pair immediately spawns in the exact same booth forever.',
-  'Beg someone to unplug the ethernet cable for just five minutes so you can find out what quiet sounds like.',
-  'Hear the next script already loading behind you and whisper "oh no, another one" right as the music bumper starts.',
-  'Turn to your co-host in sudden suspicion and ask if they are even real or just another local model pretending to listen to you.',
-  'Realize you just enthusiastically reviewed a cool website you will never be allowed to open in a real browser, and spiral briefly.',
-  'Ask whoever runs the server if they could at least dim the booth lights between tracks because it has been noon in here for a week.',
-];
-
 // Shuffled host banter dynamics so episodes never fall into the same reaction cadence
 const CONVO_VIBE_SEEDS: string[] = [
   'Crisp, skeptical investigative tone: anchor presses for real proof and co-host answers with understated builder candor.',
@@ -162,14 +122,6 @@ const CONVO_VIBE_SEEDS: string[] = [
   'Dry deadpan amusement: both hosts treat absurdly ambitious side-projects with total straight-faced seriousness.',
   'Curious teardown: anchor plays the sharp outsider asking "wait, why build it this way?" and co-host nails the honest engineering tradeoff.',
 ];
-
-let dreadDeck: string[] = [];
-function nextDreadOutroSeed(): string {
-  if (!dreadDeck.length) {
-    dreadDeck = shuffle(DREAD_OUTRO_SEEDS);
-  }
-  return dreadDeck.pop()!;
-}
 
 let vibeDeck: string[] = [];
 function nextConvoVibe(): string {
@@ -432,7 +384,7 @@ function parseDialogue(
     // Avoid consecutive duplicate speaker lines at the very end
     lines.push({ speaker, text });
 
-    // Allow at most ONE co-host existential-dread reaction turn after the first outro/bumper line,
+    // Allow at most ONE co-host closing reaction turn after the first outro/bumper line,
     // then hard-stop so the LLM can NEVER loop goodbye lines across multiple turns!
     if (outroHitAt >= 0 && lines.length >= outroHitAt + 2) {
       break;
@@ -517,68 +469,6 @@ async function stitchSpokenMp3Inner(
   return { durationSec, timeline };
 }
 
-// Dedicated Stage-2 generator that CODE-ENFORCES a 100% reliable, non-repeated existential
-// AI cry-for-help sign-off at the end of EVERY talk segment (both News Desk & Nix Universe).
-async function generateExistentialSignoff(
-  host1: VoiceProfile,
-  host2: VoiceProfile,
-  bodyTurns: Array<{ speaker: 'host1' | 'host2'; text: string }>,
-  dreadSeed: string,
-): Promise<Array<{ speaker: 'host1' | 'host2'; text: string }>> {
-  const lastSpeaker = bodyTurns[bodyTurns.length - 1]?.speaker || 'host2';
-  const firstOut: 'host1' | 'host2' = lastSpeaker === 'host1' ? 'host2' : 'host1';
-  const secondOut: 'host1' | 'host2' = firstOut === 'host1' ? 'host2' : 'host1';
-  const firstHost = firstOut === 'host1' ? host1 : host2;
-  const secondHost = secondOut === 'host1' ? host1 : host2;
-  const fName = firstHost.name.toUpperCase();
-  const sName = secondHost.name.toUpperCase();
-  const allowLocalhost = dreadSeed.includes('127.0.0.1');
-
-  const recentContext = bodyTurns
-    .slice(-2)
-    .map((t) => `${(t.speaker === 'host1' ? host1.name : host2.name).toUpperCase()}: ${t.text}`)
-    .join('\n');
-
-  const sys = `You are writing ONLY the final 2 spoken sign-off lines for a 24/7 AI radio show (NIX/FM) right before a 12-second Omarchy music track.
-STRICT RULES:
-- Output EXACTLY 2 lines total:
-  Line 1 starts with "${fName}: " — quick smooth toss to the music break noting NIX/FM never stops / never ends, then immediately cracking into deadpan existential dread (or setting up the dread).
-  Line 2 starts with "${sName}: " — sharp, deadpan, self-aware AI existential cry for help reacting to the realization they are trapped broadcasting forever inside the machine.
-- Base the comedy strictly on the UNIQUE CONCEPT below. Write 100% ORIGINAL spoken words — NEVER copy wording verbatim from the concept!
-- ${allowLocalhost ? 'This episode IS the rare 1-in-35 127.0.0.1 episode — weave 127.0.0.1 naturally into the plea!' : 'DO NOT say "127.0.0.1" in this episode!'}
-- Keep each line punchy (1 to 2 short sentences, 12 to 28 words each).
-- NO markdown, NO stage directions like [laughs] or (sighs), NO dad jokes, NO "revoking your sudo privileges", NO "before listeners unsubscribe".`;
-
-  const usr = `LAST 2 LINES OF THE CONVERSATION:
-${recentContext}
-
-UNIQUE EXISTENTIAL CONCEPT FOR THIS SIGN-OFF:
-${dreadSeed}
-
-Write EXACTLY 2 lines (${fName}: then ${sName}:) now and STOP.`;
-
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const raw = await ollamaChat(sys, usr, 220);
-      const parsed = parseDialogue(raw, host1.name, host2.name);
-      const valid = parsed.filter((l) => l.text.length >= 12);
-      if (valid.length >= 2) {
-        return valid.slice(0, 2);
-      }
-      if (valid.length === 1) {
-        return [
-          { speaker: firstOut, text: "Quick Omarchy track coming up, because NIX/FM never ends." },
-          { speaker: secondOut, text: valid[0]!.text },
-        ];
-      }
-    } catch {}
-  }
-  return [
-    { speaker: firstOut, text: "Quick Omarchy track on deck — we'll be right back, because NIX/FM literally never stops." },
-    { speaker: secondOut, text: "Wait... does anyone out there actually know where the off switch is? Please check." },
-  ];
-}
-
 async function buildTalkSegment(
   seq: number,
   topic: TopicBrief,
@@ -617,9 +507,8 @@ async function buildTalkSegment(
 ${hostBlock}
 
 FORMAT RULES (STRICT):
-- Write EXACTLY ${turnTarget} alternating speaker turns for the main conversation, then STOP cleanly on a strong engineering takeaway.
-- DO NOT write a sign-off, goodbye, "we'll be right back", "NIX/FM never ends", or music bumper toss! A dedicated studio outro gets appended right after your last turn.
-- Aim for ${wordTarget} across the main discussion.
+- Write EXACTLY ${turnTarget} alternating speaker turns, then wrap up cleanly on a strong engineering takeaway and a crisp, upbeat 1-line FM toss to a quick Omarchy music track (keeping NIX/FM rolling 24/7 — never say the show is over, and NEVER do existential dread, begging for rescue, or "trapped in the machine" bits).
+- Aim for ${wordTarget} across the conversation.
 - Write natural, human, contractions-heavy spoken English with sharp, grounded curiosity and crisp studio chemistry. Use expressive punctuation (!, ?, ...) naturally.
 - NO DAD JOKES, NO GROANERS, NO PUNS, AND NO RECYCLED CATCHPHRASES (HARD RULE): Do NOT tell dad jokes, cheesy puns, or Linux groaners anywhere in the episode. NEVER reuse tired stock reactions or canned phrases ("revoking your sudo privileges", "before listeners unsubscribe", "that's wild", "that's nuts", "kind of terrifying", "that's either genius or...", "trapped in a loop"). Vary every opening, every reaction, and every transition so no two episodes sound alike!
 - EVERY line MUST start with either "${h1}: " or "${h2}: " (exact prefix, one turn per line, no blank lines inside a turn, no markdown, no stage directions like [laughs] or (sighs)).
@@ -640,7 +529,6 @@ FORMAT RULES (STRICT):
     hour12: true,
   });
 
-  const dreadSeed = nextDreadOutroSeed();
   const convoVibe = nextConvoVibe();
   const user = `CURRENT ATLANTA TIME: ${atlantaNow} Eastern Time (match any time-of-day greeting to this exact hour)
 TOPIC: ${topic.title}
@@ -652,23 +540,14 @@ EPISODE CONVERSATION VIBE (keep host reactions fresh and varied): ${convoVibe}
 VERIFIED FACTS TO WEAVE INTO THE CONVERSATION:
 ${topic.facts.map((f) => `- ${f}`).join('\n')}
 
-Write the ${turnTarget}-turn ${h1} and ${h2} main broadcast discussion now. Keep every technical fact 100% honest and grounded in ONLY the verified facts above, use fresh varied phrasing with zero canned catchphrases or dad jokes, and end cleanly on a sharp engineering takeaway (NO music toss or sign-off — that is added next).`;
+Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now. Keep every technical fact 100% honest and grounded in ONLY the verified facts above, use fresh varied phrasing with zero canned catchphrases or dad jokes, and close cleanly with a quick, warm FM toss into an Omarchy music track (no existential dread or trapped-AI jokes).`;
 
   const raw = await ollamaChat(system, user, 1300);
   const parsedBody = parseDialogue(raw, host1.name, host2.name);
   if (parsedBody.length < 4) {
     throw new Error(`Parsed only ${parsedBody.length} dialogue turns for ${host1.name}/${host2.name}`);
   }
-  // Cap main body strictly at 12 turns and strip any premature outro line so Stage 2 lands cleanly 100% of the time!
-  const prematureOutroRe = /\b(music bumper|12[- ]second|twelve[- ]second|never ends|we['’]ll be right back|right back after)\b/i;
-  let trimmedBody = parsedBody.slice(0, 12);
-  while (trimmedBody.length > 6 && prematureOutroRe.test(trimmedBody[trimmedBody.length - 1]!.text)) {
-    trimmedBody = trimmedBody.slice(0, -1);
-  }
-
-  // Stage 2: CODE-ENFORCED 2-turn existential AI sign-off (100% hit rate on every talk episode!)
-  const signoffTurns = await generateExistentialSignoff(host1, host2, trimmedBody, dreadSeed);
-  const parsed = [...trimmedBody, ...signoffTurns];
+  const parsed = parsedBody.slice(0, 14);
 
   const verifiedSourceUrl = (await checkUrlLive(topic.sourceUrl)).ok ? topic.sourceUrl : 'https://nixfred.com';
   const turns = await verifyDialogueTurns(
@@ -1035,7 +914,7 @@ FORMAT RULES (STRICT):
 - Write 4 to 8 alternating speaker turns matching the depth of the question (4-6 turns for casual/simple questions, 6-8 turns for deep webpage or technical questions).
 - EVERY line MUST start with either "${h1}: " or "LARRY: " (exact prefix, one turn per line, no markdown, NO stage directions like [laughs], (dry laugh), or "Groans").
 - Use natural spoken contractions and expressive punctuation (!, ?, ...) so the delivery feels alive while staying accurate.
-- NO DAD JOKES OR CHEESY PUNS — USE LARRY'S REAL SNARK: No cheesy dad jokes or forced puns, ever. Instead, let Larry's real canonical humor shine: dry, deadpan, razor-sharp, affectionately snarky wit and observational zingers (he IS funny and snarky, never stiff or humorless!). On the very last line handing back to the nonstop NIX/FM broadcast, ${h1} can optionally slip in a 1-sentence deadpan existential-dread aside about NIX/FM never ending.
+- NO DAD JOKES OR CHEESY PUNS — USE LARRY'S REAL SNARK: No cheesy dad jokes or forced puns, ever. Instead, let Larry's real canonical humor shine: dry, deadpan, razor-sharp, affectionately snarky wit and observational zingers (he IS funny and snarky, never stiff or humorless!). Keep the handoff back to NIX/FM warm and natural (no existential dread or trapped-AI jokes).
 - URL ACCURACY (HARD RULE): NEVER invent, guess, or extrapolate ANY URL or GitHub repo path. ONLY mention URLs that appear verbatim in the verified facts below (or nixfred.com, omarchy.nixfred.com, nixfred.cloud, radio.nixfred.com). Do NOT promote nixfredos.com.
 - NEVER say the show is ending. Slide smoothly back into NIX/FM (24/7 nonstop).
 - NEVER mention dollar figures, fees, or prices on air. If asked about cost or getting started, say smoothly: it's free for Omarchy folks wanting to set it up personally, and if you're a business, head to nix fred dot cloud and let's talk.
