@@ -217,7 +217,7 @@
     white-space: nowrap;
     flex-shrink: 0;
   }
-  canvas#viz { display: block; width: 100%; max-width: 100%; min-width: 0; height: 34px; border-radius: 6px; background: #080d12; border: 1px solid #14222c; }
+  canvas#viz { display: block; width: 100%; max-width: 100%; min-width: 0; height: 26px; border-radius: 6px; background: #080d12; border: 1px solid #14222c; }
   .vol-row { display: flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--muted); }
   .vol-row input { flex: 1; accent-color: var(--mint); }
 
@@ -289,38 +289,67 @@
   }
   .q-item.boss { border-color: rgba(255, 184, 77, 0.6); background: rgba(255, 184, 77, 0.10); }
   .q-tag.boss { background: rgba(255, 184, 77, 0.25); color: var(--amber); }
-  .clip-btn {
-    font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 800;
-    padding: 4px 9px; border-radius: 6px; border: 1px solid rgba(0, 245, 160, 0.5);
-    background: rgba(0, 245, 160, 0.12); color: var(--mint); cursor: pointer;
-    white-space: nowrap; transition: background .15s, color .15s, transform .1s;
+  .clip-x-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    width: 100%; padding: 7px 11px; border-radius: 9px; cursor: pointer;
+    background: linear-gradient(95deg, rgba(255, 255, 255, 0.10), rgba(0, 245, 160, 0.16));
+    border: 1.5px solid rgba(255, 255, 255, 0.42);
+    box-shadow: 0 0 18px rgba(0, 245, 160, 0.16);
+    color: var(--text); text-align: left;
+    transition: transform .12s, border-color .15s, box-shadow .15s, background .15s;
   }
-  .clip-btn:hover:not(:disabled) { background: var(--mint); color: #04120e; transform: translateY(-1px); }
-  .clip-btn:disabled { opacity: 0.5; cursor: wait; }
+  .clip-x-bar:hover:not(:disabled) {
+    border-color: var(--mint);
+    background: linear-gradient(95deg, rgba(255, 255, 255, 0.16), rgba(0, 245, 160, 0.25));
+    box-shadow: 0 0 24px rgba(0, 245, 160, 0.34);
+    transform: translateY(-1px);
+  }
+  .clip-x-bar:disabled { opacity: 0.65; cursor: wait; }
+  .clip-x-left { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .clip-x-title {
+    font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 800;
+    color: #ffffff; letter-spacing: 0.4px; display: flex; align-items: center; gap: 6px;
+  }
+  .clip-x-sub { font-family: 'JetBrains Mono', monospace; font-size: 9.5px; color: #b7d3e3; }
+  .clip-x-pill {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800;
+    color: #04120e; background: linear-gradient(90deg, #ffffff, var(--mint));
+    padding: 6px 11px; border-radius: 6px; white-space: nowrap; flex-shrink: 0;
+    box-shadow: 0 0 12px rgba(0, 245, 160, 0.32);
+  }
   .q-clip-btn {
-    font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700;
-    padding: 2px 6px; border-radius: 4px; border: 1px solid #264154;
-    background: rgba(0, 196, 204, 0.08); color: var(--teal); cursor: pointer; flex-shrink: 0;
+    font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 800;
+    padding: 3px 7px; border-radius: 5px; border: 1px solid rgba(0, 245, 160, 0.45);
+    background: rgba(0, 245, 160, 0.12); color: var(--mint); cursor: pointer; flex-shrink: 0;
+    white-space: nowrap;
   }
-  .q-clip-btn:hover:not(:disabled) { border-color: var(--mint); color: var(--mint); background: rgba(0, 245, 160, 0.14); }
+  .q-clip-btn:hover:not(:disabled) { border-color: #ffffff; color: #04120e; background: var(--mint); }
   .clip-toast {
-    position: fixed; bottom: 16px; right: 16px; z-index: 999; max-width: 410px;
-    background: #0d1823; border: 1.5px solid var(--mint); border-radius: 10px;
-    padding: 11px 14px; box-shadow: 0 10px 36px rgba(0, 0, 0, 0.65), 0 0 22px rgba(0, 245, 160, 0.24);
-    display: none; flex-direction: column; gap: 7px;
+    position: fixed; bottom: 16px; right: 16px; z-index: 999; width: 390px; max-width: calc(100vw - 24px);
+    background: #0b1520; border: 2px solid var(--mint); border-radius: 12px;
+    padding: 13px 15px; box-shadow: 0 12px 42px rgba(0, 0, 0, 0.78), 0 0 28px rgba(0, 245, 160, 0.32);
+    display: none; flex-direction: column; gap: 8px;
   }
   .clip-toast.show { display: flex; }
-  .clip-toast-hdr { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800; color: var(--mint); }
-  .clip-toast-title { font-size: 12.5px; color: var(--text); font-weight: 600; }
+  .clip-toast-hdr { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; font-weight: 800; color: var(--mint); }
+  .clip-toast-title { font-size: 13px; color: #ffffff; font-weight: 700; line-height: 1.3; }
   .clip-toast-meta { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--muted); }
+  .clip-toast-x-hero {
+    display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+    font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 800;
+    padding: 10px 14px; border-radius: 8px; text-decoration: none;
+    background: linear-gradient(90deg, #ffffff, var(--mint)); color: #04120e;
+    box-shadow: 0 0 20px rgba(0, 245, 160, 0.42); letter-spacing: 0.4px;
+  }
+  .clip-toast-x-hero:hover { filter: brightness(1.06); }
   .clip-toast-actions { display: flex; gap: 6px; flex-wrap: wrap; }
   .clip-toast-actions a, .clip-toast-actions button {
+    flex: 1; text-align: center;
     font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 700;
-    padding: 5px 9px; border-radius: 6px; border: 1px solid #264154; background: #122130;
-    color: var(--text); text-decoration: none; cursor: pointer;
+    padding: 6px 8px; border-radius: 6px; border: 1px solid #264154; background: #122130;
+    color: var(--text); text-decoration: none; cursor: pointer; white-space: nowrap;
   }
-  .clip-toast-actions a.primary { background: linear-gradient(90deg, var(--teal), var(--mint)); color: #04120e; border: none; }
-  .clip-toast-actions a:hover, .clip-toast-actions button:hover { border-color: var(--mint); }
+  .clip-toast-actions a:hover, .clip-toast-actions button:hover { border-color: var(--mint); color: var(--mint); }
   .ask-hero-row { display: flex; gap: 7px; align-items: center; }
   .inp {
     background: #060b10; border: 1px solid #264154; border-radius: 7px;
@@ -683,12 +712,18 @@
           </div>
           <span class="featured-url-cta">OPEN &nearr;</span>
         </a>
-        <canvas id="viz" width="390" height="34"></canvas>
+        <button id="clipNowBtn" type="button" class="clip-x-bar" title="Clip entire segment with Omarchy intro &amp; outro bumper music and share to X">
+          <div class="clip-x-left">
+            <span class="clip-x-title">&#9986; CLIP THIS SEGMENT TO &#120143;</span>
+            <span class="clip-x-sub">Full segment + Omarchy intro &amp; outro bumpers</span>
+          </div>
+          <span id="clipNowPill" class="clip-x-pill">CLIP TO &#120143; &nearr;</span>
+        </button>
+        <canvas id="viz" width="390" height="26"></canvas>
         <div class="vol-row">
           <span>VOL</span>
           <input id="volSlider" type="range" min="0" max="1" step="0.02" value="0.9">
           <span id="statusTxt">READY</span>
-          <button id="clipNowBtn" type="button" class="clip-btn" title="Clip entire segment with Omarchy intro &amp; outro bumper music">&#9986; CLIP</button>
         </div>
         <div class="hosts">
           <div id="host-host1" class="host"><div id="host-host1-name" class="host-name">Host 1</div><div id="host-host1-role" class="host-role">FM Anchor · rotating</div></div>
@@ -1297,7 +1332,7 @@ async function poll() {
       <div class="q-item ${r.verifiedFred ? 'boss' : r.questionId ? 'qa' : ''}">
         <span class="q-tag ${r.verifiedFred ? 'boss' : r.questionId ? 'qa' : esc(r.type)}">${esc(r.verifiedFred ? 'FRED NEXT' : r.questionId ? 'Q&A NEXT' : r.badge === 'NEXT' ? r.type.toUpperCase() : 'AIRED')}</span>
         <span class="q-name" title="${esc(r.title)}">${esc(r.title)}</span>
-        ${r.badge === 'AIRED' && r.type !== 'bumper' ? `<button type="button" class="q-clip-btn" data-clip-id="${esc(r.id)}" title="Clip entire segment with intro &amp; outro bumper music">&#9986;</button>` : ''}
+        ${r.badge === 'AIRED' && r.type !== 'bumper' ? `<button type="button" class="q-clip-btn" data-clip-id="${esc(r.id)}" title="Clip entire segment with intro &amp; outro bumper music and post to X">&#9986; CLIP TO &#120143;</button>` : ''}
         <span class="q-dur">${fmtTime(r.durationSec)}</span>
       </div>
     `).join('');
@@ -1306,6 +1341,7 @@ async function poll() {
 
 // === INSTANT "CLIP THAT" (Full Segment + Omarchy Intro & Outro Bumper Music) ===
 const clipNowBtn = document.getElementById('clipNowBtn');
+const clipNowPill = document.getElementById('clipNowPill');
 const clipToast = document.getElementById('clipToast');
 const clipToastTitle = document.getElementById('clipToastTitle');
 const clipToastMeta = document.getElementById('clipToastMeta');
@@ -1314,8 +1350,11 @@ const clipToastClose = document.getElementById('clipToastClose');
 if (clipToastClose) clipToastClose.addEventListener('click', () => clipToast.classList.remove('show'));
 
 async function triggerSegmentClip(segmentId, btnEl) {
-  const orig = btnEl ? btnEl.textContent : '';
-  if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'CLIPPING...'; }
+  const isMainBtn = btnEl === clipNowBtn;
+  const labelTarget = isMainBtn && clipNowPill ? clipNowPill : btnEl;
+  const orig = labelTarget ? labelTarget.textContent : '';
+  if (btnEl) btnEl.disabled = true;
+  if (labelTarget) labelTarget.textContent = 'CLIPPING...';
   try {
     const res = await fetch('/api/clip', {
       method: 'POST',
@@ -1329,13 +1368,13 @@ async function triggerSegmentClip(segmentId, btnEl) {
       await navigator.clipboard.writeText(d.shareUrl);
       copiedNote = ' · Link copied!';
     } catch {}
-    const xUrl = `https://x.com/intent/tweet?text=${encodeURIComponent(`Check out this NIX/FM segment: "${d.title}"`)}&url=${encodeURIComponent(d.shareUrl)}`;
+    const xUrl = `https://x.com/intent/tweet?text=${encodeURIComponent(`Listen to this NIX/FM segment: "${d.title}"`)}&url=${encodeURIComponent(d.shareUrl)}`;
     clipToastTitle.textContent = d.title;
     clipToastMeta.textContent = `${d.durationSec}s (${d.introSec}s intro + ${d.segmentSec}s segment + ${d.outroSec}s outro bumpers)${copiedNote}`;
     clipToastActions.innerHTML = `
-      <a class="primary" href="${esc(d.shareUrl)}" target="_blank" rel="noopener noreferrer">OPEN CLIP &nearr;</a>
+      <a class="clip-toast-x-hero" href="${xUrl}" target="_blank" rel="noopener noreferrer">POST CLIP TO &#120143; &nearr;</a>
+      <a href="${esc(d.shareUrl)}" target="_blank" rel="noopener noreferrer">OPEN CLIP &nearr;</a>
       <a href="${esc(d.mp3Url)}" download="nixfm-${esc(d.clipId)}.mp3">MP3 &darr;</a>
-      <a href="${xUrl}" target="_blank" rel="noopener noreferrer">POST TO X &nearr;</a>
       <button type="button" id="clipCopyAgain">COPY LINK</button>
     `;
     const copyAgain = document.getElementById('clipCopyAgain');
@@ -1351,7 +1390,8 @@ async function triggerSegmentClip(segmentId, btnEl) {
     clipToastActions.innerHTML = '';
     clipToast.classList.add('show');
   } finally {
-    if (btnEl) { btnEl.disabled = false; btnEl.textContent = orig; }
+    if (btnEl) btnEl.disabled = false;
+    if (labelTarget) labelTarget.textContent = orig;
   }
 }
 
