@@ -8,6 +8,7 @@
 <title>NIX/FM — 24/7 Talk Radio from the Nix Universe</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="shortcut icon" href="/favicon.svg">
+<link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#070a0d">
 <meta name="description" content="24/7 live talk radio covering nixfred.com, Fred Nix's open-source apps, Cognition Mesh, NixNet (nixfred.cloud), and 85 live websites. Type a question while listening and hear Larry answer smoothly on air.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -652,7 +653,7 @@
   </main>
 </div>
 
-<audio id="audio" preload="none" playsinline></audio>
+<audio id="audio" preload="none" playsinline autoplay></audio>
 
 <script>
 const audio = document.getElementById('audio');
@@ -872,13 +873,12 @@ function armUnlockOnFirstGesture() {
   };
   const cleanup = () => {
     unlockArmed = false;
-    document.removeEventListener('pointerdown', unlock, true);
     document.removeEventListener('touchend', unlock, true);
     document.removeEventListener('click', unlock, true);
     document.removeEventListener('keydown', unlock, true);
   };
-  // iOS Safari requires click/touchend (not only pointerdown) to unlock unmuted <audio>
-  document.addEventListener('pointerdown', unlock, true);
+  // Use ONLY blessed W3C user-activation events (touchend/click/keydown); never pointerdown,
+  // which fires early on iOS Safari and can consume the startInFlight lock before click/touchend unlock audio.
   document.addEventListener('touchend', unlock, true);
   document.addEventListener('click', unlock, true);
   document.addEventListener('keydown', unlock, true);
@@ -900,7 +900,11 @@ volSlider.addEventListener('input', () => {
   if (awaitingUnmute && Number(volSlider.value) > 0) startStream(true);
 });
 
+// Attempt immediate unmuted autoplay on page load (and on bfcache restore)
 startStream(false);
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted && (!isPlaying || awaitingUnmute)) startStream(false);
+});
 
 function esc(s) {
   return String(s || '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -924,7 +928,7 @@ document.querySelectorAll('.chip[data-q]').forEach((btn) => {
 });
 
 // Clicking or focusing the Ask box starts/unmutes the live stream automatically + compacts mobile chrome while typing
-askInput.addEventListener('pointerdown', () => {
+askInput.addEventListener('click', () => {
   if (!isPlaying || awaitingUnmute) startStream(true);
 });
 [askInput, askName, askLoc].forEach((el) => {

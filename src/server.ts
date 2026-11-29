@@ -709,6 +709,12 @@ Bun.serve({
       });
     }
 
+    if (path === '/manifest.json') {
+      return new Response(Bun.file(join(PUBLIC_DIR, 'manifest.json')), {
+        headers: { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'public, max-age=3600' },
+      });
+    }
+
     if (path === '/voices' || path === '/voices.html') {
       return new Response(Bun.file(join(PUBLIC_DIR, 'voices.html')), {
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' },
