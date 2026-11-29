@@ -1,0 +1,7 @@
+[Unit]
+Description=NIX/FM External Public Stream & Health Watchdog (from larry)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/home/pi/nas/Projects/nixfm-radio/scripts/nixfm-external-watchdog.sh

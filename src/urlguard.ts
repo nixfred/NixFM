@@ -1,0 +1,286 @@
+// Live Pre-Broadcast URL Verification Gate for NIX/FM.
+// Extracts EVERY URL/domain hosts are about to speak — BOTH literal URLs ("github.com/nixfred/galaxium")
+// AND LLM-spelled spoken URLs ("github dot com slash nix fred slash galaxium", "foo dot nix fred dot com") —
+// verifies each one live over HTTP (HEAD with GET fallback, cached 30 min), and cleanly replaces any
+// 404/unreachable/hallucinated URL with a verified live fallback BEFORE TTS ever synthesizes audio.
+
+const CACHE_TTL_MS = 30 * 60_000;
+const CACHE_MAX = 600;
+const FETCH_TIMEOUT_MS = 4000;
+
+interface CacheEntry {
+  ok: boolean;
+  status: number;
+  at: number;
+}
+
+const urlCache = new Map<string, CacheEntry>();
+
+const SPOKEN_DIGITS: Record<string, string> = {
+  zero: '0', one: '1', two: '2', three: '3', four: '4',
+  five: '5', six: '6', seven: '7', eight: '8', nine: '9',
+};
+
+function pruneCache() {
+  if (urlCache.size <= CACHE_MAX) return;
+  const oldest = [...urlCache.entries()].sort((a, b) => a[1].at - b[1].at);
+  for (let i = 0; i < oldest.length - Math.floor(CACHE_MAX * 0.75); i++) {
+    urlCache.delete(oldest[i]![0]);
+  }
+}
+
+export function normalizeFallbackHost(rawUrl: string): string {
+  const cleaned = String(rawUrl || '')
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/^www\./i, '')
+    .replace(/\/+$/, '');
+  return cleaned || 'nixfred.com';
+}
+
+export async function checkUrlLive(rawUrl: string): Promise<{ ok: boolean; status: number; url: string }> {
+  const url = /^https?:\/\//i.test(rawUrl)
+    ? rawUrl.replace(/[.,!?;:)'"\]]+$/, '')
+    : `https://${rawUrl.replace(/[.,!?;:)'"\]]+$/, '')}`;
+  const key = url.toLowerCase();
+  const now = Date.now();
+  const cached = urlCache.get(key);
+  if (cached && now - cached.at < CACHE_TTL_MS) {
+    return { ok: cached.ok, status: cached.status, url };
+  }
+
+  let ok = false;
+  let status = 0;
+  const headers = { 'User-Agent': 'NIX-FM-UrlGuard/1.0 (+https://radio.nixfred.com)' };
+
+  try {
+    const parsed = new URL(url);
+    const isApexSubpath = parsed.hostname === 'nixfred.com' && parsed.pathname !== '/' && parsed.pathname !== '';
+
+    if (isApexSubpath) {
+      // nixfred.com apex-router falls through to the homepage with HTTP 200 on unknown /paths (soft-404!).
+      // Verify with GET: either a real redirect to a live destination OR a distinct page title (not the root homepage!).
+      const getRes = await fetch(url, {
+        method: 'GET',
+        redirect: 'follow',
+        headers,
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+      status = getRes.status;
+      if (status >= 200 && status < 400) {
+        const finalHost = new URL(getRes.url).hostname.toLowerCase();
+        if (finalHost !== 'nixfred.com') {
+          ok = true;
+          await getRes.body?.cancel().catch(() => {});
+        } else {
+          const ct = (getRes.headers.get('content-type') || '').toLowerCase();
+          if (ct.includes('text/html')) {
+            const snippet = (await getRes.text()).slice(0, 6000);
+            const titleM = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(snippet);
+            const title = (titleM?.[1] || '').replace(/\s+/g, ' ').trim().toLowerCase();
+            // Root homepage title served on a subpath = soft-404!
+            if (title === 'fred nix | ai builder in atlanta' || /\b404\b|not found/i.test(title)) {
+              ok = false;
+              status = 404;
+            } else {
+              ok = true;
+            }
+          } else {
+            ok = true;
+            await getRes.body?.cancel().catch(() => {});
+          }
+        }
+      } else {
+        await getRes.body?.cancel().catch(() => {});
+      }
+    } else {
+      const res = await fetch(url, {
+        method: 'HEAD',
+        redirect: 'follow',
+        headers,
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
+      status = res.status;
+      if (status >= 200 && status < 400) {
+        ok = true;
+      } else if (status === 405 || status === 403 || status === 501) {
+        // Some hosts reject HEAD; verify with GET and cancel body immediately
+        const getRes = await fetch(url, {
+          method: 'GET',
+          redirect: 'follow',
+          headers,
+          signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        });
+        status = getRes.status;
+        ok = status >= 200 && status < 400;
+        await getRes.body?.cancel().catch(() => {});
+      }
+    }
+  } catch {
+    ok = false;
+    status = 0;
+  }
+
+  urlCache.set(key, { ok, status, at: now });
+  pruneCache();
+  return { ok, status, url };
+}
+
+function normalizeSpokenSegment(seg: string): string {
+  return seg
+    .trim()
+    .toLowerCase()
+    .replace(/\bnix\s+fred\b/g, 'nixfred')
+    .replace(/\ba\s+i\s+watch\b/g, 'aiwatch')
+    .replace(/\bv\s+eight\b/g, 'v8')
+    .replace(/\s+(?:dash|hyphen)\s+/g, '-')
+    .replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine)\b/g, (w) => SPOKEN_DIGITS[w] || w)
+    .replace(/\s+/g, '')
+    .replace(/[.,!?;:'"]+$/g, '');
+}
+
+export interface BlockedUrlFinding {
+  raw: string;
+  url: string;
+  status: number;
+  replacement: string;
+}
+
+const LITERAL_URL_RE =
+  /(?<![a-z0-9@/_-])(?:https?:\/\/)?(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|dev|cloud|io|app|tech|technology|live|builders))(\/[a-z0-9._~/%-]*)?(?![a-z0-9])/gi;
+
+// Spoken GitHub URLs like "github dot com slash nix fred slash galaxium" or "github dot com slash nixfred slash burn-bar"
+const SPOKEN_GITHUB_RE =
+  /\bgithub\s+dot\s+com\s+slash\s+(nix\s*fred|[a-z0-9-]+)\s+slash\s+([a-z0-9_-]+(?:\.[a-z0-9_-]+)*(?:\s+(?:dash|hyphen)\s+[a-z0-9_-]+)*)/gi;
+
+// Spoken nixfred.* URLs like "solarsystem dot nix fred dot com" or "nix fred dot com slash V eight" or "nix fred dot cloud"
+const SPOKEN_NIXFRED_RE =
+  /\b(?:([a-z0-9-]+(?:\s+(?:dash|hyphen)\s+[a-z0-9-]+)*|a\s+i\s+watch)\s+dot\s+)?nix\s*fred\s+dot\s+(com|cloud|tech)(?:\s+slash\s+(v\s+eight|[a-z0-9_-]+(?:\.[a-z0-9_-]+)*(?:\s+(?:dash|hyphen)\s+[a-z0-9_-]+)*))?/gi;
+
+// Other spoken public domains like "cognition dash mesh dot com", "blip dot technology", "fakeapp dot io"
+const SPOKEN_GENERIC_RE =
+  /\b([a-z0-9-]+(?:\s+(?:dash|hyphen)\s+[a-z0-9-]+)*)\s+dot\s+(com|org|net|dev|cloud|io|app|tech|technology|live|builders)(?:\s+slash\s+([a-z0-9_-]+(?:\.[a-z0-9_-]+)*(?:\s+(?:dash|hyphen)\s+[a-z0-9_-]+)*))?/gi;
+
+// Common English words that might precede "dot com" in prose (e.g. "a dot com bubble") — skip false positives
+const PROSE_WORDS = new Set([
+  'a', 'an', 'the', 'that', 'this', 'my', 'your', 'his', 'her', 'our', 'their',
+  'any', 'every', 'some', 'one', 'no', 'old', 'new', 'big', 'good', 'bad', 'free',
+]);
+
+async function resolveSafeFallback(candidateFallbackUrl: string): Promise<string> {
+  const host = normalizeFallbackHost(candidateFallbackUrl);
+  if (host && host !== 'nixfred.com') {
+    const check = await checkUrlLive(`https://${host}`);
+    if (check.ok) return host;
+  }
+  return 'nixfred.com';
+}
+
+function replaceDeadGithubPhrase(text: string, rawMatch: string, fallbackHost: string): string {
+  const esc = rawMatch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // Avoid awkward "hosted on GitHub at solarsystem.nixfred.com" when replacing a hallucinated GitHub repo!
+  const hostedRe = new RegExp(
+    `\\b(?:(?:it['’]?s\\s+)?open[- ]source,?\\s+)?(?:hosted\\s+)?on\\s+github\\s+(?:at|over\\s+at)\\s+${esc}`,
+    'gi',
+  );
+  if (hostedRe.test(text)) {
+    return text.replace(hostedRe, `live at ${fallbackHost}`);
+  }
+  return text.replace(new RegExp(esc, 'g'), fallbackHost);
+}
+
+export async function verifyAndSanitizeTextUrls(
+  inputText: string,
+  fallbackUrl = 'https://nixfred.com',
+): Promise<{ text: string; blocked: BlockedUrlFinding[] }> {
+  let text = inputText;
+  const blocked: BlockedUrlFinding[] = [];
+  let cachedFallbackHost: string | null = null;
+  const getFallback = async () => {
+    if (!cachedFallbackHost) cachedFallbackHost = await resolveSafeFallback(fallbackUrl);
+    return cachedFallbackHost;
+  };
+
+  // Pass 1: Literal URLs & domains
+  const literalMatches = [...text.matchAll(LITERAL_URL_RE)];
+  for (const m of literalMatches) {
+    const raw = m[0];
+    const host = (m[1] || '').toLowerCase();
+    const rawPath = (m[2] || '').replace(/[.,!?;:)'"\]]+$/, '');
+    const candidate = `https://${host}${rawPath}`;
+    const res = await checkUrlLive(candidate);
+    if (!res.ok) {
+      const fb = await getFallback();
+      const isGh = host === 'github.com';
+      text = isGh ? replaceDeadGithubPhrase(text, raw, fb) : text.replace(raw, fb);
+      blocked.push({ raw, url: res.url, status: res.status, replacement: fb });
+    }
+  }
+
+  // Pass 2: Spoken GitHub URLs ("github dot com slash nix fred slash galaxium")
+  for (const m of [...text.matchAll(SPOKEN_GITHUB_RE)]) {
+    const raw = m[0];
+    const owner = normalizeSpokenSegment(m[1] || '');
+    const repo = normalizeSpokenSegment(m[2] || '');
+    if (!owner || !repo) continue;
+    const candidate = `https://github.com/${owner}/${repo}`;
+    const res = await checkUrlLive(candidate);
+    if (!res.ok) {
+      const fb = await getFallback();
+      text = replaceDeadGithubPhrase(text, raw, fb);
+      blocked.push({ raw, url: res.url, status: res.status, replacement: fb });
+    }
+  }
+
+  // Pass 3: Spoken nixfred.* URLs ("solarsystem dot nix fred dot com", "nix fred dot com slash fake")
+  for (const m of [...text.matchAll(SPOKEN_NIXFRED_RE)]) {
+    const raw = m[0];
+    const sub = m[1] ? normalizeSpokenSegment(m[1]) : '';
+    const tld = (m[2] || 'com').toLowerCase();
+    const seg = m[3] ? normalizeSpokenSegment(m[3]) : '';
+    if (sub && PROSE_WORDS.has(sub)) continue;
+    const host = sub ? `${sub}.nixfred.${tld}` : `nixfred.${tld}`;
+    const candidate = `https://${host}${seg ? `/${seg}` : ''}`;
+    const res = await checkUrlLive(candidate);
+    if (!res.ok) {
+      const fb = await getFallback();
+      text = text.replace(raw, fb);
+      blocked.push({ raw, url: res.url, status: res.status, replacement: fb });
+    }
+  }
+
+  // Pass 4: Other spoken domains ("fakeapp dot io", "cognition dash mesh dot com")
+  for (const m of [...text.matchAll(SPOKEN_GENERIC_RE)]) {
+    const raw = m[0];
+    const first = normalizeSpokenSegment(m[1] || '');
+    const tld = (m[2] || '').toLowerCase();
+    const seg = m[3] ? normalizeSpokenSegment(m[3]) : '';
+    if (!first || PROSE_WORDS.has(first) || first === 'nixfred' || first === 'github' || first === 'fred') continue;
+    const candidate = `https://${first}.${tld}${seg ? `/${seg}` : ''}`;
+    const res = await checkUrlLive(candidate);
+    if (!res.ok) {
+      const fb = await getFallback();
+      text = text.replace(raw, fb);
+      blocked.push({ raw, url: res.url, status: res.status, replacement: fb });
+    }
+  }
+
+  return { text, blocked };
+}
+
+export async function verifyDialogueTurns<T extends { text: string }>(
+  turns: T[],
+  fallbackUrl = 'https://nixfred.com',
+): Promise<T[]> {
+  const out: T[] = [];
+  for (const t of turns) {
+    const { text, blocked } = await verifyAndSanitizeTextUrls(t.text, fallbackUrl);
+    for (const b of blocked) {
+      console.warn(
+        `[url-guard] BLOCKED dead/hallucinated URL "${b.raw}" (${b.url} -> HTTP ${b.status || 'ERR'}) -> replaced with "${b.replacement}"`,
+      );
+    }
+    out.push({ ...t, text });
+  }
+  return out;
+}

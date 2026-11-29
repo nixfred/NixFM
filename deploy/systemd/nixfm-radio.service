@@ -1,0 +1,17 @@
+[Unit]
+Description=NIX/FM Liquidsoap Broadcaster
+After=network.target icecast2.service nixfm-web.service
+Requires=icecast2.service
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+WorkingDirectory=/opt/nixfm/app
+EnvironmentFile=/etc/nixfm/env
+ExecStart=/usr/bin/liquidsoap /opt/nixfm/app/radio.liq
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

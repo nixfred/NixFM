@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NIX/FM Studio Widget — Listen Live &amp; Ask On-Air</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080d12; --panel: #0e161d; --border: #1d2f3d;
+    --teal: #00c4cc; --mint: #00f5a0; --rose: #ff5c8a; --text: #eaf3f7; --muted: #7f98a8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%; width: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text); font-family: 'Space Grotesk', system-ui, sans-serif;
+  }
+  .wrap {
+    height: 100%; padding: 11px 13px; display: flex; flex-direction: column; gap: 8px;
+    background: radial-gradient(circle at 10% 0%, rgba(0,245,160,0.08), transparent 45%), var(--panel);
+    border: 1px solid var(--border); border-radius: 12px;
+  }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .title { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 7px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 8px var(--mint); }
+  .sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row { display: flex; gap: 6px; align-items: center; }
+  .inp {
+    background: #070c10; border: 1px solid #203342; border-radius: 6px;
+    color: var(--text); font-family: inherit; font-size: 12px; padding: 7px 9px; outline: none; min-width: 0;
+  }
+  .inp:focus { border-color: var(--mint); }
+  .inp:disabled { opacity: 0.55; }
+  .btn {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;
+    border-radius: 6px; padding: 7px 11px; cursor: pointer; border: none;
+    background: linear-gradient(90deg, var(--teal), var(--mint)); color: #04120e; white-space: nowrap;
+  }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn.ghost { background: rgba(0,245,160,0.12); color: var(--mint); border: 1px solid rgba(0,245,160,0.4); }
+  .status { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--mint); display: flex; justify-content: space-between; gap: 8px; }
+  .status .err { color: var(--rose); }
+  a { color: var(--teal); text-decoration: none; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="title"><span class="dot"></span>NIX/FM · 24/7 TALK RADIO</div>
+    <div class="row">
+      <button id="playBtn" class="btn ghost">&#9654; Listen Live</button>
+      <a href="https://radio.nixfred.com" target="_blank" rel="noopener">Full Player &nearr;</a>
+    </div>
+  </div>
+  <div id="nowTitle" class="sub">Tuning into NIX/FM...</div>
+  <form id="askForm" style="display:flex;flex-direction:column;gap:6px;">
+    <div class="row">
+      <input id="nameInp" class="inp" style="flex:1" placeholder="Your name (optional)" maxlength="24">
+      <input id="locInp" class="inp" style="flex:1" placeholder="City (optional)" maxlength="32">
+    </div>
+    <div class="row">
+      <input id="qInp" class="inp" style="flex:1" placeholder="Type your question — starts the stream & slides on air..." maxlength="280" required>
+      <button id="askBtn" type="submit" class="btn">Ask On-Air</button>
+    </div>
+  </form>
+  <div class="status"><span id="st">Tap Listen Live to tune in &amp; ask Larry on air</span><span id="meta" style="color:var(--muted);">radio.nixfred.com</span></div>
+</div>
+<audio id="audio" preload="none" playsinline></audio>
+<script>
+const audio = document.getElementById('audio');
+const playBtn = document.getElementById('playBtn');
+const nameInp = document.getElementById('nameInp');
+const locInp = document.getElementById('locInp');
+const qInp = document.getElementById('qInp');
+const askBtn = document.getElementById('askBtn');
+const stEl = document.getElementById('st');
+
+let playing = false, myQid = null, myAired = false, retryTimer = null;
+
+async function ensurePlaying() {
+  if (playing) return true;
+  audio.src = '/stream.mp3?t=' + Date.now();
+  try {
+    await audio.play();
+    playing = true;
+    playBtn.innerHTML = '&#9724; Live 192K';
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// The stream drops whenever the server restarts; without this the widget stayed "playing" in silence
+// forever because ensurePlaying() short-circuits on playing === true. Native <audio> only, no WebAudio.
+function reconnect() {
+  if (!playing || retryTimer) return;
+  playing = false;
+  playBtn.innerHTML = '&#8635; Reconnecting';
+  retryTimer = setTimeout(async () => {
+    retryTimer = null;
+    if (await ensurePlaying()) return;
+    playing = true; // still wanted: keep retrying
+    reconnect();
+  }, 2000);
+}
+audio.addEventListener('error', reconnect);
+audio.addEventListener('ended', reconnect);
+
+playBtn.addEventListener('click', async () => {
+  if (!playing) {
+    const ok = await ensurePlaying();
+    stEl.textContent = ok ? 'Listening live — type a question anytime!' : 'Tap Listen Live again';
+  } else {
+    if (retryTimer) { clearTimeout(retryTimer); retryTimer = null; }
+    playing = false;
+    audio.pause(); audio.removeAttribute('src'); audio.load();
+    playBtn.innerHTML = '&#9654; Listen Live';
+    stEl.textContent = 'Paused';
+  }
+});
+
+qInp.addEventListener('pointerdown', () => { ensurePlaying(); });
+
+document.getElementById('askForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  ensurePlaying();
+  const question = qInp.value.trim(), name = nameInp.value.trim() || 'Listener', location = locInp.value.trim();
+  if (!question) return;
+  stEl.textContent = 'Sending to studio desk...';
+  try {
+    const r = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, location, question }) });
+    const d = await r.json();
+    if (r.ok && d.ok) {
+      myQid = d.id; myAired = false;
+      qInp.value = '';
+      stEl.textContent = 'Studio got it — Larry is prepping your reply...';
+    } else {
+      const span = document.createElement('span');
+      span.className = 'err';
+      span.textContent = d.error || 'Error';
+      stEl.replaceChildren(span);
+    }
+  } catch { stEl.textContent = 'Network error'; }
+});
+
+async function poll() {
+  try {
+    const d = await (await fetch('/api/now-playing', { cache: 'no-store' })).json();
+    if (d.nowPlaying?.title) document.getElementById('nowTitle').textContent = 'On Air: ' + d.nowPlaying.title;
+    if (myQid) {
+      if (d.nowPlaying?.questionId === myQid) { myAired = true; stEl.textContent = 'YOUR QUESTION IS ON AIR NOW — LISTEN UP!'; }
+      else if ((d.upcoming || []).some(u => u.questionId === myQid)) { stEl.textContent = 'Reply ready! Sliding smoothly on air next...'; }
+      else if (myAired) { stEl.textContent = 'Answered on air! Ask another anytime.'; myQid = null; myAired = false; }
+    }
+  } catch {}
+}
+poll();
+setInterval(poll, 3000);
+</script>
+</body>
+</html>

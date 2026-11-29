@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NIX/FM — Audition Larry's Voice</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+  :root { --bg:#070b0f; --panel:#0d141b; --border:#1e3140; --mint:#00f5a0; --teal:#00c4cc; --text:#eaf3f7; --muted:#86a0b0; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { height:100%; overflow:hidden; background:var(--bg); color:var(--text); font-family:system-ui,-apple-system,sans-serif; }
+  .wrap { height:100%; max-width:980px; margin:0 auto; padding:18px 22px; display:flex; flex-direction:column; gap:14px; justify-content:center; }
+  .head { display:flex; align-items:baseline; justify-content:space-between; gap:12px; }
+  h1 { font-size:20px; letter-spacing:0.04em; color:var(--mint); }
+  .sub { font-size:13px; color:var(--muted); }
+  .grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:12px; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:13px 15px; display:flex; flex-direction:column; gap:8px; }
+  .card.active { border-color:var(--mint); box-shadow:0 0 18px rgba(0,245,160,0.14); }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .name { font-weight:700; font-size:15px; }
+  .tag { font-family:monospace; font-size:11px; color:var(--teal); background:rgba(0,196,204,0.12); padding:2px 7px; border-radius:4px; }
+  .tag.live { color:#04120e; background:var(--mint); font-weight:700; }
+  .desc { font-size:12.5px; color:var(--muted); }
+  audio { width:100%; height:34px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1>NIX/FM · LARRY VOICE AUDITION</h1>
+    <div class="sub">Pick your favorite and tell Larry:Prime the number (1-6)</div>
+  </div>
+  <div class="grid">
+    <div class="card active">
+      <div class="row"><div class="name">1. am_eric (Smooth American, Quick-Witted)</div><span class="tag live">LIVE NOW</span></div>
+      <div class="desc">#1 smoothest measured voice (0.736) · bright, crisp, zero gravel, snappy timing</div>
+      <audio controls preload="none" src="/api/voice-sample/am_eric"></audio>
+    </div>
+    <div class="card">
+      <div class="row"><div class="name">2. bm_daniel (Dry Smart British)</div><span class="tag">kokoro · en-gb</span></div>
+      <div class="desc">Crisp, articulate, dry-wit British delivery (0.653 smoothness)</div>
+      <audio controls preload="none" src="/api/voice-sample/bm_daniel"></audio>
+    </div>
+    <div class="card">
+      <div class="row"><div class="name">3. am_fenrir (Confident Smooth American)</div><span class="tag">kokoro · en-us</span></div>
+      <div class="desc">Rich, clean, confident studio voice (0.663 smoothness)</div>
+      <audio controls preload="none" src="/api/voice-sample/am_fenrir"></audio>
+    </div>
+    <div class="card">
+      <div class="row"><div class="name">4. am_puck (Playful Snarky American)</div><span class="tag">kokoro · en-us</span></div>
+      <div class="desc">Sharp, playful, slightly mischievous timbre (0.648 smoothness)</div>
+      <audio controls preload="none" src="/api/voice-sample/am_puck"></audio>
+    </div>
+    <div class="card">
+      <div class="row"><div class="name">5. jean (Smooth Natural Human)</div><span class="tag">pocket-tts</span></div>
+      <div class="desc">Natural expressive PocketTTS male, snappy pace (0.655 smoothness)</div>
+      <audio controls preload="none" src="/api/voice-sample/jean"></audio>
+    </div>
+    <div class="card">
+      <div class="row"><div class="name">6. bill_boerst (Warm Smooth Human)</div><span class="tag">pocket-tts</span></div>
+      <div class="desc">Smoothest PocketTTS human male (0.674 smoothness), warm FM studio tone</div>
+      <audio controls preload="none" src="/api/voice-sample/bill_boerst"></audio>
+    </div>
+  </div>
+</div>
+</body>
+</html>

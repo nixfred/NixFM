@@ -1,0 +1,731 @@
+// NIX/FM Web Server + Liquidsoap Priority Queue Coordinator + Icecast Proxy +
+// Public RAG API + Listener Typed Q&A Queue + Embeddable /widget on :7700.
+
+import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { SegmentMeta } from './producer.ts';
+import { PublicRagIndex, screenListenerQuestion } from './rag.ts';
+import { checkUrlLive } from './urlguard.ts';
+
+const PORT = Number(process.env.NIXFM_PORT || '7700');
+const STATE_DIR = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
+const QUEUE_DIR = join(STATE_DIR, 'queue');
+const PRIORITY_DIR = join(STATE_DIR, 'priority');
+const AIRING_DIR = join(STATE_DIR, 'airing');
+const FALLBACK_DIR = join(STATE_DIR, 'fallback');
+const MUSIC_DIR = process.env.NIXFM_MUSIC_DIR || join(STATE_DIR, 'omarchy-music');
+const QUESTIONS_DIR = join(STATE_DIR, 'questions');
+const ICECAST_URL = process.env.ICECAST_URL || 'http://127.0.0.1:8000';
+const PUBLIC_DIR = join(import.meta.dir, '..', 'public');
+
+await mkdir(QUEUE_DIR, { recursive: true });
+await mkdir(PRIORITY_DIR, { recursive: true });
+await mkdir(AIRING_DIR, { recursive: true });
+await mkdir(FALLBACK_DIR, { recursive: true });
+await mkdir(QUESTIONS_DIR, { recursive: true });
+
+const rag = new PublicRagIndex();
+await rag.init();
+
+interface NowPlayingState {
+  segment: SegmentMeta | null;
+  startedAtMs: number;
+  listeners: number;
+}
+
+let current: NowPlayingState = {
+  segment: null,
+  startedAtMs: Date.now(),
+  listeners: 0,
+};
+
+let prefetchedPriority: SegmentMeta | null = null;
+let prefetchedNormal: SegmentMeta | null = null;
+
+interface FullOmarchyTrack {
+  title: string;
+  artist: string;
+  fullPath: string;
+  durationSec?: number;
+}
+
+const fullOmarchyTracks: FullOmarchyTrack[] = [];
+let fullOmarchyDeck: FullOmarchyTrack[] = [];
+let standbyBufferTrack: FullOmarchyTrack | null = null;
+
+async function indexFullOmarchyTracks(): Promise<void> {
+  try {
+    let manifest: Array<{ title: string; artist: string; file: string; explicit?: boolean }> = [];
+    try {
+      const raw = JSON.parse(await readFile(join(MUSIC_DIR, 'playlist.json'), 'utf8')) as {
+        tracks?: Array<{ title: string; artist: string; file: string; explicit?: boolean }>;
+      };
+      if (Array.isArray(raw.tracks)) manifest = raw.tracks;
+    } catch {}
+
+    const found: FullOmarchyTrack[] = [];
+    const walk = async (dir: string) => {
+      for (const e of await readdir(dir, { withFileTypes: true })) {
+        const full = join(dir, e.name);
+        if (e.isDirectory()) {
+          await walk(full);
+        } else if (e.name.toLowerCase().endsWith('.mp3')) {
+          const m = manifest.find((t) =>
+            e.name.toLowerCase().includes(t.title.toLowerCase().slice(0, 14).replace(/[<>:"/\\|?*]/g, '-')),
+          );
+          if (m?.explicit) continue; // keep public broadcast clean
+          found.push({
+            title: m?.title || e.name.replace(/^\d+\s+/, '').replace(/\.mp3$/i, ''),
+            artist: m?.artist || 'Omarchy Community',
+            fullPath: full,
+          });
+        }
+      }
+    };
+    await walk(MUSIC_DIR);
+    fullOmarchyTracks.length = 0;
+    fullOmarchyTracks.push(...found);
+    fullOmarchyDeck = [];
+    standbyBufferTrack = drawNextStandbyTrack();
+    console.log(
+      `[server] indexed ${fullOmarchyTracks.length} full-length Official Omarchy Radio buffer tracks (standby ready: "${standbyBufferTrack?.title || 'none'}")`,
+    );
+  } catch (err) {
+    console.warn('[server] could not index omarchy-music buffer tracks:', (err as Error).message);
+  }
+}
+
+function drawNextStandbyTrack(): FullOmarchyTrack | null {
+  if (!fullOmarchyTracks.length) return null;
+  if (!fullOmarchyDeck.length) {
+    fullOmarchyDeck = [...fullOmarchyTracks];
+    for (let i = fullOmarchyDeck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [fullOmarchyDeck[i], fullOmarchyDeck[j]] = [fullOmarchyDeck[j]!, fullOmarchyDeck[i]!];
+    }
+  }
+  return fullOmarchyDeck.pop() || null;
+}
+
+async function probeTrackDuration(filePath: string): Promise<number> {
+  try {
+    const proc = Bun.spawn(
+      ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', filePath],
+      { stdout: 'pipe', stderr: 'pipe' },
+    );
+    const out = await new Response(proc.stdout).text();
+    await proc.exited;
+    const n = parseFloat(out.trim());
+    return Number.isFinite(n) && n > 0 ? Math.round(n) : 180;
+  } catch {
+    return 180;
+  }
+}
+
+await indexFullOmarchyTracks();
+
+const NOW_AIRING_FILE = join(STATE_DIR, 'now-airing.json');
+
+try {
+  const saved = JSON.parse(await readFile(NOW_AIRING_FILE, 'utf8')) as { segment?: SegmentMeta; startedAtMs?: number };
+  if (saved?.segment) {
+    current = { segment: saved.segment, startedAtMs: Number(saved.startedAtMs || Date.now()), listeners: 0 };
+    console.log(`[server] restored airing segment: ${saved.segment.id} (${saved.segment.title})`);
+  }
+} catch {}
+
+const history: Array<Pick<SegmentMeta, 'id' | 'type' | 'title' | 'subtitle' | 'sourceUrl' | 'sourceLabel' | 'durationSec' | 'createdAt'>> = [];
+const askRateMap = new Map<string, number>();
+const ASK_COOLDOWN_MS = 45_000;
+
+// Prune expired rate-limit entries so the map cannot grow without bound (one entry per public IP ever seen).
+setInterval(() => {
+  const cutoff = Date.now() - ASK_COOLDOWN_MS;
+  for (const [ip, ts] of askRateMap) if (ts < cutoff) askRateMap.delete(ip);
+}, 60_000);
+
+// Write-then-rename so concurrent readers (producer, Liquidsoap, this server) never parse a half-written file.
+// The temp name must NOT end in .json/.mp3, because every directory scan filters on those suffixes.
+async function writeFileAtomic(path: string, data: string | Uint8Array | ArrayBuffer): Promise<void> {
+  const tmp = `${path}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+  try {
+    await writeFile(tmp, data instanceof ArrayBuffer ? new Uint8Array(data) : data);
+    await rename(tmp, path);
+  } catch (err) {
+    await rm(tmp, { force: true }).catch(() => {});
+    throw err;
+  }
+}
+
+// Requests arriving through the Cloudflare Tunnel always carry these headers; Liquidsoap and the producer
+// call 127.0.0.1 directly and never do. /internal/* must never be reachable from the public internet.
+function isFromPublicEdge(req: Request): boolean {
+  return Boolean(req.headers.get('cf-connecting-ip') || req.headers.get('cf-ray') || req.headers.get('x-forwarded-for'));
+}
+
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type',
+};
+
+setInterval(async () => {
+  try {
+    const res = await fetch(`${ICECAST_URL}/status-json.xsl`, { signal: AbortSignal.timeout(2000) });
+    if (!res.ok) return;
+    const data = (await res.json()) as any;
+    const src = data?.icestats?.source;
+    const list = Array.isArray(src) ? src : src ? [src] : [];
+    current.listeners = list.reduce((sum: number, s: any) => sum + Number(s?.listeners || 0), 0);
+  } catch {}
+}, 5000);
+
+async function listDirMetas(dir: string): Promise<SegmentMeta[]> {
+  const files = (await readdir(dir)).filter((f) => f.endsWith('.json')).sort();
+  const metas: SegmentMeta[] = [];
+  for (const f of files) {
+    try {
+      metas.push(JSON.parse(await readFile(join(dir, f), 'utf8')) as SegmentMeta);
+    } catch {}
+  }
+  return metas;
+}
+
+async function listPendingQuestions(): Promise<Array<{ id: string; name: string; location: string; question: string; createdAt: string }>> {
+  const files = (await readdir(QUESTIONS_DIR)).filter((f) => f.endsWith('.json')).sort();
+  const out: Array<{ id: string; name: string; location: string; question: string; createdAt: string }> = [];
+  for (const f of files) {
+    try {
+      const q = JSON.parse(await readFile(join(QUESTIONS_DIR, f), 'utf8'));
+      out.push({ id: q.id, name: q.name, location: q.location || '', question: q.question, createdAt: q.createdAt });
+    } catch {}
+  }
+  return out;
+}
+
+async function moveNextSegmentToAiring(srcDir: string): Promise<{ path: string; meta: SegmentMeta | null }> {
+  const metas = await listDirMetas(srcDir);
+  if (metas.length === 0) return { path: '', meta: null };
+
+  // Walk the queue in order. A meta whose mp3 is missing or empty (producer killed mid-render, or a crash
+  // between the two writes) used to throw here on every poll and wedge that lane forever: drop it and move on.
+  let next: SegmentMeta | null = null;
+  let dstMp3 = '';
+  for (const candidate of metas) {
+    if (!candidate?.id || !/^[A-Za-z0-9._-]+$/.test(candidate.id)) continue;
+    const srcMp3 = join(srcDir, `${candidate.id}.mp3`);
+    const srcJson = join(srcDir, `${candidate.id}.json`);
+    const size = await stat(srcMp3).then((s) => s.size).catch(() => 0);
+    if (size < 1000) {
+      console.error(`[queue] dropping ${candidate.id}: audio missing or empty in ${srcDir}`);
+      await rm(srcJson, { force: true });
+      await rm(srcMp3, { force: true });
+      continue;
+    }
+    const target = join(AIRING_DIR, `${candidate.id}.mp3`);
+    try {
+      // Same filesystem: rename is atomic, so Liquidsoap can never be handed a half-copied file.
+      await rename(srcMp3, target).catch(async (err) => {
+        if ((err as NodeJS.ErrnoException).code !== 'EXDEV') throw err;
+        await copyFile(srcMp3, `${target}.tmp`);
+        await rename(`${target}.tmp`, target);
+        await rm(srcMp3, { force: true });
+      });
+      candidate.audioPath = target;
+      await writeFileAtomic(join(AIRING_DIR, `${candidate.id}.json`), JSON.stringify(candidate, null, 2));
+      await rm(srcJson, { force: true });
+    } catch (err) {
+      console.error(`[queue] failed to move ${candidate.id} to airing: ${(err as Error).message}`);
+      continue;
+    }
+    next = candidate;
+    dstMp3 = target;
+    break;
+  }
+  if (!next) return { path: '', meta: null };
+
+  // Protect currently airing + both prefetched segments from AIRING_DIR cleanup
+  const protectedIds = new Set<string>(
+    [current.segment?.id, prefetchedPriority?.id, prefetchedNormal?.id, next.id].filter(Boolean) as string[],
+  );
+  const oldFiles = (await readdir(AIRING_DIR)).filter((f) => f.endsWith('.mp3')).sort();
+  let remaining = oldFiles.length;
+  for (const fname of oldFiles) {
+    if (remaining <= 12) break;
+    const stem = fname.replace(/\.mp3$/, '');
+    if (protectedIds.has(stem)) continue;
+    await rm(join(AIRING_DIR, fname), { force: true });
+    await rm(join(AIRING_DIR, `${stem}.json`), { force: true });
+    remaining -= 1;
+  }
+  return { path: dstMp3, meta: next };
+}
+
+// Strictly pop ONLY from PRIORITY_DIR for Liquidsoap's dedicated priority_queue (plays VERY NEXT slot!)
+async function popPriorityForLiquidsoap(): Promise<{ path: string; meta: SegmentMeta | null }> {
+  const res = await moveNextSegmentToAiring(PRIORITY_DIR);
+  if (res.meta) prefetchedPriority = res.meta;
+  return res;
+}
+
+// Pop next normal segment strictly from QUEUE_DIR (returns empty when dry so Liquidsoap's
+// outer track_sensitive=false fallback drops cleanly into buffer_music and fades right back
+// the instant a new talk or Q&A lands!).
+async function popNextForLiquidsoap(): Promise<{ path: string; meta: SegmentMeta | null }> {
+  const res = await moveNextSegmentToAiring(QUEUE_DIR);
+  if (res.meta) {
+    prefetchedNormal = res.meta;
+    return res;
+  }
+  return { path: '', meta: null };
+}
+
+// Pop the pre-queued full-length Official Omarchy Radio song for Liquidsoap's dedicated buffer_music lane.
+async function popBufferSongForLiquidsoap(): Promise<{ path: string; meta: SegmentMeta | null }> {
+  if (standbyBufferTrack) {
+    const track = standbyBufferTrack;
+    standbyBufferTrack = drawNextStandbyTrack();
+    if (!track.durationSec) track.durationSec = await probeTrackDuration(track.fullPath);
+    const id = `buffer-song-${Date.now()}`;
+    const meta: SegmentMeta = {
+      id,
+      seq: 0,
+      type: 'bumper',
+      title: `${track.title} — ${track.artist}`,
+      subtitle: 'Full Official Omarchy Radio Track (radio.omarchy.org)',
+      sourceUrl: 'https://radio.omarchy.org/',
+      sourceLabel: 'Official Omarchy Radio · radio.omarchy.org',
+      durationSec: track.durationSec,
+      audioPath: track.fullPath,
+      createdAt: new Date().toISOString(),
+      lines: [
+        {
+          speaker: 'announcer',
+          name: 'Official Omarchy Radio',
+          text: `Spinning the full track "${track.title}" by ${track.artist} from Official Omarchy Radio (radio.omarchy.org) while the studio cues up the next segment.`,
+          startSec: 0,
+          endSec: track.durationSec,
+        },
+      ],
+    };
+    await writeFileAtomic(join(AIRING_DIR, `${id}.json`), JSON.stringify(meta, null, 2));
+    // Prune old buffer-song JSONs in AIRING_DIR (never touches the MP3 in MUSIC_DIR)
+    const oldBufJsons = (await readdir(AIRING_DIR)).filter((f) => f.startsWith('buffer-song-') && f.endsWith('.json')).sort();
+    while (oldBufJsons.length > 8) {
+      const oldest = oldBufJsons.shift()!;
+      const stem = oldest.replace(/\.json$/, '');
+      if (stem === current.segment?.id || stem === prefetchedNormal?.id) continue;
+      await rm(join(AIRING_DIR, oldest), { force: true }).catch(() => {});
+    }
+    console.log(`[server] buffer_music lane -> spinning full Omarchy track "${track.title}" by ${track.artist} (${track.durationSec}s); next standby="${standbyBufferTrack?.title || 'none'}"`);
+    return { path: track.fullPath, meta };
+  }
+
+  const fallbacks = (await readdir(FALLBACK_DIR)).filter((f) => f.endsWith('.mp3')).sort();
+  if (fallbacks.length > 0) {
+    const pick = fallbacks[Math.floor(Math.random() * fallbacks.length)]!;
+    return { path: join(FALLBACK_DIR, pick), meta: null };
+  }
+  return { path: '', meta: null };
+}
+
+function formatLiquidsoapUri(filePath: string, meta: SegmentMeta | null): string {
+  if (meta) {
+    const talkArtist =
+      meta.hosts && meta.hosts.length >= 2
+        ? `${meta.hosts[0]!.name} & ${meta.hosts[1]!.name}`
+        : 'NIX/FM Hosts';
+    const artist = meta.type === 'talk' ? talkArtist : meta.type === 'commercial' ? 'nixfred.cloud' : 'Official Omarchy Radio';
+    return `annotate:title="${escapeAnnotate(meta.title)}",artist="${escapeAnnotate(artist)}",nixfm_id="${escapeAnnotate(meta.id)}":${filePath}`;
+  }
+  return `annotate:title="NIX/FM — Warming Up",artist="Official Omarchy Radio":${filePath}`;
+}
+
+function escapeAnnotate(s: string): string {
+  return s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n]/g, ' ');
+}
+
+function inferVisitorLocation(req: Request, explicitLoc?: string): string {
+  const cleanExplicit = (explicitLoc || '').replace(/[^a-zA-Z0-9 ,.'-]/g, '').trim().slice(0, 40);
+  if (cleanExplicit) return cleanExplicit;
+  const city = (req.headers.get('cf-ipcity') || '').trim();
+  const region = (req.headers.get('cf-region') || req.headers.get('cf-region-code') || '').trim();
+  const country = (req.headers.get('cf-ipcountry') || '').trim();
+  if (city && region && country === 'US') return `${city}, ${region}`;
+  if (city && country) return `${city}, ${country}`;
+  if (city) return city;
+  if (country && country !== 'XX' && country !== 'T1') return country === 'US' ? 'the U S' : country;
+  return '';
+}
+
+Bun.serve({
+  port: PORT,
+  hostname: '127.0.0.1',
+  idleTimeout: 0,
+  // Without NODE_ENV=production Bun serves its development error page (stack + source) on any throw.
+  development: false,
+  // Listener questions are <= 280 chars; cap bodies so nobody can stream 128 MB into req.json().
+  maxRequestBodySize: 64 * 1024,
+  error(err) {
+    console.error('[server] unhandled error:', err?.message || err);
+    return new Response('Internal error', { status: 500 });
+  },
+  async fetch(req) {
+    const url = new URL(req.url);
+    const path = url.pathname;
+
+    if (req.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: CORS_HEADERS });
+    }
+
+    // /internal/* (Liquidsoap queue pops, on-air notifications, RAG refresh) is loopback-only.
+    // Verified 2026-11-29: these were reachable at https://radio.nixfred.com/internal/... through the tunnel.
+    if (path.startsWith('/internal/') && isFromPublicEdge(req)) {
+      return new Response('Not found', { status: 404 });
+    }
+
+    if (path === '/api/health') {
+      return Response.json(
+        {
+          status: 'on-air',
+          station: 'NIX/FM',
+          listeners: current.listeners,
+          currentType: current.segment?.type || 'warming-up',
+          ragChunks: rag.count(),
+          standbyBufferTrack: standbyBufferTrack ? `${standbyBufferTrack.title} — ${standbyBufferTrack.artist}` : null,
+        },
+        { headers: CORS_HEADERS },
+      );
+    }
+
+    if (path === '/internal/rag/refresh' && req.method === 'POST') {
+      rag.refreshInBackground();
+      return Response.json({ ok: true, message: 'RAG refresh triggered in background' });
+    }
+
+    if (path === '/internal/rag') {
+      const q = (url.searchParams.get('q') || '').trim();
+      const k = Math.min(8, Math.max(1, Number(url.searchParams.get('k') || '5')));
+      const results = q ? await rag.search(q, k) : [];
+      return Response.json({ query: q, results });
+    }
+
+    // Typed Question -> Public RAG lookup -> Priority producer lane -> slides smoothly onto air next!
+    if (path === '/api/ask' && req.method === 'POST') {
+      try {
+        const ip = req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for') || 'local';
+        const isLocal = ip === 'local' || ip === '127.0.0.1';
+        const now = Date.now();
+        const prev = askRateMap.get(ip) || 0;
+        if (!isLocal && now - prev < ASK_COOLDOWN_MS) {
+          return Response.json(
+            { ok: false, error: 'Give it 45 seconds before sending another question.' },
+            { status: 429, headers: CORS_HEADERS },
+          );
+        }
+        // Reserve the slot BEFORE any await: previously the check and the set straddled three awaits,
+        // so a burst of parallel POSTs from one IP all passed the 45 s limit. Released again on rejection.
+        if (!isLocal) askRateMap.set(ip, now);
+        const releaseSlot = () => {
+          if (!isLocal && askRateMap.get(ip) === now) {
+            if (prev) askRateMap.set(ip, prev);
+            else askRateMap.delete(ip);
+          }
+        };
+
+        let body: { name?: string; location?: string; question?: string };
+        try {
+          body = (await req.json()) as typeof body;
+        } catch {
+          releaseSlot();
+          return Response.json({ ok: false, error: 'Invalid request.' }, { status: 400, headers: CORS_HEADERS });
+        }
+        const screened = screenListenerQuestion(String(body?.name || ''), String(body?.question || ''));
+        if (!screened.ok) {
+          releaseSlot();
+          return Response.json({ ok: false, error: screened.reason }, { status: 400, headers: CORS_HEADERS });
+        }
+
+        const pending = await listPendingQuestions();
+        if (pending.length >= 15) {
+          releaseSlot();
+          return Response.json(
+            { ok: false, error: 'The studio question queue is packed right now — try again in a few minutes!' },
+            { status: 429, headers: CORS_HEADERS },
+          );
+        }
+        const location = inferVisitorLocation(req, body?.location);
+        const ragHits = await rag.search(screened.question, 7);
+        const facts = ragHits.map((h) => `[${h.title}] ${h.text}`);
+        const sources = ragHits.map((h) => h.source);
+
+        // If the listener asked about a specific nixfred.com URL/path, live-fetch it so Larry has exact page facts!
+        const mentionedM = /\b((?:[a-z0-9-]+\.)?nixfred\.(?:com|cloud|tech)(?:\/[a-z0-9._~/%-]*)?)\b/i.exec(screened.question);
+        if (mentionedM) {
+          const targetUrl = `https://${mentionedM[1]!.replace(/\/+$/, '')}`;
+          try {
+            const check = await checkUrlLive(targetUrl);
+            if (check.ok) {
+              const pRes = await fetch(targetUrl, {
+                headers: { 'User-Agent': 'NIX-FM-Ask/1.0' },
+                signal: AbortSignal.timeout(4000),
+              });
+              if (pRes.ok) {
+                const rawHtml = (await pRes.text()).replace(/<(script|style|svg|noscript)[^>]*>[\s\S]*?<\/\1>/gi, ' ');
+                const titleM = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(rawHtml);
+                const title = (titleM?.[1] || mentionedM[1]!).replace(/\s+/g, ' ').trim();
+                const plain = rawHtml
+                  .replace(/<[^>]+>/g, ' ')
+                  .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&nbsp;/g, ' ')
+                  .replace(/\$[\d,]+(?:\.\d+)?(?:\s*(?:k|K|m|M|b|B|million|billion|thousand|\/hr|\/mo))?/g, '')
+                  .replace(/(?:&|\band\b)?\s*\bblue\s*ally\b(?:\s+strategy)?/gi, '')
+                  .replace(/\s+/g, ' ')
+                  .trim()
+                  .slice(0, 1200);
+                if (plain.length >= 40) {
+                  facts.unshift(`[Live Page: ${title} (${mentionedM[1]})] ${plain}`);
+                  sources.unshift(targetUrl);
+                }
+              }
+            }
+          } catch {}
+        }
+
+        const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        const record = {
+          id,
+          name: screened.name,
+          location,
+          question: screened.question,
+          createdAt: new Date().toISOString(),
+          facts,
+          sources,
+        };
+        // Atomic: the producer polls QUESTIONS_DIR every second and must never parse a half-written record.
+        await writeFileAtomic(join(QUESTIONS_DIR, `${id}.json`), JSON.stringify(record, null, 2));
+        console.log(`[ask] priority question ${id} from ${screened.name} (${location || 'web'}): "${screened.question}"`);
+        return Response.json(
+          {
+            ok: true,
+            id,
+            queued: pending.length + 1,
+            message: `Got it, ${screened.name}! Larry is prepping your reply — it will slide smoothly on air next.`,
+          },
+          { headers: CORS_HEADERS },
+        );
+      } catch (err) {
+        // Log the detail, never echo internal error text (paths, parser output) to the public.
+        console.error('[ask] failed:', (err as Error).message);
+        return Response.json({ ok: false, error: 'The studio desk hiccuped. Try again in a moment.' }, { status: 500, headers: CORS_HEADERS });
+      }
+    }
+
+    if (path === '/api/questions') {
+      const pending = await listPendingQuestions();
+      return Response.json({ count: pending.length, questions: pending }, { headers: CORS_HEADERS });
+    }
+
+    if (path === '/api/now-playing') {
+      const [prioMetas, queueMetas, pendingQs] = await Promise.all([
+        listDirMetas(PRIORITY_DIR),
+        listDirMetas(QUEUE_DIR),
+        listPendingQuestions(),
+      ]);
+      const seenUpcoming = new Set<string>(current.segment ? [current.segment.id] : []);
+      const ordered: SegmentMeta[] = [];
+      for (const m of [
+        ...(prefetchedPriority ? [prefetchedPriority] : []),
+        ...prioMetas,
+        ...(prefetchedNormal ? [prefetchedNormal] : []),
+        ...queueMetas,
+      ]) {
+        if (!seenUpcoming.has(m.id)) {
+          seenUpcoming.add(m.id);
+          ordered.push(m);
+        }
+      }
+      const combined = ordered.slice(0, 6).map((m) => ({
+        id: m.id,
+        type: m.type,
+        title: m.title,
+        subtitle: m.subtitle,
+        durationSec: m.durationSec,
+        sourceLabel: m.sourceLabel,
+        sourceUrl: m.sourceUrl,
+        questionId: m.questionId || null,
+        hosts: m.hosts || [],
+      }));
+      const prioOnDeck = prefetchedPriority && prefetchedPriority.id !== current.segment?.id ? 1 : 0;
+      const elapsedSec = current.segment ? Math.max(0, (Date.now() - current.startedAtMs) / 1000) : 0;
+      return Response.json(
+        {
+          station: 'NIX/FM',
+          tagline: '24/7 Talk Radio from the Nix Universe',
+          listeners: current.listeners,
+          pendingQuestions: pendingQs.length + prioMetas.length + prioOnDeck,
+          elapsedSec: Number(elapsedSec.toFixed(1)),
+          nowPlaying: current.segment
+            ? {
+                id: current.segment.id,
+                type: current.segment.type,
+                title: current.segment.title,
+                subtitle: current.segment.subtitle,
+                sourceUrl: current.segment.sourceUrl,
+                sourceLabel: current.segment.sourceLabel,
+                durationSec: current.segment.durationSec,
+                questionId: current.segment.questionId || null,
+                hosts: current.segment.hosts || [],
+                lines: current.segment.lines,
+              }
+            : null,
+          upcoming: combined,
+          history: history.slice(0, 12),
+        },
+        { headers: CORS_HEADERS },
+      );
+    }
+
+    if (path === '/internal/next-priority') {
+      const { path: filePath, meta } = await popPriorityForLiquidsoap();
+      if (!filePath) return new Response('', { status: 204 });
+      return new Response(formatLiquidsoapUri(filePath, meta), {
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      });
+    }
+
+    if (path === '/internal/next') {
+      const { path: filePath, meta } = await popNextForLiquidsoap();
+      if (!filePath) return new Response('', { status: 204 });
+      return new Response(formatLiquidsoapUri(filePath, meta), {
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      });
+    }
+
+    if (path === '/internal/next-buffer-song') {
+      const { path: filePath, meta } = await popBufferSongForLiquidsoap();
+      if (!filePath) return new Response('', { status: 204 });
+      return new Response(formatLiquidsoapUri(filePath, meta), {
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      });
+    }
+
+    if (path === '/internal/on-air' && req.method === 'POST') {
+      try {
+        const body = (await req.json()) as { id?: string };
+        const id = String(body?.id || '').trim();
+        if (id) {
+          const metaPath = join(AIRING_DIR, `${id}.json`);
+          const meta = JSON.parse(await readFile(metaPath, 'utf8')) as SegmentMeta;
+          if (prefetchedPriority?.id === meta.id) prefetchedPriority = null;
+          if (prefetchedNormal?.id === meta.id) prefetchedNormal = null;
+          if (current.segment && current.segment.id !== meta.id) {
+            history.unshift({
+              id: current.segment.id,
+              type: current.segment.type,
+              title: current.segment.title,
+              subtitle: current.segment.subtitle,
+              sourceUrl: current.segment.sourceUrl,
+              sourceLabel: current.segment.sourceLabel,
+              durationSec: current.segment.durationSec,
+              createdAt: current.segment.createdAt,
+            });
+            if (history.length > 30) history.pop();
+          }
+          current = { segment: meta, startedAtMs: Date.now(), listeners: current.listeners };
+          await writeFileAtomic(NOW_AIRING_FILE, JSON.stringify({ segment: meta, startedAtMs: current.startedAtMs })).catch(() => {});
+          console.log(`[on-air] [${meta.type.toUpperCase()}] ${meta.title} (${meta.durationSec}s)`);
+        }
+      } catch (err) {
+        console.error('[on-air] parse error:', (err as Error).message);
+      }
+      return Response.json({ ok: true });
+    }
+
+    if (path === '/stream.mp3') {
+      try {
+        const upstream = await fetch(`${ICECAST_URL}/stream.mp3`, {
+          headers: { 'Icy-MetaData': '0' },
+          signal: req.signal,
+        });
+        if (!upstream.ok || !upstream.body) {
+          return new Response('Stream offline', { status: 503 });
+        }
+        return new Response(upstream.body, {
+          status: 200,
+          headers: {
+            'Content-Type': 'audio/mpeg',
+            'Accept-Ranges': 'none',
+            'Access-Control-Allow-Origin': '*',
+            'Cache-Control': 'no-cache, no-store',
+            'X-Accel-Buffering': 'no',
+          },
+        });
+      } catch {
+        return new Response('Stream unavailable', { status: 503 });
+      }
+    }
+
+    if (path === '/favicon.svg' || path === '/favicon.ico') {
+      return new Response(Bun.file(join(PUBLIC_DIR, 'favicon.svg')), {
+        headers: { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=3600' },
+      });
+    }
+
+    if (path === '/voices' || path === '/voices.html') {
+      return new Response(Bun.file(join(PUBLIC_DIR, 'voices.html')), {
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' },
+      });
+    }
+
+    if (path.startsWith('/api/voice-sample/')) {
+      const voice = path.slice('/api/voice-sample/'.length).trim();
+      const ALLOWED = new Set(['am_eric', 'bm_daniel', 'am_fenrir', 'am_puck', 'jean', 'bill_boerst']);
+      if (!ALLOWED.has(voice)) return new Response('Not found', { status: 404 });
+      const sampleDir = join(STATE_DIR, 'voice-samples');
+      await mkdir(sampleDir, { recursive: true });
+      const wavPath = join(sampleDir, `${voice}.wav`);
+      const file = Bun.file(wavPath);
+      if (!(await file.exists())) {
+        const line =
+          'File sync? Please. My memory is L G M S, a live S Q Lite brain over Tailscale. If I trusted file sync, I would forget half my day before coffee.';
+        const ttsUrl = process.env.KOKORO_URL || 'http://127.0.0.1:8881';
+        try {
+          const res = await fetch(`${ttsUrl}/speak`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: line, voice, speed: voice.includes('_') ? 1.06 : 1.0, temp: 0.68 }),
+            signal: AbortSignal.timeout(45_000),
+          });
+          if (!res.ok) return new Response('TTS failed', { status: 502 });
+          // Atomic so two first-time requests for the same voice never serve a truncated WAV that then gets cached.
+          await writeFileAtomic(wavPath, await res.arrayBuffer());
+        } catch {
+          return new Response('TTS unavailable', { status: 502 });
+        }
+      }
+      return new Response(Bun.file(wavPath), {
+        headers: { 'Content-Type': 'audio/wav', 'Cache-Control': 'public, max-age=3600', ...CORS_HEADERS },
+      });
+    }
+
+    if (path === '/widget' || path === '/widget.html') {
+      return new Response(Bun.file(join(PUBLIC_DIR, 'widget.html')), {
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-cache',
+          'Access-Control-Allow-Origin': '*',
+        },
+      });
+    }
+
+    if (path === '/' || path === '/index.html') {
+      return new Response(Bun.file(join(PUBLIC_DIR, 'index.html')), {
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' },
+      });
+    }
+
+    return new Response('Not found', { status: 404 });
+  },
+});
+
+console.log(`[server] NIX/FM listening on http://127.0.0.1:${PORT} (RAG + priority /api/ask + /widget)`);

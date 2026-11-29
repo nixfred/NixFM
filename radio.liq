@@ -1,0 +1,105 @@
+# NIX/FM Talk Radio Liquidsoap Streamer — continuous 192k MP3 stream to Icecast2.
+settings.log.stdout.set(true)
+settings.log.file.set(false)
+settings.server.telnet.set(false)
+
+icecast_pass = environment.get("ICECAST_SOURCE_PASSWORD", default="nixfm-source-pass")
+
+def fetch_segment(endpoint) =
+  try
+    res = http.get("http://127.0.0.1:7700#{endpoint}", timeout=5.0)
+    if res.status_code == 200 then
+      uri = string.trim("#{res}")
+      if uri != "" then
+        [request.create(uri)]
+      else
+        []
+      end
+    else
+      []
+    end
+  catch err do
+    log("fetch_segment(#{endpoint}) error: #{err}")
+    []
+  end
+end
+
+def next_priority() =
+  fetch_segment("/internal/next-priority")
+end
+
+def next_segment() =
+  fetch_segment("/internal/next")
+end
+
+def next_buffer_song() =
+  fetch_segment("/internal/next-buffer-song")
+end
+
+def notify_on_air(m) =
+  id = m["nixfm_id"]
+  if id != "" then
+    thread.run(fun () -> begin
+      try
+        body = json.stringify({id = id})
+        ignore(http.post(
+          "http://127.0.0.1:7700/internal/on-air",
+          headers=[("Content-Type", "application/json")],
+          data=body,
+          timeout=3.0
+        ))
+      catch err do
+        log("notify_on_air error: #{err}")
+      end
+    end)
+  end
+end
+
+# 1. Inner talk/show lane (track_sensitive=true): NEVER cuts off a host, Q&A, or commercial mid-sentence.
+#    Priority Q&As preempt normal_queue cleanly at the exact end of the current clip.
+priority_queue = request.dynamic.list(id="priority_queue", prefetch=1, retry_delay=1.5, next_priority)
+priority_queue.on_track(notify_on_air)
+
+normal_queue = request.dynamic.list(id="normal_queue", prefetch=1, retry_delay=1.5, next_segment)
+normal_queue.on_track(notify_on_air)
+
+shows = fallback(track_sensitive=true, [priority_queue, normal_queue])
+
+# 2. Dedicated full-song Official Omarchy Radio buffer lane: plays full songs whenever shows is dry,
+#    and the outer track_sensitive=false fallback smoothly fades the song out over 2s and jumps straight
+#    back to the next talk/Q&A the instant it finishes rendering (never waits for the song to end!).
+buffer_music = request.dynamic.list(id="buffer_music", prefetch=1, retry_delay=2.0, next_buffer_song)
+buffer_music.on_track(notify_on_air)
+
+fallback_bumpers = playlist(mode="randomize", reload_mode="watch", "/var/lib/nixfm/fallback")
+
+def fade_into_show(old, new) =
+  s_old = (fade.final(duration=2.0, old) : source)
+  s_new = (fade.initial(duration=0.25, new) : source)
+  add(normalize=false, [s_old, s_new])
+end
+
+def instant_switch(_, new) =
+  (new : source)
+end
+
+radio = fallback(
+  track_sensitive=false,
+  transition_length=2.2,
+  transitions=[fade_into_show, instant_switch, instant_switch, instant_switch],
+  [shows, buffer_music, fallback_bumpers, blank(duration=2.0)]
+)
+radio = mksafe(radio)
+
+output.icecast(
+  %mp3(bitrate=192, samplerate=44100, stereo=true),
+  host="127.0.0.1",
+  port=8000,
+  password=icecast_pass,
+  mount="/stream.mp3",
+  name="NIX/FM - 24/7 Talk Radio from the Nix Universe",
+  description="Vance & Larry live 24/7 covering nixfred.com, nixnet.dev, nixfred.cloud, and Official Omarchy Radio bumpers",
+  url="https://radio.nixfred.com",
+  genre="Tech Talk",
+  radio
+)

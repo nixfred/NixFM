@@ -1,0 +1,17 @@
+[Unit]
+Description=NIX/FM Kokoro-82M & PocketTTS Local Voice Server
+After=network.target
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+WorkingDirectory=/opt/nixfm/app
+EnvironmentFile=/etc/nixfm/env
+ExecStart=/opt/nixfm/venv/bin/python /opt/nixfm/app/src/tts.py
+Nice=5
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

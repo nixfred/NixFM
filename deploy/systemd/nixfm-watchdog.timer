@@ -1,0 +1,11 @@
+[Unit]
+Description=Run NIX/FM Local Liveness Watchdog every 60s
+
+[Timer]
+OnBootSec=90s
+OnUnitActiveSec=60s
+AccuracySec=5s
+Unit=nixfm-watchdog.service
+
+[Install]
+WantedBy=timers.target

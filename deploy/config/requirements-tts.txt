@@ -1,0 +1,9 @@
+# Install CPU-only PyTorch first:
+#   /opt/nixfm/venv/bin/pip install torch --index-url https://download.pytorch.org/whl/cpu
+fastapi>=0.115.0
+uvicorn>=0.34.0
+pocket-tts>=4.0.0
+kokoro-onnx>=0.6.0
+onnxruntime>=1.22.0
+scipy>=1.14.0
+numpy>=2.0.0

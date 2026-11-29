@@ -1,0 +1,7 @@
+[Unit]
+Description=NIX/FM Local Liveness Watchdog
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/nixfm/app/scripts/nixfm-watchdog.sh

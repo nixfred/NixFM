@@ -1,0 +1,16 @@
+[Unit]
+Description=NIX/FM Web Player, API, and Stream Coordinator
+After=network.target icecast2.service
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+WorkingDirectory=/opt/nixfm/app
+EnvironmentFile=/etc/nixfm/env
+ExecStart=/home/pi/.bun/bin/bun run /opt/nixfm/app/src/server.ts
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

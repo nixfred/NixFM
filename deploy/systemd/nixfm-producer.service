@@ -1,0 +1,17 @@
+[Unit]
+Description=NIX/FM 24/7 Talk Show Producer (Rotating Hosts + Larry + Commercials + Omarchy Bumpers)
+After=network.target nixfm-tts.service nixfm-web.service
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+WorkingDirectory=/opt/nixfm/app
+EnvironmentFile=/etc/nixfm/env
+ExecStart=/home/pi/.bun/bin/bun run /opt/nixfm/app/src/producer.ts
+Nice=8
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

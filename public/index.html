@@ -1,0 +1,1097 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>NIX/FM — 24/7 Talk Radio from the Nix Universe</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="shortcut icon" href="/favicon.svg">
+<meta name="theme-color" content="#070a0d">
+<meta name="description" content="24/7 live talk radio covering nixfred.com, Fred Nix's open-source apps, Cognition Mesh, NixNet (nixfred.cloud), and 85 live websites. Type a question while listening and hear Larry answer smoothly on air.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #070a0d;
+    --panel: #0d1319;
+    --panel2: #111a22;
+    --border: #1b2a36;
+    --teal: #00c4cc;
+    --mint: #00f5a0;
+    --amber: #ffb84d;
+    --rose: #ff5c8a;
+    --text: #eaf3f7;
+    --muted: #7f98a8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100dvh;
+    width: 100%;
+    overflow: hidden;
+    background: radial-gradient(circle at 12% 10%, rgba(0, 245, 160, 0.08), transparent 36%),
+                radial-gradient(circle at 88% 90%, rgba(0, 196, 204, 0.09), transparent 40%),
+                var(--bg);
+    color: var(--text);
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 54px 1fr;
+    height: 100dvh;
+    width: 100%;
+    max-width: 100vw;
+    overflow: hidden;
+    padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    gap: 8px;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 0 12px;
+    gap: 10px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: inherit; }
+  .brand-word {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 800;
+    font-size: 18px;
+    letter-spacing: -0.5px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .brand-sub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--mint);
+    background: rgba(0, 245, 160, 0.1);
+    border: 1px solid rgba(0, 245, 160, 0.3);
+    padding: 2px 7px;
+    border-radius: 5px;
+  }
+  .hdr-mid { display: flex; align-items: center; gap: 10px; font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+  #listenerBadge { display: inline-flex; align-items: center; gap: 5px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 999px;
+    background: rgba(0, 245, 160, 0.12); border: 1px solid rgba(0, 245, 160, 0.35);
+    color: var(--mint); font-weight: 700;
+  }
+  .pill.bumper { background: rgba(0, 196, 204, 0.12); border-color: rgba(0, 196, 204, 0.4); color: var(--teal); }
+  .pill.commercial { background: rgba(255, 184, 77, 0.14); border-color: rgba(255, 184, 77, 0.45); color: var(--amber); }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%; background: var(--mint);
+    box-shadow: 0 0 10px var(--mint); animation: pulse 1.6s infinite;
+  }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+  .cta-btn {
+    text-decoration: none;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #04120e;
+    background: linear-gradient(90deg, var(--teal), var(--mint));
+    padding: 7px 13px;
+    border-radius: 7px;
+    white-space: nowrap;
+    box-shadow: 0 0 16px rgba(0, 245, 160, 0.22);
+  }
+  .cta-btn:hover { filter: brightness(1.08); }
+
+  main {
+    display: grid;
+    grid-template-columns: 430px 1fr;
+    gap: 8px;
+    min-height: 0;
+  }
+  .col { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+  }
+  .card-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* Player Controls */
+  .player-row { display: flex; align-items: center; gap: 11px; }
+  .play-btn {
+    width: 50px; height: 50px; border-radius: 50%; border: 2px solid var(--mint);
+    background: radial-gradient(circle, rgba(0,245,160,0.22), rgba(0,196,204,0.08));
+    color: var(--mint); font-size: 20px; cursor: pointer; flex-shrink: 0;
+    display: grid; place-items: center; transition: transform .12s, box-shadow .15s;
+  }
+  .play-btn:hover { transform: scale(1.04); box-shadow: 0 0 20px rgba(0,245,160,0.32); }
+  .play-btn.playing { background: linear-gradient(135deg, var(--teal), var(--mint)); color: #05110e; }
+  .topic-meta { min-width: 0; flex: 1; }
+  .topic-title { font-size: 15px; font-weight: 700; line-height: 1.22; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topic-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .source-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 3px; }
+  .source-link {
+    display: inline-block; font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px; color: var(--teal); text-decoration: none;
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .source-link:hover { text-decoration: underline; }
+  .mob-listeners {
+    display: none;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--mint);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  canvas#viz { display: block; width: 100%; max-width: 100%; min-width: 0; height: 34px; border-radius: 6px; background: #080d12; border: 1px solid #14222c; }
+  .vol-row { display: flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--muted); }
+  .vol-row input { flex: 1; accent-color: var(--mint); }
+
+  /* Host Lights */
+  .hosts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .host {
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 7px;
+    padding: 6px 8px; transition: border-color .2s, box-shadow .2s;
+  }
+  .host.active { border-color: var(--mint); box-shadow: 0 0 12px rgba(0,245,160,0.22); }
+  .host.active.commercial { border-color: var(--amber); box-shadow: 0 0 12px rgba(255,184,77,0.25); }
+  .host-name { font-family: 'JetBrains Mono', monospace; font-size: 11.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .host-role { font-size: 9.5px; color: var(--muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Prominent Hero Ask-On-Air Studio Bar (Top of Right Column) */
+  .ask-hero {
+    background: linear-gradient(120deg, rgba(0, 245, 160, 0.13), rgba(0, 196, 204, 0.09) 55%, rgba(13, 19, 25, 0.96));
+    border: 1.5px solid rgba(0, 245, 160, 0.58);
+    box-shadow: 0 0 28px rgba(0, 245, 160, 0.14), inset 0 1px 0 rgba(0, 245, 160, 0.22);
+    border-radius: 11px;
+    padding: 12px 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .ask-hero-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .ask-hero-title {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13.5px;
+    font-weight: 800;
+    color: var(--mint);
+    letter-spacing: 0.4px;
+  }
+  .ask-badge {
+    font-size: 10px;
+    font-weight: 700;
+    color: #04120e;
+    background: var(--mint);
+    padding: 2px 7px;
+    border-radius: 999px;
+    letter-spacing: 0.5px;
+  }
+  .ask-hero-row { display: flex; gap: 7px; align-items: center; }
+  .inp {
+    background: #060b10; border: 1px solid #264154; border-radius: 7px;
+    color: var(--text); font-family: inherit; font-size: 13px; padding: 9px 11px; outline: none; min-width: 0;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .inp:focus { border-color: var(--mint); box-shadow: 0 0 0 2px rgba(0, 245, 160, 0.18); }
+  .inp:disabled { opacity: 0.55; cursor: not-allowed; }
+  .inp-q { flex: 1; font-size: 14px; font-weight: 500; }
+  .inp-meta { width: 112px; flex-shrink: 0; font-size: 12px; }
+  .btn-ask {
+    font-family: 'JetBrains Mono', monospace; font-size: 12.5px; font-weight: 800;
+    border-radius: 7px; padding: 10px 18px; border: none;
+    background: linear-gradient(90deg, var(--teal), var(--mint)); color: #04120e;
+    cursor: pointer; white-space: nowrap; box-shadow: 0 0 18px rgba(0, 245, 160, 0.32);
+    transition: transform .1s, filter .15s;
+  }
+  .btn-ask:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+  .btn-ask:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+  .ask-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .ask-chips { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: #b8d3e0;
+    background: rgba(13, 25, 34, 0.9); border: 1px solid #233b4d; border-radius: 999px;
+    padding: 3px 9px; cursor: pointer; transition: border-color .15s, color .15s;
+  }
+  .chip:hover { border-color: var(--mint); color: var(--mint); }
+  .ask-msg { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--mint); }
+  .ask-msg.err { color: var(--rose); }
+  .ask-msg.onair { color: #04120e; background: var(--mint); padding: 3px 9px; border-radius: 5px; font-weight: 800; }
+
+  /* Scrollable sub-lists ONLY (Law 17) */
+  .scroll-list {
+    overflow-y: auto;
+    min-height: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding-right: 4px;
+  }
+  .scroll-list::-webkit-scrollbar { width: 5px; }
+  .scroll-list::-webkit-scrollbar-thumb { background: #223544; border-radius: 4px; }
+
+  .q-item {
+    background: var(--panel2); border: 1px solid #16232e; border-radius: 7px;
+    padding: 6px 9px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    font-size: 11.5px;
+  }
+  .q-item.qa { border-color: rgba(0, 245, 160, 0.42); background: rgba(0, 245, 160, 0.06); }
+  .q-tag {
+    font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 700;
+    padding: 2px 5px; border-radius: 4px; flex-shrink: 0;
+  }
+  .q-tag.talk { background: rgba(0,245,160,0.12); color: var(--mint); }
+  .q-tag.qa { background: rgba(0,245,160,0.22); color: var(--mint); }
+  .q-tag.bumper { background: rgba(0,196,204,0.12); color: var(--teal); }
+  .q-tag.commercial { background: rgba(255,184,77,0.14); color: var(--amber); }
+  .q-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .q-dur { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--muted); flex-shrink: 0; }
+
+  /* Transcript */
+  .t-line {
+    padding: 8px 11px; border-radius: 8px; border: 1px solid transparent;
+    background: rgba(17, 26, 34, 0.55); font-size: 13.5px; line-height: 1.45;
+    transition: background .2s, border-color .2s;
+  }
+  .t-line.active { background: rgba(0, 245, 160, 0.09); border-color: rgba(0, 245, 160, 0.4); }
+  .t-spk {
+    font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 2px;
+  }
+  .t-spk.host1, .t-spk.vance { color: var(--teal); }
+  .t-spk.host2, .t-spk.larry { color: var(--mint); }
+  .t-spk.announcer { color: var(--amber); }
+
+  /* Pinned NixNet Commercial Banner */
+  .promo {
+    background: linear-gradient(95deg, rgba(0,196,204,0.12), rgba(0,245,160,0.10));
+    border: 1px solid rgba(0,245,160,0.3);
+    border-radius: 10px;
+    padding: 9px 13px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+  }
+  .promo h3 { font-size: 12px; color: var(--mint); font-family: 'JetBrains Mono', monospace; }
+  .promo p { font-size: 11.5px; color: #cde0ea; margin-top: 2px; line-height: 1.3; }
+  .promo-links { display: flex; gap: 7px; flex-shrink: 0; }
+  .promo-links a {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;
+    text-decoration: none; padding: 6px 10px; border-radius: 6px;
+  }
+  .promo-primary { background: var(--mint); color: #04120e; }
+  .promo-ghost { border: 1px solid var(--border); color: var(--text); background: var(--panel); }
+
+  /* Tap-to-unmute banner (shown automatically whenever browser autoplay blocks sound) */
+  .unlock-bar {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    border: none;
+    border-radius: 9px;
+    padding: 10px 14px;
+    background: linear-gradient(90deg, var(--teal), var(--mint));
+    color: #04120e;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+    cursor: pointer;
+    box-shadow: 0 0 22px rgba(0, 245, 160, 0.35);
+    animation: unlockPulse 1.8s ease-in-out infinite;
+    flex-shrink: 0;
+  }
+  .unlock-bar.visible { display: flex; }
+  @keyframes unlockPulse {
+    0%, 100% { box-shadow: 0 0 14px rgba(0, 245, 160, 0.3); }
+    50% { box-shadow: 0 0 28px rgba(0, 245, 160, 0.65); }
+  }
+
+  /* Mobile-only tab bar & optional Name/City toggle (hidden on desktop) */
+  .mobile-tabs { display: none; }
+  .ask-meta-toggle { display: none; }
+  .cta-short { display: none; }
+
+  @media (max-width: 900px) {
+    .shell {
+      grid-template-rows: 46px 1fr;
+      padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+      gap: 6px;
+    }
+    header { padding: 0 8px; gap: 5px; border-radius: 9px; min-width: 0; overflow: hidden; }
+    .brand { gap: 6px; min-width: 0; flex-shrink: 0; }
+    .brand svg { width: 22px; height: 22px; flex-shrink: 0; }
+    .brand-word { font-size: 14px; gap: 5px; }
+    .brand-sub { font-size: 9.5px; padding: 1px 5px; }
+    .hdr-mid { display: flex; align-items: center; gap: 5px; font-size: 10px; min-width: 0; }
+    .pill { padding: 3px 7px; gap: 4px; font-size: 9.5px; }
+    .pill #modeText { display: none; }
+    .pill::after { content: 'LIVE'; }
+    #listenerBadge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 7px;
+      border-radius: 999px;
+      background: rgba(0, 196, 204, 0.12);
+      border: 1px solid rgba(0, 196, 204, 0.35);
+      color: var(--teal) !important;
+      font-weight: 700;
+      font-size: 10px;
+      white-space: nowrap;
+    }
+    #listenerBadge .l-word { display: none; }
+    .mob-listeners { display: inline-flex; align-items: center; gap: 4px; }
+    .cta-full { display: none; }
+    .cta-short { display: inline; }
+    .cta-btn { font-size: 10px; padding: 5px 8px; flex-shrink: 0; }
+
+    /* Flatten two-column layout into a clean single-screen mobile app stack */
+    main {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 0;
+      min-width: 0;
+      width: 100%;
+      overflow: hidden;
+    }
+    .col { display: contents; }
+
+    .card-player { order: 1; padding: 8px 10px; gap: 6px; flex-shrink: 0; min-width: 0; width: 100%; overflow: hidden; }
+    .card-player .card-title { display: none; }
+    .play-btn { width: 48px; height: 48px; font-size: 20px; }
+    .topic-title {
+      font-size: 13.5px;
+      white-space: normal;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+    .topic-sub { font-size: 11px; }
+    canvas#viz { height: 18px; }
+    .vol-row { display: none; }
+    .card-player .hosts { display: none; }
+
+    /* When Studio tab is active, show hosts inside player card + promo card */
+    main[data-tab="studio"] .card-player .hosts { display: grid; margin-top: 2px; }
+    main[data-tab="studio"] .promo { display: flex; order: 4; flex: 1; flex-direction: column; justify-content: center; align-items: flex-start; gap: 10px; padding: 14px; min-width: 0; width: 100%; }
+    main[data-tab="studio"] .promo-links { width: 100%; }
+    main[data-tab="studio"] .promo-links a { flex: 1; text-align: center; padding: 10px; font-size: 12px; }
+
+    .unlock-bar { order: 2; padding: 10px 10px; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .mobile-tabs {
+      order: 3;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 4px;
+      flex-shrink: 0;
+      width: 100%;
+      min-width: 0;
+    }
+    .m-tab {
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 7px 4px;
+      cursor: pointer;
+      transition: background .15s, color .15s;
+    }
+    .m-tab.active {
+      background: rgba(0, 245, 160, 0.14);
+      color: var(--mint);
+      box-shadow: inset 0 0 0 1px rgba(0, 245, 160, 0.35);
+    }
+
+    .card-transcript, .card-queue, .promo { display: none; }
+    main[data-tab="transcript"] .card-transcript { display: flex; order: 4; flex: 1; min-height: 0; min-width: 0; width: 100%; padding: 8px 10px; overflow: hidden; }
+    main[data-tab="queue"] .card-queue { display: flex; order: 4; flex: 1; min-height: 0; min-width: 0; width: 100%; padding: 8px 10px; overflow: hidden; }
+    .scroll-list { -webkit-overflow-scrolling: touch; min-width: 0; width: 100%; }
+    .t-line { font-size: 13px; padding: 8px 10px; word-break: break-word; overflow-wrap: anywhere; }
+
+    /* Thumb-zone Ask Larry dock pinned at the bottom */
+    .ask-hero {
+      order: 5;
+      padding: 8px 10px;
+      gap: 6px;
+      border-radius: 10px;
+      min-width: 0;
+      width: 100%;
+      overflow: hidden;
+    }
+    .ask-hero-hdr { min-width: 0; gap: 6px; }
+    .ask-hero-title { font-size: 11px; gap: 5px; min-width: 0; white-space: nowrap; }
+    .ask-badge { font-size: 9px; padding: 2px 5px; }
+    .ask-hero-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 6px;
+      width: 100%;
+      min-width: 0;
+    }
+    /* 16px font-size prevents iOS Safari automatic page zoom when focusing input! */
+    .inp { font-size: 16px; padding: 9px 10px; min-width: 0; width: 100%; }
+    .inp-q { grid-column: 1; font-size: 16px; }
+    .btn-ask { grid-column: 2; padding: 9px 13px; font-size: 12px; flex-shrink: 0; }
+    .inp-meta { display: none; width: 100%; font-size: 16px; padding: 8px 10px; }
+    .ask-hero.show-meta .inp-meta { display: block; }
+    .ask-hero.show-meta .ask-hero-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .ask-hero.show-meta .inp-q { grid-column: 1 / -1; }
+    .ask-hero.show-meta .btn-ask { grid-column: 1 / -1; width: 100%; }
+
+    .ask-foot { flex-direction: column; align-items: stretch; gap: 5px; min-width: 0; width: 100%; overflow: hidden; }
+    .ask-chips {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding-bottom: 1px;
+      max-width: 100%;
+      min-width: 0;
+    }
+    .ask-chips::-webkit-scrollbar { display: none; }
+    .chip { flex-shrink: 0; font-size: 11px; padding: 5px 10px; }
+    .ask-meta-toggle {
+      display: inline-flex;
+      align-items: center;
+      white-space: nowrap;
+      flex-shrink: 0;
+      background: transparent;
+      border: 1px solid #233b4d;
+      border-radius: 999px;
+      color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      padding: 3px 8px;
+      cursor: pointer;
+    }
+    .ask-meta-toggle.active { border-color: var(--mint); color: var(--mint); }
+    #askCount { white-space: nowrap; flex-shrink: 0; font-size: 10px !important; }
+    .ask-msg { font-size: 11.5px; }
+    @media (max-width: 430px) {
+      .ask-badge { display: none; }
+    }
+
+    /* When phone keyboard is open on Ask box, compact player chrome so typing + status stay clear */
+    body.mobile-kb canvas#viz,
+    body.mobile-kb .ask-chips,
+    body.mobile-kb .mobile-tabs { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <a class="brand" href="https://nixfred.com" target="_blank" rel="noopener">
+      <svg width="30" height="30" viewBox="0 0 100 100" aria-label="nixfred hexagon logo">
+        <defs>
+          <linearGradient id="nfHex" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#00b8d4"/>
+            <stop offset="50%" stop-color="#00dfa8"/>
+            <stop offset="100%" stop-color="#00f5a0"/>
+          </linearGradient>
+        </defs>
+        <polygon points="50,4 92,27 92,73 50,96 8,73 8,27" fill="none" stroke="url(#nfHex)" stroke-width="8" stroke-linejoin="round"/>
+        <text x="50" y="61" text-anchor="middle" fill="#ffffff" font-family="JetBrains Mono, monospace" font-weight="800" font-size="34">&gt;_</text>
+      </svg>
+      <div class="brand-word">
+        <span>n<span style="position:relative;display:inline-block;">ı<span style="position:absolute;top:1px;left:1px;width:5px;height:5px;border-radius:50%;background:#00f5a0;box-shadow:0 0 8px #00f5a0;"></span></span>xfred</span>
+        <span class="brand-sub">NIX/FM</span>
+      </div>
+    </a>
+    <div class="hdr-mid">
+      <span id="modePill" class="pill"><span class="dot"></span><span id="modeText">ON AIR</span></span>
+      <span id="listenerBadge" style="color:var(--muted);" title="Live listeners"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg><span id="listenerNum">0</span><span class="l-word"> listening</span></span>
+    </div>
+    <a class="cta-btn" href="https://nixfred.cloud" target="_blank" rel="noopener"><span class="cta-full">Build Your Own NixNet &rarr; nixfred.cloud</span><span class="cta-short">nixfred.cloud</span></a>
+  </header>
+
+  <main id="mainGrid" data-tab="transcript">
+    <div class="col">
+      <section class="card card-player">
+        <div class="card-title">
+          <span>Live Broadcast Desk</span>
+          <span id="clockSpan">--:--</span>
+        </div>
+        <div class="player-row">
+          <button id="playBtn" class="play-btn" title="Listen live" aria-label="Play or pause live stream">&#9654;</button>
+          <div class="topic-meta">
+            <div id="topicTitle" class="topic-title">Tuning into NIX/FM...</div>
+            <div id="topicSub" class="topic-sub">24/7 Nix Universe Talk Radio</div>
+            <div class="source-row">
+              <a id="sourceLink" class="source-link" href="https://nixfred.com" target="_blank" rel="noopener">nixfred.com &nearr;</a>
+              <span id="mobListenerBadge" class="mob-listeners">0 listening</span>
+            </div>
+          </div>
+        </div>
+        <canvas id="viz" width="390" height="34"></canvas>
+        <div class="vol-row">
+          <span>VOL</span>
+          <input id="volSlider" type="range" min="0" max="1" step="0.02" value="0.9">
+          <span id="statusTxt">READY</span>
+        </div>
+        <div class="hosts">
+          <div id="host-host1" class="host"><div id="host-host1-name" class="host-name">Host 1</div><div id="host-host1-role" class="host-role">FM Anchor · rotating</div></div>
+          <div id="host-host2" class="host"><div id="host-host2-name" class="host-name">Host 2</div><div id="host-host2-role" class="host-role">Tech Co-Host · rotating</div></div>
+          <div id="host-announcer" class="host"><div id="host-announcer-name" class="host-name">Spots</div><div id="host-announcer-role" class="host-role">nixfred.cloud · rotating</div></div>
+        </div>
+      </section>
+
+      <button id="unlockBar" class="unlock-bar" type="button">
+        <span>&#9654;</span>
+        <span>TAP TO LISTEN LIVE &middot; NIX/FM IS ON THE AIR</span>
+      </button>
+
+      <nav id="mobileTabs" class="mobile-tabs" aria-label="Radio views">
+        <button type="button" class="m-tab active" data-tab="transcript">Transcript</button>
+        <button type="button" class="m-tab" data-tab="queue">Up Next</button>
+        <button type="button" class="m-tab" data-tab="studio">Studio</button>
+      </nav>
+
+      <section class="card card-queue" style="flex:1;">
+        <div class="card-title">
+          <span>Up Next &amp; Recent Segments</span>
+          <span id="queueCount">0 queued</span>
+        </div>
+        <div id="queueList" class="scroll-list"></div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section id="askHero" class="ask-hero">
+        <div class="ask-hero-hdr">
+          <div class="ask-hero-title">
+            <span class="dot"></span>
+            <span>ASK LARRY ON THE AIR</span>
+            <span class="ask-badge">NEXT UP</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button id="askMetaToggle" type="button" class="ask-meta-toggle">+ Name</button>
+            <span id="askCount" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);">0 queued</span>
+          </div>
+        </div>
+        <form id="askForm" class="ask-hero-row">
+          <input id="askInput" class="inp inp-q" placeholder="Ask Larry anything — answered on air next..." maxlength="280" enterkeyhint="send" required>
+          <input id="askName" class="inp inp-meta" placeholder="Name (opt)" maxlength="24">
+          <input id="askLoc" class="inp inp-meta" placeholder="City (auto)" maxlength="32">
+          <button id="askBtn" type="submit" class="btn-ask">ASK &rarr;</button>
+        </form>
+        <div class="ask-foot">
+          <div class="ask-chips">
+            <button type="button" class="chip" data-q="What local model, TTS engine, and hardware run this radio station?">What runs NIX/FM?</button>
+            <button type="button" class="chip" data-q="How was Larry born and how does he work with Fred every day?">How was Larry born?</button>
+            <button type="button" class="chip" data-q="How does Blip connect iMessage to Omarchy Linux under the hood?">How does Blip work?</button>
+            <button type="button" class="chip" data-q="How does NixNet handle local LLMs, Tailscale access, and nightly backups?">NixNet setup?</button>
+          </div>
+          <div id="askMsg" class="ask-msg"></div>
+        </div>
+      </section>
+
+      <section class="card card-transcript" style="flex:1;">
+        <div class="card-title">
+          <span>Live Studio Transcript</span>
+          <span id="segTimer">0:00 / 0:00</span>
+        </div>
+        <div id="transcript" class="scroll-list"></div>
+      </section>
+
+      <section class="promo">
+        <div>
+          <h3>WANT A PRIVATE AI SYSTEM LIKE NIXNET?</h3>
+          <p>Multi-user local LLMs, OpenAI-compatible API, agent sandboxes, Tailscale zero-public-ports mesh &amp; nightly backups on hardware you own. Free for Omarchy folks building personally &middot; Business? Let&rsquo;s talk.</p>
+        </div>
+        <div class="promo-links">
+          <a class="promo-primary" href="https://nixfred.cloud" target="_blank" rel="noopener">nixfred.cloud</a>
+          <a class="promo-ghost" href="https://calendly.com/nixfred/a-free-1-hour-call-about-your-own-private-ai-cloud" target="_blank" rel="noopener">Book 1-Hr Call</a>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<audio id="audio" preload="none" playsinline></audio>
+
+<script>
+const audio = document.getElementById('audio');
+const playBtn = document.getElementById('playBtn');
+const unlockBar = document.getElementById('unlockBar');
+const volSlider = document.getElementById('volSlider');
+const statusTxt = document.getElementById('statusTxt');
+const canvas = document.getElementById('viz');
+const ctx = canvas.getContext('2d');
+const mainGrid = document.getElementById('mainGrid');
+const askHero = document.getElementById('askHero');
+const askMetaToggle = document.getElementById('askMetaToggle');
+
+let isPlaying = false;
+let awaitingUnmute = false;
+let unlockArmed = false;
+let startInFlight = false;
+let reconnectTimer = null;
+let lastAudioTime = -1;
+let frozenTicks = 0;
+let lastSegId = null;
+let lastActiveLineIdx = -1;
+let myQuestionId = null;
+let myQuestionAired = false;
+let lastVizMs = 0;
+const vizBars = new Float32Array(32);
+
+// Mobile tab switching (Transcript | Up Next | Studio)
+document.querySelectorAll('.m-tab[data-tab]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const tab = btn.getAttribute('data-tab') || 'transcript';
+    mainGrid.setAttribute('data-tab', tab);
+    document.querySelectorAll('.m-tab[data-tab]').forEach((b) => b.classList.toggle('active', b === btn));
+  });
+});
+
+// Mobile optional Name/City fields toggle
+if (askMetaToggle) {
+  askMetaToggle.addEventListener('click', () => {
+    const on = askHero.classList.toggle('show-meta');
+    askMetaToggle.classList.toggle('active', on);
+    askMetaToggle.textContent = on ? 'Hide' : '+ Name';
+  });
+}
+
+function updateInteractiveGate() {
+  if (unlockBar) {
+    unlockBar.classList.toggle('visible', awaitingUnmute);
+  }
+}
+
+function setPlayingUi(playing, label) {
+  playBtn.classList.toggle('playing', playing && !awaitingUnmute);
+  playBtn.innerHTML = (playing && !awaitingUnmute) ? '&#9724;' : '&#9654;';
+  statusTxt.textContent = label;
+  statusTxt.style.color = awaitingUnmute ? 'var(--mint)' : '';
+  if ('mediaSession' in navigator) {
+    try {
+      navigator.mediaSession.playbackState = (playing && !awaitingUnmute) ? 'playing' : 'paused';
+    } catch {}
+  }
+  updateInteractiveGate();
+}
+
+function updateMediaSession(np) {
+  if (!('mediaSession' in navigator) || !np) return;
+  try {
+    const hostNames = Array.isArray(np.hosts) && np.hosts.length
+      ? np.hosts.map((h) => h.name).join(' & ')
+      : 'Live Studio';
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: np.title || 'NIX/FM Live Talk Radio',
+      artist: `NIX/FM · ${hostNames}`,
+      album: 'radio.nixfred.com',
+    });
+    navigator.mediaSession.setActionHandler('play', () => startStream(true));
+    navigator.mediaSession.setActionHandler('pause', () => stopStream());
+    navigator.mediaSession.setActionHandler('stop', () => stopStream());
+  } catch {}
+}
+
+function reconnectStream() {
+  if (!isPlaying || reconnectTimer) return;
+  statusTxt.textContent = 'RECONNECTING...';
+  reconnectTimer = setTimeout(async () => {
+    reconnectTimer = null;
+    if (!isPlaying) return;
+    try {
+      audio.src = '/stream.mp3?t=' + Date.now();
+      audio.volume = Number(volSlider.value);
+      audio.muted = awaitingUnmute;
+      await audio.play();
+      frozenTicks = 0;
+      statusTxt.textContent = awaitingUnmute ? 'TAP ANYWHERE FOR SOUND' : 'LIVE 192K';
+    } catch {
+      reconnectStream();
+    }
+  }, 2000);
+}
+
+audio.addEventListener('ended', reconnectStream);
+audio.addEventListener('error', reconnectStream);
+audio.addEventListener('playing', () => {
+  frozenTicks = 0;
+  if (isPlaying) statusTxt.textContent = awaitingUnmute ? 'TAP ANYWHERE FOR SOUND' : 'LIVE 192K';
+});
+
+setInterval(() => {
+  if (!isPlaying || audio.paused) { frozenTicks = 0; return; }
+  const cur = audio.currentTime;
+  if (cur === lastAudioTime && !reconnectTimer) {
+    frozenTicks += 1;
+    if (frozenTicks >= 4) { frozenTicks = 0; reconnectStream(); }
+  } else {
+    frozenTicks = 0;
+    lastAudioTime = cur;
+  }
+}, 5000);
+
+function fmtTime(s) {
+  const sec = Math.max(0, Math.floor(s || 0));
+  return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+}
+
+// Pure native <audio> playback (never hijacked through WebAudio createMediaElementSource,
+// which causes 44.1kHz/48kHz clock-drift underruns & skipping on live Icecast streams in Chrome).
+function drawViz(now) {
+  requestAnimationFrame(drawViz);
+  if (now - lastVizMs < 65) return;
+  lastVizMs = now;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const bars = 32;
+  const w = canvas.width / bars;
+  const active = isPlaying && !audio.paused && !awaitingUnmute;
+  const t = now * 0.004;
+  for (let i = 0; i < bars; i++) {
+    const wave = 0.5 + 0.5 * Math.sin(t + i * 0.45) * Math.cos(t * 0.7 - i * 0.2);
+    const target = active ? (0.16 + wave * 0.52 + Math.random() * 0.22) : (isPlaying ? 0.14 : 0.06);
+    vizBars[i] = vizBars[i] * 0.55 + target * 0.45;
+    const h = Math.max(3, vizBars[i] * (canvas.height - 6));
+    ctx.fillStyle = i % 2 === 0 ? '#00f5a0' : '#00c4cc';
+    ctx.fillRect(i * w + 2, canvas.height - h - 2, w - 4, h);
+  }
+}
+requestAnimationFrame(drawViz);
+
+async function startStream(fromGesture) {
+  // Fast unmute path if stream is already connected & playing muted
+  if (fromGesture && isPlaying && awaitingUnmute && audio.src && !audio.paused) {
+    audio.muted = false;
+    audio.volume = Number(volSlider.value);
+    awaitingUnmute = false;
+    setPlayingUi(true, 'LIVE 192K');
+    return true;
+  }
+  if (fromGesture && startInFlight) return false;
+  if (fromGesture) startInFlight = true;
+  statusTxt.textContent = 'CONNECTING...';
+  if (!audio.src || (fromGesture && audio.paused && audio.readyState < 2)) {
+    audio.src = '/stream.mp3?t=' + Date.now();
+  }
+  audio.muted = false;
+  audio.volume = Number(volSlider.value);
+  try {
+    await audio.play();
+    isPlaying = true;
+    awaitingUnmute = false;
+    setPlayingUi(true, 'LIVE 192K');
+    return true;
+  } catch {
+    if (!fromGesture) {
+      try {
+        audio.muted = true;
+        await audio.play();
+        isPlaying = true;
+        awaitingUnmute = true;
+        setPlayingUi(true, 'TAP ANYWHERE FOR SOUND');
+      } catch {
+        // Clear stale src so the first user tap opens a fresh instant stream on iOS Safari
+        audio.removeAttribute('src');
+        audio.load();
+        isPlaying = false;
+        awaitingUnmute = true;
+        setPlayingUi(false, 'TAP TO LISTEN LIVE');
+      }
+      armUnlockOnFirstGesture();
+      return false;
+    }
+    statusTxt.textContent = 'TAP AGAIN';
+    return false;
+  } finally {
+    if (fromGesture) startInFlight = false;
+  }
+}
+
+function stopStream() {
+  audio.pause();
+  audio.removeAttribute('src');
+  audio.load();
+  isPlaying = false;
+  awaitingUnmute = false;
+  setPlayingUi(false, 'PAUSED');
+}
+
+function armUnlockOnFirstGesture() {
+  if (unlockArmed) return;
+  unlockArmed = true;
+  const unlock = async (ev) => {
+    if (!awaitingUnmute) {
+      cleanup();
+      return;
+    }
+    if (ev && ev.target && (ev.target === playBtn || playBtn.contains(ev.target))) return;
+    if (ev && ev.target && unlockBar && (ev.target === unlockBar || unlockBar.contains(ev.target))) return;
+    const ok = await startStream(true);
+    if (ok) cleanup();
+  };
+  const cleanup = () => {
+    unlockArmed = false;
+    document.removeEventListener('pointerdown', unlock, true);
+    document.removeEventListener('touchend', unlock, true);
+    document.removeEventListener('click', unlock, true);
+    document.removeEventListener('keydown', unlock, true);
+  };
+  // iOS Safari requires click/touchend (not only pointerdown) to unlock unmuted <audio>
+  document.addEventListener('pointerdown', unlock, true);
+  document.addEventListener('touchend', unlock, true);
+  document.addEventListener('click', unlock, true);
+  document.addEventListener('keydown', unlock, true);
+}
+
+playBtn.addEventListener('click', async () => {
+  if (!isPlaying || awaitingUnmute) await startStream(true);
+  else stopStream();
+});
+
+if (unlockBar) {
+  unlockBar.addEventListener('click', async () => {
+    await startStream(true);
+  });
+}
+
+volSlider.addEventListener('input', () => {
+  audio.volume = Number(volSlider.value);
+  if (awaitingUnmute && Number(volSlider.value) > 0) startStream(true);
+});
+
+startStream(false);
+
+function esc(s) {
+  return String(s || '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// === ASK THE STUDIO (Typed On-Air Q&A -> Slides Smoothly On Air Next) ===
+const askForm = document.getElementById('askForm');
+const askName = document.getElementById('askName');
+const askLoc = document.getElementById('askLoc');
+const askInput = document.getElementById('askInput');
+const askMsg = document.getElementById('askMsg');
+
+document.querySelectorAll('.chip[data-q]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (!isPlaying || awaitingUnmute) {
+      startStream(true);
+    }
+    askInput.value = btn.getAttribute('data-q') || '';
+    askInput.focus();
+  });
+});
+
+// Clicking or focusing the Ask box starts/unmutes the live stream automatically + compacts mobile chrome while typing
+askInput.addEventListener('pointerdown', () => {
+  if (!isPlaying || awaitingUnmute) startStream(true);
+});
+[askInput, askName, askLoc].forEach((el) => {
+  el.addEventListener('focus', () => {
+    document.body.classList.add('mobile-kb');
+    if (!isPlaying || awaitingUnmute) startStream(true);
+  });
+  el.addEventListener('blur', () => {
+    setTimeout(() => {
+      if (!askHero.contains(document.activeElement)) {
+        document.body.classList.remove('mobile-kb');
+      }
+    }, 120);
+  });
+});
+
+askForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!isPlaying || awaitingUnmute) {
+    startStream(true);
+  }
+  const question = askInput.value.trim();
+  const name = askName.value.trim() || 'Listener';
+  const location = askLoc.value.trim();
+  if (!question) return;
+  askMsg.className = 'ask-msg';
+  askMsg.textContent = 'Sending straight to the studio desk...';
+  try {
+    const res = await fetch('/api/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, location, question }),
+    });
+    const d = await res.json();
+    if (res.ok && d.ok) {
+      myQuestionId = d.id;
+      myQuestionAired = false;
+      askMsg.textContent = 'Studio got it — Larry is prepping your answer now...';
+      askInput.value = '';
+      document.getElementById('askCount').textContent = `${d.queued || 1} queued`;
+    } else {
+      askMsg.className = 'ask-msg err';
+      askMsg.textContent = d.error || 'Could not queue question.';
+    }
+  } catch {
+    askMsg.className = 'ask-msg err';
+    askMsg.textContent = 'Network error — try again.';
+  }
+});
+
+async function poll() {
+  try {
+    const res = await fetch('/api/now-playing', { cache: 'no-store' });
+    if (!res.ok) return;
+    const d = await res.json();
+
+    const lc = d.listeners || 0;
+    const lNum = document.getElementById('listenerNum');
+    if (lNum) lNum.textContent = String(lc);
+    const mobL = document.getElementById('mobListenerBadge');
+    if (mobL) mobL.textContent = `${lc} listening`;
+    document.getElementById('clockSpan').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    document.getElementById('askCount').textContent = `${d.pendingQuestions || 0} queued`;
+
+    const np = d.nowPlaying;
+    const pill = document.getElementById('modePill');
+    const modeText = document.getElementById('modeText');
+    pill.className = 'pill ' + (np?.type || '');
+    modeText.textContent = np?.questionId ? 'AUDIENCE Q&A LIVE'
+      : np?.type === 'talk' ? 'LIVE TALK SHOW'
+      : np?.type === 'bumper' ? 'OMARCHY BUMPER'
+      : np?.type === 'commercial' ? 'NIXFRED.CLOUD SPOT'
+      : 'ON AIR';
+
+    // Track listener's own submitted question live!
+    if (myQuestionId) {
+      const isLiveNow = np?.questionId === myQuestionId;
+      const isUpNext = (d.upcoming || []).some((u) => u.questionId === myQuestionId);
+      if (isLiveNow) {
+        myQuestionAired = true;
+        askMsg.className = 'ask-msg onair';
+        askMsg.textContent = 'YOUR QUESTION IS ON AIR NOW — LISTEN UP!';
+      } else if (isUpNext) {
+        askMsg.className = 'ask-msg';
+        askMsg.textContent = 'Reply ready! Sliding smoothly onto NIX/FM next...';
+      } else if (myQuestionAired) {
+        askMsg.className = 'ask-msg';
+        askMsg.textContent = 'Answered on air! Ask another anytime.';
+        myQuestionId = null;
+        myQuestionAired = false;
+      }
+    }
+
+    if (np) {
+      document.getElementById('topicTitle').textContent = np.title;
+      document.getElementById('topicSub').textContent = np.subtitle;
+      const link = document.getElementById('sourceLink');
+      link.textContent = (np.sourceLabel || 'nixfred.com') + ' \u2197';
+      // sourceUrl comes from live feeds (sites.json, v8, GitHub, RAG): only ever link http(s)
+      link.href = /^https?:\/\//i.test(np.sourceUrl || '') ? np.sourceUrl : 'https://nixfred.com';
+      document.getElementById('segTimer').textContent = `${fmtTime(d.elapsedSec)} / ${fmtTime(np.durationSec)}`;
+
+      const tBox = document.getElementById('transcript');
+      if (lastSegId !== np.id) {
+        lastSegId = np.id;
+        lastActiveLineIdx = -1;
+        updateMediaSession(np);
+        tBox.innerHTML = (np.lines || []).map((l, idx) => `
+          <div class="t-line" id="line-${idx}">
+            <div class="t-spk ${esc(l.speaker)}">${esc(l.name)}</div>
+            <div>${esc(l.text)}</div>
+          </div>
+        `).join('');
+        tBox.scrollTop = 0;
+      }
+
+      if (Array.isArray(np.hosts) && np.hosts.length > 0) {
+        np.hosts.forEach((h) => {
+          const nameEl = document.getElementById('host-' + h.slot + '-name');
+          const roleEl = document.getElementById('host-' + h.slot + '-role');
+          if (nameEl) nameEl.textContent = h.name;
+          if (roleEl) roleEl.textContent = `${h.role} · ${h.voice}`;
+        });
+      }
+
+      const heardSec = Math.max(0, (d.elapsedSec || 0) - 4);
+      let activeSpeaker = null;
+      (np.lines || []).forEach((l, idx) => {
+        const el = document.getElementById('line-' + idx);
+        if (!el) return;
+        const isAct = heardSec >= l.startSec && heardSec <= l.endSec + 0.5;
+        el.classList.toggle('active', isAct);
+        if (isAct) {
+          activeSpeaker = l.speaker === 'vance' ? 'host1' : l.speaker === 'larry' ? 'host2' : l.speaker;
+          if (idx !== lastActiveLineIdx && document.activeElement !== askInput) {
+            lastActiveLineIdx = idx;
+            el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        }
+      });
+
+      ['host1', 'host2', 'announcer'].forEach((id) => {
+        const el = document.getElementById('host-' + id);
+        if (!el) return;
+        el.classList.toggle('active', activeSpeaker === id);
+        if (id === 'announcer') el.classList.toggle('commercial', activeSpeaker === id);
+      });
+    }
+
+    const qList = document.getElementById('queueList');
+    document.getElementById('queueCount').textContent = `${(d.upcoming || []).length} queued`;
+    const rows = [
+      ...(d.upcoming || []).map((u) => ({ ...u, badge: 'NEXT' })),
+      ...(d.history || []).slice(0, 6).map((h) => ({ ...h, badge: 'AIRED' })),
+    ];
+    qList.innerHTML = rows.map((r) => `
+      <div class="q-item ${r.questionId ? 'qa' : ''}">
+        <span class="q-tag ${r.questionId ? 'qa' : esc(r.type)}">${esc(r.questionId ? 'Q&A NEXT' : r.badge === 'NEXT' ? r.type.toUpperCase() : 'AIRED')}</span>
+        <span class="q-name" title="${esc(r.title)}">${esc(r.title)}</span>
+        <span class="q-dur">${fmtTime(r.durationSec)}</span>
+      </div>
+    `).join('');
+  } catch {}
+}
+
+poll();
+setInterval(poll, 2500);
+</script>
+</body>
+</html>

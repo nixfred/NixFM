@@ -1,0 +1,11 @@
+[Unit]
+Description=Run NIX/FM External Public Watchdog every 2 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+AccuracySec=10s
+Unit=nixfm-external-watchdog.service
+
+[Install]
+WantedBy=timers.target
