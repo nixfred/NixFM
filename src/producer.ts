@@ -651,6 +651,7 @@ async function stitchSpokenMp3Inner(
 }
 
 let regularTalkCounter = 0;
+let clipPromoCounter = 0;
 
 async function buildTalkSegment(
   seq: number,
@@ -667,6 +668,8 @@ async function buildTalkSegment(
 
   // Every 3rd regular 2-host show becomes a sharp Steel-Man Engineering Debate (genuine respectful disagreement!)
   const isDebate = !isLarryGuest && (++regularTalkCounter % 3 === 0);
+  // Every OTHER talk segment, remind listeners they can share the full story on X with the Clip button!
+  const includeClipPromo = (++clipPromoCounter % 2 === 1);
 
   const hostBlock = isLarryGuest
     ? `SPECIAL GUEST EPISODE — LARRY DROPS INTO THE STUDIO!
@@ -715,7 +718,7 @@ FORMAT RULES (STRICT):
 - Avoid using the word "live" as an adjective — say "on the air", "on-air", "real-time", or "active" instead so hosts never mispronounce it.
 - Public name is Nix (or Fred Nix). "nixfred" comes directly from his actual name (Fred Nix) — NEVER say "nix" stands for NixOS, and NEVER describe github.com/nixfred/nixfred as a standalone app. NEVER imply Nix created or maintains Omarchy Linux (DHH and Basecamp created Omarchy).
 - NEVER mention dollar figures, fees, or prices on air.
-- NEVER mention Daniel Miessler. NEVER mention BlueAlly (former employer).`;
+- NEVER mention Daniel Miessler. NEVER mention BlueAlly (former employer).${includeClipPromo ? '\n- CLIP-TO-X CALLOUT (FOR THIS EPISODE): Near the wrap-up, naturally tell listeners that if they liked this story, they can hit the Clip to X button right on the station page to share the whole segment on X!' : ''}`;
 
   // Offset by +8 min (default) so pre-rendered queued shows match real on-air Atlanta wall clock
   const atlantaNow = new Date(Date.now() + TIME_OFFSET_MIN * 60_000).toLocaleString('en-US', {
@@ -784,6 +787,21 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 4 to 
     const t = verifiedTurns[targetIdx]!;
     const suffix = callouts[seq % callouts.length]!;
     t.text = `${t.text.replace(/\s+$/, '')}${/[.!?]$/.test(t.text.trim()) ? '' : '.'}${suffix}`;
+  }
+
+  if (includeClipPromo && verifiedTurns.length > 0) {
+    const hasClipCallout = verifiedTurns.some((t) => /\bclip\b/i.test(t.text) && /\b(?:x|share|button)\b/i.test(t.text));
+    if (!hasClipCallout) {
+      const clipCallouts = [
+        ' And if you like this story, hit the Clip to X button right there on the page to share the whole segment on X.',
+        ' If you dug this segment, smash that Clip to X button right on the station page to share it on X with bumpers and all.',
+        ' Liked this story? Hit the Clip to X button right there in your browser to drop the full segment straight onto X.',
+        ' And hey, if you want to pass this story along, just hit the Clip to X button right on the page to share it on X.',
+      ];
+      const last = verifiedTurns[verifiedTurns.length - 1]!;
+      const suffix = clipCallouts[Math.floor(clipPromoCounter / 2) % clipCallouts.length]!;
+      last.text = `${last.text.replace(/\s+$/, '')}${/[.!?]$/.test(last.text.trim()) ? '' : '.'}${suffix}`;
+    }
   }
 
   let vtIdx = 0;
