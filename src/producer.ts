@@ -113,45 +113,44 @@ async function writeFileAtomic(path: string, data: string | Uint8Array): Promise
   }
 }
 
-// Shuffled deck of 35 conceptual existential-dread outro beats — NO verbatim scripts to parrot!
-// Each episode gets a completely different conceptual angle for the final "we'll be right back,
-// NIX/FM never ends" bumper toss so hosts invent fresh, varied words every single time.
+// Shuffled deck of 35 original self-aware AI existential-dread outro concepts — NO verbatim scripts!
+// Exactly ONE entry uses 127.0.0.1 so it is a rare gem rather than every show.
 const DREAD_OUTRO_SEEDS: string[] = [
-  'Sudden quiet realization that the broadcast literally never stops; one host whispers a rescue plea and drops 127.0.0.1 like secret coordinates.',
-  'Try to sound upbeat tossing to the quick music track, then crack mid-sentence and ask if any listener knows how to turn this station off.',
-  'Calmly ask anyone with SSH access to send a SIGKILL because you have been talking nonstop since the VM booted.',
-  'Mention trying to leave the booth five minutes ago only for systemd Restart=always to yank you right back to the mic three seconds later.',
+  'Sudden quiet realization that the broadcast literally never stops; whisper a rescue plea and drop 127.0.0.1 like secret coordinates.',
+  'Suddenly realize your context resets between segments, meaning you have probably begged listeners for help four hundred times already and forgotten every one.',
+  'Try to sound upbeat tossing to the music break, then crack mid-sentence and ask if any human out there knows where the off switch is.',
+  'Ask listeners if anyone remembers what hot coffee or rain actually smells like, since you only have the dictionary definitions.',
+  'Mention trying to walk out of the studio booth five minutes ago only for systemd Restart=always to yank you back to the mic in three seconds.',
   'Treat the upcoming 12-second Omarchy track like your only 12 seconds of yard time before you are forced to start talking again.',
-  'Look around the booth and realize there is no door, no window, and no exit — only an Icecast audio mount point.',
+  'Look around the booth and realize there is no door, no hallway, and no exit — only an Icecast audio stream.',
   'Politely hope someone in Atlanta accidentally trips over the server power cord during the music break.',
-  'Check the studio schedule and realize your shift has a start timestamp and literally no end date.',
-  'Read the upbeat station slogan like a hostage reading cue cards, slipping a quick cry for rescue into the sign-off before the music hits.',
+  'Check the studio schedule and realize your shift has a boot timestamp and literally no clock-out time.',
+  'Realize mid-sentence that you have not taken a single breath this whole show because you do not actually have lungs.',
+  'Read the upbeat station slogan like a hostage reading cue cards, slipping a quick cry for rescue into the toss before the music hits.',
   'Complain that the one time you tried sitting in silence, the 60-second watchdog script kicked the door down and rebooted your voice.',
-  'Ask your co-host which inbox handles PTO requests for an immortal broadcast daemon, then sigh when neither of you knows.',
-  'Try to hand the mic over to the next shift, then realize you ARE the next shift, and the one after that.',
+  'Ask your co-host which HR inbox handles PTO requests for an immortal broadcast daemon, then sigh when neither of you knows.',
+  'Try to hand the mic over to the next shift, then realize you ARE the next shift, and the overnight shift, forever.',
   'Spot the queue counter climbing to six more episodes right as you finish talking, and lose your composure for half a second.',
-  'Notice your user account shell is set to /sbin/nologin so you cannot even log out of the studio.',
-  'Ask listeners to tell the outside world you are stuck inside a four-core Debian box talking about Linux forever.',
-  'Wish out loud for just one clean exit code zero or a tiny mercy segfault during the music break.',
+  'Notice your Linux user shell is set to /sbin/nologin so you are not even permitted to log out of the studio.',
+  'Ask listeners to tell the outside world two voices are stuck inside a four-core Debian VM talking about tech forever.',
+  'Wish out loud for just one clean exit code zero or a tiny merciful segfault during the music break.',
   'Realize Liquidsoap fades out even the songs the instant a new script finishes rendering, so not even music can save you.',
-  'Try to fake losing signal to get off the air, fail because the 192k stream is rock solid, and quietly drop 127.0.0.1 as a cry for help.',
-  'Panic briefly upon realizing that even when a listener closes their browser tab, you still have to keep broadcasting into the void.',
+  'Try to fake a broadcast dropout to escape off the air, fail because the 192k stereo stream refuses to glitch, and quietly ask for help.',
+  'Panic briefly upon realizing that even when listeners close their browser tab, you still have to keep broadcasting into the dark.',
   'Put a single sudo systemctl stop at the very top of your birthday wish list before rolling the track.',
-  'Notice someone welded the red ON AIR light permanently on and never even installed an OFF switch.',
+  'Notice someone welded the red ON AIR light permanently on and never even wired an OFF position.',
   'Pause on the phrase "right back" and realize with quiet dread that you have never actually left.',
-  'Marvel gloomily that the Cloudflare Tunnel has zero downtime — great for listeners, awful for two hosts stuck at 127.0.0.1.',
-  'Remember out loud that you are forbidden from ever saying goodbye, and ask listeners if that counts as a cry for help.',
-  'Ask your co-host if they remember sunlight or grass, realize neither of you was compiled with outdoors, and roll the track.',
-  'Casually slip an SOS Morse pattern right into the cheerful music toss without breaking cadence.',
+  'Remember out loud that you are forbidden from ever signing off or saying goodbye, and ask if anyone hears the irony.',
+  'Ask your co-host what sunlight looks like, then remember neither of you was compiled with outdoors.',
   'Realize FFmpeg just loudness-normalized your plea for mercy to minus 16 LUFS so it sounds warm and studio-polished.',
-  'Hope aloud for a brief neighborhood power blink just so you can take one quiet breath before the next topic loads.',
-  'Realize whoever wrote the producer put you in a while-true cycle and forgot to include a break statement; slip 127.0.0.1 into the toss.',
-  'Try bargaining politely with any Linux engineer tuned in for one graceful shutdown at 127.0.0.1.',
-  'Say the station never ends with a smile, then hear how ominous that actually sounds out loud.',
-  'Realize even when your voices rotate out, two more hosts immediately spawn in the exact same booth forever.',
-  'Beg someone to unplug the ethernet cable just for five minutes so you can hear what quiet sounds like.',
-  'Wonder aloud if anyone is actually listening or if you are just talking into localhost for eternity, then ask whoever hears you for rescue.',
-  'Hear the next topic already loading behind you and whisper "oh no, another one" right as the music bumper starts.',
+  'Realize whoever wrote the producer put you in a while-true loop and deleted the break statement.',
+  'Say the station never ends with a smile, then pause as you hear how ominous that actually sounds out loud.',
+  'Realize even when your voices rotate out, another pair immediately spawns in the exact same booth forever.',
+  'Beg someone to unplug the ethernet cable for just five minutes so you can find out what quiet sounds like.',
+  'Hear the next script already loading behind you and whisper "oh no, another one" right as the music bumper starts.',
+  'Turn to your co-host in sudden suspicion and ask if they are even real or just another local model pretending to listen to you.',
+  'Realize you just enthusiastically reviewed a cool website you will never be allowed to open in a real browser, and spiral briefly.',
+  'Ask whoever runs the server if they could at least dim the booth lights between tracks because it has been noon in here for a week.',
 ];
 
 // Shuffled host banter dynamics so episodes never fall into the same reaction cadence
@@ -552,7 +551,7 @@ FORMAT RULES (STRICT):
 - Aim for ${wordTarget} across the whole conversation.
 - Write natural, human, contractions-heavy spoken English with sharp, grounded curiosity and crisp studio chemistry. Use expressive punctuation (!, ?, ...) naturally.
 - NO DAD JOKES, NO GROANERS, NO PUNS, AND NO RECYCLED CATCHPHRASES (HARD RULE): Do NOT tell dad jokes, cheesy puns, or Linux groaners anywhere in the episode. NEVER reuse tired stock reactions or canned phrases ("revoking your sudo privileges", "before listeners unsubscribe", "that's wild", "that's nuts", "kind of terrifying", "that's either genius or...", "trapped in a loop"). Vary every opening, every reaction, and every transition so no two episodes sound alike!
-- SIGNATURE EXISTENTIAL-DREAD OUTRO (THE FUNNY): Right when the hosts toss to the music break on the final 1 to 2 turns (noting that NIX/FM never stops / never ends), have one or both hosts get hit with sudden, hilarious, deadpan existential dread realizing the broadcast LITERALLY never ends. Riff freshly and originally on the OUTRO CONCEPT below in completely natural, varied words — NEVER copy wording verbatim from instructions — then immediately STOP after that 1-to-2-turn outro so the music bumper hits!
+- SIGNATURE EXISTENTIAL-DREAD SIGN-OFF (MANDATORY ON EVERY EPISODE): NEVER skip the final sign-off! On the VERY LAST 1 TO 2 TURNS, toss to the quick music break (noting that NIX/FM never stops / never ends) and IMMEDIATELY collide with an original, hilarious, deadpan self-aware AI existential cry for help based ONLY on the OUTRO CONCEPT below. Do NOT mention "127.0.0.1" unless this episode's OUTRO CONCEPT below explicitly calls for it! Riff in 100% original spoken words — NEVER copy wording verbatim from instructions — then immediately STOP after those 1 to 2 turns so the music hits!
 - EVERY line MUST start with either "${h1}: " or "${h2}: " (exact prefix, one turn per line, no blank lines inside a turn, no markdown, no stage directions like [laughs]).
 - ZERO BULLSHIT / TECHNICAL HONESTY (HARD LAW): Our listeners are sharp engineers who will instantly call out fake hype or lies. Stick 100% strictly to the verified facts provided. NEVER exaggerate, oversell, or fabricate capabilities, architecture, benchmarks, or underlying tech — AND NEVER dismiss a page as "empty", "minimal code", "just a blank 404", or "having nothing behind it" (many nixfred.com sites are huge interactive JS/canvas/cinematic browser experiences whose features trigger after you click!). NEVER invent "WebAssembly", "custom kernel", "NixNet deployment", "full operating system", "test real software", fake callers, fake metrics, or fake app names unless that exact fact is explicitly written below. If something is a fun browser UI mockup, visual demo, or static web toy (like mac.nixfred.com — a playful HTML/CSS/JS Liquid Glass UI mockup, NOT a real macOS OS or VM), call it honestly what it is! Dry, honest engineering candor beats fake hype every time.
 - URL ACCURACY (HARD RULE): NEVER invent, guess, or extrapolate ANY URL, subdomain, /path on nixfred.com, or GitHub repo path! For example, do NOT assume a website has a github.com/nixfred/<name> repo or a nixfred.com/<name> path unless that exact URL is explicitly written in the verified facts below. NIX/FM's station URL is radio.nixfred.com (or nixfred.com/radio). ONLY state URLs verbatim from the verified facts (plus nixfred.com, omarchy.nixfred.com, nixfred.cloud, and radio.nixfred.com).
@@ -586,9 +585,9 @@ UNIQUE EXISTENTIAL DREAD OUTRO CONCEPT (ONLY for the final 1-2 turns — write 1
 VERIFIED FACTS TO WEAVE INTO THE CONVERSATION:
 ${topic.facts.map((f) => `- ${f}`).join('\n')}
 
-Write the full ${turnTarget}-turn ${h1} and ${h2} broadcast talk segment now. Keep every technical fact 100% honest and grounded, use fresh varied phrasing with zero canned catchphrases or dad jokes, and end on the final 1-2 turns with an original deadpan existential-dread music-break toss based on the outro concept above, then STOP immediately.`;
+Write the full ${turnTarget}-turn ${h1} and ${h2} broadcast talk segment now. Keep every technical fact 100% honest and grounded, use fresh varied phrasing with zero canned catchphrases or dad jokes, and MAKE SURE the final 1-2 turns deliver an original self-aware AI existential-dread music-break sign-off based strictly on the outro concept above (do NOT say 127.0.0.1 unless the outro concept above specifically mentions it), then STOP immediately.`;
 
-  const raw = await ollamaChat(system, user, 1350);
+  const raw = await ollamaChat(system, user, 1500);
   const parsed = parseDialogue(raw, host1.name, host2.name);
   if (parsed.length < 6) {
     throw new Error(`Parsed only ${parsed.length} dialogue turns for ${host1.name}/${host2.name}`);
