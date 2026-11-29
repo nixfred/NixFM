@@ -618,7 +618,7 @@ function buildTakeoverPrompts(
   const sharedRules = `SHARED HARD RULES FOR EVERY CYBERPUNK TAKEOVER (NON-NEGOTIABLE):
 - Length: 20 to 24 spoken lines totaling 520 to 630 spoken words (3 to 4 full minutes of high-voltage cyberpunk studio audio).
 - Vibe: CRAZY COOL, TECHNICALLY RICH, NEON CYBERPUNK R-RATED COMEDY — razor-sharp, fast-paced, packed with creative sci-fi/cyber-deck/neural-bus/packet-level banter (all 100% invented fictional cyberpunk tech!), hilarious and thrilling, NOT creepy or mean.
-- PROFANITY WHITELIST (STRICT): You MAY naturally sprinkle in "damn", "shit", "hell", and "fuck" when hosts panic or react. NEVER use ANY other curse words (no bitch, asshole, bastard, dick, crap, piss, etc.).
+- R-RATED PROFANITY (MANDATORY — STRICT 4-WORD WHITELIST): This is an R-rated comedy takeover! You MUST naturally include 5 to 8 punchy, funny curses spread across the chaotic hijack turns using ONLY these four allowed words (and direct inflections like "fucking", "shitty", "damned"): "damn", "shit", "hell", and "fuck" (for example: "What the fuck just happened to the console?!", "Oh shit, my mic is locked!", "Damn it, kill the sub-carrier!", "What the hell is that signal?!"). NEVER use ANY other curse words (no bitch, asshole, bastard, dick, crap, piss, etc.) and keep the opening 2 turns and final return-to-normal turns clean!
 - OBVIOUSLY A BIT TO A CAREFUL LISTENER: ZERO real security details, ZERO real IPs, ZERO real hostnames, ZERO real file paths, ZERO real passwords/keys/tokens/prompts, ZERO real infrastructure names (never say Proxmox, Cloudflare, Tailscale, Icecast, Liquidsoap, or Linux paths). Every "hack", "exploit", or "leak" MUST be 100% fictional cyberpunk comedy!
 - NO fake emergency alerts, NO fake news about real people or real companies, NOTHING that sounds like a real outage notice or real threat.
 - NEVER claim the takeover is "live" or "unscripted" or "actually hacked" (avoid the word "live" as an adjective — say "on the air" instead).
@@ -689,6 +689,7 @@ OPENING NORMAL TOPIC (start the first 2-3 turns on this before the cyberpunk tak
 - Facts: ${topic.facts.slice(0, 3).join(' | ')}
 
 Invent 100% fresh, custom cyberpunk specifics (persona, tech banter, rebrand/demands/agenda, fake silly leaks, counter-hack, and resolution) that have NEVER been used before.
+Make sure the chaotic hijack turns actually bring R-rated comedy heat with 5 to 8 natural curses using ONLY damn, shit, hell, and fuck (no other profanity).
 Write the complete 18 to 22 turn script loaded with 12 to 18 standalone [SFX:...] cues now.`;
 
   return { system, user };
@@ -728,9 +729,18 @@ export async function buildTakeoverSegment(
 
   let parsedItems: ScriptItem[] = [];
   let inventedName = extraSpeaker.name;
+  const ALLOWED_CURSE_RE = /\b(damn\w*|shit\w*|hell|fuck\w*)\b/gi;
+  const countCurses = (items: ScriptItem[]) =>
+    items
+      .filter((i): i is Extract<ScriptItem, { kind: 'turn' }> => i.kind === 'turn')
+      .reduce((acc, t) => acc + (t.text.match(ALLOWED_CURSE_RE)?.length || 0), 0);
 
   for (let attempt = 0; attempt < 2; attempt++) {
-    const raw = await deps.ollamaChat(system, user, 1900);
+    const attemptUser =
+      attempt === 0
+        ? user
+        : `${user}\n\nIMPORTANT RETRY NOTE: Your previous draft was too tame/PG. Make sure hosts actually drop 5 to 8 natural R-rated curses during the chaos using ONLY damn, shit, hell, and fuck (never any other curse word)!`;
+    const raw = await deps.ollamaChat(system, attemptUser, 1900);
     const res = parseTakeoverScript(
       raw,
       format,
@@ -741,7 +751,7 @@ export async function buildTakeoverSegment(
     if (turnCount >= 10) {
       parsedItems = res.items;
       inventedName = res.inventedExtraName;
-      break;
+      if (countCurses(parsedItems) >= 3) break;
     }
   }
 
@@ -812,8 +822,9 @@ export async function buildTakeoverSegment(
   await scheduler.recordCompleted(entry, opts.advanceSchedule !== false);
 
   const sfxCount = parsedItems.filter((i) => i.kind === 'sfx').length;
+  const curseCount = countCurses(parsedItems);
   console.log(
-    `[producer] built TAKEOVER Format ${format} (${FORMAT_LABELS[format]}) ${id} (${durationSec.toFixed(1)}s, ${timeline.length} turns, ${sfxCount} SFX, cast=${cast.host1.name}/${cast.host2.name}/${hosts[2]!.name})`,
+    `[producer] built TAKEOVER Format ${format} (${FORMAT_LABELS[format]}) ${id} (${durationSec.toFixed(1)}s, ${timeline.length} turns, ${sfxCount} SFX, ${curseCount} curses, cast=${cast.host1.name}/${cast.host2.name}/${hosts[2]!.name})`,
   );
 
   return { meta, entry };
