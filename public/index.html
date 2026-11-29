@@ -332,6 +332,8 @@
     transition: background .2s, border-color .2s;
   }
   .t-line.active { background: rgba(0, 245, 160, 0.09); border-color: rgba(0, 245, 160, 0.4); }
+  .t-link { color: var(--mint); text-decoration: underline; text-underline-offset: 2px; word-break: break-word; }
+  .t-link:hover { color: #ffffff; }
   .t-spk {
     font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 700;
     text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 2px;
@@ -966,6 +968,17 @@ function esc(s) {
   return String(s || '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
+function linkifyTranscript(s) {
+  const safe = esc(s);
+  return safe.replace(
+    /\b((?:https?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:com|org|net|io|dev|cloud|app|tech|ai|live|technology|builders|run|gg|fm|tv|sh)(?:\/[^\s<>"')]*[^\s<>"').,!?;:])?)/gi,
+    (match) => {
+      const href = /^https?:\/\//i.test(match) ? match : `https://${match}`;
+      return `<a class="t-link" href="${href}" target="_blank" rel="noopener noreferrer">${match}</a>`;
+    }
+  );
+}
+
 // === ASK THE STUDIO (Typed On-Air Q&A -> Slides Smoothly On Air Next) ===
 const askForm = document.getElementById('askForm');
 const askName = document.getElementById('askName');
@@ -1098,7 +1111,7 @@ async function poll() {
         tBox.innerHTML = (np.lines || []).map((l, idx) => `
           <div class="t-line" id="line-${idx}">
             <div class="t-spk ${esc(l.speaker)}">${esc(l.name)}</div>
-            <div>${esc(l.text)}</div>
+            <div>${linkifyTranscript(l.text)}</div>
           </div>
         `).join('');
         tBox.scrollTop = 0;

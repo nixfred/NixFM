@@ -539,6 +539,7 @@ function buildTakeoverPrompts(
 - OBVIOUSLY A BIT TO A CAREFUL LISTENER: ZERO real security details, ZERO real IPs, ZERO real hostnames, ZERO real file paths, ZERO real passwords/keys/tokens/prompts, ZERO real infrastructure names (never say Proxmox, Cloudflare, Tailscale, Icecast, Liquidsoap, or Linux paths). Every "leak" or "hack" detail MUST be obviously invented and hilarious!
 - NO fake emergency alerts, NO fake news about real people or real companies, NOTHING that sounds like a real outage notice or real threat.
 - NEVER claim the takeover is "live" or "unscripted" or "actually hacked" (avoid the word "live" as an adjective — say "on the air" instead).
+- CLICKABLE STATION-SITE URL RULE (MANDATORY): Whenever you mention a real website or news URL during the opening or closing normal turns, explicitly tell listeners they can click the URL right there on the station site!
 - SOUND EFFECT CUES: Insert standalone SFX lines on their own lines using ONLY these exact tags:
   [SFX:STATIC_BURST], [SFX:GLITCH], [SFX:CYBER_CONNECT], [SFX:COMPUTER_LOCK], [SFX:TERMINAL_DENY], [SFX:SYSTEM_CHIME], [SFX:DROPOUT], [SFX:SIGNAL_RESTORE]
   Use 5 to 7 SFX lines placed right where the audio breaks, cyber connections hit, locks trigger, or signal snaps back!

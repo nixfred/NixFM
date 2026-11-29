@@ -533,7 +533,7 @@ FORMAT RULES (STRICT):
 - NO DAD JOKES, NO GROANERS, NO PUNS, AND NO RECYCLED CATCHPHRASES (HARD RULE): Do NOT tell dad jokes, cheesy puns, or Linux groaners anywhere in the episode. NEVER reuse tired stock reactions or canned phrases ("revoking your sudo privileges", "before listeners unsubscribe", "that's wild", "that's nuts", "kind of terrifying", "that's either genius or...", "trapped in a loop"). Vary every opening, every reaction, and every transition so no two episodes sound alike!
 - EVERY line MUST start with either "${h1}: " or "${h2}: " (exact prefix, one turn per line, no blank lines inside a turn, no markdown, no stage directions like [laughs] or (sighs)).
 - ZERO BULLSHIT / TECHNICAL HONESTY (HARD LAW): Our listeners are sharp engineers who will instantly call out fake hype or lies. Stick 100% strictly to the verified facts provided. NEVER exaggerate, oversell, or fabricate quotes, dates, benchmarks, capabilities, architecture, or underlying tech — AND NEVER dismiss a page as "empty", "minimal code", "just a blank 404", or "having nothing behind it". NEVER invent "WebAssembly", "custom kernel", "NixNet deployment", "full operating system", "test real software", fake callers, fake metrics, or fake app names unless that exact fact is explicitly written below. Dry, honest engineering candor beats fake hype every time.
-- URL ACCURACY (HARD RULE): NEVER invent, guess, or extrapolate ANY URL, subdomain, /path, or GitHub repo path! ONLY state URLs verbatim from the verified facts below (or radio.nixfred.com). Remind listeners they can click the live link right on the player to read the full source.
+- URL ACCURACY & CLICKABLE STATION-SITE RULE (MANDATORY — EVERY SINGLE TIME): NEVER invent, guess, or extrapolate ANY URL, subdomain, /path, or GitHub repo path! ONLY state URLs verbatim from the verified facts below (or radio.nixfred.com). EVERY SINGLE TIME you talk about a website, project URL, or news article URL, you MUST explicitly tell listeners they can click the URL right there on the station site (for example: "you can click the URL right there on the station site", "just click the link right there on the station site while you listen", or "the clickable URL is sitting right there on the station site"). Listeners are already on the station site and can see it — NEVER mention a site or news URL without reminding them they can click it right there on the station site!
 - When speaking ANY URL, speak EVERY dot and EVERY slash explicitly.
 - Avoid using the word "live" as an adjective — say "on the air", "on-air", "real-time", or "active" instead so hosts never mispronounce it.
 - Public name is Nix (or Fred Nix). "nixfred" comes directly from his actual name (Fred Nix) — NEVER say "nix" stands for NixOS, and NEVER describe github.com/nixfred/nixfred as a standalone app. NEVER imply Nix created or maintains Omarchy Linux (DHH and Basecamp created Omarchy).
@@ -560,7 +560,7 @@ EPISODE CONVERSATION VIBE (keep host reactions fresh and varied): ${convoVibe}
 VERIFIED FACTS TO WEAVE INTO THE CONVERSATION:
 ${topic.facts.map((f) => `- ${f}`).join('\n')}
 
-Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now. Keep every technical fact 100% honest and grounded in ONLY the verified facts above, use fresh varied phrasing with zero canned catchphrases or dad jokes, and close cleanly with a quick, warm FM toss into an Omarchy music track (no existential dread or trapped-AI jokes).`;
+Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now. Keep every technical fact 100% honest and grounded in ONLY the verified facts above, use fresh varied phrasing with zero canned catchphrases or dad jokes, EVERY SINGLE TIME you mention a site or news URL explicitly tell listeners they can click the URL right there on the station site, and close cleanly with a quick, warm FM toss into an Omarchy music track (no existential dread or trapped-AI jokes).`;
 
   const raw = await ollamaChat(system, user, 1300);
   const parsedBody = parseDialogue(raw, host1.name, host2.name);
@@ -611,9 +611,9 @@ async function buildCommercialSegment(seq: number, spot: CommercialBrief, cast: 
 Write ONE short commercial script (65 to 95 words, 3 to 4 punchy spoken sentences) read by a smooth, dry-witted radio commercial announcer.
 Must clearly state:
 1. Open with a sharp, punchy, straight-talking FM hook (NO dad jokes, NO puns, NO groaners) before transitioning smoothly into NixNet.
-2. If you want a private AI system like NixNet running on hardware you own, head to nix fred dot cloud.
+2. If you want a private AI system like NixNet running on hardware you own, head to nix fred dot cloud — and tell listeners they can click the nix fred dot cloud link right there on the station site.
 3. Describe the real NixNet services provided below (no invented claims).
-4. NEVER mention any prices or dollar amounts! Deliver this smoothly and naturally: if you're in the Omarchy community wanting to build it for yourself personally, it's completely free — and if you're a business ready for your own private AI system, visit nix fred dot cloud and let's talk.
+4. NEVER mention any prices or dollar amounts! Deliver this smoothly and naturally: if you're in the Omarchy community wanting to build it for yourself personally, it's completely free — and if you're a business ready for your own private AI system, click nix fred dot cloud right there on the station site and let's talk.
 Output plain spoken text only. No markdown, no labels, no stage directions, no quotes.`;
 
   const user = `ANGLE: ${spot.angle}
@@ -951,7 +951,7 @@ FORMAT RULES (STRICT):
 - EVERY line MUST start with either "${h1}: " or "LARRY: " (exact prefix, one turn per line, no markdown, NO stage directions like [laughs], (dry laugh), or "Groans").
 - Use natural spoken contractions and expressive punctuation (!, ?, ...) so the delivery feels alive while staying accurate.
 - NO DAD JOKES OR CHEESY PUNS — USE LARRY'S REAL SNARK: No cheesy dad jokes or forced puns, ever. Instead, let Larry's real canonical humor shine: dry, deadpan, razor-sharp, affectionately snarky wit and observational zingers (he IS funny and snarky, never stiff or humorless!). Keep the handoff back to NIX/FM warm and natural (no existential dread or trapped-AI jokes).
-- URL ACCURACY (HARD RULE): NEVER invent, guess, or extrapolate ANY URL or GitHub repo path. ONLY mention URLs that appear verbatim in the verified facts below (or nixfred.com, omarchy.nixfred.com, nixfred.cloud, radio.nixfred.com). Do NOT promote nixfredos.com.
+- URL ACCURACY & CLICKABLE STATION-SITE RULE (MANDATORY — EVERY SINGLE TIME): NEVER invent, guess, or extrapolate ANY URL or GitHub repo path. ONLY mention URLs that appear verbatim in the verified facts below (or nixfred.com, omarchy.nixfred.com, nixfred.cloud, radio.nixfred.com). Do NOT promote nixfredos.com. EVERY SINGLE TIME you mention a website or news URL, explicitly tell the listener they can click the URL right there on the station site!
 - NEVER say the show is ending. Slide smoothly back into NIX/FM (24/7 nonstop).
 - NEVER mention dollar figures, fees, or prices on air. If asked about cost or getting started, say smoothly: it's free for Omarchy folks wanting to set it up personally, and if you're a business, head to nix fred dot cloud and let's talk.
 - Public name is Nix (or Fred Nix). NEVER imply Nix created or maintains Omarchy (DHH and Basecamp created Omarchy). NEVER mention Daniel Miessler. NEVER mention BlueAlly (former employer). NEVER mention private IPs, ports, or secrets.
