@@ -112,12 +112,20 @@ export class TakeoverScheduler {
   private readonly statePath: string;
   private readonly transcriptsDir: string;
   readonly everyNSegments: number;
+  readonly chance: number;
+  readonly minGapTalks: number;
   private state: TakeoverState;
 
-  constructor(stateDir: string, everyN = Number(process.env.TAKEOVER_EVERY_N_SEGMENTS || '5')) {
+  constructor(
+    stateDir: string,
+    chance = Number(process.env.TAKEOVER_CHANCE || '0.10'),
+    minGapTalks = Number(process.env.TAKEOVER_MIN_GAP_TALKS || '2'),
+  ) {
     this.statePath = join(stateDir, 'takeover-state.json');
     this.transcriptsDir = join(stateDir, 'transcripts');
-    this.everyNSegments = Number.isFinite(everyN) && everyN >= 2 ? Math.floor(everyN) : 5;
+    this.chance = Number.isFinite(chance) && chance >= 0 && chance <= 1 ? chance : 0.10;
+    this.minGapTalks = Number.isFinite(minGapTalks) && minGapTalks >= 0 ? Math.floor(minGapTalks) : 2;
+    this.everyNSegments = Math.max(2, Math.round(1 / Math.max(0.01, this.chance)));
     this.state = {
       lastFormat: 0,
       talksSinceLastTakeover: 0,
@@ -160,9 +168,11 @@ export class TakeoverScheduler {
     return ((this.state.lastFormat % 3) + 1) as TakeoverFormat;
   }
 
-  // Fires on every Nth talk segment (default 5th: 4 normal talks -> 5th is a custom cyberpunk Takeover!)
+  // Rolls a 10% chance per talk slot (after at least minGapTalks normal talks so takeovers never cluster back-to-back)
   isDue(): boolean {
-    return this.state.talksSinceLastTakeover >= this.everyNSegments - 1;
+    if (this.chance <= 0) return false;
+    if (this.state.talksSinceLastTakeover < this.minGapTalks) return false;
+    return Math.random() < this.chance;
   }
 
   remainingUntilNext(): number {

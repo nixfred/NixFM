@@ -1612,7 +1612,7 @@ async function main() {
   let talkCount = 0;
 
   console.log(
-    `[producer] NIX/FM Talk Show Producer started (Ollama=${OLLAMA_URL} model=${PRIMARY_MODEL}, bumper=${BUMPER_SEC}s, voices=${ALL_CAST.length} real PocketTTS hosts + Larry, takeoverEvery=${takeoverScheduler.everyNSegments} talks, next=F${takeoverScheduler.nextFormat()} after ${takeoverScheduler.remainingUntilNext()} normal talks)`,
+    `[producer] NIX/FM Talk Show Producer started (Ollama=${OLLAMA_URL} model=${PRIMARY_MODEL}, bumper=${BUMPER_SEC}s, voices=${ALL_CAST.length} real PocketTTS hosts + Larry, takeoverChance=${Math.round(takeoverScheduler.chance * 100)}%, minGap=${takeoverScheduler.minGapTalks} talks, next=F${takeoverScheduler.nextFormat()})`,
   );
 
   const drainListenerQuestions = async (): Promise<boolean> => {
