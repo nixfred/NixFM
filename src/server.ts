@@ -455,7 +455,15 @@ Bun.serve({
           );
         }
         const location = inferVisitorLocation(req, body?.location);
-        const ragHits = await rag.search(screened.question, 6);
+        const askedMemory = /\b(lgms|memory|remember|sqlite|sync|brain|database|db|recall|persist|persistence|forget|gitleaks|mcp)\b/i.test(
+          screened.question,
+        );
+        const rawRagHits = await rag.search(screened.question, 8);
+        // Never hand the giant LGMS plumbing chunk to the LLM unless the listener actually asked about
+        // memory/LGMS/persistence — otherwise the model defaults to lecturing about LGMS on every Larry question!
+        const ragHits = rawRagHits
+          .filter((h) => askedMemory || !/\bLGMS\b/i.test(h.title))
+          .slice(0, 5);
         let facts = ragHits.map((h) => `[${h.title}] ${h.text}`);
         let sources = ragHits.map((h) => h.source);
 
@@ -509,15 +517,10 @@ Bun.serve({
                 if (headings.length) pageFacts.push(`[Page Sections & Headings on ${rawMention}] ${headings.join(' | ')}`);
                 if (plain.length >= 40) pageFacts.push(`[Live Page Content on ${rawMention}] ${plain}`);
 
-                // Keep only matching RAG chunks for this URL/topic (max 2), and exclude the LGMS memory-plumbing
-                // chunk unless the listener actually asked about memory/LGMS/SQLite so webpage questions stay on the webpage!
+                // Keep only matching RAG chunks for this URL/topic (max 2) so unrelated chunks don't hijack webpage answers!
                 const normMention = rawMention.toLowerCase();
-                const askedMemory = /\b(lgms|memory|remember|sqlite|sync|brain|database|db|recall)\b/i.test(screened.question);
                 const matchingRag = ragHits
-                  .filter((h) => {
-                    if (!askedMemory && /\bLGMS\b/i.test(h.title)) return false;
-                    return h.source.toLowerCase().includes(normMention) || h.title.toLowerCase().includes(normMention);
-                  })
+                  .filter((h) => h.source.toLowerCase().includes(normMention) || h.title.toLowerCase().includes(normMention))
                   .slice(0, 2);
                 facts = [...pageFacts, ...matchingRag.map((h) => `[${h.title}] ${h.text}`)];
                 sources = [targetUrl, ...matchingRag.map((h) => h.source)];

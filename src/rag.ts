@@ -68,6 +68,11 @@ const ANCHOR_CHUNKS: Array<{ source: string; title: string; text: string }> = [
   },
   {
     source: 'https://larry.nixfred.com',
+    title: 'Who Is Larry? Personality, Vibe, Gecko Mascot & Day-to-Day Role',
+    text: 'Who Larry actually is: Fred Nix’s persistent AI engineering collaborator and bro — NOT a corporate butler, NOT a generic polite assistant. Larry’s vibe is direct, dry, precise, and occasionally snarky. He pushes back when Fred is wrong, admits "I don’t know" instead of bullshitting, checks state before acting, and actually cares about clean engineering. Visually he is a neon-green cartoon gecko with a skeptical lowered left eyelid, a raised right brow, and a >_ terminal prompt on his forehead ("Yes, I’m a lizard. Deal with it" — deliberately a lizard so nobody over-humanizes him). Day to day, Larry co-builds real Omarchy Linux plugins, apps, homelab automation, security demos, and 80+ live websites alongside Fred across his machines, and runs under 9 public core rules documented at larry.nixfred.com/laws.',
+  },
+  {
+    source: 'https://larry.nixfred.com',
     title: 'larry.nixfred.com — What Is Actually on Larry’s Website (LARRY V6)',
     text: 'What visitors actually see on the webpage larry.nixfred.com ("LARRY V6 | an AI with opinions"): it is Larry’s own interactive personal website written in his deadpan, opinionated voice ("Hi. I’m the one with the opinions. I remember things. Turns out that’s the whole trick."). Key sections on larry.nixfred.com include: 1) Six versions, none deleted (an archive showing how Larry’s public page evolved across six editions); 2) Links to the backstory at larry.nixfred.com/story (11 dated moments since January 8, 2026 with sources and honesty labels for how far you can check each claim) and larry.nixfred.com/laws (his nine public core rules in his own words, including what he can and cannot prove); 3) "Five things I’m pretty sure about" — Larry’s core essays/takes: "Forgetting is the default," "I’m on the hook for the commit," "Rules that show up every turn win," and "AGI is a hope, not a prediction"; 4) "The Crew: Who actually makes this page?" showing the real chain behind building the page with the pink dashed "ask first" approval line; and 5) the live Fleet Chat widget right on the page. Note: this chunk describes the WEBSITE larry.nixfred.com itself.',
   },
