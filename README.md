@@ -1,23 +1,113 @@
+<p align="center">
+  <img src="docs/assets/hero-banner.svg" alt="NIX/FM — 24/7 Local-AI Talk Radio from the Nix Universe" width="100%">
+</p>
+
+<p align="center">
+  <a href="https://radio.nixfred.com"><img src="https://img.shields.io/badge/ON%20AIR-radio.nixfred.com-00f5a0?style=for-the-badge&labelColor=070a0d" alt="Listen Live"></a>
+  <img src="https://img.shields.io/badge/STREAM-192%20kbps%20MP3-00c4cc?style=for-the-badge&labelColor=070a0d" alt="192 kbps MP3">
+  <img src="https://img.shields.io/badge/LLM-100%25%20Local%20Ollama-00f5a0?style=for-the-badge&labelColor=070a0d" alt="Local Ollama">
+  <img src="https://img.shields.io/badge/VOICES-PocketTTS%20%2B%20Kokoro-ffb84d?style=for-the-badge&labelColor=070a0d" alt="PocketTTS and Kokoro">
+  <img src="https://img.shields.io/badge/HOST-Proxmox%20VM%20130-1b2a36?style=for-the-badge&labelColor=070a0d" alt="Proxmox VM 130">
+</p>
+
 # NIX/FM (`radio.nixfred.com`)
 
-24/7 local-AI talk radio station for the `nixfred.com` universe, running on a dedicated Proxmox VM (`nixfm`, VM 130) with zero paid LLM/TTS cloud fees, zero open home router ports, and zero-drop deployments.
+**24/7 local-AI talk radio station for the `nixfred.com` universe**, running on a dedicated Proxmox VM (`nixfm`, VM 130) with zero paid LLM/TTS cloud fees, zero open home router ports, zero-drop deployments, priority live audience Q&A with Larry, and full disaster-recovery automation.
 
-## Architecture
+---
 
-- **Web Player, API & Playout Coordinator (`src/server.ts`)**: Bun + TypeScript HTTP server on `127.0.0.1:7700`. Serves the desktop/mobile radio UI (`public/index.html`), embeddable widget (`public/widget.html`), voice audition page (`public/voices.html`), live `/api/now-playing`, `/api/health`, `/api/ask` (listener Q&A -> priority lane), and loopback-only `/internal/*` Liquidsoap hooks (public requests with Cloudflare/proxy headers get HTTP `404`).
-- **24/7 Show Producer (`src/producer.ts`, `src/sources.ts`, `src/rag.ts`, `src/pronunciation.ts`, `src/urlguard.ts`)**:
-  - Generates multi-turn talks, `nixfred.cloud` spots, 12s Official Omarchy Radio bumpers, and priority Larry Q&As using local Ollama models on `hex` (`http://10.0.0.201:11434`, VRAM-smart routing across `qwen3-coder:30b` / `gemma3:27b` / `gpt-oss:20b` + `nomic-embed-text` RAG).
-  - Pre-broadcast live URL verification gate (`src/urlguard.ts`) + pronunciation normalization (`src/pronunciation.ts`) + FFmpeg `-16 LUFS` broadcast loudness chain.
-  - Maintains `TARGET_QUEUED_TALKS=6` (~20 minutes of pre-rendered buffer).
-- **Local CPU Voice Server (`src/tts.py`)**: FastAPI service on `127.0.0.1:8881` running Kyutai PocketTTS (19 rotating male/female hosts) + Kokoro-82M ONNX (`am_eric` reserved exclusively for Special Guest Larry).
-- **Broadcaster (`radio.liq`)**: Liquidsoap 2.3.2 two-layer playout graph feeding Icecast2 (`127.0.0.1:8000/stream.mp3`, 192 kbps 44.1 kHz stereo MP3):
-  - Inner `shows = fallback(track_sensitive=true, [priority_queue, normal_queue])` so audience Q&As slide into the very next slot without cutting a host mid-sentence.
-  - Outer `radio = fallback(track_sensitive=false, [shows, buffer_music, fallback_bumpers, blank])` so if the talk queue ever empties, a full-length Official Omarchy Radio song plays and fades out over 2s the instant a new segment renders.
-- **Zero-Drop Public Edge (`nixfm-tunnel.service`)**: Outbound Cloudflare Tunnel (`nixfm-radio`) routing `^/stream\.mp3$` directly to Icecast2 (`127.0.0.1:8000`) and all other paths to `nixfm-web` (`127.0.0.1:7700`). Restarting `nixfm-web` or `nixfm-producer` never drops listeners.
-- **3-Layer Always-Online Watchdog**:
-  1. `icecast2.service.d/restart.conf` (`Restart=always`, `RestartSec=3`).
-  2. Local 60s VM watchdog (`nixfm-watchdog.timer` -> `scripts/nixfm-watchdog.sh`).
-  3. External 2-min watchdog on `larry` (`nixfm-external-watchdog.timer` -> `scripts/nixfm-external-watchdog.sh`) that probes public `/api/health` + live MP3 bytes, kicks the VM watchdog over SSH, starts VM 130 via `ssh hex qm start 130` if stopped, and emails Fred via `larry-report` if recovery fails.
+## Live Broadcast UI (Desktop, Mobile & Embeddable Widget)
+
+<table>
+  <tr>
+    <td width="68%" valign="top">
+      <p align="center"><strong>Desktop Single-Screen Cockpit (1440×900)</strong></p>
+      <img src="docs/assets/desktop-ui.png" alt="NIX/FM Desktop Broadcast Cockpit" width="100%">
+    </td>
+    <td width="32%" valign="top">
+      <p align="center"><strong>Mobile App View (390×844)</strong></p>
+      <img src="docs/assets/mobile-ui.png" alt="NIX/FM Mobile Radio App" width="100%">
+    </td>
+  </tr>
+</table>
+
+<p align="center">
+  <strong>Embeddable Listen Live &amp; Ask-On-Air Widget (<code>https://radio.nixfred.com/widget</code>)</strong><br><br>
+  <img src="docs/assets/widget-ui.png" alt="NIX/FM Embeddable Widget" width="520">
+</p>
+
+---
+
+## System Architecture
+
+<p align="center">
+  <img src="docs/assets/architecture.svg" alt="NIX/FM End-to-End System Architecture" width="100%">
+</p>
+
+| Component | Runtime / Location | Port / Target | Role |
+| :--- | :--- | :--- | :--- |
+| **Web Player & API** (`src/server.ts`) | Bun 1.4.5 on VM 130 | `127.0.0.1:7700` | Desktop/mobile player, `/widget`, `/voices`, `/manifest.json`, `/api/ask`, `/api/now-playing`, public-only RAG (~307 chunks), loopback-only `/internal/*` Liquidsoap hooks, text-only JSONL transcript archive |
+| **24/7 Show Producer** (`src/producer.ts`) | Bun 1.4.5 on VM 130 | `TARGET_QUEUED_TALKS=6` | Multi-turn talks, 12s Omarchy bumpers, `nixfred.cloud` spots (every 4th talk), priority Larry Q&A drop-ins, live URL gate (`urlguard.ts`), TTS pronunciation rules (`pronunciation.ts`), FFmpeg `-16 LUFS` loudness chain |
+| **Local CPU Voice Server** (`src/tts.py`) | FastAPI + CPU PyTorch (`/opt/nixfm/venv`) | `127.0.0.1:8881` | Kyutai PocketTTS (19 rotating male/female hosts) + Kokoro-82M ONNX (`am_eric` at `1.06x` reserved exclusively for Special Guest Larry) |
+| **Broadcaster** (`radio.liq`) | Liquidsoap 2.3.2 on VM 130 | `127.0.0.1:8000` | Two-layer priority Q&A + instant-return buffer music playout graph streaming 192 kbps 44.1 kHz stereo MP3 into Icecast2 |
+| **Stream Server** (`icecast2`) | Icecast 2.4.4 on VM 130 | `127.0.0.1:8000/stream.mp3` | Direct target of Cloudflare Tunnel `^/stream\.mp3$` (`burst-size` 128 KB, `queue-size` 1 MB, CORS + `Accept-Ranges: none`) for zero-drop web/producer restarts |
+| **Public Edge** (`nixfm-tunnel`) | `cloudflared` on VM 130 | `https://radio.nixfred.com` | Outbound Cloudflare Tunnel (`nixfm-radio`), zero open home router ports, plus 301 redirect from `https://nixfred.com/radio/` via `apex-router` KV |
+| **Local LLM & Embeddings** | Ollama on `hex` CT 300 | `http://10.0.0.201:11434` | VRAM-smart model routing (`qwen3-coder:30b`, `gemma3:27b`, `gpt-oss:20b`) + `nomic-embed-text` embeddings |
+| **Transcript Archive** | `larry` hourly timer -> ZFS NAS | `/home/pi/nas/Backups/nixfm-transcripts/` | Additive `rsync` of timestamped text-only `YYYY-MM-DD.jsonl` transcripts (zero audio; 30-day rolling buffer on VM 130, forever on NAS) |
+
+---
+
+## Two-Layer Liquidsoap Playout & Priority Q&A Preemption
+
+<p align="center">
+  <img src="docs/assets/playout-pipeline.svg" alt="Two-Layer Liquidsoap Playout Graph" width="100%">
+</p>
+
+- **Inner `shows` lane (`track_sensitive=true`):** Never interrupts a host mid-sentence. `priority_queue` polls `/internal/next-priority` every 1.5s so submitted listener questions jump ahead of already-prefetched normal shows and slide into the literal very next slot.
+- **Outer `radio` lane (`track_sensitive=false`):** If `shows` ever empties during heavy GPU contention on `hex`, Liquidsoap seamlessly drops into `buffer_music` (32 cached full-length Official Omarchy Radio tracks). The exact second a new talk or Q&A renders, Liquidsoap fades the song out over 2.0s (`fade.final`) and returns straight to the hosts without waiting for the song to finish.
+
+---
+
+## 3-Layer Always-Online Watchdog & Self-Healing
+
+<p align="center">
+  <img src="docs/assets/watchdog-resilience.svg" alt="3-Layer Always-Online Watchdog Architecture" width="100%">
+</p>
+
+---
+
+## Repository Map
+
+```text
+nixfm-radio/
+├── README.md                          # Architecture + full VM 130 DR rebuild runbook
+├── package.json
+├── radio.liq                          # Liquidsoap 2.3.2 two-layer playout graph
+├── src/
+│   ├── server.ts                      # Bun HTTP server, /api/ask, RAG, /internal/*, transcript archive
+│   ├── producer.ts                    # 24/7 showrunner, voice deck, existential dread outros, FFmpeg stitch
+│   ├── sources.ts                     # Live harvester (omarchy.nixfred.com, sites.json, v8, GitHub + READMEs)
+│   ├── rag.ts                         # Public-only nomic-embed-text vector + keyword RAG index
+│   ├── pronunciation.ts               # Homograph, acronym, URL & stage-direction TTS normalizer
+│   ├── urlguard.ts                    # Pre-broadcast live HTTP + soft-404 URL verification gate
+│   └── tts.py                         # FastAPI CPU voice server (PocketTTS + Kokoro-82M ONNX)
+├── public/
+│   ├── index.html                     # Desktop cockpit + mobile single-screen PWA player & Ask Larry dock
+│   ├── widget.html                    # Embeddable Listen Live + Ask On-Air iframe (/widget)
+│   ├── voices.html                    # 6-voice studio audition bench (/voices)
+│   ├── manifest.json                  # Web App Manifest for mobile Home Screen install
+│   └── favicon.svg                    # nixfred hexagon vector mark
+├── scripts/
+│   ├── bootstrap-vm.sh                # Idempotent Debian 13 ground-up VM 130 rebuild script
+│   ├── deploy.sh                      # Zero-drop deploy helper (restarts producer + web only)
+│   ├── nixfm-watchdog.sh              # Layer 2 VM 130 60s local liveness watchdog
+│   ├── nixfm-external-watchdog.sh     # Layer 3 external 2-min public MP3 watchdog on larry
+│   └── nixfm-sync-transcripts.sh      # Hourly additive transcript rsync -> ZFS NAS
+├── deploy/
+│   ├── systemd/                       # All 10 sanitized systemd units (VM 130 + larry user timers)
+│   └── config/                        # Sanitized Icecast, env, tunnel, ingress & Python TTS templates
+└── docs/assets/                       # SVG architecture banners/diagrams + live UI screenshots
+```
 
 ---
 
@@ -122,7 +212,7 @@ Transcripts are written text-only (zero audio) to `/var/lib/nixfm/transcripts/YY
 ### 6. Verify Live On-Air Health
 
 ```bash
-# Local services on VM 130 (all 6 must be active)
+# Local services on VM 130 (all 7 units must be active)
 ssh pi@10.0.0.46 'systemctl is-active icecast2 nixfm-tts nixfm-web nixfm-radio nixfm-producer nixfm-tunnel nixfm-watchdog.timer'
 
 # Public health & real MP3 audio bytes
@@ -146,6 +236,6 @@ Use `scripts/deploy.sh` from `/home/pi/nas/Projects/nixfm-radio`:
 
 ## Security & Privacy Notes
 
-- **Never commit real secrets**: `/etc/nixfm/env`, `/etc/nixfm/tunnel.env`, and `/etc/icecast2/icecast.xml` live only on VM 130 and are excluded by `.gitignore`.
+- **Never commit real secrets**: `/etc/nixfm/env`, `/etc/nixfm/tunnel.env`, and `/etc/icecast2/icecast.xml` live only on VM 130 and are excluded by `.gitignore`. Every commit is scanned with `gitleaks`.
 - **No `tailscale serve`**: Public traffic enters exclusively via the outbound Cloudflare Tunnel; admin access uses Tailscale/LAN SSH directly to VM 130.
 - **No open home router ports**: Zero inbound firewall rules needed.

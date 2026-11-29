@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 250" width="1200" height="250" role="img" aria-label="NIX/FM 3-Layer Always-Online Watchdog and Recovery Loop">
+  <defs>
+    <linearGradient id="bgW" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#060a0e"/>
+      <stop offset="100%" stop-color="#0c141c"/>
+    </linearGradient>
+    <marker id="wMint" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#00f5a0"/>
+    </marker>
+    <marker id="wAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#ffb84d"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="250" rx="16" fill="url(#bgW)" stroke="#1b2f3f" stroke-width="2"/>
+  <text x="28" y="36" fill="#00f5a0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" font-weight="800" letter-spacing="1.2">3-LAYER ALWAYS-ONLINE WATCHDOG &amp; SELF-HEALING ESCALATION</text>
+  <line x1="28" y1="48" x2="1172" y2="48" stroke="#182a38" stroke-width="1.2"/>
+
+  <!-- Layer 1 -->
+  <rect x="28" y="72" width="262" height="150" rx="10" fill="#0d1a23" stroke="#00c4cc" stroke-width="1.6"/>
+  <text x="44" y="96" fill="#00c4cc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="800">LAYER 1 · SYSTEMD (3s)</text>
+  <text x="44" y="116" fill="#eaf3f7" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">VM 130 Process Guard</text>
+  <text x="44" y="138" fill="#9db6c6" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• icecast2.service.d/restart.conf</text>
+  <text x="44" y="155" fill="#9db6c6" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• All 6 nixfm-* units set to</text>
+  <text x="44" y="170" fill="#00f5a0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">  Restart=always (2–5s)</text>
+  <text x="44" y="198" fill="#7c98aa" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">Catches instant daemon crashes</text>
+
+  <!-- Layer 2 -->
+  <rect x="330" y="72" width="276" height="150" rx="10" fill="#0d1a23" stroke="#00f5a0" stroke-width="1.6"/>
+  <text x="346" y="96" fill="#00f5a0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="800">LAYER 2 · VM WATCHDOG (60s)</text>
+  <text x="346" y="116" fill="#eaf3f7" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">nixfm-watchdog.timer (VM 130)</text>
+  <text x="346" y="138" fill="#9db6c6" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• Checks Icecast /stream.mp3 mount</text>
+  <text x="346" y="155" fill="#9db6c6" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• Checks web, tts, producer, tunnel</text>
+  <text x="346" y="172" fill="#9db6c6" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• 2-fail threshold + 5m cooldown</text>
+  <text x="346" y="198" fill="#7c98aa" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">Restarts only the unhealthy unit</text>
+
+  <!-- Layer 3 -->
+  <rect x="646" y="72" width="286" height="150" rx="10" fill="#171610" stroke="#ffb84d" stroke-width="1.6"/>
+  <text x="662" y="96" fill="#ffb84d" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="800">LAYER 3 · EXTERNAL (2m)</text>
+  <text x="662" y="116" fill="#eaf3f7" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">nixfm-external-watchdog (larry)</text>
+  <text x="662" y="138" fill="#d7c9b0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• Probes public /api/health</text>
+  <text x="662" y="155" fill="#d7c9b0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• Pulls ≥16 KB real MP3 bytes</text>
+  <text x="662" y="172" fill="#00f5a0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• On 3 fails: SSH kick VM 130</text>
+  <text x="662" y="189" fill="#ffb84d" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• If VM down: ssh hex qm start 130</text>
+  <text x="662" y="206" fill="#7c98aa" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">Survives tunnel &amp; VM hangs</text>
+
+  <!-- Alert / DR -->
+  <rect x="972" y="72" width="200" height="150" rx="10" fill="#1d1118" stroke="#ff5c8a" stroke-width="1.6"/>
+  <text x="988" y="96" fill="#ff5c8a" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="800">ESCALATE + DR</text>
+  <text x="988" y="118" fill="#eaf3f7" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">Still down after auto-heal?</text>
+  <text x="988" y="142" fill="#e0b8c5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• HTML email via</text>
+  <text x="988" y="158" fill="#ff5c8a" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">  larry-report</text>
+  <text x="988" y="182" fill="#e0b8c5" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• Clean rebuild via</text>
+  <text x="988" y="198" fill="#00f5a0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">  bootstrap-vm.sh</text>
+
+  <!-- Arrows -->
+  <line x1="290" y1="147" x2="326" y2="147" stroke="#00f5a0" stroke-width="2" marker-end="url(#wMint)"/>
+  <line x1="606" y1="147" x2="642" y2="147" stroke="#ffb84d" stroke-width="2" marker-end="url(#wAmber)"/>
+  <line x1="932" y1="147" x2="968" y2="147" stroke="#ffb84d" stroke-width="2" marker-end="url(#wAmber)"/>
+</svg>

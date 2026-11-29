@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500" width="1200" height="500" role="img" aria-label="NIX/FM End-to-End System Architecture">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#060a0e"/>
+      <stop offset="100%" stop-color="#0b131a"/>
+    </linearGradient>
+    <marker id="arrowMint" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#00f5a0"/>
+    </marker>
+    <marker id="arrowTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#00c4cc"/>
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#ffb84d"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="500" rx="16" fill="url(#bg)" stroke="#1b2f3f" stroke-width="2"/>
+
+  <!-- Header -->
+  <text x="28" y="38" fill="#00f5a0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15" font-weight="800" letter-spacing="1.4">SYSTEM ARCHITECTURE // ZERO-DROP LOCAL-AI BROADCAST PIPELINE</text>
+  <text x="1172" y="38" text-anchor="end" fill="#6f8da0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">NO CLOUD LLM TOKENS · NO OPEN HOME PORTS · NO TAILSCALE SERVE</text>
+  <line x1="28" y1="52" x2="1172" y2="52" stroke="#182a38" stroke-width="1.2"/>
+
+  <!-- Zone 1: hex CT 300 Ollama -->
+  <rect x="28" y="74" width="228" height="252" rx="12" fill="#0c151e" stroke="#244357" stroke-width="1.5"/>
+  <text x="44" y="98" fill="#00c4cc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="800">HOST: hex (CT 300)</text>
+  <text x="44" y="116" fill="#7c98aa" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">128 GB Unified · Radeon 8060S</text>
+
+  <rect x="44" y="132" width="196" height="84" rx="8" fill="#101e2a" stroke="#00c4cc" stroke-opacity="0.5"/>
+  <text x="56" y="154" fill="#eaf3f7" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700">Ollama (:11434)</text>
+  <text x="56" y="173" fill="#9fb9c9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">• qwen3-coder:30b (fast)</text>
+  <text x="56" y="190" fill="#9fb9c9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">• gemma3:27b / gpt-oss:20b</text>
+  <text x="56" y="207" fill="#00f5a0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">VRAM-warm /api/ps routing</text>
+
+  <rect x="44" y="228" width="196" height="80" rx="8" fill="#101e2a" stroke="#1f3b4d"/>
+  <text x="56" y="250" fill="#eaf3f7" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700">Vector Embeddings</text>
+  <text x="56" y="269" fill="#9fb9c9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">• nomic-embed-text</text>
+  <text x="56" y="286" fill="#9fb9c9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10.5">• 307+ public RAG chunks</text>
+  <text x="56" y="301" fill="#7c98aa" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">Zero private data indexed</text>
+
+  <!-- Zone 2: VM 130 nixfm -->
+  <rect x="292" y="74" width="596" height="252" rx="12" fill="#0b141c" stroke="#00f5a0" stroke-opacity="0.45" stroke-width="1.8"/>
+  <text x="310" y="98" fill="#00f5a0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="800">PROXMOX VM 130: nixfm (10.0.0.46 · Debian 13 · 4 vCPU · 4 GB RAM)</text>
+
+  <!-- Producer -->
+  <rect x="310" y="114" width="175" height="92" rx="8" fill="#101d28" stroke="#00f5a0" stroke-opacity="0.5"/>
+  <text x="322" y="135" fill="#00f5a0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="800">nixfm-producer</text>
+  <text x="322" y="152" fill="#c9dde8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">Bun · TARGET_QUEUED=6</text>
+  <text x="322" y="168" fill="#8ea9ba" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• URL live gate (urlguard)</text>
+  <text x="322" y="183" fill="#8ea9ba" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• TTS pronunciation rules</text>
+  <text x="322" y="198" fill="#8ea9ba" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• FFmpeg -16 LUFS stitch</text>
+
+  <!-- TTS -->
+  <rect x="310" y="218" width="175" height="92" rx="8" fill="#101d28" stroke="#00c4cc" stroke-opacity="0.5"/>
+  <text x="322" y="239" fill="#00c4cc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="800">nixfm-tts (:8881)</text>
+  <text x="322" y="256" fill="#c9dde8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">FastAPI · CPU PyTorch</text>
+  <text x="322" y="272" fill="#8ea9ba" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• PocketTTS (19 hosts)</text>
+  <text x="322" y="287" fill="#8ea9ba" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• Kokoro-82M (am_eric)</text>
+  <text x="322" y="302" fill="#8ea9ba" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• Dynamic prosody temp</text>
+
+  <!-- Liquidsoap -->
+  <rect x="514" y="114" width="166" height="92" rx="8" fill="#101d28" stroke="#ffb84d" stroke-opacity="0.6"/>
+  <text x="526" y="135" fill="#ffb84d" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="800">nixfm-radio</text>
+  <text x="526" y="152" fill="#c9dde8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">Liquidsoap 2.3.2</text>
+  <text x="526" y="168" fill="#8ea9ba" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• Priority Q&amp;A lane</text>
+  <text x="526" y="183" fill="#8ea9ba" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• Instant-fade music</text>
+  <text x="526" y="198" fill="#8ea9ba" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• 192k MP3 encode</text>
+
+  <!-- Web server -->
+  <rect x="514" y="218" width="166" height="92" rx="8" fill="#101d28" stroke="#00f5a0" stroke-opacity="0.5"/>
+  <text x="526" y="239" fill="#00f5a0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="800">nixfm-web (:7700)</text>
+  <text x="526" y="256" fill="#c9dde8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">Bun HTTP + Public RAG</text>
+  <text x="526" y="272" fill="#8ea9ba" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• Desktop &amp; Mobile UI</text>
+  <text x="526" y="287" fill="#8ea9ba" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• /api/ask &amp; /widget</text>
+  <text x="526" y="302" fill="#8ea9ba" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• /internal/* loopback</text>
+
+  <!-- Icecast2 -->
+  <rect x="708" y="114" width="162" height="92" rx="8" fill="#13222e" stroke="#00f5a0" stroke-width="1.5"/>
+  <text x="720" y="135" fill="#00f5a0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="800">icecast2 (:8000)</text>
+  <text x="720" y="152" fill="#c9dde8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">/stream.mp3 · 192k</text>
+  <text x="720" y="168" fill="#8ea9ba" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• 128 KB connect burst</text>
+  <text x="720" y="183" fill="#8ea9ba" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• CORS + no-ranges</text>
+  <text x="720" y="198" fill="#00c4cc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">Direct tunnel target</text>
+
+  <!-- Cloudflared -->
+  <rect x="708" y="218" width="162" height="92" rx="8" fill="#13222e" stroke="#ffb84d" stroke-width="1.5"/>
+  <text x="720" y="239" fill="#ffb84d" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="800">nixfm-tunnel</text>
+  <text x="720" y="256" fill="#c9dde8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">cloudflared outbound</text>
+  <text x="720" y="272" fill="#00f5a0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">^/stream\.mp3$ → :8000</text>
+  <text x="720" y="287" fill="#00c4cc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">/* (UI/API)   → :7700</text>
+  <text x="720" y="302" fill="#8ea9ba" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">Zero-drop web deploys</text>
+
+  <!-- Zone 3: Public Edge & Listeners -->
+  <rect x="924" y="74" width="248" height="252" rx="12" fill="#0c151e" stroke="#ffb84d" stroke-opacity="0.55" stroke-width="1.5"/>
+  <text x="940" y="98" fill="#ffb84d" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="800">PUBLIC EDGE (CLOUDFLARE)</text>
+
+  <rect x="940" y="116" width="216" height="86" rx="8" fill="#101e2a" stroke="#ffb84d" stroke-opacity="0.45"/>
+  <text x="952" y="138" fill="#eaf3f7" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700">radio.nixfred.com</text>
+  <text x="952" y="156" fill="#9fb9c9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• TLS + CDN + Geo headers</text>
+  <text x="952" y="172" fill="#9fb9c9" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• nixfred.com/radio → 301</text>
+  <text x="952" y="188" fill="#00f5a0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• /internal/* blocked (404)</text>
+
+  <rect x="940" y="216" width="216" height="94" rx="8" fill="#101e2a" stroke="#00f5a0" stroke-opacity="0.45"/>
+  <text x="952" y="238" fill="#00f5a0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="700">Listeners Worldwide</text>
+  <text x="952" y="256" fill="#c9dde8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• Desktop 2-col cockpit</text>
+  <text x="952" y="272" fill="#c9dde8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• Mobile PWA + MediaSession</text>
+  <text x="952" y="288" fill="#c9dde8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">• Embeddable /widget</text>
+  <text x="952" y="303" fill="#00c4cc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">Live Q&amp;A → Larry on air next</text>
+
+  <!-- Zone 4: Bottom Ops Strip (larry + ZFS NAS + Watchdog) -->
+  <rect x="28" y="356" width="1144" height="118" rx="12" fill="#0a1219" stroke="#1e3648" stroke-width="1.5"/>
+  <text x="46" y="380" fill="#00c4cc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="800">COMPANION OPS: HOST larry (VM 105) + ZFS NAS + DUAL PRIVATE GIT REPOS</text>
+
+  <rect x="46" y="394" width="352" height="66" rx="8" fill="#101c26" stroke="#1f3b4d"/>
+  <text x="60" y="415" fill="#00f5a0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">External Public Watchdog (2-min timer)</text>
+  <text x="60" y="432" fill="#9db6c6" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">Probes /api/health + ≥16 KB MP3 bytes</text>
+  <text x="60" y="447" fill="#7c98aa" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">SSH recover → hex qm start 130 → larry-report email</text>
+
+  <rect x="418" y="394" width="364" height="66" rx="8" fill="#101c26" stroke="#1f3b4d"/>
+  <text x="432" y="415" fill="#00c4cc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">Hourly Text Transcript Archive → ZFS NAS</text>
+  <text x="432" y="432" fill="#9db6c6" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">VM 130 /var/lib/nixfm/transcripts/*.jsonl (30d)</text>
+  <text x="432" y="447" fill="#7c98aa" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">Additive rsync → /home/pi/nas/Backups/nixfm-transcripts/</text>
+
+  <rect x="802" y="394" width="352" height="66" rx="8" fill="#101c26" stroke="#1f3b4d"/>
+  <text x="816" y="415" fill="#ffb84d" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="700">Dual Private Source + DR Rebuild Package</text>
+  <text x="816" y="432" fill="#9db6c6" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">Forgejo + GitHub (gitleaks verified, 0 secrets)</text>
+  <text x="816" y="447" fill="#7c98aa" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="9.5">bootstrap-vm.sh rebuilds VM 130 from scratch in ~10m</text>
+
+  <!-- Connecting Arrows -->
+  <line x1="256" y1="162" x2="306" y2="162" stroke="#00c4cc" stroke-width="2" marker-end="url(#arrowTeal)"/>
+  <line x1="398" y1="206" x2="398" y2="215" stroke="#00c4cc" stroke-width="1.8" marker-end="url(#arrowTeal)"/>
+  <line x1="485" y1="158" x2="510" y2="158" stroke="#00f5a0" stroke-width="2" marker-end="url(#arrowMint)"/>
+  <line x1="597" y1="218" x2="597" y2="209" stroke="#00f5a0" stroke-width="1.8" marker-end="url(#arrowMint)"/>
+  <line x1="680" y1="158" x2="704" y2="158" stroke="#ffb84d" stroke-width="2" marker-end="url(#arrowAmber)"/>
+  <line x1="680" y1="264" x2="704" y2="264" stroke="#00c4cc" stroke-width="2" marker-end="url(#arrowTeal)"/>
+  <line x1="789" y1="206" x2="789" y2="215" stroke="#00f5a0" stroke-width="1.8" marker-end="url(#arrowMint)"/>
+  <line x1="870" y1="256" x2="920" y2="178" stroke="#ffb84d" stroke-width="2.2" marker-end="url(#arrowAmber)"/>
+  <line x1="597" y1="326" x2="597" y2="352" stroke="#00c4cc" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arrowTeal)"/>
+</svg>
