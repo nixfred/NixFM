@@ -402,7 +402,7 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
   }
   .shell {
     height: 100vh; max-width: 1120px; margin: 0 auto; padding: 14px 16px;
-    display: grid; grid-template-rows: auto auto 1fr; gap: 12px;
+    display: grid; grid-template-rows: auto auto auto 1fr; gap: 10px;
   }
   header {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -417,7 +417,22 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
   .live-link {
     font-family: 'JetBrains Mono', monospace; font-size: 11.5px; font-weight: 700;
     color: #04120e; background: var(--mint); padding: 6px 12px; border-radius: 7px; text-decoration: none;
+    white-space: nowrap;
   }
+  .live-strip {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: linear-gradient(90deg, rgba(0, 245, 160, 0.12), rgba(0, 196, 204, 0.08));
+    border: 1px solid rgba(0, 245, 160, 0.38); border-radius: 9px; padding: 8px 13px;
+    font-family: 'JetBrains Mono', monospace; font-size: 11.5px;
+  }
+  .live-strip-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .live-dot {
+    width: 8px; height: 8px; border-radius: 50%; background: #ff4d6d;
+    box-shadow: 0 0 10px #ff4d6d; flex-shrink: 0; animation: pulseDot 1.6s ease-in-out infinite;
+  }
+  @keyframes pulseDot { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.82); } }
+  .live-now-title { color: var(--text); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .live-now-tag { color: var(--mint); font-weight: 800; flex-shrink: 0; }
   .player-card {
     background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
     display: flex; flex-direction: column; gap: 10px;
@@ -472,6 +487,15 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
     </a>
     <a class="live-link" href="/">TUNE IN LIVE &rarr;</a>
   </header>
+
+  <div class="live-strip">
+    <div class="live-strip-left">
+      <span class="live-dot"></span>
+      <span class="live-now-tag">ON AIR NOW</span>
+      <span id="liveNowTitle" class="live-now-title">24/7 Nix Universe Talk Radio &middot; radio.nixfred.com</span>
+    </div>
+    <a class="live-link" href="/">JOIN LIVE STREAM &rarr;</a>
+  </div>
 
   <section class="player-card">
     <div>
@@ -540,6 +564,21 @@ document.getElementById('copyBtn').addEventListener('click', async () => {
     document.getElementById('copyMsg').textContent = ${JSON.stringify(shareUrl)};
   }
 });
+async function pollLiveBanner() {
+  try {
+    const r = await fetch('/api/now-playing', { cache: 'no-store' });
+    if (!r.ok) return;
+    const d = await r.json();
+    const el = document.getElementById('liveNowTitle');
+    if (el && d?.nowPlaying?.title) {
+      const listeners = Number(d.listeners || 0);
+      const lSuffix = listeners > 0 ? \` (\${listeners} listening)\` : '';
+      el.textContent = \`\${d.nowPlaying.title}\${lSuffix}\`;
+    }
+  } catch {}
+}
+pollLiveBanner();
+setInterval(pollLiveBanner, 15000);
 </script>
 </body>
 </html>`;

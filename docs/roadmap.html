@@ -189,7 +189,7 @@
 
 <script id="roadmap-state" type="application/json">
 {
-  "updatedAt": "2026-11-29T14:39:00-05:00",
+  "updatedAt": "2026-11-29T17:20:00-05:00",
   "station": "NIX/FM (radio.nixfred.com)",
   "items": [
     {
@@ -197,8 +197,8 @@
       "wave": 1,
       "priority": 1,
       "status": "done",
-      "title": "4. Steel-Man Co-Host Debates (Every 3rd Regular Talk)",
-      "summary": "Every 3rd regular talk show switches to an explicit two-sided engineering debate: Host 1 argues the builder/pro case while Host 2 delivers a sharp, grounded counter-argument on tradeoffs and failure modes, ending with a crisp verdict.",
+      "title": "Steel-Man Co-Host Debates (Every 3rd Regular Talk)",
+      "summary": "Every 3rd regular talk switches to an explicit two-sided engineering debate with grounded tradeoffs and a crisp verdict.",
       "files": "src/producer.ts"
     },
     {
@@ -206,8 +206,8 @@
       "wave": 1,
       "priority": 2,
       "status": "done",
-      "title": "5. Larry's Unfiltered 45-60s Solo Drop-Ins",
-      "summary": "Short solo 45-60 second Larry interstitials (am_eric over a subtle -24 dB dark cyber synth bed) every 6th regular talk with persisted anti-repeat history covering deadpan engineering hot takes and Linux/AI craft stories.",
+      "title": "Larry's Unfiltered 45-60s Solo Drop-Ins",
+      "summary": "Short solo 45-60s Larry interstitials (am_eric over subtle -24 dB cyber synth bed) every 6th regular talk with persisted anti-repeat history.",
       "files": "src/larry-dropin.ts, src/producer.ts"
     },
     {
@@ -215,36 +215,63 @@
       "wave": 1,
       "priority": 3,
       "status": "done",
-      "title": "3. Top-of-the-Hour Station IDs + Live Atlanta Weather + Event Countdowns",
-      "summary": "Crisp 15-20s top-of-the-hour FM station IDs with exact Eastern Time, live Atlanta weather via Open-Meteo (graceful offline fallback), cyber ID stingers, and automatic Sunday Builders Club X Space countdowns whenever within 24 hours.",
+      "title": "Top-of-the-Hour Station IDs + Atlanta Weather + Event Countdowns",
+      "summary": "Crisp 15-20s top-of-the-hour FM station IDs with exact Eastern Time, live Atlanta weather via Open-Meteo, and automatic Sunday Builders Club countdowns.",
       "files": "src/station-id.ts, src/producer.ts"
-    },
-    {
-      "id": "community-pulse",
-      "wave": 2,
-      "priority": 4,
-      "status": "todo",
-      "title": "1. Live X & GitHub Community Pulse ('Who Shipped Today')",
-      "summary": "Hourly spotlight pulling fresh Omarchy community PRs, new plugin releases, and notable @SundayBuildClub / builder X posts so contributors hear their real shipped work shouted out on air.",
-      "files": "src/sources.ts, src/news.ts"
-    },
-    {
-      "id": "two-way-reactions",
-      "wave": 2,
-      "priority": 5,
-      "status": "todo",
-      "title": "2. Two-Way Studio Reactions & Next-Topic Voting",
-      "summary": "Compact 1-click reaction buttons (Slaps, Roast This, More Like This) plus 3 upcoming topic vote pills on the player that feed directly into the next show's intro without breaking the one-screen cockpit.",
-      "files": "src/server.ts, public/index.html, src/producer.ts"
     },
     {
       "id": "clip-that-share",
       "wave": 1,
+      "priority": 4,
+      "status": "done",
+      "title": "Instant 'Clip That' Full-Segment + Omarchy Intro/Outro Bumper Share",
+      "summary": "One-click Clip button packages the entire segment with 8s Official Omarchy Radio bumpers on both sides (-16 LUFS, cached MP3), shareable /clip/:id player page, and prominent Clip to X UI + every-other-segment host callouts.",
+      "files": "src/clip-engine.ts, src/server.ts, public/index.html, src/producer.ts"
+    },
+    {
+      "id": "p0-url-crash-accuracy-omarchy-version",
+      "wave": 1,
+      "priority": 5,
+      "status": "done",
+      "title": "P0: Stop Long-URL Markdown Crash, Exact Station Links & Omarchy 4.6rc1 Truth",
+      "summary": "Stripped Markdown [url](url) double-reads, clean domain-only TTS for long article slugs (www. dropped), generic hub guard so nixfred.com never overwrites specific subdomain links like murder.nixfred.com, and locked Omarchy latest version to 4.6rc1 across prompts & safeguards.",
+      "files": "src/pronunciation.ts, public/index.html, src/producer.ts, src/takeover.ts, src/larry-dropin.ts"
+    },
+    {
+      "id": "pack-a-voice-pronunciation-sfx",
+      "wave": 1,
       "priority": 6,
       "status": "done",
-      "title": "6. Instant 'Clip That' Full-Segment + Intro/Outro Bumper Share",
-      "summary": "One-click Clip button on the live player and recent history automatically packages the entire segment with Official Omarchy Radio bumper music on both sides (-16 LUFS, cached MP3), copies the shareable /clip/:id player page link, and gives instant MP3 download and X share.",
-      "files": "src/clip-engine.ts, src/server.ts, public/index.html"
+      "title": "Pack A: Sentence-Chunked PocketTTS, Stereo Pan, Pronunciation, Adjectives & Diverse Calmer SFX",
+      "summary": "Sentence-level PocketTTS chunking + curly-quote strip, subtle L/R stereo studio pan + Larry am_eric EQ match, ALL-CAPS & tech-token fixes, banned 'unsettling'/'terrifying' with 50+ fresh adjectives, 12 new organic acoustic studio SFX (112 total) at 2-3 cues/show with cross-family non-repetition.",
+      "files": "src/tts.py, src/pronunciation.ts, src/tech-pronunciation.json, src/sfx-library.ts, src/producer.ts"
+    },
+    {
+      "id": "pack-b-growth-funnel-showcraft",
+      "wave": 1,
+      "priority": 7,
+      "status": "done",
+      "title": "Pack B: Clip-to-Live Funnel, Dynamic Radio OG Cards & Coming-Up-Next Teases",
+      "summary": "Added live pulsing 'ON AIR NOW -> JOIN LIVE STREAM' bar to every /clip/:id page, dynamic live-show OG/X preview cards on radio.nixfred.com, and alternating 5-second 'Coming Up Next' bumper teases.",
+      "files": "src/clip-engine.ts, src/server.ts, src/producer.ts"
+    },
+    {
+      "id": "pack-c-community-pulse",
+      "wave": 1,
+      "priority": 8,
+      "status": "done",
+      "title": "Pack C1: Live GitHub Community Pulse ('Who Shipped Today')",
+      "summary": "Live GitHub harvester pulling fresh Omarchy community repos & basecamp/omarchy releases (45m cache, 48h dedupe) so builders hear their real shipped work shouted out by handle and clip it to X.",
+      "files": "src/community-pulse.ts, src/sources.ts"
+    },
+    {
+      "id": "pack-c-reactions-voting-rss",
+      "wave": 1,
+      "priority": 9,
+      "status": "done",
+      "title": "Pack C2: Zero-Scroll Studio Reactions, Next-Topic Voting & Daily Podcast RSS (/feed.xml)",
+      "summary": "Compact single-row zero-scroll reaction pills & next-topic voting strip on the player wired directly into producer.ts, plus an auto-generated Podcast RSS 2.0 feed at /feed.xml.",
+      "files": "src/server.ts, public/index.html, src/producer.ts"
     }
   ]
 }

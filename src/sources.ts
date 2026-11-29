@@ -6,6 +6,7 @@
 
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { CommunityPulseHarvester } from './community-pulse.ts';
 import { RealNewsHarvester } from './news.ts';
 
 // topic-cooldowns.json and omarchy-deck.json are rewritten on every topic; the producer restarts often
@@ -655,6 +656,7 @@ export class UniverseHarvester {
   private cycle = 0;
   private splitTurn = 0;
   private newsHarvester = new RealNewsHarvester();
+  private communityPulse = new CommunityPulseHarvester();
 
   private async ensureCooldownsLoaded() {
     if (this.cooldownsLoaded) return;
@@ -825,9 +827,27 @@ export class UniverseHarvester {
   //   (The Register -> Phoronix -> Hacker News) with 7-day persisted NO-DUPLICATE dedupe & live article grounding!
   // - 50% (even turns: 2, 4, 6, ...) = Existing Nix Universe rotation as-is (aiwatch 30m, cogmesh 1/hr,
   //   40% omarchy.nixfred.com exhaustive deck, nixfred.com portal, v8 B-Sides, GitHub + READMEs, NixNet).
-  async nextTopic(): Promise<TopicBrief> {
+  async nextTopic(preferredCategory?: 'omarchy' | 'ai' | 'nix'): Promise<TopicBrief> {
     await this.ensureCooldownsLoaded();
     await this.loadOmarchyCatalog();
+
+    // Honor listener studio poll votes directly when listeners voted for a theme!
+    if (preferredCategory === 'omarchy') {
+      const pulse = await this.communityPulse.nextPulseTopic().catch(() => null);
+      if (pulse) return await this.markUsed(pulse);
+      const om = await this.nextOmarchyCatalogSegment();
+      if (om) return await this.markUsed(om);
+    } else if (preferredCategory === 'ai') {
+      const ai = await this.nextAiWatchTopic().catch(() => null);
+      if (ai) return await this.markUsed(ai);
+      const news = await this.newsHarvester.nextRealNewsTopic();
+      if (news) return await this.markUsed(news);
+    } else if (preferredCategory === 'nix') {
+      const site = await this.nextPortalRegistrySite();
+      if (site) return await this.markUsed(site);
+      const v8 = await this.nextV8BSideTopic();
+      if (v8) return await this.markUsed(v8);
+    }
 
     this.splitTurn += 1;
     const isNewsSlot = this.splitTurn % 2 === 1;
@@ -861,8 +881,12 @@ export class UniverseHarvester {
       if (slot === 2) return await this.nextPortalRegistrySite();
       // Slot 4 = nixfred.com/v8/ B-Side Webpage
       if (slot === 4) return await this.nextV8BSideTopic();
-      // Slot 0 = Rotate non-Omarchy real apps (SIGKILL/Nix64/vm2lxc/GitHub wire) & Portal/Larry/Meta/NixNet
-      if (lap % 3 === 0) return this.pickFrom(APP_SPOTLIGHTS);
+      // Slot 0 = Rotate Community Pulse ("Who Shipped Today") + real apps & GitHub/Portal/NixNet
+      if (lap % 3 === 0) {
+        const pulse = await this.communityPulse.nextPulseTopic().catch(() => null);
+        if (pulse) return pulse;
+        return this.pickFrom(APP_SPOTLIGHTS);
+      }
       if (lap % 3 === 1) return await this.fetchLiveGithubTopic();
       return this.pickFrom(PORTAL_AND_NIXNET);
     };

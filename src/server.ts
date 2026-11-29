@@ -247,6 +247,143 @@ const history: Array<Pick<SegmentMeta, 'id' | 'type' | 'title' | 'subtitle' | 's
 const askRateMap = new Map<string, number>();
 const ASK_COOLDOWN_MS = 45_000;
 
+// Live Studio Reactions (per-segment counters) & Next-Topic Listener Poll (persisted to topic-poll.json)
+const TOPIC_POLL_FILE = join(STATE_DIR, 'topic-poll.json');
+type ReactionKind = 'fire' | 'hottake' | 'factcheck';
+type PollOptionId = 'omarchy' | 'ai' | 'nix';
+const POLL_LABELS: Record<PollOptionId, string> = {
+  omarchy: 'Omarchy & Linux Craft',
+  ai: 'AI Infra & Local Models',
+  nix: 'Nix Universe Deep Cuts',
+};
+
+const segmentReactions = new Map<string, { fire: number; hottake: number; factcheck: number }>();
+const reactRateMap = new Map<string, number>();
+
+interface TopicPollState {
+  cycleId: number;
+  votes: Record<PollOptionId, number>;
+  voters: string[];
+  updatedAt: string;
+}
+
+function emptyPollState(cycleId = Date.now()): TopicPollState {
+  return { cycleId, votes: { omarchy: 0, ai: 0, nix: 0 }, voters: [], updatedAt: new Date().toISOString() };
+}
+
+async function readTopicPoll(): Promise<TopicPollState> {
+  try {
+    const parsed = JSON.parse(await readFile(TOPIC_POLL_FILE, 'utf8')) as Partial<TopicPollState>;
+    if (parsed && parsed.votes && typeof parsed.cycleId === 'number') {
+      return {
+        cycleId: parsed.cycleId,
+        votes: {
+          omarchy: Number(parsed.votes.omarchy || 0),
+          ai: Number(parsed.votes.ai || 0),
+          nix: Number(parsed.votes.nix || 0),
+        },
+        voters: Array.isArray(parsed.voters) ? parsed.voters.slice(-200) : [],
+        updatedAt: String(parsed.updatedAt || new Date().toISOString()),
+      };
+    }
+  } catch {}
+  return emptyPollState();
+}
+
+function getReactionsFor(segId: string | null | undefined): { fire: number; hottake: number; factcheck: number } {
+  if (!segId) return { fire: 0, hottake: 0, factcheck: 0 };
+  return segmentReactions.get(segId) || { fire: 0, hottake: 0, factcheck: 0 };
+}
+
+function escXml(s: string): string {
+  return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]!));
+}
+
+async function buildPodcastRssXml(publicOrigin: string): Promise<string> {
+  const clipsDir = join(STATE_DIR, 'clips');
+  let entries: string[] = [];
+  try {
+    entries = (await readdir(clipsDir)).filter((f) => f.endsWith('.json'));
+  } catch {
+    entries = [];
+  }
+
+  // If fewer than 2 clips exist yet, auto-package the currently airing talk segment so /feed.xml is never empty!
+  if (entries.length < 2 && current.segment && current.segment.type !== 'bumper') {
+    try {
+      await clipEngine.createClip(current.segment.id, history as unknown as SegmentMeta[]);
+      entries = (await readdir(clipsDir)).filter((f) => f.endsWith('.json'));
+    } catch {}
+  }
+
+  const items: Array<{
+    clipId: string;
+    title: string;
+    subtitle: string;
+    durationSec: number;
+    createdAt: string;
+    mp3Bytes: number;
+  }> = [];
+
+  for (const f of entries) {
+    try {
+      const rec = JSON.parse(await readFile(join(clipsDir, f), 'utf8'));
+      const mp3Stat = await stat(rec.mp3Path || join(clipsDir, `${rec.clipId}.mp3`)).catch(() => null);
+      if (!mp3Stat || mp3Stat.size < 2000) continue;
+      items.push({
+        clipId: String(rec.clipId),
+        title: String(rec.title || 'NIX/FM Studio Clip'),
+        subtitle: String(rec.subtitle || 'NIX/FM · radio.nixfred.com'),
+        durationSec: Number(rec.durationSec || 0),
+        createdAt: String(rec.createdAt || new Date().toISOString()),
+        mp3Bytes: mp3Stat.size,
+      });
+    } catch {}
+  }
+
+  items.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const top = items.slice(0, 25);
+  const nowRfc = new Date().toUTCString();
+  const base = publicOrigin.replace(/\/+$/, '');
+
+  const itemXml = top
+    .map((it) => {
+      const link = `${base}/clip/${encodeURIComponent(it.clipId)}`;
+      const mp3 = `${base}/clips/${encodeURIComponent(it.clipId)}.mp3`;
+      const pubDate = new Date(it.createdAt || Date.now()).toUTCString();
+      const mins = Math.floor(it.durationSec / 60);
+      const secs = Math.round(it.durationSec % 60);
+      const durStr = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      return `    <item>
+      <title>${escXml(it.title)}</title>
+      <link>${escXml(link)}</link>
+      <guid isPermaLink="true">${escXml(link)}</guid>
+      <pubDate>${escXml(pubDate)}</pubDate>
+      <description>${escXml(`${it.subtitle} — Full segment clip with Official Omarchy Radio intro & outro bumpers from NIX/FM (radio.nixfred.com).`)}</description>
+      <enclosure url="${escXml(mp3)}" length="${it.mp3Bytes}" type="audio/mpeg" />
+      <itunes:duration>${durStr}</itunes:duration>
+    </item>`;
+    })
+    .join('\n');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>NIX/FM — Best of 24/7 Nix Universe Talk Radio</title>
+    <link>${escXml(base)}</link>
+    <atom:link href="${escXml(base)}/feed.xml" rel="self" type="application/rss+xml" />
+    <description>Highlight clips, engineering debates, Larry's solo hot takes, and Omarchy community spotlights from NIX/FM (radio.nixfred.com), complete with Official Omarchy Radio bumpers.</description>
+    <language>en-us</language>
+    <lastBuildDate>${escXml(nowRfc)}</lastBuildDate>
+    <itunes:author>NIX/FM Studio (Fred Nix &amp; Larry)</itunes:author>
+    <itunes:explicit>false</itunes:explicit>
+    <itunes:category text="Technology" />
+${itemXml}
+  </channel>
+</rss>
+`;
+}
+
 // Prune expired rate-limit entries so the map cannot grow without bound (one entry per public IP ever seen).
 setInterval(() => {
   const cutoff = Date.now() - ASK_COOLDOWN_MS;
@@ -785,6 +922,12 @@ Bun.serve({
       }));
       const prioOnDeck = prefetchedPriority && prefetchedPriority.id !== current.segment?.id ? 1 : 0;
       const elapsedSec = current.segment ? Math.max(0, (Date.now() - current.startedAtMs) / 1000) : 0;
+      const pollState = await readTopicPoll();
+      const pollOptions = (['omarchy', 'ai', 'nix'] as PollOptionId[]).map((id) => ({
+        id,
+        label: POLL_LABELS[id],
+        votes: pollState.votes[id] || 0,
+      }));
       return Response.json(
         {
           station: 'NIX/FM',
@@ -793,6 +936,12 @@ Bun.serve({
           verifiedFredViewer: isDirectVerifiedFred(req, peerIp),
           pendingQuestions: pendingQs.length + prioMetas.length + prioOnDeck,
           elapsedSec: Number(elapsedSec.toFixed(1)),
+          reactions: getReactionsFor(current.segment?.id),
+          topicPoll: {
+            cycleId: pollState.cycleId,
+            options: pollOptions,
+            totalVotes: pollOptions.reduce((a, b) => a + b.votes, 0),
+          },
           nowPlaying: current.segment
             ? {
                 id: current.segment.id,
@@ -813,6 +962,88 @@ Bun.serve({
         },
         { headers: CORS_HEADERS },
       );
+    }
+
+    if (path === '/api/react' && req.method === 'POST') {
+      try {
+        const body = (await req.json().catch(() => ({}))) as { kind?: string; segmentId?: string };
+        const kind = body.kind as ReactionKind;
+        if (kind !== 'fire' && kind !== 'hottake' && kind !== 'factcheck') {
+          return Response.json({ ok: false, error: 'Invalid reaction' }, { status: 400, headers: CORS_HEADERS });
+        }
+        const segId = String(body.segmentId || current.segment?.id || '').trim();
+        if (!segId) {
+          return Response.json({ ok: false, error: 'No active segment' }, { status: 400, headers: CORS_HEADERS });
+        }
+        const ip = req.headers.get('cf-connecting-ip') || peerIp || 'anon';
+        const rk = `${ip}:${segId}:${kind}`;
+        const now = Date.now();
+        if (now - (reactRateMap.get(rk) || 0) < 3000) {
+          return Response.json({ ok: true, reactions: getReactionsFor(segId), throttled: true }, { headers: CORS_HEADERS });
+        }
+        reactRateMap.set(rk, now);
+        if (reactRateMap.size > 2000) reactRateMap.clear();
+        const cur = segmentReactions.get(segId) || { fire: 0, hottake: 0, factcheck: 0 };
+        cur[kind] += 1;
+        segmentReactions.set(segId, cur);
+        if (segmentReactions.size > 40) {
+          const oldestKey = segmentReactions.keys().next().value;
+          if (oldestKey) segmentReactions.delete(oldestKey);
+        }
+        return Response.json({ ok: true, reactions: cur }, { headers: CORS_HEADERS });
+      } catch {
+        return Response.json({ ok: false, error: 'Reaction failed' }, { status: 500, headers: CORS_HEADERS });
+      }
+    }
+
+    if (path === '/api/vote' && req.method === 'POST') {
+      try {
+        const body = (await req.json().catch(() => ({}))) as { optionId?: string };
+        const opt = body.optionId as PollOptionId;
+        if (opt !== 'omarchy' && opt !== 'ai' && opt !== 'nix') {
+          return Response.json({ ok: false, error: 'Invalid poll option' }, { status: 400, headers: CORS_HEADERS });
+        }
+        const ip = req.headers.get('cf-connecting-ip') || peerIp || 'anon';
+        const poll = await readTopicPoll();
+        const alreadyVoted = !isDirectVerifiedFred(req, peerIp) && poll.voters.includes(ip);
+        if (!alreadyVoted) {
+          poll.votes[opt] = (poll.votes[opt] || 0) + 1;
+          poll.voters.push(ip);
+          poll.updatedAt = new Date().toISOString();
+          await writeFileAtomic(TOPIC_POLL_FILE, JSON.stringify(poll, null, 2));
+        }
+        const options = (['omarchy', 'ai', 'nix'] as PollOptionId[]).map((id) => ({
+          id,
+          label: POLL_LABELS[id],
+          votes: poll.votes[id] || 0,
+        }));
+        return Response.json(
+          {
+            ok: true,
+            alreadyVoted,
+            topicPoll: {
+              cycleId: poll.cycleId,
+              options,
+              totalVotes: options.reduce((a, b) => a + b.votes, 0),
+            },
+          },
+          { headers: CORS_HEADERS },
+        );
+      } catch {
+        return Response.json({ ok: false, error: 'Vote failed' }, { status: 500, headers: CORS_HEADERS });
+      }
+    }
+
+    if (path === '/feed.xml' || path === '/rss.xml') {
+      const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
+      const xml = await buildPodcastRssXml(publicOrigin);
+      return new Response(xml, {
+        headers: {
+          'Content-Type': 'application/rss+xml; charset=utf-8',
+          'Cache-Control': 'public, max-age=120',
+          ...CORS_HEADERS,
+        },
+      });
     }
 
     if (path === '/internal/next-priority') {
@@ -1040,9 +1271,37 @@ Bun.serve({
     }
 
     if (path === '/' || path === '/index.html') {
-      return new Response(Bun.file(join(PUBLIC_DIR, 'index.html')), {
-        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' },
-      });
+      try {
+        const html = await readFile(join(PUBLIC_DIR, 'index.html'), 'utf8');
+        const seg = current.segment;
+        const publicUrl = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
+        const escMeta = (s: string) =>
+          String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+        const ogTitle = seg?.title
+          ? `ON AIR: ${seg.title} — NIX/FM`
+          : 'NIX/FM — 24/7 Talk Radio from the Nix Universe';
+        const ogDesc = seg?.subtitle
+          ? `${seg.subtitle} · Listen live 24/7 on radio.nixfred.com with synced transcripts, Omarchy Radio bumpers, and one-click X clips.`
+          : '24/7 live talk radio covering nixfred.com, Omarchy Linux, AI infrastructure, and tech news. Press the Clip button to share any segment to X.';
+        const ogTags = [
+          `<meta property="og:type" content="website">`,
+          `<meta property="og:site_name" content="NIX/FM">`,
+          `<meta property="og:url" content="${escMeta(publicUrl)}">`,
+          `<meta property="og:title" content="${escMeta(ogTitle)}">`,
+          `<meta property="og:description" content="${escMeta(ogDesc)}">`,
+          `<meta name="twitter:card" content="summary_large_image">`,
+          `<meta name="twitter:title" content="${escMeta(ogTitle)}">`,
+          `<meta name="twitter:description" content="${escMeta(ogDesc)}">`,
+        ].join('\n');
+        const injected = html.replace('</head>', `${ogTags}\n</head>`);
+        return new Response(injected, {
+          headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' },
+        });
+      } catch {
+        return new Response(Bun.file(join(PUBLIC_DIR, 'index.html')), {
+          headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' },
+        });
+      }
     }
 
     return new Response('Not found', { status: 404 });

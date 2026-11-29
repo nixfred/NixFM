@@ -185,7 +185,7 @@ VOICE & STYLE:
 - Short punchy declaratives, conversational contractions, clean breathing commas for smooth TTS delivery.
 - 105 to 140 spoken words total (roughly 45 to 55 seconds).
 - Start with a quick signature 4-to-7-word solo intro (e.g. "Larry here on NIX/FM for sixty seconds..."), deliver the hot take with a killer deadpan observation, remind listeners they can click the link right there in their browser to check out the page, and close with a 1-line toss back to the main desk.
-- HARD RULES: NEVER use "wild", "terrifying", "insane", "crazy", "mind-blowing", or "live" as an adjective. NEVER invent fake benchmarks, prices, or private IPs/paths. Output plain spoken text only (no markdown, no labels, no stage directions).${avoidBlock}`;
+- HARD RULES: NEVER use "wild", "terrifying", "unsettling", "insane", "crazy", "mind-blowing", or "live" as an adjective. Current Omarchy Linux release is 4.6rc1 (NEVER cite outdated 3.x versions like Omarchy 3.14). NEVER output Markdown [text](url) links or long news URL slugs. NEVER invent fake benchmarks, prices, or private IPs/paths. Output plain spoken text only (no markdown, no labels, no stage directions).${avoidBlock}`;
 
   const user = `TOPIC: ${seed.title}
 DIRECTION: ${seed.prompt}

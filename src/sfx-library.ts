@@ -119,7 +119,30 @@ export type SfxKind =
   | 'WOODBLOCK_POP'
   | 'COWBELL_HIT'
   | 'GLASS_CHIME'
-  | 'WARP_DROP';
+  | 'WARP_DROP'
+  // 12 NEW warm acoustic, musical, newsroom & organic foley studio SFX (distinct non-synth textures!)
+  | 'RHODES_CHORD_WARM'
+  | 'MARIMBA_DOUBLE_TAP'
+  | 'ACOUSTIC_PLUCK_BRIGHT'
+  | 'BRASS_RADIO_STAB'
+  | 'NEWSROOM_TELETYPE'
+  | 'TYPEWRITER_CARRIAGE'
+  | 'WOOD_DESK_KNOCK'
+  | 'WARM_BELL_CHIME'
+  | 'CAMERA_CLICK_DOUBLE'
+  | 'VINYL_STOP_CRISP'
+  | 'JAZZ_BRUSH_SWISH'
+  | 'SUB_THUMP_CLEAN';
+
+export type SfxAcousticFamily =
+  | 'keys_music'
+  | 'percussion'
+  | 'foley_mech'
+  | 'chime_bell'
+  | 'vinyl_tape'
+  | 'whoosh_brush'
+  | 'bass_impact'
+  | 'cyber_synth';
 
 export type VoiceEffect = 'clean' | 'glitch' | 'pirate' | 'system';
 
@@ -1101,78 +1124,253 @@ export const SFX_CATALOG: Record<SfxKind, SfxSpec> = {
       '0.26*(lt(t,0.42)*sin(2*PI*(180+620*t)*t)*(t/0.42)*(t/0.42)+between(t,0.42,0.80)*sin(2*PI*(135*exp(-4.5*(t-0.42))+48)*t)*exp(-4.2*(t-0.42)))',
     postFilter: `highpass=f=48,lowpass=f=4800,aecho=0.85:0.75:38:0.18,volume=-5dB,afade=t=in:st=0:d=0.02,afade=t=out:st=0.72:d=0.12,${DEFAULT_LIMITER}`,
   },
+  // === 12 WARM ACOUSTIC, MUSICAL, NEWSROOM & ORGANIC FOLEY STUDIO SFX ===
+  RHODES_CHORD_WARM: {
+    kind: 'RHODES_CHORD_WARM',
+    category: 'studio',
+    durationSec: 1.05,
+    hint: 'lush warm Rhodes electric piano major-9th broadcast chord',
+    expr:
+      '0.22*(0.36*sin(2*PI*261.63*t)*exp(-2.8*t)+0.32*sin(2*PI*329.63*t)*exp(-3.0*t)+0.28*sin(2*PI*392.00*t)*exp(-3.2*t)+0.24*sin(2*PI*493.88*t)*exp(-3.5*t)+0.18*sin(2*PI*587.33*t)*exp(-4.2*t))*(0.88+0.12*sin(2*PI*4.8*t))',
+    postFilter: `highpass=f=120,lowpass=f=3600,aecho=0.85:0.78:48:0.22,volume=-6dB,afade=t=in:st=0:d=0.015,afade=t=out:st=0.82:d=0.23,${DEFAULT_LIMITER}`,
+  },
+  MARIMBA_DOUBLE_TAP: {
+    kind: 'MARIMBA_DOUBLE_TAP',
+    category: 'accent',
+    durationSec: 0.56,
+    hint: 'warm woody rosewood marimba two-note podcast accent',
+    expr:
+      '0.28*(between(t,0.02,0.26)*(0.75*sin(2*PI*392.00*t)+0.25*sin(2*PI*1568.0*t)*exp(-28*(t-0.02)))*exp(-13*(t-0.02))+between(t,0.20,0.54)*(0.75*sin(2*PI*523.25*t)+0.25*sin(2*PI*2093.0*t)*exp(-28*(t-0.20)))*exp(-11*(t-0.20)))',
+    postFilter: `highpass=f=180,lowpass=f=4200,aecho=0.88:0.72:26:0.15,volume=-5dB,afade=t=out:st=0.46:d=0.10,${DEFAULT_LIMITER}`,
+  },
+  ACOUSTIC_PLUCK_BRIGHT: {
+    kind: 'ACOUSTIC_PLUCK_BRIGHT',
+    category: 'accent',
+    durationSec: 0.72,
+    hint: 'crisp acoustic guitar two-string harmonic pluck',
+    expr:
+      '0.25*(between(t,0.01,0.40)*(0.55*sin(2*PI*329.63*t)+0.30*sin(2*PI*659.25*t)*exp(-6*(t-0.01))+0.18*sin(2*PI*988.88*t)*exp(-10*(t-0.01)))*exp(-5.5*(t-0.01))+between(t,0.14,0.70)*(0.55*sin(2*PI*440.00*t)+0.30*sin(2*PI*880.00*t)*exp(-6*(t-0.14))+0.15*sin(2*PI*1320.0*t)*exp(-11*(t-0.14)))*exp(-4.8*(t-0.14)))',
+    postFilter: `highpass=f=160,lowpass=f=5600,aecho=0.86:0.75:32:0.18,volume=-6dB,afade=t=out:st=0.58:d=0.14,${DEFAULT_LIMITER}`,
+  },
+  BRASS_RADIO_STAB: {
+    kind: 'BRASS_RADIO_STAB',
+    category: 'studio',
+    durationSec: 0.62,
+    hint: 'punchy late-night FM brass horn chord stab',
+    expr:
+      '0.24*min(1,t/0.025)*exp(-4.8*t)*(0.42*sin(2*PI*233.08*t)+0.28*sin(2*PI*466.16*t)+0.22*sin(2*PI*293.66*t)+0.22*sin(2*PI*349.23*t)+0.16*sin(2*PI*698.46*t)+0.12*sin(2*PI*932.33*t))',
+    postFilter: `highpass=f=130,lowpass=f=3800,acompressor=threshold=-16dB:ratio=3:attack=5:release=80,aecho=0.85:0.75:35:0.18,volume=-6dB,afade=t=out:st=0.46:d=0.16,${DEFAULT_LIMITER}`,
+  },
+  NEWSROOM_TELETYPE: {
+    kind: 'NEWSROOM_TELETYPE',
+    category: 'foley',
+    durationSec: 0.78,
+    hint: 'authentic classic newsroom wire teletype rattle',
+    noise: {
+      color: 'white',
+      amplitude: 0.36,
+      af:
+        'bandpass=f=2400:width_type=h:w=2200,' +
+        "volume='if(lt(mod(t*19,1),0.28),1.0,0.03)*if(lt(t,0.03),t/0.03,if(gt(t,0.68),(0.78-t)/0.10,1.0))':eval=frame," +
+        `volume=-7dB,${DEFAULT_LIMITER}`,
+    },
+  },
+  TYPEWRITER_CARRIAGE: {
+    kind: 'TYPEWRITER_CARRIAGE',
+    category: 'foley',
+    durationSec: 0.74,
+    hint: 'rapid mechanical typewriter taps into bright carriage bell ding',
+    expr:
+      '0.25*((between(t,0.03,0.05)+between(t,0.11,0.13)+between(t,0.19,0.21)+between(t,0.26,0.28))*sin(2*PI*1650*t)*exp(-40*mod(t,0.08))+between(t,0.34,0.72)*(0.65*sin(2*PI*2217.46*t)+0.35*sin(2*PI*4434.92*t)*exp(-10*(t-0.34)))*exp(-7.5*(t-0.34)))',
+    postFilter: `highpass=f=420,lowpass=f=7600,volume=-6dB,afade=t=out:st=0.62:d=0.12,${DEFAULT_LIMITER}`,
+  },
+  WOOD_DESK_KNOCK: {
+    kind: 'WOOD_DESK_KNOCK',
+    category: 'foley',
+    durationSec: 0.46,
+    hint: 'two resonant hollow wooden studio desk knocks',
+    expr:
+      '0.32*(between(t,0.02,0.16)*(0.65*sin(2*PI*165*t)+0.35*sin(2*PI*345*t))*exp(-32*(t-0.02))+between(t,0.18,0.40)*(0.65*sin(2*PI*178*t)+0.35*sin(2*PI*360*t))*exp(-28*(t-0.18)))',
+    postFilter: `bandpass=f=280:width_type=h:w=420,volume=-4dB,afade=t=out:st=0.36:d=0.10,${DEFAULT_LIMITER}`,
+  },
+  WARM_BELL_CHIME: {
+    kind: 'WARM_BELL_CHIME',
+    category: 'studio',
+    durationSec: 0.96,
+    hint: 'clean harmonic tubular broadcast bell chime',
+    expr:
+      '0.24*(0.50*sin(2*PI*659.25*t)*exp(-3.4*t)+0.30*sin(2*PI*1318.51*t)*exp(-4.4*t)+0.22*sin(2*PI*1975.53*t)*exp(-5.8*t)+0.15*sin(2*PI*987.77*t)*exp(-4.0*t))',
+    postFilter: `highpass=f=320,lowpass=f=6400,aecho=0.86:0.78:42:0.20,volume=-6dB,afade=t=in:st=0:d=0.008,afade=t=out:st=0.78:d=0.18,${DEFAULT_LIMITER}`,
+  },
+  CAMERA_CLICK_DOUBLE: {
+    kind: 'CAMERA_CLICK_DOUBLE',
+    category: 'foley',
+    durationSec: 0.34,
+    hint: 'crisp mechanical DSLR double shutter click-clack',
+    noise: {
+      color: 'white',
+      amplitude: 0.42,
+      af:
+        'bandpass=f=3100:width_type=h:w=3600,' +
+        "volume='if(between(t,0.02,0.055),1.0,if(between(t,0.13,0.175),0.85,0.0))':eval=frame," +
+        `volume=-6dB,${DEFAULT_LIMITER}`,
+    },
+  },
+  VINYL_STOP_CRISP: {
+    kind: 'VINYL_STOP_CRISP',
+    category: 'comedy',
+    durationSec: 0.64,
+    hint: 'classic turntable motor power-down pitch drop',
+    expr:
+      '0.26*(0.55*sin(2*PI*(340*exp(-4.4*t)+38)*t)+0.30*sin(2*PI*(680*exp(-4.4*t)+76)*t)+0.15*sin(2*PI*(1020*exp(-4.4*t)+114)*t))*exp(-2.8*t)',
+    postFilter: `highpass=f=55,lowpass=f=3200,volume=-5dB,afade=t=in:st=0:d=0.015,afade=t=out:st=0.52:d=0.12,${DEFAULT_LIMITER}`,
+  },
+  JAZZ_BRUSH_SWISH: {
+    kind: 'JAZZ_BRUSH_SWISH',
+    category: 'studio',
+    durationSec: 0.58,
+    hint: 'soft smooth jazz snare brush sweep transition',
+    noise: {
+      color: 'pink',
+      amplitude: 0.30,
+      af:
+        'highpass=f=2200,lowpass=f=7200,' +
+        "volume='sin(PI*t/0.58)*sin(PI*t/0.58)':eval=frame," +
+        `volume=-8dB,${DEFAULT_LIMITER}`,
+    },
+  },
+  SUB_THUMP_CLEAN: {
+    kind: 'SUB_THUMP_CLEAN',
+    category: 'accent',
+    durationSec: 0.48,
+    hint: 'clean deep studio sub-bass thump punctuation',
+    expr:
+      '0.32*sin(2*PI*(110*exp(-9.5*t)+46)*t)*exp(-6.5*t)',
+    postFilter: `highpass=f=38,lowpass=f=260,volume=-4dB,afade=t=in:st=0:d=0.008,afade=t=out:st=0.38:d=0.10,${DEFAULT_LIMITER}`,
+  },
 };
 
 export const ALL_SFX_KINDS = Object.keys(SFX_CATALOG) as SfxKind[];
 export const VALID_SFX_KINDS = new Set<SfxKind>(ALL_SFX_KINDS);
 export const SFX_COUNT = ALL_SFX_KINDS.length;
 
-// Rich, cyber-loaded pools across all 100 SFX so every show gets tons of variety!
+// Group every SFX into 8 distinct acoustic families so regular talks NEVER stack two similar-sounding cues!
+const SFX_FAMILY_OVERRIDES: Partial<Record<SfxKind, SfxAcousticFamily>> = {
+  RHODES_CHORD_WARM: 'keys_music',
+  ACOUSTIC_PLUCK_BRIGHT: 'keys_music',
+  BRASS_RADIO_STAB: 'keys_music',
+  SYNTH_STAB: 'keys_music',
+  SYNTH_ARP_UP: 'keys_music',
+  SYNTH_ARP_DOWN: 'keys_music',
+  SAD_TROMBONE: 'keys_music',
+  SPARKLE_RISE: 'keys_music',
+  MARIMBA_DOUBLE_TAP: 'percussion',
+  RIMSHOT: 'percussion',
+  WOODBLOCK_POP: 'percussion',
+  COWBELL_HIT: 'percussion',
+  WOOD_DESK_KNOCK: 'percussion',
+  GONG_SOFT: 'percussion',
+  APPLAUSE_BURST: 'percussion',
+  NEWSROOM_TELETYPE: 'foley_mech',
+  TYPEWRITER_CARRIAGE: 'foley_mech',
+  CAMERA_CLICK_DOUBLE: 'foley_mech',
+  CAMERA_SHUTTER: 'foley_mech',
+  KEY_CLACK: 'foley_mech',
+  MIC_SWITCH: 'foley_mech',
+  CASH_REGISTER: 'foley_mech',
+  CLOCK_TICK: 'foley_mech',
+  SWITCH_BANK: 'foley_mech',
+  HDD_SEEK: 'foley_mech',
+  FLOPPY_GRIND: 'foley_mech',
+  DOT_MATRIX: 'foley_mech',
+  MECH_SERVO: 'foley_mech',
+  WARM_BELL_CHIME: 'chime_bell',
+  STUDIO_BELL: 'chime_bell',
+  DOORBELL_STUDIO: 'chime_bell',
+  PHONE_RING: 'chime_bell',
+  GLASS_CHIME: 'chime_bell',
+  QUANTUM_CHIME: 'chime_bell',
+  SYSTEM_CHIME: 'chime_bell',
+  NOTIFICATION_PING: 'chime_bell',
+  PING_ECHO: 'chime_bell',
+  ARCADE_COIN: 'chime_bell',
+  VINYL_STOP_CRISP: 'vinyl_tape',
+  RECORD_SCRATCH: 'vinyl_tape',
+  TAPE_REWIND: 'vinyl_tape',
+  TAPE_STOP: 'vinyl_tape',
+  VINYL_CRACKLE_POP: 'vinyl_tape',
+  DIAL_TUNE: 'vinyl_tape',
+  STATIC_BURST: 'vinyl_tape',
+  DROPOUT: 'vinyl_tape',
+  JAZZ_BRUSH_SWISH: 'whoosh_brush',
+  WHOOSH_IN: 'whoosh_brush',
+  WHOOSH_OUT: 'whoosh_brush',
+  OUTRO_SWISH: 'whoosh_brush',
+  AIRLOCK_HISS: 'whoosh_brush',
+  NEON_SWEEP: 'whoosh_brush',
+  SCANNER_SWEEP: 'whoosh_brush',
+  SUB_THUMP_CLEAN: 'bass_impact',
+  BASS_DROP: 'bass_impact',
+  DRAMATIC_BOOM: 'bass_impact',
+  MIC_DROP: 'bass_impact',
+  SUB_IMPACT_REVERB: 'bass_impact',
+  CYBER_BASS_GROWL: 'bass_impact',
+  ZERO_DAY_DROP: 'bass_impact',
+  WARP_DROP: 'bass_impact',
+  SONAR_DEEP: 'bass_impact',
+};
+
+export function getSfxAcousticFamily(kind: SfxKind): SfxAcousticFamily {
+  return SFX_FAMILY_OVERRIDES[kind] || 'cyber_synth';
+}
+
+// Rebalanced pools: regular talk/news/qa lead with warm organic studio/music/foley/percussion/vinyl/chime cues;
+// heavy cyber synths stay punchy in Takeovers & Larry drop-ins!
 export const SFX_BY_MODE: Record<'talk' | 'news' | 'qa' | 'larry' | 'commercial' | 'takeover', SfxKind[]> = {
   talk: [
-    'WHOOSH_IN', 'WHOOSH_OUT', 'RADIO_STINGER', 'STUDIO_BELL', 'MIC_SWITCH',
-    'TAPE_REWIND', 'TAPE_STOP', 'DIAL_TUNE', 'RIMSHOT', 'RECORD_SCRATCH',
-    'SAD_TROMBONE', 'AIRHORN_LIGHT', 'CASH_REGISTER', 'MIC_DROP', 'DRAMATIC_BOOM',
-    'SUSPENSE_STING', 'POP_BLIP', 'SPRING_BOING', 'KEY_CLACK', 'COMPILE_OK',
-    'BUILD_FAIL', 'MODEM_CHIRP', 'SERVER_HUM_UP', 'PING_ECHO', 'PACKET_ZIP',
-    'HDD_SEEK', 'NOTIFICATION_PING', 'POWER_DOWN', 'AI_WAKE', 'LASER_ZAP',
-    'SCANNER_SWEEP', 'HOLOGRAM_HUM', 'QUANTUM_CHIME', 'ROBOT_BLEEP', 'TELEPORT_WARP',
-    'MATRIX_CASCADE', 'SHIELD_UP', 'APPLAUSE_BURST', 'CAMERA_SHUTTER', 'CLOCK_TICK',
-    'GONG_SOFT', 'SPARKLE_RISE', 'BASS_DROP', 'SYNTH_STAB', 'OUTRO_SWISH',
-    // New cyber & variety additions
-    'CYBER_BREACH', 'NEON_SWEEP', 'NEURAL_SYNC', 'MAINFRAME_BOOT', 'FIREWALL_BLOCK',
-    'ENCRYPTION_SCRAMBLE', 'DECRYPT_UNLOCK', 'UPLINK_BEAM', 'DOWNLINK_BURST', 'BIOMETRIC_OK',
-    'DATA_STREAM', 'ZERO_DAY_DROP', 'OVERCLOCK_SURGE', 'SYNTH_ARP_UP', 'SYNTH_ARP_DOWN',
-    'CYBER_BASS_GROWL', 'ARCADE_POWERUP', 'ARCADE_COIN', 'ARCADE_FAIL', 'DIALUP_SCREECH',
-    'CRT_DEGAUSS', 'FLOPPY_GRIND', 'DOT_MATRIX', 'CHOPPER_PULSE', 'VINYL_CRACKLE_POP',
-    'PLASMA_BOLT', 'PHASER_SWEEP', 'HYPERDRIVE_JUMP', 'AIRLOCK_HISS', 'SONAR_DEEP',
-    'MECH_SERVO', 'SWITCH_BANK', 'ELECTRIC_ARC', 'FM_ZAP_STINGER', 'SUB_IMPACT_REVERB',
-    'WOODBLOCK_POP', 'COWBELL_HIT', 'GLASS_CHIME', 'WARP_DROP',
+    // Warm musical, acoustic, foley, percussion, vinyl & classic FM broadcast cues FIRST
+    'RHODES_CHORD_WARM', 'MARIMBA_DOUBLE_TAP', 'ACOUSTIC_PLUCK_BRIGHT', 'BRASS_RADIO_STAB',
+    'TYPEWRITER_CARRIAGE', 'WOOD_DESK_KNOCK', 'WARM_BELL_CHIME', 'CAMERA_CLICK_DOUBLE',
+    'VINYL_STOP_CRISP', 'JAZZ_BRUSH_SWISH', 'SUB_THUMP_CLEAN', 'NEWSROOM_TELETYPE',
+    'STUDIO_BELL', 'MIC_SWITCH', 'RIMSHOT', 'RECORD_SCRATCH', 'TAPE_STOP', 'DIAL_TUNE',
+    'CASH_REGISTER', 'MIC_DROP', 'CAMERA_SHUTTER', 'CLOCK_TICK', 'GONG_SOFT',
+    'APPLAUSE_BURST', 'WOODBLOCK_POP', 'COWBELL_HIT', 'GLASS_CHIME', 'VINYL_CRACKLE_POP',
+    'KEY_CLACK', 'SWITCH_BANK', 'WHOOSH_IN', 'OUTRO_SWISH', 'RADIO_STINGER',
+    'SPARKLE_RISE', 'BASS_DROP', 'SAD_TROMBONE', 'POP_BLIP',
   ],
   news: [
-    'NEWS_ALERT', 'BREAKING_PULSE', 'WHOOSH_IN', 'WHOOSH_OUT', 'RADIO_STINGER',
-    'STUDIO_BELL', 'MIC_SWITCH', 'DIAL_TUNE', 'RECORD_SCRATCH', 'DRAMATIC_BOOM',
-    'SUSPENSE_STING', 'CASH_REGISTER', 'POP_BLIP', 'KEY_CLACK', 'PING_ECHO',
-    'PACKET_ZIP', 'NOTIFICATION_PING', 'SCANNER_SWEEP', 'SHIELD_UP', 'ALERT_KLAXON',
-    'CAMERA_SHUTTER', 'CLOCK_TICK', 'GONG_SOFT', 'SPARKLE_RISE', 'SYNTH_STAB', 'OUTRO_SWISH',
-    'CYBER_BREACH', 'NEON_SWEEP', 'NEURAL_SYNC', 'MAINFRAME_BOOT', 'FIREWALL_BLOCK',
-    'ENCRYPTION_SCRAMBLE', 'DECRYPT_UNLOCK', 'UPLINK_BEAM', 'DOWNLINK_BURST', 'BIOMETRIC_OK',
-    'BIOMETRIC_FAIL', 'CYBER_SIREN', 'DATA_STREAM', 'ZERO_DAY_DROP', 'OVERCLOCK_SURGE',
-    'SYNTH_ARP_UP', 'SYNTH_ARP_DOWN', 'CYBER_BASS_GROWL', 'CRT_DEGAUSS', 'DOT_MATRIX',
-    'CHOPPER_PULSE', 'SONAR_DEEP', 'SWITCH_BANK', 'FM_ZAP_STINGER', 'SUB_IMPACT_REVERB',
-    'GLASS_CHIME', 'WARP_DROP',
+    'NEWSROOM_TELETYPE', 'WARM_BELL_CHIME', 'TYPEWRITER_CARRIAGE', 'BRASS_RADIO_STAB',
+    'SUB_THUMP_CLEAN', 'CAMERA_CLICK_DOUBLE', 'JAZZ_BRUSH_SWISH', 'MARIMBA_DOUBLE_TAP',
+    'RHODES_CHORD_WARM', 'NEWS_ALERT', 'BREAKING_PULSE', 'STUDIO_BELL', 'MIC_SWITCH',
+    'DIAL_TUNE', 'CLOCK_TICK', 'CAMERA_SHUTTER', 'GLASS_CHIME', 'SONAR_DEEP',
+    'RADIO_STINGER', 'WHOOSH_IN', 'OUTRO_SWISH', 'DRAMATIC_BOOM', 'KEY_CLACK',
   ],
   qa: [
-    'PHONE_RING', 'DOORBELL_STUDIO', 'NOTIFICATION_PING', 'POP_BLIP', 'STUDIO_BELL',
-    'MIC_SWITCH', 'RIMSHOT', 'MIC_DROP', 'SPARKLE_RISE', 'AI_WAKE',
-    'ROBOT_BLEEP', 'COMPILE_OK', 'APPLAUSE_BURST', 'WHOOSH_IN', 'OUTRO_SWISH',
-    'NEURAL_SYNC', 'DECRYPT_UNLOCK', 'BIOMETRIC_OK', 'DATA_STREAM', 'SYNTH_ARP_UP',
-    'ARCADE_COIN', 'ARCADE_POWERUP', 'UPLINK_BEAM', 'FM_ZAP_STINGER', 'WOODBLOCK_POP',
-    'GLASS_CHIME', 'NEON_SWEEP', 'WARP_DROP',
+    'PHONE_RING', 'DOORBELL_STUDIO', 'WARM_BELL_CHIME', 'RHODES_CHORD_WARM',
+    'MARIMBA_DOUBLE_TAP', 'ACOUSTIC_PLUCK_BRIGHT', 'WOOD_DESK_KNOCK', 'RIMSHOT',
+    'VINYL_STOP_CRISP', 'JAZZ_BRUSH_SWISH', 'SUB_THUMP_CLEAN', 'APPLAUSE_BURST',
+    'STUDIO_BELL', 'MIC_SWITCH', 'MIC_DROP', 'GLASS_CHIME', 'WOODBLOCK_POP',
+    'TYPEWRITER_CARRIAGE', 'OUTRO_SWISH', 'NOTIFICATION_PING',
   ],
   larry: [
-    'DOORBELL_STUDIO', 'AI_WAKE', 'ROBOT_BLEEP', 'KEY_CLACK', 'COMPILE_OK',
-    'MIC_DROP', 'RIMSHOT', 'RECORD_SCRATCH', 'QUANTUM_CHIME', 'MATRIX_CASCADE',
-    'HOLOGRAM_HUM', 'PING_ECHO', 'BASS_DROP', 'SYNTH_STAB', 'SPARKLE_RISE',
-    'DRAMATIC_BOOM', 'SPRING_BOING', 'OUTRO_SWISH',
-    'CYBER_BREACH', 'NEON_SWEEP', 'NEURAL_SYNC', 'MAINFRAME_BOOT', 'FIREWALL_BLOCK',
-    'DECRYPT_UNLOCK', 'UPLINK_BEAM', 'DATA_STREAM', 'ZERO_DAY_DROP', 'OVERCLOCK_SURGE',
-    'SYNTH_ARP_UP', 'SYNTH_ARP_DOWN', 'CYBER_BASS_GROWL', 'ARCADE_POWERUP', 'CRT_DEGAUSS',
-    'PLASMA_BOLT', 'HYPERDRIVE_JUMP', 'MECH_SERVO', 'ELECTRIC_ARC', 'FM_ZAP_STINGER',
-    'SUB_IMPACT_REVERB', 'COWBELL_HIT', 'GLASS_CHIME', 'WARP_DROP',
+    'RHODES_CHORD_WARM', 'VINYL_STOP_CRISP', 'WOOD_DESK_KNOCK', 'SUB_THUMP_CLEAN',
+    'TYPEWRITER_CARRIAGE', 'BRASS_RADIO_STAB', 'MARIMBA_DOUBLE_TAP', 'DOORBELL_STUDIO',
+    'AI_WAKE', 'KEY_CLACK', 'MIC_DROP', 'RIMSHOT', 'RECORD_SCRATCH', 'BASS_DROP',
+    'CYBER_BASS_GROWL', 'QUANTUM_CHIME', 'MATRIX_CASCADE', 'GLASS_CHIME', 'WARP_DROP',
+    'OVERCLOCK_SURGE', 'HYPERDRIVE_JUMP', 'JAZZ_BRUSH_SWISH', 'OUTRO_SWISH',
   ],
   commercial: [
-    'RADIO_STINGER', 'WHOOSH_IN', 'AI_WAKE', 'SHIELD_UP', 'SPARKLE_RISE', 'SYNTH_STAB', 'OUTRO_SWISH',
-    'NEON_SWEEP', 'NEURAL_SYNC', 'MAINFRAME_BOOT', 'FM_ZAP_STINGER', 'SYNTH_ARP_UP', 'GLASS_CHIME',
+    'RHODES_CHORD_WARM', 'BRASS_RADIO_STAB', 'ACOUSTIC_PLUCK_BRIGHT', 'WARM_BELL_CHIME',
+    'JAZZ_BRUSH_SWISH', 'SUB_THUMP_CLEAN', 'RADIO_STINGER', 'SPARKLE_RISE', 'OUTRO_SWISH',
+    'GLASS_CHIME', 'MARIMBA_DOUBLE_TAP',
   ],
   takeover: [
     'STATIC_BURST', 'GLITCH', 'CYBER_CONNECT', 'COMPUTER_LOCK', 'TERMINAL_DENY',
     'SYSTEM_CHIME', 'DROPOUT', 'SIGNAL_RESTORE', 'ALERT_KLAXON', 'TAPE_STOP',
-    'TAPE_REWIND', 'RECORD_SCRATCH', 'DRAMATIC_BOOM', 'SUSPENSE_STING', 'LASER_ZAP',
-    'MATRIX_CASCADE', 'POWER_DOWN', 'SCANNER_SWEEP', 'TELEPORT_WARP', 'SHIELD_UP',
+    'TAPE_REWIND', 'RECORD_SCRATCH', 'VINYL_STOP_CRISP', 'DRAMATIC_BOOM', 'SUSPENSE_STING',
+    'LASER_ZAP', 'MATRIX_CASCADE', 'POWER_DOWN', 'SCANNER_SWEEP', 'TELEPORT_WARP', 'SHIELD_UP',
     'AI_WAKE', 'SERVER_HUM_UP', 'MODEM_CHIRP', 'PACKET_ZIP', 'PING_ECHO',
     'KEY_CLACK', 'HDD_SEEK', 'BASS_DROP', 'SYNTH_STAB', 'ROBOT_BLEEP',
-    // All new cyber/sci-fi/retro mayhem for takeovers!
     'CYBER_BREACH', 'NEON_SWEEP', 'NEURAL_SYNC', 'MAINFRAME_BOOT', 'FIREWALL_BLOCK',
     'ENCRYPTION_SCRAMBLE', 'DECRYPT_UNLOCK', 'UPLINK_BEAM', 'DOWNLINK_BURST', 'BIOMETRIC_OK',
     'BIOMETRIC_FAIL', 'CYBER_SIREN', 'DATA_STREAM', 'ZERO_DAY_DROP', 'KERNEL_PANIC',
@@ -1195,67 +1393,93 @@ function shuffleArray<T>(arr: T[]): T[] {
   return copy;
 }
 
-function drawFromDeck(deckKey: string, pool: SfxKind[], used?: Set<SfxKind>): SfxKind {
+function drawFromDeck(
+  deckKey: string,
+  pool: SfxKind[],
+  used?: Set<SfxKind>,
+  usedFamilies?: Set<SfxAcousticFamily>,
+): SfxKind {
   let deck = modeDecks.get(deckKey);
   if (!deck || deck.length === 0) {
     deck = shuffleArray(pool);
     modeDecks.set(deckKey, deck);
   }
   if (used) {
-    const idx = deck.findIndex((k) => !used.has(k));
+    // First prefer an unused SFX from an unused acoustic family so consecutive cues NEVER sound similar!
+    let idx = -1;
+    if (usedFamilies && usedFamilies.size > 0) {
+      idx = deck.findIndex((k) => !used.has(k) && !usedFamilies.has(getSfxAcousticFamily(k)));
+    }
+    if (idx < 0) {
+      idx = deck.findIndex((k) => !used.has(k));
+    }
     if (idx >= 0) {
       const [picked] = deck.splice(idx, 1);
       used.add(picked!);
+      usedFamilies?.add(getSfxAcousticFamily(picked!));
       return picked!;
     }
     // Refill deck if all remaining items are already in this segment
     deck = shuffleArray(pool);
     modeDecks.set(deckKey, deck);
-    const idx2 = deck.findIndex((k) => !used.has(k));
+    let idx2 = -1;
+    if (usedFamilies && usedFamilies.size > 0) {
+      idx2 = deck.findIndex((k) => !used.has(k) && !usedFamilies.has(getSfxAcousticFamily(k)));
+    }
+    if (idx2 < 0) idx2 = deck.findIndex((k) => !used.has(k));
     const [picked] = deck.splice(idx2 >= 0 ? idx2 : 0, 1);
     used.add(picked!);
+    usedFamilies?.add(getSfxAcousticFamily(picked!));
     return picked!;
   }
   return deck.pop()!;
 }
 
-export function pickPromptSfxMenu(mode: keyof typeof SFX_BY_MODE, count = 18): SfxKind[] {
+export function pickPromptSfxMenu(mode: keyof typeof SFX_BY_MODE, count = 12): SfxKind[] {
   const pool = SFX_BY_MODE[mode];
   const out: SfxKind[] = [];
   const used = new Set<SfxKind>();
+  const usedFamilies = new Set<SfxAcousticFamily>();
   const target = Math.min(count, pool.length);
   for (let i = 0; i < target; i++) {
-    out.push(drawFromDeck(`prompt:${mode}`, pool, used));
+    // Reset family set once we've cycled through all families represented in the pool
+    if (usedFamilies.size >= 7) usedFamilies.clear();
+    out.push(drawFromDeck(`prompt:${mode}`, pool, used, usedFamilies));
   }
   return out;
 }
 
-export function formatPromptSfxPalette(mode: keyof typeof SFX_BY_MODE, count = 18): string {
+export function formatPromptSfxPalette(mode: keyof typeof SFX_BY_MODE, count = 12): string {
   const menu = pickPromptSfxMenu(mode, count);
   return menu.map((k) => `[SFX:${k}] (${SFX_CATALOG[k].hint})`).join(', ');
 }
 
-export function pickFallbackSfx(mode: keyof typeof SFX_BY_MODE, used: Set<SfxKind>, slot: 'open' | 'mid' | 'close'): SfxKind {
+export function pickFallbackSfx(
+  mode: keyof typeof SFX_BY_MODE,
+  used: Set<SfxKind>,
+  slot: 'open' | 'mid' | 'close',
+  usedFamilies?: Set<SfxAcousticFamily>,
+): SfxKind {
   const openPools: Record<keyof typeof SFX_BY_MODE, SfxKind[]> = {
     news: [
-      'NEWS_ALERT', 'BREAKING_PULSE', 'FM_ZAP_STINGER', 'UPLINK_BEAM', 'NEON_SWEEP',
-      'MAINFRAME_BOOT', 'RADIO_STINGER', 'CYBER_BREACH', 'DATA_STREAM', 'SONAR_DEEP',
+      'NEWSROOM_TELETYPE', 'WARM_BELL_CHIME', 'BRASS_RADIO_STAB', 'NEWS_ALERT',
+      'BREAKING_PULSE', 'SUB_THUMP_CLEAN', 'TYPEWRITER_CARRIAGE', 'RADIO_STINGER',
     ],
     qa: [
-      'PHONE_RING', 'DOORBELL_STUDIO', 'NOTIFICATION_PING', 'UPLINK_BEAM', 'BIOMETRIC_OK',
-      'NEURAL_SYNC', 'FM_ZAP_STINGER',
+      'PHONE_RING', 'DOORBELL_STUDIO', 'WARM_BELL_CHIME', 'RHODES_CHORD_WARM',
+      'MARIMBA_DOUBLE_TAP', 'STUDIO_BELL', 'ACOUSTIC_PLUCK_BRIGHT',
     ],
     larry: [
-      'DOORBELL_STUDIO', 'AI_WAKE', 'MAINFRAME_BOOT', 'CYBER_BASS_GROWL', 'NEURAL_SYNC',
-      'OVERCLOCK_SURGE', 'SYNTH_ARP_UP', 'ZERO_DAY_DROP', 'HYPERDRIVE_JUMP', 'FM_ZAP_STINGER',
+      'RHODES_CHORD_WARM', 'WOOD_DESK_KNOCK', 'SUB_THUMP_CLEAN', 'DOORBELL_STUDIO',
+      'VINYL_STOP_CRISP', 'TYPEWRITER_CARRIAGE', 'BRASS_RADIO_STAB', 'CYBER_BASS_GROWL',
     ],
     commercial: [
-      'RADIO_STINGER', 'NEON_SWEEP', 'FM_ZAP_STINGER', 'MAINFRAME_BOOT', 'AI_WAKE', 'SYNTH_ARP_UP',
+      'RHODES_CHORD_WARM', 'BRASS_RADIO_STAB', 'ACOUSTIC_PLUCK_BRIGHT', 'WARM_BELL_CHIME', 'RADIO_STINGER',
     ],
     talk: [
-      'FM_ZAP_STINGER', 'NEON_SWEEP', 'SYNTH_ARP_UP', 'MAINFRAME_BOOT', 'UPLINK_BEAM',
-      'NEURAL_SYNC', 'RADIO_STINGER', 'WHOOSH_IN', 'SYNTH_STAB', 'DIAL_TUNE',
-      'AI_WAKE', 'OVERCLOCK_SURGE', 'WARP_DROP', 'HYPERDRIVE_JUMP', 'CRT_DEGAUSS',
+      'RHODES_CHORD_WARM', 'MARIMBA_DOUBLE_TAP', 'ACOUSTIC_PLUCK_BRIGHT', 'BRASS_RADIO_STAB',
+      'WARM_BELL_CHIME', 'TYPEWRITER_CARRIAGE', 'JAZZ_BRUSH_SWISH', 'SUB_THUMP_CLEAN',
+      'WOOD_DESK_KNOCK', 'VINYL_STOP_CRISP', 'STUDIO_BELL', 'RADIO_STINGER',
     ],
     takeover: [
       'CYBER_BREACH', 'STATIC_BURST', 'ZERO_DAY_DROP', 'ALERT_KLAXON', 'KERNEL_PANIC',
@@ -1263,14 +1487,14 @@ export function pickFallbackSfx(mode: keyof typeof SFX_BY_MODE, used: Set<SfxKin
   };
 
   const closePool: SfxKind[] = [
-    'OUTRO_SWISH', 'WHOOSH_OUT', 'SPARKLE_RISE', 'SYNTH_ARP_DOWN', 'GLASS_CHIME',
-    'NEURAL_SYNC', 'DECRYPT_UNLOCK', 'WARP_DROP', 'FM_ZAP_STINGER', 'SYNTH_STAB',
-    'NEON_SWEEP', 'HYPERDRIVE_JUMP', 'RADIO_STINGER', 'QUANTUM_CHIME',
+    'JAZZ_BRUSH_SWISH', 'ACOUSTIC_PLUCK_BRIGHT', 'RHODES_CHORD_WARM', 'MARIMBA_DOUBLE_TAP',
+    'WARM_BELL_CHIME', 'OUTRO_SWISH', 'GLASS_CHIME', 'SUB_THUMP_CLEAN',
+    'WOOD_DESK_KNOCK', 'WHOOSH_OUT', 'SPARKLE_RISE',
   ];
 
-  if (slot === 'open') return drawFromDeck(`open:${mode}`, openPools[mode], used);
-  if (slot === 'close') return drawFromDeck(`close:${mode}`, closePool, used);
-  return drawFromDeck(`mid:${mode}`, SFX_BY_MODE[mode], used);
+  if (slot === 'open') return drawFromDeck(`open:${mode}`, openPools[mode], used, usedFamilies);
+  if (slot === 'close') return drawFromDeck(`close:${mode}`, closePool, used, usedFamilies);
+  return drawFromDeck(`mid:${mode}`, SFX_BY_MODE[mode], used, usedFamilies);
 }
 
 async function runFfmpeg(args: string[]): Promise<void> {

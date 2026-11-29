@@ -223,6 +223,29 @@
 
   /* Host Lights */
   .hosts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .studio-pulse {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(27, 42, 54, 0.75);
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+  }
+  .pulse-grp { display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
+  .pulse-lbl { color: var(--muted); font-size: 9px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; margin-right: 1px; }
+  .p-btn {
+    background: var(--panel2); border: 1px solid var(--border); color: var(--text);
+    border-radius: 5px; padding: 3px 6px; font-family: inherit; font-size: 10px; font-weight: 700;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 3px; line-height: 1;
+    transition: border-color 0.15s, background 0.15s, transform 0.1s;
+  }
+  .p-btn:hover { border-color: var(--mint); color: var(--mint); }
+  .p-btn:active { transform: scale(0.95); }
+  .p-btn.voted { border-color: var(--mint); background: rgba(0, 245, 160, 0.14); color: var(--mint); }
+  .p-cnt { color: var(--teal); font-weight: 800; }
+  .rss-pill {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700;
+    color: var(--amber); border: 1px solid rgba(255, 184, 77, 0.35); background: rgba(255, 184, 77, 0.08);
+    padding: 2px 7px; border-radius: 999px; text-decoration: none;
+  }
+  .rss-pill:hover { border-color: var(--amber); background: rgba(255, 184, 77, 0.18); }
   .host {
     background: var(--panel2); border: 1px solid var(--border); border-radius: 7px;
     padding: 6px 8px; transition: border-color .2s, box-shadow .2s;
@@ -545,10 +568,11 @@
     .featured-url-cta { font-size: 10.5px; padding: 5px 8px; }
     canvas#viz { height: 18px; }
     .vol-row { display: none; }
-    .card-player .hosts { display: none; }
+    .card-player .hosts, .card-player .studio-pulse { display: none; }
 
-    /* When Studio tab is active, show hosts inside player card + promo card */
+    /* When Studio tab is active, show hosts & pulse bar inside player card + promo card */
     main[data-tab="studio"] .card-player .hosts { display: grid; margin-top: 2px; }
+    main[data-tab="studio"] .card-player .studio-pulse { display: flex; flex-wrap: wrap; }
     main[data-tab="studio"] .promo { display: flex; order: 4; flex: 1; flex-direction: column; justify-content: center; align-items: flex-start; gap: 10px; padding: 14px; min-width: 0; width: 100%; }
     main[data-tab="studio"] .promo-links { width: 100%; }
     main[data-tab="studio"] .promo-links a { flex: 1; text-align: center; padding: 10px; font-size: 12px; }
@@ -686,6 +710,7 @@
     <div class="hdr-mid">
       <span id="modePill" class="pill"><span class="dot"></span><span id="modeText">ON AIR</span></span>
       <span id="listenerBadge" style="color:var(--muted);" title="Live listeners"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg><span id="listenerNum">0</span><span class="l-word"> listening</span></span>
+      <a class="rss-pill" href="/feed.xml" target="_blank" rel="noopener" title="Subscribe to the Best of NIX/FM Podcast RSS Feed">RSS</a>
     </div>
     <a class="cta-btn" href="https://nixfred.cloud" target="_blank" rel="noopener"><span class="cta-full">Build Your Own NixNet &rarr; nixfred.cloud</span><span class="cta-short">nixfred.cloud</span></a>
   </header>
@@ -729,6 +754,19 @@
           <div id="host-host1" class="host"><div id="host-host1-name" class="host-name">Host 1</div><div id="host-host1-role" class="host-role">FM Anchor · rotating</div></div>
           <div id="host-host2" class="host"><div id="host-host2-name" class="host-name">Host 2</div><div id="host-host2-role" class="host-role">Tech Co-Host · rotating</div></div>
           <div id="host-announcer" class="host"><div id="host-announcer-name" class="host-name">Spots</div><div id="host-announcer-role" class="host-role">nixfred.cloud · rotating</div></div>
+        </div>
+        <div class="studio-pulse" aria-label="Studio reactions and next topic poll">
+          <div class="pulse-grp">
+            <button type="button" class="p-btn" data-react="fire" title="This segment slaps">&#128293;<span class="p-cnt" id="rc-fire">0</span></button>
+            <button type="button" class="p-btn" data-react="hottake" title="Sharp hot take">&#127919;<span class="p-cnt" id="rc-hottake">0</span></button>
+            <button type="button" class="p-btn" data-react="factcheck" title="Fact check / deep dive">&#9889;<span class="p-cnt" id="rc-factcheck">0</span></button>
+          </div>
+          <div class="pulse-grp">
+            <span class="pulse-lbl">NEXT:</span>
+            <button type="button" class="p-btn" data-vote="omarchy" title="Vote Omarchy &amp; Linux next">Omarchy <span class="p-cnt" id="vc-omarchy">0</span></button>
+            <button type="button" class="p-btn" data-vote="ai" title="Vote AI &amp; Local Models next">AI <span class="p-cnt" id="vc-ai">0</span></button>
+            <button type="button" class="p-btn" data-vote="nix" title="Vote Nix Universe Apps next">Nix <span class="p-cnt" id="vc-nix">0</span></button>
+          </div>
         </div>
       </section>
 
@@ -1074,7 +1112,12 @@ function esc(s) {
 const URL_IN_TEXT_RE = /\b((?:https?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:com|org|net|io|dev|cloud|app|tech|ai|live|technology|builders|run|gg|fm|tv|sh)(?:\/[^\s<>"')]*[^\s<>"').,!?;:])?)/gi;
 
 function linkifyTranscript(s) {
-  const safe = esc(s);
+  // Collapse any Markdown [label](url) first so ugly doubled brackets never render
+  const unwrapped = String(s || '').replace(/\[([^\]]{1,260})\]\((https?:\/\/[^)\s]+)\)/gi, (_, label, url) => {
+    const clean = label.trim();
+    return /^https?:\/\//i.test(clean) ? url.trim() : `${clean} (${url.trim()})`;
+  });
+  const safe = esc(unwrapped);
   return safe.replace(
     URL_IN_TEXT_RE,
     (match) => {
@@ -1082,6 +1125,29 @@ function linkifyTranscript(s) {
       return `<a class="t-link" href="${href}" target="_blank" rel="noopener noreferrer">${match}</a>`;
     }
   );
+}
+
+function isGenericHubUrl(rawUrl) {
+  try {
+    const u = new URL(rawUrl);
+    const host = u.hostname.replace(/^www\./i, '').toLowerCase();
+    const path = u.pathname.replace(/\/+$/, '');
+    if (path) return false;
+    return (
+      host === 'nixfred.com' ||
+      host === 'radio.nixfred.com' ||
+      host === 'github.com' ||
+      host === 'omarchy.org' ||
+      host === 'x.com' ||
+      host === 'twitter.com' ||
+      host === 'theregister.com' ||
+      host === 'news.ycombinator.com' ||
+      host === 'arstechnica.com' ||
+      host === 'techcrunch.com'
+    );
+  } catch {
+    return false;
+  }
 }
 
 function extractSpokenUrl(text) {
@@ -1275,13 +1341,17 @@ async function poll() {
         });
       }
 
+      const baseIsSpecific = !isGenericHubUrl(baseSafeUrl);
       const heardSec = Math.max(0, (d.elapsedSec || 0) - 4);
       let activeSpeaker = null;
       let liveSpokenUrl = null;
       (np.lines || []).forEach((l, idx) => {
         if (heardSec >= (l.startSec || 0) - 0.5) {
           const mentioned = extractSpokenUrl(l.text);
-          if (mentioned) liveSpokenUrl = mentioned;
+          // Never let a casual mention of a generic hub (like "nixfred.com") overwrite a specific story/app URL (like "murder.nixfred.com")!
+          if (mentioned && (!baseIsSpecific || !isGenericHubUrl(mentioned))) {
+            liveSpokenUrl = mentioned;
+          }
         }
         const el = document.getElementById('line-' + idx);
         if (!el) return;
@@ -1322,6 +1392,19 @@ async function poll() {
       });
     }
 
+    if (d.reactions) {
+      ['fire', 'hottake', 'factcheck'].forEach((k) => {
+        const el = document.getElementById('rc-' + k);
+        if (el) el.textContent = String(d.reactions[k] || 0);
+      });
+    }
+    if (d.topicPoll && Array.isArray(d.topicPoll.options)) {
+      d.topicPoll.options.forEach((o) => {
+        const el = document.getElementById('vc-' + o.id);
+        if (el) el.textContent = String(o.votes || 0);
+      });
+    }
+
     const qList = document.getElementById('queueList');
     document.getElementById('queueCount').textContent = `${(d.upcoming || []).length} queued`;
     const rows = [
@@ -1338,6 +1421,51 @@ async function poll() {
     `).join('');
   } catch {}
 }
+
+// === LIVE STUDIO REACTIONS & NEXT-TOPIC POLL ===
+document.querySelectorAll('[data-react]').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const kind = btn.getAttribute('data-react');
+    btn.classList.add('voted');
+    setTimeout(() => btn.classList.remove('voted'), 700);
+    try {
+      const r = await fetch('/api/react', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind, segmentId: lastSegId }),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (data.reactions) {
+        ['fire', 'hottake', 'factcheck'].forEach((k) => {
+          const el = document.getElementById('rc-' + k);
+          if (el) el.textContent = String(data.reactions[k] || 0);
+        });
+      }
+    } catch {}
+  });
+});
+
+document.querySelectorAll('[data-vote]').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const optionId = btn.getAttribute('data-vote');
+    document.querySelectorAll('[data-vote]').forEach((b) => b.classList.remove('voted'));
+    btn.classList.add('voted');
+    try {
+      const r = await fetch('/api/vote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ optionId }),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (data.topicPoll && Array.isArray(data.topicPoll.options)) {
+        data.topicPoll.options.forEach((o) => {
+          const el = document.getElementById('vc-' + o.id);
+          if (el) el.textContent = String(o.votes || 0);
+        });
+      }
+    } catch {}
+  });
+});
 
 // === INSTANT "CLIP THAT" (Full Segment + Omarchy Intro & Outro Bumper Music) ===
 const clipNowBtn = document.getElementById('clipNowBtn');

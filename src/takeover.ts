@@ -603,8 +603,10 @@ function buildTakeoverPrompts(
 - OBVIOUSLY A BIT TO A CAREFUL LISTENER: ZERO real security details, ZERO real IPs, ZERO real hostnames, ZERO real file paths, ZERO real passwords/keys/tokens/prompts, ZERO real infrastructure names (never say Proxmox, Cloudflare, Tailscale, Icecast, Liquidsoap, or Linux paths). Every "hack", "exploit", or "leak" MUST be 100% fictional cyberpunk comedy!
 - NO fake emergency alerts, NO fake news about real people or real companies, NOTHING that sounds like a real outage notice or real threat.
 - NEVER claim the takeover is "live" or "unscripted" or "actually hacked" (avoid the word "live" as an adjective — say "on the air" instead).
-- CLICKABLE BROWSER LINK RULE (MANDATORY): During the opening normal turns (or closing normal return), explicitly tell listeners they can click the link in their browser to get to the page in this story!
-- TONS OF CYBERPUNK SOUND EFFECTS (MANDATORY — 12 TO 18 CUES!): Pack this takeover with 12 to 18 standalone [SFX:...] lines placed right between turns for maximum cyberpunk cinema! Always include [SFX:SIGNAL_RESTORE] on the clean snapback, and pick liberally from this takeover's curated cyber soundboard:
+- CLICKABLE BROWSER LINK RULE (MANDATORY): During the opening normal turns (or closing normal return), explicitly tell listeners they can click the link in their browser to get to the page in this story! NEVER output Markdown [text](url) links and NEVER read long hyphenated news URL slugs aloud.
+- CURRENT OMARCHY VERSION TRUTH: The current latest Omarchy Linux release is 4.6rc1. NEVER say "Omarchy 3.14" or any outdated 3.x Omarchy version — if you rebrand the station, invent a cool cyberpunk callsign instead of a fake Omarchy version number!
+- FRESH ADJECTIVES RULE: NEVER say "terrifying", "unsettling", "wild", "insane", "crazy", "mind-blowing", or "game-changer".
+- CYBERPUNK SOUND EFFECTS (PUNCHY — 8 TO 12 CUES!): Place 8 to 12 distinct standalone [SFX:...] lines between key turns for sharp cyberpunk cinema without clutter! Always include [SFX:SIGNAL_RESTORE] on the clean snapback, and pick varied cues from this takeover's curated board:
   ${cyberPalette}
   Layer them constantly: cyber breaches, neon sweeps, neural syncs, firewall blocks, encryption scrambles, plasma bolts, overclock surges, keyboard duels, bass drops, terminal denials, and the crisp carrier restore!
 - NO markdown, NO asterisks, NO stage directions like [laughs] or (panics) inside spoken lines!
@@ -740,8 +742,8 @@ export async function buildTakeoverSegment(
     throw new Error(`Takeover Format ${format} generated too few dialogue turns`);
   }
 
-  // Guarantee EVERY takeover is packed with TONS of cyberpunk SFX (12 to 18 cues)
-  parsedItems = ensureTakeoverSfx(parsedItems, 12, 18);
+  // Guarantee EVERY takeover has punchy, varied cyberpunk SFX (8 to 12 cues)
+  parsedItems = ensureTakeoverSfx(parsedItems, 8, 12);
 
   const targetDir = opts.outDir || deps.queueDir;
   await mkdir(targetDir, { recursive: true });

@@ -66,6 +66,12 @@ const LABEL_MAP: Record<string, string> = {
   skywalrus: 'sky walrus',
   yourdoingitallwrong: 'your doing it all wrong',
   blamethe: 'blame the',
+  theregister: 'the register',
+  ycombinator: 'Y combinator',
+  murdertrain: 'murder train',
+  murder: 'murder',
+  jamestown: 'james town',
+  substack: 'sub stack',
   'cognition-mesh': 'cognition dash mesh',
   io: 'I O',
   ai: 'AI',
@@ -73,6 +79,51 @@ const LABEL_MAP: Record<string, string> = {
   '404': 'four oh four',
   json: 'J S O N',
 };
+
+const KNOWN_ACRONYMS = new Set([
+  'AI', 'API', 'APIS', 'URL', 'URLS', 'CPU', 'CPUS', 'GPU', 'GPUS', 'RAM', 'VRAM',
+  'LLM', 'LLMS', 'SSH', 'SQL', 'DNS', 'HTTP', 'HTTPS', 'TCP', 'UDP', 'TLS', 'SSL',
+  'MCP', 'CLI', 'GUI', 'TUI', 'UI', 'UX', 'OS', 'VM', 'VMS', 'IP', 'IPS', 'VPN',
+  'HTML', 'CSS', 'JS', 'TS', 'JSON', 'JSONL', 'YAML', 'TOML', 'QML', 'TTY', 'ROI',
+  'VC', 'VCS', 'CV', 'US', 'UK', 'EU', 'FCC', 'NASA', 'CIA', 'NSA', 'FBI', 'FM',
+  'AM', 'ET', 'EST', 'EDT', 'PST', 'PDT', 'CST', 'UTC', 'GMT', 'PR', 'PRS', 'CI',
+  'CD', 'SSD', 'HDD', 'NVME', 'FPS', 'SDK', 'IDE', 'RAG', 'TTS', 'SFX', 'MP3',
+  'WAV', 'RSS', 'OG', 'CEO', 'CTO', 'CFO', 'AWS', 'GCP', 'LAN', 'WAN', 'NAS',
+  'LXC', 'KVM', 'ZFS', 'RPM', 'ISO', 'USB', 'HDMI', 'PCI', 'ATX', 'DIY', 'FAQ',
+  'DM', 'DMS', 'X', 'NIX', 'PM', 'KB', 'MB', 'GB', 'TB', 'RC1', 'RC2', 'SC26',
+  'DHH', 'GNU', 'GPL', 'MIT', 'BSD', 'ARM', 'AMD', 'IBM', 'HP', 'LG', 'TV', 'QR',
+  'RFC', 'EOF', 'PID', 'UUID', 'JWT', 'OAuth', 'CORS', 'CSRF', 'XSS', 'CVE', 'DDOS',
+  'NPU', 'TPU', 'ASIC', 'FPGA', 'BIOS', 'UEFI', 'GRUB', 'EFI', 'ACPI', 'DRM', 'KMS',
+  'VRR', 'HDR', 'SDR', 'OLED', 'LCD', 'DPI', 'HID', 'BT', 'BLE', 'NFC', 'GPS',
+  'RTMP', 'HLS', 'DASH', 'WEBRTC', 'SIP', 'SMTP', 'IMAP', 'POP3', 'FTP', 'SFTP',
+]);
+
+export function stripMarkdownLinks(text: string): string {
+  // Collapse Markdown links [label](url):
+  // - If label is itself a URL (e.g. [https://foo](https://foo)), keep the clean URL ONCE.
+  // - Otherwise keep the human label (e.g. [The Register](https://...)) so TTS never doubles or reads raw slugs.
+  return text.replace(/\[([^\]]{1,260})\]\((https?:\/\/[^)\s]+)\)/gi, (_full, label: string, url: string) => {
+    const cleanLabel = label.trim();
+    if (/^https?:\/\//i.test(cleanLabel) || /^[a-z0-9-]+\.[a-z]{2,}/i.test(cleanLabel)) {
+      return url.trim();
+    }
+    return cleanLabel;
+  });
+}
+
+export function sanitizeStaleVersions(text: string): string {
+  // Ground truth: current Omarchy Linux version is 4.6rc1. Never let hosts cite outdated 3.x versions (like 3.14).
+  return text.replace(/\bOmarchy\s+(?:v|version\s+)?3(?:\.\d+){1,2}(?:[-a-z0-9]*)?\b/gi, 'Omarchy 4.6rc1');
+}
+
+function normalizeAllCapsForTts(text: string): string {
+  // Prevent PocketTTS from spelling stray ALL-CAPS words like CARO, JANE, VOLT, SLAM letter-by-letter.
+  return text.replace(/\b([A-Z]{2,})\b/g, (word) => {
+    if (KNOWN_ACRONYMS.has(word)) return word;
+    if (/^[A-Z]+\d+$/.test(word)) return word;
+    return word[0]! + word.slice(1).toLowerCase();
+  });
+}
 
 function speakDomainLabel(seg: string): string {
   const low = seg.toLowerCase();
@@ -109,9 +160,9 @@ function speakPathSegment(seg: string): string {
 function expandUrls(text: string): string {
   // Match any domain (2+ dot-separated labels) plus optional multi-segment /path/to/thing
   return text.replace(
-    /\b([a-z0-9-]+(?:\.[a-z0-9-]+)+)(\/[a-z0-9._~/%-]*)?/gi,
+    /\b(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)(\/[a-z0-9._~/%-]*)?/gi,
     (full, hostPart: string, pathPart: string | undefined) => {
-      const labels = hostPart.split('.');
+      const labels = hostPart.replace(/^www\./i, '').split('.');
       const tld = labels[labels.length - 1]!.toLowerCase();
       // Only treat as a URL if the last label is a real TLD (avoids breaking version numbers like 0.33.0 or 4.7.2)
       if (!TLD_SET.has(tld)) return full;
@@ -122,10 +173,19 @@ function expandUrls(text: string): string {
       const segs = pathPart
         .replace(/\/+$/, '')
         .split('/')
-        .filter(Boolean)
-        .map((s) => speakPathSegment(s));
+        .filter(Boolean);
       if (!segs.length) return spokenHost;
-      return `${spokenHost} slash ${segs.join(' slash ')}`;
+
+      // NEVER read long hyphenated news/article slugs aloud (causes clunky 20-second URL reads & TTS timeouts).
+      // Speak only the clean root domain; listeners click the exact full link in their browser.
+      const dashCount = (pathPart.match(/-/g) || []).length;
+      const hasDateOrNumericId = /\/\d{4}\/\d{2}\/|\/\d{5,}\b/.test(pathPart);
+      if (pathPart.length > 26 || dashCount >= 3 || segs.length > 2 || hasDateOrNumericId) {
+        return spokenHost;
+      }
+
+      const spokenSegs = segs.map((s) => speakPathSegment(s));
+      return `${spokenHost} slash ${spokenSegs.join(' slash ')}`;
     },
   );
 }
@@ -193,10 +253,16 @@ const CORRECTIONS: Array<[RegExp, string]> = [
 
 function smoothVersionsAndSymbols(text: string): string {
   let s = text;
+  // Release-candidate version strings: 4.6rc1 -> "4 point 6 R C 1", v4.6-rc1 -> "version 4 point 6 R C 1"
+  s = s.replace(/\bv?(\d+)\.(\d+)[- ]?rc(\d+)\b/gi, (_, maj: string, min: string, rc: string) =>
+    `${maj} point ${min} R C ${rc}`,
+  );
   // Expand semantic/version strings: v2.14.3 -> "version 2 point 14 point 3", 6.12.1 -> "6 point 12 point 1"
   // (skip 4-octet IPv4 addresses like 127.0.0.1)
   s = s.replace(/\bv(\d+(?:\.\d+){1,2})\b/gi, (_, ver: string) => `version ${ver.replace(/\./g, ' point ')}`);
   s = s.replace(/(?<![\d.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\d.])/g, '$1 point $2 point $3');
+  // Spoken rates like "20k/gpu", "100/sec", "5/min", "10/user" -> "per"
+  s = s.replace(/\b(\d+(?:\.\d+)?[kKmMbB]?)\/(gpu|cpu|node|core|host|user|sec|second|min|minute|hr|hour|day|month|year|token|req|request)\b/gi, '$1 per $2');
   // Spoken operators & technical symbols
   s = s
     .replace(/\s*(?:->|=>)\s*/g, ' to ')
@@ -236,8 +302,12 @@ function smoothBroadcastCadence(text: string): string {
 
 export function prepareForTts(raw: string, voice = ''): string {
   const engine: 'pocket' | 'kokoro' = /^(?:am|bm|af|bf)_/.test(voice) ? 'kokoro' : 'pocket';
-  let text = raw
+  let text = sanitizeStaleVersions(stripMarkdownLinks(raw))
     .replace(/```[\s\S]*?```/g, ' ')
+    // Normalize curly Unicode quotes (prevents PocketTTS distorting opening syllables like “Run -> "ruin")
+    .replace(/[“”]/g, ' ')
+    .replace(/[‘’]/g, "'")
+    .replace(/"/g, ' ')
     .replace(/\bx86[_-]64\b/gi, 'X eighty six sixty four')
     .replace(/\s*(?:->|=>)\s*/g, ' to ')
     .replace(/\s*>=\s*/g, ' greater than or equal to ')
@@ -253,7 +323,7 @@ export function prepareForTts(raw: string, voice = ''): string {
     .replace(/\s+/g, ' ')
     .trim();
 
-  // Expand EVERY URL/domain/path (every dot and every slash!) before general word rules
+  // Expand EVERY URL/domain/path cleanly (short paths spoken, long news slugs trimmed to clean root domain!)
   text = expandUrls(text);
 
   // Convert any remaining standalone word/path slashes like "/portfolio" -> "slash portfolio"
@@ -261,6 +331,9 @@ export function prepareForTts(raw: string, voice = ''): string {
 
   // Smooth versions, operators, and technical symbols before lexicon pass
   text = smoothVersionsAndSymbols(text);
+
+  // Normalize stray ALL-CAPS words (CARO, JANE, VOLT, SLAM) before lexicon pass
+  text = normalizeAllCapsForTts(text);
 
   for (const [re, rep] of CORRECTIONS) {
     text = text.replace(re, rep);
@@ -270,7 +343,7 @@ export function prepareForTts(raw: string, voice = ''): string {
 }
 
 export function cleanDisplay(raw: string): string {
-  return raw
+  return sanitizeStaleVersions(stripMarkdownLinks(raw))
     .replace(/[*_`#>]/g, '')
     .replace(/\((?:dry\s+)?(?:laugh(?:s|ing)?|chuckle(?:s|ing)?|sigh(?:s|ing)?|groan(?:s|ing)?|whisper(?:s|ing)?|pause(?:s)?|deadpan|beat|laughs\s+softly|snicker(?:s)?)\)/gi, ' ')
     .replace(/^(?:groans|laughs|chuckles|sighs)\s+/i, '')
@@ -280,21 +353,38 @@ export function cleanDisplay(raw: string): string {
 }
 
 // Shuffled non-repeating synonym decks to eliminate overused LLM crutch adjectives
-// ("wild", "terrifying", "insane", "mind-blowing", "game-changer", "crazy") on air.
+// ("wild", "terrifying", "unsettling", "insane", "mind-blowing", "game-changer", "crazy") on air.
 const ADJECTIVE_DECKS: Record<string, string[]> = {
   wild: [
     'unusual', 'bold', 'gnarly', 'unexpected', 'offbeat', 'wicked', 'scrappy',
-    'unruly', 'ambitious', 'surprising', 'striking', 'rowdy', 'inventive', 'gutsy', 'clever', 'sharp',
+    'unruly', 'ambitious', 'surprising', 'striking', 'rowdy', 'inventive', 'gutsy',
+    'clever', 'sharp', 'crafty', 'spiky', 'slick', 'punchy', 'nifty', 'quirky', 'fresh', 'brazen',
   ],
   terrifying: [
-    'unsettling', 'sobering', 'nerve-wracking', 'alarming', 'grim', 'spooky',
-    'dicey', 'hair-raising', 'eerie', 'jarring', 'heavy', 'daunting', 'chilling', 'uncomfortable',
+    'sobering', 'serious', 'heavy', 'tricky', 'high-stakes', 'thorny', 'tough',
+    'dicey', 'gnarly', 'messy', 'stark', 'pointed', 'tense', 'steep', 'weighty',
+    'real', 'sober', 'brutal', 'sharp', 'loaded', 'daunting', 'rough', 'urgent', 'grave',
   ],
-  insane: ['absurd', 'extreme', 'bonkers', 'outrageous', 'steep', 'fierce', 'staggering', 'relentless'],
-  insanely: ['ridiculously', 'remarkably', 'seriously', 'aggressively', 'strikingly', 'genuinely'],
-  mindblowing: ['eye-opening', 'jaw-dropping', 'remarkable', 'impressive', 'stunning', 'slick'],
-  gamechanger: ['breakthrough', 'big shift', 'turning point', 'serious upgrade', 'real milestone'],
-  crazy: ['bizarre', 'bonkers', 'unusual', 'ambitious', 'unexpected', 'gutsy', 'bold', 'offbeat'],
+  insane: [
+    'absurd', 'extreme', 'bonkers', 'outrageous', 'steep', 'fierce', 'staggering',
+    'relentless', 'massive', 'huge', 'hefty', 'monstrous', 'over-the-top', 'intense',
+  ],
+  insanely: [
+    'ridiculously', 'remarkably', 'seriously', 'aggressively', 'strikingly',
+    'genuinely', 'wildly', 'heavily', 'noticeably', 'surprisingly',
+  ],
+  mindblowing: [
+    'eye-opening', 'jaw-dropping', 'remarkable', 'impressive', 'stunning',
+    'slick', 'standout', 'clever', 'sharp', 'noteworthy',
+  ],
+  gamechanger: [
+    'breakthrough', 'big shift', 'turning point', 'serious upgrade',
+    'real milestone', 'major leap', 'step-change', 'big win',
+  ],
+  crazy: [
+    'bizarre', 'bonkers', 'unusual', 'ambitious', 'unexpected', 'gutsy',
+    'bold', 'offbeat', 'quirky', 'scrappy', 'inventive', 'surprising', 'wacky', 'bold',
+  ],
 };
 
 const activeAdjDecks = new Map<string, string[]>();
@@ -331,10 +421,10 @@ export function pickEpisodeAdjectiveHints(count = 6): string {
 }
 
 export function mixUpOverusedAdjectives(text: string): string {
-  return text
+  return sanitizeStaleVersions(text)
     // Skip replacing "wild" if inside explicit quotes like "wild" (e.g. a listener asking about the word itself)
     .replace(/(?<!["“'])\bwild\b(?!["”'])/gi, (m) => nextFreshAdjective('wild', m))
-    .replace(/(?<!["“'])\b(?:kind\s+of\s+|kinda\s+|low[- ]key\s+)?terrifying\b(?!["”'])/gi, (m) =>
+    .replace(/(?<!["“'])\b(?:kind\s+of\s+|kinda\s+|low[- ]key\s+|really\s+|pretty\s+)?(?:terrifying|unsettling)\b(?!["”'])/gi, (m) =>
       nextFreshAdjective('terrifying', m),
     )
     .replace(/\binsanely\b/gi, (m) => nextFreshAdjective('insanely', m))
@@ -344,7 +434,7 @@ export function mixUpOverusedAdjectives(text: string): string {
     .replace(/(?<!["“'])\bcrazy\b(?!["”'])/gi, (m) => nextFreshAdjective('crazy', m))
     // Keep "a/an" grammatically smooth whenever a consonant-initial adjective swapped to a vowel-initial one
     .replace(
-      /\b(a)\s+(unusual|unexpected|offbeat|unruly|ambitious|inventive|unsettling|alarming|eerie|uncomfortable|absurd|extreme|outrageous|eye-opening|impressive)\b/gi,
+      /\b(a)\s+(unusual|unexpected|offbeat|unruly|ambitious|inventive|urgent|intense|absurd|extreme|outrageous|over-the-top|eye-opening|impressive)\b/gi,
       '$1n $2',
     );
 }

@@ -5,6 +5,7 @@ with automatic Kokoro-82M ONNX fallback."""
 import io
 import json
 import os
+import re
 import threading
 import time
 import wave
@@ -111,6 +112,34 @@ def to_wav(arr: np.ndarray, sr: int) -> bytes:
     return buf.getvalue()
 
 
+def split_sentences_for_pocket(text: str) -> list[str]:
+    """Split long multi-sentence turns (>135 chars) on sentence boundaries so PocketTTS
+    never loses prosody energy or rushes/slurs near the end of long turns."""
+    clean = re.sub(r"\s+", " ", text).strip()
+    if len(clean) <= 135:
+        return [clean]
+    raw_parts = [p.strip() for p in re.split(r"(?<=[.!?])\s+", clean) if p.strip()]
+    if len(raw_parts) <= 1:
+        return [clean]
+    merged: list[str] = []
+    for part in raw_parts:
+        if merged and (len(part) < 30 or len(merged[-1]) < 30) and (len(merged[-1]) + 1 + len(part) <= 160):
+            merged[-1] = f"{merged[-1]} {part}"
+        else:
+            merged.append(part)
+    return merged
+
+
+def adaptive_sentence_temp(sentence: str, base_temp: float) -> float:
+    """Tighter articulation on URLs/versions/acronyms, livelier intonation on punchlines."""
+    t = float(base_temp)
+    if re.search(r"\b(?:dot|slash|point|R C|G P U|C P U|A P I|S S H|Q M L|T T Y)\b|\d+", sentence):
+        t = min(t, 0.60)
+    elif sentence.endswith(("!", "?")):
+        t = min(0.76, t + 0.04)
+    return max(0.45, min(0.82, t))
+
+
 def render_wav(text: str, voice: str = "am_eric", speed: float = 1.0, temp: float = 0.72) -> tuple[bytes, str]:
     with lock:
         is_explicit_kokoro = voice.startswith(("am_", "bm_", "af_", "bf_"))
@@ -120,11 +149,27 @@ def render_wav(text: str, voice: str = "am_eric", speed: float = 1.0, temp: floa
                 if state is None:
                     state = pocket_model.get_state_for_audio_prompt(voice)
                     pocket_states[voice] = state
-                pocket_model.temp = max(0.45, min(0.85, float(temp)))
-                audio = pocket_model.generate_audio(state, text)
-                if hasattr(audio, "detach"):
-                    audio = audio.detach().cpu().numpy()
-                return to_wav(audio, pocket_model.sample_rate), f"pocket:{voice}@t={pocket_model.temp:.2f}"
+                sr = int(pocket_model.sample_rate)
+                chunks = split_sentences_for_pocket(text)
+                if len(chunks) == 1:
+                    pocket_model.temp = adaptive_sentence_temp(chunks[0], temp)
+                    audio = pocket_model.generate_audio(state, chunks[0])
+                    if hasattr(audio, "detach"):
+                        audio = audio.detach().cpu().numpy()
+                    return to_wav(audio, sr), f"pocket:{voice}@t={pocket_model.temp:.2f}"
+
+                pieces: list[np.ndarray] = []
+                breath_gap = np.zeros(int(sr * 0.092), dtype=np.float32)
+                for idx, chunk in enumerate(chunks):
+                    pocket_model.temp = adaptive_sentence_temp(chunk, temp)
+                    a = pocket_model.generate_audio(state, chunk)
+                    if hasattr(a, "detach"):
+                        a = a.detach().cpu().numpy()
+                    pieces.append(trim_and_polish(a, sr))
+                    if idx < len(chunks) - 1:
+                        pieces.append(breath_gap)
+                combined = np.concatenate(pieces) if pieces else np.zeros(int(sr * 0.2), dtype=np.float32)
+                return to_wav(combined, sr), f"pocket:{voice}@chunks={len(chunks)}"
             except Exception as exc:
                 print(f"[tts] PocketTTS error ({voice}), trying Kokoro fallback: {exc!r}", flush=True)
 

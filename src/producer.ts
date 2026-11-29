@@ -9,11 +9,13 @@ import { buildLarryDropInSegment, LarryDropInScheduler, type LarryDropInDeps } f
 import { cleanDisplay, mixUpOverusedAdjectives, pickEpisodeAdjectiveHints, prepareForTts } from './pronunciation.ts';
 import {
   formatPromptSfxPalette,
+  getSfxAcousticFamily,
   pickFallbackSfx,
   prewarmSfxCache,
   renderSfxWav,
   SFX_COUNT,
   VALID_SFX_KINDS,
+  type SfxAcousticFamily,
   type SfxKind,
 } from './sfx-library.ts';
 import { UniverseHarvester, type CommercialBrief, type TopicBrief } from './sources.ts';
@@ -484,62 +486,74 @@ function parseDialogue(
   return items;
 }
 
-// Guarantee every segment uses multiple fresh, well-spaced SFX (never zero, never back-to-back spam).
+// Guarantee every segment uses tasteful, acoustically diverse, well-spaced SFX
+// (zero same-family repeats, at least 3 spoken turns between cues, never back-to-back spam).
 function ensureSegmentSfx(
   items: StitchItem[],
   mode: 'talk' | 'news' | 'qa' | 'larry' | 'commercial',
   minCount: number,
   maxCount: number,
 ): StitchItem[] {
-  // Collapse adjacent SFX and cap total SFX to maxCount
   const cleaned: StitchItem[] = [];
   const used = new Set<SfxKind>();
+  const usedFamilies = new Set<SfxAcousticFamily>();
   let sfxCount = 0;
+  let turnsSinceLastSfx = 99;
+  const minTurnSpacing = mode === 'commercial' ? 1 : 3;
+
   for (const it of items) {
     if (it.kind === 'sfx') {
       if (cleaned[cleaned.length - 1]?.kind === 'sfx') continue;
       if (sfxCount >= maxCount) continue;
+      // Enforce spacing so regular talks breathe instead of pinging every other line
+      if (sfxCount > 0 && turnsSinceLastSfx < minTurnSpacing) continue;
+      const fam = getSfxAcousticFamily(it.sfx);
+      // Never stack two SFX from the same acoustic family inside one regular segment
+      if (used.has(it.sfx) || usedFamilies.has(fam)) continue;
       cleaned.push(it);
       used.add(it.sfx);
+      usedFamilies.add(fam);
       sfxCount += 1;
+      turnsSinceLastSfx = 0;
     } else {
       cleaned.push(it);
+      turnsSinceLastSfx += 1;
     }
   }
 
   // 1. Opening stinger if missing at index 0
   if (sfxCount < minCount && cleaned[0]?.kind !== 'sfx') {
-    cleaned.unshift({ kind: 'sfx', sfx: pickFallbackSfx(mode, used, 'open') });
+    cleaned.unshift({ kind: 'sfx', sfx: pickFallbackSfx(mode, used, 'open', usedFamilies) });
     sfxCount += 1;
   }
 
-  // 2. Closing lead-out SFX if missing at the very end
-  if (sfxCount < minCount && cleaned[cleaned.length - 1]?.kind !== 'sfx') {
-    cleaned.push({ kind: 'sfx', sfx: pickFallbackSfx(mode, used, 'close') });
-    sfxCount += 1;
-  }
-
-  // 3. Evenly spaced mid-segment SFX beats so every segment has multiple rich accents
+  // 2. Evenly spaced mid-segment SFX beat if still below minCount
   if (sfxCount < minCount) {
     const turnIndices: number[] = [];
     for (let i = 0; i < cleaned.length; i++) {
       if (cleaned[i]!.kind === 'turn') turnIndices.push(i);
     }
     const needed = minCount - sfxCount;
-    if (turnIndices.length >= 2) {
+    if (turnIndices.length >= 4) {
       const insertPositions: number[] = [];
       for (let k = 1; k <= needed; k++) {
         const ti = Math.floor((k * turnIndices.length) / (needed + 1));
-        const pos = turnIndices[Math.min(turnIndices.length - 1, Math.max(1, ti))]!;
+        const pos = turnIndices[Math.min(turnIndices.length - 2, Math.max(2, ti))]!;
         if (!insertPositions.includes(pos)) insertPositions.push(pos);
       }
       insertPositions.sort((a, b) => b - a);
       for (const pos of insertPositions) {
         if (cleaned[pos - 1]?.kind === 'sfx' || cleaned[pos]?.kind === 'sfx') continue;
-        cleaned.splice(pos, 0, { kind: 'sfx', sfx: pickFallbackSfx(mode, used, 'mid') });
+        cleaned.splice(pos, 0, { kind: 'sfx', sfx: pickFallbackSfx(mode, used, 'mid', usedFamilies) });
         sfxCount += 1;
       }
     }
+  }
+
+  // 3. Closing lead-out SFX only if still below minCount
+  if (sfxCount < minCount && cleaned[cleaned.length - 1]?.kind !== 'sfx') {
+    cleaned.push({ kind: 'sfx', sfx: pickFallbackSfx(mode, used, 'close', usedFamilies) });
+    sfxCount += 1;
   }
 
   return cleaned;
@@ -573,12 +587,14 @@ async function stitchSpokenMp3Inner(
   await mkdir(workDir, { recursive: true });
   const gapNormal = join(workDir, 'gap-normal.wav');
   const gapQuick = join(workDir, 'gap-quick.wav');
+  const gapSnap = join(workDir, 'gap-snap.wav');
   const gapSfx = join(workDir, 'gap-sfx.wav');
-  // Tight, natural studio conversation cadence (tts.py already trims excess dead silence cleanly)
+  // Stereo 24 kHz studio gaps so Host 1 (-10% L) and Host 2 (+10% R) sit on a natural studio soundstage
   await Promise.all([
-    runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=mono', '-t', '0.18', gapNormal]),
-    runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=mono', '-t', '0.11', gapQuick]),
-    runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=mono', '-t', '0.09', gapSfx]),
+    runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=stereo', '-t', '0.15', gapNormal]),
+    runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=stereo', '-t', '0.10', gapQuick]),
+    runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=stereo', '-t', '0.06', gapSnap]),
+    runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=stereo', '-t', '0.09', gapSfx]),
   ]);
 
   const concatEntries: string[] = [];
@@ -590,9 +606,11 @@ async function stitchSpokenMp3Inner(
   for (let i = 0; i < items.length; i++) {
     const it = items[i]!;
     if (it.kind === 'sfx') {
-      const sfxWav = join(workDir, `sfx-${String(sfxIdx++).padStart(2, '0')}-${it.sfx}.wav`);
-      const dur = await renderSfxWav(it.sfx, sfxWav);
-      concatEntries.push(`file '${sfxWav}'`);
+      const sfxMono = join(workDir, `sfx-mono-${String(sfxIdx).padStart(2, '0')}-${it.sfx}.wav`);
+      const sfxStereo = join(workDir, `sfx-${String(sfxIdx++).padStart(2, '0')}-${it.sfx}.wav`);
+      const dur = await renderSfxWav(it.sfx, sfxMono);
+      await runCmd(['ffmpeg', '-y', '-i', sfxMono, '-af', 'pan=stereo|c0=0.50*c0|c1=0.50*c0', '-ar', '24000', '-ac', '2', sfxStereo]);
+      concatEntries.push(`file '${sfxStereo}'`);
       cursor += dur;
       if (i < items.length - 1) {
         concatEntries.push(`file '${gapSfx}'`);
@@ -601,8 +619,22 @@ async function stitchSpokenMp3Inner(
       continue;
     }
 
-    const turnWav = join(workDir, `turn-${String(turnIdx++).padStart(2, '0')}.wav`);
-    const dur = await synthesizeTurn(it.text, it.voice, turnWav);
+    const turnMono = join(workDir, `turn-mono-${String(turnIdx).padStart(2, '0')}.wav`);
+    const turnStereo = join(workDir, `turn-${String(turnIdx++).padStart(2, '0')}.wav`);
+    const dur = await synthesizeTurn(it.text, it.voice, turnMono);
+    // Subtle stereo studio console panning (Host 1 -10% L, Host 2 +10% R) + Kokoro am_eric studio booth EQ match
+    const panFilter =
+      it.speaker === 'host1'
+        ? 'pan=stereo|c0=0.55*c0|c1=0.45*c0'
+        : it.speaker === 'host2'
+          ? 'pan=stereo|c0=0.45*c0|c1=0.55*c0'
+          : 'pan=stereo|c0=0.50*c0|c1=0.50*c0';
+    const isKokoroVoice = /^(?:am|bm|af|bf)_/.test(it.voice);
+    const boothFilter = isKokoroVoice
+      ? `equalizer=f=220:t=q:w=1.2:g=1.4,equalizer=f=5200:t=q:w=1.6:g=-1.5,${panFilter}`
+      : panFilter;
+    await runCmd(['ffmpeg', '-y', '-i', turnMono, '-af', boothFilter, '-ar', '24000', '-ac', '2', turnStereo]);
+
     const startSec = Number(cursor.toFixed(2));
     cursor += dur;
     timeline.push({
@@ -613,19 +645,24 @@ async function stitchSpokenMp3Inner(
       startSec,
       endSec: Number(cursor.toFixed(2)),
     });
-    concatEntries.push(`file '${turnWav}'`);
+    concatEntries.push(`file '${turnStereo}'`);
     if (i < items.length - 1) {
-      const nextIsSfx = items[i + 1]?.kind === 'sfx';
+      const nextItem = items[i + 1];
+      const nextIsSfx = nextItem?.kind === 'sfx';
+      const isSnapReaction = nextItem?.kind === 'turn' && nextItem.text.length <= 52;
       const isQuickCue = it.text.length < 95 || it.text.endsWith('?') || it.text.endsWith('!');
       if (nextIsSfx) {
         concatEntries.push(`file '${gapSfx}'`);
         cursor += 0.09;
+      } else if (isSnapReaction) {
+        concatEntries.push(`file '${gapSnap}'`);
+        cursor += 0.06;
       } else if (isQuickCue) {
         concatEntries.push(`file '${gapQuick}'`);
-        cursor += 0.11;
+        cursor += 0.10;
       } else {
         concatEntries.push(`file '${gapNormal}'`);
-        cursor += 0.18;
+        cursor += 0.15;
       }
     }
   }
@@ -653,11 +690,46 @@ async function stitchSpokenMp3Inner(
 let regularTalkCounter = 0;
 let clipPromoCounter = 0;
 
+const TOPIC_POLL_FILE = join(STATE_DIR, 'topic-poll.json');
+const POLL_LABELS: Record<'omarchy' | 'ai' | 'nix', string> = {
+  omarchy: 'Omarchy & Linux Craft',
+  ai: 'AI Infra & Local Models',
+  nix: 'Nix Universe Deep Cuts',
+};
+
+async function consumeTopicPollWinner(): Promise<{ id: 'omarchy' | 'ai' | 'nix'; label: string; votes: number } | null> {
+  try {
+    const raw = JSON.parse(await readFile(TOPIC_POLL_FILE, 'utf8')) as {
+      votes?: Partial<Record<'omarchy' | 'ai' | 'nix', number>>;
+    };
+    const votes = raw?.votes;
+    if (!votes) return null;
+    const entries: Array<['omarchy' | 'ai' | 'nix', number]> = [
+      ['omarchy', Number(votes.omarchy || 0)],
+      ['ai', Number(votes.ai || 0)],
+      ['nix', Number(votes.nix || 0)],
+    ];
+    entries.sort((a, b) => b[1] - a[1]);
+    const [topId, topVotes] = entries[0]!;
+    if (topVotes <= 0) return null;
+    // Reset poll cycle once producer consumes the winning preference for the upcoming segment
+    await writeFileAtomic(
+      TOPIC_POLL_FILE,
+      JSON.stringify({ cycleId: Date.now(), votes: { omarchy: 0, ai: 0, nix: 0 }, voters: [], updatedAt: new Date().toISOString() }, null, 2),
+    ).catch(() => {});
+    return { id: topId, label: POLL_LABELS[topId], votes: topVotes };
+  } catch {
+    return null;
+  }
+}
+
 async function buildTalkSegment(
   seq: number,
   topic: TopicBrief,
   cast: VoiceCastRotator,
   forceLarry = false,
+  nextTopicTitle?: string,
+  pollWinnerLabel?: string,
 ): Promise<SegmentMeta> {
   const id = `${String(seq).padStart(6, '0')}-talk-${Date.now()}`;
   const isNews = topic.kind === 'news';
@@ -668,8 +740,12 @@ async function buildTalkSegment(
 
   // Every 3rd regular 2-host show becomes a sharp Steel-Man Engineering Debate (genuine respectful disagreement!)
   const isDebate = !isLarryGuest && (++regularTalkCounter % 3 === 0);
-  // Every OTHER talk segment, remind listeners they can share the full story on X with the Clip button!
+  // Alternate closing hooks: odd shows remind listeners to press the clip button; even shows tease the exact next topic!
   const includeClipPromo = (++clipPromoCounter % 2 === 1);
+  const cleanNextTease =
+    !includeClipPromo && nextTopicTitle
+      ? nextTopicTitle.replace(/^(?:Tech News \([^)]+\):\s*|B-Side Deep Cut:\s*|Real App B-Side:\s*|Debate Desk:\s*)/i, '').trim()
+      : '';
 
   const hostBlock = isLarryGuest
     ? `SPECIAL GUEST EPISODE — LARRY DROPS INTO THE STUDIO!
@@ -707,18 +783,19 @@ FORMAT RULES (STRICT):
 - Write EXACTLY ${turnTarget} alternating speaker turns, then wrap up cleanly on a strong engineering takeaway and a crisp, upbeat 1-line FM toss to a quick Omarchy music track (keeping NIX/FM rolling 24/7 — never say the show is over, and NEVER do existential dread, begging for rescue, or "trapped in the machine" bits).
 - Aim for ${wordTarget} across the conversation.
 - SMOOTH BROADCAST SPEECH (PRIORITY): Write for the EAR, not the eye! Use natural, contractions-heavy spoken English, crisp breathable clauses with natural commas, and smooth conversational rhythm. Keep every sentence easy to speak aloud — no nested parentheses, no raw CLI flags stacked together, and no stiff robotic phrasing. Use expressive punctuation (!, ?, ...) naturally.
-- SOUND EFFECTS (MANDATORY — MULTIPLE EVERY SEGMENT): Place 4 to 6 standalone sound effect cues on their own lines between turns to give the show lively FM radio energy (opening stinger, punchlines, big reveals, tech highlights, and closing swoop). Use ONLY tags from this episode's curated board:
+- SOUND EFFECTS (TASTEFUL — 2 TO 3 DISTINCT CUES): Place just 2 to 3 standalone sound effect cues on their own lines between turns (e.g. a crisp opening stinger and one mid-story accent or punchline beat — never spam!). Use ONLY tags from this episode's varied board (each is a different acoustic style):
   ${sfxPalette}
   Put each cue on its OWN line like "[SFX:RADIO_STINGER]" (never inside spoken sentences!).
 - NO DAD JOKES, NO GROANERS, NO PUNS, AND VARIED ADJECTIVES (HARD RULE): Do NOT tell dad jokes, cheesy puns, or Linux groaners anywhere in the episode. NEVER use the tired crutch words "wild", "terrifying", "insane", "crazy", "mind-blowing", "game-changer", or "nuts", and NEVER reuse canned reactions ("revoking your sudo privileges", "before listeners unsubscribe", "that's either genius or...", "trapped in a loop"). Mix up your adjectives freshly every single turn (for example: ${pickEpisodeAdjectiveHints(7)}). Vary every opening, every reaction, and every transition so no two episodes sound alike!
 - EVERY spoken line MUST start with either "${h1}: " or "${h2}: " (exact prefix, one turn per line, no blank lines inside a turn, no markdown, no stage directions like [laughs] or (sighs)).
 - ZERO BULLSHIT / TECHNICAL HONESTY (HARD LAW): Our listeners are sharp engineers who will instantly call out fake hype or lies. Stick 100% strictly to the verified facts provided. NEVER exaggerate, oversell, or fabricate quotes, dates, benchmarks, capabilities, architecture, or underlying tech — AND NEVER dismiss a page as "empty", "minimal code", "just a blank 404", or "having nothing behind it". NEVER invent "WebAssembly", "custom kernel", "NixNet deployment", "full operating system", "test real software", fake callers, fake metrics, or fake app names unless that exact fact is explicitly written below. Dry, honest engineering candor beats fake hype every time.
-- URL ACCURACY & CLICKABLE BROWSER LINK RULE (MANDATORY — EVERY SINGLE SEGMENT): NEVER invent, guess, or extrapolate ANY URL, subdomain, /path, or GitHub repo path! ONLY state URLs verbatim from the verified facts below (or radio.nixfred.com). EVERY SINGLE SEGMENT you MUST explicitly tell listeners to click the link in their browser to get to the page in this story (for example: "you can click the link right there in your browser to get to the page in this story" or "just click the link in your browser on the station site to pull up the page in this story"). Listeners are watching in their browser right now — NEVER finish a segment without saying this!
-- When speaking ANY URL, speak EVERY dot and EVERY slash explicitly.
+- URL ACCURACY & CLICKABLE BROWSER LINK RULE (MANDATORY — EVERY SINGLE SEGMENT): NEVER invent, guess, or extrapolate ANY URL, subdomain, /path, or GitHub repo path! NEVER write Markdown links like [text](https://...) and NEVER read long multi-dash news article URL slugs aloud — for news articles, just say the publication or domain name (e.g. "The Register" or "theregister.com") and tell listeners to click the link right there in their browser to pull up the full article! For short Nix Universe app URLs (like murder.nixfred.com or nixfred.com/v8), say the exact URL cleanly. EVERY SINGLE SEGMENT you MUST explicitly tell listeners to click the link in their browser to get to the page in this story.
+- CURRENT OMARCHY VERSION TRUTH: The current latest Omarchy Linux release is 4.6rc1 (NEVER cite outdated 3.x versions like Omarchy 3.14 or invent fake Omarchy version numbers).
+- FRESH ADJECTIVES RULE: NEVER say "terrifying", "unsettling", "wild", "insane", "crazy", "mind-blowing", or "game-changer" — use sharp, varied engineering descriptors instead!
 - Avoid using the word "live" as an adjective — say "on the air", "on-air", "real-time", or "active" instead so hosts never mispronounce it.
 - Public name is Nix (or Fred Nix). "nixfred" comes directly from his actual name (Fred Nix) — NEVER say "nix" stands for NixOS, and NEVER describe github.com/nixfred/nixfred as a standalone app. NEVER imply Nix created or maintains Omarchy Linux (DHH and Basecamp created Omarchy).
 - NEVER mention dollar figures, fees, or prices on air.
-- NEVER mention Daniel Miessler. NEVER mention BlueAlly (former employer).${includeClipPromo ? '\n- CLIP BUTTON CALLOUT (FOR THIS EPISODE): Near the wrap-up, naturally tell listeners that if they like this story, share it on X, just press the clip button!' : ''}`;
+- NEVER mention Daniel Miessler. NEVER mention BlueAlly (former employer).${pollWinnerLabel ? `\n- LISTENER STUDIO POLL WINNER: Listeners on radio.nixfred.com just voted "${pollWinnerLabel}" to the top of the rundown! Give a quick, genuine 1-line shoutout in your opening turn acknowledging that the listeners picked this topic.` : ''}${includeClipPromo ? '\n- CLIP BUTTON CALLOUT (FOR THIS EPISODE): Near the wrap-up, naturally tell listeners that if they like this story, share it on X, just press the clip button!' : ''}${cleanNextTease ? `\n- COMING UP NEXT TEASE (FOR THIS EPISODE): On your closing sign-off right before tossing to the Omarchy music track, drop one crisp 5-second radio tease that right after this track we are diving into "${cleanNextTease}", stick around!` : ''}`;
 
   // Offset by +8 min (default) so pre-rendered queued shows match real on-air Atlanta wall clock
   const atlantaNow = new Date(Date.now() + TIME_OFFSET_MIN * 60_000).toLocaleString('en-US', {
@@ -741,7 +818,7 @@ EPISODE CONVERSATION VIBE (keep host reactions fresh and varied): ${convoVibe}
 VERIFIED FACTS TO WEAVE INTO THE CONVERSATION:
 ${topic.facts.map((f) => `- ${f}`).join('\n')}
 
-Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 4 to 6 standalone [SFX:...] cues from this episode's board. Keep every technical fact 100% honest and grounded in ONLY the verified facts above, write smooth breathable radio English, use fresh varied phrasing with zero canned catchphrases or dad jokes, EVERY SINGLE TIME you mention a site or news URL explicitly tell listeners they can click the URL right there on the station site, and close cleanly with a quick, warm FM toss into an Omarchy music track (no existential dread or trapped-AI jokes).`;
+Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 3 tasteful standalone [SFX:...] cues from this episode's board. Keep every technical fact 100% honest and grounded in ONLY the verified facts above, write smooth breathable radio English, use fresh varied phrasing with zero canned catchphrases or dad jokes, EVERY SINGLE TIME you mention a site or news URL explicitly tell listeners they can click the URL right there on the station site, and close cleanly with a quick, warm FM toss into an Omarchy music track (no existential dread or trapped-AI jokes).`;
 
   const raw = await ollamaChat(system, user, 1450);
   const parsedBody = parseDialogue(raw, host1.name, host2.name);
@@ -814,7 +891,7 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 4 to 
       if (vt) interleaved.push({ kind: 'turn', ...vt });
     }
   }
-  const stitchItems = ensureSegmentSfx(interleaved, sfxMode, 4, 6);
+  const stitchItems = ensureSegmentSfx(interleaved, sfxMode, 2, 3);
 
   const outMp3 = join(QUEUE_DIR, `${id}.mp3`);
   const { durationSec, timeline, sfxCount } = await stitchSpokenMp3(stitchItems, join(TMP_DIR, id), outMp3);
@@ -1352,7 +1429,7 @@ Answer the listener's EXACT question ("${q.question}") with a 100% FRESH, CUSTOM
       if (vt) interleavedQa.push({ kind: 'turn', ...vt });
     }
   }
-  const stitchQaItems = ensureSegmentSfx(interleavedQa, isBoss ? 'larry' : 'qa', isBoss ? 4 : 3, 5);
+  const stitchQaItems = ensureSegmentSfx(interleavedQa, isBoss ? 'larry' : 'qa', 2, 3);
 
   const outMp3 = join(PRIORITY_DIR, `${id}.mp3`);
   const { durationSec, timeline, sfxCount } = await stitchSpokenMp3(stitchQaItems, join(TMP_DIR, id), outMp3);
@@ -1571,6 +1648,7 @@ async function main() {
   // nextTopic() has already consumed its omarchy-deck apps and stamped their 1-hour cooldowns, so dropping
   // it meant those 2-4 apps never aired in this deck lap.
   let pendingTopic: TopicBrief | null = null;
+  let queuedNextTopic: TopicBrief | null = null;
   let pendingTopicAttempts = 0;
 
   while (true) {
@@ -1593,11 +1671,22 @@ async function main() {
         }
 
         // 1. Produce either a scheduled every-5th-segment cyberpunk TAKEOVER (1 -> 2 -> 3) or a normal talk segment
-        const topic = pendingTopic ?? (await harvester.nextTopic());
+        const pollWinner = await consumeTopicPollWinner();
+        let topic: TopicBrief;
+        if (pollWinner) {
+          console.log(`[poll] listener vote winner: ${pollWinner.label} (${pollWinner.votes} votes)`);
+          topic = await harvester.nextTopic(pollWinner.id);
+        } else {
+          topic = pendingTopic ?? queuedNextTopic ?? (await harvester.nextTopic());
+          if (topic === queuedNextTopic) queuedNextTopic = null;
+        }
         pendingTopic = topic;
         seq += 1;
         await saveSeq(seq);
         const runTakeoverNow = takeoverScheduler.isDue();
+        if (!runTakeoverNow && !queuedNextTopic) {
+          queuedNextTopic = await harvester.nextTopic().catch(() => null);
+        }
         try {
           if (runTakeoverNow) {
             const fmt = takeoverScheduler.nextFormat();
@@ -1611,7 +1700,7 @@ async function main() {
               takeoverDeps,
             );
           } else {
-            await buildTalkSegment(seq, topic, cast, false);
+            await buildTalkSegment(seq, topic, cast, false, queuedNextTopic?.title, pollWinner?.label);
             await takeoverScheduler.recordNormalTalk();
             await larryDropInScheduler.recordRegularTalk();
           }
@@ -1621,7 +1710,7 @@ async function main() {
           if (runTakeoverNow) {
             // Never stall the air queue on a takeover failure; fall back cleanly to normal talk on next tick
             console.error(`[producer] takeover render failed, falling back to regular talk: ${(err as Error).message}`);
-            await buildTalkSegment(seq, topic, cast, false);
+            await buildTalkSegment(seq, topic, cast, false, queuedNextTopic?.title);
             pendingTopic = null;
             pendingTopicAttempts = 0;
           } else {

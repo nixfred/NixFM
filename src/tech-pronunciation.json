@@ -3861,6 +3861,62 @@
       "term": "sidecar",
       "spoken": "side car",
       "category": "infra"
+    },
+    {
+      "term": "QML",
+      "spoken": "Q M L",
+      "category": "linux"
+    },
+    {
+      "term": "TTY",
+      "spoken": "T T Y",
+      "category": "linux"
+    },
+    {
+      "term": "ROI",
+      "spoken": "R O I",
+      "category": "business"
+    },
+    {
+      "term": "VC",
+      "spoken": "V C",
+      "caseSensitive": true,
+      "category": "business"
+    },
+    {
+      "term": "SC26",
+      "spoken": "S C twenty six",
+      "category": "infra"
+    },
+    {
+      "term": "RC1",
+      "spoken": "R C one",
+      "category": "software"
+    },
+    {
+      "term": "RC2",
+      "spoken": "R C two",
+      "category": "software"
+    },
+    {
+      "term": "HTTP/MCP",
+      "spoken": "H T T P and M C P",
+      "category": "networking"
+    },
+    {
+      "term": "GPU",
+      "spoken": "G P U",
+      "category": "hardware"
+    },
+    {
+      "term": "CPU",
+      "spoken": "C P U",
+      "category": "hardware"
+    },
+    {
+      "term": "narrating",
+      "spoken": "nair-ayting",
+      "category": "speech"
     }
   ]
 }
