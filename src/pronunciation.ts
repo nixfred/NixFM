@@ -196,6 +196,8 @@ export function prepareForTts(raw: string, voice = ''): string {
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/[*_`#>~|]/g, '')
     .replace(/\[[^\]]{1,40}\]/g, ' ')
+    .replace(/\((?:dry\s+)?(?:laugh(?:s|ing)?|chuckle(?:s|ing)?|sigh(?:s|ing)?|groan(?:s|ing)?|whisper(?:s|ing)?|pause(?:s)?|deadpan|beat|laughs\s+softly|snicker(?:s)?)\)/gi, ' ')
+    .replace(/^(?:groans|laughs|chuckles|sighs)\s+/i, '')
     .replace(/[—–]/g, ', ')
     .replace(/\bNIX\/FM\b/gi, 'Nix F M')
     .replace(/\b24\/7\b/g, 'twenty four seven')
@@ -219,6 +221,8 @@ export function prepareForTts(raw: string, voice = ''): string {
 export function cleanDisplay(raw: string): string {
   return raw
     .replace(/[*_`#>]/g, '')
+    .replace(/\((?:dry\s+)?(?:laugh(?:s|ing)?|chuckle(?:s|ing)?|sigh(?:s|ing)?|groan(?:s|ing)?|whisper(?:s|ing)?|pause(?:s)?|deadpan|beat|laughs\s+softly|snicker(?:s)?)\)/gi, ' ')
+    .replace(/^(?:groans|laughs|chuckles|sighs)\s+/i, '')
     .replace(/[—–]/g, ' - ')
     .replace(/\s+/g, ' ')
     .trim();

@@ -455,37 +455,72 @@ Bun.serve({
           );
         }
         const location = inferVisitorLocation(req, body?.location);
-        const ragHits = await rag.search(screened.question, 7);
-        const facts = ragHits.map((h) => `[${h.title}] ${h.text}`);
-        const sources = ragHits.map((h) => h.source);
+        const ragHits = await rag.search(screened.question, 6);
+        let facts = ragHits.map((h) => `[${h.title}] ${h.text}`);
+        let sources = ragHits.map((h) => h.source);
 
-        // If the listener asked about a specific nixfred.com URL/path, live-fetch it so Larry has exact page facts!
-        const mentionedM = /\b((?:[a-z0-9-]+\.)?nixfred\.(?:com|cloud|tech)(?:\/[a-z0-9._~/%-]*)?)\b/i.exec(screened.question);
+        // If the listener asked about a specific public Fred webpage/URL, live-fetch it and make IT
+        // the primary ground truth (dropping noisy unrelated RAG chunks so hosts answer about THAT page!).
+        const mentionedM = /\b((?:[a-z0-9-]+\.)?nixfred\.(?:com|cloud|tech)(?:\/[a-z0-9._~/%-]*)?|(?:blip\.technology|infomarchy\.io|playsigkill\.com|cognition-mesh\.com|myowndatacenter\.com|oatlug\.org|omadesign\.app|blamethe\.tech|ddnfg\.com|nixnet\.dev|haeb\.org|skywalrus\.net|omarchy\.builders)(?:\/[a-z0-9._~/%-]*)?|github\.com\/nixfred(?:\/[a-z0-9._-]+)?)\b/i.exec(
+          screened.question,
+        );
         if (mentionedM) {
-          const targetUrl = `https://${mentionedM[1]!.replace(/\/+$/, '')}`;
+          const rawMention = mentionedM[1]!.replace(/\/+$/, '');
+          const targetUrl = `https://${rawMention}`;
           try {
             const check = await checkUrlLive(targetUrl);
             if (check.ok) {
               const pRes = await fetch(targetUrl, {
                 headers: { 'User-Agent': 'NIX-FM-Ask/1.0' },
-                signal: AbortSignal.timeout(4000),
+                signal: AbortSignal.timeout(4500),
               });
               if (pRes.ok) {
-                const rawHtml = (await pRes.text()).replace(/<(script|style|svg|noscript)[^>]*>[\s\S]*?<\/\1>/gi, ' ');
-                const titleM = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(rawHtml);
-                const title = (titleM?.[1] || mentionedM[1]!).replace(/\s+/g, ' ').trim();
-                const plain = rawHtml
+                const fullHtml = await pRes.text();
+                const titleM = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(fullHtml);
+                const title = (titleM?.[1] || rawMention).replace(/\s+/g, ' ').trim();
+                const metaM =
+                  /<meta[^>]+(?:name=["']description["']|property=["']og:description["'])[^>]+content="([^"]+)"/i.exec(fullHtml) ||
+                  /<meta[^>]+content="([^"]+)"[^>]+(?:name=["']description["']|property=["']og:description["'])/i.exec(fullHtml);
+                const metaDesc = metaM ? metaM[1]!.replace(/\s+/g, ' ').trim() : '';
+
+                const bodyM = /<body[^>]*>([\s\S]*?)<\/body>/i.exec(fullHtml);
+                const bodyOnly = (bodyM ? bodyM[1]! : fullHtml)
+                  .replace(/<(script|style|svg|noscript|nav)[^>]*>[\s\S]*?<\/\1>/gi, ' ');
+                const headings: string[] = [];
+                for (const hm of bodyOnly.matchAll(/<h[1-3][^>]*>([\s\S]{1,160}?)<\/h[1-3]>/gi)) {
+                  const hClean = hm[1]!.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+                  if (hClean.length >= 3 && !headings.includes(hClean)) headings.push(hClean);
+                  if (headings.length >= 10) break;
+                }
+                const plain = bodyOnly
                   .replace(/<[^>]+>/g, ' ')
-                  .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&nbsp;/g, ' ')
+                  .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;|&#x27;/gi, "'").replace(/&nbsp;/g, ' ')
                   .replace(/\$[\d,]+(?:\.\d+)?(?:\s*(?:k|K|m|M|b|B|million|billion|thousand|\/hr|\/mo))?/g, '')
                   .replace(/(?:&|\band\b)?\s*\bblue\s*ally\b(?:\s+strategy)?/gi, '')
+                  .replace(/nixfredos\.com/gi, 'nixfred.com')
                   .replace(/\s+/g, ' ')
                   .trim()
-                  .slice(0, 1200);
-                if (plain.length >= 40) {
-                  facts.unshift(`[Live Page: ${title} (${mentionedM[1]})] ${plain}`);
-                  sources.unshift(targetUrl);
-                }
+                  .slice(0, 1800);
+
+                const pageFacts: string[] = [
+                  `PRIMARY TARGET WEBPAGE ASKED ABOUT BY LISTENER: ${rawMention} (Title: "${title}"). Stay focused on describing THIS webpage and what visitors see/do on it!`,
+                ];
+                if (metaDesc) pageFacts.push(`[Page Description (${rawMention})] ${metaDesc}`);
+                if (headings.length) pageFacts.push(`[Page Sections & Headings on ${rawMention}] ${headings.join(' | ')}`);
+                if (plain.length >= 40) pageFacts.push(`[Live Page Content on ${rawMention}] ${plain}`);
+
+                // Keep only matching RAG chunks for this URL/topic (max 2), and exclude the LGMS memory-plumbing
+                // chunk unless the listener actually asked about memory/LGMS/SQLite so webpage questions stay on the webpage!
+                const normMention = rawMention.toLowerCase();
+                const askedMemory = /\b(lgms|memory|remember|sqlite|sync|brain|database|db|recall)\b/i.test(screened.question);
+                const matchingRag = ragHits
+                  .filter((h) => {
+                    if (!askedMemory && /\bLGMS\b/i.test(h.title)) return false;
+                    return h.source.toLowerCase().includes(normMention) || h.title.toLowerCase().includes(normMention);
+                  })
+                  .slice(0, 2);
+                facts = [...pageFacts, ...matchingRag.map((h) => `[${h.title}] ${h.text}`)];
+                sources = [targetUrl, ...matchingRag.map((h) => h.source)];
               }
             }
           } catch {}
