@@ -105,16 +105,19 @@ ssh pi@10.0.0.46 'sudo systemctl enable --now nixfm-tunnel'
    - Catch-all fallback -> `http_status:404`
 4. Verify `https://nixfred.com/radio/` redirect in Cloudflare KV `apex-router` (`"/radio": { "mode": "redirect", "target": "https://radio.nixfred.com" }`).
 
-### 5. Re-Enable External Watchdog on `larry` (If Needed)
+### 5. Re-Enable External Watchdog & Hourly Transcript Sync on `larry` (If Needed)
 
 ```bash
 install -d -m 0755 ~/.config/systemd/user
 cp /home/pi/nas/Projects/nixfm-radio/deploy/systemd/larry-user/nixfm-external-watchdog.{service,timer} \
+   /home/pi/nas/Projects/nixfm-radio/deploy/systemd/larry-user/nixfm-sync-transcripts.{service,timer} \
   ~/.config/systemd/user/
 loginctl enable-linger "$USER"
 systemctl --user daemon-reload
-systemctl --user enable --now nixfm-external-watchdog.timer
+systemctl --user enable --now nixfm-external-watchdog.timer nixfm-sync-transcripts.timer
 ```
+
+Transcripts are written text-only (zero audio) to `/var/lib/nixfm/transcripts/YYYY-MM-DD.jsonl` on VM 130 and synced hourly (additive, never deleted) to `/home/pi/nas/Backups/nixfm-transcripts/` while VM 130 retains a rolling 30-day buffer.
 
 ### 6. Verify Live On-Air Health
 

@@ -1,0 +1,7 @@
+[Unit]
+Description=Sync NIX/FM text transcripts from VM 130 to ZFS NAS
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/home/pi/nas/Projects/nixfm-radio/scripts/nixfm-sync-transcripts.sh

@@ -1,0 +1,11 @@
+[Unit]
+Description=Sync NIX/FM text transcripts to ZFS NAS hourly
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=60
+Persistent=true
+Unit=nixfm-sync-transcripts.service
+
+[Install]
+WantedBy=timers.target
