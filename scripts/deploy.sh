@@ -48,8 +48,8 @@ fi
 
 sleep 2
 ssh "${SSH_OPTS[@]}" "${VM_HOST}" '
-  echo "==> Services:"
-  systemctl is-active icecast2 nixfm-tts nixfm-web nixfm-radio nixfm-producer nixfm-tunnel
+  echo "==> Services (VM 130; tunnel runs on CT 140 at 10.0.0.203):"
+  systemctl is-active icecast2 nixfm-tts nixfm-web nixfm-radio nixfm-producer
   echo "==> Icecast stream_start AFTER:"
   curl -s http://127.0.0.1:8000/status-json.xsl | jq -r "\"stream_start=\" + (.icestats.source.stream_start // \"none\") + \" listeners=\" + ((.icestats.source.listeners // 0)|tostring)"
   echo "==> Triggering RAG refresh:"

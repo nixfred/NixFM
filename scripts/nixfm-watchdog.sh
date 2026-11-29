@@ -92,10 +92,10 @@ check_and_heal "producer" 2 \
   'systemctl is-active --quiet nixfm-producer' \
   'systemctl restart nixfm-producer'
 
-# 6. Public Cloudflare Tunnel edge (3 consecutive mins = 3 checks to ignore brief edge blips)
+# 6. Public Cloudflare Tunnel edge (handled by CT 140 cf-tunnel at 10.0.0.203; log-only on VM 130)
 check_and_heal "tunnel" 3 \
   'curl -4 -sf --max-time 8 https://radio.nixfred.com/api/health | jq -e ".status == \"on-air\""' \
-  'systemctl restart nixfm-tunnel'
+  'echo "[watchdog] public edge check failed; tunnel is owned by CT 140 (10.0.0.203) — not restarting local nixfm-tunnel"'
 
 # Compact heartbeat every 15 minutes
 HB_FILE="$STATE_DIR/last-hb"

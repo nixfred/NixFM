@@ -4,11 +4,11 @@
       {
         "hostname": "radio.nixfred.com",
         "path": "^/stream\\.mp3$",
-        "service": "http://127.0.0.1:8000"
+        "service": "http://10.0.0.46:8000"
       },
       {
         "hostname": "radio.nixfred.com",
-        "service": "http://127.0.0.1:7700"
+        "service": "http://10.0.0.46:7700"
       },
       {
         "service": "http_status:404"

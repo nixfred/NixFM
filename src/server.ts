@@ -441,9 +441,11 @@ function inferVisitorLocation(req: Request, explicitLoc?: string): string {
   return '';
 }
 
+const BIND_HOST = process.env.BIND_HOST || '0.0.0.0';
+
 Bun.serve({
   port: PORT,
-  hostname: '127.0.0.1',
+  hostname: BIND_HOST,
   idleTimeout: 0,
   // Without NODE_ENV=production Bun serves its development error page (stack + source) on any throw.
   development: false,
@@ -453,7 +455,7 @@ Bun.serve({
     console.error('[server] unhandled error:', err?.message || err);
     return new Response('Internal error', { status: 500 });
   },
-  async fetch(req) {
+  async fetch(req, server) {
     const url = new URL(req.url);
     const path = url.pathname;
 
@@ -461,9 +463,11 @@ Bun.serve({
       return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
 
-    // /internal/* (Liquidsoap queue pops, on-air notifications, RAG refresh) is loopback-only.
-    // Verified 2026-11-29: these were reachable at https://radio.nixfred.com/internal/... through the tunnel.
-    if (path.startsWith('/internal/') && isFromPublicEdge(req)) {
+    // /internal/* (Liquidsoap queue pops, on-air notifications, RAG refresh) is strictly loopback-only.
+    // Verified 2026-11-29: reject both public edge headers and any non-loopback peer IP (including LAN tunnel CT 140).
+    const peerIp = server.requestIP(req)?.address || '';
+    const isLoopbackPeer = peerIp === '127.0.0.1' || peerIp === '::1' || peerIp === '::ffff:127.0.0.1';
+    if (path.startsWith('/internal/') && (isFromPublicEdge(req) || !isLoopbackPeer)) {
       return new Response('Not found', { status: 404 });
     }
 
