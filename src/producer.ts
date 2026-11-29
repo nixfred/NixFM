@@ -681,7 +681,7 @@ async function buildTalkSegment(
     : `You are writing an honest, grounded broadcast talk radio segment for NIX/FM (radio.nixfred.com), a 24/7 tech talk show covering the nixfred.com portal, the open-source APPs Fred Nix builds, his 80+ active websites & B-Side deep cuts, and NixNet (nixfred.cloud). Stay focused tightly on the assigned TOPIC below — do NOT shoehorn Cognition Mesh into unrelated episodes unless Cognition Mesh IS the assigned topic.`;
 
   const sfxMode: 'news' | 'larry' | 'talk' = isNews ? 'news' : isLarryGuest ? 'larry' : 'talk';
-  const sfxPalette = formatPromptSfxPalette(sfxMode, 14);
+  const sfxPalette = formatPromptSfxPalette(sfxMode, 18);
 
   const system = `${stationIntro}
 
@@ -1124,6 +1124,57 @@ async function getCurrentOnAirAnchor(cast: VoiceCastRotator): Promise<HostInfo> 
   return pair.host1;
 }
 
+const QA_HISTORY_FILE = join(STATE_DIR, 'qa-history.json');
+
+interface QaHistoryEntry {
+  at: string;
+  question: string;
+  larrySample: string;
+}
+
+const LARRY_CUSTOM_ANGLES = [
+  'Roast Fred affectionately for his 3 AM "let us build a brand-new website or Linux plugin right now" energy — sharp, observant bro humor, zero sycophancy.',
+  'Talk about Fred as the guy who refuses to rent bloated cloud SaaS when he can run his own private iron at home, with dry peer admiration and a deadpan undercut.',
+  'Focus on Fred\'s ruthless no-BS engineering standards — allergic to corporate fluff, allergic to scrolling settings pages, obsessed with crisp dark cockpit interfaces.',
+  'Highlight the peer-to-peer bro dynamic: Fred does not treat Larry like a polite butler, he pushes back, cusses at broken builds, and expects Larry to push back right back.',
+  'Riff on Fred\'s wild portfolio of 80+ experimental B-Side websites and tools — half genius infrastructure, half glorious late-night rabbit holes that somehow actually ship.',
+  'Zoom in on Fred\'s Atlanta DIY builder mindset: shipping real working code first, hating buzzword slide decks, and turning every side idea into a live domain before breakfast.',
+  'Take a deadpan "performance review of my human collaborator" angle — grading Fred on curiosity, stubbornness, hardware hoarding, and shipping speed.',
+  'Share an affectionate behind-the-scenes studio vibe: what it is actually like collaborating with an AI infrastructure architect who treats his AI like a real shop-floor coworker.',
+  'Focus on Fred\'s obsession with owning his own stack — local models, private memory, custom Arch/Omarchy desktop tweaks — and lightly tease him about how many machines sit in his house.',
+  'Deliver a playful, deadpan "if I spill too much dirt he unplugs my GPU" framing, then drop genuinely sharp, specific, affectionate observations about how Fred works.',
+];
+
+let larryAngleDeck: string[] = [];
+function nextLarryCustomAngle(): string {
+  if (larryAngleDeck.length === 0) {
+    larryAngleDeck = shuffle([...LARRY_CUSTOM_ANGLES]);
+  }
+  return larryAngleDeck.pop()!;
+}
+
+async function loadQaHistory(): Promise<QaHistoryEntry[]> {
+  try {
+    const raw = JSON.parse(await readFile(QA_HISTORY_FILE, 'utf8'));
+    return Array.isArray(raw) ? raw.slice(-20) : [];
+  } catch {
+    return [];
+  }
+}
+
+async function recordQaHistory(question: string, timeline: TranscriptLine[]): Promise<void> {
+  try {
+    const hist = await loadQaHistory();
+    const larrySample = timeline
+      .filter((l) => l.name.toLowerCase().includes('larry'))
+      .map((l) => l.text)
+      .join(' ')
+      .slice(0, 260);
+    hist.push({ at: new Date().toISOString(), question: question.slice(0, 120), larrySample });
+    await writeFileAtomic(QA_HISTORY_FILE, JSON.stringify(hist.slice(-20), null, 2));
+  } catch {}
+}
+
 async function buildListenerQaSegment(
   seq: number,
   q: ListenerQuestionRecord,
@@ -1146,6 +1197,14 @@ async function buildListenerQaSegment(
     `Slide into the listener Q&A seamlessly ("Hold everything, ${callerRef} just dropped a question right into the booth..."), and toss to Larry with dry studio chemistry so it sounds effortless and live.`,
   ];
   const angle = handoffAngles[Math.floor(Math.random() * handoffAngles.length)]!;
+  const larryFreshAngle = nextLarryCustomAngle();
+  const recentQa = await loadQaHistory();
+  const qaAvoidBlock = recentQa.length
+    ? `\nPREVIOUS LARRY Q&A ANSWERS (HARD ANTI-REPEAT RULE — NEVER REUSE THESE JOKES, OPENINGS, ANGLES, OR PHRASES; INVENT A 100% FRESH CUSTOM ANSWER EVERY SINGLE TIME!):\n${recentQa
+        .slice(-8)
+        .map((e) => `- Q: "${e.question}" -> Larry already said: "${e.larrySample}"`)
+        .join('\n')}\n`
+    : '';
 
   const qaSfxPalette = formatPromptSfxPalette('qa', 10);
 
@@ -1185,10 +1244,13 @@ LISTENER QUESTION: "${q.question}"
 HANDOFF DIRECTION:
 ${angle}
 
+FRESH CUSTOM LARRY ANGLE FOR THIS SPECIFIC REPLY (DO NOT GIVE A CANNED OR RECYCLED ANSWER — MAKE THIS REPLY 100% UNIQUE):
+${larryFreshAngle}
+${qaAvoidBlock}
 VERIFIED PUBLIC FACTS RELEVANT TO THIS QUESTION:
 ${(q.facts || []).map((f) => `- ${f}`).join('\n')}
 
-Answer the listener's EXACT question ("${q.question}") directly, honestly, and accurately using ONLY the verified facts above. Do NOT go off on unrelated tangents (do NOT lecture about LGMS unless they asked about memory/LGMS), and do NOT invent anything to pad the length.`;
+Answer the listener's EXACT question ("${q.question}") with a 100% FRESH, CUSTOM, never-repeated Larry reply grounded in ONLY the verified facts above. Do NOT repeat jokes or wording from any previous Q&A answer above, do NOT go off on unrelated tangents, and do NOT invent fake facts.`;
 
   const raw = await ollamaChat(system, user, 950);
   const parsed = parseDialogue(raw, host1.name, host2.name);
@@ -1239,7 +1301,7 @@ Answer the listener's EXACT question ("${q.question}") directly, honestly, and a
   const stitchQaItems = ensureSegmentSfx(interleavedQa, 'qa', 3, 4);
 
   const outMp3 = join(PRIORITY_DIR, `${id}.mp3`);
-  const { durationSec, timeline } = await stitchSpokenMp3(stitchQaItems, join(TMP_DIR, id), outMp3);
+  const { durationSec, timeline, sfxCount } = await stitchSpokenMp3(stitchQaItems, join(TMP_DIR, id), outMp3);
   const shortQ = q.question.length > 64 ? q.question.slice(0, 61) + '...' : q.question;
   const meta: SegmentMeta = {
     id,
@@ -1257,8 +1319,9 @@ Answer the listener's EXACT question ("${q.question}") directly, honestly, and a
     lines: timeline,
   };
   await writeFileAtomic(join(PRIORITY_DIR, `${id}.json`), JSON.stringify(meta, null, 2));
+  await recordQaHistory(q.question, timeline);
   console.log(
-    `[producer] built PRIORITY Q&A ${id} (${durationSec.toFixed(1)}s, ${turns.length} turns, voices=${host1.name}:${host1.voice} + Larry:${host2.voice}) — "${q.question}"`,
+    `[producer] built PRIORITY Q&A ${id} (${durationSec.toFixed(1)}s, ${verifiedQaTurns.length} turns, ${sfxCount} SFX, voices=${host1.name}:${host1.voice} + Larry:${host2.voice}) — "${q.question}"`,
   );
   return meta;
 }
@@ -1372,6 +1435,16 @@ async function main() {
       try {
         await buildListenerQaSegment(seq, claim.q, cast);
       } catch (err) {
+        // Never requeue if the Q&A segment already landed in PRIORITY_DIR (prevents duplicate airing!)
+        const alreadyBuilt = (await readdir(PRIORITY_DIR).catch(() => [])).some(
+          (f) => f.endsWith('.json') && f.startsWith(`${String(seq).padStart(6, '0')}-qa-`),
+        );
+        if (alreadyBuilt) {
+          console.warn(`[qa] post-write error on ${claim.q.id}, segment already queued — not requeuing:`, (err as Error).message);
+          await rm(claim.inflightPath, { force: true }).catch(() => {});
+          handled = true;
+          continue;
+        }
         await releaseFailedQuestion(claim, err);
         throw err;
       }

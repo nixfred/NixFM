@@ -178,6 +178,11 @@
     box-shadow: 0 0 22px rgba(0, 245, 160, 0.28);
     transform: translateY(-1px);
   }
+  .featured-url.url-flash {
+    border-color: #ffffff;
+    box-shadow: 0 0 28px rgba(0, 245, 160, 0.72), inset 0 0 18px rgba(0, 245, 160, 0.25);
+    background: linear-gradient(95deg, rgba(0, 245, 160, 0.28), rgba(0, 196, 204, 0.24));
+  }
   .featured-url-left {
     display: flex;
     flex-direction: column;
@@ -621,7 +626,7 @@
         </div>
         <a id="sourceLink" class="featured-url" href="https://nixfred.com" target="_blank" rel="noopener noreferrer" title="Opens in a new tab while NIX/FM keeps playing">
           <div class="featured-url-left">
-            <span class="featured-url-tag">Now Talking About &middot; New Tab</span>
+            <span id="sourceUrlTag" class="featured-url-tag">Now Talking About &middot; New Tab</span>
             <span id="sourceUrlText" class="featured-url-addr">nixfred.com</span>
           </div>
           <span class="featured-url-cta">OPEN &nearr;</span>
@@ -968,16 +973,46 @@ function esc(s) {
   return String(s || '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
+const URL_IN_TEXT_RE = /\b((?:https?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:com|org|net|io|dev|cloud|app|tech|ai|live|technology|builders|run|gg|fm|tv|sh)(?:\/[^\s<>"')]*[^\s<>"').,!?;:])?)/gi;
+
 function linkifyTranscript(s) {
   const safe = esc(s);
   return safe.replace(
-    /\b((?:https?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:com|org|net|io|dev|cloud|app|tech|ai|live|technology|builders|run|gg|fm|tv|sh)(?:\/[^\s<>"')]*[^\s<>"').,!?;:])?)/gi,
+    URL_IN_TEXT_RE,
     (match) => {
       const href = /^https?:\/\//i.test(match) ? match : `https://${match}`;
       return `<a class="t-link" href="${href}" target="_blank" rel="noopener noreferrer">${match}</a>`;
     }
   );
 }
+
+function extractSpokenUrl(text) {
+  const str = String(text || '');
+  let picked = null;
+  const matches = str.match(URL_IN_TEXT_RE) || [];
+  for (const raw of matches) {
+    const clean = raw.replace(/[.,!?;:)'"]+$/, '');
+    const href = /^https?:\/\//i.test(clean) ? clean : `https://${clean}`;
+    // Skip pointing right back to the station page itself
+    if (/^https?:\/\/(?:www\.)?radio\.nixfred\.com\/?$/i.test(href)) continue;
+    picked = href;
+  }
+  if (picked) return picked;
+  // Also catch verbalized domains like "nix fred dot cloud" or "aiwatch dot nix fred dot com"
+  const spokenMatch = /\b([a-z0-9-]+(?:\s+dot\s+(?:nix\s*fred|omarchy|github))+\s+dot\s+(?:com|org|cloud|io|dev))\b/i.exec(str);
+  if (spokenMatch) {
+    const normalized = spokenMatch[1]
+      .toLowerCase()
+      .replace(/\bnix\s+fred\b/g, 'nixfred')
+      .replace(/\s+dot\s+/g, '.')
+      .replace(/\s+/g, '');
+    if (normalized !== 'radio.nixfred.com') return `https://${normalized}`;
+  }
+  return null;
+}
+
+let lastFeaturedUrl = '';
+let urlFlashTimer = null;
 
 // === ASK THE STUDIO (Typed On-Air Q&A -> Slides Smoothly On Air Next) ===
 const askForm = document.getElementById('askForm');
@@ -1096,11 +1131,9 @@ async function poll() {
       document.getElementById('topicSub').textContent = np.subtitle;
       const link = document.getElementById('sourceLink');
       const urlText = document.getElementById('sourceUrlText');
-      // sourceUrl comes from live feeds (sites.json, v8, GitHub, RAG): only ever link http(s)
-      const safeUrl = /^https?:\/\//i.test(np.sourceUrl || '') ? np.sourceUrl : 'https://nixfred.com';
-      const displayUrl = safeUrl.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
-      link.href = safeUrl;
-      if (urlText) urlText.textContent = displayUrl || (np.sourceLabel || 'nixfred.com');
+      const urlTag = document.getElementById('sourceUrlTag');
+      // Default to segment sourceUrl, then update in REAL TIME whenever a host mentions a URL on air!
+      const baseSafeUrl = /^https?:\/\//i.test(np.sourceUrl || '') ? np.sourceUrl : 'https://nixfred.com';
       document.getElementById('segTimer').textContent = `${fmtTime(d.elapsedSec)} / ${fmtTime(np.durationSec)}`;
 
       const tBox = document.getElementById('transcript');
@@ -1128,7 +1161,12 @@ async function poll() {
 
       const heardSec = Math.max(0, (d.elapsedSec || 0) - 4);
       let activeSpeaker = null;
+      let liveSpokenUrl = null;
       (np.lines || []).forEach((l, idx) => {
+        if (heardSec >= (l.startSec || 0) - 0.5) {
+          const mentioned = extractSpokenUrl(l.text);
+          if (mentioned) liveSpokenUrl = mentioned;
+        }
         const el = document.getElementById('line-' + idx);
         if (!el) return;
         const isAct = heardSec >= l.startSec && heardSec <= l.endSec + 0.5;
@@ -1141,6 +1179,24 @@ async function poll() {
           }
         }
       });
+
+      const activeUrl = liveSpokenUrl || baseSafeUrl;
+      const displayUrl = activeUrl.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+      if (link.href !== activeUrl) link.href = activeUrl;
+      if (urlText) urlText.textContent = displayUrl || (np.sourceLabel || 'nixfred.com');
+      if (urlTag) {
+        urlTag.textContent = liveSpokenUrl
+          ? 'Mentioned On Air Right Now · Click To Open'
+          : 'Now Talking About · New Tab';
+      }
+      if (lastFeaturedUrl && lastFeaturedUrl !== activeUrl) {
+        link.classList.remove('url-flash');
+        void link.offsetWidth;
+        link.classList.add('url-flash');
+        if (urlFlashTimer) clearTimeout(urlFlashTimer);
+        urlFlashTimer = setTimeout(() => link.classList.remove('url-flash'), 1200);
+      }
+      lastFeaturedUrl = activeUrl;
 
       ['host1', 'host2', 'announcer'].forEach((id) => {
         const el = document.getElementById('host-' + id);

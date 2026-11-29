@@ -1,4 +1,4 @@
-// Broadcast-grade procedural SFX library for NIX/FM (58 studio sound effects: 8 core takeover + 50 new).
+// Broadcast-grade procedural SFX library for NIX/FM (100 studio & cyberpunk sound effects).
 // Pure FFmpeg lavfi synthesis (zero external assets, zero licensing issues).
 // Every SFX is disk-cached in ${NIXFM_STATE_DIR}/sfx-cache/v1/ (rendered once, reused in <1ms),
 // smoothly faded, band-shaped, and peak-limited (<= -9 dBFS) so SFX spice up every segment
@@ -7,7 +7,7 @@
 import { copyFile, mkdir, rename, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
-export type SfxCategory = 'takeover' | 'studio' | 'comedy' | 'tech' | 'scifi' | 'accent';
+export type SfxCategory = 'takeover' | 'studio' | 'comedy' | 'tech' | 'scifi' | 'accent' | 'cyber' | 'retro' | 'foley';
 
 export type SfxKind =
   // 8 core takeover / cyber / glitch SFX
@@ -73,7 +73,53 @@ export type SfxKind =
   | 'SPARKLE_RISE'
   | 'BASS_DROP'
   | 'SYNTH_STAB'
-  | 'OUTRO_SWISH';
+  | 'OUTRO_SWISH'
+  // 16 NEW cyberpunk & neural mesh SFX
+  | 'CYBER_BREACH'
+  | 'NEON_SWEEP'
+  | 'NEURAL_SYNC'
+  | 'MAINFRAME_BOOT'
+  | 'FIREWALL_BLOCK'
+  | 'ENCRYPTION_SCRAMBLE'
+  | 'DECRYPT_UNLOCK'
+  | 'UPLINK_BEAM'
+  | 'DOWNLINK_BURST'
+  | 'BIOMETRIC_OK'
+  | 'BIOMETRIC_FAIL'
+  | 'CYBER_SIREN'
+  | 'DATA_STREAM'
+  | 'ZERO_DAY_DROP'
+  | 'KERNEL_PANIC'
+  | 'OVERCLOCK_SURGE'
+  // 12 NEW retro cyberdeck, synthwave & arcade SFX
+  | 'SYNTH_ARP_UP'
+  | 'SYNTH_ARP_DOWN'
+  | 'CYBER_BASS_GROWL'
+  | 'ARCADE_POWERUP'
+  | 'ARCADE_COIN'
+  | 'ARCADE_FAIL'
+  | 'DIALUP_SCREECH'
+  | 'CRT_DEGAUSS'
+  | 'FLOPPY_GRIND'
+  | 'DOT_MATRIX'
+  | 'CHOPPER_PULSE'
+  | 'VINYL_CRACKLE_POP'
+  // 8 NEW sci-fi weapons, space & mechanical foley SFX
+  | 'PLASMA_BOLT'
+  | 'PHASER_SWEEP'
+  | 'HYPERDRIVE_JUMP'
+  | 'AIRLOCK_HISS'
+  | 'SONAR_DEEP'
+  | 'MECH_SERVO'
+  | 'SWITCH_BANK'
+  | 'ELECTRIC_ARC'
+  // 6 NEW broadcast percussion, cyber-crystal & drama variety SFX
+  | 'FM_ZAP_STINGER'
+  | 'SUB_IMPACT_REVERB'
+  | 'WOODBLOCK_POP'
+  | 'COWBELL_HIT'
+  | 'GLASS_CHIME'
+  | 'WARP_DROP';
 
 export type VoiceEffect = 'clean' | 'glitch' | 'pirate' | 'system';
 
@@ -658,13 +704,410 @@ export const SFX_CATALOG: Record<SfxKind, SfxSpec> = {
       '0.22*(0.55*sin(2*PI*(330+550*t)*t)+0.35*sin(2*PI*(495+825*t)*t))*sin(PI*t/0.70)',
     postFilter: `highpass=f=220,lowpass=f=5800,aecho=0.85:0.7:35:0.18,volume=-6dB,afade=t=out:st=0.58:d=0.12,${DEFAULT_LIMITER}`,
   },
+
+  // === 7. CYBERPUNK & NEURAL MESH (16 NEW) ===
+  CYBER_BREACH: {
+    kind: 'CYBER_BREACH',
+    category: 'cyber',
+    durationSec: 0.86,
+    hint: 'deep cyber sub-bass drop with jagged FM digital tear',
+    expr:
+      '0.26*(0.55*sin(2*PI*(110*exp(-2.8*t)+42)*t)*exp(-2.2*t)+0.45*sin(2*PI*(680+920*sin(2*PI*42*t))*t)*lt(mod(t*22,1),0.55)*exp(-2.6*t))',
+    postFilter: `acrusher=level_in=1:level_out=0.88:bits=7:mode=log:aa=1,highpass=f=50,lowpass=f=6000,aecho=0.85:0.75:40:0.20,volume=-6dB,afade=t=in:st=0:d=0.015,afade=t=out:st=0.74:d=0.12,${DEFAULT_LIMITER}`,
+  },
+  NEON_SWEEP: {
+    kind: 'NEON_SWEEP',
+    category: 'cyber',
+    durationSec: 0.88,
+    hint: 'lush detuned neon synthwave filter sweep',
+    expr:
+      '0.22*(0.40*sin(2*PI*(220+260*t)*t)+0.35*sin(2*PI*(223+264*t)*t)+0.25*sin(2*PI*(440+520*t)*t))*sin(PI*t/0.88)',
+    postFilter: `highpass=f=150,lowpass=f=6200,flanger=delay=3:depth=2.4:speed=1.6,aecho=0.85:0.75:45:0.22,volume=-6dB,afade=t=out:st=0.76:d=0.12,${DEFAULT_LIMITER}`,
+  },
+  NEURAL_SYNC: {
+    kind: 'NEURAL_SYNC',
+    category: 'cyber',
+    durationSec: 0.90,
+    hint: 'crystalline dual-harmonic neural lock chord',
+    expr:
+      '0.22*(0.35*sin(2*PI*392*t)+0.30*sin(2*PI*587.33*t)+0.25*sin(2*PI*783.99*t)+0.20*sin(2*PI*(1174.66+12*sin(2*PI*7*t))*t))*sin(PI*t/0.90)',
+    postFilter: `highpass=f=240,lowpass=f=7200,aecho=0.85:0.75:50:0.24,volume=-6dB,afade=t=out:st=0.78:d=0.12,${DEFAULT_LIMITER}`,
+  },
+  MAINFRAME_BOOT: {
+    kind: 'MAINFRAME_BOOT',
+    category: 'cyber',
+    durationSec: 0.98,
+    hint: 'heavy retro-future mainframe charge into synth power chord',
+    expr:
+      '0.24*(lt(t,0.48)*sin(2*PI*(95+440*t*t)*t)*(t/0.48)+between(t,0.46,0.94)*(0.45*sin(2*PI*146.83*t)+0.35*sin(2*PI*220*t)+0.25*sin(2*PI*293.66*t)+0.20*sin(2*PI*440*t))*exp(-3.5*(t-0.46)))',
+    postFilter: `highpass=f=75,lowpass=f=5600,aecho=0.85:0.75:45:0.20,volume=-5dB,afade=t=in:st=0:d=0.02,afade=t=out:st=0.86:d=0.12,${DEFAULT_LIMITER}`,
+  },
+  FIREWALL_BLOCK: {
+    kind: 'FIREWALL_BLOCK',
+    category: 'cyber',
+    durationSec: 0.64,
+    hint: 'heavy metallic resonant cyber-firewall shield slam',
+    expr:
+      '0.27*(0.55*sin(2*PI*(160*exp(-5*t)+65)*t)+0.35*sin(2*PI*512*t)*exp(-10*t)+0.25*sin(2*PI*845*t)*exp(-13*t))*exp(-3.4*t)',
+    postFilter: `highpass=f=60,lowpass=f=4500,aecho=0.85:0.75:32:0.22,volume=-5dB,afade=t=in:st=0:d=0.008,afade=t=out:st=0.54:d=0.10,${DEFAULT_LIMITER}`,
+  },
+  ENCRYPTION_SCRAMBLE: {
+    kind: 'ENCRYPTION_SCRAMBLE',
+    category: 'cyber',
+    durationSec: 0.66,
+    hint: 'fast cryptographic cipher frequency flutter',
+    expr:
+      '0.23*(sin(2*PI*(820+410*floor(mod(t*43,7)))*t)*lt(mod(t*36,1),0.58)+0.35*sin(2*PI*(1640-220*floor(mod(t*29,5)))*t))',
+    postFilter: `highpass=f=320,lowpass=f=6400,volume=-8dB,afade=t=in:st=0:d=0.02,afade=t=out:st=0.56:d=0.10,${DEFAULT_LIMITER}`,
+  },
+  DECRYPT_UNLOCK: {
+    kind: 'DECRYPT_UNLOCK',
+    category: 'cyber',
+    durationSec: 0.84,
+    hint: 'rapid cyber vault cascade resolving to bright unlocked fifth',
+    expr:
+      '0.23*(lt(t,0.38)*sin(2*PI*(660+180*floor(mod(t*24,5)))*t)*lt(mod(t*24,1),0.5)+between(t,0.40,0.80)*(0.55*sin(2*PI*880*t)+0.45*sin(2*PI*1318.51*t))*exp(-5.5*(t-0.40)))',
+    postFilter: `highpass=f=300,lowpass=f=7000,aecho=0.85:0.75:35:0.18,volume=-6dB,afade=t=out:st=0.74:d=0.10,${DEFAULT_LIMITER}`,
+  },
+  UPLINK_BEAM: {
+    kind: 'UPLINK_BEAM',
+    category: 'cyber',
+    durationSec: 0.82,
+    hint: 'sweeping orbital satellite uplink harmonic beam',
+    expr:
+      '0.22*(0.55*sin(2*PI*(420+1180*t*t)*t)+0.45*sin(2*PI*(840+620*t+80*sin(2*PI*14*t))*t))*sin(PI*t/0.82)',
+    postFilter: `highpass=f=240,lowpass=f=6800,aphaser=in_gain=0.85:out_gain=0.9:delay=2.5:decay=0.35:speed=1.5,volume=-7dB,afade=t=out:st=0.70:d=0.12,${DEFAULT_LIMITER}`,
+  },
+  DOWNLINK_BURST: {
+    kind: 'DOWNLINK_BURST',
+    category: 'cyber',
+    durationSec: 0.56,
+    hint: 'rapid high-speed orbital telemetry packet burst',
+    expr:
+      '0.23*(sin(2*PI*(2400-1400*t+320*sin(2*PI*55*t))*t)*lt(mod(t*32,1),0.62))',
+    postFilter: `bandpass=f=1900:width_type=h:w=2600,volume=-8dB,afade=t=in:st=0:d=0.015,afade=t=out:st=0.46:d=0.10,${DEFAULT_LIMITER}`,
+  },
+  BIOMETRIC_OK: {
+    kind: 'BIOMETRIC_OK',
+    category: 'cyber',
+    durationSec: 0.70,
+    hint: 'smooth sci-fi biometric retina scan approval chime',
+    expr:
+      '0.23*(between(t,0.02,0.28)*sin(2*PI*(620+240*t)*t)*sin(PI*(t-0.02)/0.26)+between(t,0.32,0.66)*(0.6*sin(2*PI*1046.5*t)+0.4*sin(2*PI*1567.98*t))*exp(-6.5*(t-0.32)))',
+    postFilter: `highpass=f=320,lowpass=f=7200,aecho=0.85:0.75:30:0.16,volume=-6dB,afade=t=out:st=0.60:d=0.10,${DEFAULT_LIMITER}`,
+  },
+  BIOMETRIC_FAIL: {
+    kind: 'BIOMETRIC_FAIL',
+    category: 'cyber',
+    durationSec: 0.62,
+    hint: 'metallic cyber-vault access-rejected buzz',
+    expr:
+      '0.24*((between(t,0.02,0.16)+between(t,0.20,0.34)+between(t,0.38,0.56))*(0.55*sin(2*PI*195*t)+0.45*sin(2*PI*277*t)+0.25*sin(2*PI*415*t)))',
+    postFilter: `acrusher=level_in=1:level_out=0.88:bits=8:mode=log:aa=1,highpass=f=130,lowpass=f=2600,volume=-8dB,afade=t=out:st=0.52:d=0.10,${DEFAULT_LIMITER}`,
+  },
+  CYBER_SIREN: {
+    kind: 'CYBER_SIREN',
+    category: 'cyber',
+    durationSec: 0.94,
+    hint: 'atmospheric neon cyberpunk distant synth wail',
+    expr:
+      '0.22*(0.6*sin(2*PI*(520+240*sin(2*PI*1.3*t))*t)+0.4*sin(2*PI*(780+360*sin(2*PI*1.3*t))*t))*sin(PI*t/0.94)',
+    postFilter: `bandpass=f=1100:width_type=h:w=1800,aecho=0.85:0.75:65:0.28,volume=-7dB,afade=t=out:st=0.80:d=0.14,${DEFAULT_LIMITER}`,
+  },
+  DATA_STREAM: {
+    kind: 'DATA_STREAM',
+    category: 'cyber',
+    durationSec: 0.68,
+    hint: 'sparkling rapid granular cyber-bus data flow',
+    expr:
+      '0.22*(sin(2*PI*(900+340*floor(mod(t*31,6)))*t)*lt(mod(t*31,1),0.38)+0.5*sin(2*PI*(1500+260*floor(mod(t*23,5)))*t)*lt(mod(t*23,1),0.32))',
+    postFilter: `highpass=f=450,lowpass=f=7400,aecho=0.85:0.75:26:0.18,volume=-7dB,afade=t=in:st=0:d=0.02,afade=t=out:st=0.58:d=0.10,${DEFAULT_LIMITER}`,
+  },
+  ZERO_DAY_DROP: {
+    kind: 'ZERO_DAY_DROP',
+    category: 'cyber',
+    durationSec: 0.92,
+    hint: 'dramatic dark-synth zero-day bass hit with glitch sparkle',
+    expr:
+      '0.27*(0.65*sin(2*PI*(120*exp(-3.0*t)+44)*t)*exp(-2.4*t)+0.35*sin(2*PI*(1320+440*floor(mod(t*28,4)))*t)*between(t,0.18,0.68)*lt(mod(t*28,1),0.45)*exp(-4*(t-0.18)))',
+    postFilter: `highpass=f=48,lowpass=f=6000,aecho=0.85:0.75:50:0.22,volume=-5dB,afade=t=in:st=0:d=0.01,afade=t=out:st=0.80:d=0.12,${DEFAULT_LIMITER}`,
+  },
+  KERNEL_PANIC: {
+    kind: 'KERNEL_PANIC',
+    category: 'cyber',
+    durationSec: 0.68,
+    hint: 'chaotic stepped frequency crash and system stutter',
+    expr:
+      '0.24*(sin(2*PI*(1600-1250*floor(t*14)/14)*t)*lt(mod(t*26,1),0.72)+0.35*sin(2*PI*310*t)*gt(sin(2*PI*47*t),0))',
+    postFilter: `acrusher=level_in=1:level_out=0.85:bits=6:mode=log:aa=1,highpass=f=160,lowpass=f=5400,volume=-9dB,afade=t=in:st=0:d=0.015,afade=t=out:st=0.58:d=0.10,${DEFAULT_LIMITER}`,
+  },
+  OVERCLOCK_SURGE: {
+    kind: 'OVERCLOCK_SURGE',
+    category: 'cyber',
+    durationSec: 0.78,
+    hint: 'rising high-voltage turbo whine into crisp electric pop',
+    expr:
+      '0.23*(lt(t,0.58)*(0.6*sin(2*PI*(240+1550*t*t)*t)+0.4*sin(2*PI*(480+2200*t*t)*t))*(0.3+0.7*t/0.58)+between(t,0.58,0.74)*sin(2*PI*1980*t)*exp(-18*(t-0.58)))',
+    postFilter: `highpass=f=180,lowpass=f=6800,volume=-7dB,afade=t=in:st=0:d=0.03,afade=t=out:st=0.68:d=0.10,${DEFAULT_LIMITER}`,
+  },
+
+  // === 8. RETRO CYBERDECK, SYNTHWAVE & ARCADE (12 NEW) ===
+  SYNTH_ARP_UP: {
+    kind: 'SYNTH_ARP_UP',
+    category: 'retro',
+    durationSec: 0.74,
+    hint: '80s cyberpunk rising 4-note synthwave arpeggio',
+    expr:
+      '0.23*(between(t,0.02,0.18)*sin(2*PI*329.63*t)*exp(-7*(t-0.02))+between(t,0.17,0.33)*sin(2*PI*440*t)*exp(-7*(t-0.17))+between(t,0.32,0.48)*sin(2*PI*554.37*t)*exp(-7*(t-0.32))+between(t,0.47,0.72)*sin(2*PI*659.25*t)*exp(-5*(t-0.47)))',
+    postFilter: `highpass=f=180,lowpass=f=5800,aecho=0.85:0.75:38:0.22,volume=-6dB,afade=t=out:st=0.64:d=0.10,${DEFAULT_LIMITER}`,
+  },
+  SYNTH_ARP_DOWN: {
+    kind: 'SYNTH_ARP_DOWN',
+    category: 'retro',
+    durationSec: 0.74,
+    hint: 'dark synthwave descending 4-note arpeggio',
+    expr:
+      '0.23*(between(t,0.02,0.18)*sin(2*PI*659.25*t)*exp(-7*(t-0.02))+between(t,0.17,0.33)*sin(2*PI*523.25*t)*exp(-7*(t-0.17))+between(t,0.32,0.48)*sin(2*PI*392*t)*exp(-7*(t-0.32))+between(t,0.47,0.72)*sin(2*PI*261.63*t)*exp(-5*(t-0.47)))',
+    postFilter: `highpass=f=140,lowpass=f=5200,aecho=0.85:0.75:42:0.22,volume=-6dB,afade=t=out:st=0.64:d=0.10,${DEFAULT_LIMITER}`,
+  },
+  CYBER_BASS_GROWL: {
+    kind: 'CYBER_BASS_GROWL',
+    category: 'retro',
+    durationSec: 0.80,
+    hint: 'dirty detuned Reese-style cyberpunk bass growl',
+    expr:
+      '0.26*(0.50*sin(2*PI*73.42*t)+0.45*sin(2*PI*75.1*t)+0.35*sin(2*PI*146.83*t)+0.25*sin(2*PI*220.25*t))*sin(PI*t/0.80)',
+    postFilter: `acrusher=level_in=1:level_out=0.9:bits=8:mode=log:aa=1,highpass=f=55,lowpass=f=1800,volume=-5dB,afade=t=out:st=0.68:d=0.12,${DEFAULT_LIMITER}`,
+  },
+  ARCADE_POWERUP: {
+    kind: 'ARCADE_POWERUP',
+    category: 'retro',
+    durationSec: 0.68,
+    hint: 'crisp retro 8-bit escalating power-up sweep',
+    expr:
+      '0.22*(sin(2*PI*(440+140*floor(t*15))*t)*lt(mod(t*15,1),0.78))',
+    postFilter: `acrusher=level_in=1:level_out=0.88:bits=7:mode=log:aa=1,highpass=f=260,lowpass=f=6000,volume=-8dB,afade=t=in:st=0:d=0.015,afade=t=out:st=0.58:d=0.10,${DEFAULT_LIMITER}`,
+  },
+  ARCADE_COIN: {
+    kind: 'ARCADE_COIN',
+    category: 'retro',
+    durationSec: 0.52,
+    hint: 'classic bright dual-tone retro coin chime',
+    expr:
+      '0.23*(between(t,0.02,0.11)*sin(2*PI*987.77*t)+between(t,0.11,0.48)*sin(2*PI*1318.51*t)*exp(-6.5*(t-0.11)))',
+    postFilter: `highpass=f=420,lowpass=f=6800,volume=-7dB,afade=t=out:st=0.42:d=0.10,${DEFAULT_LIMITER}`,
+  },
+  ARCADE_FAIL: {
+    kind: 'ARCADE_FAIL',
+    category: 'retro',
+    durationSec: 0.78,
+    hint: 'playful 8-bit descending game-over blips',
+    expr:
+      '0.23*(between(t,0.02,0.18)*sin(2*PI*392*t)+between(t,0.20,0.36)*sin(2*PI*349.23*t)+between(t,0.38,0.54)*sin(2*PI*311.13*t)+between(t,0.56,0.74)*sin(2*PI*(261.63-40*(t-0.56))*t))',
+    postFilter: `acrusher=level_in=1:level_out=0.88:bits=7:mode=log:aa=1,highpass=f=160,lowpass=f=3600,volume=-8dB,afade=t=out:st=0.68:d=0.10,${DEFAULT_LIMITER}`,
+  },
+  DIALUP_SCREECH: {
+    kind: 'DIALUP_SCREECH',
+    category: 'retro',
+    durationSec: 0.82,
+    hint: 'short nostalgic 56k carrier handshake squawk',
+    expr:
+      '0.21*(between(t,0.02,0.22)*sin(2*PI*2100*t)*(0.5+0.5*sin(2*PI*15*t))+between(t,0.24,0.52)*sin(2*PI*(1400+750*sin(2*PI*38*t))*t)+between(t,0.54,0.78)*sin(2*PI*(1800+500*floor(mod(t*45,3)))*t))',
+    postFilter: `bandpass=f=1800:width_type=h:w=2200,volume=-9dB,afade=t=in:st=0:d=0.02,afade=t=out:st=0.72:d=0.10,${DEFAULT_LIMITER}`,
+  },
+  CRT_DEGAUSS: {
+    kind: 'CRT_DEGAUSS',
+    category: 'retro',
+    durationSec: 0.88,
+    hint: 'authentic vintage CRT monitor degauss thump and hum fade',
+    expr:
+      '0.28*(between(t,0.02,0.10)*sin(2*PI*180*t)*exp(-22*(t-0.02))+(0.6*sin(2*PI*60*t)+0.35*sin(2*PI*120*t)+0.25*sin(2*PI*180*t)+0.15*sin(2*PI*300*t))*exp(-4.2*t))',
+    postFilter: `highpass=f=50,lowpass=f=2200,volume=-5dB,afade=t=in:st=0:d=0.008,afade=t=out:st=0.74:d=0.14,${DEFAULT_LIMITER}`,
+  },
+  FLOPPY_GRIND: {
+    kind: 'FLOPPY_GRIND',
+    category: 'retro',
+    durationSec: 0.60,
+    hint: 'retro 3.5-inch floppy stepper motor buzz-click',
+    expr:
+      '0.24*(sin(2*PI*(140+65*floor(mod(t*18,3)))*t)*lt(mod(t*28,1),0.45)+0.35*sin(2*PI*820*t)*lt(mod(t*28,1),0.14))',
+    postFilter: `bandpass=f=750:width_type=h:w=1500,volume=-7dB,afade=t=in:st=0:d=0.02,afade=t=out:st=0.52:d=0.08,${DEFAULT_LIMITER}`,
+  },
+  DOT_MATRIX: {
+    kind: 'DOT_MATRIX',
+    category: 'retro',
+    durationSec: 0.62,
+    hint: 'rapid retro dot-matrix line printer zip burst',
+    expr:
+      '0.22*(between(t,0.02,0.26)+between(t,0.34,0.58))*sin(2*PI*(1450+350*sin(2*PI*110*t))*t)*lt(mod(t*64,1),0.55)',
+    postFilter: `bandpass=f=2100:width_type=h:w=2600,volume=-9dB,afade=t=in:st=0:d=0.015,afade=t=out:st=0.54:d=0.08,${DEFAULT_LIMITER}`,
+  },
+  CHOPPER_PULSE: {
+    kind: 'CHOPPER_PULSE',
+    category: 'retro',
+    durationSec: 0.74,
+    hint: 'rhythmic gated cyberpunk tremolo synth pulse',
+    expr:
+      '0.24*(0.55*sin(2*PI*220*t)+0.35*sin(2*PI*329.63*t)+0.25*sin(2*PI*440*t))*(0.5+0.5*gt(sin(2*PI*12*t),0))*sin(PI*t/0.74)',
+    postFilter: `highpass=f=140,lowpass=f=4800,aecho=0.85:0.75:40:0.20,volume=-6dB,afade=t=out:st=0.62:d=0.12,${DEFAULT_LIMITER}`,
+  },
+  VINYL_CRACKLE_POP: {
+    kind: 'VINYL_CRACKLE_POP',
+    category: 'retro',
+    durationSec: 0.56,
+    hint: 'warm lo-fi vinyl needle drop pop and crackle',
+    noise: {
+      color: 'pink',
+      amplitude: 0.30,
+      af:
+        'bandpass=f=2600:width_type=h:w=3400,' +
+        "volume='if(between(t,0.05,0.08),1.2,if(between(t,0.26,0.28),0.95,0.22*sin(PI*t/0.56)))':eval=frame," +
+        DEFAULT_LIMITER,
+    },
+  },
+
+  // === 9. SCI-FI WEAPONS, SPACE & MECHANICAL FOLEY (8 NEW) ===
+  PLASMA_BOLT: {
+    kind: 'PLASMA_BOLT',
+    category: 'foley',
+    durationSec: 0.58,
+    hint: 'heavy sci-fi plasma cannon discharge with low-end punch',
+    expr:
+      '0.27*(0.55*sin(2*PI*(1450*exp(-7.5*t)+120)*t)+0.45*sin(2*PI*(240*exp(-4.5*t)+55)*t))*exp(-3.8*t)',
+    postFilter: `highpass=f=55,lowpass=f=5200,aecho=0.85:0.7:28:0.18,volume=-6dB,afade=t=in:st=0:d=0.008,afade=t=out:st=0.48:d=0.10,${DEFAULT_LIMITER}`,
+  },
+  PHASER_SWEEP: {
+    kind: 'PHASER_SWEEP',
+    category: 'foley',
+    durationSec: 0.72,
+    hint: 'classic sweeping sci-fi phase beam',
+    expr:
+      '0.22*(0.6*sin(2*PI*(780+540*sin(2*PI*6*t))*t)+0.4*sin(2*PI*(1560-480*t)*t))*sin(PI*t/0.72)',
+    postFilter: `highpass=f=280,lowpass=f=6000,aphaser=in_gain=0.85:out_gain=0.9:delay=2.2:decay=0.35:speed=1.7,volume=-7dB,afade=t=out:st=0.60:d=0.12,${DEFAULT_LIMITER}`,
+  },
+  HYPERDRIVE_JUMP: {
+    kind: 'HYPERDRIVE_JUMP',
+    category: 'foley',
+    durationSec: 0.94,
+    hint: 'massive rising warp-engine tear into clean snap',
+    expr:
+      '0.24*(lt(t,0.72)*(0.5*sin(2*PI*(140+1400*t*t)*t)+0.35*sin(2*PI*(280+2100*t*t)*t)+0.25*sin(2*PI*(420+900*t)*t))*(t/0.72)+between(t,0.72,0.90)*sin(2*PI*110*t)*exp(-14*(t-0.72)))',
+    postFilter: `highpass=f=65,lowpass=f=6400,flanger=delay=2.5:depth=2.0:speed=1.8,volume=-6dB,afade=t=in:st=0:d=0.04,afade=t=out:st=0.82:d=0.12,${DEFAULT_LIMITER}`,
+  },
+  AIRLOCK_HISS: {
+    kind: 'AIRLOCK_HISS',
+    category: 'foley',
+    durationSec: 0.76,
+    hint: 'pressurized sci-fi airlock pneumatic hiss',
+    noise: {
+      color: 'white',
+      amplitude: 0.34,
+      af:
+        'bandpass=f=3200:width_type=h:w=3600,' +
+        "volume='if(lt(t,0.06),t/0.06,exp(-3.6*(t-0.06)))':eval=frame," +
+        'afade=t=out:st=0.62:d=0.14,' +
+        DEFAULT_LIMITER,
+    },
+  },
+  SONAR_DEEP: {
+    kind: 'SONAR_DEEP',
+    category: 'foley',
+    durationSec: 1.05,
+    hint: 'deep resonant cyber-abyss sonar ping',
+    expr:
+      '0.24*(0.75*sin(2*PI*659.25*t)+0.25*sin(2*PI*1318.51*t))*exp(-6.5*t)',
+    postFilter: `highpass=f=300,lowpass=f=4500,aecho=0.85:0.75:180|360:0.42|0.20,volume=-6dB,afade=t=out:st=0.90:d=0.15,${DEFAULT_LIMITER}`,
+  },
+  MECH_SERVO: {
+    kind: 'MECH_SERVO',
+    category: 'foley',
+    durationSec: 0.64,
+    hint: 'industrial robotic hydraulic actuator whir and lock',
+    expr:
+      '0.24*(lt(t,0.44)*sin(2*PI*(180+420*sin(PI*t/0.44))*t)*(0.6+0.4*sin(2*PI*34*t))+between(t,0.46,0.58)*sin(2*PI*920*t)*exp(-24*(t-0.46)))',
+    postFilter: `bandpass=f=900:width_type=h:w=1600,volume=-7dB,afade=t=in:st=0:d=0.02,afade=t=out:st=0.56:d=0.08,${DEFAULT_LIMITER}`,
+  },
+  SWITCH_BANK: {
+    kind: 'SWITCH_BANK',
+    category: 'foley',
+    durationSec: 0.56,
+    hint: 'rapid triple heavy breaker-panel toggle clacks',
+    expr:
+      '0.28*(between(t,0.03,0.08)*sin(2*PI*1350*t)*exp(-55*(t-0.03))+between(t,0.18,0.23)*sin(2*PI*1520*t)*exp(-55*(t-0.18))+between(t,0.34,0.42)*sin(2*PI*880*t)*exp(-38*(t-0.34)))',
+    postFilter: `highpass=f=240,lowpass=f=5600,volume=-6dB,afade=t=out:st=0.46:d=0.10,${DEFAULT_LIMITER}`,
+  },
+  ELECTRIC_ARC: {
+    kind: 'ELECTRIC_ARC',
+    category: 'foley',
+    durationSec: 0.52,
+    hint: 'crackling high-voltage Tesla coil zap burst',
+    expr:
+      '0.24*(sin(2*PI*(120+2600*abs(sin(2*PI*63*t)))*t)*lt(mod(t*41,1),0.55)+0.35*sin(2*PI*3400*t)*gt(sin(2*PI*89*t),0.4))',
+    postFilter: `bandpass=f=2400:width_type=h:w=3400,acrusher=level_in=1:level_out=0.85:bits=6:mode=log:aa=1,volume=-9dB,afade=t=in:st=0:d=0.015,afade=t=out:st=0.44:d=0.08,${DEFAULT_LIMITER}`,
+  },
+
+  // === 10. BROADCAST PERCUSSION, CYBER-CRYSTAL & DRAMA VARIETY (6 NEW) ===
+  FM_ZAP_STINGER: {
+    kind: 'FM_ZAP_STINGER',
+    category: 'accent',
+    durationSec: 0.72,
+    hint: 'high-energy FM radio laser-sweep ID stinger',
+    expr:
+      '0.24*(lt(t,0.28)*sin(2*PI*(1800*exp(-5*t)+340)*t)+between(t,0.26,0.68)*(0.45*sin(2*PI*523.25*t)+0.35*sin(2*PI*659.25*t)+0.30*sin(2*PI*783.99*t))*exp(-4.8*(t-0.26)))',
+    postFilter: `highpass=f=220,lowpass=f=6600,aecho=0.85:0.75:36:0.18,volume=-6dB,afade=t=out:st=0.62:d=0.10,${DEFAULT_LIMITER}`,
+  },
+  SUB_IMPACT_REVERB: {
+    kind: 'SUB_IMPACT_REVERB',
+    category: 'accent',
+    durationSec: 1.05,
+    hint: 'massive cinematic dark-cyber reverb boom',
+    expr:
+      '0.30*(0.75*sin(2*PI*(78*exp(-2.4*t)+38)*t)+0.30*sin(2*PI*(156*exp(-3.2*t)+76)*t))*exp(-2.5*t)',
+    postFilter: `highpass=f=42,lowpass=f=1200,aecho=0.85:0.75:70|140:0.28|0.14,volume=-4dB,afade=t=in:st=0:d=0.01,afade=t=out:st=0.88:d=0.17,${DEFAULT_LIMITER}`,
+  },
+  WOODBLOCK_POP: {
+    kind: 'WOODBLOCK_POP',
+    category: 'accent',
+    durationSec: 0.42,
+    hint: 'crisp warm double studio percussion pop',
+    expr:
+      '0.26*(between(t,0.02,0.16)*sin(2*PI*740*t)*exp(-28*(t-0.02))+between(t,0.18,0.36)*sin(2*PI*988*t)*exp(-24*(t-0.18)))',
+    postFilter: `highpass=f=340,lowpass=f=4800,volume=-6dB,afade=t=out:st=0.34:d=0.08,${DEFAULT_LIMITER}`,
+  },
+  COWBELL_HIT: {
+    kind: 'COWBELL_HIT',
+    category: 'accent',
+    durationSec: 0.46,
+    hint: 'punchy 808 synthwave cowbell double-tap',
+    expr:
+      '0.24*((between(t,0.02,0.18)*exp(-14*(t-0.02))+between(t,0.20,0.42)*exp(-12*(t-0.20)))*(0.6*sin(2*PI*540*t)+0.4*sin(2*PI*800*t)))',
+    postFilter: `bandpass=f=700:width_type=h:w=900,volume=-6dB,afade=t=out:st=0.38:d=0.08,${DEFAULT_LIMITER}`,
+  },
+  GLASS_CHIME: {
+    kind: 'GLASS_CHIME',
+    category: 'accent',
+    durationSec: 0.92,
+    hint: 'ethereal shimmering cyber-crystal bell cluster',
+    expr:
+      '0.21*(0.40*sin(2*PI*1318.51*t)*exp(-4.5*t)+0.35*sin(2*PI*1975.53*t)*exp(-4.8*t)+0.30*sin(2*PI*2637.02*t)*exp(-5.2*t)+0.20*sin(2*PI*3135.96*t)*exp(-6.0*t))',
+    postFilter: `highpass=f=600,lowpass=f=8000,aecho=0.85:0.75:45:0.22,volume=-7dB,afade=t=in:st=0:d=0.01,afade=t=out:st=0.78:d=0.14,${DEFAULT_LIMITER}`,
+  },
+  WARP_DROP: {
+    kind: 'WARP_DROP',
+    category: 'accent',
+    durationSec: 0.84,
+    hint: 'deep reverse-suction warp drop into punchy bass hit',
+    expr:
+      '0.26*(lt(t,0.42)*sin(2*PI*(180+620*t)*t)*(t/0.42)*(t/0.42)+between(t,0.42,0.80)*sin(2*PI*(135*exp(-4.5*(t-0.42))+48)*t)*exp(-4.2*(t-0.42)))',
+    postFilter: `highpass=f=48,lowpass=f=4800,aecho=0.85:0.75:38:0.18,volume=-5dB,afade=t=in:st=0:d=0.02,afade=t=out:st=0.72:d=0.12,${DEFAULT_LIMITER}`,
+  },
 };
 
 export const ALL_SFX_KINDS = Object.keys(SFX_CATALOG) as SfxKind[];
 export const VALID_SFX_KINDS = new Set<SfxKind>(ALL_SFX_KINDS);
 export const SFX_COUNT = ALL_SFX_KINDS.length;
 
-// Curated pools for normal shows so segments get rich, topic-matched variety (no takeover static/dropout in normal talk!)
+// Rich, cyber-loaded pools across all 100 SFX so every show gets tons of variety!
 export const SFX_BY_MODE: Record<'talk' | 'news' | 'qa' | 'larry' | 'commercial' | 'takeover', SfxKind[]> = {
   talk: [
     'WHOOSH_IN', 'WHOOSH_OUT', 'RADIO_STINGER', 'STUDIO_BELL', 'MIC_SWITCH',
@@ -676,6 +1119,15 @@ export const SFX_BY_MODE: Record<'talk' | 'news' | 'qa' | 'larry' | 'commercial'
     'SCANNER_SWEEP', 'HOLOGRAM_HUM', 'QUANTUM_CHIME', 'ROBOT_BLEEP', 'TELEPORT_WARP',
     'MATRIX_CASCADE', 'SHIELD_UP', 'APPLAUSE_BURST', 'CAMERA_SHUTTER', 'CLOCK_TICK',
     'GONG_SOFT', 'SPARKLE_RISE', 'BASS_DROP', 'SYNTH_STAB', 'OUTRO_SWISH',
+    // New cyber & variety additions
+    'CYBER_BREACH', 'NEON_SWEEP', 'NEURAL_SYNC', 'MAINFRAME_BOOT', 'FIREWALL_BLOCK',
+    'ENCRYPTION_SCRAMBLE', 'DECRYPT_UNLOCK', 'UPLINK_BEAM', 'DOWNLINK_BURST', 'BIOMETRIC_OK',
+    'DATA_STREAM', 'ZERO_DAY_DROP', 'OVERCLOCK_SURGE', 'SYNTH_ARP_UP', 'SYNTH_ARP_DOWN',
+    'CYBER_BASS_GROWL', 'ARCADE_POWERUP', 'ARCADE_COIN', 'ARCADE_FAIL', 'DIALUP_SCREECH',
+    'CRT_DEGAUSS', 'FLOPPY_GRIND', 'DOT_MATRIX', 'CHOPPER_PULSE', 'VINYL_CRACKLE_POP',
+    'PLASMA_BOLT', 'PHASER_SWEEP', 'HYPERDRIVE_JUMP', 'AIRLOCK_HISS', 'SONAR_DEEP',
+    'MECH_SERVO', 'SWITCH_BANK', 'ELECTRIC_ARC', 'FM_ZAP_STINGER', 'SUB_IMPACT_REVERB',
+    'WOODBLOCK_POP', 'COWBELL_HIT', 'GLASS_CHIME', 'WARP_DROP',
   ],
   news: [
     'NEWS_ALERT', 'BREAKING_PULSE', 'WHOOSH_IN', 'WHOOSH_OUT', 'RADIO_STINGER',
@@ -683,72 +1135,142 @@ export const SFX_BY_MODE: Record<'talk' | 'news' | 'qa' | 'larry' | 'commercial'
     'SUSPENSE_STING', 'CASH_REGISTER', 'POP_BLIP', 'KEY_CLACK', 'PING_ECHO',
     'PACKET_ZIP', 'NOTIFICATION_PING', 'SCANNER_SWEEP', 'SHIELD_UP', 'ALERT_KLAXON',
     'CAMERA_SHUTTER', 'CLOCK_TICK', 'GONG_SOFT', 'SPARKLE_RISE', 'SYNTH_STAB', 'OUTRO_SWISH',
+    'CYBER_BREACH', 'NEON_SWEEP', 'NEURAL_SYNC', 'MAINFRAME_BOOT', 'FIREWALL_BLOCK',
+    'ENCRYPTION_SCRAMBLE', 'DECRYPT_UNLOCK', 'UPLINK_BEAM', 'DOWNLINK_BURST', 'BIOMETRIC_OK',
+    'BIOMETRIC_FAIL', 'CYBER_SIREN', 'DATA_STREAM', 'ZERO_DAY_DROP', 'OVERCLOCK_SURGE',
+    'SYNTH_ARP_UP', 'SYNTH_ARP_DOWN', 'CYBER_BASS_GROWL', 'CRT_DEGAUSS', 'DOT_MATRIX',
+    'CHOPPER_PULSE', 'SONAR_DEEP', 'SWITCH_BANK', 'FM_ZAP_STINGER', 'SUB_IMPACT_REVERB',
+    'GLASS_CHIME', 'WARP_DROP',
   ],
   qa: [
     'PHONE_RING', 'DOORBELL_STUDIO', 'NOTIFICATION_PING', 'POP_BLIP', 'STUDIO_BELL',
     'MIC_SWITCH', 'RIMSHOT', 'MIC_DROP', 'SPARKLE_RISE', 'AI_WAKE',
     'ROBOT_BLEEP', 'COMPILE_OK', 'APPLAUSE_BURST', 'WHOOSH_IN', 'OUTRO_SWISH',
+    'NEURAL_SYNC', 'DECRYPT_UNLOCK', 'BIOMETRIC_OK', 'DATA_STREAM', 'SYNTH_ARP_UP',
+    'ARCADE_COIN', 'ARCADE_POWERUP', 'UPLINK_BEAM', 'FM_ZAP_STINGER', 'WOODBLOCK_POP',
+    'GLASS_CHIME', 'NEON_SWEEP', 'WARP_DROP',
   ],
   larry: [
     'DOORBELL_STUDIO', 'AI_WAKE', 'ROBOT_BLEEP', 'KEY_CLACK', 'COMPILE_OK',
     'MIC_DROP', 'RIMSHOT', 'RECORD_SCRATCH', 'QUANTUM_CHIME', 'MATRIX_CASCADE',
     'HOLOGRAM_HUM', 'PING_ECHO', 'BASS_DROP', 'SYNTH_STAB', 'SPARKLE_RISE',
     'DRAMATIC_BOOM', 'SPRING_BOING', 'OUTRO_SWISH',
+    'CYBER_BREACH', 'NEON_SWEEP', 'NEURAL_SYNC', 'MAINFRAME_BOOT', 'FIREWALL_BLOCK',
+    'DECRYPT_UNLOCK', 'UPLINK_BEAM', 'DATA_STREAM', 'ZERO_DAY_DROP', 'OVERCLOCK_SURGE',
+    'SYNTH_ARP_UP', 'SYNTH_ARP_DOWN', 'CYBER_BASS_GROWL', 'ARCADE_POWERUP', 'CRT_DEGAUSS',
+    'PLASMA_BOLT', 'HYPERDRIVE_JUMP', 'MECH_SERVO', 'ELECTRIC_ARC', 'FM_ZAP_STINGER',
+    'SUB_IMPACT_REVERB', 'COWBELL_HIT', 'GLASS_CHIME', 'WARP_DROP',
   ],
   commercial: [
     'RADIO_STINGER', 'WHOOSH_IN', 'AI_WAKE', 'SHIELD_UP', 'SPARKLE_RISE', 'SYNTH_STAB', 'OUTRO_SWISH',
+    'NEON_SWEEP', 'NEURAL_SYNC', 'MAINFRAME_BOOT', 'FM_ZAP_STINGER', 'SYNTH_ARP_UP', 'GLASS_CHIME',
   ],
   takeover: [
     'STATIC_BURST', 'GLITCH', 'CYBER_CONNECT', 'COMPUTER_LOCK', 'TERMINAL_DENY',
     'SYSTEM_CHIME', 'DROPOUT', 'SIGNAL_RESTORE', 'ALERT_KLAXON', 'TAPE_STOP',
-    'RECORD_SCRATCH', 'DRAMATIC_BOOM', 'SUSPENSE_STING', 'LASER_ZAP', 'MATRIX_CASCADE',
-    'POWER_DOWN', 'SCANNER_SWEEP', 'TELEPORT_WARP',
+    'TAPE_REWIND', 'RECORD_SCRATCH', 'DRAMATIC_BOOM', 'SUSPENSE_STING', 'LASER_ZAP',
+    'MATRIX_CASCADE', 'POWER_DOWN', 'SCANNER_SWEEP', 'TELEPORT_WARP', 'SHIELD_UP',
+    'AI_WAKE', 'SERVER_HUM_UP', 'MODEM_CHIRP', 'PACKET_ZIP', 'PING_ECHO',
+    'KEY_CLACK', 'HDD_SEEK', 'BASS_DROP', 'SYNTH_STAB', 'ROBOT_BLEEP',
+    // All new cyber/sci-fi/retro mayhem for takeovers!
+    'CYBER_BREACH', 'NEON_SWEEP', 'NEURAL_SYNC', 'MAINFRAME_BOOT', 'FIREWALL_BLOCK',
+    'ENCRYPTION_SCRAMBLE', 'DECRYPT_UNLOCK', 'UPLINK_BEAM', 'DOWNLINK_BURST', 'BIOMETRIC_OK',
+    'BIOMETRIC_FAIL', 'CYBER_SIREN', 'DATA_STREAM', 'ZERO_DAY_DROP', 'KERNEL_PANIC',
+    'OVERCLOCK_SURGE', 'SYNTH_ARP_UP', 'SYNTH_ARP_DOWN', 'CYBER_BASS_GROWL', 'DIALUP_SCREECH',
+    'CRT_DEGAUSS', 'FLOPPY_GRIND', 'CHOPPER_PULSE', 'PLASMA_BOLT', 'PHASER_SWEEP',
+    'HYPERDRIVE_JUMP', 'AIRLOCK_HISS', 'SONAR_DEEP', 'MECH_SERVO', 'SWITCH_BANK',
+    'ELECTRIC_ARC', 'FM_ZAP_STINGER', 'SUB_IMPACT_REVERB', 'WARP_DROP',
   ],
 };
 
-// Rolling anti-repeat cursor so consecutive shows pull fresh SFX across the entire 58-SFX catalog!
-let sfxDeckCursor = Math.floor(Math.random() * 50);
+// Shuffled non-repeating Fisher-Yates decks per mode so EVERY SFX plays before ANY repeats!
+const modeDecks = new Map<string, SfxKind[]>();
 
-export function pickPromptSfxMenu(mode: keyof typeof SFX_BY_MODE, count = 14): SfxKind[] {
+function shuffleArray<T>(arr: T[]): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j]!, copy[i]!];
+  }
+  return copy;
+}
+
+function drawFromDeck(deckKey: string, pool: SfxKind[], used?: Set<SfxKind>): SfxKind {
+  let deck = modeDecks.get(deckKey);
+  if (!deck || deck.length === 0) {
+    deck = shuffleArray(pool);
+    modeDecks.set(deckKey, deck);
+  }
+  if (used) {
+    const idx = deck.findIndex((k) => !used.has(k));
+    if (idx >= 0) {
+      const [picked] = deck.splice(idx, 1);
+      used.add(picked!);
+      return picked!;
+    }
+    // Refill deck if all remaining items are already in this segment
+    deck = shuffleArray(pool);
+    modeDecks.set(deckKey, deck);
+    const idx2 = deck.findIndex((k) => !used.has(k));
+    const [picked] = deck.splice(idx2 >= 0 ? idx2 : 0, 1);
+    used.add(picked!);
+    return picked!;
+  }
+  return deck.pop()!;
+}
+
+export function pickPromptSfxMenu(mode: keyof typeof SFX_BY_MODE, count = 18): SfxKind[] {
   const pool = SFX_BY_MODE[mode];
   const out: SfxKind[] = [];
-  for (let i = 0; i < Math.min(count, pool.length); i++) {
-    out.push(pool[(sfxDeckCursor + i) % pool.length]!);
+  const used = new Set<SfxKind>();
+  const target = Math.min(count, pool.length);
+  for (let i = 0; i < target; i++) {
+    out.push(drawFromDeck(`prompt:${mode}`, pool, used));
   }
-  sfxDeckCursor = (sfxDeckCursor + Math.max(4, Math.floor(count / 2))) % 10000;
   return out;
 }
 
-export function formatPromptSfxPalette(mode: keyof typeof SFX_BY_MODE, count = 14): string {
+export function formatPromptSfxPalette(mode: keyof typeof SFX_BY_MODE, count = 18): string {
   const menu = pickPromptSfxMenu(mode, count);
   return menu.map((k) => `[SFX:${k}] (${SFX_CATALOG[k].hint})`).join(', ');
 }
 
 export function pickFallbackSfx(mode: keyof typeof SFX_BY_MODE, used: Set<SfxKind>, slot: 'open' | 'mid' | 'close'): SfxKind {
-  const preferred: Record<'open' | 'mid' | 'close', SfxKind[]> = {
-    open:
-      mode === 'news'
-        ? ['NEWS_ALERT', 'BREAKING_PULSE', 'WHOOSH_IN', 'RADIO_STINGER']
-        : mode === 'qa'
-          ? ['PHONE_RING', 'DOORBELL_STUDIO', 'NOTIFICATION_PING']
-          : mode === 'larry'
-            ? ['DOORBELL_STUDIO', 'AI_WAKE', 'SYNTH_STAB']
-            : ['WHOOSH_IN', 'RADIO_STINGER', 'SYNTH_STAB', 'DIAL_TUNE', 'AI_WAKE'],
-    mid: SFX_BY_MODE[mode],
-    close: ['OUTRO_SWISH', 'WHOOSH_OUT', 'SPARKLE_RISE', 'RADIO_STINGER', 'SYNTH_STAB'],
+  const openPools: Record<keyof typeof SFX_BY_MODE, SfxKind[]> = {
+    news: [
+      'NEWS_ALERT', 'BREAKING_PULSE', 'FM_ZAP_STINGER', 'UPLINK_BEAM', 'NEON_SWEEP',
+      'MAINFRAME_BOOT', 'RADIO_STINGER', 'CYBER_BREACH', 'DATA_STREAM', 'SONAR_DEEP',
+    ],
+    qa: [
+      'PHONE_RING', 'DOORBELL_STUDIO', 'NOTIFICATION_PING', 'UPLINK_BEAM', 'BIOMETRIC_OK',
+      'NEURAL_SYNC', 'FM_ZAP_STINGER',
+    ],
+    larry: [
+      'DOORBELL_STUDIO', 'AI_WAKE', 'MAINFRAME_BOOT', 'CYBER_BASS_GROWL', 'NEURAL_SYNC',
+      'OVERCLOCK_SURGE', 'SYNTH_ARP_UP', 'ZERO_DAY_DROP', 'HYPERDRIVE_JUMP', 'FM_ZAP_STINGER',
+    ],
+    commercial: [
+      'RADIO_STINGER', 'NEON_SWEEP', 'FM_ZAP_STINGER', 'MAINFRAME_BOOT', 'AI_WAKE', 'SYNTH_ARP_UP',
+    ],
+    talk: [
+      'FM_ZAP_STINGER', 'NEON_SWEEP', 'SYNTH_ARP_UP', 'MAINFRAME_BOOT', 'UPLINK_BEAM',
+      'NEURAL_SYNC', 'RADIO_STINGER', 'WHOOSH_IN', 'SYNTH_STAB', 'DIAL_TUNE',
+      'AI_WAKE', 'OVERCLOCK_SURGE', 'WARP_DROP', 'HYPERDRIVE_JUMP', 'CRT_DEGAUSS',
+    ],
+    takeover: [
+      'CYBER_BREACH', 'STATIC_BURST', 'ZERO_DAY_DROP', 'ALERT_KLAXON', 'KERNEL_PANIC',
+    ],
   };
-  const candidates = preferred[slot];
-  const start = (sfxDeckCursor++) % candidates.length;
-  for (let i = 0; i < candidates.length; i++) {
-    const k = candidates[(start + i) % candidates.length]!;
-    if (!used.has(k)) {
-      used.add(k);
-      return k;
-    }
-  }
-  const k = candidates[start]!;
-  used.add(k);
-  return k;
+
+  const closePool: SfxKind[] = [
+    'OUTRO_SWISH', 'WHOOSH_OUT', 'SPARKLE_RISE', 'SYNTH_ARP_DOWN', 'GLASS_CHIME',
+    'NEURAL_SYNC', 'DECRYPT_UNLOCK', 'WARP_DROP', 'FM_ZAP_STINGER', 'SYNTH_STAB',
+    'NEON_SWEEP', 'HYPERDRIVE_JUMP', 'RADIO_STINGER', 'QUANTUM_CHIME',
+  ];
+
+  if (slot === 'open') return drawFromDeck(`open:${mode}`, openPools[mode], used);
+  if (slot === 'close') return drawFromDeck(`close:${mode}`, closePool, used);
+  return drawFromDeck(`mid:${mode}`, SFX_BY_MODE[mode], used);
 }
 
 async function runFfmpeg(args: string[]): Promise<void> {

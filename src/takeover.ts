@@ -14,6 +14,8 @@ import { cleanDisplay } from './pronunciation.ts';
 import type { TopicBrief } from './sources.ts';
 import {
   applyVoiceEffect,
+  formatPromptSfxPalette,
+  pickFallbackSfx,
   renderSfxWav,
   VALID_SFX_KINDS,
   type SfxKind,
@@ -538,26 +540,14 @@ async function stitchTakeoverMp3(
   }
 }
 
-const CYBERPUNK_TAKEOVER_SFX: SfxKind[] = [
-  'STATIC_BURST', 'GLITCH', 'CYBER_CONNECT', 'COMPUTER_LOCK', 'TERMINAL_DENY',
-  'SYSTEM_CHIME', 'DROPOUT', 'SIGNAL_RESTORE', 'ALERT_KLAXON', 'LASER_ZAP',
-  'MATRIX_CASCADE', 'SCANNER_SWEEP', 'HOLOGRAM_HUM', 'QUANTUM_CHIME', 'TELEPORT_WARP',
-  'SHIELD_UP', 'AI_WAKE', 'SERVER_HUM_UP', 'MODEM_CHIRP', 'PACKET_ZIP',
-  'PING_ECHO', 'KEY_CLACK', 'HDD_SEEK', 'POWER_DOWN', 'DRAMATIC_BOOM',
-  'SUSPENSE_STING', 'RECORD_SCRATCH', 'TAPE_STOP', 'TAPE_REWIND', 'BASS_DROP',
-  'SYNTH_STAB', 'ROBOT_BLEEP',
-];
-
-let takeoverSfxCursor = Math.floor(Math.random() * CYBERPUNK_TAKEOVER_SFX.length);
-
-// Guarantee EVERY takeover is packed with TONS of cyberpunk SFX (12 to 18 cues, zero duplicates back-to-back).
+// Guarantee EVERY takeover is packed with TONS of cyberpunk SFX (12 to 18 cues, drawn from shuffled 64-SFX cyber deck).
 function ensureTakeoverSfx(items: ScriptItem[], minSfx = 12, maxSfx = 18): ScriptItem[] {
   const out: ScriptItem[] = [];
   let sfxCount = 0;
   for (const it of items) {
     if (it.kind === 'sfx') {
       if (sfxCount >= maxSfx) continue;
-      // Allow up to 2 layered SFX in a row for cyberpunk impact (e.g. STATIC_BURST + CYBER_CONNECT)
+      // Allow up to 2 layered SFX in a row for cyberpunk impact (e.g. CYBER_BREACH + CYBER_CONNECT)
       const prev1 = out[out.length - 1]?.kind === 'sfx';
       const prev2 = out[out.length - 2]?.kind === 'sfx';
       if (prev1 && prev2) continue;
@@ -571,18 +561,7 @@ function ensureTakeoverSfx(items: ScriptItem[], minSfx = 12, maxSfx = 18): Scrip
   if (sfxCount >= minSfx) return out;
 
   const used = new Set<SfxKind>(out.filter((x): x is { kind: 'sfx'; sfx: SfxKind } => x.kind === 'sfx').map((x) => x.sfx));
-  const nextCyberSfx = (): SfxKind => {
-    for (let i = 0; i < CYBERPUNK_TAKEOVER_SFX.length; i++) {
-      const k = CYBERPUNK_TAKEOVER_SFX[(takeoverSfxCursor + i) % CYBERPUNK_TAKEOVER_SFX.length]!;
-      if (!used.has(k) && k !== 'SIGNAL_RESTORE') {
-        takeoverSfxCursor = (takeoverSfxCursor + i + 1) % CYBERPUNK_TAKEOVER_SFX.length;
-        used.add(k);
-        return k;
-      }
-    }
-    const k = CYBERPUNK_TAKEOVER_SFX[(takeoverSfxCursor++) % CYBERPUNK_TAKEOVER_SFX.length]!;
-    return k;
-  };
+  used.add('SIGNAL_RESTORE');
 
   // Walk turns from turn #3 onward (where the cyberpunk chaos hits) and weave crisp SFX between turns!
   const turnPositions: number[] = [];
@@ -594,7 +573,7 @@ function ensureTakeoverSfx(items: ScriptItem[], minSfx = 12, maxSfx = 18): Scrip
   for (let idx = 0; idx < chaosTurns.length && sfxCount + inserts.length < minSfx; idx++) {
     const pos = chaosTurns[idx]!;
     if (out[pos - 1]?.kind === 'sfx') continue;
-    inserts.push({ pos, sfx: nextCyberSfx() });
+    inserts.push({ pos, sfx: pickFallbackSfx('takeover', used, 'mid') });
   }
   inserts.sort((a, b) => b.pos - a.pos);
   for (const ins of inserts) {
@@ -615,6 +594,8 @@ function buildTakeoverPrompts(
     ? `\nPREVIOUS TAKEOVERS (HARD RULE — NEVER REUSE ANY NAME, PERSONA, REBRAND, FAKE LEAK, OR GAG FROM BELOW):\n${avoidList.map((a) => `- ${a}`).join('\n')}\n`
     : '';
 
+  const cyberPalette = formatPromptSfxPalette('takeover', 28);
+
   const sharedRules = `SHARED HARD RULES FOR EVERY CYBERPUNK TAKEOVER (NON-NEGOTIABLE):
 - Length: 20 to 24 spoken lines totaling 520 to 630 spoken words (3 to 4 full minutes of high-voltage cyberpunk studio audio).
 - Vibe: CRAZY COOL, TECHNICALLY RICH, NEON CYBERPUNK R-RATED COMEDY — razor-sharp, fast-paced, packed with creative sci-fi/cyber-deck/neural-bus/packet-level banter (all 100% invented fictional cyberpunk tech!), hilarious and thrilling, NOT creepy or mean.
@@ -623,9 +604,9 @@ function buildTakeoverPrompts(
 - NO fake emergency alerts, NO fake news about real people or real companies, NOTHING that sounds like a real outage notice or real threat.
 - NEVER claim the takeover is "live" or "unscripted" or "actually hacked" (avoid the word "live" as an adjective — say "on the air" instead).
 - CLICKABLE BROWSER LINK RULE (MANDATORY): During the opening normal turns (or closing normal return), explicitly tell listeners they can click the link in their browser to get to the page in this story!
-- TONS OF CYBERPUNK SOUND EFFECTS (MANDATORY — 12 TO 18 CUES!): Pack this takeover with 12 to 18 standalone [SFX:...] lines placed right between turns for maximum cyberpunk cinema! Use ONLY these exact tags:
-  [SFX:STATIC_BURST], [SFX:GLITCH], [SFX:CYBER_CONNECT], [SFX:COMPUTER_LOCK], [SFX:TERMINAL_DENY], [SFX:SYSTEM_CHIME], [SFX:DROPOUT], [SFX:SIGNAL_RESTORE], [SFX:ALERT_KLAXON], [SFX:LASER_ZAP], [SFX:MATRIX_CASCADE], [SFX:SCANNER_SWEEP], [SFX:HOLOGRAM_HUM], [SFX:QUANTUM_CHIME], [SFX:TELEPORT_WARP], [SFX:SHIELD_UP], [SFX:AI_WAKE], [SFX:SERVER_HUM_UP], [SFX:MODEM_CHIRP], [SFX:PACKET_ZIP], [SFX:PING_ECHO], [SFX:KEY_CLACK], [SFX:HDD_SEEK], [SFX:POWER_DOWN], [SFX:DRAMATIC_BOOM], [SFX:SUSPENSE_STING], [SFX:RECORD_SCRATCH], [SFX:TAPE_STOP], [SFX:TAPE_REWIND], [SFX:BASS_DROP], [SFX:SYNTH_STAB], [SFX:ROBOT_BLEEP]
-  Layer them constantly: signal breaches, cyber-deck handshakes, keyboard duels, firewall shields, laser/warp stabs, bass drops, terminal denials, and the crisp carrier restore!
+- TONS OF CYBERPUNK SOUND EFFECTS (MANDATORY — 12 TO 18 CUES!): Pack this takeover with 12 to 18 standalone [SFX:...] lines placed right between turns for maximum cyberpunk cinema! Always include [SFX:SIGNAL_RESTORE] on the clean snapback, and pick liberally from this takeover's curated cyber soundboard:
+  ${cyberPalette}
+  Layer them constantly: cyber breaches, neon sweeps, neural syncs, firewall blocks, encryption scrambles, plasma bolts, overclock surges, keyboard duels, bass drops, terminal denials, and the crisp carrier restore!
 - NO markdown, NO asterisks, NO stage directions like [laughs] or (panics) inside spoken lines!
 - CLEAN RETURN TO NORMAL (MANDATORY): The final 2 to 3 spoken lines MUST clearly return to normal NIX/FM programming with ZERO indication anything ever happened or went wrong, ending with a crisp normal FM toss into the next Omarchy music track!`;
 
