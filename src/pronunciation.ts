@@ -341,5 +341,10 @@ export function mixUpOverusedAdjectives(text: string): string {
     .replace(/\binsane\b/gi, (m) => nextFreshAdjective('insane', m))
     .replace(/\bmind[- ]blowing\b/gi, (m) => nextFreshAdjective('mindblowing', m))
     .replace(/\bgame[- ]changer\b/gi, (m) => nextFreshAdjective('gamechanger', m))
-    .replace(/(?<!["“'])\bcrazy\b(?!["”'])/gi, (m) => nextFreshAdjective('crazy', m));
+    .replace(/(?<!["“'])\bcrazy\b(?!["”'])/gi, (m) => nextFreshAdjective('crazy', m))
+    // Keep "a/an" grammatically smooth whenever a consonant-initial adjective swapped to a vowel-initial one
+    .replace(
+      /\b(a)\s+(unusual|unexpected|offbeat|unruly|ambitious|inventive|unsettling|alarming|eerie|uncomfortable|absurd|extreme|outrageous|eye-opening|impressive)\b/gi,
+      '$1n $2',
+    );
 }
