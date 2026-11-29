@@ -738,8 +738,9 @@ async function buildTalkSegment(
   const h1 = host1.name.toUpperCase();
   const h2 = host2.name.toUpperCase();
 
-  // Every 3rd regular 2-host show becomes a sharp Steel-Man Engineering Debate (genuine respectful disagreement!)
-  const isDebate = !isLarryGuest && (++regularTalkCounter % 3 === 0);
+  // Every 8th regular 2-host show (~12.5%, cut ~60% from every 3rd) becomes a Steel-Man Engineering Debate
+  const debateEvery = Math.max(3, Number(process.env.DEBATE_EVERY_N_TALKS || '8') || 8);
+  const isDebate = !isLarryGuest && (++regularTalkCounter % debateEvery === 0);
   // Alternate closing hooks: odd shows remind listeners to press the clip button; even shows tease the exact next topic!
   const includeClipPromo = (++clipPromoCounter % 2 === 1);
   const cleanNextTease =
