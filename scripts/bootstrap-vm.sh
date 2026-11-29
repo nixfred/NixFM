@@ -53,7 +53,7 @@ install -d -o "${RUN_USER}" -g "${RUN_USER}" -m 0755 \
   /opt/nixfm "${MODELS_DIR}" \
   "${STATE_DIR}" "${STATE_DIR}/airing" "${STATE_DIR}/queue" \
   "${STATE_DIR}/priority" "${STATE_DIR}/questions" "${STATE_DIR}/tmp" \
-  "${STATE_DIR}/omarchy-music"
+  "${STATE_DIR}/transcripts" "${STATE_DIR}/omarchy-music"
 install -d -m 0755 /etc/nixfm
 
 echo "==> [5/7] Setting up Python TTS venv (CPU-only PyTorch + PocketTTS + Kokoro-82M ONNX)"

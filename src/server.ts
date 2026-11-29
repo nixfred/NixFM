@@ -1,7 +1,7 @@
 // NIX/FM Web Server + Liquidsoap Priority Queue Coordinator + Icecast Proxy +
 // Public RAG API + Listener Typed Q&A Queue + Embeddable /widget on :7700.
 
-import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { appendFile, copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { SegmentMeta } from './producer.ts';
 import { PublicRagIndex, screenListenerQuestion } from './rag.ts';
@@ -15,6 +15,7 @@ const AIRING_DIR = join(STATE_DIR, 'airing');
 const FALLBACK_DIR = join(STATE_DIR, 'fallback');
 const MUSIC_DIR = process.env.NIXFM_MUSIC_DIR || join(STATE_DIR, 'omarchy-music');
 const QUESTIONS_DIR = join(STATE_DIR, 'questions');
+const TRANSCRIPTS_DIR = join(STATE_DIR, 'transcripts');
 const ICECAST_URL = process.env.ICECAST_URL || 'http://127.0.0.1:8000';
 const PUBLIC_DIR = join(import.meta.dir, '..', 'public');
 
@@ -23,6 +24,88 @@ await mkdir(PRIORITY_DIR, { recursive: true });
 await mkdir(AIRING_DIR, { recursive: true });
 await mkdir(FALLBACK_DIR, { recursive: true });
 await mkdir(QUESTIONS_DIR, { recursive: true });
+await mkdir(TRANSCRIPTS_DIR, { recursive: true });
+
+// Text-only timestamped broadcast archive (/var/lib/nixfm/transcripts/YYYY-MM-DD.jsonl — zero audio)
+const archivedIds = new Set<string>();
+
+function formatEtDateAndStamp(ms: number): { dateKey: string; etStamp: string; iso: string } {
+  const d = new Date(ms);
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/New_York',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+    timeZoneName: 'short',
+  }).formatToParts(d);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value || '';
+  const dateKey = `${get('year')}-${get('month')}-${get('day')}`;
+  const etStamp = `${dateKey} ${get('hour')}:${get('minute')}:${get('second')} ${get('timeZoneName')}`;
+  return { dateKey, etStamp, iso: d.toISOString() };
+}
+
+async function loadExistingArchivedIds(): Promise<void> {
+  try {
+    const files = (await readdir(TRANSCRIPTS_DIR)).filter((f) => f.endsWith('.jsonl')).sort().slice(-3);
+    for (const f of files) {
+      const raw = await readFile(join(TRANSCRIPTS_DIR, f), 'utf8').catch(() => '');
+      for (const line of raw.split('\n')) {
+        if (!line.trim()) continue;
+        try {
+          const obj = JSON.parse(line) as { id?: string };
+          if (obj.id) archivedIds.add(obj.id);
+        } catch {}
+      }
+    }
+  } catch {}
+}
+
+async function archiveTranscript(meta: SegmentMeta, airedAtMs: number): Promise<void> {
+  if (!meta?.id || archivedIds.has(meta.id)) return;
+  archivedIds.add(meta.id);
+  const { dateKey, etStamp, iso } = formatEtDateAndStamp(airedAtMs);
+  const entry = {
+    airedAtIso: iso,
+    airedAtEt: etStamp,
+    id: meta.id,
+    seq: meta.seq ?? 0,
+    type: meta.type,
+    title: meta.title,
+    subtitle: meta.subtitle,
+    sourceUrl: meta.sourceUrl,
+    sourceLabel: meta.sourceLabel,
+    durationSec: meta.durationSec,
+    createdAt: meta.createdAt,
+    questionId: meta.questionId || null,
+    hosts: meta.hosts || [],
+    lines: (meta.lines || []).map((l) => ({
+      speaker: l.speaker,
+      name: l.name,
+      text: l.text,
+      startSec: l.startSec,
+      endSec: l.endSec,
+    })),
+  };
+  await appendFile(join(TRANSCRIPTS_DIR, `${dateKey}.jsonl`), JSON.stringify(entry) + '\n', 'utf8');
+}
+
+await loadExistingArchivedIds();
+// Backfill any already-aired segments currently in AIRING_DIR that are not yet in the text archive
+try {
+  const airingJsons = (await readdir(AIRING_DIR)).filter((f) => f.endsWith('.json')).sort();
+  for (const f of airingJsons) {
+    try {
+      const full = join(AIRING_DIR, f);
+      const [raw, st] = await Promise.all([readFile(full, 'utf8'), stat(full)]);
+      const meta = JSON.parse(raw) as SegmentMeta;
+      await archiveTranscript(meta, st.mtimeMs || Date.now());
+    } catch {}
+  }
+} catch {}
 
 const rag = new PublicRagIndex();
 await rag.init();
@@ -671,6 +754,9 @@ Bun.serve({
           }
           current = { segment: meta, startedAtMs: Date.now(), listeners: current.listeners };
           await writeFileAtomic(NOW_AIRING_FILE, JSON.stringify({ segment: meta, startedAtMs: current.startedAtMs })).catch(() => {});
+          await archiveTranscript(meta, current.startedAtMs).catch((e) =>
+            console.error('[transcript-archive] failed:', (e as Error).message),
+          );
           console.log(`[on-air] [${meta.type.toUpperCase()}] ${meta.title} (${meta.durationSec}s)`);
         }
       } catch (err) {
