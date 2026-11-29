@@ -718,7 +718,7 @@ FORMAT RULES (STRICT):
 - Avoid using the word "live" as an adjective — say "on the air", "on-air", "real-time", or "active" instead so hosts never mispronounce it.
 - Public name is Nix (or Fred Nix). "nixfred" comes directly from his actual name (Fred Nix) — NEVER say "nix" stands for NixOS, and NEVER describe github.com/nixfred/nixfred as a standalone app. NEVER imply Nix created or maintains Omarchy Linux (DHH and Basecamp created Omarchy).
 - NEVER mention dollar figures, fees, or prices on air.
-- NEVER mention Daniel Miessler. NEVER mention BlueAlly (former employer).${includeClipPromo ? '\n- CLIP-TO-X CALLOUT (FOR THIS EPISODE): Near the wrap-up, naturally tell listeners that if they liked this story, they can hit the Clip to X button right on the station page to share the whole segment on X!' : ''}`;
+- NEVER mention Daniel Miessler. NEVER mention BlueAlly (former employer).${includeClipPromo ? '\n- CLIP BUTTON CALLOUT (FOR THIS EPISODE): Near the wrap-up, naturally tell listeners that if they like this story, share it on X, just press the clip button!' : ''}`;
 
   // Offset by +8 min (default) so pre-rendered queued shows match real on-air Atlanta wall clock
   const atlantaNow = new Date(Date.now() + TIME_OFFSET_MIN * 60_000).toLocaleString('en-US', {
@@ -793,10 +793,10 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 4 to 
     const hasClipCallout = verifiedTurns.some((t) => /\bclip\b/i.test(t.text) && /\b(?:x|share|button)\b/i.test(t.text));
     if (!hasClipCallout) {
       const clipCallouts = [
-        ' And if you like this story, hit the Clip to X button right there on the page to share the whole segment on X.',
-        ' If you dug this segment, smash that Clip to X button right on the station page to share it on X with bumpers and all.',
-        ' Liked this story? Hit the Clip to X button right there in your browser to drop the full segment straight onto X.',
-        ' And hey, if you want to pass this story along, just hit the Clip to X button right on the page to share it on X.',
+        ' And if you like this story, share it on X, just press the clip button!',
+        ' If you dug this story and want to share it on X, just press the clip button!',
+        ' Want to drop this whole segment onto X? Just press the clip button!',
+        ' Liked this story? Share it on X, just press the clip button!',
       ];
       const last = verifiedTurns[verifiedTurns.length - 1]!;
       const suffix = clipCallouts[Math.floor(clipPromoCounter / 2) % clipCallouts.length]!;
