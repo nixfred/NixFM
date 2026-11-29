@@ -684,7 +684,7 @@ Bun.serve({
             verifiedFred,
             queued: pending.length + 1,
             message: verifiedFred
-              ? 'Verified Boss Hotline received! Jumping to the front of the studio line now.'
+              ? 'Got it, Fred — jumping straight to the front of the studio queue.'
               : `Got it, ${screened.name}! Larry is prepping your reply — it will slide smoothly on air next.`,
           },
           { headers: CORS_HEADERS },

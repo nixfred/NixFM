@@ -1126,10 +1126,10 @@ async function poll() {
       const bEl = document.getElementById('askHeroBadge');
       const btnEl = document.getElementById('askBtn');
       if (isBossViewer) {
-        if (tEl) tEl.textContent = 'BOSS HOTLINE · VERIFIED FRED';
-        if (bEl) bEl.textContent = 'DIRECT LINE';
+        if (tEl) tEl.textContent = 'DIRECT STUDIO LINE · FRED';
+        if (bEl) bEl.textContent = 'VERIFIED';
         if (btnEl) btnEl.innerHTML = 'SEND AS FRED &rarr;';
-        askInput.placeholder = 'Send a direct Boss message or question to the studio...';
+        askInput.placeholder = 'Drop a direct message or question into the studio...';
         if (!askName.value) askName.placeholder = 'Fred (auto)';
         if (!askLoc.value) askLoc.placeholder = 'Atlanta (auto)';
       }
@@ -1138,7 +1138,7 @@ async function poll() {
     const pill = document.getElementById('modePill');
     const modeText = document.getElementById('modeText');
     pill.className = 'pill ' + (np?.verifiedFred ? 'boss' : (np?.type || ''));
-    modeText.textContent = np?.verifiedFred ? 'BOSS ON THE LINE · VERIFIED FRED'
+    modeText.textContent = np?.verifiedFred ? 'FRED ON THE LINE'
       : np?.questionId ? 'AUDIENCE Q&A LIVE'
       : np?.type === 'talk' ? 'LIVE TALK SHOW'
       : np?.type === 'bumper' ? 'OMARCHY BUMPER'
@@ -1252,7 +1252,7 @@ async function poll() {
     ];
     qList.innerHTML = rows.map((r) => `
       <div class="q-item ${r.verifiedFred ? 'boss' : r.questionId ? 'qa' : ''}">
-        <span class="q-tag ${r.verifiedFred ? 'boss' : r.questionId ? 'qa' : esc(r.type)}">${esc(r.verifiedFred ? 'BOSS NEXT' : r.questionId ? 'Q&A NEXT' : r.badge === 'NEXT' ? r.type.toUpperCase() : 'AIRED')}</span>
+        <span class="q-tag ${r.verifiedFred ? 'boss' : r.questionId ? 'qa' : esc(r.type)}">${esc(r.verifiedFred ? 'FRED NEXT' : r.questionId ? 'Q&A NEXT' : r.badge === 'NEXT' ? r.type.toUpperCase() : 'AIRED')}</span>
         <span class="q-name" title="${esc(r.title)}">${esc(r.title)}</span>
         <span class="q-dur">${fmtTime(r.durationSec)}</span>
       </div>
