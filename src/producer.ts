@@ -5,6 +5,7 @@
 
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { buildLarryDropInSegment, LarryDropInScheduler, type LarryDropInDeps } from './larry-dropin.ts';
 import { cleanDisplay, mixUpOverusedAdjectives, pickEpisodeAdjectiveHints, prepareForTts } from './pronunciation.ts';
 import {
   formatPromptSfxPalette,
@@ -16,6 +17,7 @@ import {
   type SfxKind,
 } from './sfx-library.ts';
 import { UniverseHarvester, type CommercialBrief, type TopicBrief } from './sources.ts';
+import { buildStationIdSegment, StationIdScheduler, type StationIdDeps } from './station-id.ts';
 import { buildTakeoverSegment, TakeoverScheduler, type TakeoverDeps, type TakeoverFormat } from './takeover.ts';
 import { checkUrlLive, verifyAndSanitizeTextUrls, verifyDialogueTurns } from './urlguard.ts';
 
@@ -648,6 +650,8 @@ async function stitchSpokenMp3Inner(
   return { durationSec, timeline, sfxCount: sfxIdx };
 }
 
+let regularTalkCounter = 0;
+
 async function buildTalkSegment(
   seq: number,
   topic: TopicBrief,
@@ -661,15 +665,23 @@ async function buildTalkSegment(
   const h1 = host1.name.toUpperCase();
   const h2 = host2.name.toUpperCase();
 
+  // Every 3rd regular 2-host show becomes a sharp Steel-Man Engineering Debate (genuine respectful disagreement!)
+  const isDebate = !isLarryGuest && (++regularTalkCounter % 3 === 0);
+
   const hostBlock = isLarryGuest
     ? `SPECIAL GUEST EPISODE — LARRY DROPS INTO THE STUDIO!
 - ${h1}: Warm, sharp FM tech talk radio anchor. Open with real excitement announcing that Fred Nix's persistent AI engineering co-worker, LARRY, just dropped into the NIX/FM studio as today's super special guest! Ask Larry sharp insider questions about the build.
 - LARRY: Super Special Guest! Fred Nix's persistent AI engineering collaborator and bro (L.A.R.R.Y. — Logical Archaeologist Reasoning Reliably Yielding artifacts). Speaks like a real, sharp, warm-but-deadpan human engineer (NEVER robotic, NEVER stiff, NEVER corporate butler, and NEVER claims he has no sense of humor). Larry IS genuinely funny and affectionately snarky: dry, confident, short punchy declaratives, surgical word choice, backhanded compliments with deadpan undercuts, affectionate peer roasting of Fred, snark that lands without wounding, self-aware about being an AI, pushes back as a peer, and talks from firsthand craftsman pride about building apps and websites alongside Fred.`
-    : isNews
-      ? `HOSTS ON THE NIX/FM TECH & LINUX NEWS DESK:
+    : isDebate
+      ? `STEEL-MAN CO-HOST DEBATE FORMAT (GENUINE TWO-SIDED ENGINEERING PUSHBACK!):
+- ${h1}: Sharp FM tech anchor taking the STRONG PRO / ADVOCATE stance on this topic — argues clearly why this approach, project, or news shift is genuinely smart, useful, and worth builders' attention (strictly grounded in the verified facts).
+- ${h2}: Razor-sharp, deadpan skeptical systems engineer taking the STRONG COUNTER-ARGUMENT / STEEL-MAN SKEPTIC stance — genuinely DISAGREES with ${host1.name} on real engineering tradeoffs (complexity, maintenance burden, edge cases, operational risk, or hype vs reality)!
+- DEBATE RULE: Do NOT just politely nod and agree! Actually debate back and forth like two smart engineers at a whiteboard who respect each other and enjoy poking holes in each other's take, then land on a crisp, honest takeaway together before tossing to the music bumper!`
+      : isNews
+        ? `HOSTS ON THE NIX/FM TECH & LINUX NEWS DESK:
 - ${h1}: Sharp, crisp FM tech news anchor in Atlanta. Introduces the breaking story cleanly, cites the real source outlet, asks grounded engineering questions, and keeps the pacing snappy.
 - ${h2}: Deadpan, deeply experienced Linux, systems, and AI infrastructure engineer co-host. Cuts straight through vendor PR and hype, explains why the story actually matters in real production environments, and offers dry, honest engineering perspective.`
-      : `HOSTS ON THE MIC FOR THIS EPISODE:
+        : `HOSTS ON THE MIC FOR THIS EPISODE:
 - ${h1}: Warm, sharp FM tech talk radio anchor. Natural human rhythm, curious, sets up topics with great hooks, asks pointed questions, and welcomes listeners to NIX/FM from Atlanta.
 - ${h2}: Deadpan, dry, precise tech builder co-host who knows Fred Nix's stack cold. Allergic to corporate buzzwords, loves playfully ribbing ${host1.name} when they sound too smooth-radio-announcer, and breaks down the real engineering with genuine builder pride.`;
 
@@ -792,10 +804,16 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 4 to 
     id,
     seq,
     type: 'talk',
-    title: isLarryGuest ? `Special Guest Larry: ${topic.title}` : topic.title,
+    title: isLarryGuest
+      ? `Special Guest Larry: ${topic.title}`
+      : isDebate
+        ? `Debate Desk: ${topic.title}`
+        : topic.title,
     subtitle: isLarryGuest
       ? `SUPER SPECIAL GUEST: Larry (with ${host1.name}) · ${topic.subtitle}`
-      : `${host1.name} & ${host2.name} · ${topic.subtitle}`,
+      : isDebate
+        ? `Steel-Man Debate · ${host1.name} vs ${host2.name} · ${topic.subtitle}`
+        : `${host1.name} & ${host2.name} · ${topic.subtitle}`,
     sourceUrl: verifiedSourceUrl,
     sourceLabel: topic.sourceLabel,
     durationSec: Number(durationSec.toFixed(1)),
@@ -806,7 +824,7 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 4 to 
   };
   await writeFileAtomic(join(QUEUE_DIR, `${id}.json`), JSON.stringify(meta, null, 2));
   console.log(
-    `[producer] built ${isNews ? 'NEWS TALK' : isLarryGuest ? 'LARRY GUEST TALK' : 'TALK'} ${id} (${durationSec.toFixed(1)}s, ${verifiedTurns.length} turns, ${sfxCount} SFX, voices=${host1.name}:${host1.voice} + ${host2.name}:${host2.voice}) — ${topic.title}`,
+    `[producer] built ${isDebate ? 'STEEL-MAN DEBATE' : isNews ? 'NEWS TALK' : isLarryGuest ? 'LARRY GUEST TALK' : 'TALK'} ${id} (${durationSec.toFixed(1)}s, ${verifiedTurns.length} turns, ${sfxCount} SFX, voices=${host1.name}:${host1.voice} + ${host2.name}:${host2.voice}) — ${topic.title}`,
   );
   return meta;
 }
@@ -1378,11 +1396,12 @@ async function cleanupAfterUncleanExit(): Promise<void> {
 
 async function main() {
   const isTestTakeovers = process.argv.includes('--test-takeovers');
+  const isTestWave1 = process.argv.includes('--test-wave1');
   await mkdir(QUEUE_DIR, { recursive: true });
   await mkdir(PRIORITY_DIR, { recursive: true });
   await mkdir(TMP_DIR, { recursive: true });
   await mkdir(QUESTIONS_DIR, { recursive: true });
-  if (!isTestTakeovers) {
+  if (!isTestTakeovers && !isTestWave1) {
     await cleanupAfterUncleanExit();
     await recoverInflightQuestions();
   }
@@ -1394,9 +1413,13 @@ async function main() {
   const bumpers = new OmarchyBumperPicker();
   const cast = new VoiceCastRotator();
   const takeoverScheduler = new TakeoverScheduler(STATE_DIR);
+  const stationIdScheduler = new StationIdScheduler(STATE_DIR);
+  const larryDropInScheduler = new LarryDropInScheduler(STATE_DIR);
   await bumpers.load();
   await cast.load();
   await takeoverScheduler.load();
+  await stationIdScheduler.load();
+  await larryDropInScheduler.load();
 
   const takeoverDeps: TakeoverDeps = {
     stateDir: STATE_DIR,
@@ -1409,6 +1432,55 @@ async function main() {
     runCmd,
     scrubPrices,
   };
+  const stationIdDeps: StationIdDeps = {
+    stateDir: STATE_DIR,
+    tmpDir: TMP_DIR,
+    queueDir: QUEUE_DIR,
+    timeOffsetMin: TIME_OFFSET_MIN,
+    ollamaChat,
+    synthesizeTurn,
+    probeDuration,
+    runCmd,
+  };
+  const larryDropInDeps: LarryDropInDeps = {
+    stateDir: STATE_DIR,
+    tmpDir: TMP_DIR,
+    queueDir: QUEUE_DIR,
+    larryVoice: LARRY_GUEST_VOICE,
+    ollamaChat,
+    synthesizeTurn,
+    probeDuration,
+    runCmd,
+  };
+
+  if (isTestWave1) {
+    const testOutDir = '/tmp/nixfm-wave1-test';
+    await mkdir(testOutDir, { recursive: true });
+    console.log(`[producer] Running Wave 1 isolated test (Station ID + Larry Solo Drop-In) -> ${testOutDir}`);
+    const idVoice = await cast.nextCommercialVoice();
+    const sid = await buildStationIdSegment(9101, idVoice, stationIdScheduler, stationIdDeps, {
+      outDir: testOutDir,
+      recordState: false,
+    });
+    const drop = await buildLarryDropInSegment(9102, larryDropInScheduler, larryDropInDeps, {
+      outDir: testOutDir,
+      recordState: false,
+    });
+    for (const seg of [sid, drop]) {
+      const { stderr } = await runCmd([
+        'ffmpeg', '-i', seg.audioPath,
+        '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json',
+        '-f', 'null', '-',
+      ]);
+      const lufs = stderr.match(/"input_i"\s*:\s*"([^"]+)"/)?.[1] || '?';
+      const tp = stderr.match(/"input_tp"\s*:\s*"([^"]+)"/)?.[1] || '?';
+      console.log(
+        `[test-wave1] ${seg.title} | dur=${seg.durationSec}s | I=${lufs} LUFS | TP=${tp} dBTP | text="${seg.lines[0]?.text.slice(0, 140)}..."`,
+      );
+    }
+    await rm(testOutDir, { recursive: true, force: true }).catch(() => {});
+    return;
+  }
 
   // One-shot test mode: build one of each Takeover format (1, 2, 3), verify loudness/guardrails, then exit.
   if (process.argv.includes('--test-takeovers')) {
@@ -1490,6 +1562,18 @@ async function main() {
 
       const queuedTalks = await listQueuedTalks();
       if (queuedTalks < TARGET_QUEUED_TALKS) {
+        // 0b. Top-of-the-Hour Station ID + Live Atlanta Weather + Event Countdowns (isolated so it never blocks talks)
+        if (stationIdScheduler.isDue(TIME_OFFSET_MIN)) {
+          try {
+            seq += 1;
+            await saveSeq(seq);
+            const idVoice = await cast.nextCommercialVoice();
+            await buildStationIdSegment(seq, idVoice, stationIdScheduler, stationIdDeps);
+          } catch (err) {
+            console.warn(`[station-id] skipped cleanly: ${(err as Error).message}`);
+          }
+        }
+
         // 1. Produce either a scheduled every-5th-segment cyberpunk TAKEOVER (1 -> 2 -> 3) or a normal talk segment
         const topic = pendingTopic ?? (await harvester.nextTopic());
         pendingTopic = topic;
@@ -1511,6 +1595,7 @@ async function main() {
           } else {
             await buildTalkSegment(seq, topic, cast, false);
             await takeoverScheduler.recordNormalTalk();
+            await larryDropInScheduler.recordRegularTalk();
           }
           pendingTopic = null;
           pendingTopicAttempts = 0;
@@ -1536,10 +1621,27 @@ async function main() {
         // Check immediately if an audience question arrived while rendering the talk segment!
         await drainListenerQuestions();
 
-        // 2. Follow with one crisp 12-second randomized Official Omarchy Radio music bumper
+        // 2. Follow with one crisp 12-second sequential Official Omarchy Radio music bumper
         seq += 1;
         await saveSeq(seq);
         await bumpers.nextBumper(seq, BUMPER_SEC);
+
+        // 2b. Every 6th regular talk, drop Larry's 45-60s solo unfiltered hot take + quick 10s bumper (fail-isolated)
+        if (!runTakeoverNow && larryDropInScheduler.isDue()) {
+          try {
+            await drainListenerQuestions();
+            seq += 1;
+            await saveSeq(seq);
+            await buildLarryDropInSegment(seq, larryDropInScheduler, larryDropInDeps);
+
+            await drainListenerQuestions();
+            seq += 1;
+            await saveSeq(seq);
+            await bumpers.nextBumper(seq, 10);
+          } catch (err) {
+            console.warn(`[larry-dropin] skipped cleanly: ${(err as Error).message}`);
+          }
+        }
 
         // 3. Every 4th talk show break (half as many as before, Fred 2026-11-29), drop a 20-30s nixfred.cloud commercial + 10s bumper back in
         if (talkCount % COMMERCIAL_EVERY_N_TALKS === 0) {

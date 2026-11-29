@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NIX/FM — Feature Roadmap &amp; Studio Todo</title>
+<style>
+  :root {
+    --bg: #070b10;
+    --panel: #0e1620;
+    --panel2: #121d2a;
+    --border: #1e3144;
+    --text: #e6f0f7;
+    --muted: #8aa4b8;
+    --mint: #00f5a0;
+    --teal: #00c4cc;
+    --amber: #ffb84d;
+    --purple: #a78bfa;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    background: radial-gradient(circle at 15% 10%, #0d1c29 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  }
+  .shell {
+    height: 100vh;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    gap: 12px;
+    padding: 14px 18px;
+    max-width: 1480px;
+    margin: 0 auto;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 16px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 800;
+    font-size: 16px;
+    color: #04120e;
+    background: linear-gradient(90deg, var(--teal), var(--mint));
+    padding: 4px 10px;
+    border-radius: 6px;
+    letter-spacing: 0.8px;
+  }
+  .title-block h1 { font-size: 16px; font-weight: 700; letter-spacing: 0.3px; }
+  .title-block p { font-size: 11.5px; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+  .stats { display: flex; gap: 10px; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; }
+  .stat {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 5px 10px;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .stat strong { color: var(--mint); }
+  .stat.todo strong { color: var(--amber); }
+
+  main {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    min-height: 0;
+  }
+  .col {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+  }
+  .col-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .col-hdr.active { color: var(--mint); }
+  .col-hdr.queued { color: var(--amber); }
+  .list {
+    overflow-y: auto;
+    min-height: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-right: 4px;
+  }
+  .item {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--mint);
+    border-radius: 8px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .item.queued { border-left-color: var(--amber); }
+  .item-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .item-name { font-size: 14px; font-weight: 700; }
+  .pill {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    flex-shrink: 0;
+  }
+  .pill.building { background: rgba(0, 245, 160, 0.16); color: var(--mint); border: 1px solid rgba(0, 245, 160, 0.4); }
+  .pill.done { background: var(--mint); color: #04120e; }
+  .pill.todo { background: rgba(255, 184, 77, 0.14); color: var(--amber); border: 1px solid rgba(255, 184, 77, 0.35); }
+  .item-desc { font-size: 12.5px; color: #c7d9e8; line-height: 1.4; }
+  .item-meta { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--muted); }
+
+  footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    padding: 2px 4px;
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="brand">
+      <div class="logo">NIX/FM</div>
+      <div class="title-block">
+        <h1>Station Feature Roadmap &amp; Studio Todo</h1>
+        <p>radio.nixfred.com &middot; VM 130 (10.0.0.46) &middot; Updated 2026-11-29 ET</p>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><span>Wave 1 (Recommended):</span> <strong id="doneCount">0 / 3</strong></div>
+      <div class="stat todo"><span>Wave 2 (Queued):</span> <strong id="todoCount">3</strong></div>
+    </div>
+  </header>
+
+  <main>
+    <section class="col">
+      <div class="col-hdr active">
+        <span>Wave 1 &middot; Recommended Pack (Shipping Now)</span>
+        <span>Zero-Drop &middot; Modular</span>
+      </div>
+      <div class="list" id="wave1List"></div>
+    </section>
+
+    <section class="col">
+      <div class="col-hdr queued">
+        <span>Wave 2 &middot; Backlog Todo (Next Up)</span>
+        <span>Preserved for Next Sprint</span>
+      </div>
+      <div class="list" id="wave2List"></div>
+    </section>
+  </main>
+
+  <footer>
+    <span>Station stability invariant: isolated test-render before every live deploy, -16 LUFS / -1.5 dBTP master chain, zero Icecast/Liquidsoap drops.</span>
+    <span>Repo: nixfred/nixfm-radio (Forgejo + GitHub)</span>
+  </footer>
+</div>
+
+<script id="roadmap-state" type="application/json">
+{
+  "updatedAt": "2026-11-29T14:39:00-05:00",
+  "station": "NIX/FM (radio.nixfred.com)",
+  "items": [
+    {
+      "id": "steel-man-debates",
+      "wave": 1,
+      "priority": 1,
+      "status": "done",
+      "title": "4. Steel-Man Co-Host Debates (Every 3rd Regular Talk)",
+      "summary": "Every 3rd regular talk show switches to an explicit two-sided engineering debate: Host 1 argues the builder/pro case while Host 2 delivers a sharp, grounded counter-argument on tradeoffs and failure modes, ending with a crisp verdict.",
+      "files": "src/producer.ts"
+    },
+    {
+      "id": "larry-solo-dropins",
+      "wave": 1,
+      "priority": 2,
+      "status": "done",
+      "title": "5. Larry's Unfiltered 45-60s Solo Drop-Ins",
+      "summary": "Short solo 45-60 second Larry interstitials (am_eric over a subtle -24 dB dark cyber synth bed) every 6th regular talk with persisted anti-repeat history covering deadpan engineering hot takes and Linux/AI craft stories.",
+      "files": "src/larry-dropin.ts, src/producer.ts"
+    },
+    {
+      "id": "top-of-hour-station-ids",
+      "wave": 1,
+      "priority": 3,
+      "status": "done",
+      "title": "3. Top-of-the-Hour Station IDs + Live Atlanta Weather + Event Countdowns",
+      "summary": "Crisp 15-20s top-of-the-hour FM station IDs with exact Eastern Time, live Atlanta weather via Open-Meteo (graceful offline fallback), cyber ID stingers, and automatic Sunday Builders Club X Space countdowns whenever within 24 hours.",
+      "files": "src/station-id.ts, src/producer.ts"
+    },
+    {
+      "id": "community-pulse",
+      "wave": 2,
+      "priority": 4,
+      "status": "todo",
+      "title": "1. Live X & GitHub Community Pulse ('Who Shipped Today')",
+      "summary": "Hourly spotlight pulling fresh Omarchy community PRs, new plugin releases, and notable @SundayBuildClub / builder X posts so contributors hear their real shipped work shouted out on air.",
+      "files": "src/sources.ts, src/news.ts"
+    },
+    {
+      "id": "two-way-reactions",
+      "wave": 2,
+      "priority": 5,
+      "status": "todo",
+      "title": "2. Two-Way Studio Reactions & Next-Topic Voting",
+      "summary": "Compact 1-click reaction buttons (Slaps, Roast This, More Like This) plus 3 upcoming topic vote pills on the player that feed directly into the next show's intro without breaking the one-screen cockpit.",
+      "files": "src/server.ts, public/index.html, src/producer.ts"
+    },
+    {
+      "id": "clip-that-share",
+      "wave": 2,
+      "priority": 6,
+      "status": "todo",
+      "title": "6. Instant 'Clip That' Audio/Quote Share Button",
+      "summary": "One-click Share Clip button on any archived or live transcript line generating a 20-30s shareable audio clip and deep link for X distribution when a takeover or Larry roast lands.",
+      "files": "src/server.ts, public/index.html"
+    }
+  ]
+}
+</script>
+<script>
+const state = JSON.parse(document.getElementById('roadmap-state').textContent);
+const w1 = state.items.filter((i) => i.wave === 1);
+const w2 = state.items.filter((i) => i.wave === 2);
+document.getElementById('doneCount').textContent = `${w1.filter((i) => i.status === 'done').length} / ${w1.length}`;
+document.getElementById('todoCount').textContent = String(w2.length);
+const render = (items) => items.map((i) => `
+  <article class="item ${i.wave === 2 ? 'queued' : ''}">
+    <div class="item-top">
+      <div class="item-name">${i.title}</div>
+      <span class="pill ${i.status}">${i.status === 'done' ? 'LIVE' : i.status === 'building' ? 'BUILDING' : 'TODO'}</span>
+    </div>
+    <div class="item-desc">${i.summary}</div>
+    <div class="item-meta">Targets: ${i.files}</div>
+  </article>
+`).join('');
+document.getElementById('wave1List').innerHTML = render(w1);
+document.getElementById('wave2List').innerHTML = render(w2);
+</script>
+</body>
+</html>

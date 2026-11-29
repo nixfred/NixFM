@@ -1,0 +1,281 @@
+// NIX/FM Top-of-the-Hour Station ID + Live Atlanta Weather + Auto Sunday Builders Club Countdown.
+// Runs at most once per Eastern Time hour (persisted across restarts in station-id-state.json),
+// uses Open-Meteo for live Atlanta temperature/conditions with a 2.5s timeout and graceful fallback,
+// and masters cleanly through the standard -16 LUFS / -1.5 dBTP studio chain.
+
+import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
+import type { HostInfo, SegmentMeta, TranscriptLine } from './producer.ts';
+import { pickFallbackSfx, renderSfxWav, type SfxKind } from './sfx-library.ts';
+
+export interface StationIdDeps {
+  stateDir: string;
+  tmpDir: string;
+  queueDir: string;
+  timeOffsetMin: number;
+  ollamaChat: (system: string, user: string, maxTokens?: number) => Promise<string>;
+  synthesizeTurn: (text: string, voice: string, outWav: string) => Promise<number>;
+  probeDuration: (path: string) => Promise<number>;
+  runCmd: (cmd: string[]) => Promise<{ code: number; stdout: string; stderr: string }>;
+}
+
+interface StationIdState {
+  lastHourKey: string;
+}
+
+const WMO_WEATHER_DESC: Record<number, string> = {
+  0: 'clear skies',
+  1: 'mostly clear skies',
+  2: 'partly cloudy skies',
+  3: 'overcast skies',
+  45: 'fog',
+  48: 'freezing fog',
+  51: 'light drizzle',
+  53: 'drizzle',
+  55: 'steady drizzle',
+  61: 'light rain',
+  63: 'rain',
+  65: 'heavy rain',
+  71: 'light snow',
+  73: 'snow',
+  75: 'heavy snow',
+  80: 'passing rain showers',
+  81: 'rain showers',
+  82: 'heavy rain showers',
+  95: 'thunderstorms',
+};
+
+const BROADCAST_MASTER_AF =
+  'highpass=f=75,equalizer=f=180:t=q:w=1.2:g=1.6,equalizer=f=3200:t=q:w=1.5:g=1.3,equalizer=f=6800:t=q:w=2.0:g=-1.8,acompressor=threshold=-20dB:ratio=2.4:attack=12:release=160,loudnorm=I=-16:TP=-1.5:LRA=11';
+
+async function writeFileAtomic(path: string, data: string): Promise<void> {
+  const tmp = `${path}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+  try {
+    await writeFile(tmp, data);
+    await rename(tmp, path);
+  } catch (err) {
+    await rm(tmp, { force: true }).catch(() => {});
+    throw err;
+  }
+}
+
+function getEtTimeParts(offsetMin = 8): {
+  hourKey: string;
+  weekday: string;
+  hour24: number;
+  minute: number;
+  spokenHour: string;
+  sundaySpaceNote: string | null;
+} {
+  const d = new Date(Date.now() + offsetMin * 60_000);
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    weekday: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).formatToParts(d);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value || '';
+  const hour24 = Number(get('hour')) % 24;
+  const minute = Number(get('minute'));
+  const weekday = get('weekday');
+  // Snap top-of-hour label when minute >= 52 (pre-rendered a few minutes ahead for the upcoming hour)
+  const displayHour24 = minute >= 52 ? (hour24 + 1) % 24 : hour24;
+  const hour12 = displayHour24 % 12 === 0 ? 12 : displayHour24 % 12;
+  const ampm = displayHour24 >= 12 ? 'P M' : 'A M';
+  const spokenHour = `${hour12} o'clock ${ampm} Eastern`;
+  const hourKey = `${get('year')}-${get('month')}-${get('day')}-${String(displayHour24).padStart(2, '0')}`;
+
+  // Auto countdown whenever Sunday Builders Club (Sundays 3 PM ET on X Spaces) is within 24 hours!
+  let sundaySpaceNote: string | null = null;
+  if (weekday === 'Saturday' && hour24 >= 15) {
+    sundaySpaceNote = 'Tomorrow at 3 PM Eastern, the Omarchy Sunday Builders Club X Space goes on air with @SundayBuildClub — come hang out!';
+  } else if (weekday === 'Sunday' && displayHour24 < 15) {
+    const hrsLeft = 15 - displayHour24;
+    if (hrsLeft <= 1) {
+      sundaySpaceNote = 'Coming up in less than an hour at 3 PM Eastern: the Omarchy Sunday Builders Club X Space with @SundayBuildClub!';
+    } else {
+      sundaySpaceNote = `Today at 3 PM Eastern (just ${hrsLeft} hours away): the Omarchy Sunday Builders Club X Space with @SundayBuildClub!`;
+    }
+  }
+
+  return { hourKey, weekday, hour24, minute, spokenHour, sundaySpaceNote };
+}
+
+async function fetchAtlantaWeather(): Promise<string | null> {
+  try {
+    const res = await fetch(
+      'https://api.open-meteo.com/v1/forecast?latitude=33.749&longitude=-84.388&current=temperature_2m,weather_code&temperature_unit=fahrenheit',
+      { signal: AbortSignal.timeout(2500) },
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as { current?: { temperature_2m?: number; weather_code?: number } };
+    const temp = data?.current?.temperature_2m;
+    const code = data?.current?.weather_code;
+    if (typeof temp !== 'number' || !Number.isFinite(temp)) return null;
+    const rounded = Math.round(temp);
+    const desc = typeof code === 'number' && WMO_WEATHER_DESC[code] ? WMO_WEATHER_DESC[code] : 'classic Atlanta weather';
+    return `${rounded} degrees and ${desc} in Atlanta`;
+  } catch {
+    return null;
+  }
+}
+
+export class StationIdScheduler {
+  private readonly statePath: string;
+  private state: StationIdState = { lastHourKey: '' };
+
+  constructor(stateDir: string) {
+    this.statePath = join(stateDir, 'station-id-state.json');
+  }
+
+  async load(): Promise<void> {
+    try {
+      const parsed = JSON.parse(await readFile(this.statePath, 'utf8')) as Partial<StationIdState>;
+      this.state = { lastHourKey: typeof parsed.lastHourKey === 'string' ? parsed.lastHourKey : '' };
+    } catch {
+      this.state = { lastHourKey: '' };
+    }
+  }
+
+  // Due when we enter the top-of-hour window (:52..:08) and have not yet aired an ID for that hourKey.
+  isDue(timeOffsetMin = 8): boolean {
+    const { hourKey, minute } = getEtTimeParts(timeOffsetMin);
+    const inTopOfHourWindow = minute >= 52 || minute <= 8;
+    return inTopOfHourWindow && this.state.lastHourKey !== hourKey;
+  }
+
+  async markDone(hourKey: string): Promise<void> {
+    this.state.lastHourKey = hourKey;
+    await writeFileAtomic(this.statePath, JSON.stringify(this.state, null, 2)).catch(() => {});
+  }
+}
+
+export async function buildStationIdSegment(
+  seq: number,
+  voiceHost: HostInfo,
+  scheduler: StationIdScheduler,
+  deps: StationIdDeps,
+  opts: { outDir?: string; recordState?: boolean } = {},
+): Promise<SegmentMeta> {
+  const id = `${String(seq).padStart(6, '0')}-stationid-${Date.now()}`;
+  const timeInfo = getEtTimeParts(deps.timeOffsetMin);
+  const weather = await fetchAtlantaWeather();
+
+  const system = `You are writing a crisp, ultra-cool 12-to-18-second Top-of-the-Hour FM Station ID for NIX/FM (radio.nixfred.com).
+Write 2 to 3 punchy spoken sentences (35 to 55 words total) read by one confident FM voice.
+MUST include:
+1. Station callout: NIX/FM at radio.nixfred.com (nonstop tech, Linux, Omarchy, and AI talk from the Nix Universe).
+2. Exact top-of-the-hour Eastern Time provided below (and Atlanta weather if provided).
+3. If an upcoming event note is provided, include a tight 1-line plug for it.
+4. Keep it sleek, modern cyberpunk FM radio — zero cheesy radio clichés, zero "wild"/"terrifying"/"insane", never use "live" as an adjective (say "on the air").
+Output plain spoken text only. No markdown, no labels, no stage directions, no quotes.`;
+
+  const user = `TIME: ${timeInfo.weekday}, ${timeInfo.spokenHour}
+ATLANTA WEATHER: ${weather || 'unavailable (skip weather smoothly)'}
+UPCOMING EVENT NOTE: ${timeInfo.sundaySpaceNote || 'none'}
+
+Write the crisp 12-to-18-second Station ID now.`;
+
+  let script = '';
+  try {
+    script = mixUpOverusedAdjectives(cleanDisplay(await deps.ollamaChat(system, user, 220)));
+  } catch {
+    script = `You are locked into NIX/FM at radio.nixfred.com. It is ${timeInfo.spokenHour}${weather ? `, sitting at ${weather}` : ''}. ${timeInfo.sundaySpaceNote || 'Stay tuned for nonstop Linux, Omarchy, and AI talk.'}`;
+  }
+  if (script.length < 30) {
+    script = `You are locked into NIX/FM at radio.nixfred.com. It is ${timeInfo.spokenHour}${weather ? ` with ${weather}` : ''}. ${timeInfo.sundaySpaceNote || 'Nonstop Linux, Omarchy, and AI talk keeps rolling right now.'}`;
+  }
+
+  const targetDir = opts.outDir || deps.queueDir;
+  await mkdir(targetDir, { recursive: true });
+  const workDir = join(deps.tmpDir, id);
+  await mkdir(workDir, { recursive: true });
+
+  try {
+    const used = new Set<SfxKind>();
+    const openSfx = pickFallbackSfx('commercial', used, 'open');
+    const closeSfx = pickFallbackSfx('commercial', used, 'close');
+
+    const openWav = join(workDir, 'open.wav');
+    const voiceWav = join(workDir, 'voice.wav');
+    const closeWav = join(workDir, 'close.wav');
+    const gapWav = join(workDir, 'gap.wav');
+
+    const [openDur, voiceDur, closeDur] = await Promise.all([
+      renderSfxWav(openSfx, openWav),
+      deps.synthesizeTurn(script, voiceHost.voice, voiceWav),
+      renderSfxWav(closeSfx, closeWav),
+      deps.runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=mono', '-t', '0.09', gapWav]),
+    ]);
+
+    const listFile = join(workDir, 'concat.txt');
+    await writeFile(
+      listFile,
+      `file '${openWav}'\nfile '${gapWav}'\nfile '${voiceWav}'\nfile '${gapWav}'\nfile '${closeWav}'\n`,
+    );
+
+    const stagedMp3 = join(workDir, 'out.mp3');
+    const outMp3 = join(targetDir, `${id}.mp3`);
+    const { code, stderr } = await deps.runCmd([
+      'ffmpeg', '-y',
+      '-f', 'concat', '-safe', '0', '-i', listFile,
+      '-af', BROADCAST_MASTER_AF,
+      '-ar', '44100', '-ac', '2', '-c:a', 'libmp3lame', '-b:a', '192k',
+      stagedMp3,
+    ]);
+    if (code !== 0) throw new Error(`ffmpeg station-id failed: ${stderr.slice(-250)}`);
+
+    const durationSec = await deps.probeDuration(stagedMp3);
+    if (durationSec <= 0) throw new Error('ffmpeg station-id produced unreadable audio');
+    await rename(stagedMp3, outMp3).catch(async (err: any) => {
+      if (err?.code === 'EXDEV') {
+        await copyFile(stagedMp3, outMp3);
+        await rm(stagedMp3, { force: true }).catch(() => {});
+      } else {
+        throw err;
+      }
+    });
+
+    const timeline: TranscriptLine[] = [
+      {
+        speaker: 'announcer',
+        name: `${voiceHost.name} (Station ID)`,
+        voice: voiceHost.voice,
+        text: script,
+        startSec: Number((openDur + 0.09).toFixed(2)),
+        endSec: Number((openDur + 0.09 + voiceDur).toFixed(2)),
+      },
+    ];
+
+    const meta: SegmentMeta = {
+      id,
+      seq,
+      type: 'commercial',
+      title: `NIX/FM Station ID (${timeInfo.spokenHour.replace(/ P M/, ' PM').replace(/ A M/, ' AM')})`,
+      subtitle: weather ? `Top of the Hour · ${weather}` : 'Top of the Hour · radio.nixfred.com',
+      sourceUrl: timeInfo.sundaySpaceNote ? 'https://spaces.nixfred.com' : 'https://radio.nixfred.com',
+      sourceLabel: 'NIX/FM Station ID',
+      durationSec: Number(durationSec.toFixed(1)),
+      audioPath: outMp3,
+      createdAt: new Date().toISOString(),
+      hosts: [{ slot: 'announcer', name: `${voiceHost.name} (Station ID)`, role: 'Top of Hour', voice: voiceHost.voice }],
+      lines: timeline,
+    };
+
+    await writeFileAtomic(join(targetDir, `${id}.json`), JSON.stringify(meta, null, 2));
+    if (opts.recordState !== false) {
+      await scheduler.markDone(timeInfo.hourKey);
+    }
+    console.log(
+      `[producer] built STATION ID ${id} (${durationSec.toFixed(1)}s, voice=${voiceHost.voice}, weather=${weather || 'none'}, sfx=${openSfx}+${closeSfx})`,
+    );
+    return meta;
+  } finally {
+    await rm(workDir, { recursive: true, force: true }).catch(() => {});
+  }
+}

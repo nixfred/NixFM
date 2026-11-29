@@ -660,6 +660,46 @@ Bun.serve({
           } catch {}
         }
 
+        // If Fred (or a listener) drops an X/Twitter status link (even a bare link with no other text!),
+        // fetch the live post + any quoted post via fxtwitter and make IT the primary focus of a full priority segment!
+        const xStatusM = /\b(?:https?:\/\/)?(?:www\.)?(?:x\.com|twitter\.com)\/([A-Za-z0-9_]{1,25})\/status\/(\d{8,22})/i.exec(
+          screened.question,
+        );
+        if (xStatusM) {
+          const xUser = xStatusM[1]!;
+          const xId = xStatusM[2]!;
+          const canonicalXUrl = `https://x.com/${xUser}/status/${xId}`;
+          try {
+            const xRes = await fetch(`https://api.fxtwitter.com/${xUser}/status/${xId}`, {
+              headers: { 'User-Agent': 'NIX-FM-Ask/1.0' },
+              signal: AbortSignal.timeout(4500),
+            });
+            if (xRes.ok) {
+              const xData = (await xRes.json()) as {
+                tweet?: {
+                  text?: string;
+                  author?: { screen_name?: string; name?: string };
+                  quote?: { text?: string; author?: { screen_name?: string; name?: string } };
+                };
+              };
+              const tw = xData?.tweet;
+              if (tw?.text) {
+                const author = tw.author?.screen_name || xUser;
+                const xFacts: string[] = [
+                  `PRIMARY X POST SHARED FOR A FULL SEGMENT: ${canonicalXUrl} by @${author}. Do a full, engaging broadcast segment unpacking this post and why it matters to builders, and remind listeners they can click the link right there in their browser to view the X post!`,
+                  `[X Post by @${author}] ${tw.text.replace(/\s+/g, ' ').trim().slice(0, 1200)}`,
+                ];
+                if (tw.quote?.text) {
+                  const qAuthor = tw.quote.author?.screen_name || 'quoted user';
+                  xFacts.push(`[Quoted X Post by @${qAuthor}] ${tw.quote.text.replace(/\s+/g, ' ').trim().slice(0, 800)}`);
+                }
+                facts = xFacts;
+                sources = [canonicalXUrl];
+              }
+            }
+          } catch {}
+        }
+
         const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
         const record = {
           id,
