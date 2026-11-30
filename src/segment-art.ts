@@ -45,9 +45,17 @@ async function runCmd(args: string[]): Promise<{ code: number; stdout: string; s
   return { code, stdout, stderr };
 }
 
+function trimWordBoundary(s: string, maxLen: number): string {
+  const clean = s.replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxLen) return clean;
+  const cut = clean.slice(0, maxLen);
+  const lastSp = cut.lastIndexOf(' ');
+  return (lastSp >= Math.floor(maxLen * 0.55) ? cut.slice(0, lastSp) : cut).replace(/[,:;\-\s]+$/, '').trim();
+}
+
 function extractStampLabel(req: SegmentArtRequest): string {
   if (req.landmarkName) {
-    return req.landmarkName.replace(/^the\s+/i, '').slice(0, 40).toUpperCase();
+    return trimWordBoundary(req.landmarkName.replace(/^the\s+/i, ''), 38).toUpperCase();
   }
   const src = String(req.sourceUrl || '');
   const xM = src.match(/^https?:\/\/(?:www\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,25})(?:\/|$)/i);
@@ -62,12 +70,13 @@ function extractStampLabel(req: SegmentArtRequest): string {
   if (handleM?.[1] && handleM[1].toLowerCase() !== 'nixfred') {
     return `@${handleM[1]}`;
   }
-  // Clean short topic badge from title
+  // Clean short topic badge from title (word-boundary trimmed so words never chop in half)
   const cleanTitle = req.title
     .replace(/^(Special Guest Larry|Larry Special|Omarchy News|Tech News|Who Shipped Today|Larry on the Streets of ATL)\s*:\s*/i, '')
     .replace(/\s*\([^)]*\)\s*/g, ' ')
+    .replace(/\s+:\s+/g, ': ')
     .trim();
-  return cleanTitle.slice(0, 38) || 'NIX/FM LIVE';
+  return trimWordBoundary(cleanTitle, 38) || 'NIX/FM LIVE';
 }
 
 function buildDeterministicPrompt(req: SegmentArtRequest): string {

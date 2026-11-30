@@ -190,28 +190,45 @@ function expandUrls(text: string): string {
   );
 }
 
-const VERB_LIVE_PRE_RE = /\b(to|i|who|people|folks|users|builders|humans|apps|files|repos|sites|pages|docs|code|data|models|configs|secrets|keys|containers|vms|can|will|would|could|should|must|may|might|do|does|did|don['’]t|doesn['’]t|didn['’]t|won['’]t|can['’]t|couldn['’]t|never|where\s+[a-z0-9]+)\s*$/i;
-const VERB_LIVE_POST_RE = /^\s*(?:in\s+(?:a|an|the|your|his|her|their|our|my|this|that|atlanta|georgia)\b|inside\b|together\b|forever\b|without\b|off\b|out\b|through\b|by\b|up\s+to\b)/i;
+const VERB_LIVE_PRE_RE = /\b(to|i|who|people|folks|users|builders|humans|we|you|they|can|will|would|could|should|must|may|might|do|does|did|don['’]t|doesn['’]t|didn['’]t|won['’]t|can['’]t|couldn['’]t|never)\s*$/i;
+const VERB_LIVE_POST_RE = /^\s*(?:in\s+(?:atlanta|georgia|decatur|midtown|cabbagetown|inman\s+park|a\s+house|a\s+city|the\s+city|the\s+world|the\s+south|the\s+real\s+world|the\s+same)\b|together\b|forever\b|without\b|off\b|out\b|through\b|by\b|up\s+to\b)/i;
+const PLURAL_LIVES_PRE_RE = /\b(our|their|your|my|his|her|its|human|real|everyday|daily|digital|distinct|separate|different|saving|save|saves|saved|changing|change|changes|changed|three|two|four|five|nine|multiple|many|more|few|extra|whole|entire|busy|modern|personal|private|own)\s*$/i;
 
 function fixLiveHomograph(text: string, engine: 'pocket' | 'kokoro' = 'pocket'): string {
+  // 0. Fix verb "lives" (/lɪvz/, e.g. "it lives in the background", "where Atlanta really lives")
+  // so neither TTS engine mispronounces it as plural noun /laɪvz/ ("three lives left in a game").
+  let s = text.replace(/\blives\b/gi, (match, offset: number, full: string) => {
+    const before = full.slice(Math.max(0, offset - 35), offset);
+    const after = full.slice(offset + match.length, offset + match.length + 35);
+    // Preserve genuine plural noun ("three lives", "our lives", "four distinct lives", "lives of")
+    if (PLURAL_LIVES_PRE_RE.test(before) || /^\s*(?:of\b|are\b|were\b|left\b|matter|depend)/i.test(after)) {
+      return match;
+    }
+    if (engine === 'kokoro') return 'livz';
+    if (/^\s*(?:in\s+the\s+background|on\s+(?:proxmox|hex|vm|disk|metal|hardware|tailscale|forgejo|github|localhost)|locally|offline)/i.test(after)) {
+      return 'runs';
+    }
+    if (/\breally\s*$/i.test(before)) return 'thrives';
+    return 'sits';
+  });
+
   // Kokoro has an exact IPA phoneme dictionary where "lyve" is guaranteed 100% /lˈaɪv/ ("alive" rhyme).
   // PocketTTS is a neural letter-to-sound model with NO phoneme dictionary — voices like bill_boerst still
   // randomly pronounce "lyve" or "lighve" as /lɪv/ ("house"). For PocketTTS, we eliminate the broadcast
   // adjective homograph cleanly into natural FM English ("on the air", "on-air", "real-time", "active")
   // so it is mathematically impossible for any PocketTTS host to mispronounce it.
   if (engine === 'kokoro') {
-    const fixedCompound = text.replace(/\blive[- ]?stream(s|ing|ed|er|ers)?\b/gi, (_, suf: string = '') => `lyve stream${suf}`);
+    const fixedCompound = s.replace(/\blive[- ]?stream(s|ing|ed|er|ers)?\b/gi, (_, suf: string = '') => `lyve stream${suf}`);
     return fixedCompound.replace(/\blive\b/gi, (match, offset: number, full: string) => {
       const before = full.slice(Math.max(0, offset - 35), offset);
       const after = full.slice(offset + match.length, offset + match.length + 35);
-      if (VERB_LIVE_POST_RE.test(after) || (VERB_LIVE_PRE_RE.test(before) && !/^\s*(?:on\s+(?:air|nix)|from\b|stream|broadcast|right\s+now|today|tonight)/i.test(after))) {
+      if (VERB_LIVE_POST_RE.test(after) || (VERB_LIVE_PRE_RE.test(before) && !/^\s*(?:on\s+(?:air|nix)|from\b|stream|broadcast|right\s+now|today|tonight|in\s+(?:the\s+)?(?:omarchy|catalog|catalogue|repo|browser|terminal|prod|production|studio))/i.test(after))) {
         return match;
       }
       return 'lyve';
     });
   }
 
-  let s = text;
   // 1. Compound livestream forms -> natural streaming phrases
   s = s.replace(/\blive[- ]?streaming\b/gi, 'streaming in real time');
   s = s.replace(/\blive[- ]?streamed\b/gi, 'streamed in real time');
@@ -222,8 +239,9 @@ function fixLiveHomograph(text: string, engine: 'pocket' | 'kokoro' = 'pocket'):
   s = s.replace(/\blive\s+(tech\s+show|radio\s+show|radio|show|broadcast|question|q\s+and\s+a|drop[- ]in|call)\b/gi, 'on-air $1');
   s = s.replace(/\brunning\s+live\b/gi, 'running in real time');
   s = s.replace(/\blive\s+(right\s+now|now|today|tonight)\b/gi, 'active $1');
-  s = s.replace(/\blive\s+(website|websites|site|sites|page|pages|app|apps|tool|tools|plugin|plugins|server|servers|brain|brains|system|systems|instance|instances|demo|demos|preview|previews|at\b)\b/gi, 'active $1');
-  s = s.replace(/\blive\s+(metrics|telemetry|data|feed|feeds|hud|dashboard|dashboards|sonar|webgl|hardware|gauges|logs|signal|briefing|update|updates|status|wire|memory|shared|centralized|transcription|dictation|audio|video|theme|sessions?|views?)\b/gi, 'real-time $1');
+  s = s.replace(/\blive\s+(in\s+(?:the\s+)?(?:omarchy|catalog|catalogue|repo|browser|terminal|prod|production|studio|booth|background))\b/gi, 'active $1');
+  s = s.replace(/\blive\s+(website|websites|site|sites|page|pages|app|apps|tool|tools|plugin|plugins|server|servers|brain|brains|system|systems|instance|instances|demo|demos|preview|previews|mixer|wallpaper|community|sources?|at\b)\b/gi, 'active $1');
+  s = s.replace(/\blive\s+(metrics|telemetry|data|feed|feeds|hud|dashboard|dashboards|sonar|webgl|hardware|gauges|logs|signal|briefing|update|updates|status|wire|memory|shared|centralized|transcription|dictation|audio|video|theme|sessions?|views?|two[- ]way|reaction|artwork|art|news)\b/gi, 'real-time $1');
 
   // 3. Broadcast / on-air idioms
   s = s.replace(/\b(we are|we['’]re|you are|you['’]re|they are|they['’]re|it is|it['’]s|that is|that['’]s|coming|back|stay|go|going|broadcasting|rolling|here)\s+live\b/gi, '$1 on the air');

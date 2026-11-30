@@ -3922,6 +3922,211 @@
       "term": "narrating",
       "spoken": "nair-ayting",
       "category": "speech"
+    },
+    {
+      "term": "Gemma",
+      "spoken": "Jemma",
+      "category": "ai-models"
+    },
+    {
+      "term": "MOSS-Image-SFT",
+      "spoken": "Moss Image S F T",
+      "category": "ai-models"
+    },
+    {
+      "term": "MOSS-Image",
+      "spoken": "Moss Image",
+      "category": "ai-models"
+    },
+    {
+      "term": "ComfyUI",
+      "spoken": "Comfy U I",
+      "category": "ai-tools"
+    },
+    {
+      "term": "whisper.cpp",
+      "spoken": "Whisper C plus plus",
+      "category": "ai-tools"
+    },
+    {
+      "term": "Whisper",
+      "spoken": "Whisper",
+      "category": "ai-models"
+    },
+    {
+      "term": "faster-whisper",
+      "spoken": "faster Whisper",
+      "category": "ai-tools"
+    },
+    {
+      "term": "Kokoro-82M",
+      "spoken": "Ko-ko-ro eighty two M",
+      "category": "ai-models"
+    },
+    {
+      "term": "FLUX.1-schnell",
+      "spoken": "Flux one schnell",
+      "category": "ai-models"
+    },
+    {
+      "term": "Q4_K_M",
+      "spoken": "Q four K M",
+      "category": "ai-quant"
+    },
+    {
+      "term": "Q8_0",
+      "spoken": "Q eight zero",
+      "category": "ai-quant"
+    },
+    {
+      "term": "Q6_K",
+      "spoken": "Q six K",
+      "category": "ai-quant"
+    },
+    {
+      "term": "Q5_K_M",
+      "spoken": "Q five K M",
+      "category": "ai-quant"
+    },
+    {
+      "term": "DiT",
+      "spoken": "D I T",
+      "category": "ai-architecture"
+    },
+    {
+      "term": "VAE",
+      "spoken": "V A E",
+      "category": "ai-architecture"
+    },
+    {
+      "term": "SDXL",
+      "spoken": "S D X L",
+      "category": "ai-models"
+    },
+    {
+      "term": "Nemotron",
+      "spoken": "Ne-mo-tron",
+      "category": "ai-models"
+    },
+    {
+      "term": "Devstral",
+      "spoken": "Dev-stral",
+      "category": "ai-models"
+    },
+    {
+      "term": "Kimi",
+      "spoken": "Kee-mee",
+      "category": "ai-models"
+    },
+    {
+      "term": "MiniMax",
+      "spoken": "Mini Max",
+      "category": "ai-models"
+    },
+    {
+      "term": "MLX",
+      "spoken": "M L X",
+      "category": "ai-frameworks"
+    },
+    {
+      "term": "sherpa-onnx",
+      "spoken": "sherpa on-nix",
+      "category": "ai-tools"
+    },
+    {
+      "term": "Strix Halo",
+      "spoken": "Strix Halo",
+      "category": "hardware"
+    },
+    {
+      "term": "Ryzen",
+      "spoken": "Rye-zen",
+      "category": "hardware"
+    },
+    {
+      "term": "EPYC",
+      "spoken": "Epic",
+      "category": "hardware"
+    },
+    {
+      "term": "gfx1151",
+      "spoken": "G F X eleven fifty one",
+      "category": "hardware"
+    },
+    {
+      "term": "RDNA",
+      "spoken": "R D N A",
+      "category": "hardware"
+    },
+    {
+      "term": "CDNA",
+      "spoken": "C D N A",
+      "category": "hardware"
+    },
+    {
+      "term": "DGX Spark",
+      "spoken": "D G X Spark",
+      "category": "hardware"
+    },
+    {
+      "term": "MS-S1 MAX",
+      "spoken": "M S S one Max",
+      "category": "hardware"
+    },
+    {
+      "term": "Minisforum",
+      "spoken": "Minis-forum",
+      "category": "hardware"
+    },
+    {
+      "term": "GTT",
+      "spoken": "G T T",
+      "category": "hardware"
+    },
+    {
+      "term": "AOTriton",
+      "spoken": "A O Triton",
+      "category": "hardware"
+    },
+    {
+      "term": "Yazi",
+      "spoken": "Yah-zee",
+      "category": "cli"
+    },
+    {
+      "term": "Lazygit",
+      "spoken": "Lazy Git",
+      "category": "cli"
+    },
+    {
+      "term": "Lazydocker",
+      "spoken": "Lazy Docker",
+      "category": "cli"
+    },
+    {
+      "term": "SwayNC",
+      "spoken": "Sway N C",
+      "category": "linux"
+    },
+    {
+      "term": "Swww",
+      "spoken": "S triple W",
+      "category": "linux"
+    },
+    {
+      "term": "llvmpipe",
+      "spoken": "L L V M pipe",
+      "category": "linux"
+    },
+    {
+      "term": "Tailscaled",
+      "spoken": "Tailscale D",
+      "category": "networking"
+    },
+    {
+      "term": "Gradio",
+      "spoken": "Gray-dee-oh",
+      "category": "ai-tools"
     }
   ]
 }
