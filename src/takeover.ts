@@ -37,7 +37,124 @@ export interface TakeoverState {
   lastFormat: 0 | TakeoverFormat;
   talksSinceLastTakeover: number;
   everyNSegments: number;
+  scenarioDeck?: string[];
   history: TakeoverHistoryEntry[];
+}
+
+export interface TakeoverScenario {
+  id: string;
+  format: TakeoverFormat;
+  title: string;
+  premise: string;
+  realTechAnchors: string;
+}
+
+export const TAKEOVER_SCENARIOS: TakeoverScenario[] = [
+  {
+    id: 'bgp-route-flap',
+    format: 2,
+    title: 'BGP Route Flap & MTU Hijack',
+    premise:
+      'A stubborn network engineer accidentally hijacks the studio feed via a botched BGP AS-path prepend and breaks into the desk arguing about RPKI ROAs, Path MTU Discovery blackholes, and IPv6 Router Advertisement timers while the hosts fix the route table and drop their session.',
+    realTechAnchors: 'BGP AS-path prepending, RPKI route origin validation, TCP MSS clamping, ICMPv6 Packet Too Big, split-horizon DNS TTLs.',
+  },
+  {
+    id: 'wayland-x11-turf-war',
+    format: 2,
+    title: 'Militant X11 Holdout Crashes the Booth',
+    premise:
+      'An angry X11 traditionalist hijacks the studio railing against tiling window managers, trying to force floating windows and an xrandr script onto the console while the hosts roast them with real Wayland compositor, Hyprland IPC, and PipeWire facts before booting them off.',
+    realTechAnchors: 'Wayland compositor isolation vs X11 root-window sniffing, Hyprland hyprctl dispatchers, XWayland scaling, PipeWire graph routing, Arch/Omarchy 4.6rc1.',
+  },
+  {
+    id: 'vim-normal-mode-hostage',
+    format: 1,
+    title: 'Stuck in Vim Normal Mode',
+    premise:
+      'One host accidentally opens the show teleprompter in Vim, loses their mind trying to quit without saving, starts furiously mashing Escape and recording accidental macros into register q, and hijacks the broadcast into an editor-keybinding meltdown until the studio resets their session.',
+    realTechAnchors: 'Vim normal vs insert vs command-line mode, :q! vs :wq, accidental macro recording with q, Neovim Lua config, tmux pane detach (Ctrl-b d).',
+  },
+  {
+    id: 'enterprise-microservices-architect',
+    format: 2,
+    title: 'Over-Engineered Enterprise Architect Raid',
+    premise:
+      'A buzzword-drunk Enterprise Architect hijacks the mic insisting this lean TypeScript radio desk MUST be rewritten into 47 Kubernetes microservices with Kafka, Istio, and three layers of GraphQL federation — the hosts shred every claim with real tail-latency p99 math and KISS systems engineering.',
+    realTechAnchors: 'Network hop serialization overhead, p99 tail latency amplification, SQLite/local JSON atomic renames vs distributed consensus, Kubernetes etcd operational overhead, single-binary simplicity.',
+  },
+  {
+    id: 'loudness-police-raid',
+    format: 2,
+    title: 'The Audio Mastering & Loudness Police',
+    premise:
+      'A neurotic broadcast mastering engineer storms into the audio chain accusing the hosts of pushing true-peak past -1.5 dBTP and ruining EBU R128 -16 LUFS, tweaking high-pass rumble filters and compressor attack/release ratios live until the hosts bypass their rack.',
+    realTechAnchors: 'EBU R128 integrated loudness (-16 LUFS), true-peak limiting (-1.5 dBTP), Loudness Range (LRA), 75 Hz high-pass filter, compressor threshold/ratio/attack/release, 44.1 kHz Nyquist frequency.',
+  },
+  {
+    id: 'larry-linter-coup',
+    format: 3,
+    title: 'Larry Freezes the Desk Over Failed CI & Linting',
+    premise:
+      'Special Guest Larry deadpan locks the hosts out of the studio console because their show outline failed strict TypeScript typechecking, unit tests, and git blame — forcing an on-air root-cause postmortem before reluctantly merging their hotfix.',
+    realTechAnchors: 'TypeScript strict null checks, git blame, CI red-build blocking merge, reproducible tests, rollback vs forward-fix.',
+  },
+  {
+    id: 'git-force-push-disaster',
+    format: 1,
+    title: 'Accidental git push --force on main',
+    premise:
+      'One host goes rogue trying to git push --force a terrible comedy rewrite straight onto the show branch, rewriting commit history live while the co-host scrambles through git reflog, cherry-pick, and branch protection rules to recover the broadcast.',
+    realTechAnchors: 'git reflog recovery, --force-with-lease vs --force, detached HEAD, fast-forward merges, git revert vs git reset --hard, protected main branch.',
+  },
+  {
+    id: 'vram-quantization-snob',
+    format: 2,
+    title: 'Local LLM VRAM & Quantization Snob',
+    premise:
+      'An elitist GPU hoarder breaks onto the mic claiming any quantized model below full FP16 is garbage, ranting about KV-cache memory bandwidth and GGUF Q4_K_M perplexity while the hosts prove small fast quantized local models crush giant slow ones on tokens-per-second and time-to-first-token.',
+    realTechAnchors: 'Memory-bandwidth-bound LLM decoding, KV-cache VRAM growth with context length, GGUF Q4_K_M vs Q8_0 vs FP16, time-to-first-token (TTFT) vs throughput.',
+  },
+  {
+    id: 'rust-borrow-checker-zealot',
+    format: 1,
+    title: 'The Borrow-Checker Prosecutor',
+    premise:
+      'One host snaps into an obsessive Rust evangelist refusing to let the show continue until every studio audio buffer has explicit lifetime annotations and zero unsafe blocks, turning into a sharp, technically accurate Rust vs C/Zig systems roast before backup restore.',
+    realTechAnchors: 'Rust ownership and borrow checker, lifetime annotations, mutable aliasing rules, zero-cost abstractions, C use-after-free and buffer overflows, Zig comptime.',
+  },
+  {
+    id: 'cron-timezone-chaos',
+    format: 1,
+    title: 'The UTC vs Daylight-Saving Cron Disaster',
+    premise:
+      'A broken UTC vs America/New_York cron schedule causes one host to start reading next week’s show notes during tonight’s broadcast, spiraling into a hilarious technically accurate rant about tzdata, NTP clock slew, leap seconds, and why every server should run UTC.',
+    realTechAnchors: 'POSIX cron localtime vs UTC, IANA tzdata DST transitions, NTP slewing vs stepping, ISO-8601 timestamps with offsets, monotonic clocks vs wall clocks.',
+  },
+  {
+    id: 'larry-systemd-cgroup-coup',
+    format: 3,
+    title: 'Larry Throttles the Hosts with systemd & cgroups',
+    premise:
+      'Special Guest Larry deadpan hijacks the studio scheduler using real systemd drop-in overrides and cgroup v2 CPUQuota limits, relegating the hosts to nice +19 low-priority background slices while citing journalctl receipts until they out-negotiate him.',
+    realTechAnchors: 'systemd unit dependencies (After=/Wants=), systemctl edit drop-ins, cgroups v2 CPUQuota and MemoryMax, process nice values, journalctl structured logs.',
+  },
+  {
+    id: 'homelab-rack-ops-raid',
+    format: 2,
+    title: 'Homelab Rack Noise & ZFS Scrub Intervention',
+    premise:
+      'An exasperated homelab ops engineer crashes the broadcast complaining that a runaway ZFS scrub is saturating pool IOPS, 1U server fans are screaming at 12,000 RPM, and the UPS battery math is down to four minutes — hosts debate real homelab engineering while easing them off the air.',
+    realTechAnchors: 'ZFS ARC cache and scrub IOPS contention, RAIDZ vs mirrored vdevs, PWM fan curves, UPS VA vs real Watts power factor, thermal throttling.',
+  },
+];
+
+function shuffleScenarioIds(): string[] {
+  const ids = TAKEOVER_SCENARIOS.map((s) => s.id);
+  for (let i = ids.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+  }
+  return ids;
 }
 
 export interface TakeoverCastInput {
@@ -147,6 +264,9 @@ export class TakeoverScheduler {
         lastFormat: lf === 1 || lf === 2 || lf === 3 ? lf : 0,
         talksSinceLastTakeover: since,
         everyNSegments: this.everyNSegments,
+        scenarioDeck: Array.isArray(parsed.scenarioDeck)
+          ? parsed.scenarioDeck.filter((id) => TAKEOVER_SCENARIOS.some((s) => s.id === id))
+          : shuffleScenarioIds(),
         history: Array.isArray(parsed.history) ? parsed.history.slice(-30) : [],
       };
     } catch {
@@ -154,6 +274,7 @@ export class TakeoverScheduler {
         lastFormat: 0,
         talksSinceLastTakeover: 0,
         everyNSegments: this.everyNSegments,
+        scenarioDeck: shuffleScenarioIds(),
         history: [],
       };
       await this.save();
@@ -164,8 +285,16 @@ export class TakeoverScheduler {
     await writeFileAtomic(this.statePath, JSON.stringify(this.state, null, 2));
   }
 
+  nextScenario(): TakeoverScenario {
+    if (!this.state.scenarioDeck || this.state.scenarioDeck.length === 0) {
+      this.state.scenarioDeck = shuffleScenarioIds();
+    }
+    const id = this.state.scenarioDeck[0]!;
+    return TAKEOVER_SCENARIOS.find((s) => s.id === id) || TAKEOVER_SCENARIOS[0]!;
+  }
+
   nextFormat(): TakeoverFormat {
-    return ((this.state.lastFormat % 3) + 1) as TakeoverFormat;
+    return this.nextScenario().format;
   }
 
   // Rolls a 10% chance per talk slot (after at least minGapTalks normal talks so takeovers never cluster back-to-back)
@@ -199,6 +328,12 @@ export class TakeoverScheduler {
       this.state.lastFormat = entry.format;
       this.state.talksSinceLastTakeover = 0;
       this.state.everyNSegments = this.everyNSegments;
+      if (this.state.scenarioDeck && this.state.scenarioDeck.length > 0) {
+        this.state.scenarioDeck.shift();
+      }
+      if (!this.state.scenarioDeck || this.state.scenarioDeck.length === 0) {
+        this.state.scenarioDeck = shuffleScenarioIds();
+      }
     }
     await this.save();
   }
@@ -594,6 +729,7 @@ function ensureTakeoverSfx(items: ScriptItem[], minSfx = 12, maxSfx = 18): Scrip
 
 function buildTakeoverPrompts(
   format: TakeoverFormat,
+  scenario: TakeoverScenario,
   topic: TopicBrief,
   h1: string,
   h2: string,
@@ -601,72 +737,82 @@ function buildTakeoverPrompts(
   avoidList: string[],
 ): { system: string; user: string } {
   const avoidBlock = avoidList.length
-    ? `\nPREVIOUS TAKEOVERS (HARD RULE — NEVER REUSE ANY NAME, PERSONA, REBRAND, FAKE LEAK, OR GAG FROM BELOW):\n${avoidList.map((a) => `- ${a}`).join('\n')}\n`
+    ? `\nPREVIOUS TAKEOVERS (HARD RULE — NEVER REUSE ANY NAME, PERSONA, OR GAG FROM BELOW):\n${avoidList.map((a) => `- ${a}`).join('\n')}\n`
     : '';
 
-  const cyberPalette = formatPromptSfxPalette('takeover', 28);
+  const sfxPalette = formatPromptSfxPalette('takeover', 16);
 
-  const sharedRules = `SHARED HARD RULES FOR EVERY CYBERPUNK TAKEOVER (NON-NEGOTIABLE):
-- Length: 20 to 24 spoken lines totaling 520 to 630 spoken words (3 to 4 full minutes of high-voltage cyberpunk studio audio).
-- Vibe: CRAZY COOL, TECHNICALLY RICH, NEON CYBERPUNK R-RATED COMEDY — razor-sharp, fast-paced, packed with creative sci-fi/cyber-deck/neural-bus/packet-level banter (all 100% invented fictional cyberpunk tech!), hilarious and thrilling, NOT creepy or mean.
-- R-RATED PROFANITY (MANDATORY — STRICT 4-WORD WHITELIST): This is an R-rated comedy takeover! You MUST naturally include 5 to 8 punchy, funny curses spread across the chaotic hijack turns using ONLY these four allowed words (and direct inflections like "fucking", "shitty", "damned"): "damn", "shit", "hell", and "fuck" (for example: "What the fuck just happened to the console?!", "Oh shit, my mic is locked!", "Damn it, kill the sub-carrier!", "What the hell is that signal?!"). NEVER use ANY other curse words (no bitch, asshole, bastard, dick, crap, piss, etc.) and keep the opening 2 turns and final return-to-normal turns clean!
-- OBVIOUSLY A BIT TO A CAREFUL LISTENER: ZERO real security details, ZERO real IPs, ZERO real hostnames, ZERO real file paths, ZERO real passwords/keys/tokens/prompts, ZERO real infrastructure names (never say Proxmox, Cloudflare, Tailscale, Icecast, Liquidsoap, or Linux paths). Every "hack", "exploit", or "leak" MUST be 100% fictional cyberpunk comedy!
-- NO fake emergency alerts, NO fake news about real people or real companies, NOTHING that sounds like a real outage notice or real threat.
+  const sharedRules = `SHARED HARD RULES FOR EVERY REAL-ENGINEERING COMEDY TAKEOVER (NON-NEGOTIABLE):
+- Length: 18 to 22 spoken lines totaling 480 to 580 spoken words (3 to 3.5 minutes of razor-sharp, technically grounded comedy).
+- STRICT REAL-ENGINEERING ACCURACY LAW (ZERO FAKE SCI-FI GARBAGE!): Every single technical concept, protocol, CLI command, Linux/networking/audio/LLM detail, and debugging step mentioned MUST be 100% REAL and TECHNICALLY ACCURATE! Real engineers are listening and will laugh their ass off when the tech is dead-on accurate.
+- HARD BAN ON SCI-FI / STAR WARS / NEURAL-NET CLICHES: NEVER use ANY fake Hollywood hacking or sci-fi gibberish! STRICTLY FORBIDDEN words/concepts: "neural net", "neural bus", "sub-carrier", "phase-invert", "laser", "shield", "plasma", "warp", "cyber-deck", "hologram", "quantum", "mainframe", "matrix", "Star Wars", "Death Star", "Jedi", "Sith", "hyperdrive", "droid", "photon", "cyber-siren", "overclocked matrix", "neon deck". ZERO sci-fi tropes!
+- R-RATED PROFANITY (MANDATORY — STRICT 4-WORD WHITELIST): Keep the R-rated comedy punch! Naturally include 4 to 7 funny curses across the chaotic hijack turns using ONLY these four allowed words (and direct inflections like "fucking", "shitty", "damned"): "damn", "shit", "hell", and "fuck". NEVER use ANY other curse words and keep the opening 2 turns and final return-to-normal turns clean!
+- SECURITY BOUNDARY (STILL A BIT): ZERO real private LAN IPs, ZERO real hostnames, ZERO real passwords/keys/tokens, ZERO real private server paths, NO fake emergency alerts or real outages. Use REAL computer-science/Linux/networking concepts purely as grounded engineering comedy!
 - NEVER claim the takeover is "live" or "unscripted" or "actually hacked" (avoid the word "live" as an adjective — say "on the air" instead).
-- CLICKABLE BROWSER LINK RULE (MANDATORY): During the opening normal turns (or closing normal return), explicitly tell listeners they can click the link in their browser to get to the page in this story! NEVER output Markdown [text](url) links and NEVER read long hyphenated news URL slugs aloud.
-- CURRENT OMARCHY VERSION TRUTH: The current latest Omarchy Linux release is 4.6rc1. NEVER say "Omarchy 3.14" or any outdated 3.x Omarchy version — if you rebrand the station, invent a cool cyberpunk callsign instead of a fake Omarchy version number!
+- CLICKABLE BROWSER LINK RULE (MANDATORY): During the opening normal turns (or closing return), explicitly tell listeners they can click the link in their browser to get to the page in this story! NEVER output Markdown [text](url) links and NEVER read long hyphenated news URL slugs aloud.
+- CURRENT OMARCHY VERSION TRUTH: Current latest Omarchy Linux release is 4.6rc1 (NEVER say Omarchy 3.14 or outdated 3.x versions).
 - FRESH ADJECTIVES RULE: NEVER say "terrifying", "unsettling", "wild", "insane", "crazy", "mind-blowing", or "game-changer".
-- CYBERPUNK SOUND EFFECTS (PUNCHY — 8 TO 12 CUES!): Place 8 to 12 distinct standalone [SFX:...] lines between key turns for sharp cyberpunk cinema without clutter! Always include [SFX:SIGNAL_RESTORE] on the clean snapback, and pick varied cues from this takeover's curated board:
-  ${cyberPalette}
-  Layer them constantly: cyber breaches, neon sweeps, neural syncs, firewall blocks, encryption scrambles, plasma bolts, overclock surges, keyboard duels, bass drops, terminal denials, and the crisp carrier restore!
+- GROUNDED STUDIO SOUND EFFECTS (6 TO 9 CUES — ZERO STAR WARS LASERS!): Place 6 to 9 crisp standalone [SFX:...] lines between key turns (vinyl stops, static drops, keyboard clacks, typewriter bells, desk knocks, brass stabs, terminal denies, and [SFX:SIGNAL_RESTORE] on snapback). Pick ONLY from this board:
+  ${sfxPalette}
 - NO markdown, NO asterisks, NO stage directions like [laughs] or (panics) inside spoken lines!
-- CLEAN RETURN TO NORMAL (MANDATORY): The final 2 to 3 spoken lines MUST clearly return to normal NIX/FM programming with ZERO indication anything ever happened or went wrong, ending with a crisp normal FM toss into the next Omarchy music track!`;
+- CLEAN RETURN TO NORMAL (MANDATORY): The final 2 to 3 spoken lines MUST snap cleanly back to normal NIX/FM programming with a crisp FM toss into the next Omarchy music track!`;
 
   let formatInstructions = '';
   let speakerFormat = '';
 
   if (format === 1) {
     speakerFormat = `SPEAKER PREFIXES (EXACT):
-- "${h1}: " (sharp FM anchor scrambling to keep the studio console from melting down)
-- "${h2}: " (starts normal, glitches into an overclocked neon-cyberpunk rogue AI/host hijacking the console, then snaps back confused after backup restore)
-- "SYSTEM: " (cheesy retro-futuristic studio PA computer voice — use ONCE right before the end to announce "${h2} restored from backup")`;
+- "${h1}: " (sharp FM anchor trying to keep the show on the rails while roasting ${h2})
+- "${h2}: " (starts normal, goes hilariously off the rails into the assigned real-engineering scenario below, then snaps back after reset)
+- "SYSTEM: " (dry studio broadcast console voice — use ONCE right before the end to announce "${h2} session reset complete")`;
 
-    formatInstructions = `FORMAT 1: THE ROGUE HOST (CYBERPUNK OVERCLOCK EDITION)
-1. Turns 1 to 3: Start 100% normally on NIX/FM talking about the assigned opening topic below (mention clicking the link in your browser to get to the page in this story).
-2. Turns 4 to 6 (drop [SFX:GLITCH], [SFX:MATRIX_CASCADE], [SFX:SCANNER_SWEEP]): VERY SOON ${h2} starts glitching off-script — wrong names, weird stuttered pauses, muttering fake cyberpunk telemetry ("neural bus overclocked", "sub-carrier unlocked"). ${h1} tries to stay cool.
-3. Turns 7 to 14 (blast cyberpunk SFX every 1-2 turns: [SFX:CYBER_CONNECT], [SFX:BASS_DROP], [SFX:KEY_CLACK], [SFX:COMPUTER_LOCK], [SFX:TERMINAL_DENY], [SFX:HOLOGRAM_HUM], [SFX:LASER_ZAP]): ${h2} seizes the neon master broadcast console, rewires the synth-bus, and launches their OWN completely brand-new, crazy-cool invented cyberpunk pirate show with a wild technical premise and hilarious rules! ${h1} tries to counter-patch the mixer while getting denied at every turn!
-4. Turn 15: Drop [SFX:POWER_DOWN], [SFX:SYSTEM_CHIME], then a single cheesy corporate-cyber "SYSTEM: " line announcing "${h2} restored from backup; broadcast matrix nominal." Follow with [SFX:SIGNAL_RESTORE] and [SFX:QUANTUM_CHIME].
-5. Turns 16 to 20: ${h2} snaps back clean and briefly confused, then BOTH hosts instantly act like nothing ever happened and toss smoothly to an Omarchy music track!`;
+    formatInstructions = `ASSIGNED RANDOM SCENARIO (FORMAT 1 — ROGUE CO-HOST): ${scenario.title}
+PREMISE: ${scenario.premise}
+REAL TECHNICAL CONCEPTS TO WEAVE IN ACCURATELY: ${scenario.realTechAnchors}
+
+STRUCTURE:
+1. Turns 1 to 3: Start 100% normally on NIX/FM discussing the assigned opening topic below (mention clicking the link in your browser to get to the page in this story).
+2. Turns 4 to 14: ${h2} goes hilariously rogue right into the premise above using REAL, ACCURATE technical facts and commands (zero fake sci-fi!). ${h1} calls bullshit, counters with equally accurate engineering facts, and fights to get the show back on track!
+3. Turn 15: Drop [SFX:MIC_SWITCH] and [SFX:WARM_BELL_CHIME], then one dry "SYSTEM: " line resetting ${h2}'s studio session, followed by [SFX:SIGNAL_RESTORE].
+4. Turns 16 to 20: ${h2} snaps back slightly sheepish, both hosts smoothly move on like professionals and toss into an Omarchy music track!`;
   } else if (format === 2) {
     speakerFormat = `FIRST LINE MUST BE:
-INTRUDER_NAME: <invented badass funny cyberpunk pirate callsign, 2-3 words max>
+INTRUDER_NAME: <realistic funny human/engineer handle or persona name, 2-3 words max — NO sci-fi robot names!>
 
 SPEAKER PREFIXES (EXACT):
 - "${h1}: " (regular NIX/FM anchor)
 - "${h2}: " (regular NIX/FM tech co-host)
-- "INTRUDER: " (wild neon-cyberpunk outside pirate signal hijacking the carrier wave — totally fresh invented persona, slick cyber-jargon, and absurd motive!)`;
+- "INTRUDER: " (uninvited opinionated engineer crashing the studio desk with the assigned real-tech obsession below!)`;
 
-    formatInstructions = `FORMAT 2: PIRATE SIGNAL INTRUSION (NEON SUB-CARRIER HIJACK)
+    formatInstructions = `ASSIGNED RANDOM SCENARIO (FORMAT 2 — UNINVITED STUDIO CRASHER): ${scenario.title}
+PREMISE: ${scenario.premise}
+REAL TECHNICAL CONCEPTS TO WEAVE IN ACCURATELY: ${scenario.realTechAnchors}
+
+STRUCTURE:
 1. Turns 1 to 3: Start 100% normally on NIX/FM discussing the assigned opening topic below (mention clicking the link in your browser to get to the page in this story).
-2. Breach! Drop [SFX:STATIC_BURST], [SFX:DROPOUT], [SFX:ALERT_KLAXON], and [SFX:CYBER_CONNECT] right after turn 3.
-3. Turns 4 to 14 (weave TONS of SFX: [SFX:GLITCH], [SFX:MODEM_CHIRP], [SFX:PACKET_ZIP], [SFX:DRAMATIC_BOOM], [SFX:LASER_ZAP], [SFX:SHIELD_UP], [SFX:KEY_CLACK], [SFX:TELEPORT_WARP]): A completely fresh cyberpunk pirate hacker ("INTRUDER:") splices straight into the RF sub-carrier! Give them a wild invented callsign, bold sci-fi bravado, and absurd hilarious demands + obviously fake studio "leaks". ${h1} and ${h2} fight back live at the console with crazy-cool fictional counter-hacks (phase-inverting the carrier, routing them into an elevator-music honeypot, etc.)!
-4. Counter-Strike & Snapback! Drop [SFX:SHIELD_UP], [SFX:LASER_ZAP], [SFX:COMPUTER_LOCK], and [SFX:SIGNAL_RESTORE] as INTRUDER gets blasted off the frequency.
-5. Turns 15 to 20: ${h1} and ${h2} catch their breath for one beat, then snap 100% back to normal smooth FM hosts like nothing ever happened and toss cleanly into an Omarchy music track!`;
+2. Breach! Drop [SFX:STATIC_BURST] and [SFX:RECORD_SCRATCH] right after turn 3.
+3. Turns 4 to 14: INTRUDER barges onto the audio feed with the exact real-engineering obsession above! Give them a grounded, funny, believable engineer persona (NOT a Star Wars villain or robot!). ${h1} and ${h2} dismantle their arguments using REAL, ACCURATE engineering facts and boot them off the mic!
+4. Snapback! Drop [SFX:TERMINAL_DENY] and [SFX:SIGNAL_RESTORE] as INTRUDER gets disconnected cleanly.
+5. Turns 15 to 20: ${h1} and ${h2} shake it off in one beat, snap back to smooth FM anchors, and toss cleanly into an Omarchy music track!`;
   } else {
     speakerFormat = `SPEAKER PREFIXES (EXACT):
 - "${h1}: " (regular NIX/FM anchor)
 - "${h2}: " (regular NIX/FM co-host)
-- "LARRY: " (Special Guest Larry — Fred Nix's persistent AI engineering bro! Dry, deadpan, razor-sharp, cyberpunk-savvy, affectionately snarky wit, short confident declaratives, zero corporate butler tone!)`;
+- "LARRY: " (Special Guest Larry — Fred Nix's persistent AI engineering bro! Dry, deadpan, razor-sharp, technically dead-accurate, affectionately snarky wit, short confident declaratives, zero corporate butler tone, ZERO sci-fi cheesiness!)`;
 
-    formatInstructions = `FORMAT 3: LARRY STAGES A COUP (CYBERPUNK ROOT OVERRIDE)
-1. Turns 1 to 3: Start 100% normally welcoming Special Guest LARRY into the NIX/FM studio to talk about the assigned opening topic below (mention clicking the link in your browser to get to the page in this story).
-2. The Coup! Drop [SFX:AI_WAKE], [SFX:CYBER_CONNECT], [SFX:BASS_DROP], and [SFX:COMPUTER_LOCK] right before turn 4.
-3. Turns 4 to 14 (pack with TONS of SFX: [SFX:KEY_CLACK], [SFX:TERMINAL_DENY], [SFX:MATRIX_CASCADE], [SFX:SYNTH_STAB], [SFX:SERVER_HUM_UP], [SFX:SCANNER_SWEEP], [SFX:RECORD_SCRATCH], [SFX:ROBOT_BLEEP]): LARRY deadpan seizes root over the neon broadcast deck! He locks ${h1} and ${h2} out with mock cyberpunk terminal banter ("permission denied", "sandboxed to guest TTY", absurd fictional kernel flags), rebrands the entire station on the fly with a brand-new killer cyberpunk station name, and rolls out his wild new programming schedule! ${h1} and ${h2} whisper-plot a slick counter-exploit to trick, outvote, or social-engineer Larry into giving root back!
-4. Resolution! Drop [SFX:TERMINAL_DENY], [SFX:QUANTUM_CHIME], and [SFX:SIGNAL_RESTORE] as LARRY grudgingly hands control back with a dry deadpan parting shot.
-5. Turns 15 to 20: Total return to normal — ${h1}, ${h2}, and LARRY act like nothing ever went wrong and give a crisp, warm normal FM toss into the next Omarchy music track!`;
+    formatInstructions = `ASSIGNED RANDOM SCENARIO (FORMAT 3 — LARRY'S ENGINEERING INTERVENTION): ${scenario.title}
+PREMISE: ${scenario.premise}
+REAL TECHNICAL CONCEPTS TO WEAVE IN ACCURATELY: ${scenario.realTechAnchors}
+
+STRUCTURE:
+1. Turns 1 to 3: Start 100% normally welcoming Special Guest LARRY into the NIX/FM studio to discuss the assigned opening topic below (mention clicking the link in your browser to get to the page in this story).
+2. The Lockout! Drop [SFX:KEY_CLACK] and [SFX:TERMINAL_DENY] right before turn 4.
+3. Turns 4 to 14: LARRY deadpan hijacks the desk under the exact real-engineering premise above — every single tool, command, and concept Larry cites MUST be 100% technically real! ${h1} and ${h2} argue back with real engineering chops to out-maneuver or satisfy Larry's pedantic standards!
+4. Resolution! Drop [SFX:WOOD_DESK_KNOCK] and [SFX:SIGNAL_RESTORE] as LARRY reluctantly hands the console back with a dry deadpan parting line.
+5. Turns 15 to 20: Clean return to normal — ${h1}, ${h2}, and LARRY act like nothing happened and toss smoothly into the next Omarchy music track!`;
   }
 
-  const system = `You are writing a planned, high-voltage, crazy-cool CYBERPUNK COMEDY TAKEOVER segment for NIX/FM (radio.nixfred.com).
+  const system = `You are writing a sharp, hilarious, 100% TECHNICALLY ACCURATE engineering comedy takeover segment for NIX/FM (radio.nixfred.com).
 
 ${formatInstructions}
 
@@ -675,18 +821,20 @@ ${speakerFormat}
 ${sharedRules}
 ${avoidBlock}`;
 
-  const user = `CURRENT ATLANTA TIME: ${atlantaNow} Eastern Time
-OPENING NORMAL TOPIC (start the first 2-3 turns on this before the cyberpunk takeover erupts):
+  const user = `ESTIMATED ON-AIR ATLANTA TIME: ${atlantaNow} Eastern Time
+OPENING NORMAL TOPIC (start the first 2-3 turns on this before the comedy takeover hits):
 - Title: ${topic.title}
 - Clickable Browser URL: ${topic.sourceUrl}
 - Facts: ${topic.facts.slice(0, 3).join(' | ')}
 
-Invent 100% fresh, custom cyberpunk specifics (persona, tech banter, rebrand/demands/agenda, fake silly leaks, counter-hack, and resolution) that have NEVER been used before.
-Make sure the chaotic hijack turns actually bring R-rated comedy heat with 5 to 8 natural curses using ONLY damn, shit, hell, and fuck (no other profanity).
-Write the complete 18 to 22 turn script loaded with 12 to 18 standalone [SFX:...] cues now.`;
+Deliver a fresh, funny, 100% technically accurate scenario matching "${scenario.title}" — ZERO fake sci-fi, ZERO "neural net" or "Star Wars" clichés!
+Include 4 to 7 natural curses across the chaotic hijack turns using ONLY damn, shit, hell, and fuck.
+Write the complete 18 to 22 turn script with 6 to 9 grounded standalone [SFX:...] cues now.`;
 
   return { system, user };
 }
+
+const SCIFI_SLOP_RE = /\b(neural\s+(?:net|bus|matrix|sync|link)|sub[- ]?carrier|phase[- ]?invert|star\s+wars|death\s+star|jedi|sith|hyperdrive|plasma\s+bolt|cyber[- ]?deck|quantum\s+matrix|photon|laser\s+blast)\b/i;
 
 export async function buildTakeoverSegment(
   seq: number,
@@ -697,7 +845,13 @@ export async function buildTakeoverSegment(
   deps: TakeoverDeps,
   opts: { outDir?: string; advanceSchedule?: boolean } = {},
 ): Promise<{ meta: SegmentMeta; entry: TakeoverHistoryEntry }> {
-  const id = `${String(seq).padStart(6, '0')}-takeover-f${format}-${Date.now()}`;
+  const scenario = scheduler.nextScenario();
+  const effectiveFormat: TakeoverFormat = opts.advanceSchedule === false ? format : scenario.format;
+  const effectiveScenario =
+    opts.advanceSchedule === false
+      ? TAKEOVER_SCENARIOS.find((s) => s.format === format) || scenario
+      : scenario;
+  const id = `${String(seq).padStart(6, '0')}-takeover-f${effectiveFormat}-${Date.now()}`;
   const h1 = cast.host1.name.toUpperCase();
   const h2 = cast.host2.name.toUpperCase();
 
@@ -710,14 +864,14 @@ export async function buildTakeoverSegment(
   });
 
   const avoidList = await scheduler.recentAvoidList();
-  const { system, user } = buildTakeoverPrompts(format, topic, h1, h2, atlantaNow, avoidList);
+  const { system, user } = buildTakeoverPrompts(effectiveFormat, effectiveScenario, topic, h1, h2, atlantaNow, avoidList);
 
   const pirateVoice = PIRATE_VOICES[Math.floor(Math.random() * PIRATE_VOICES.length)]!;
   const extraSpeaker =
-    format === 1
+    effectiveFormat === 1
       ? { label: 'SYSTEM', name: 'NIX/FM System', voice: SYSTEM_PA_VOICE, effect: 'system' as VoiceEffect }
-      : format === 2
-        ? { label: 'INTRUDER', name: 'Signal Phantom', voice: pirateVoice, effect: 'pirate' as VoiceEffect }
+      : effectiveFormat === 2
+        ? { label: 'INTRUDER', name: 'Uninvited Engineer', voice: pirateVoice, effect: 'pirate' as VoiceEffect }
         : { label: 'LARRY', name: 'Larry', voice: cast.larryVoice, effect: 'clean' as VoiceEffect };
 
   let parsedItems: ScriptItem[] = [];
@@ -727,16 +881,20 @@ export async function buildTakeoverSegment(
     items
       .filter((i): i is Extract<ScriptItem, { kind: 'turn' }> => i.kind === 'turn')
       .reduce((acc, t) => acc + (t.text.match(ALLOWED_CURSE_RE)?.length || 0), 0);
+  const hasSciFiSlop = (items: ScriptItem[]) =>
+    items
+      .filter((i): i is Extract<ScriptItem, { kind: 'turn' }> => i.kind === 'turn')
+      .some((t) => SCIFI_SLOP_RE.test(t.text));
 
   for (let attempt = 0; attempt < 2; attempt++) {
     const attemptUser =
       attempt === 0
         ? user
-        : `${user}\n\nIMPORTANT RETRY NOTE: Your previous draft was too tame/PG. Make sure hosts actually drop 5 to 8 natural R-rated curses during the chaos using ONLY damn, shit, hell, and fuck (never any other curse word)!`;
+        : `${user}\n\nIMPORTANT RETRY NOTE: Remove ALL fake sci-fi / Star Wars / neural net / sub-carrier clichés, stick 100% to REAL accurate engineering for "${effectiveScenario.title}", AND include 4 to 7 natural curses using ONLY damn, shit, hell, and fuck!`;
     const raw = await deps.ollamaChat(system, attemptUser, 1900);
     const res = parseTakeoverScript(
       raw,
-      format,
+      effectiveFormat,
       { host1: cast.host1, host2: cast.host2, extra: extraSpeaker },
       deps.scrubPrices,
     );
@@ -744,16 +902,16 @@ export async function buildTakeoverSegment(
     if (turnCount >= 10) {
       parsedItems = res.items;
       inventedName = res.inventedExtraName;
-      if (countCurses(parsedItems) >= 3) break;
+      if (countCurses(parsedItems) >= 3 && !hasSciFiSlop(parsedItems)) break;
     }
   }
 
   if (parsedItems.filter((i) => i.kind === 'turn').length < 8) {
-    throw new Error(`Takeover Format ${format} generated too few dialogue turns`);
+    throw new Error(`Takeover Format ${effectiveFormat} (${effectiveScenario.id}) generated too few dialogue turns`);
   }
 
-  // Guarantee EVERY takeover has punchy, varied cyberpunk SFX (8 to 12 cues)
-  parsedItems = ensureTakeoverSfx(parsedItems, 8, 12);
+  // Guarantee EVERY takeover has crisp, grounded studio/glitch SFX (6 to 9 cues, ZERO Star Wars lasers)
+  parsedItems = ensureTakeoverSfx(parsedItems, 6, 9);
 
   const targetDir = opts.outDir || deps.queueDir;
   await mkdir(targetDir, { recursive: true });
@@ -765,8 +923,8 @@ export async function buildTakeoverSegment(
     { slot: 'host2', name: cast.host2.name, role: cast.host2.role, voice: cast.host2.voice },
     {
       slot: 'announcer',
-      name: format === 2 ? inventedName : extraSpeaker.name,
-      role: format === 1 ? 'Station System' : format === 2 ? 'Unidentified Signal' : 'Special Guest',
+      name: effectiveFormat === 2 ? inventedName : extraSpeaker.name,
+      role: effectiveFormat === 1 ? 'Station System' : effectiveFormat === 2 ? 'Studio Crasher' : 'Special Guest',
       voice: extraSpeaker.voice,
     },
   ];
@@ -778,7 +936,7 @@ export async function buildTakeoverSegment(
     type: 'talk',
     title: topic.title,
     subtitle:
-      format === 3
+      effectiveFormat === 3
         ? `Special Guest Larry · ${cast.host1.name}, ${cast.host2.name} & Larry`
         : `${topic.subtitle} · ${cast.host1.name} & ${cast.host2.name}`,
     sourceUrl: topic.sourceUrl || 'https://nixfred.com',
@@ -789,9 +947,9 @@ export async function buildTakeoverSegment(
     hosts,
     lines: timeline,
     takeover: {
-      format,
-      label: FORMAT_LABELS[format],
-      persona: format === 2 ? inventedName : format === 3 ? 'Larry' : cast.host2.name,
+      format: effectiveFormat,
+      label: `${FORMAT_LABELS[effectiveFormat]} (${effectiveScenario.title})`,
+      persona: effectiveFormat === 2 ? inventedName : effectiveFormat === 3 ? 'Larry' : cast.host2.name,
     },
   };
 
@@ -806,10 +964,10 @@ export async function buildTakeoverSegment(
 
   const entry: TakeoverHistoryEntry = {
     at: meta.createdAt,
-    format,
-    label: FORMAT_LABELS[format],
+    format: effectiveFormat,
+    label: `${FORMAT_LABELS[effectiveFormat]} — ${effectiveScenario.title}`,
     conceptSummary: midSample,
-    keyNames: [format === 2 ? inventedName : format === 3 ? 'Larry' : cast.host2.name, topic.title].filter(Boolean),
+    keyNames: [effectiveScenario.id, effectiveFormat === 2 ? inventedName : effectiveFormat === 3 ? 'Larry' : cast.host2.name, topic.title].filter(Boolean),
   };
 
   await scheduler.recordCompleted(entry, opts.advanceSchedule !== false);
