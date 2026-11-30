@@ -68,8 +68,34 @@ async function writeFileAtomic(path: string, data: string): Promise<void> {
   }
 }
 
+export interface BookmarkEntry {
+  clipId: string;
+  segmentId: string;
+  savedAt: string;
+}
+
+export interface BookmarkView extends BookmarkEntry {
+  title: string;
+  subtitle: string;
+  sourceUrl: string;
+  durationSec: number;
+  segmentSec: number;
+  outroSec: number;
+  outroBumperTitle: string;
+  hosts: HostInfo[];
+  lines: TranscriptLine[];
+  hasMp4: boolean;
+  xHandle: string | null;
+  xShareText: string;
+  xShareUrl: string;
+  shareUrl: string;
+  mp3Url: string;
+  mp4Url: string;
+}
+
 export class ClipEngine {
   readonly clipsDir: string;
+  private readonly bookmarksFile: string;
   private readonly tmpDir: string;
   private readonly cfg: ClipEngineConfig;
   private readonly inflight = new Map<string, Promise<ClipRecord>>();
@@ -79,6 +105,7 @@ export class ClipEngine {
   constructor(cfg: ClipEngineConfig) {
     this.cfg = cfg;
     this.clipsDir = join(cfg.stateDir, 'clips');
+    this.bookmarksFile = join(cfg.stateDir, 'bookmarks.json');
     this.tmpDir = join(cfg.stateDir, 'tmp');
   }
 
@@ -425,13 +452,114 @@ export class ClipEngine {
     }
   }
 
+  async readRawBookmarks(): Promise<BookmarkEntry[]> {
+    try {
+      const raw = JSON.parse(await readFile(this.bookmarksFile, 'utf8'));
+      if (!Array.isArray(raw)) return [];
+      return raw.filter(
+        (b): b is BookmarkEntry =>
+          Boolean(b && typeof b === 'object' && typeof b.clipId === 'string' && SAFE_ID_RE.test(b.clipId)),
+      );
+    } catch {
+      return [];
+    }
+  }
+
+  private async saveRawBookmarks(entries: BookmarkEntry[]): Promise<void> {
+    await writeFileAtomic(this.bookmarksFile, JSON.stringify(entries, null, 2));
+  }
+
+  async getBookmarkSummary(): Promise<{ count: number; segmentIds: string[]; clipIds: string[] }> {
+    const raw = await this.readRawBookmarks();
+    return {
+      count: raw.length,
+      segmentIds: raw.map((b) => b.segmentId).filter(Boolean),
+      clipIds: raw.map((b) => b.clipId),
+    };
+  }
+
+  async addBookmark(segmentId: string, publicOrigin: string): Promise<{ bookmark: BookmarkView; count: number; alreadySaved: boolean }> {
+    const clip = await this.createOrGetClip(segmentId);
+    const entries = await this.readRawBookmarks();
+    const existing = entries.find((b) => b.clipId === clip.clipId || b.segmentId === clip.segmentId);
+    let alreadySaved = false;
+    let entry: BookmarkEntry;
+    if (existing) {
+      alreadySaved = true;
+      entry = existing;
+    } else {
+      entry = {
+        clipId: clip.clipId,
+        segmentId: clip.segmentId,
+        savedAt: new Date().toISOString(),
+      };
+      entries.unshift(entry);
+      await this.saveRawBookmarks(entries);
+    }
+    const view = await this.hydrateBookmark(entry, clip, publicOrigin);
+    return { bookmark: view, count: entries.length, alreadySaved };
+  }
+
+  async removeBookmark(clipId: string): Promise<{ removed: boolean; count: number }> {
+    if (!SAFE_ID_RE.test(clipId)) return { removed: false, count: (await this.readRawBookmarks()).length };
+    const entries = await this.readRawBookmarks();
+    const next = entries.filter((b) => b.clipId !== clipId && b.segmentId !== clipId);
+    const removed = next.length !== entries.length;
+    if (removed) await this.saveRawBookmarks(next);
+    return { removed, count: next.length };
+  }
+
+  private async hydrateBookmark(entry: BookmarkEntry, clip: ClipRecord, publicOrigin: string): Promise<BookmarkView> {
+    const origin = publicOrigin.replace(/\/+$/, '');
+    const shareUrl = `${origin}/clip/${encodeURIComponent(clip.clipId)}`;
+    const { xHandle, xShareText, xShareUrl } = buildClipXShare(clip, shareUrl);
+    const hasMp4 = Boolean(await this.getClipVideoPath(clip.clipId));
+    return {
+      clipId: clip.clipId,
+      segmentId: clip.segmentId,
+      savedAt: entry.savedAt,
+      title: clip.title,
+      subtitle: clip.subtitle,
+      sourceUrl: clip.sourceUrl,
+      durationSec: clip.durationSec,
+      segmentSec: clip.segmentSec,
+      outroSec: clip.outroSec,
+      outroBumperTitle: clip.outroBumperTitle,
+      hosts: clip.hosts || [],
+      lines: clip.lines || [],
+      hasMp4,
+      xHandle,
+      xShareText,
+      xShareUrl,
+      shareUrl,
+      mp3Url: `/clips/${encodeURIComponent(clip.clipId)}.mp3`,
+      mp4Url: `/clips/${encodeURIComponent(clip.clipId)}.mp4`,
+    };
+  }
+
+  async listBookmarks(publicOrigin: string): Promise<BookmarkView[]> {
+    const entries = await this.readRawBookmarks();
+    const views: BookmarkView[] = [];
+    for (const entry of entries) {
+      const clip = await this.getClip(entry.clipId);
+      if (!clip) continue;
+      views.push(await this.hydrateBookmark(entry, clip, publicOrigin));
+    }
+    return views;
+  }
+
   private async pruneOldClips(): Promise<void> {
     const entries = (await readdir(this.clipsDir)).filter((f) => f.endsWith('.json'));
     if (entries.length <= MAX_CACHED_CLIPS) return;
+    const pinned = new Set((await this.readRawBookmarks()).map((b) => b.clipId));
+    const candidates = entries
+      .map((f) => f.replace(/\.json$/, ''))
+      .filter((stem) => !pinned.has(stem));
+    if (candidates.length <= MAX_CACHED_CLIPS) return;
     const withAge = await Promise.all(
-      entries.map(async (f) => ({
-        stem: f.replace(/\.json$/, ''),
-        mtime: await stat(join(this.clipsDir, f)).then((s) => s.mtimeMs).catch(() => 0),
+      candidates.map(async (stem) => ({
+        stem,
+        mtime: await stat(join(this.clipsDir, `${stem}.json`)).then((s) => s.mtimeMs).catch(() => 0),
       })),
     );
     withAge.sort((a, b) => a.mtime - b.mtime);
@@ -898,6 +1026,401 @@ async function pollLiveBanner() {
 }
 pollLiveBanner();
 setInterval(pollLiveBanner, 15000);
+</script>
+</body>
+</html>`;
+}
+
+export function renderLibraryPageHtml(): string {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fred's Clip Library | NIX/FM</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+  :root {
+    --bg: #070b10; --panel: #0e1620; --panel2: #121d2a; --border: #1e3144;
+    --text: #e6f0f7; --muted: #8aa4b8; --mint: #00f5a0; --teal: #00c4cc; --amber: #ffb84d; --danger: #ff6b7a;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%; overflow: hidden;
+    background: radial-gradient(circle at 18% 12%, #0e202e 0%, var(--bg) 56%);
+    color: var(--text); font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  }
+  .shell {
+    height: 100vh; max-width: 1460px; margin: 0 auto; padding: 12px 16px;
+    display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 9px 14px; background: var(--panel); border: 1.5px solid rgba(255, 184, 77, 0.45);
+    border-radius: 10px; box-shadow: 0 0 22px rgba(255, 184, 77, 0.12);
+  }
+  .hdr-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .logo {
+    font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 13px;
+    padding: 3px 9px; border-radius: 6px; background: rgba(255, 184, 77, 0.16);
+    border: 1px solid rgba(255, 184, 77, 0.6); color: var(--amber); letter-spacing: 0.5px;
+    white-space: nowrap;
+  }
+  .hdr-title { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 800; color: #ffffff; white-space: nowrap; }
+  .hdr-cnt {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;
+    color: var(--mint); background: rgba(0, 245, 160, 0.12); border: 1px solid rgba(0, 245, 160, 0.35);
+    padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+  }
+  .hdr-right { display: flex; align-items: center; gap: 8px; flex: 1; justify-content: flex-end; min-width: 0; }
+  .search-inp {
+    width: 100%; max-width: 360px; background: #060b10; border: 1px solid #264154; border-radius: 7px;
+    color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 6px 10px; outline: none;
+  }
+  .search-inp:focus { border-color: var(--mint); }
+  .back-btn {
+    font-family: 'JetBrains Mono', monospace; font-size: 11.5px; font-weight: 700;
+    color: var(--mint); text-decoration: none; border: 1px solid rgba(0, 245, 160, 0.45);
+    padding: 6px 11px; border-radius: 7px; background: rgba(0, 245, 160, 0.08); white-space: nowrap;
+  }
+  .back-btn:hover { background: rgba(0, 245, 160, 0.18); }
+
+  .grid {
+    display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(340px, 0.85fr); gap: 12px; min-height: 0;
+  }
+  .pane {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-height: 0;
+  }
+  .pane-hdr {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;
+    color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; flex-shrink: 0;
+  }
+  .scroll-box {
+    overflow-y: auto; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding-right: 4px;
+  }
+  .bm-card {
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 9px;
+    padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; cursor: pointer;
+    transition: border-color .15s, background .15s;
+  }
+  .bm-card:hover { border-color: rgba(0, 245, 160, 0.5); }
+  .bm-card.active { border-color: var(--amber); background: rgba(255, 184, 77, 0.08); box-shadow: 0 0 16px rgba(255, 184, 77, 0.14); }
+  .bm-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .bm-title { font-size: 14px; font-weight: 700; color: #ffffff; line-height: 1.3; }
+  .bm-meta {
+    display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+    font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--muted);
+  }
+  .tag-handle { color: var(--teal); font-weight: 700; }
+  .tag-mp4 {
+    padding: 1px 6px; border-radius: 4px; font-size: 9.5px; font-weight: 800;
+    background: rgba(0, 245, 160, 0.14); border: 1px solid rgba(0, 245, 160, 0.45); color: var(--mint);
+  }
+  .tag-ondemand {
+    padding: 1px 6px; border-radius: 4px; font-size: 9.5px; font-weight: 700;
+    background: rgba(255, 184, 77, 0.10); border: 1px solid rgba(255, 184, 77, 0.35); color: var(--amber);
+  }
+  .bm-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .btn {
+    font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 800;
+    padding: 5px 9px; border-radius: 6px; border: 1px solid #264154; background: #0c1722;
+    color: var(--text); text-decoration: none; cursor: pointer; white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) { border-color: var(--mint); color: var(--mint); }
+  .btn:disabled { opacity: 0.6; cursor: wait; }
+  .btn.x-primary {
+    background: linear-gradient(90deg, #ffffff, var(--mint)); color: #04120e; border: none;
+  }
+  .btn.x-primary:hover:not(:disabled) { filter: brightness(1.06); color: #04120e; }
+  .btn.mp4 { border-color: rgba(255, 184, 77, 0.55); background: rgba(255, 184, 77, 0.13); color: var(--amber); }
+  .btn.mp4:hover:not(:disabled) { background: var(--amber); color: #170d00; border-color: #ffffff; }
+  .btn.del { border-color: rgba(255, 107, 122, 0.4); color: var(--danger); margin-left: auto; }
+  .btn.del:hover:not(:disabled) { background: rgba(255, 107, 122, 0.2); border-color: var(--danger); color: #ffffff; }
+
+  .prev-empty {
+    margin: auto; text-align: center; color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: 12px;
+    padding: 24px; line-height: 1.6;
+  }
+  .prev-title { font-size: 16px; font-weight: 800; color: #ffffff; line-height: 1.3; }
+  .prev-sub { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted); }
+  audio { width: 100%; height: 38px; flex-shrink: 0; }
+  .x-preview {
+    background: #071019; border: 1px solid #1e3547; border-radius: 8px; padding: 8px 10px;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #cbe0ee;
+    white-space: pre-wrap; line-height: 1.45; flex-shrink: 0; max-height: 132px; overflow-y: auto;
+  }
+  .status-line {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--mint); min-height: 15px; flex-shrink: 0;
+  }
+  .t-line {
+    padding: 6px 9px; border-radius: 7px; background: rgba(18, 29, 42, 0.72);
+    border: 1px solid transparent; font-size: 12.5px; line-height: 1.4; cursor: pointer;
+  }
+  .t-line.active { background: rgba(0, 245, 160, 0.12); border-color: rgba(0, 245, 160, 0.45); }
+  .t-spk { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 800; color: var(--mint); margin-bottom: 1px; }
+  .t-spk.h2 { color: var(--amber); }
+
+  @media (max-width: 900px) {
+    .grid { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 0.9fr); }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="hdr-left">
+      <span class="logo">&#9733; VERIFIED FRED</span>
+      <span class="hdr-title">NIX/FM CLIP LIBRARY</span>
+      <span id="libCount" class="hdr-cnt">0 saved</span>
+    </div>
+    <div class="hdr-right">
+      <input id="searchInp" class="search-inp" type="search" placeholder="Filter by title, @handle, host, or transcript...">
+      <a class="back-btn" href="/">&larr; LIVE STUDIO</a>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="pane">
+      <div class="pane-hdr">
+        <span>Bookmarked Segments (Protected From Auto-Prune)</span>
+        <span id="listMeta">Loading...</span>
+      </div>
+      <div id="bmList" class="scroll-box"></div>
+    </section>
+
+    <section class="pane" id="previewPane">
+      <div class="pane-hdr">
+        <span>Studio Preview &amp; X Video Export</span>
+        <span id="prevDur">--</span>
+      </div>
+      <div id="prevBody" class="prev-empty">Select a bookmarked segment on the left to play, inspect its synced transcript, or export its 1280x720 X Audiogram MP4.</div>
+    </section>
+  </div>
+</div>
+<script>
+const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtDur = (s) => {
+  const n = Math.max(0, Math.round(Number(s) || 0));
+  return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+};
+const titleSlug = (t, fb) => String(t || fb || 'clip').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 64) || String(fb || 'clip');
+function triggerDownload(url, filename) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+let allBookmarks = [];
+let selectedClipId = null;
+
+async function loadBookmarks() {
+  const r = await fetch('/api/bookmarks', { cache: 'no-store' });
+  const d = await r.json();
+  if (!r.ok || !d.ok) {
+    document.getElementById('bmList').innerHTML = '<div class="prev-empty">' + esc(d.error || 'Could not load bookmarks') + '</div>';
+    return;
+  }
+  allBookmarks = d.bookmarks || [];
+  document.getElementById('libCount').textContent = allBookmarks.length + ' saved';
+  renderList();
+  if (selectedClipId) {
+    const still = allBookmarks.find((b) => b.clipId === selectedClipId);
+    if (still) renderPreview(still);
+    else if (allBookmarks[0]) renderPreview(allBookmarks[0]);
+    else clearPreview();
+  } else if (allBookmarks[0]) {
+    renderPreview(allBookmarks[0]);
+  } else {
+    clearPreview();
+  }
+}
+
+function getFiltered() {
+  const q = (document.getElementById('searchInp').value || '').trim().toLowerCase();
+  if (!q) return allBookmarks;
+  return allBookmarks.filter((b) => {
+    const hay = [
+      b.title, b.subtitle, b.xHandle || '', b.sourceUrl || '',
+      ...(b.lines || []).map((l) => l.text || ''),
+    ].join(' ').toLowerCase();
+    return hay.includes(q);
+  });
+}
+
+function renderList() {
+  const list = getFiltered();
+  document.getElementById('listMeta').textContent = list.length + ' of ' + allBookmarks.length + ' shown';
+  const box = document.getElementById('bmList');
+  if (!list.length) {
+    box.innerHTML = '<div class="prev-empty">' + (allBookmarks.length ? 'No saved clips match your filter.' : 'No bookmarks yet. Click ★ SAVE on any live or aired segment in the NIX/FM studio to freeze it here for MP4 export later.') + '</div>';
+    return;
+  }
+  box.innerHTML = list.map((b) => {
+    const dt = new Date(b.savedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const active = b.clipId === selectedClipId ? ' active' : '';
+    return \`
+      <div class="bm-card\${active}" data-select="\${esc(b.clipId)}">
+        <div class="bm-top">
+          <div class="bm-title">\${esc(b.title)}</div>
+        </div>
+        <div class="bm-meta">
+          \${b.xHandle ? \`<span class="tag-handle">(@\${esc(b.xHandle)})</span>\` : ''}
+          <span>\${fmtDur(b.durationSec)}</span>
+          <span>Saved \${esc(dt)}</span>
+          <span class="\${b.hasMp4 ? 'tag-mp4' : 'tag-ondemand'}">\${b.hasMp4 ? 'MP4 READY' : 'MP4 ON CLICK'}</span>
+        </div>
+        <div class="bm-actions">
+          <button type="button" class="btn x-primary" data-postx="\${esc(b.clipId)}">&#9986; POST TO &#120143; &nearr;</button>
+          <button type="button" class="btn mp4" data-mp4="\${esc(b.clipId)}">&darr; MP4</button>
+          <a class="btn" href="\${esc(b.shareUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">CLIP PAGE &nearr;</a>
+          <button type="button" class="btn del" data-del="\${esc(b.clipId)}" title="Remove from Library">&#10005;</button>
+        </div>
+      </div>
+    \`;
+  }).join('');
+}
+
+function clearPreview() {
+  selectedClipId = null;
+  document.getElementById('prevDur').textContent = '--';
+  document.getElementById('previewPane').innerHTML = \`
+    <div class="pane-hdr"><span>Studio Preview &amp; X Video Export</span><span id="prevDur">--</span></div>
+    <div class="prev-empty">Select a bookmarked segment on the left to play, inspect its synced transcript, or export its 1280x720 X Audiogram MP4.</div>
+  \`;
+}
+
+function renderPreview(b) {
+  selectedClipId = b.clipId;
+  renderList();
+  const hostMap = {};
+  (b.hosts || []).forEach((h) => {
+    if (h && typeof h === 'object' && h.name) {
+      const k = (h.slot || h.id || '').toLowerCase();
+      if (k) hostMap[k] = h.name;
+    }
+  });
+  const pane = document.getElementById('previewPane');
+  pane.innerHTML = \`
+    <div class="pane-hdr"><span>Studio Preview &amp; X Video Export</span><span id="prevDur">\${fmtDur(b.durationSec)} (\${b.lines.length} turns)</span></div>
+    <div class="prev-title">\${esc(b.title)}</div>
+    <div class="prev-sub">\${b.xHandle ? '(@' + esc(b.xHandle) + ') &middot; ' : ''}\${esc(b.subtitle)}</div>
+    <audio id="prevAudio" controls preload="metadata" src="\${esc(b.mp3Url)}"></audio>
+    <div class="bm-actions">
+      <button type="button" class="btn x-primary" id="prevPostX">&#9986; POST TO &#120143; + DOWNLOAD MP4 &nearr;</button>
+      <button type="button" class="btn mp4" id="prevDlMp4">&darr; DOWNLOAD X VIDEO (MP4)</button>
+      \${b.sourceUrl ? \`<a class="btn" href="\${esc(b.sourceUrl)}" target="_blank" rel="noopener">STORY LINK &nearr;</a>\` : ''}
+    </div>
+    <div id="prevStatus" class="status-line"></div>
+    <div class="x-preview">\${esc(b.xShareText)}</div>
+    <div id="prevTranscript" class="scroll-box"></div>
+  \`;
+  const tBox = document.getElementById('prevTranscript');
+  const audio = document.getElementById('prevAudio');
+  (b.lines || []).forEach((l, i) => {
+    const raw = String(l.speaker || 'NIX/FM');
+    const name = (hostMap[raw.toLowerCase()] || raw).toUpperCase();
+    const div = document.createElement('div');
+    div.className = 't-line';
+    div.id = 'pt-' + i;
+    div.innerHTML = \`<div class="t-spk \${name.includes('LARRY') ? '' : 'h2'}">\${esc(name)}</div><div>\${esc(l.text)}</div>\`;
+    div.addEventListener('click', () => { audio.currentTime = l.startSec || 0; audio.play().catch(() => {}); });
+    tBox.appendChild(div);
+  });
+  let lastIdx = -1;
+  audio.addEventListener('timeupdate', () => {
+    const t = audio.currentTime;
+    (b.lines || []).forEach((l, i) => {
+      const el = document.getElementById('pt-' + i);
+      if (!el) return;
+      const act = t >= l.startSec && t <= l.endSec + 0.4;
+      el.classList.toggle('active', act);
+      if (act && i !== lastIdx) {
+        lastIdx = i;
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    });
+  });
+  document.getElementById('prevPostX').addEventListener('click', (e) => postToXWithMp4(b, e.currentTarget));
+  document.getElementById('prevDlMp4').addEventListener('click', (e) => downloadMp4(b, e.currentTarget));
+}
+
+async function downloadMp4(b, btnEl) {
+  const orig = btnEl ? btnEl.textContent : '';
+  const st = document.getElementById('prevStatus');
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'RENDERING MP4...'; }
+  if (st) st.textContent = 'Rendering 1280x720 X Audiogram MP4 (live waveform + synced captions)...';
+  try {
+    const r = await fetch('/api/clip-video', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clipId: b.clipId }),
+    });
+    const d = await r.json();
+    if (!r.ok || !d.ok) throw new Error(d.error || 'MP4 render failed');
+    triggerDownload(d.downloadUrl, 'nixfm-' + titleSlug(b.title, b.clipId) + '-x-video.mp4');
+    b.hasMp4 = true;
+    renderList();
+    if (st) st.textContent = 'X Video (.mp4) downloaded! Drag it straight into your X post.';
+    if (btnEl) btnEl.textContent = 'MP4 SAVED!';
+    setTimeout(() => { if (btnEl) btnEl.textContent = orig; }, 2000);
+  } catch (err) {
+    if (st) st.textContent = err?.message || 'MP4 render failed';
+    if (btnEl) btnEl.textContent = orig;
+  } finally {
+    if (btnEl) btnEl.disabled = false;
+  }
+}
+
+async function postToXWithMp4(b, btnEl) {
+  window.open(b.xShareUrl, '_blank', 'noopener,noreferrer');
+  await downloadMp4(b, btnEl);
+}
+
+document.getElementById('bmList').addEventListener('click', async (e) => {
+  const postBtn = e.target.closest?.('[data-postx]');
+  if (postBtn) {
+    e.stopPropagation();
+    const b = allBookmarks.find((x) => x.clipId === postBtn.getAttribute('data-postx'));
+    if (b) { renderPreview(b); postToXWithMp4(b, postBtn); }
+    return;
+  }
+  const mp4Btn = e.target.closest?.('[data-mp4]');
+  if (mp4Btn) {
+    e.stopPropagation();
+    const b = allBookmarks.find((x) => x.clipId === mp4Btn.getAttribute('data-mp4'));
+    if (b) { renderPreview(b); downloadMp4(b, mp4Btn); }
+    return;
+  }
+  const delBtn = e.target.closest?.('[data-del]');
+  if (delBtn) {
+    e.stopPropagation();
+    const id = delBtn.getAttribute('data-del');
+    delBtn.disabled = true;
+    await fetch('/api/bookmarks/' + encodeURIComponent(id), { method: 'DELETE' });
+    allBookmarks = allBookmarks.filter((x) => x.clipId !== id);
+    document.getElementById('libCount').textContent = allBookmarks.length + ' saved';
+    if (selectedClipId === id) {
+      if (allBookmarks[0]) renderPreview(allBookmarks[0]);
+      else clearPreview();
+    } else {
+      renderList();
+    }
+    return;
+  }
+  const card = e.target.closest?.('[data-select]');
+  if (card) {
+    const b = allBookmarks.find((x) => x.clipId === card.getAttribute('data-select'));
+    if (b) renderPreview(b);
+  }
+});
+
+document.getElementById('searchInp').addEventListener('input', renderList);
+loadBookmarks();
 </script>
 </body>
 </html>`;

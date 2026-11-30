@@ -3,7 +3,7 @@
 
 import { appendFile, copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { buildClipXShare, ClipEngine, renderClipPageHtml } from './clip-engine.ts';
+import { buildClipXShare, ClipEngine, renderClipPageHtml, renderLibraryPageHtml } from './clip-engine.ts';
 import type { SegmentMeta } from './producer.ts';
 import { PublicRagIndex, screenListenerQuestion } from './rag.ts';
 import { checkUrlLive } from './urlguard.ts';
@@ -939,12 +939,16 @@ Bun.serve({
         label: POLL_LABELS[id],
         votes: pollState.votes[id] || 0,
       }));
+      const verifiedFred = isDirectVerifiedFred(req, peerIp);
+      const bmSummary = verifiedFred ? await clipEngine.getBookmarkSummary() : null;
       return Response.json(
         {
           station: 'NIX/FM',
           tagline: '24/7 Talk Radio from the Nix Universe',
           listeners: current.listeners,
-          verifiedFredViewer: isDirectVerifiedFred(req, peerIp),
+          verifiedFredViewer: verifiedFred,
+          bookmarkCount: bmSummary ? bmSummary.count : 0,
+          bookmarkedSegmentIds: bmSummary ? bmSummary.segmentIds : [],
           pendingQuestions: pendingQs.length + prioMetas.length + prioOnDeck,
           elapsedSec: Number(elapsedSec.toFixed(1)),
           queuedLeadSec: Number(queuedLeadSec.toFixed(1)),
@@ -1277,6 +1281,64 @@ Bun.serve({
           { status: 400, headers: CORS_HEADERS },
         );
       }
+    }
+
+    // Verified-Fred-Only Clip Library & Bookmarks API (never accessible via public Cloudflare edge!)
+    if (path === '/library' && req.method === 'GET') {
+      if (!isDirectVerifiedFred(req, peerIp)) {
+        return new Response('Forbidden: Direct Verified Studio Line only', { status: 403 });
+      }
+      return new Response(renderLibraryPageHtml(), {
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' },
+      });
+    }
+
+    if (path === '/api/bookmarks' && req.method === 'GET') {
+      if (!isDirectVerifiedFred(req, peerIp)) {
+        return Response.json({ ok: false, error: 'Verified Studio Line only' }, { status: 403, headers: CORS_HEADERS });
+      }
+      const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
+      const bookmarks = await clipEngine.listBookmarks(publicOrigin);
+      return Response.json({ ok: true, count: bookmarks.length, bookmarks }, { headers: CORS_HEADERS });
+    }
+
+    if (path === '/api/bookmarks' && req.method === 'POST') {
+      if (!isDirectVerifiedFred(req, peerIp)) {
+        return Response.json({ ok: false, error: 'Verified Studio Line only' }, { status: 403, headers: CORS_HEADERS });
+      }
+      try {
+        let body: { segmentId?: string } = {};
+        try {
+          body = (await req.json()) as { segmentId?: string };
+        } catch {}
+        let segId = clipEngine.sanitizeId(body?.segmentId || current.segment?.id || '');
+        const requestedIsCurrentBumper =
+          (!body?.segmentId || segId === current.segment?.id) && current.segment?.type === 'bumper';
+        if (requestedIsCurrentBumper || /-bumper-/.test(segId)) {
+          const lastTalk = history.find((h) => h.type !== 'bumper');
+          if (lastTalk?.id) segId = clipEngine.sanitizeId(lastTalk.id);
+        }
+        if (!segId) {
+          return Response.json({ ok: false, error: 'No active segment to bookmark right now.' }, { status: 400, headers: CORS_HEADERS });
+        }
+        const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
+        const { bookmark, count, alreadySaved } = await clipEngine.addBookmark(segId, publicOrigin);
+        return Response.json({ ok: true, alreadySaved, count, bookmark }, { headers: CORS_HEADERS });
+      } catch (err) {
+        return Response.json(
+          { ok: false, error: (err as Error).message || 'Could not bookmark segment.' },
+          { status: 400, headers: CORS_HEADERS },
+        );
+      }
+    }
+
+    if (path.startsWith('/api/bookmarks/') && req.method === 'DELETE') {
+      if (!isDirectVerifiedFred(req, peerIp)) {
+        return Response.json({ ok: false, error: 'Verified Studio Line only' }, { status: 403, headers: CORS_HEADERS });
+      }
+      const clipId = decodeURIComponent(path.slice('/api/bookmarks/'.length)).replace(/\/+$/, '');
+      const res = await clipEngine.removeBookmark(clipId);
+      return Response.json({ ok: true, ...res }, { headers: CORS_HEADERS });
     }
 
     if (path.startsWith('/clip/')) {

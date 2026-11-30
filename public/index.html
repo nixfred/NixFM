@@ -246,6 +246,13 @@
     padding: 2px 7px; border-radius: 999px; text-decoration: none;
   }
   .rss-pill:hover { border-color: var(--amber); background: rgba(255, 184, 77, 0.18); }
+  .lib-pill {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 800; letter-spacing: 0.4px;
+    color: #170d00; border: 1px solid var(--amber); background: linear-gradient(90deg, #ff9900, var(--amber));
+    padding: 3px 9px; border-radius: 999px; text-decoration: none; white-space: nowrap;
+    box-shadow: 0 0 12px rgba(255, 184, 77, 0.32);
+  }
+  .lib-pill:hover { filter: brightness(1.08); }
   .host {
     background: var(--panel2); border: 1px solid var(--border); border-radius: 7px;
     padding: 6px 8px; transition: border-color .2s, box-shadow .2s;
@@ -344,6 +351,32 @@
     transform: translateY(-1px);
   }
   .clip-mp4-btn:disabled { opacity: 0.65; cursor: wait; }
+  .clip-bm-btn {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    padding: 6px 9px; border-radius: 9px; cursor: pointer; flex-shrink: 0;
+    background: rgba(255, 184, 77, 0.10); border: 1.5px solid rgba(255, 184, 77, 0.48);
+    color: var(--amber); font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 800;
+    letter-spacing: 0.3px; white-space: nowrap;
+    transition: transform .12s, border-color .15s, background .15s, color .15s;
+  }
+  .clip-bm-btn:hover:not(:disabled) {
+    border-color: #ffffff; background: rgba(255, 184, 77, 0.25); color: #ffffff;
+    transform: translateY(-1px);
+  }
+  .clip-bm-btn.saved {
+    background: linear-gradient(90deg, #ff9900, var(--amber)); color: #170d00; border-color: var(--amber);
+    box-shadow: 0 0 14px rgba(255, 184, 77, 0.35);
+  }
+  .clip-bm-btn:disabled { opacity: 0.65; cursor: wait; }
+  .q-bm-btn {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 800;
+    padding: 3px 6px; border-radius: 5px; border: 1px solid rgba(255, 184, 77, 0.48);
+    background: rgba(255, 184, 77, 0.10); color: var(--amber); cursor: pointer; flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .q-bm-btn:hover:not(:disabled), .q-bm-btn.saved {
+    border-color: var(--amber); color: #170d00; background: var(--amber);
+  }
   .clip-x-left { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
   .clip-x-title {
     font-family: 'JetBrains Mono', monospace; font-size: 11.5px; font-weight: 800;
@@ -739,6 +772,7 @@
       <span id="modePill" class="pill"><span class="dot"></span><span id="modeText">ON AIR</span></span>
       <span id="listenerBadge" style="color:var(--muted);" title="Live listeners"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg><span id="listenerNum">0</span><span class="l-word"> listening</span></span>
       <a class="rss-pill" href="/feed.xml" target="_blank" rel="noopener" title="Subscribe to the Best of NIX/FM Podcast RSS Feed">RSS</a>
+      <a id="libraryNavBtn" class="lib-pill" href="/library" target="_blank" rel="noopener" style="display:none" title="Open Fred's saved Clip Library for MP4 export &amp; X posting">&#9733; LIBRARY <span id="libraryCount">0</span></a>
     </div>
     <a class="cta-btn" href="https://nixfred.cloud" target="_blank" rel="noopener"><span class="cta-full">Build Your Own NixNet &rarr; nixfred.cloud</span><span class="cta-short">nixfred.cloud</span></a>
   </header>
@@ -775,6 +809,9 @@
           </button>
           <button id="downloadMp4Btn" type="button" class="clip-mp4-btn" title="Download X-ready Audiogram Video (.mp4 with live waveform &amp; synced captions)">
             <span>&darr; MP4</span>
+          </button>
+          <button id="bookmarkNowBtn" type="button" class="clip-bm-btn" style="display:none" title="Bookmark this segment to your Library for MP4 export later">
+            <span>&#9734; SAVE</span>
           </button>
         </div>
         <canvas id="viz" width="390" height="26"></canvas>
@@ -1297,6 +1334,19 @@ async function poll() {
     const np = d.nowPlaying;
     // Highlight Verified Boss Hotline UI when Fred connects directly over LAN/Tailnet (http://10.0.0.46:7700)
     const isBossViewer = Boolean(d.verifiedFredViewer);
+    window.__isBossViewer = isBossViewer;
+    window.__bookmarkedIds = new Set(Array.isArray(d.bookmarkedSegmentIds) ? d.bookmarkedSegmentIds : []);
+    const libNav = document.getElementById('libraryNavBtn');
+    const libCnt = document.getElementById('libraryCount');
+    const bmNow = document.getElementById('bookmarkNowBtn');
+    if (libNav) libNav.style.display = isBossViewer ? '' : 'none';
+    if (libCnt) libCnt.textContent = String(d.bookmarkCount || 0);
+    if (bmNow) {
+      bmNow.style.display = isBossViewer ? '' : 'none';
+      const curSaved = Boolean(np?.id && window.__bookmarkedIds.has(np.id));
+      bmNow.classList.toggle('saved', curSaved);
+      if (!bmNow.disabled) bmNow.textContent = curSaved ? '★ SAVED' : '☆ SAVE';
+    }
     if (askHero.classList.contains('boss-mode') !== isBossViewer) {
       askHero.classList.toggle('boss-mode', isBossViewer);
       const tEl = document.getElementById('askHeroTitleText');
@@ -1448,7 +1498,7 @@ async function poll() {
       <div class="q-item ${r.verifiedFred ? 'boss' : r.questionId ? 'qa' : ''}">
         <span class="q-tag ${r.verifiedFred ? 'boss' : r.questionId ? 'qa' : esc(r.type)}">${esc(r.verifiedFred ? 'FRED NEXT' : r.questionId ? 'Q&A NEXT' : r.badge === 'NEXT' ? r.type.toUpperCase() : 'AIRED')}</span>
         <span class="q-name" title="${esc(r.title)}">${esc(r.title)}</span>
-        ${r.badge === 'AIRED' && r.type !== 'bumper' ? `<button type="button" class="q-clip-btn" data-clip-id="${esc(r.id)}" title="Open pre-filled X post + auto-download X Video (.mp4)">&#9986; &#120143;</button><button type="button" class="q-mp4-btn" data-mp4-id="${esc(r.id)}" title="Download X-ready Audiogram Video (.mp4)">&darr; MP4</button>` : ''}
+        ${r.badge === 'AIRED' && r.type !== 'bumper' ? `<button type="button" class="q-clip-btn" data-clip-id="${esc(r.id)}" title="Open pre-filled X post + auto-download X Video (.mp4)">&#9986; &#120143;</button><button type="button" class="q-mp4-btn" data-mp4-id="${esc(r.id)}" title="Download X-ready Audiogram Video (.mp4)">&darr; MP4</button>${isBossViewer ? `<button type="button" class="q-bm-btn ${window.__bookmarkedIds?.has(r.id) ? 'saved' : ''}" data-bm-id="${esc(r.id)}" title="Bookmark to Library for MP4 export later">${window.__bookmarkedIds?.has(r.id) ? '&#9733;' : '&#9734;'}</button>` : ''}` : ''}
         <span class="q-dur">${fmtTime(r.durationSec)}</span>
       </div>
     `).join('');
@@ -1504,6 +1554,7 @@ document.querySelectorAll('[data-vote]').forEach((btn) => {
 const clipNowBtn = document.getElementById('clipNowBtn');
 const clipNowPill = document.getElementById('clipNowPill');
 const downloadMp4Btn = document.getElementById('downloadMp4Btn');
+const bookmarkNowBtn = document.getElementById('bookmarkNowBtn');
 const clipToast = document.getElementById('clipToast');
 const clipToastTitle = document.getElementById('clipToastTitle');
 const clipToastMeta = document.getElementById('clipToastMeta');
@@ -1675,11 +1726,61 @@ async function triggerSegmentMp4Download(segmentId, btnEl, knownClipId) {
   }
 }
 
+async function triggerSegmentBookmark(segmentId, btnEl) {
+  const isMain = btnEl === bookmarkNowBtn;
+  const orig = btnEl ? btnEl.textContent : '';
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = isMain ? 'SAVING...' : '...';
+  }
+  try {
+    const res = await fetch('/api/bookmarks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ segmentId: segmentId || lastSegId || '' }),
+    });
+    const d = await res.json();
+    if (!res.ok || !d.ok) throw new Error(d.error || 'Bookmark failed');
+    if (d.bookmark?.segmentId) {
+      if (!window.__bookmarkedIds) window.__bookmarkedIds = new Set();
+      window.__bookmarkedIds.add(d.bookmark.segmentId);
+    }
+    const libCnt = document.getElementById('libraryCount');
+    if (libCnt && typeof d.count === 'number') libCnt.textContent = String(d.count);
+    if (btnEl) {
+      btnEl.classList.add('saved');
+      btnEl.textContent = isMain ? '★ SAVED' : '★';
+    }
+    clipToastTitle.textContent = d.alreadySaved ? 'Already in your Clip Library' : 'Saved to Fred\'s Clip Library';
+    clipToastMeta.innerHTML = `${esc(d.bookmark?.title || '')}<div class="clip-toast-url">Frozen on disk &amp; protected from auto-prune. Export MP4 anytime from Library.</div>`;
+    clipToastActions.innerHTML = `
+      <a class="clip-toast-x-hero" href="/library" target="_blank" rel="noopener">OPEN CLIP LIBRARY (${esc(String(d.count || 1))}) &nearr;</a>
+      <button type="button" id="bmExportNow">RENDER MP4 NOW &darr;</button>
+    `;
+    const expNow = document.getElementById('bmExportNow');
+    if (expNow && d.bookmark?.clipId) {
+      expNow.addEventListener('click', () => triggerSegmentMp4Download(d.bookmark.segmentId, expNow, d.bookmark.clipId));
+    }
+    clipToast.classList.add('show');
+  } catch (err) {
+    clipToastTitle.textContent = 'Could not bookmark segment';
+    clipToastMeta.textContent = err?.message || 'Verified Studio Line required.';
+    clipToastActions.innerHTML = '';
+    clipToast.classList.add('show');
+    if (btnEl) btnEl.textContent = orig;
+  } finally {
+    if (btnEl) btnEl.disabled = false;
+  }
+}
+
 if (clipNowBtn) {
   clipNowBtn.addEventListener('click', () => triggerSegmentClip(lastSegId, clipNowBtn));
 }
 if (downloadMp4Btn) {
   downloadMp4Btn.addEventListener('click', () => triggerSegmentMp4Download(lastSegId, downloadMp4Btn));
+}
+if (bookmarkNowBtn) {
+  bookmarkNowBtn.addEventListener('click', () => triggerSegmentBookmark(lastSegId, bookmarkNowBtn));
 }
 document.getElementById('queueList').addEventListener('click', (e) => {
   const clipBtn = e.target.closest?.('.q-clip-btn');
@@ -1690,6 +1791,11 @@ document.getElementById('queueList').addEventListener('click', (e) => {
   const mp4Btn = e.target.closest?.('.q-mp4-btn');
   if (mp4Btn) {
     triggerSegmentMp4Download(mp4Btn.getAttribute('data-mp4-id'), mp4Btn);
+    return;
+  }
+  const bmBtn = e.target.closest?.('.q-bm-btn');
+  if (bmBtn) {
+    triggerSegmentBookmark(bmBtn.getAttribute('data-bm-id'), bmBtn);
   }
 });
 
