@@ -368,7 +368,7 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
     .slice(0, 56) || clip.clipId;
-  const xShareText = encodeURIComponent(`Check out this NIX/FM segment: "${clip.title}" (with Omarchy Radio bumpers)`);
+  const xShareText = encodeURIComponent(`Check out this NIX/FM segment: "${clip.title}" (with Omarchy Radio bumpers) via @nixfred`);
   const xShareHref = `https://x.com/intent/tweet?text=${xShareText}&url=${encodeURIComponent(shareUrl)}`;
   const desc = `${clip.subtitle} (${Math.round(clip.durationSec)}s full segment with Official Omarchy Radio intro & outro bumpers on NIX/FM).`;
   const linesJson = JSON.stringify(clip.lines || []).replace(/</g, '\\u003c');
@@ -556,13 +556,28 @@ audio.addEventListener('timeupdate', () => {
   });
 });
 document.getElementById('copyBtn').addEventListener('click', async () => {
+  const txt = ${JSON.stringify(shareUrl)};
+  let ok = false;
   try {
-    await navigator.clipboard.writeText(${JSON.stringify(shareUrl)});
-    document.getElementById('copyMsg').textContent = 'Copied link to clipboard!';
-    setTimeout(() => { document.getElementById('copyMsg').textContent = ''; }, 2500);
-  } catch {
-    document.getElementById('copyMsg').textContent = ${JSON.stringify(shareUrl)};
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(txt);
+      ok = true;
+    }
+  } catch {}
+  if (!ok) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      ta.style.position = 'fixed';
+      ta.style.top = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+    } catch {}
   }
+  document.getElementById('copyMsg').textContent = ok ? 'Copied link to clipboard!' : txt;
+  setTimeout(() => { document.getElementById('copyMsg').textContent = ''; }, 2500);
 });
 async function pollLiveBanner() {
   try {

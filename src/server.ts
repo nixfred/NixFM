@@ -1150,7 +1150,15 @@ Bun.serve({
         try {
           body = (await req.json()) as { segmentId?: string };
         } catch {}
-        const segId = clipEngine.sanitizeId(body?.segmentId || current.segment?.id || '');
+        let segId = clipEngine.sanitizeId(body?.segmentId || current.segment?.id || '');
+        // If someone hits Clip right after a talk ends (while a 12s music bumper is airing), automatically
+        // clip the most recent talk/show segment rather than clipping the 12s bumper!
+        const requestedIsCurrentBumper =
+          (!body?.segmentId || segId === current.segment?.id) && current.segment?.type === 'bumper';
+        if (requestedIsCurrentBumper || /-bumper-/.test(segId)) {
+          const lastTalk = history.find((h) => h.type !== 'bumper');
+          if (lastTalk?.id) segId = clipEngine.sanitizeId(lastTalk.id);
+        }
         if (!segId) {
           return Response.json({ ok: false, error: 'No active segment to clip right now.' }, { status: 400, headers: CORS_HEADERS });
         }
