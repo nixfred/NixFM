@@ -430,30 +430,30 @@ async function ollamaChat(system: string, user: string, maxTokens = 1800): Promi
 }
 
 function pickProsodyTemp(text: string): number {
-  // Lower temp on dense technical/URL/acronym turns for razor-sharp PocketTTS articulation;
-  // slightly higher temp on short expressive reactions for natural human warmth without slurring.
+  // Expressive human prosody for PocketTTS hosts: lively pitch & warmth on banter, questions,
+  // and punchlines while staying crisp on literal URLs & version strings.
   const hasDenseTech =
-    /(?:\b[A-Z]{2,6}\b.*){2,}|(?:[a-z0-9-]+\.(?:com|org|net|io|dev|cloud|ai)\b)|(?:\bv?\d+\.\d+)/.test(text);
+    /(?:[a-z0-9-]+\.(?:com|org|net|io|dev|cloud|ai)\b)|(?:\bv?\d+\.\d+\.\d+)/.test(text);
   if (hasDenseTech) {
-    return 0.62;
+    return 0.68;
   }
   if (
-    text.length < 160 &&
-    (/[!?]{2}|\b(haha|whoa|wait a second|no way|seriously|oh man|love that|awesome|incredible)\b/i.test(text) ||
-      text.includes('!'))
+    /[!?]{2}|\b(haha|whoa|wait a second|hold on|no way|seriously|oh man|honestly|love that|awesome|wild|crazy|incredible)\b/i.test(text) ||
+    text.includes('!')
   ) {
-    return 0.73;
+    return 0.86;
   }
   if (text.includes('?') || text.includes('...')) {
-    return 0.70;
+    return 0.83;
   }
-  return 0.67;
+  return 0.79;
 }
 
 async function synthesizeTurn(text: string, voice: string, outWav: string): Promise<number> {
   const spoken = prepareForTts(text, voice);
   const temp = pickProsodyTemp(text);
-  const speed = voice === LARRY_GUEST_VOICE ? 1.06 : 1.0;
+  // Slower, warmer, natural conversational pace for Larry (0.92x instead of rushed 1.06x)
+  const speed = voice === LARRY_GUEST_VOICE ? 0.92 : 1.0;
   const res = await fetch(`${KOKORO_URL}/speak`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -671,12 +671,12 @@ async function stitchSpokenMp3Inner(
   const gapQuick = join(workDir, 'gap-quick.wav');
   const gapSnap = join(workDir, 'gap-snap.wav');
   const gapSfx = join(workDir, 'gap-sfx.wav');
-  // Stereo 24 kHz studio gaps so Host 1 (-10% L) and Host 2 (+10% R) sit on a natural studio soundstage
+  // Stereo 24 kHz studio gaps with natural human conversational breathing between turns
   await Promise.all([
-    runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=stereo', '-t', '0.15', gapNormal]),
-    runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=stereo', '-t', '0.10', gapQuick]),
-    runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=stereo', '-t', '0.06', gapSnap]),
-    runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=stereo', '-t', '0.09', gapSfx]),
+    runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=stereo', '-t', '0.22', gapNormal]),
+    runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=stereo', '-t', '0.15', gapQuick]),
+    runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=stereo', '-t', '0.09', gapSnap]),
+    runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=stereo', '-t', '0.11', gapSfx]),
   ]);
 
   const concatEntries: string[] = [];
@@ -713,7 +713,7 @@ async function stitchSpokenMp3Inner(
           : 'pan=stereo|c0=0.50*c0|c1=0.50*c0';
     const isKokoroVoice = /^(?:am|bm|af|bf)_/.test(it.voice);
     const boothFilter = isKokoroVoice
-      ? `equalizer=f=220:t=q:w=1.2:g=1.4,equalizer=f=5200:t=q:w=1.6:g=-1.5,${panFilter}`
+      ? `highpass=f=75,equalizer=f=185:t=q:w=1.1:g=2.2,equalizer=f=2800:t=q:w=1.4:g=0.9,equalizer=f=5600:t=q:w=1.8:g=-2.0,${panFilter}`
       : panFilter;
     await runCmd(['ffmpeg', '-y', '-i', turnMono, '-af', boothFilter, '-ar', '24000', '-ac', '2', turnStereo]);
 
@@ -735,16 +735,16 @@ async function stitchSpokenMp3Inner(
       const isQuickCue = it.text.length < 95 || it.text.endsWith('?') || it.text.endsWith('!');
       if (nextIsSfx) {
         concatEntries.push(`file '${gapSfx}'`);
-        cursor += 0.09;
+        cursor += 0.11;
       } else if (isSnapReaction) {
         concatEntries.push(`file '${gapSnap}'`);
-        cursor += 0.06;
+        cursor += 0.09;
       } else if (isQuickCue) {
         concatEntries.push(`file '${gapQuick}'`);
-        cursor += 0.10;
+        cursor += 0.15;
       } else {
         concatEntries.push(`file '${gapNormal}'`);
-        cursor += 0.15;
+        cursor += 0.22;
       }
     }
   }

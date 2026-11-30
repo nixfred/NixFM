@@ -163,12 +163,14 @@
   .src-url { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .src-cta { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 800; color: var(--mint); flex-shrink: 0; }
 
-  /* STUDIO ENGINE TELEMETRY STRIP (BALANCES LEFT STAGE ON DESKTOP) */
+  /* STUDIO ENGINE TELEMETRY STRIP (BALANCES LEFT STAGE ON DESKTOP; OPENS LIVE TELEMETRY HUD) */
   .studio-pulse {
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px;
-    padding: 9px 10px; border-radius: 10px;
+    padding: 9px 10px; border-radius: 10px; cursor: pointer;
     background: rgba(11, 20, 30, 0.72); border: 1px solid rgba(36, 62, 86, 0.72);
+    transition: border-color .15s, background .15s;
   }
+  .studio-pulse:hover { border-color: rgba(0, 245, 160, 0.55); background: rgba(0, 245, 160, 0.08); }
   .sp-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .sp-k { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
   .sp-v { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800; color: var(--mint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -573,9 +575,9 @@
     </div>
 
     <div class="hdr-actions">
-      <button id="engineHudBtn" type="button" class="pill-btn engine" title="Inspect live local hardware telemetry on hex &amp; VM 130">
+      <a class="pill-btn engine" href="https://nixfred.cloud" target="_blank" rel="noopener noreferrer" title="Build your own 100% private local AI stack at nixfred.cloud">
         <span>&#9889;</span><span>LOCAL AI</span><span class="hide-sm"> · $0 CLOUD</span>
-      </button>
+      </a>
       <a id="libBtn" class="pill-btn lib" href="/library" target="_blank" rel="noopener" style="display:none">
         &#9733; LIBRARY <span id="libCnt">0</span>
       </a>
@@ -617,7 +619,7 @@
         <span class="src-cta">OPEN &nearr;</span>
       </a>
 
-      <div class="studio-pulse" title="Live local AI studio hardware proof (click LOCAL AI above for full telemetry)">
+      <div id="engineHudBtn" class="studio-pulse" role="button" tabindex="0" title="Click to inspect live local AI hardware telemetry on hex &amp; VM 130">
         <div class="sp-cell">
           <span class="sp-k">Local Script LLM</span>
           <span class="sp-v">qwen3-coder:30b</span>

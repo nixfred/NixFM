@@ -37,12 +37,13 @@ lock = threading.Lock()
 pocket_model = None
 pocket_states = {}
 kokoro_model = None
+larry_styles = {}
 
 print("[tts] loading Kyutai PocketTTS...", flush=True)
 t0 = time.time()
 try:
     from pocket_tts import TTSModel
-    pocket_model = TTSModel.load_model(temp=0.72)
+    pocket_model = TTSModel.load_model(temp=0.80)
     for v in POCKET_VOICES:
         try:
             pocket_states[v] = pocket_model.get_state_for_audio_prompt(v)
@@ -55,7 +56,18 @@ except Exception as exc:
 try:
     from kokoro_onnx import Kokoro
     kokoro_model = Kokoro(KOKORO_MODEL, KOKORO_VOICES)
-    print("[tts] Kokoro fallback armed", flush=True)
+    # Build expressive blended voice style vectors for Larry (keeps am_eric's signature timbre
+    # while blending am_puck's conversational pitch dynamics + am_michael's warm studio body!)
+    try:
+        v_eric = kokoro_model.get_voice_style("am_eric")
+        v_puck = kokoro_model.get_voice_style("am_puck")
+        v_mich = kokoro_model.get_voice_style("am_michael")
+        larry_styles["base"] = (v_eric * 0.76 + v_puck * 0.16 + v_mich * 0.08).astype(np.float32)
+        larry_styles["lively"] = (v_eric * 0.66 + v_puck * 0.28 + v_mich * 0.06).astype(np.float32)
+        larry_styles["warm"] = (v_eric * 0.76 + v_puck * 0.08 + v_mich * 0.16).astype(np.float32)
+        print("[tts] Kokoro armed + Larry expressive voice blends ready", flush=True)
+    except Exception as bexc:
+        print(f"[tts] Kokoro armed (default am_eric; blend skipped: {bexc!r})", flush=True)
 except Exception as exc:
     print(f"[tts] Kokoro fallback unavailable: {exc!r}", flush=True)
 
@@ -79,10 +91,10 @@ def trim_and_polish(arr: np.ndarray, sr: int) -> np.ndarray:
         if end - start >= int(sr * 0.12):
             arr = arr[start:end].copy()
 
-    # Smooth per-turn RMS leveling (-18.5 dBFS target ~ 0.119) so every voice sits evenly in the mix
+    # Smooth per-turn RMS leveling (-18.5 dBFS target ~ 0.119) while preserving natural vocal dynamics
     rms = float(np.sqrt(np.mean(arr * arr))) if arr.size else 0.0
     if rms > 0.008:
-        gain = min(1.65, max(0.55, 0.119 / rms))
+        gain = min(1.55, max(0.62, 0.119 / rms))
         arr = arr * gain
 
     # Soft ceiling at 0.92 before int16 quantization
@@ -112,35 +124,119 @@ def to_wav(arr: np.ndarray, sr: int) -> bytes:
     return buf.getvalue()
 
 
-def split_sentences_for_pocket(text: str) -> list[str]:
-    """Split long multi-sentence turns (>135 chars) on sentence boundaries so PocketTTS
-    never loses prosody energy or rushes/slurs near the end of long turns."""
+def split_sentences_for_prosody(text: str, max_single: int = 125) -> list[str]:
+    """Split multi-sentence turns on sentence boundaries so both PocketTTS and Larry (Kokoro)
+    preserve expressive inflection, dynamic pacing, and natural human breathing."""
     clean = re.sub(r"\s+", " ", text).strip()
-    if len(clean) <= 135:
+    if len(clean) <= max_single and not re.search(r"[.!?]\s+\S", clean):
         return [clean]
     raw_parts = [p.strip() for p in re.split(r"(?<=[.!?])\s+", clean) if p.strip()]
     if len(raw_parts) <= 1:
         return [clean]
     merged: list[str] = []
     for part in raw_parts:
-        if merged and (len(part) < 30 or len(merged[-1]) < 30) and (len(merged[-1]) + 1 + len(part) <= 160):
+        # Keep exclamations, questions, and expressive beats separate so each gets its own prosody contour!
+        prev_expressive = bool(merged and merged[-1].endswith(("?", "!", "...")))
+        if (
+            merged
+            and not prev_expressive
+            and (len(part) < 22 or len(merged[-1]) < 22)
+            and (len(merged[-1]) + 1 + len(part) <= 145)
+        ):
             merged[-1] = f"{merged[-1]} {part}"
         else:
             merged.append(part)
     return merged
 
 
+def breath_gap_sec(sentence: str) -> float:
+    """Natural human inter-sentence breath timing driven by punctuation."""
+    s = sentence.strip()
+    if s.endswith("...") or s.endswith("?"):
+        return 0.21
+    if s.endswith("!"):
+        return 0.14
+    return 0.175
+
+
+EXPRESSIVE_RE = re.compile(
+    r"\b(?:haha|whoa|wait|hold on|honestly|seriously|come on|oh man|man|wild|crazy|insane|love|actually|look|listen|yep|nope|exactly|right|wildest)\b",
+    re.IGNORECASE,
+)
+
+
 def adaptive_sentence_temp(sentence: str, base_temp: float) -> float:
-    """Tighter articulation on URLs/versions/acronyms, livelier intonation on punchlines."""
+    """Lively conversational inflection on questions, punchlines & emotional beats;
+    clean articulation on literal URLs/acronyms."""
     t = float(base_temp)
-    if re.search(r"\b(?:dot|slash|point|R C|G P U|C P U|A P I|S S H|Q M L|T T Y)\b|\d+", sentence):
-        t = min(t, 0.60)
-    elif sentence.endswith(("!", "?")):
-        t = min(0.76, t + 0.04)
-    return max(0.45, min(0.82, t))
+    if re.search(r"\b(?:dot|slash|point|R C|G P U|C P U|A P I|S S H|Q M L|T T Y)\b", sentence):
+        t = min(t, 0.66)
+    elif sentence.endswith("!") or EXPRESSIVE_RE.search(sentence):
+        t = min(0.88, t + 0.07)
+    elif sentence.endswith("?") or "..." in sentence:
+        t = min(0.85, t + 0.04)
+    return max(0.55, min(0.90, t))
 
 
-def render_wav(text: str, voice: str = "am_eric", speed: float = 1.0, temp: float = 0.72) -> tuple[bytes, str]:
+def render_kokoro_expressive(text: str, kv: str, base_speed: float, lang: str) -> tuple[bytes, str]:
+    """Render Kokoro voice (especially Larry am_eric) with sentence-level expressive cadence,
+    dynamic voice-vector blending, and natural human breathing instead of flat single-speed readout."""
+    use_larry_blend = kv == "am_eric" and bool(larry_styles)
+    chunks = split_sentences_for_prosody(text, max_single=95)
+    pieces: list[np.ndarray] = []
+    sr_out = 24000
+
+    for idx, chunk in enumerate(chunks):
+        s_clean = chunk.strip()
+        is_excl = s_clean.endswith("!")
+        is_q = s_clean.endswith("?")
+        is_refl = "..." in s_clean or len(s_clean) > 125
+        is_expr = bool(EXPRESSIVE_RE.search(s_clean))
+
+        # Choose dynamic style blend & conversational speed per sentence
+        if use_larry_blend:
+            if is_excl or (is_q and len(s_clean) < 85) or is_expr:
+                style = larry_styles["lively"]
+            elif is_refl:
+                style = larry_styles["warm"]
+            else:
+                style = larry_styles["base"]
+        else:
+            style = kv
+
+        # Natural cadence variation: slightly deliberate on thoughtful/question lines, slightly brighter on punchlines
+        if is_refl:
+            spd = max(0.84, min(0.98, base_speed * 0.96))
+        elif is_q:
+            spd = max(0.85, min(0.98, base_speed * 0.98))
+        elif is_excl or (len(s_clean) < 42 and is_expr):
+            spd = max(0.88, min(1.00, base_speed * 1.03))
+        else:
+            spd = max(0.85, min(0.99, base_speed))
+
+        samples, sr = kokoro_model.create(
+            s_clean,
+            voice=style,
+            speed=float(spd),
+            lang=lang,
+            sentence_pause=0.26,
+            clause_pause=0.14,
+        )
+        sr_out = int(sr)
+        chunk_arr = trim_and_polish(samples, sr_out)
+        # Subtle +0.7 dB lift on exclamations / punchlines for genuine vocal dynamics
+        if is_excl or (len(s_clean) < 45 and is_expr):
+            chunk_arr = np.clip(chunk_arr * 1.08, -0.94, 0.94)
+        pieces.append(chunk_arr)
+        if idx < len(chunks) - 1:
+            pieces.append(np.zeros(int(sr_out * breath_gap_sec(s_clean)), dtype=np.float32))
+
+    combined = np.concatenate(pieces) if pieces else np.zeros(int(sr_out * 0.2), dtype=np.float32)
+    tag = f"kokoro:{kv}{'+blend' if use_larry_blend else ''}@{base_speed:.2f}x(chunks={len(chunks)})"
+    return to_wav(combined, sr_out), tag
+
+
+def render_wav(text: str, voice: str = "am_eric", speed: float = 0.92, temp: float = 0.80) -> tuple[bytes, str]:
     with lock:
         is_explicit_kokoro = voice.startswith(("am_", "bm_", "af_", "bf_"))
         if not is_explicit_kokoro and pocket_model is not None and voice in POCKET_VOICE_SET:
@@ -150,7 +246,7 @@ def render_wav(text: str, voice: str = "am_eric", speed: float = 1.0, temp: floa
                     state = pocket_model.get_state_for_audio_prompt(voice)
                     pocket_states[voice] = state
                 sr = int(pocket_model.sample_rate)
-                chunks = split_sentences_for_pocket(text)
+                chunks = split_sentences_for_prosody(text, max_single=125)
                 if len(chunks) == 1:
                     pocket_model.temp = adaptive_sentence_temp(chunks[0], temp)
                     audio = pocket_model.generate_audio(state, chunks[0])
@@ -159,7 +255,6 @@ def render_wav(text: str, voice: str = "am_eric", speed: float = 1.0, temp: floa
                     return to_wav(audio, sr), f"pocket:{voice}@t={pocket_model.temp:.2f}"
 
                 pieces: list[np.ndarray] = []
-                breath_gap = np.zeros(int(sr * 0.092), dtype=np.float32)
                 for idx, chunk in enumerate(chunks):
                     pocket_model.temp = adaptive_sentence_temp(chunk, temp)
                     a = pocket_model.generate_audio(state, chunk)
@@ -167,7 +262,7 @@ def render_wav(text: str, voice: str = "am_eric", speed: float = 1.0, temp: floa
                         a = a.detach().cpu().numpy()
                     pieces.append(trim_and_polish(a, sr))
                     if idx < len(chunks) - 1:
-                        pieces.append(breath_gap)
+                        pieces.append(np.zeros(int(sr * breath_gap_sec(chunk)), dtype=np.float32))
                 combined = np.concatenate(pieces) if pieces else np.zeros(int(sr * 0.2), dtype=np.float32)
                 return to_wav(combined, sr), f"pocket:{voice}@chunks={len(chunks)}"
             except Exception as exc:
@@ -176,8 +271,7 @@ def render_wav(text: str, voice: str = "am_eric", speed: float = 1.0, temp: floa
         if kokoro_model is not None:
             kv = voice if is_explicit_kokoro else KOKORO_FALLBACK_MAP.get(voice, "am_eric")
             lang = "en-gb" if kv.startswith(("bm_", "bf_")) else "en-us"
-            samples, sr = kokoro_model.create(text, voice=kv, speed=float(speed), lang=lang)
-            return to_wav(samples, sr), f"kokoro:{kv}@{speed:.2f}x"
+            return render_kokoro_expressive(text, kv=kv, base_speed=float(speed), lang=lang)
 
     raise RuntimeError("No TTS engine available")
 
@@ -209,8 +303,8 @@ class Handler(BaseHTTPRequestHandler):
             text = str(body.get("text") or "").strip()
             # marius & javert are retired; Larry's voice is am_eric
             voice = str(body.get("voice") or "am_eric").strip()
-            speed = float(body.get("speed") or 1.0)
-            temp = float(body.get("temp") or 0.72)
+            speed = float(body.get("speed") or (0.92 if voice == "am_eric" else 1.0))
+            temp = float(body.get("temp") or 0.80)
             if not text:
                 return self._send(400, b'{"error":"empty text"}')
             t = time.time()

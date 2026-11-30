@@ -1513,7 +1513,7 @@ Bun.serve({
           const res = await fetch(`${ttsUrl}/speak`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text: line, voice, speed: voice.includes('_') ? 1.06 : 1.0, temp: 0.68 }),
+            body: JSON.stringify({ text: line, voice, speed: voice === 'am_eric' ? 0.92 : 1.0, temp: 0.80 }),
             signal: AbortSignal.timeout(45_000),
           });
           if (!res.ok) return new Response('TTS failed', { status: 502 });
@@ -1580,22 +1580,24 @@ Bun.serve({
     }
 
     const hostHeader = (req.headers.get('host') || '').toLowerCase();
-    const isV2Route = path === '/v2' || path === '/v2/' || ((path === '/' || path === '/index.html') && hostHeader.startsWith('nixfm.'));
+    // NIX/FM 2.0 is now the live default on both radio.nixfred.com and nixfm.nixfred.com!
+    // Legacy v1 remains preserved at /v1 for reference.
+    const isV2Route = path === '/' || path === '/index.html' || path === '/v2' || path === '/v2/';
 
     if (isV2Route) {
       geoAtlas.recordVisit(req, peerIp, isDirectVerifiedFred(req, peerIp));
       try {
         const html = await readFile(join(PUBLIC_DIR, 'v2', 'index.html'), 'utf8');
         const seg = current.segment;
-        const v2Origin = 'https://nixfm.nixfred.com';
+        const v2Origin = hostHeader.startsWith('nixfm.') ? 'https://nixfm.nixfred.com' : 'https://radio.nixfred.com';
         const escMeta = (s: string) =>
           String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
         const ogTitle = seg?.title
           ? `ON AIR: ${seg.title} | NIX/FM 2.0`
           : 'NIX/FM 2.0 | 100% Local-AI Broadcast Studio by Fred Nix & Larry';
         const ogDesc = seg?.subtitle
-          ? `${seg.subtitle} · 100% Local AI on a Minisforum MS-S1 MAX in Atlanta. Live FLUX art, 9 studio friends, synced transcripts & X video clips.`
-          : '100% self-hosted local-AI broadcast studio running in Atlanta. Meet Larry the Lizard and Fred\'s 8 studio friends, watch live FLUX artwork, and ask Larry on air.';
+          ? `${seg.subtitle} · 100% Local AI on a Minisforum MS-S1 MAX in Atlanta. Live local GPU art, 9 studio friends, synced transcripts & X video clips.`
+          : '100% self-hosted local-AI broadcast studio running in Atlanta. Meet Larry the Lizard and Fred\'s 8 studio friends, watch live local GPU artwork, and ask Larry on air.';
         const ogImage = seg?.artUrl ? `${v2Origin}${seg.artUrl}` : `${v2Origin}/v2/studio-hero-default.jpg`;
         const ogTags = [
           `<meta property="og:type" content="website">`,
@@ -1617,7 +1619,7 @@ Bun.serve({
       }
     }
 
-    if (path === '/' || path === '/index.html') {
+    if (path === '/v1' || path === '/v1/') {
       try {
         const html = await readFile(join(PUBLIC_DIR, 'index.html'), 'utf8');
         const seg = current.segment;
