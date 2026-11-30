@@ -62,9 +62,9 @@ try:
         v_eric = kokoro_model.get_voice_style("am_eric")
         v_puck = kokoro_model.get_voice_style("am_puck")
         v_mich = kokoro_model.get_voice_style("am_michael")
-        larry_styles["base"] = (v_eric * 0.76 + v_puck * 0.16 + v_mich * 0.08).astype(np.float32)
-        larry_styles["lively"] = (v_eric * 0.66 + v_puck * 0.28 + v_mich * 0.06).astype(np.float32)
-        larry_styles["warm"] = (v_eric * 0.76 + v_puck * 0.08 + v_mich * 0.16).astype(np.float32)
+        larry_styles["base"] = (v_eric * 0.68 + v_puck * 0.18 + v_mich * 0.14).astype(np.float32)
+        larry_styles["lively"] = (v_eric * 0.60 + v_puck * 0.30 + v_mich * 0.10).astype(np.float32)
+        larry_styles["warm"] = (v_eric * 0.68 + v_puck * 0.10 + v_mich * 0.22).astype(np.float32)
         print("[tts] Kokoro armed + Larry expressive voice blends ready", flush=True)
     except Exception as bexc:
         print(f"[tts] Kokoro armed (default am_eric; blend skipped: {bexc!r})", flush=True)
@@ -72,9 +72,21 @@ except Exception as exc:
     print(f"[tts] Kokoro fallback unavailable: {exc!r}", flush=True)
 
 
+def make_room_breath_gap(sr: int, sec: float) -> np.ndarray:
+    """Ultra-quiet warm studio room-tone (-58 dBFS low-passed) so inter-sentence breaths
+    never drop to harsh digital zero (eliminates gated/choppy feel between sentences)."""
+    n = max(1, int(sr * sec))
+    rng = np.random.default_rng(n + sr)
+    white = rng.standard_normal(n).astype(np.float32)
+    # 1-pole gentle warm low-pass (~600 Hz roll-off) scaled to ~-58 dBFS (0.0012)
+    kernel = np.array([0.15, 0.22, 0.26, 0.22, 0.15], dtype=np.float32)
+    warm = np.convolve(white, kernel, mode="same") * 0.0011
+    return warm.astype(np.float32)
+
+
 def trim_and_polish(arr: np.ndarray, sr: int) -> np.ndarray:
-    """Trim excess dead silence at turn edges (preserving natural breath/plosives),
-    level per-turn RMS evenly across voices, and apply click-free micro-fades."""
+    """Trim excess dead silence at turn edges (preserving soft breaths & consonant releases),
+    level per-turn RMS evenly across voices, and apply silky raised-cosine micro-fades."""
     arr = np.asarray(arr, dtype=np.float32).reshape(-1)
     if arr.size < int(sr * 0.15):
         return arr
@@ -82,29 +94,29 @@ def trim_and_polish(arr: np.ndarray, sr: int) -> np.ndarray:
     # Remove DC offset
     arr = arr - float(np.mean(arr))
 
-    # Trim dead silence below -44 dBFS (~0.0063) while keeping 35ms lead-in and 55ms natural tail
+    # Gentle -50 dBFS threshold (~0.0031) with 45ms lead-in and 80ms natural tail so soft endings never clip
     abs_arr = np.abs(arr)
-    active = np.flatnonzero(abs_arr > 0.0063)
+    active = np.flatnonzero(abs_arr > 0.0031)
     if active.size > 0:
-        start = max(0, int(active[0]) - int(sr * 0.035))
-        end = min(arr.size, int(active[-1]) + int(sr * 0.055))
+        start = max(0, int(active[0]) - int(sr * 0.045))
+        end = min(arr.size, int(active[-1]) + int(sr * 0.080))
         if end - start >= int(sr * 0.12):
             arr = arr[start:end].copy()
 
     # Smooth per-turn RMS leveling (-18.5 dBFS target ~ 0.119) while preserving natural vocal dynamics
     rms = float(np.sqrt(np.mean(arr * arr))) if arr.size else 0.0
     if rms > 0.008:
-        gain = min(1.55, max(0.62, 0.119 / rms))
+        gain = min(1.50, max(0.65, 0.119 / rms))
         arr = arr * gain
 
-    # Soft ceiling at 0.92 before int16 quantization
+    # Soft ceiling at 0.90 before int16 quantization
     peak = float(np.max(np.abs(arr))) if arr.size else 0.0
-    if peak > 0.92:
-        arr = arr * (0.92 / peak)
+    if peak > 0.90:
+        arr = arr * (0.90 / peak)
 
-    # Silky 10ms fade-in and 15ms fade-out so stitched speaker turns never click
-    fin = min(int(sr * 0.010), arr.size // 4)
-    fout = min(int(sr * 0.015), arr.size // 4)
+    # Silky 18ms raised-cosine fade-in and 24ms fade-out so stitched sentences & speaker turns flow smoothly
+    fin = min(int(sr * 0.018), arr.size // 4)
+    fout = min(int(sr * 0.024), arr.size // 4)
     if fin > 1:
         arr[:fin] *= 0.5 * (1.0 - np.cos(np.linspace(0.0, np.pi, fin, dtype=np.float32)))
     if fout > 1:
@@ -153,10 +165,10 @@ def breath_gap_sec(sentence: str) -> float:
     """Natural human inter-sentence breath timing driven by punctuation."""
     s = sentence.strip()
     if s.endswith("...") or s.endswith("?"):
-        return 0.21
+        return 0.19
     if s.endswith("!"):
-        return 0.14
-    return 0.175
+        return 0.13
+    return 0.155
 
 
 EXPRESSIVE_RE = re.compile(
@@ -182,7 +194,7 @@ def render_kokoro_expressive(text: str, kv: str, base_speed: float, lang: str) -
     """Render Kokoro voice (especially Larry am_eric) with sentence-level expressive cadence,
     dynamic voice-vector blending, and natural human breathing instead of flat single-speed readout."""
     use_larry_blend = kv == "am_eric" and bool(larry_styles)
-    chunks = split_sentences_for_prosody(text, max_single=95)
+    chunks = split_sentences_for_prosody(text, max_single=140)
     pieces: list[np.ndarray] = []
     sr_out = 24000
 
@@ -229,7 +241,7 @@ def render_kokoro_expressive(text: str, kv: str, base_speed: float, lang: str) -
             chunk_arr = np.clip(chunk_arr * 1.08, -0.94, 0.94)
         pieces.append(chunk_arr)
         if idx < len(chunks) - 1:
-            pieces.append(np.zeros(int(sr_out * breath_gap_sec(s_clean)), dtype=np.float32))
+            pieces.append(make_room_breath_gap(sr_out, breath_gap_sec(s_clean)))
 
     combined = np.concatenate(pieces) if pieces else np.zeros(int(sr_out * 0.2), dtype=np.float32)
     tag = f"kokoro:{kv}{'+blend' if use_larry_blend else ''}@{base_speed:.2f}x(chunks={len(chunks)})"
@@ -246,7 +258,7 @@ def render_wav(text: str, voice: str = "am_eric", speed: float = 0.92, temp: flo
                     state = pocket_model.get_state_for_audio_prompt(voice)
                     pocket_states[voice] = state
                 sr = int(pocket_model.sample_rate)
-                chunks = split_sentences_for_prosody(text, max_single=125)
+                chunks = split_sentences_for_prosody(text, max_single=165)
                 if len(chunks) == 1:
                     pocket_model.temp = adaptive_sentence_temp(chunks[0], temp)
                     audio = pocket_model.generate_audio(state, chunks[0])
@@ -262,7 +274,7 @@ def render_wav(text: str, voice: str = "am_eric", speed: float = 0.92, temp: flo
                         a = a.detach().cpu().numpy()
                     pieces.append(trim_and_polish(a, sr))
                     if idx < len(chunks) - 1:
-                        pieces.append(np.zeros(int(sr * breath_gap_sec(chunk)), dtype=np.float32))
+                        pieces.append(make_room_breath_gap(sr, breath_gap_sec(chunk)))
                 combined = np.concatenate(pieces) if pieces else np.zeros(int(sr * 0.2), dtype=np.float32)
                 return to_wav(combined, sr), f"pocket:{voice}@chunks={len(chunks)}"
             except Exception as exc:

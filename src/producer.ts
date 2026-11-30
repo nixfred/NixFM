@@ -895,9 +895,10 @@ async function stitchSpokenMp3Inner(
           ? 'pan=stereo|c0=0.45*c0|c1=0.55*c0'
           : 'pan=stereo|c0=0.50*c0|c1=0.50*c0';
     const isKokoroVoice = /^(?:am|bm|af|bf)_/.test(it.voice);
+    // Warm, silky studio broadcast EQ on ALL hosts (de-essing harsh 4.6-7.2kHz sibilance + Shure SM7B proximity warmth)
     const boothFilter = isKokoroVoice
-      ? `highpass=f=75,equalizer=f=185:t=q:w=1.1:g=2.2,equalizer=f=2800:t=q:w=1.4:g=0.9,equalizer=f=5600:t=q:w=1.8:g=-2.0,${panFilter}`
-      : panFilter;
+      ? `highpass=f=72,equalizer=f=185:t=q:w=1.1:g=2.3,equalizer=f=2600:t=q:w=1.4:g=0.7,equalizer=f=4600:t=q:w=1.8:g=-2.2,equalizer=f=6400:t=q:w=1.6:g=-1.8,${panFilter}`
+      : `highpass=f=70,equalizer=f=210:t=q:w=1.0:g=1.2,equalizer=f=4800:t=q:w=1.8:g=-1.6,equalizer=f=7200:t=q:w=1.6:g=-1.2,${panFilter}`;
     await runCmd(['ffmpeg', '-y', '-i', turnMono, '-af', boothFilter, '-ar', '24000', '-ac', '2', turnStereo]);
 
     const startSec = Number(cursor.toFixed(2));

@@ -4259,6 +4259,83 @@
       "spoken": "C C I E",
       "caseSensitive": true,
       "category": "security"
+    },
+    {
+      "term": "JoshuaSWarren",
+      "spoken": "Joshua S Warren",
+      "category": "creators"
+    },
+    {
+      "term": "Remnic",
+      "spoken": "Rem-nik",
+      "category": "ai"
+    },
+    {
+      "term": "Creatuity",
+      "spoken": "Crea-too-ity",
+      "category": "creators"
+    },
+    {
+      "term": "Magento",
+      "spoken": "Ma-jen-toe",
+      "category": "creators"
+    },
+    {
+      "term": "metal2vk",
+      "spoken": "metal to Vulkan",
+      "category": "ai"
+    },
+    {
+      "term": "SPIR-V",
+      "spoken": "Spear V",
+      "category": "ai"
+    },
+    {
+      "term": "MLX",
+      "spoken": "M L X",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "ANE",
+      "spoken": "A N E",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "ARM64",
+      "spoken": "arm sixty four",
+      "category": "hardware"
+    },
+    {
+      "term": "T8103",
+      "spoken": "T eighty one zero three",
+      "category": "hardware"
+    },
+    {
+      "term": "SwiftUI",
+      "spoken": "Swift U I",
+      "category": "dev"
+    },
+    {
+      "term": "Xcode",
+      "spoken": "Ex Code",
+      "category": "dev"
+    },
+    {
+      "term": "openjev",
+      "spoken": "Open Jev",
+      "category": "ai"
+    },
+    {
+      "term": "DiffusionGemma",
+      "spoken": "Diffusion Jemma",
+      "category": "ai"
+    },
+    {
+      "term": "Bambu",
+      "spoken": "Bam-boo",
+      "category": "hardware"
     }
   ]
 }
