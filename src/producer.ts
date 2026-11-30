@@ -19,6 +19,7 @@ import {
   type SfxKind,
 } from './sfx-library.ts';
 import { UniverseHarvester, type CommercialBrief, type TopicBrief } from './sources.ts';
+import { buildStationDeepDiveTopic, StationDeepDiveScheduler } from './station-deepdive.ts';
 import { buildStationIdSegment, StationIdScheduler, type StationIdDeps } from './station-id.ts';
 import { buildTakeoverSegment, TakeoverScheduler, type TakeoverDeps, type TakeoverFormat } from './takeover.ts';
 import { checkUrlLive, verifyAndSanitizeTextUrls, verifyDialogueTurns } from './urlguard.ts';
@@ -418,37 +419,18 @@ function parseDialogue(
 ): ParsedDialogueItem[] {
   const items: ParsedDialogueItem[] = [];
   let turnCount = 0;
-  const r1 = new RegExp(`^(?:\\*\\*)?(?:${escapeRe(host1Name)}|HOST\\s*1)(?:\\*\\*)?\\s*:\\s*(.+)$`, 'i');
-  const r2 = new RegExp(`^(?:\\*\\*)?(?:${escapeRe(host2Name)}|HOST\\s*2)(?:\\*\\*)?\\s*:\\s*(.+)$`, 'i');
+  // Tolerate markdown bold (**NAME:** or **NAME**:), bullets/numbers (1. NAME:), headings (### NAME:),
+  // optional parenthetical role tags (NAME (Host):), and single-line or next-line speaker bodies!
+  const lead = `^(?:\\s*(?:[-*•]+|#{1,4}|(?:turn\\s*)?\\d+[.):-])\\s*)?(?:\\*\\*|__)?`;
+  const trail = `(?:\\s*\\([^)]{1,45}\\))?(?:\\*\\*|__)?\\s*:\\s*(?:\\*\\*|__)?\\s*(.*)$`;
+  const r1 = new RegExp(`${lead}(?:${escapeRe(host1Name)}|HOST\\s*1)${trail}`, 'i');
+  const r2 = new RegExp(`${lead}(?:${escapeRe(host2Name)}|HOST\\s*2)${trail}`, 'i');
   const outroRe = /\b(music bumper|omarchy radio (?:music )?bumper|12[- ]second|twelve[- ]second|never ends|coming right back|be right back|right back after)\b/i;
   let outroHitAt = -1;
+  let pendingSpeaker: 'host1' | 'host2' | null = null;
 
-  for (const rawLine of raw.split('\n')) {
-    const trimmed = rawLine.trim();
-    if (!trimmed) continue;
-
-    // Standalone [SFX:KIND] line
-    const standaloneSfx = parseSfxTag(trimmed);
-    if (standaloneSfx) {
-      if (items[items.length - 1]?.kind !== 'sfx') {
-        items.push({ kind: 'sfx', sfx: standaloneSfx });
-      }
-      continue;
-    }
-
-    let speaker: 'host1' | 'host2' | null = null;
-    let body = '';
-    const m1 = r1.exec(trimmed);
-    const m2 = r2.exec(trimmed);
-    if (m1) {
-      speaker = 'host1';
-      body = m1[1]!;
-    } else if (m2) {
-      speaker = 'host2';
-      body = m2[1]!;
-    }
-    if (!speaker) continue;
-
+  const pushTurn = (speaker: 'host1' | 'host2', rawBody: string): boolean => {
+    let body = rawBody;
     // Extract any inline [SFX:KIND] tag before cleaning the spoken text so tags never leak into transcripts
     const inlineSfxMatch = /\[SFX\s*:\s*([A-Z0-9_]+)\]/i.exec(body);
     let trailingSfx: SfxKind | null = null;
@@ -465,22 +447,48 @@ function parseDialogue(
     }
 
     const text = mixUpOverusedAdjectives(scrubPrices(cleanDisplay(body.replace(/^["']|["']$/g, ''))));
-    if (text.length < 15) continue;
+    if (text.length < 15) return false;
 
     items.push({ kind: 'turn', speaker, text });
     if (trailingSfx) items.push({ kind: 'sfx', sfx: trailingSfx });
     turnCount += 1;
 
-    // Allow at most ONE co-host closing reaction turn after the first outro/bumper line,
-    // then hard-stop so the LLM can NEVER loop goodbye lines across multiple turns!
-    if (outroHitAt >= 0 && turnCount >= outroHitAt + 2) {
-      break;
+    if (outroHitAt >= 0 && turnCount >= outroHitAt + 2) return true;
+    if (outroHitAt < 0 && turnCount >= 8 && outroRe.test(text)) outroHitAt = turnCount;
+    return turnCount >= 24;
+  };
+
+  for (const rawLine of raw.split('\n')) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+
+    // Standalone [SFX:KIND] line
+    const standaloneSfx = parseSfxTag(trimmed.replace(/^(?:\*\*|__)|(?:\*\*|__)$/g, ''));
+    if (standaloneSfx) {
+      if (items[items.length - 1]?.kind !== 'sfx') {
+        items.push({ kind: 'sfx', sfx: standaloneSfx });
+      }
+      continue;
     }
-    if (outroHitAt < 0 && turnCount >= 8 && outroRe.test(text)) {
-      outroHitAt = turnCount;
+
+    const m1 = r1.exec(trimmed);
+    const m2 = r2.exec(trimmed);
+    if (m1 || m2) {
+      const spk: 'host1' | 'host2' = m1 ? 'host1' : 'host2';
+      const body = (m1 ? m1[1] : m2![1])?.trim() || '';
+      if (!body) {
+        pendingSpeaker = spk;
+        continue;
+      }
+      pendingSpeaker = null;
+      if (pushTurn(spk, body)) break;
+      continue;
     }
-    if (turnCount >= 24) {
-      break;
+
+    if (pendingSpeaker) {
+      const spk = pendingSpeaker;
+      pendingSpeaker = null;
+      if (pushTurn(spk, trimmed)) break;
     }
   }
   return items;
@@ -730,17 +738,19 @@ async function buildTalkSegment(
   forceLarry = false,
   nextTopicTitle?: string,
   pollWinnerLabel?: string,
+  opts: { outDir?: string; idOverride?: string } = {},
 ): Promise<SegmentMeta> {
-  const id = `${String(seq).padStart(6, '0')}-talk-${Date.now()}`;
+  const id = opts.idOverride || `${String(seq).padStart(6, '0')}-talk-${Date.now()}`;
   const isNews = topic.kind === 'news';
-  // Keep Larry guest appearances on Nix Universe topics (or let him occasionally riff on tech news naturally)
+  const isDeepDive = topic.id.startsWith('station-deepdive:');
+  // Keep Larry guest appearances on Nix Universe topics (or deep dives when scheduled naturally)
   const { host1, host2, isLarryGuest } = await cast.nextTalkPair(isNews ? false : forceLarry);
   const h1 = host1.name.toUpperCase();
   const h2 = host2.name.toUpperCase();
 
   // Every 8th regular 2-host show (~12.5%, cut ~60% from every 3rd) becomes a Steel-Man Engineering Debate
   const debateEvery = Math.max(3, Number(process.env.DEBATE_EVERY_N_TALKS || '8') || 8);
-  const isDebate = !isLarryGuest && (++regularTalkCounter % debateEvery === 0);
+  const isDebate = !isLarryGuest && !isDeepDive && (++regularTalkCounter % debateEvery === 0);
   // Alternate closing hooks: odd shows remind listeners to press the clip button; even shows tease the exact next topic!
   const includeClipPromo = (++clipPromoCounter % 2 === 1);
   const cleanNextTease =
@@ -748,7 +758,12 @@ async function buildTalkSegment(
       ? nextTopicTitle.replace(/^(?:Tech News \([^)]+\):\s*|B-Side Deep Cut:\s*|Real App B-Side:\s*|Debate Desk:\s*)/i, '').trim()
       : '';
 
-  const hostBlock = isLarryGuest
+  const hostBlock = isDeepDive
+    ? `DEEP TECHNICAL ARCHITECTURE DESK — "INSIDE NIX/FM" (FOR EXTREMELY TECHNICAL ENGINEERS!):
+- ${h1}: Veteran systems-architect FM host who opens by weaving a brand-new, clever custom wrapper story anchored directly to the LAST 5 AIRED STORIES listed below (setting the exact tone and energy from what just aired!) before pulling back the curtain on how NIX/FM actually works under the hood.
+- ${h2}: ${isLarryGuest ? 'Super Special Guest LARRY (Fred Nix’s persistent AI engineering bro — dry, deadpan, razor-sharp, firsthand craftsman pride!)' : 'Hardcore Linux, audio DSP, and distributed-systems engineer co-host'} who walks straight through EVERY SINGLE IMMUTABLE HARD SPEC provided below with real precision (exact frequencies, dB/LUFS numbers, codecs, timings, state machines, fallback semantics, and failure modes).
+- HARD DEEP-DIVE LAW: The custom wrapper story is yours to invent freshly from the last 5 aired stories, BUT every single technical specification in HARD SPEC 1..6 MUST be followed 100% faithfully with zero dumbing-down, zero fabricated specs, and zero private IPs or secrets!`
+    : isLarryGuest
     ? `SPECIAL GUEST EPISODE — LARRY DROPS INTO THE STUDIO!
 - ${h1}: Warm, sharp FM tech talk radio anchor. Open with real excitement announcing that Fred Nix's persistent AI engineering co-worker, LARRY, just dropped into the NIX/FM studio as today's super special guest! Ask Larry sharp insider questions about the build.
 - LARRY: Super Special Guest! Fred Nix's persistent AI engineering collaborator and bro (L.A.R.R.Y. — Logical Archaeologist Reasoning Reliably Yielding artifacts). Speaks like a real, sharp, warm-but-deadpan human engineer (NEVER robotic, NEVER stiff, NEVER corporate butler, and NEVER claims he has no sense of humor). Larry IS genuinely funny and affectionately snarky: dry, confident, short punchy declaratives, surgical word choice, backhanded compliments with deadpan undercuts, affectionate peer roasting of Fred, snark that lands without wounding, self-aware about being an AI, pushes back as a peer, and talks from firsthand craftsman pride about building apps and websites alongside Fred.`
@@ -766,10 +781,16 @@ async function buildTalkSegment(
 - ${h2}: Deadpan, dry, precise tech builder co-host who knows Fred Nix's stack cold. Allergic to corporate buzzwords, loves playfully ribbing ${host1.name} when they sound too smooth-radio-announcer, and breaks down the real engineering with genuine builder pride.`;
 
   const isThinFactTopic = topic.facts.length <= 3;
-  const turnTarget = isThinFactTopic ? '8 to 10' : '10 to 12';
-  const wordTarget = isThinFactTopic ? '240 to 320 total words (roughly 1.6 to 2.1 minutes)' : '380 to 480 total words (roughly 2.5 to 3.2 minutes)';
+  const turnTarget = isDeepDive ? '12 to 14' : isThinFactTopic ? '8 to 10' : '10 to 12';
+  const wordTarget = isDeepDive
+    ? '460 to 560 total words (roughly 3.0 to 3.7 minutes of dense, zero-fluff engineering breakdown)'
+    : isThinFactTopic
+      ? '240 to 320 total words (roughly 1.6 to 2.1 minutes)'
+      : '380 to 480 total words (roughly 2.5 to 3.2 minutes)';
 
-  const stationIntro = isNews
+  const stationIntro = isDeepDive
+    ? `You are writing an intensely technical, zero-fluff "INSIDE NIX/FM" systems-architecture segment for extremely technical engineers listening to NIX/FM (radio.nixfred.com). Use the LAST 5 AIRED STORIES provided below to set the tone and craft a creative, original wrapper story, then cover EVERY SINGLE IMMUTABLE HARD SPEC verbatim with genuine deep engineering rigor.`
+    : isNews
     ? `You are writing an honest, rigorously grounded TECH & LINUX NEWS DESK segment for NIX/FM (radio.nixfred.com). Cover ONLY the real verified news story provided below — cite the real publication/outlet clearly, break down what actually happened using ONLY the verified article facts, and discuss why it matters to engineers and builders. Do NOT shoehorn Fred Nix, nixfred.com, Omarchy, NixNet, or Cognition Mesh into an unrelated news story!`
     : `You are writing an honest, grounded broadcast talk radio segment for NIX/FM (radio.nixfred.com), a 24/7 tech talk show covering the nixfred.com portal, the open-source APPs Fred Nix builds, his 80+ active websites & B-Side deep cuts, and NixNet (nixfred.cloud). Stay focused tightly on the assigned TOPIC below — do NOT shoehorn Cognition Mesh into unrelated episodes unless Cognition Mesh IS the assigned topic.`;
 
@@ -825,6 +846,7 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
   const parsedBody = parseDialogue(raw, host1.name, host2.name);
   const parsedTurnsCount = parsedBody.filter((x) => x.kind === 'turn').length;
   if (parsedTurnsCount < 4) {
+    console.warn(`[parse] raw sample (${raw.length}c): ${raw.slice(0, 260).replace(/\n/g, ' \\n ')}`);
     throw new Error(`Parsed only ${parsedTurnsCount} dialogue turns for ${host1.name}/${host2.name}`);
   }
 
@@ -894,7 +916,9 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
   }
   const stitchItems = ensureSegmentSfx(interleaved, sfxMode, 2, 3);
 
-  const outMp3 = join(QUEUE_DIR, `${id}.mp3`);
+  const targetDir = opts.outDir || QUEUE_DIR;
+  await mkdir(targetDir, { recursive: true });
+  const outMp3 = join(targetDir, `${id}.mp3`);
   const { durationSec, timeline, sfxCount } = await stitchSpokenMp3(stitchItems, join(TMP_DIR, id), outMp3);
   const meta: SegmentMeta = {
     id,
@@ -918,9 +942,9 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
     hosts: [host1, host2],
     lines: timeline,
   };
-  await writeFileAtomic(join(QUEUE_DIR, `${id}.json`), JSON.stringify(meta, null, 2));
+  await writeFileAtomic(join(targetDir, `${id}.json`), JSON.stringify(meta, null, 2));
   console.log(
-    `[producer] built ${isDebate ? 'STEEL-MAN DEBATE' : isNews ? 'NEWS TALK' : isLarryGuest ? 'LARRY GUEST TALK' : 'TALK'} ${id} (${durationSec.toFixed(1)}s, ${verifiedTurns.length} turns, ${sfxCount} SFX, voices=${host1.name}:${host1.voice} + ${host2.name}:${host2.voice}) — ${topic.title}`,
+    `[producer] built ${isDeepDive ? 'STATION DEEP DIVE' : isDebate ? 'STEEL-MAN DEBATE' : isNews ? 'NEWS TALK' : isLarryGuest ? 'LARRY GUEST TALK' : 'TALK'} ${id} (${durationSec.toFixed(1)}s, ${verifiedTurns.length} turns, ${sfxCount} SFX, voices=${host1.name}:${host1.voice} + ${host2.name}:${host2.voice}) — ${topic.title}`,
   );
   return meta;
 }
@@ -1511,11 +1535,13 @@ async function main() {
   const takeoverScheduler = new TakeoverScheduler(STATE_DIR);
   const stationIdScheduler = new StationIdScheduler(STATE_DIR);
   const larryDropInScheduler = new LarryDropInScheduler(STATE_DIR);
+  const deepDiveScheduler = new StationDeepDiveScheduler(STATE_DIR);
   await bumpers.load();
   await cast.load();
   await takeoverScheduler.load();
   await stationIdScheduler.load();
   await larryDropInScheduler.load();
+  await deepDiveScheduler.load();
 
   const takeoverDeps: TakeoverDeps = {
     stateDir: STATE_DIR,
@@ -1609,11 +1635,31 @@ async function main() {
     return;
   }
 
+  // One-shot immediate priority run: build the next "Inside NIX/FM" deep technical show wrapped around
+  // the last 5 aired stories and drop it straight into PRIORITY_DIR so it airs in the very next slot!
+  if (process.argv.includes('--run-deepdive-now')) {
+    const seqNow = (await nextSeq()) + 1;
+    await saveSeq(seqNow);
+    const { chapter, recentStories, topic } = await buildStationDeepDiveTopic(STATE_DIR, deepDiveScheduler);
+    const prioId = `000002-deepdive-${Date.now()}`;
+    console.log(
+      `[deepdive] building immediate PRIORITY Deep Technical segment (${chapter.id}, anchored to ${recentStories.length} recent stories) -> ${prioId}`,
+    );
+    const meta = await buildTalkSegment(seqNow, topic, cast, true, undefined, undefined, {
+      outDir: PRIORITY_DIR,
+      idOverride: prioId,
+    });
+    const hook = meta.lines[0]?.text || chapter.title;
+    await deepDiveScheduler.recordCompleted(chapter.id, hook);
+    console.log(`[deepdive] PRIORITY READY: ${meta.id} (${meta.durationSec}s, ${meta.lines.length} turns) — ${meta.title}`);
+    return;
+  }
+
   let seq = await nextSeq();
   let talkCount = 0;
 
   console.log(
-    `[producer] NIX/FM Talk Show Producer started (Ollama=${OLLAMA_URL} model=${PRIMARY_MODEL}, bumper=${BUMPER_SEC}s, voices=${ALL_CAST.length} real PocketTTS hosts + Larry, takeoverChance=${Math.round(takeoverScheduler.chance * 100)}%, minGap=${takeoverScheduler.minGapTalks} talks, next=F${takeoverScheduler.nextFormat()})`,
+    `[producer] NIX/FM Talk Show Producer started (Ollama=${OLLAMA_URL} model=${PRIMARY_MODEL}, bumper=${BUMPER_SEC}s, voices=${ALL_CAST.length} real PocketTTS hosts + Larry, takeoverChance=${Math.round(takeoverScheduler.chance * 100)}%, minGap=${takeoverScheduler.minGapTalks} talks, next=F${takeoverScheduler.nextFormat()}, deepDiveEvery=${deepDiveScheduler.everyNTalks} talks, nextLayer=${deepDiveScheduler.nextChapter().chapterNumber}/6)`,
   );
 
   const drainListenerQuestions = async (): Promise<boolean> => {
@@ -1679,10 +1725,19 @@ async function main() {
           }
         }
 
-        // 1. Produce either a scheduled every-5th-segment cyberpunk TAKEOVER (1 -> 2 -> 3) or a normal talk segment
+        // 1. Produce either a scheduled every-8th-segment Deep Technical "Inside NIX/FM" show,
+        //    a probabilistic 10% cyberpunk TAKEOVER, or a normal talk segment!
         const pollWinner = await consumeTopicPollWinner();
+        const runDeepDiveNow = !pollWinner && deepDiveScheduler.isDue();
+        const runTakeoverNow = !runDeepDiveNow && takeoverScheduler.isDue();
+
         let topic: TopicBrief;
-        if (pollWinner) {
+        let activeDeepDiveChapterId: string | null = null;
+        if (runDeepDiveNow) {
+          const dd = await buildStationDeepDiveTopic(STATE_DIR, deepDiveScheduler);
+          topic = dd.topic;
+          activeDeepDiveChapterId = dd.chapter.id;
+        } else if (pollWinner) {
           console.log(`[poll] listener vote winner: ${pollWinner.label} (${pollWinner.votes} votes)`);
           topic = await harvester.nextTopic(pollWinner.id);
         } else {
@@ -1695,7 +1750,6 @@ async function main() {
         pendingTopic = topic;
         seq += 1;
         await saveSeq(seq);
-        const runTakeoverNow = takeoverScheduler.isDue();
         if (!runTakeoverNow && !queuedNextTopic) {
           queuedNextTopic = await harvester.nextTopic().catch(() => null);
           if (queuedNextTopic) {
@@ -1714,10 +1768,16 @@ async function main() {
               takeoverScheduler,
               takeoverDeps,
             );
+            await deepDiveScheduler.recordOtherTalk();
           } else {
-            await buildTalkSegment(seq, topic, cast, false, queuedNextTopic?.title, pollWinner?.label);
+            const builtMeta = await buildTalkSegment(seq, topic, cast, false, queuedNextTopic?.title, pollWinner?.label);
             await takeoverScheduler.recordNormalTalk();
             await larryDropInScheduler.recordRegularTalk();
+            if (activeDeepDiveChapterId) {
+              await deepDiveScheduler.recordCompleted(activeDeepDiveChapterId, builtMeta.lines[0]?.text || topic.title);
+            } else {
+              await deepDiveScheduler.recordOtherTalk();
+            }
           }
           pendingTopic = null;
           pendingTopicAttempts = 0;
