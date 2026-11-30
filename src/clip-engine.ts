@@ -366,42 +366,53 @@ export class ClipEngine {
     }
   }
 
-  async getClipVideoPath(clipId: string): Promise<string | null> {
+  async getClipVideoPath(clipId: string, suffix = ''): Promise<string | null> {
     if (!SAFE_ID_RE.test(clipId)) return null;
-    const mp4Path = join(this.clipsDir, `${clipId}.mp4`);
+    const mp4Path = join(this.clipsDir, `${clipId}${suffix}.mp4`);
     const st = await stat(mp4Path).catch(() => null);
     return st && st.size > 4096 ? mp4Path : null;
   }
 
-  async createOrGetClipVideo(clipId: string): Promise<{ mp4Path: string; cached: boolean; clip: ClipRecord }> {
+  async createOrGetClipVideo(
+    clipId: string,
+    teaserSec = 0,
+  ): Promise<{ mp4Path: string; cached: boolean; clip: ClipRecord; isTeaser: boolean }> {
     const clip = await this.getClip(clipId);
     if (!clip) throw new Error(`Clip not found: ${clipId}`);
-    const existing = await this.getClipVideoPath(clipId);
-    if (existing) return { mp4Path: existing, cached: true, clip };
-    let p = this.inflightMp4.get(clipId);
+    const isTeaser = teaserSec >= 20 && clip.durationSec > teaserSec + 5;
+    const suffix = isTeaser ? `-${Math.round(teaserSec)}s` : '';
+    const cacheKey = `${clipId}${suffix}`;
+    const existing = await this.getClipVideoPath(clipId, suffix);
+    if (existing) return { mp4Path: existing, cached: true, clip, isTeaser };
+    let p = this.inflightMp4.get(cacheKey);
     if (!p) {
-      p = this.buildClipVideo(clip).finally(() => this.inflightMp4.delete(clipId));
-      this.inflightMp4.set(clipId, p);
+      p = this.buildClipVideo(clip, isTeaser ? Math.round(teaserSec) : 0).finally(() => this.inflightMp4.delete(cacheKey));
+      this.inflightMp4.set(cacheKey, p);
     }
     const mp4Path = await p;
-    return { mp4Path, cached: false, clip };
+    return { mp4Path, cached: false, clip, isTeaser };
   }
 
-  private async buildClipVideo(clip: ClipRecord): Promise<string> {
+  private async buildClipVideo(clip: ClipRecord, teaserSec = 0): Promise<string> {
     const workDir = join(this.tmpDir, `mp4-${clip.clipId}-${Date.now()}`);
     await mkdir(workDir, { recursive: true });
     try {
-      // Check if bespoke local FLUX segment art exists — if so, composite it into the studio backdrop!
+      // Check if bespoke local GPU segment art exists — if so, composite it into the studio backdrop!
       const candidateArt = join(this.cfg.stateDir, 'art', `${clip.segmentId}.jpg`);
       const artExists = await stat(candidateArt).then((s) => s.size > 4096).catch(() => false);
 
       const assPath = join(workDir, 'audiogram.ass');
       await writeFile(assPath, buildAudiogramAss(clip, artExists));
 
-      const stagedMp4 = join(workDir, `${clip.clipId}.mp4`);
-      const finalMp4 = join(this.clipsDir, `${clip.clipId}.mp4`);
-      const dur = Math.max(2, Number(clip.durationSec) || 10);
+      const suffix = teaserSec > 0 ? `-${teaserSec}s` : '';
+      const stagedMp4 = join(workDir, `${clip.clipId}${suffix}.mp4`);
+      const finalMp4 = join(this.clipsDir, `${clip.clipId}${suffix}.mp4`);
+      const rawDur = Math.max(2, Number(clip.durationSec) || 10);
+      const dur = teaserSec > 0 ? Math.min(rawDur, teaserSec) : rawDur;
       const assEsc = assPath.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
+      const audioCutArgs = teaserSec > 0
+        ? ['-t', dur.toFixed(2), '-af', `afade=t=out:st=${Math.max(1, dur - 2).toFixed(2)}:d=2`]
+        : [];
 
       let ffmpegArgs: string[];
       if (artExists) {
@@ -431,6 +442,7 @@ export class ClipEngine {
           '-map', '0:a',
           '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-pix_fmt', 'yuv420p',
           '-r', '15', '-g', '30', '-threads', '2',
+          ...audioCutArgs,
           '-c:a', 'aac', '-b:a', '192k', '-ar', '44100', '-ac', '2',
           '-movflags', '+faststart', '-shortest',
           stagedMp4,
@@ -458,6 +470,7 @@ export class ClipEngine {
           '-map', '0:a',
           '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-pix_fmt', 'yuv420p',
           '-r', '15', '-g', '30', '-threads', '2',
+          ...audioCutArgs,
           '-c:a', 'aac', '-b:a', '192k', '-ar', '44100', '-ac', '2',
           '-movflags', '+faststart', '-shortest',
           stagedMp4,
@@ -1469,7 +1482,8 @@ function renderPreview(b, switchOnMobile = true) {
     <div class="bm-actions">
       <button type="button" class="btn x-primary" id="prevPostX">&#9986; POST TO &#120143; + MP4 &nearr;</button>
       \${b.xReplyUrl ? \`<button type="button" class="btn mp4" id="prevReplyX">&#8617; REPLY \${b.xHandle ? '@' + esc(b.xHandle) : 'AUTHOR'} + MP4</button>\` : ''}
-      <button type="button" class="btn mp4" id="prevDlMp4">&darr; MP4</button>
+      <button type="button" class="btn mp4" id="prevDlMp4">&darr; FULL MP4</button>
+      \${b.durationSec > 68 ? '<button type="button" class="btn" id="prevTeaserMp4" title="Download punchy 60-second X autoplay teaser MP4">&#9889; 60s TEASER</button>' : ''}
       <button type="button" class="btn" id="prevCopyX">COPY X TEXT</button>
       \${b.sourceUrl ? \`<a class="btn" href="\${esc(b.sourceUrl)}" target="_blank" rel="noopener">STORY &nearr;</a>\` : ''}
     </div>
@@ -1506,7 +1520,8 @@ function renderPreview(b, switchOnMobile = true) {
   });
   document.getElementById('prevPostX').addEventListener('click', (e) => postToXWithMp4(b, e.currentTarget));
   document.getElementById('prevReplyX')?.addEventListener('click', (e) => replyToXWithMp4(b, e.currentTarget));
-  document.getElementById('prevDlMp4').addEventListener('click', (e) => downloadMp4(b, e.currentTarget));
+  document.getElementById('prevDlMp4').addEventListener('click', (e) => downloadMp4(b, e.currentTarget, 0));
+  document.getElementById('prevTeaserMp4')?.addEventListener('click', (e) => downloadMp4(b, e.currentTarget, 60));
   document.getElementById('prevCopyX').addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     const ok = await copyTextSafe(b.xShareText);
@@ -1518,20 +1533,20 @@ function renderPreview(b, switchOnMobile = true) {
   }
 }
 
-async function downloadMp4(b, btnEl) {
+async function downloadMp4(b, btnEl, teaserSec = 0) {
   const orig = btnEl ? btnEl.textContent : '';
   const st = document.getElementById('prevStatus');
   if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'RENDERING...'; }
-  if (st) st.textContent = 'Rendering 1280x720 X Audiogram MP4 (waveform + captions)...';
+  if (st) st.textContent = teaserSec ? 'Rendering punchy 60s X Teaser MP4...' : 'Rendering 1280x720 X Audiogram MP4 (waveform + captions)...';
   try {
     const r = await fetch('/api/clip-video', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ clipId: b.clipId }),
+      body: JSON.stringify(teaserSec ? { clipId: b.clipId, teaserSec } : { clipId: b.clipId }),
     });
     const d = await r.json();
     if (!r.ok || !d.ok) throw new Error(d.error || 'MP4 render failed');
-    triggerDownload(d.downloadUrl, 'nixfm-' + titleSlug(b.title, b.clipId) + '-x-video.mp4');
+    triggerDownload(d.downloadUrl, 'nixfm-' + titleSlug(b.title, b.clipId) + (teaserSec ? '-60s-teaser.mp4' : '-x-video.mp4'));
     b.hasMp4 = true;
     renderList();
     if (st) st.textContent = 'X Video (.mp4) downloaded! Attach it to your X post.';

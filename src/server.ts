@@ -1570,10 +1570,11 @@ Bun.serve({
     if (path === '/api/clip-video' && req.method === 'POST') {
       try {
         const verifiedFred = isDirectVerifiedFred(req, peerIp);
-        let body: { clipId?: string; segmentId?: string } = {};
+        let body: { clipId?: string; segmentId?: string; teaserSec?: number } = {};
         try {
-          body = (await req.json()) as { clipId?: string; segmentId?: string };
+          body = (await req.json()) as { clipId?: string; segmentId?: string; teaserSec?: number };
         } catch {}
+        const teaserSec = Math.max(0, Math.min(90, Math.round(Number(body?.teaserSec) || 0)));
 
         let clipId = clipEngine.sanitizeId(body?.clipId || '');
         if (!clipId) {
@@ -1591,7 +1592,8 @@ Bun.serve({
           clipId = clip.clipId;
         }
 
-        const alreadyMp4 = await clipEngine.getClipVideoPath(clipId);
+        const wantSuffix = teaserSec >= 20 ? `-${teaserSec}s` : '';
+        const alreadyMp4 = await clipEngine.getClipVideoPath(clipId, wantSuffix);
         if (!alreadyMp4 && !verifiedFred) {
           const ip = req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for') || peerIp || 'anon';
           const now = Date.now();
@@ -1606,15 +1608,17 @@ Bun.serve({
           clipRateMap.set(`mp4:${ip}`, recent);
         }
 
-        const { cached, clip } = await clipEngine.createOrGetClipVideo(clipId);
-        const mp4Url = `/clips/${encodeURIComponent(clip.clipId)}.mp4`;
+        const { cached, clip, isTeaser } = await clipEngine.createOrGetClipVideo(clipId, teaserSec);
+        const suffix = isTeaser ? `-${teaserSec}s` : '';
+        const mp4Url = `/clips/${encodeURIComponent(clip.clipId + suffix)}.mp4`;
         return Response.json(
           {
             ok: true,
             cached,
+            isTeaser,
             clipId: clip.clipId,
             title: clip.title,
-            durationSec: clip.durationSec,
+            durationSec: isTeaser ? teaserSec : clip.durationSec,
             mp4Url,
             downloadUrl: `${mp4Url}?download=1`,
           },
@@ -1717,9 +1721,12 @@ Bun.serve({
     }
 
     if (path.startsWith('/clips/') && path.endsWith('.mp4')) {
-      const clipId = decodeURIComponent(path.slice('/clips/'.length, -4));
-      const clip = await clipEngine.getClip(clipId);
-      const mp4Path = await clipEngine.getClipVideoPath(clipId);
+      const rawStem = decodeURIComponent(path.slice('/clips/'.length, -4));
+      const tMatch = /^(.+)(-\d{2}s)$/.exec(rawStem);
+      const baseClipId = tMatch ? tMatch[1]! : rawStem;
+      const suffix = tMatch ? tMatch[2]! : '';
+      const clip = await clipEngine.getClip(baseClipId);
+      const mp4Path = await clipEngine.getClipVideoPath(baseClipId, suffix);
       if (!clip || !mp4Path) return new Response('Clip video not found', { status: 404 });
       const headers: Record<string, string> = {
         'Content-Type': 'video/mp4',
@@ -1732,7 +1739,7 @@ Bun.serve({
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/^-|-$/g, '')
           .slice(0, 64) || clip.clipId;
-        headers['Content-Disposition'] = `attachment; filename="nixfm-${slug}-x-video.mp4"`;
+        headers['Content-Disposition'] = `attachment; filename="nixfm-${slug}${suffix ? suffix + '-teaser' : '-x-video'}.mp4"`;
       }
       return new Response(Bun.file(mp4Path), { headers });
     }

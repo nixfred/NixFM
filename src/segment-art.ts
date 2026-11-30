@@ -286,47 +286,19 @@ export class SegmentArtEngine {
       const rawPng = join(workDir, 'raw.png');
       await writeFile(rawPng, new Uint8Array(await imgRes.arrayBuffer()));
 
-      // Composite crisp NixNet top-left editorial stamp (exact person/place/@handle + LOCAL AI ART badge)
-      // Placed at top-left so it NEVER collides with the bottom-left circular Play orb on the 2.0 UI!
-      const assPath = join(workDir, 'stamp.ass');
-      const assContent = [
-        '[Script Info]',
-        'ScriptType: v4.00+',
-        'PlayResX: 1024',
-        'PlayResY: 576',
-        '',
-        '[V4+ Styles]',
-        'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-        'Style: TopTag,DejaVu Sans Mono,14,&H00A0F500,&H00A0F500,&H00070B10,&H00000000,-1,0,0,0,100,100,1,0,1,1,0,7,88,88,18,1',
-        'Style: MainStamp,DejaVu Sans,22,&H00FFFFFF,&H00FFFFFF,&H00070B10,&H00000000,-1,0,0,0,100,100,0,0,1,2,1,7,88,88,42,1',
-        '',
-        '[Events]',
-        'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
-        `Dialogue: 0,0:00:00.00,0:00:05.00,TopTag,,0,0,0,,NIX/FM  {\\c&H00B8A48A&}|  {\\c&H00CCC400&}LOCAL GPU ART`,
-        `Dialogue: 0,0:00:00.00,0:00:05.00,MainStamp,,0,0,0,,${escAss(stampLabel)}`,
-      ].join('\n');
-      await writeFile(assPath, assContent);
-
       const stagedJpg = join(workDir, `${safeId}.jpg`);
       const finalJpg = join(this.artDir, `${safeId}.jpg`);
-      const assEsc = assPath.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
 
-      // 8% broadcast title-safe horizontal inset so object-fit:cover never clips the stamp on tall desktop viewports!
-      const stampBoxW = Math.min(620, Math.max(290, stampLabel.length * 13 + 44));
+      // Clean full-bleed Lanczos 1024x576 studio artwork — zero baked-in metadata boxes blocking the art!
       const { code, stderr } = await runCmd([
         'ffmpeg', '-y', '-v', 'error',
         '-i', rawPng,
-        '-vf',
-        `scale=1024:576:flags=lanczos,` +
-          `drawbox=x=0:y=0:w=1024:h=4:color=#00f5a0:t=fill,` +
-          `drawbox=x=76:y=12:w=${stampBoxW}:h=62:color=#070b10@0.72:t=fill,` +
-          `drawbox=x=76:y=12:w=3:h=62:color=#00f5a0:t=fill,` +
-          `ass='${assEsc}'`,
+        '-vf', 'scale=1024:576:flags=lanczos',
         '-frames:v', '1',
-        '-q:v', '3',
+        '-q:v', '2',
         stagedJpg,
       ]);
-      if (code !== 0) throw new Error(`Art stamp composite failed: ${stderr.slice(-180)}`);
+      if (code !== 0) throw new Error(`Art upscale failed: ${stderr.slice(-180)}`);
 
       await rename(stagedJpg, finalJpg).catch(async () => {
         const bytes = await readFile(stagedJpg);

@@ -769,6 +769,7 @@
         <div class="booth-strip">
           <span class="booth-label">In Booth</span>
           <div id="boothHosts" class="booth-hosts"></div>
+          <button type="button" id="showNotesBtn" class="pill-btn" style="padding:4px 9px;font-size:10px" title="Key takeaways &amp; links mentioned in this segment">NOTES</button>
         </div>
         <div id="transcriptList" class="scroll-box"></div>
       </div>
@@ -1242,6 +1243,48 @@ async function openTelemetryHud() {
   } catch {}
 }
 document.getElementById('engineHudBtn').addEventListener('click', openTelemetryHud);
+
+// === LIVE SHOW NOTES & KEY TAKEAWAYS DRAWER ===
+document.getElementById('showNotesBtn')?.addEventListener('click', () => {
+  const title = document.getElementById('segTitle')?.textContent || 'Current Segment';
+  const sub = document.getElementById('segSub')?.textContent || '';
+  const srcHref = document.getElementById('sourceLink')?.href || 'https://nixfred.com';
+  const urls = new Set([srcHref]);
+  const takeaways = [];
+  for (const l of lastLines) {
+    const txt = String(l.text || '').trim();
+    for (const m of txt.matchAll(/https?:\/\/[^\s<>"')]+/g)) urls.add(m[0]);
+    for (const m of txt.matchAll(/\b([a-z0-9-]+\.(?:nixfred\.(?:com|cloud)|github\.com\/[a-z0-9_.-]+\/[a-z0-9_.-]+|jankeesvw\.com))\b/gi)) {
+      urls.add('https://' + m[1].replace(/\.$/, ''));
+    }
+    if (takeaways.length < 5 && txt.length >= 65 && /tip|key|takeaway|point|first|second|built|ships|local|zero|own|star|check out/i.test(txt)) {
+      const spk = lastHostMap[String(l.speaker || '').toLowerCase()] || l.speaker || 'Host';
+      const clipped = txt.length > 185 ? txt.slice(0, 182).replace(/\s+\S*$/, '') + '...' : txt;
+      takeaways.push({ spk, txt: clipped });
+    }
+  }
+  if (!takeaways.length && lastLines.length) {
+    lastLines.slice(0, 4).forEach((l) => {
+      const spk = lastHostMap[String(l.speaker || '').toLowerCase()] || l.speaker || 'Host';
+      takeaways.push({ spk, txt: String(l.text || '').slice(0, 180) });
+    });
+  }
+  openDrawerShell('SHOW NOTES &amp; TAKEAWAYS', `
+    <div class="dos-sec" style="border-color:rgba(0,245,160,0.4)">
+      <div class="dos-kicker">On Air Now</div>
+      <div style="font-size:17px;font-weight:800;color:#fff;line-height:1.28">${esc(title)}</div>
+      <div class="dos-txt" style="color:var(--muted)">${esc(sub)}</div>
+    </div>
+    <div class="dos-sec">
+      <div class="dos-kicker">Key Takeaways</div>
+      ${takeaways.map((t) => `<div class="dos-txt" style="margin-bottom:4px"><strong style="color:var(--mint)">${esc(String(t.spk).toUpperCase())}:</strong> ${esc(t.txt)}</div>`).join('') || '<div class="dos-txt">Listen in — takeaways populate live during spoken segments.</div>'}
+    </div>
+    <div class="dos-sec">
+      <div class="dos-kicker" style="color:var(--amber)">Links &amp; Resources Mentioned</div>
+      ${Array.from(urls).map((u) => `<a class="source-pill" href="${esc(u)}" target="_blank" rel="noopener noreferrer" style="padding:7px 10px"><span class="src-url">${esc(u.replace(/^https?:\/\/(?:www\.)?/i, '').slice(0, 50))}</span><span class="src-cta">OPEN &nearr;</span></a>`).join('')}
+    </div>
+  `);
+});
 
 // === WORLD LISTENER MAP RENDERER ===
 function proj(lat, lon, w, h) {

@@ -4127,6 +4127,36 @@
       "term": "Gradio",
       "spoken": "Gray-dee-oh",
       "category": "ai-tools"
+    },
+    {
+      "term": "jankeesvw",
+      "spoken": "Yahn-kays V W",
+      "category": "creators"
+    },
+    {
+      "term": "Jankees",
+      "spoken": "Yahn-kays",
+      "category": "creators"
+    },
+    {
+      "term": "Woezik",
+      "spoken": "Voo-zik",
+      "category": "creators"
+    },
+    {
+      "term": "icloudpd",
+      "spoken": "iCloud P D",
+      "category": "cli"
+    },
+    {
+      "term": "restic",
+      "spoken": "rest-ik",
+      "category": "cli"
+    },
+    {
+      "term": "omaci",
+      "spoken": "Oh-ma C I",
+      "category": "omarchy"
     }
   ]
 }

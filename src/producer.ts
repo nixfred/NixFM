@@ -1849,9 +1849,9 @@ Answer the listener's EXACT question ("${q.question}") with a 100% FRESH, CUSTOM
   await writeFileAtomic(join(PRIORITY_DIR, `${id}.json`), JSON.stringify(meta, null, 2));
   await recordQaHistory(q.question, timeline);
 
-  // One-Tap X Spotlight Auto-Package: whenever Verified Fred drops an X post URL, auto-bookmark into /library
-  // AND pre-render its 1280x720 X Audiogram MP4 in the background so it's 100% ready for 1-click Reply-to-Author!
-  if (isBoss && /https?:\/\/(?:www\.)?(?:x|twitter)\.com\/[A-Za-z0-9_]+\/status\/\d+/i.test(`${q.question} ${verifiedQaSourceUrl}`)) {
+  // Standing Fred Rule (2026-11-30): ALWAYS auto-bookmark EVERY Verified Fred special / X spotlight
+  // into /library AND pre-render its 1280x720 X Audiogram MP4 in the background so Fred never misses one!
+  if (isBoss) {
     void (async () => {
       try {
         const bmRes = await fetch('http://127.0.0.1:7700/api/bookmarks', {
@@ -1863,17 +1863,17 @@ Answer the listener's EXACT question ("${q.question}") with a 100% FRESH, CUSTOM
         const bmData = (await bmRes.json().catch(() => null)) as any;
         const clipId = bmData?.bookmark?.clipId;
         if (clipId) {
-          console.log(`[producer] auto-bookmarked X Spotlight ${id} -> ${clipId}, pre-rendering X Audiogram MP4...`);
+          console.log(`[producer] auto-bookmarked Fred special ${id} -> ${clipId}, pre-rendering X Audiogram MP4...`);
           await fetch('http://127.0.0.1:7700/api/clip-video', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ clipId }),
             signal: AbortSignal.timeout(180_000),
           });
-          console.log(`[producer] X Spotlight MP4 pre-rendered & ready in /library: ${clipId}`);
+          console.log(`[producer] Fred special MP4 pre-rendered & ready in /library: ${clipId}`);
         }
       } catch (err) {
-        console.warn(`[producer] X Spotlight auto-package skipped: ${(err as Error).message}`);
+        console.warn(`[producer] Fred special auto-package skipped: ${(err as Error).message}`);
       }
     })();
   }
