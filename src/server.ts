@@ -1230,13 +1230,20 @@ Bun.serve({
       const clipId = decodeURIComponent(path.slice('/clips/'.length, -4));
       const clip = await clipEngine.getClip(clipId);
       if (!clip) return new Response('Clip audio not found', { status: 404 });
-      return new Response(Bun.file(clip.mp3Path), {
-        headers: {
-          'Content-Type': 'audio/mpeg',
-          'Cache-Control': 'public, max-age=86400',
-          'Access-Control-Allow-Origin': '*',
-        },
-      });
+      const headers: Record<string, string> = {
+        'Content-Type': 'audio/mpeg',
+        'Cache-Control': 'public, max-age=86400',
+        'Access-Control-Allow-Origin': '*',
+      };
+      if (url.searchParams.get('download') === '1') {
+        const slug = String(clip.title || clip.clipId)
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '')
+          .slice(0, 64) || clip.clipId;
+        headers['Content-Disposition'] = `attachment; filename="nixfm-${slug}.mp3"`;
+      }
+      return new Response(Bun.file(clip.mp3Path), { headers });
     }
 
     if (path === '/favicon.svg' || path === '/favicon.ico') {
