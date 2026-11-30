@@ -36,7 +36,8 @@ export interface ClipEngineConfig {
   musicTracks: () => Array<{ title: string; artist: string; fullPath: string }>;
 }
 
-const MAX_CACHED_CLIPS = 150;
+const MAX_CACHED_CLIPS = 120;
+const MAX_UNPINNED_MP4_BYTES = 500 * 1024 * 1024; // 500 MB cap for unbookmarked .mp4 video caches (re-render on demand!)
 const BUMPER_SLICE_SEC = 8;
 const SAFE_ID_RE = /^[a-zA-Z0-9_-]{4,100}$/;
 
@@ -492,6 +493,7 @@ export class ClipEngine {
       console.log(
         `[clip] rendered X audiogram MP4 ${clip.clipId}.mp4 (${((st?.size || 0) / 1048576).toFixed(2)} MB, ${dur.toFixed(1)}s)`,
       );
+      void this.pruneOldClips().catch(() => {});
       return finalMp4;
     } finally {
       await rm(workDir, { recursive: true, force: true }).catch(() => {});
@@ -597,9 +599,33 @@ export class ClipEngine {
   }
 
   private async pruneOldClips(): Promise<void> {
-    const entries = (await readdir(this.clipsDir)).filter((f) => f.endsWith('.json'));
-    if (entries.length <= MAX_CACHED_CLIPS) return;
+    const allFiles = await readdir(this.clipsDir);
     const pinned = new Set((await this.readRawBookmarks()).map((b) => b.clipId));
+
+    // 1. Enforce strict byte cap on unbookmarked .mp4 caches (full & teaser) so disk never fills!
+    // Keeps lightweight .json + .mp3 share links intact — clicking MP4 simply re-renders on demand.
+    const unpinnedMp4s: Array<{ file: string; size: number; mtime: number }> = [];
+    let unpinnedMp4Bytes = 0;
+    for (const f of allFiles) {
+      if (!f.endsWith('.mp4')) continue;
+      const baseStem = f.replace(/(?:-\d{2}s)?\.mp4$/, '');
+      if (pinned.has(baseStem)) continue;
+      const st = await stat(join(this.clipsDir, f)).catch(() => null);
+      if (!st) continue;
+      unpinnedMp4Bytes += st.size;
+      unpinnedMp4s.push({ file: f, size: st.size, mtime: st.mtimeMs });
+    }
+    if (unpinnedMp4Bytes > MAX_UNPINNED_MP4_BYTES) {
+      unpinnedMp4s.sort((a, b) => a.mtime - b.mtime);
+      for (const m of unpinnedMp4s) {
+        if (unpinnedMp4Bytes <= MAX_UNPINNED_MP4_BYTES) break;
+        await rm(join(this.clipsDir, m.file), { force: true }).catch(() => {});
+        unpinnedMp4Bytes -= m.size;
+      }
+    }
+
+    // 2. Cap total count of unbookmarked clip records (.json + .mp3 + any .mp4 / teaser)
+    const entries = allFiles.filter((f) => f.endsWith('.json'));
     const candidates = entries
       .map((f) => f.replace(/\.json$/, ''))
       .filter((stem) => !pinned.has(stem));
@@ -617,6 +643,7 @@ export class ClipEngine {
       await rm(join(this.clipsDir, `${stem}.json`), { force: true }).catch(() => {});
       await rm(join(this.clipsDir, `${stem}.mp3`), { force: true }).catch(() => {});
       await rm(join(this.clipsDir, `${stem}.mp4`), { force: true }).catch(() => {});
+      await rm(join(this.clipsDir, `${stem}-60s.mp4`), { force: true }).catch(() => {});
     }
   }
 }
