@@ -25,6 +25,7 @@ import {
   type DeepDiveEpisodeScript,
 } from './station-deepdive.ts';
 import { buildStationIdSegment, StationIdScheduler, type StationIdDeps } from './station-id.ts';
+import { buildStreetAtlSegment, StreetAtlScheduler, type StreetAtlDeps } from './street-atl.ts';
 import { buildTakeoverSegment, TakeoverScheduler, type TakeoverDeps, type TakeoverFormat } from './takeover.ts';
 import { checkUrlLive, verifyAndSanitizeTextUrls, verifyDialogueTurns } from './urlguard.ts';
 
@@ -1636,12 +1637,14 @@ async function main() {
   const stationIdScheduler = new StationIdScheduler(STATE_DIR);
   const larryDropInScheduler = new LarryDropInScheduler(STATE_DIR);
   const deepDiveScheduler = new StationDeepDiveScheduler(STATE_DIR);
+  const streetAtlScheduler = new StreetAtlScheduler(STATE_DIR);
   await bumpers.load();
   await cast.load();
   await takeoverScheduler.load();
   await stationIdScheduler.load();
   await larryDropInScheduler.load();
   await deepDiveScheduler.load();
+  await streetAtlScheduler.load();
 
   const takeoverDeps: TakeoverDeps = {
     stateDir: STATE_DIR,
@@ -1673,6 +1676,18 @@ async function main() {
     synthesizeTurn,
     probeDuration,
     runCmd,
+  };
+  const streetAtlDeps: StreetAtlDeps = {
+    stateDir: STATE_DIR,
+    tmpDir: TMP_DIR,
+    queueDir: QUEUE_DIR,
+    priorityDir: PRIORITY_DIR,
+    larryVoice: LARRY_GUEST_VOICE,
+    ollamaChat,
+    synthesizeTurn,
+    probeDuration,
+    runCmd,
+    scrubPrices,
   };
 
   if (isTestWave1) {
@@ -1757,11 +1772,37 @@ async function main() {
     return;
   }
 
+  // One-shot trigger: render one autonomous Local-AI "Larry on the Streets of ATL" episode directly into PRIORITY_DIR!
+  if (process.argv.includes('--run-street-atl-now')) {
+    const seqNow = await nextSeq();
+    await saveSeq(seqNow);
+    const pair = await cast.nextRegularPair();
+    const meta = await buildStreetAtlSegment(
+      seqNow,
+      { voice: pair.host1.voice, name: pair.host1.name },
+      { voice: pair.host2.voice, name: pair.host2.name },
+      streetAtlScheduler,
+      streetAtlDeps,
+      { outDir: PRIORITY_DIR, priorityPrefix: '000001' },
+    );
+    const { stderr } = await runCmd([
+      'ffmpeg', '-i', meta.audioPath,
+      '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json',
+      '-f', 'null', '-',
+    ]);
+    const lufs = stderr.match(/"input_i"\s*:\s*"([^"]+)"/)?.[1] || '?';
+    const tp = stderr.match(/"input_tp"\s*:\s*"([^"]+)"/)?.[1] || '?';
+    console.log(
+      `[street-atl] PRIORITY READY: ${meta.id} | dur=${meta.durationSec}s (${(meta.durationSec / 60).toFixed(2)}m) | turns=${meta.lines.length} | I=${lufs} LUFS | TP=${tp} dBTP | title="${meta.title}"`,
+    );
+    return;
+  }
+
   let seq = await nextSeq();
   let talkCount = 0;
 
   console.log(
-    `[producer] NIX/FM Talk Show Producer started (Ollama=${OLLAMA_URL} model=${PRIMARY_MODEL}, bumper=${BUMPER_SEC}s, voices=${ALL_CAST.length} real PocketTTS hosts + Larry, takeoverChance=${Math.round(takeoverScheduler.chance * 100)}%, minGap=${takeoverScheduler.minGapTalks} talks, next=F${takeoverScheduler.nextFormat()}, deepDiveEvery=${deepDiveScheduler.everyNTalks} talks, nextPart=${deepDiveScheduler.nextScript().partNumber}/12)`,
+    `[producer] NIX/FM Talk Show Producer started (Ollama=${OLLAMA_URL} model=${PRIMARY_MODEL}, bumper=${BUMPER_SEC}s, voices=${ALL_CAST.length} real PocketTTS hosts + Larry, takeoverChance=${Math.round(takeoverScheduler.chance * 100)}%, minGap=${takeoverScheduler.minGapTalks} talks, next=F${takeoverScheduler.nextFormat()}, deepDiveEvery=${deepDiveScheduler.everyNTalks} talks, nextPart=${deepDiveScheduler.nextScript().partNumber}/12, streetAtlEvery=${streetAtlScheduler.everyNTalks} talks)`,
   );
 
   const drainListenerQuestions = async (): Promise<boolean> => {
@@ -1834,6 +1875,8 @@ async function main() {
         //    episode (strict sequential order Part 1 -> 2 -> ... -> 12), a 10% real-tech TAKEOVER, or a normal talk!
         const pollWinner = await consumeTopicPollWinner();
         const runDeepDiveNow = !pollWinner && (await deepDiveScheduler.isDueFresh());
+        const runStreetAtlNow = !pollWinner && !runDeepDiveNow && streetAtlScheduler.isDue();
+        let runTakeoverNow = false;
 
         if (runDeepDiveNow) {
           seq += 1;
@@ -1843,10 +1886,37 @@ async function main() {
           await takeoverScheduler.recordNormalTalk();
           await larryDropInScheduler.recordRegularTalk();
           await deepDiveScheduler.recordCompleted();
+          await streetAtlScheduler.recordOtherTalk();
           pendingTopic = null;
           pendingTopicAttempts = 0;
+        } else if (runStreetAtlNow) {
+          seq += 1;
+          await saveSeq(seq);
+          try {
+            const pair = await cast.nextRegularPair();
+            await buildStreetAtlSegment(
+              seq,
+              { voice: pair.host1.voice, name: pair.host1.name },
+              { voice: pair.host2.voice, name: pair.host2.name },
+              streetAtlScheduler,
+              streetAtlDeps,
+            );
+            await takeoverScheduler.recordNormalTalk();
+            await larryDropInScheduler.recordRegularTalk();
+            await deepDiveScheduler.recordOtherTalk();
+            pendingTopic = null;
+            pendingTopicAttempts = 0;
+          } catch (err) {
+            console.error(`[producer] street-atl render failed, falling back to regular talk: ${(err as Error).message}`);
+            const fallbackTopic = await harvester.nextTopic();
+            await buildTalkSegment(seq, fallbackTopic, cast, false, queuedNextTopic?.title);
+            await takeoverScheduler.recordNormalTalk();
+            await larryDropInScheduler.recordRegularTalk();
+            await deepDiveScheduler.recordOtherTalk();
+            await streetAtlScheduler.recordOtherTalk();
+          }
         } else {
-          const runTakeoverNow = takeoverScheduler.isDue();
+          runTakeoverNow = takeoverScheduler.isDue();
           let topic: TopicBrief;
           if (pollWinner) {
             console.log(`[poll] listener vote winner: ${pollWinner.label} (${pollWinner.votes} votes)`);
@@ -1880,11 +1950,13 @@ async function main() {
                 takeoverDeps,
               );
               await deepDiveScheduler.recordOtherTalk();
+              await streetAtlScheduler.recordOtherTalk();
             } else {
               await buildTalkSegment(seq, topic, cast, false, queuedNextTopic?.title, pollWinner?.label);
               await takeoverScheduler.recordNormalTalk();
               await larryDropInScheduler.recordRegularTalk();
               await deepDiveScheduler.recordOtherTalk();
+              await streetAtlScheduler.recordOtherTalk();
             }
             pendingTopic = null;
             pendingTopicAttempts = 0;
@@ -1918,7 +1990,7 @@ async function main() {
         await bumpers.nextBumper(seq, BUMPER_SEC);
 
         // 2b. Every 6th regular talk, drop Larry's 45-60s solo unfiltered hot take + quick 10s bumper (fail-isolated)
-        if (!runTakeoverNow && larryDropInScheduler.isDue()) {
+        if (!runTakeoverNow && !runStreetAtlNow && larryDropInScheduler.isDue()) {
           try {
             await drainListenerQuestions();
             seq += 1;
