@@ -112,12 +112,58 @@
     min-height: 0; min-width: 0; overflow: hidden; backdrop-filter: blur(12px);
   }
 
-  /* True 16:9 framing for local 1024x576 GPU artwork (no tall square side-cropping!) */
+  /* Compact cinematic widescreen hero artwork (does not eat half the screen!) */
   .hero-art-wrap {
     position: relative; width: 100%; aspect-ratio: 16 / 9; flex: 0 1 auto;
-    max-height: min(51vh, 520px); min-height: 190px; border-radius: 10px;
+    max-height: min(35vh, 330px); min-height: 150px; border-radius: 10px;
     overflow: hidden; background: #05090e; border: 1px solid rgba(0, 245, 160, 0.30);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.42);
+  }
+  .autoplay-hint {
+    position: absolute; top: 9px; left: 9px; z-index: 3;
+    display: none; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+    background: rgba(0, 245, 160, 0.92); color: #04120e; cursor: pointer;
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 800; letter-spacing: 0.35px;
+    box-shadow: 0 0 18px rgba(0, 245, 160, 0.65); animation: pulse 1.5s infinite;
+  }
+  .autoplay-hint.show { display: inline-flex; }
+
+  /* LIVE LISTENERS RADAR PANEL ON MAIN STAGE (WHERE PEOPLE ARE TUNED IN RIGHT NOW!) */
+  .live-geo-strip {
+    display: flex; flex-direction: column; gap: 7px;
+    padding: 9px 11px; border-radius: 10px; cursor: pointer; flex: 1 1 0; min-height: 112px;
+    background: linear-gradient(145deg, rgba(0, 196, 204, 0.08) 0%, rgba(10, 19, 30, 0.92) 60%, rgba(0, 245, 160, 0.07) 100%);
+    border: 1px solid rgba(0, 196, 204, 0.42);
+    transition: border-color .15s, background .15s; min-width: 0; overflow: hidden;
+  }
+  .live-geo-strip:hover { border-color: var(--mint); background: rgba(0, 245, 160, 0.10); }
+  .lg-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; flex-shrink: 0; }
+  .lg-kicker {
+    display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 800;
+    color: var(--mint); text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .lg-map-wrap {
+    flex: 1 1 0; min-height: 58px; width: 100%; border-radius: 7px; overflow: hidden;
+    background: #050a10; border: 1px solid rgba(36, 62, 86, 0.65); position: relative;
+  }
+  canvas#miniWorldMap { width: 100%; height: 100%; display: block; }
+  .lg-chips {
+    display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; overflow: hidden; flex-shrink: 0;
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #e2f2fa;
+    mask-image: linear-gradient(90deg, #000 92%, transparent 100%);
+  }
+  .lg-chip {
+    display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px;
+    background: rgba(0, 245, 160, 0.16); border: 1px solid rgba(0, 245, 160, 0.45);
+    color: #fff; font-size: 10.5px; font-weight: 700; flex-shrink: 0;
+  }
+  .lg-chip.recent {
+    background: rgba(255, 184, 77, 0.10); border-color: rgba(255, 184, 77, 0.34); color: #ffd99b;
+  }
+  .lg-cta {
+    font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 800;
+    color: var(--teal); flex-shrink: 0; white-space: nowrap;
   }
   .hero-art-img {
     width: 100%; height: 100%; object-fit: cover; display: block;
@@ -784,8 +830,16 @@
     .pill-btn .hide-sm { display: none; }
 
     main { display: flex; flex-direction: column; gap: 6px; }
-    .stage-left { padding: 8px; gap: 6px; flex-shrink: 0; }
-    .hero-art-wrap { flex: 0 0 auto; min-height: 0; max-height: 165px; aspect-ratio: 16 / 9; }
+    .stage-left { padding: 8px; gap: 5px; flex-shrink: 0; }
+    .hero-art-wrap { flex: 0 0 auto; min-height: 0; max-height: 126px; aspect-ratio: 2.35 / 1; }
+    .autoplay-hint { font-size: 9px; padding: 3px 8px; }
+    .autoplay-hint .hide-sm { display: none; }
+    .live-geo-strip { flex: 0 0 auto; min-height: 0; padding: 5px 8px; gap: 4px; }
+    .lg-map-wrap { display: none; }
+    .lg-kicker { font-size: 8.5px; }
+    .lg-chips { flex-wrap: nowrap; max-height: 22px; }
+    .lg-chip { font-size: 9px; padding: 1px 6px; }
+    .lg-cta { font-size: 8.5px; }
     .play-orb { width: 42px; height: 42px; font-size: 16px; }
     .vol-box { display: none; }
     .seg-title { font-size: 14.5px; -webkit-line-clamp: 1; }
@@ -896,6 +950,10 @@
       <div class="hero-art-wrap">
         <img id="heroArtImg" class="hero-art-img" src="/v2/studio-hero-default.jpg" alt="NIX/FM Live Segment Artwork">
         <div class="hero-art-scrim"></div>
+        <span id="autoplayHint" class="autoplay-hint" role="button" tabindex="0">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <span>TAP <span class="hide-sm">ANYWHERE </span>FOR LIVE AUDIO</span>
+        </span>
         <span id="artBadge" class="art-chip">NIX/FM STUDIO</span>
         <div class="hero-controls">
           <button id="playBtn" class="play-orb" title="Listen live" aria-label="Play or pause live stream">&#9654;</button>
@@ -910,6 +968,17 @@
             </div>
           </div>
         </div>
+      </div>
+
+      <div id="liveGeoStrip" class="live-geo-strip" role="button" tabindex="0" title="Click to open full Global Listener World Map">
+        <div class="lg-top">
+          <span class="lg-kicker"><span class="dot"></span>WHERE PEOPLE ARE LISTENING LIVE</span>
+          <span id="liveGeoCount" class="lg-cta">WORLD MAP &nearr;</span>
+        </div>
+        <div class="lg-map-wrap">
+          <canvas id="miniWorldMap" width="680" height="145"></canvas>
+        </div>
+        <div id="liveGeoChips" class="lg-chips"><span class="lg-chip">Atlanta, GA</span></div>
       </div>
 
       <div class="seg-info">
@@ -1320,19 +1389,14 @@ const volSlider = document.getElementById('volSlider');
 const vizCanvas = document.getElementById('viz');
 const vizCtx = vizCanvas.getContext('2d');
 
-// === AUDIO ENGINE & SPECTRUM VISUALIZER ===
+// === AUDIO ENGINE, SMART AUTOPLAY & SPECTRUM VISUALIZER ===
 audio.volume = Number(volSlider.value);
 volSlider.addEventListener('input', () => { audio.volume = Number(volSlider.value); });
+const autoplayHint = document.getElementById('autoplayHint');
+let userPaused = false;
+let unlockArmed = false;
 
-function togglePlay() {
-  if (playing) {
-    audio.pause();
-    audio.src = '';
-    playing = false;
-    playBtn.innerHTML = '&#9654;';
-    document.getElementById('timeTxt').textContent = 'PAUSED · TAP PLAY';
-    return;
-  }
+function ensureAudioContext() {
   try {
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -1346,15 +1410,64 @@ function togglePlay() {
     }
     if (audioCtx.state === 'suspended') audioCtx.resume();
   } catch {}
-  audio.src = '/stream.mp3?ts=' + Date.now();
+}
+
+function armFirstGestureUnlock() {
+  if (unlockArmed) return;
+  unlockArmed = true;
+  const unlock = (ev) => {
+    unlockArmed = false;
+    window.removeEventListener('pointerdown', unlock, true);
+    window.removeEventListener('keydown', unlock, true);
+    if (userPaused || playing) return;
+    // Don't double-fire if the user clicked the play orb directly (playBtn click handles it)
+    if (ev?.target && (ev.target === playBtn || playBtn.contains(ev.target))) return;
+    startLiveStream(false);
+  };
+  window.addEventListener('pointerdown', unlock, { capture: true });
+  window.addEventListener('keydown', unlock, { capture: true });
+}
+
+function startLiveStream(isAuto = false) {
+  if (playing) return;
+  if (!isAuto) userPaused = false;
+  ensureAudioContext();
+  if (!audio.src || !audio.src.includes('/stream.mp3')) {
+    audio.src = '/stream.mp3?ts=' + Date.now();
+  }
   audio.play().then(() => {
     playing = true;
     playBtn.innerHTML = '&#9646;&#9646;';
+    autoplayHint?.classList.remove('show');
   }).catch(() => {
-    document.getElementById('timeTxt').textContent = 'TAP PLAY AGAIN TO START AUDIO';
+    playing = false;
+    playBtn.innerHTML = '&#9654;';
+    if (isAuto) {
+      autoplayHint?.classList.add('show');
+      armFirstGestureUnlock();
+    } else {
+      document.getElementById('timeTxt').textContent = 'TAP PLAY AGAIN TO START AUDIO';
+    }
   });
 }
+
+function togglePlay() {
+  if (playing) {
+    userPaused = true;
+    audio.pause();
+    audio.src = '';
+    playing = false;
+    playBtn.innerHTML = '&#9654;';
+    autoplayHint?.classList.remove('show');
+    document.getElementById('timeTxt').textContent = 'PAUSED · TAP PLAY';
+    return;
+  }
+  startLiveStream(false);
+}
 playBtn.addEventListener('click', togglePlay);
+autoplayHint?.addEventListener('click', () => startLiveStream(false));
+// Attempt live autoplay immediately when arriving at the station!
+setTimeout(() => { if (!playing && !userPaused) startLiveStream(true); }, 250);
 
 let lastMapTick = 0;
 function drawViz() {
@@ -1378,11 +1491,14 @@ function drawViz() {
   // Drive audio-reactive portrait pulse on the active in-booth speaker!
   const amp = playing ? Math.min(1, (energySum / bars) * 2.1) : 0;
   document.documentElement.style.setProperty('--voice-amp', amp.toFixed(3));
-  // Smooth 12 fps radar ping pulse when the Global Listener Map tab is open
+  // Smooth 12 fps radar ping pulse on both the main-stage Mini Radar and the Listener Atlas map!
   const now = performance.now();
-  if (lastGeo && document.getElementById('tab-listeners')?.classList.contains('active') && now - lastMapTick > 80) {
+  if (lastGeo && now - lastMapTick > 85) {
     lastMapTick = now;
-    drawWorldMap(lastGeo);
+    if (!window.matchMedia('(max-width: 920px)').matches) drawWorldMap(lastGeo, 'miniWorldMap');
+    if (document.getElementById('tab-listeners')?.classList.contains('active')) {
+      drawWorldMap(lastGeo, 'worldMap');
+    }
   }
 }
 drawViz();
@@ -1397,6 +1513,10 @@ document.querySelectorAll('.tab-btn').forEach((b) => {
   b.addEventListener('click', () => setTab(b.getAttribute('data-tab') || 'onair'));
 });
 document.getElementById('geoSummaryPill').addEventListener('click', () => setTab('listeners'));
+document.getElementById('liveGeoStrip')?.addEventListener('click', () => setTab('listeners'));
+document.getElementById('liveGeoStrip')?.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setTab('listeners'); }
+});
 
 // === CAST STORY BIBLE + HOVER CARDS + DOSSIER DRAWER ===
 function findCast(nameOrVoice) {
@@ -1910,9 +2030,14 @@ const CONTINENTS = [
   [[113,-22],[130,-12],[143,-11],[153,-28],[147,-38],[135,-35],[115,-34]],
 ];
 
-function drawWorldMap(geo) {
-  const c = document.getElementById('worldMap');
+function drawWorldMap(geo, canvasId = 'worldMap') {
+  const c = document.getElementById(canvasId);
   if (!c) return;
+  if (canvasId === 'miniWorldMap' && c.parentElement) {
+    const cw = Math.max(260, c.parentElement.clientWidth || 680);
+    const ch = Math.max(64, c.parentElement.clientHeight || 120);
+    if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
+  }
   const ctx = c.getContext('2d');
   const w = c.width, h = c.height;
   ctx.clearRect(0, 0, w, h);
@@ -2006,10 +2131,25 @@ function renderGeoPanel(geo, liveListenersCount) {
 
   const liveNames = (geo?.liveCities || []).slice(0, 2).map((c) => c.city).join(', ');
   const cityN = Number(geo?.stats?.uniqueCities || 1);
+  const countryN = Number(geo?.stats?.uniqueCountries || 1);
   const cityWord = cityN === 1 ? 'city' : 'cities';
   document.getElementById('geoSummaryTxt').textContent = liveNames
     ? `${liveTotal} live (${liveNames}) · ${cityN} ${cityWord}`
     : `${liveTotal} live · ${cityN} ${cityWord}`;
+
+  // Update main-stage LIVE LISTENERS strip (visible without switching tabs, desktop & mobile!)
+  const chipsEl = document.getElementById('liveGeoChips');
+  const cntEl = document.getElementById('liveGeoCount');
+  if (chipsEl) {
+    const liveArr = Array.isArray(geo?.liveCities) ? geo.liveCities : [];
+    const recentArr = (Array.isArray(geo?.recentCities) ? geo.recentCities : []).filter((c) => !c.isLive);
+    const chipHtml = [
+      ...liveArr.slice(0, 6).map((c) => `<span class="lg-chip"><span style="color:#00f5a0">&#9679;</span>${esc(c.label)}${c.liveCount > 1 ? ' &times;' + c.liveCount : ''}</span>`),
+      ...recentArr.slice(0, Math.max(0, 8 - liveArr.length)).map((c) => `<span class="lg-chip recent">${esc(c.label)}</span>`),
+    ].join('');
+    chipsEl.innerHTML = chipHtml || '<span class="lg-chip">Atlanta, GA</span>';
+  }
+  if (cntEl) cntEl.textContent = `${cityN} ${cityWord} · ${countryN} countries \u2197`;
 
   const list = document.getElementById('geoList');
   const rows = geo?.recentCities || [];
@@ -2025,8 +2165,9 @@ function renderGeoPanel(geo, liveListenersCount) {
     `).join('')
     : '<div class="dos-txt" style="padding:12px">Waiting for listener check-ins...</div>';
 
+  if (!window.matchMedia('(max-width: 920px)').matches) drawWorldMap(geo, 'miniWorldMap');
   if (document.getElementById('tab-listeners').classList.contains('active')) {
-    drawWorldMap(geo);
+    drawWorldMap(geo, 'worldMap');
   }
 }
 

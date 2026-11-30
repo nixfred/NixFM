@@ -4157,6 +4157,61 @@
       "term": "omaci",
       "spoken": "Oh-ma C I",
       "category": "omarchy"
+    },
+    {
+      "term": "tcballard",
+      "spoken": "T C Ballard",
+      "category": "creators"
+    },
+    {
+      "term": "MichaelGannotti",
+      "spoken": "Michael Gah-not-ee",
+      "category": "creators"
+    },
+    {
+      "term": "Gannotti",
+      "spoken": "Gah-not-ee",
+      "category": "creators"
+    },
+    {
+      "term": "calledtocnstrct",
+      "spoken": "called to construct",
+      "category": "creators"
+    },
+    {
+      "term": "iOMARCHY",
+      "spoken": "eye Oh-mar-kee",
+      "category": "omarchy"
+    },
+    {
+      "term": "OmaSheets",
+      "spoken": "Oh-ma Sheets",
+      "category": "omarchy"
+    },
+    {
+      "term": "WayfinderRouter",
+      "spoken": "Wayfinder Router",
+      "category": "ai"
+    },
+    {
+      "term": "gaiacpp",
+      "spoken": "Gaia C plus plus",
+      "category": "ai"
+    },
+    {
+      "term": "smfworks",
+      "spoken": "S M F Works",
+      "category": "creators"
+    },
+    {
+      "term": "SMF Works",
+      "spoken": "S M F Works",
+      "category": "creators"
+    },
+    {
+      "term": "hyprctl",
+      "spoken": "hyper control",
+      "category": "omarchy"
     }
   ]
 }
