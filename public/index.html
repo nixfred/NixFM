@@ -344,19 +344,6 @@
     transform: translateY(-1px);
   }
   .clip-mp4-btn:disabled { opacity: 0.65; cursor: wait; }
-  .clip-mp3-btn {
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-    padding: 6px 9px; border-radius: 9px; cursor: pointer; flex-shrink: 0;
-    background: rgba(0, 196, 204, 0.12); border: 1.5px solid rgba(0, 196, 204, 0.48);
-    color: var(--teal); font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 800;
-    letter-spacing: 0.3px; white-space: nowrap;
-    transition: transform .12s, border-color .15s, background .15s, color .15s;
-  }
-  .clip-mp3-btn:hover:not(:disabled) {
-    border-color: var(--mint); background: rgba(0, 245, 160, 0.22); color: #ffffff;
-    transform: translateY(-1px);
-  }
-  .clip-mp3-btn:disabled { opacity: 0.65; cursor: wait; }
   .clip-x-left { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
   .clip-x-title {
     font-family: 'JetBrains Mono', monospace; font-size: 11.5px; font-weight: 800;
@@ -384,13 +371,6 @@
     white-space: nowrap;
   }
   .q-mp4-btn:hover:not(:disabled) { border-color: #ffffff; color: #170d00; background: var(--amber); }
-  .q-mp3-btn {
-    font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 800;
-    padding: 3px 6px; border-radius: 5px; border: 1px solid rgba(0, 196, 204, 0.48);
-    background: rgba(0, 196, 204, 0.12); color: var(--teal); cursor: pointer; flex-shrink: 0;
-    white-space: nowrap;
-  }
-  .q-mp3-btn:hover:not(:disabled) { border-color: var(--mint); color: #04120e; background: var(--teal); }
   .clip-toast {
     position: fixed; bottom: 16px; right: 16px; z-index: 999; width: 390px; max-width: calc(100vw - 24px);
     background: #0b1520; border: 2px solid var(--mint); border-radius: 12px;
@@ -795,9 +775,6 @@
           </button>
           <button id="downloadMp4Btn" type="button" class="clip-mp4-btn" title="Download X-ready Audiogram Video (.mp4 with live waveform &amp; synced captions)">
             <span>&darr; MP4</span>
-          </button>
-          <button id="downloadMp3Btn" type="button" class="clip-mp3-btn" title="Download full segment audio (.mp3)">
-            <span>&darr; MP3</span>
           </button>
         </div>
         <canvas id="viz" width="390" height="26"></canvas>
@@ -1471,7 +1448,7 @@ async function poll() {
       <div class="q-item ${r.verifiedFred ? 'boss' : r.questionId ? 'qa' : ''}">
         <span class="q-tag ${r.verifiedFred ? 'boss' : r.questionId ? 'qa' : esc(r.type)}">${esc(r.verifiedFred ? 'FRED NEXT' : r.questionId ? 'Q&A NEXT' : r.badge === 'NEXT' ? r.type.toUpperCase() : 'AIRED')}</span>
         <span class="q-name" title="${esc(r.title)}">${esc(r.title)}</span>
-        ${r.badge === 'AIRED' && r.type !== 'bumper' ? `<button type="button" class="q-clip-btn" data-clip-id="${esc(r.id)}" title="Open pre-filled X post + auto-download X Video (.mp4)">&#9986; &#120143;</button><button type="button" class="q-mp4-btn" data-mp4-id="${esc(r.id)}" title="Download X-ready Audiogram Video (.mp4)">&darr; MP4</button><button type="button" class="q-mp3-btn" data-mp3-id="${esc(r.id)}" title="Download full segment MP3">&darr; MP3</button>` : ''}
+        ${r.badge === 'AIRED' && r.type !== 'bumper' ? `<button type="button" class="q-clip-btn" data-clip-id="${esc(r.id)}" title="Open pre-filled X post + auto-download X Video (.mp4)">&#9986; &#120143;</button><button type="button" class="q-mp4-btn" data-mp4-id="${esc(r.id)}" title="Download X-ready Audiogram Video (.mp4)">&darr; MP4</button>` : ''}
         <span class="q-dur">${fmtTime(r.durationSec)}</span>
       </div>
     `).join('');
@@ -1527,7 +1504,6 @@ document.querySelectorAll('[data-vote]').forEach((btn) => {
 const clipNowBtn = document.getElementById('clipNowBtn');
 const clipNowPill = document.getElementById('clipNowPill');
 const downloadMp4Btn = document.getElementById('downloadMp4Btn');
-const downloadMp3Btn = document.getElementById('downloadMp3Btn');
 const clipToast = document.getElementById('clipToast');
 const clipToastTitle = document.getElementById('clipToastTitle');
 const clipToastMeta = document.getElementById('clipToastMeta');
@@ -1625,7 +1601,6 @@ async function triggerSegmentClip(segmentId, btnEl) {
     clipToastActions.innerHTML = `
       <a class="clip-toast-x-hero" href="${esc(xUrl)}" target="_blank" rel="noopener noreferrer">OPEN PRE-FILLED &#120143; POST &nearr;</a>
       <button type="button" id="clipDlMp4Again">X VIDEO (MP4) &darr;</button>
-      <a href="${esc(d.mp3Url)}?download=1" download="nixfm-${esc(slug)}.mp3">MP3 &darr;</a>
       <button type="button" id="clipCopyAgain">COPY LINK</button>
     `;
     const copyAgain = document.getElementById('clipCopyAgain');
@@ -1703,43 +1678,11 @@ async function triggerSegmentMp4Download(segmentId, btnEl, knownClipId) {
   }
 }
 
-async function triggerSegmentDownload(segmentId, btnEl) {
-  const orig = btnEl ? btnEl.textContent : '';
-  if (btnEl) {
-    btnEl.disabled = true;
-    btnEl.textContent = 'MP3...';
-  }
-  try {
-    const res = await fetch('/api/clip', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ segmentId: segmentId || lastSegId || '' }),
-    });
-    const d = await res.json();
-    if (!res.ok || !d.ok) throw new Error(d.error || 'MP3 export failed');
-    const slug = titleToSlug(d.title, d.clipId);
-    triggerBrowserDownload(`${d.mp3Url}?download=1`, `nixfm-${slug}.mp3`);
-    if (btnEl) btnEl.textContent = 'SAVED!';
-    setTimeout(() => { if (btnEl) btnEl.textContent = orig; }, 1800);
-  } catch (err) {
-    clipToastTitle.textContent = 'Could not download MP3';
-    clipToastMeta.textContent = err?.message || 'Try again in a moment.';
-    clipToastActions.innerHTML = '';
-    clipToast.classList.add('show');
-    if (btnEl) btnEl.textContent = orig;
-  } finally {
-    if (btnEl) btnEl.disabled = false;
-  }
-}
-
 if (clipNowBtn) {
   clipNowBtn.addEventListener('click', () => triggerSegmentClip(lastSegId, clipNowBtn));
 }
 if (downloadMp4Btn) {
   downloadMp4Btn.addEventListener('click', () => triggerSegmentMp4Download(lastSegId, downloadMp4Btn));
-}
-if (downloadMp3Btn) {
-  downloadMp3Btn.addEventListener('click', () => triggerSegmentDownload(lastSegId, downloadMp3Btn));
 }
 document.getElementById('queueList').addEventListener('click', (e) => {
   const clipBtn = e.target.closest?.('.q-clip-btn');
@@ -1750,11 +1693,6 @@ document.getElementById('queueList').addEventListener('click', (e) => {
   const mp4Btn = e.target.closest?.('.q-mp4-btn');
   if (mp4Btn) {
     triggerSegmentMp4Download(mp4Btn.getAttribute('data-mp4-id'), mp4Btn);
-    return;
-  }
-  const mp3Btn = e.target.closest?.('.q-mp3-btn');
-  if (mp3Btn) {
-    triggerSegmentDownload(mp3Btn.getAttribute('data-mp3-id'), mp3Btn);
   }
 });
 

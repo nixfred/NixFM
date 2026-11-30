@@ -786,7 +786,6 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
     <div class="actions">
       <a class="btn primary" href="${xShareHref}" target="_blank" rel="noopener noreferrer">POST CLIP TO &#120143; &nearr;</a>
       <button type="button" class="btn" id="dlMp4Btn">DOWNLOAD X VIDEO (MP4) &darr;</button>
-      <a class="btn" href="${mp3Url}?download=1" download="nixfm-${escHtml(safeSlug)}.mp3">DOWNLOAD MP3 &darr;</a>
       <button type="button" class="btn" id="copyBtn">COPY CLIP LINK</button>
       <a class="btn" href="${escHtml(clip.sourceUrl)}" target="_blank" rel="noopener noreferrer">STORY LINK &nearr;</a>
       <span id="copyMsg" class="copied"></span>
