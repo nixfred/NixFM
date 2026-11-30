@@ -3,7 +3,7 @@
 
 import { appendFile, copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { ClipEngine, renderClipPageHtml } from './clip-engine.ts';
+import { buildClipXShare, ClipEngine, renderClipPageHtml } from './clip-engine.ts';
 import type { SegmentMeta } from './producer.ts';
 import { PublicRagIndex, screenListenerQuestion } from './rag.ts';
 import { checkUrlLive } from './urlguard.ts';
@@ -1183,6 +1183,8 @@ Bun.serve({
 
         const clip = alreadyCached || (await clipEngine.createOrGetClip(segId));
         const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
+        const shareUrl = `${publicOrigin}/clip/${encodeURIComponent(clip.clipId)}`;
+        const { xHandle, xShareText, xShareUrl } = buildClipXShare(clip, shareUrl);
         return Response.json(
           {
             ok: true,
@@ -1191,13 +1193,17 @@ Bun.serve({
             segmentId: clip.segmentId,
             title: clip.title,
             subtitle: clip.subtitle,
+            sourceUrl: clip.sourceUrl,
+            xHandle,
             durationSec: clip.durationSec,
             introSec: clip.introSec,
             segmentSec: clip.segmentSec,
             outroSec: clip.outroSec,
             introBumperTitle: clip.introBumperTitle,
             outroBumperTitle: clip.outroBumperTitle,
-            shareUrl: `${publicOrigin}/clip/${encodeURIComponent(clip.clipId)}`,
+            shareUrl,
+            xShareText,
+            xShareUrl,
             mp3Url: `/clips/${encodeURIComponent(clip.clipId)}.mp3`,
           },
           { headers: CORS_HEADERS },

@@ -1534,8 +1534,17 @@ async function triggerSegmentClip(segmentId, btnEl) {
     const publicShareUrl = String(d.shareUrl || '').replace(/^https?:\/\/10\.\d+\.\d+\.\d+(?::\d+)?/i, 'https://radio.nixfred.com');
     const copied = await copyTextReliable(publicShareUrl);
     const copiedNote = copied ? ' · Public link copied!' : '';
-    const xText = `Listen to this NIX/FM segment: "${d.title}" via @nixfred`;
-    const xUrl = `https://x.com/intent/tweet?text=${encodeURIComponent(xText)}&url=${encodeURIComponent(publicShareUrl)}`;
+    const fallbackXText = [
+      "Listen to Larry's take on Nix/FM:",
+      '',
+      d.xHandle ? `${d.title}\n(@${d.xHandle})` : d.title,
+      '',
+      publicShareUrl,
+      'by @nixfred',
+      '',
+      'Listen live and ask Larry your own question at radio.nixfred.com!',
+    ].join('\n');
+    const xUrl = d.xShareUrl || `https://x.com/intent/tweet?text=${encodeURIComponent(fallbackXText)}`;
     if (xWin && !xWin.closed) {
       xWin.location.href = xUrl;
     }

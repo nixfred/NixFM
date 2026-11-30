@@ -357,6 +357,50 @@ function escHtml(s: string): string {
   return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 }
 
+export function extractStoryXHandle(clip: Pick<ClipRecord, 'sourceUrl' | 'title' | 'subtitle'>): string | null {
+  const skip = new Set(['nixfred', 'bot', 'i', 'intent', 'share', 'home', 'explore', 'search', 'hashtag']);
+  const src = String(clip.sourceUrl || '').trim();
+  const urlMatch = src.match(/^https?:\/\/(?:www\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,25})(?:\/status\/\d+|\/?$)/i);
+  if (urlMatch?.[1] && !skip.has(urlMatch[1].toLowerCase())) {
+    return urlMatch[1];
+  }
+  for (const field of [clip.title || '', clip.subtitle || '']) {
+    const matches = String(field).matchAll(/@([A-Za-z0-9_]{2,25})\b/g);
+    for (const m of matches) {
+      if (m[1] && !skip.has(m[1].toLowerCase())) {
+        return m[1];
+      }
+    }
+  }
+  return null;
+}
+
+export function buildClipXShare(
+  clip: Pick<ClipRecord, 'title' | 'subtitle' | 'sourceUrl'>,
+  shareUrl: string,
+): { xHandle: string | null; xShareText: string; xShareUrl: string } {
+  const xHandle = extractStoryXHandle(clip);
+  let cleanTitle = String(clip.title || 'NIX/FM Studio Clip').trim();
+  if (xHandle) {
+    // Avoid duplicating a trailing "(@handle)" when we put "(@handle)" on its own line directly underneath
+    const trailingRe = new RegExp(`\\s*\\(\\s*@${xHandle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\)\\s*$`, 'i');
+    cleanTitle = cleanTitle.replace(trailingRe, '').trim() || cleanTitle;
+  }
+  const titleBlock = xHandle ? `${cleanTitle}\n(@${xHandle})` : cleanTitle;
+  const xShareText = [
+    "Listen to Larry's take on Nix/FM:",
+    '',
+    titleBlock,
+    '',
+    `${shareUrl}`,
+    'by @nixfred',
+    '',
+    'Listen live and ask Larry your own question at radio.nixfred.com!',
+  ].join('\n');
+  const xShareUrl = `https://x.com/intent/tweet?text=${encodeURIComponent(xShareText)}`;
+  return { xHandle, xShareText, xShareUrl };
+}
+
 export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): string {
   const shareUrl = `${publicOrigin.replace(/\/+$/, '')}/clip/${encodeURIComponent(clip.clipId)}`;
   const mp3Url = `/clips/${encodeURIComponent(clip.clipId)}.mp3`;
@@ -365,8 +409,7 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
     .slice(0, 56) || clip.clipId;
-  const xShareText = encodeURIComponent(`Check out this NIX/FM segment: "${clip.title}" via @nixfred`);
-  const xShareHref = `https://x.com/intent/tweet?text=${xShareText}&url=${encodeURIComponent(shareUrl)}`;
+  const { xShareUrl: xShareHref } = buildClipXShare(clip, shareUrl);
   const desc = `${clip.subtitle} (${Math.round(clip.durationSec)}s full segment with Official Omarchy Radio outro bumper on NIX/FM).`;
   const linesJson = JSON.stringify(clip.lines || []).replace(/</g, '\\u003c');
 
