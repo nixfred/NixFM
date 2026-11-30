@@ -259,6 +259,7 @@ export function buildHostLorePromptBlock(
   hostNames: string[],
   recentLore: LoreMoment[],
   liveCities: string[],
+  shoutoutDirective?: string,
 ): string {
   const profiles = hostNames.map((n) => lookupCastProfile(n)).filter((p): p is CastProfile => Boolean(p));
   const lines: string[] = [];
@@ -269,12 +270,14 @@ export function buildHostLorePromptBlock(
     }
   }
   lines.push(
-    'PAGE & WORLD AWARENESS: The hosts know listeners are watching the live NIX/FM 2.0 webpage right now — where each host has a studio portrait and hoverable bio (Larry is proudly pictured as an emerald cyberpunk monitor lizard in studio headphones!), custom local-AI artwork is painted live for this segment, and a global listener map shows live and recent cities. Occasionally (naturally, max once per show) weave in a light self-aware nod to the webpage, a host\'s bio/quirk, or the custom art on screen.',
+    'PAGE & WORLD AWARENESS: The hosts know listeners are watching the live NIX/FM 2.0 webpage right now — where each host has a studio portrait and hoverable bio (Larry is proudly pictured as an emerald cyberpunk monitor lizard in studio headphones!), custom local-AI artwork is painted live for this segment, and a live global listener radar map sits right on the front page showing live and recent cities. Occasionally (naturally, max once per show) weave in a light self-aware nod to the webpage, a host\'s bio/quirk, or the custom art on screen.',
   );
   lines.push(
     'NATURAL HUMAN DELIVERY & INFLECTION (CRITICAL FOR VOICE ACTING): Write like real Atlanta friends leaning into studio mics, NEVER like a stiff tech press release. Use everyday contractions ("don\'t", "it\'s", "that\'s"), genuine conversational reactions ("Wait, hold on...", "Ha, seriously?", "Oh man...", "Look,"), dramatic beat pauses with ellipses (...), and expressive punctuation (? and !) so the voice engine delivers real warmth, curiosity, humor, and inflection. Vary sentence lengths: mix punchy 4-word reactions with relaxed, thoughtful thoughts.',
   );
-  if (liveCities.length > 0) {
+  if (shoutoutDirective) {
+    lines.push(`LIVE LISTENER SHOUTOUT (DO THIS NATURALLY IN YOUR OPENING OR SMOOTH MID-SHOW BEAT): ${shoutoutDirective}`);
+  } else if (liveCities.length > 0) {
     lines.push(
       `LIVE LISTENER RADAR: People are tuned in right now or recently from: ${liveCities.slice(0, 5).join(', ')}. You may drop one quick, warm, natural city shoutout if it fits smoothly.`,
     );

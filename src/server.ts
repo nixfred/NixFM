@@ -1,6 +1,7 @@
 // NIX/FM Web Server + Liquidsoap Priority Queue Coordinator + Icecast Proxy +
 // Public RAG API + Listener Typed Q&A Queue + Embeddable /widget on :7700.
 
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { appendFile, copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CORE_CAST_PROFILES } from './cast-lore.ts';
@@ -725,7 +726,46 @@ const TUNNEL_CONNECTOR_IPS = new Set(
     .filter(Boolean),
 );
 
+const STUDIO_COOKIE_NAME = 'nixfm_studio';
+const STUDIO_SECRET = (process.env.NIXFM_STUDIO_SECRET || '').trim();
+const STUDIO_PIN = (process.env.NIXFM_STUDIO_PIN || '').trim();
+const studioAuthFailures = new Map<string, number[]>();
+
+function safeEq(a: string, b: string): boolean {
+  const ab = Buffer.from(a, 'utf8');
+  const bb = Buffer.from(b, 'utf8');
+  if (ab.length !== bb.length || ab.length === 0) return false;
+  return timingSafeEqual(ab, bb);
+}
+
+function signStudioToken(expMs: number): string {
+  const payload = `v1.${expMs}`;
+  const sig = createHmac('sha256', STUDIO_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+}
+
+function hasValidStudioCookie(req: Request): boolean {
+  if (!STUDIO_SECRET) return false;
+  const raw = req.headers.get('cookie') || '';
+  if (!raw) return false;
+  for (const part of raw.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx < 0) continue;
+    const k = part.slice(0, idx).trim();
+    if (k !== STUDIO_COOKIE_NAME) continue;
+    const val = decodeURIComponent(part.slice(idx + 1).trim());
+    const segs = val.split('.');
+    if (segs.length !== 3 || segs[0] !== 'v1') return false;
+    const expMs = Number(segs[1]);
+    if (!Number.isFinite(expMs) || expMs < Date.now()) return false;
+    const expected = signStudioToken(expMs);
+    return safeEq(val, expected);
+  }
+  return false;
+}
+
 function isDirectVerifiedFred(req: Request, rawPeerIp: string): boolean {
+  if (hasValidStudioCookie(req)) return true;
   if (isFromPublicEdge(req)) return false;
   if (req.headers.get('x-forwarded-for') || req.headers.get('cf-connecting-ip') || req.headers.get('cf-ray')) {
     return false;
@@ -742,14 +782,107 @@ function isDirectVerifiedFred(req: Request, rawPeerIp: string): boolean {
   );
 }
 
+async function researchXHandleForSpotlight(
+  handle: string,
+  explicitStatusUrl?: string,
+): Promise<{ facts: string[]; sourceUrl: string; title: string } | null> {
+  const cleanHandle = handle.replace(/^@+/, '').trim();
+  if (!/^[A-Za-z0-9_]{1,25}$/.test(cleanHandle) || cleanHandle.toLowerCase() === 'nixfred') return null;
+  const bearer = (process.env.X_API_BEARER_TOKEN || '').trim();
+  const facts: string[] = [];
+  let displayName = cleanHandle;
+  let bestSourceUrl = explicitStatusUrl || `https://x.com/${cleanHandle}`;
+  let githubUser = '';
+
+  if (bearer) {
+    const hdrs = { Authorization: `Bearer ${bearer}`, 'User-Agent': 'NIX-FM-Spotlight/2.1' };
+    try {
+      const uRes = await fetch(
+        `https://api.x.com/2/users/by/username/${encodeURIComponent(cleanHandle)}?user.fields=description,location,public_metrics,url,entities`,
+        { headers: hdrs, signal: AbortSignal.timeout(5000) },
+      );
+      if (uRes.ok) {
+        const uJson = (await uRes.json()) as any;
+        const u = uJson?.data;
+        if (u?.id) {
+          displayName = String(u.name || cleanHandle).replace(/[^\x20-\x7E]/g, '').trim() || cleanHandle;
+          const m = u.public_metrics || {};
+          const expandedUrl = u.entities?.url?.urls?.[0]?.expanded_url || u.url || '';
+          facts.push(
+            `[X Profile @${cleanHandle}] Name: ${displayName}. Location: ${u.location || 'online'}. Followers: ${m.followers_count || 0}. Website: ${expandedUrl || 'none'}. Bio: "${String(u.description || '').replace(/\s+/g, ' ').trim()}"`,
+          );
+          const ghMatch = /github\.com\/([A-Za-z0-9_-]+)/i.exec(`${expandedUrl} ${u.description || ''}`);
+          if (ghMatch?.[1]) githubUser = ghMatch[1];
+
+          const [twRes, intRes] = await Promise.all([
+            fetch(
+              `https://api.x.com/2/users/${u.id}/tweets?max_results=8&exclude=retweets&tweet.fields=created_at,public_metrics`,
+              { headers: hdrs, signal: AbortSignal.timeout(5000) },
+            ).catch(() => null),
+            fetch(
+              `https://api.x.com/2/tweets/search/recent?query=${encodeURIComponent(`(from:${cleanHandle} to:nixfred) OR (from:nixfred to:${cleanHandle}) OR (from:${cleanHandle} @nixfred) OR (from:nixfred @${cleanHandle})`)}&max_results=8&tweet.fields=created_at`,
+              { headers: hdrs, signal: AbortSignal.timeout(5000) },
+            ).catch(() => null),
+          ]);
+          if (twRes?.ok) {
+            const twJson = (await twRes.json()) as any;
+            const tweets = Array.isArray(twJson?.data) ? twJson.data : [];
+            if (tweets[0]?.id && !explicitStatusUrl) {
+              bestSourceUrl = `https://x.com/${cleanHandle}/status/${tweets[0].id}`;
+            }
+            for (const tw of tweets.slice(0, 6)) {
+              facts.push(`[Recent X Post by @${cleanHandle}] ${String(tw.text || '').replace(/\s+/g, ' ').trim().slice(0, 260)}`);
+            }
+          }
+          if (intRes?.ok) {
+            const intJson = (await intRes.json()) as any;
+            const inters = Array.isArray(intJson?.data) ? intJson.data : [];
+            for (const it of inters.slice(0, 5)) {
+              facts.push(`[Direct X Interaction between @${cleanHandle} and @nixfred] ${String(it.text || '').replace(/\s+/g, ' ').trim().slice(0, 240)}`);
+            }
+          }
+        }
+      }
+    } catch {}
+  }
+
+  // Also check matching GitHub repos (either linked from X bio or matching handle!)
+  const ghCandidate = githubUser || cleanHandle;
+  try {
+    const ghRes = await fetch(`https://api.github.com/users/${encodeURIComponent(ghCandidate)}/repos?sort=updated&per_page=8`, {
+      headers: { 'User-Agent': 'NIX-FM-Spotlight/2.1' },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (ghRes.ok) {
+      const repos = (await ghRes.json()) as any[];
+      if (Array.isArray(repos) && repos.length > 0) {
+        const top = repos
+          .filter((r) => !r.fork || r.stargazers_count > 0)
+          .slice(0, 6)
+          .map((r) => `${r.name} (${r.stargazers_count || 0} stars${r.language ? ', ' + r.language : ''}): ${String(r.description || 'open-source repo').slice(0, 120)}`);
+        if (top.length) {
+          facts.push(`[GitHub Repos github.com/${ghCandidate}] ${top.join(' | ')}`);
+        }
+      }
+    }
+  } catch {}
+
+  if (!facts.length) return null;
+  return {
+    facts,
+    sourceUrl: bestSourceUrl,
+    title: `Creator Spotlight: ${displayName} (@${cleanHandle})`,
+  };
+}
+
 Bun.serve({
   port: PORT,
   hostname: BIND_HOST,
   idleTimeout: 0,
   // Without NODE_ENV=production Bun serves its development error page (stack + source) on any throw.
   development: false,
-  // Listener questions are <= 280 chars; cap bodies so nobody can stream 128 MB into req.json().
-  maxRequestBodySize: 64 * 1024,
+  // Allow up to 3 MB for 15s browser voice call-in uploads (/api/ask-voice checks <= 2.2 MB).
+  maxRequestBodySize: 3 * 1024 * 1024,
   error(err) {
     console.error('[server] unhandled error:', err?.message || err);
     return new Response('Internal error', { status: 500 });
@@ -781,6 +914,44 @@ Bun.serve({
           standbyBufferTrack: standbyBufferTrack ? `${standbyBufferTrack.title} — ${standbyBufferTrack.artist}` : null,
         },
         { headers: CORS_HEADERS },
+      );
+    }
+
+    // Verified Fred Studio Unlock (sets 30-day HMAC-signed HttpOnly cookie so Fred gets full Studio Line on radio.nixfred.com anywhere!)
+    if (path === '/api/studio-unlock' && req.method === 'POST') {
+      if (!STUDIO_SECRET || !STUDIO_PIN) {
+        return Response.json({ ok: false, error: 'Studio unlock PIN not configured on server.' }, { status: 503, headers: CORS_HEADERS });
+      }
+      const clientIp = req.headers.get('cf-connecting-ip') || peerIp || 'anon';
+      const now = Date.now();
+      const recentFails = (studioAuthFailures.get(clientIp) || []).filter((t) => now - t < 15 * 60_000);
+      if (recentFails.length >= 8) {
+        return Response.json({ ok: false, error: 'Too many attempts. Wait 15 minutes and try again.' }, { status: 429, headers: CORS_HEADERS });
+      }
+      const body = (await req.json().catch(() => ({}))) as { pin?: string };
+      const pin = String(body?.pin || '').trim();
+      if (!safeEq(pin, STUDIO_PIN)) {
+        recentFails.push(now);
+        studioAuthFailures.set(clientIp, recentFails);
+        return Response.json({ ok: false, error: 'Incorrect Studio PIN.' }, { status: 403, headers: CORS_HEADERS });
+      }
+      studioAuthFailures.delete(clientIp);
+      const expMs = now + 30 * 24 * 60 * 60 * 1000;
+      const token = signStudioToken(expMs);
+      const isSecure = url.protocol === 'https:' || req.headers.get('x-forwarded-proto') === 'https' || Boolean(req.headers.get('cf-ray'));
+      const cookie = `${STUDIO_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; Max-Age=${30 * 24 * 3600}; HttpOnly; SameSite=Lax${isSecure ? '; Secure' : ''}`;
+      return Response.json(
+        { ok: true, unlocked: true, message: 'Verified Studio Line unlocked for 30 days!' },
+        { headers: { ...CORS_HEADERS, 'Set-Cookie': cookie } },
+      );
+    }
+
+    if (path === '/api/studio-lock' && req.method === 'POST') {
+      const isSecure = url.protocol === 'https:' || req.headers.get('x-forwarded-proto') === 'https' || Boolean(req.headers.get('cf-ray'));
+      const cookie = `${STUDIO_COOKIE_NAME}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${isSecure ? '; Secure' : ''}`;
+      return Response.json(
+        { ok: true, unlocked: false },
+        { headers: { ...CORS_HEADERS, 'Set-Cookie': cookie } },
       );
     }
 
@@ -840,12 +1011,12 @@ Bun.serve({
         const callerBroadcastWav = join(QUESTIONS_DIR, `caller-${callId}.wav`);
         await writeFile(inAudio, new Uint8Array(await audioFile.arrayBuffer()));
 
-        // Convert browser recording to (1) 16 kHz mono WAV for local Whisper & (2) authentic FM phone-caller WAV
+        // Convert browser recording to (1) 16 kHz mono WAV for local Whisper & (2) authentic FM broadcast telephone-hybrid WAV
         const [sttConv, fmConv] = await Promise.all([
           runFfmpegCmd(['ffmpeg', '-y', '-v', 'error', '-i', inAudio, '-t', '16', '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', sttWav]),
           runFfmpegCmd([
             'ffmpeg', '-y', '-v', 'error', '-i', inAudio, '-t', '16',
-            '-af', 'highpass=f=320,lowpass=f=3400,equalizer=f=1800:t=q:w=1.2:g=2.4,acompressor=threshold=-22dB:ratio=4:attack=5:release=60,silenceremove=start_periods=1:start_silence=0.12:start_threshold=-42dB:stop_periods=1:stop_silence=0.25:stop_threshold=-42dB,loudnorm=I=-16.5:TP=-1.5:LRA=9',
+            '-af', 'afftdn=nf=-26,highpass=f=300,lowpass=f=3600,equalizer=f=1600:t=q:w=1.2:g=2.8,acompressor=threshold=-20dB:ratio=4:attack=4:release=55,silenceremove=start_periods=1:start_silence=0.08:start_threshold=-40dB:stop_periods=1:stop_silence=0.18:stop_threshold=-40dB,loudnorm=I=-16.0:TP=-1.5:LRA=8',
             '-ar', '24000', '-ac', '2', '-c:a', 'pcm_s16le', callerBroadcastWav,
           ]),
         ]);
@@ -1102,6 +1273,30 @@ Bun.serve({
           } catch {}
         }
 
+        // 1-Click X Spotlight Engine: When Verified Fred drops an @handle OR an X status link,
+        // automatically pull live X profile + recent tweets + @nixfred interactions + GitHub repos
+        // so producer.ts builds a full ~5-min creator spotlight, saves to /library, and renders MP4s!
+        let isSpotlight = false;
+        let spotlightHandle = '';
+        let spotlightTitle = '';
+        const explicitHandleM = /(?:^|\s)@([A-Za-z0-9_]{1,25})\b/.exec(screened.question);
+        const candidateHandle =
+          (xStatusM?.[1] && xStatusM[1].toLowerCase() !== 'nixfred' ? xStatusM[1] : '') ||
+          (explicitHandleM?.[1] && explicitHandleM[1].toLowerCase() !== 'nixfred' ? explicitHandleM[1] : '');
+        if (verifiedFred && candidateHandle) {
+          const spot = await researchXHandleForSpotlight(
+            candidateHandle,
+            xStatusM ? `https://x.com/${xStatusM[1]}/status/${xStatusM[2]}` : undefined,
+          );
+          if (spot) {
+            isSpotlight = true;
+            spotlightHandle = candidateHandle;
+            spotlightTitle = spot.title;
+            facts = [...spot.facts, ...facts.slice(0, 4)];
+            sources = [spot.sourceUrl, ...sources.filter((s) => s !== spot.sourceUrl)];
+          }
+        }
+
         const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
         const record = {
           id,
@@ -1109,6 +1304,8 @@ Bun.serve({
           location,
           question: screened.question,
           verifiedFred,
+          isSpotlight,
+          ...(spotlightHandle ? { spotlightHandle, spotlightTitle } : {}),
           createdAt: new Date().toISOString(),
           facts,
           sources,
@@ -1117,17 +1314,21 @@ Bun.serve({
         const qFilename = verifiedFred ? `000000-boss-${id}.json` : `${id}.json`;
         await writeFileAtomic(join(QUESTIONS_DIR, qFilename), JSON.stringify(record, null, 2));
         console.log(
-          `[ask] ${verifiedFred ? 'VERIFIED FRED BOSS HOTLINE' : 'priority question'} ${id} from ${screened.name} (${location || 'web'}): "${screened.question}"`,
+          `[ask] ${isSpotlight ? `1-CLICK X SPOTLIGHT @${spotlightHandle}` : verifiedFred ? 'VERIFIED FRED BOSS HOTLINE' : 'priority question'} ${id} from ${screened.name} (${location || 'web'}): "${screened.question}"`,
         );
         return Response.json(
           {
             ok: true,
             id,
             verifiedFred,
+            isSpotlight,
+            spotlightHandle: spotlightHandle || null,
             queued: pending.length + 1,
-            message: verifiedFred
-              ? 'Got it, Fred — jumping straight to the front of the studio queue.'
-              : `Got it, ${screened.name}! Larry is prepping your reply — it will slide smoothly on air next.`,
+            message: isSpotlight
+              ? `1-Click Spotlight armed for @${spotlightHandle}! Pulling X + GitHub + building full 5-min special & saving to Library.`
+              : verifiedFred
+                ? 'Got it, Fred — jumping straight to the front of the studio queue.'
+                : `Got it, ${screened.name}! Larry is prepping your reply — it will slide smoothly on air next.`,
           },
           { headers: CORS_HEADERS },
         );

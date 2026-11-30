@@ -4212,6 +4212,53 @@
       "term": "hyprctl",
       "spoken": "hyper control",
       "category": "omarchy"
+    },
+    {
+      "term": "devsec_ai",
+      "spoken": "Dev Sec A I",
+      "category": "creators"
+    },
+    {
+      "term": "Devsec",
+      "spoken": "Dev Sec",
+      "category": "creators"
+    },
+    {
+      "term": "marcho78",
+      "spoken": "mar-cho seventy eight",
+      "category": "creators"
+    },
+    {
+      "term": "ubernotebook",
+      "spoken": "Uber Notebook",
+      "category": "omarchy"
+    },
+    {
+      "term": "omaputer",
+      "spoken": "Oh-ma-puter",
+      "category": "omarchy"
+    },
+    {
+      "term": "Cardputer",
+      "spoken": "Card-puter",
+      "category": "hardware"
+    },
+    {
+      "term": "M5Stack",
+      "spoken": "M five stack",
+      "category": "hardware"
+    },
+    {
+      "term": "CISO",
+      "spoken": "see-so",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "CCIE",
+      "spoken": "C C I E",
+      "caseSensitive": true,
+      "category": "security"
     }
   ]
 }

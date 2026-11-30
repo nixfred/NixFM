@@ -172,15 +172,55 @@ const ALL_CAST: CastMember[] = [...MALE_CAST, ...FEMALE_CAST, ...EXTRA_VOICES_CA
 const artEngine = new SegmentArtEngine(STATE_DIR);
 const loreJournal = new StudioLoreJournal(STATE_DIR);
 
-async function fetchLiveListenerCities(): Promise<string[]> {
+const shoutedCityLastAt = new Map<string, number>();
+let shoutoutTalkCounter = 0;
+
+async function fetchListenerShoutoutContext(): Promise<{ cities: string[]; directive?: string }> {
   try {
-    const res = await fetch(`${WEB_INTERNAL_URL}/api/v2/geo`, { signal: AbortSignal.timeout(800) });
-    if (!res.ok) return [];
-    const d = (await res.json()) as { liveCities?: Array<{ label: string }>; recentCities?: Array<{ label: string }> };
-    const labels = [...(d.liveCities || []), ...(d.recentCities || []).slice(0, 5)].map((c) => c.label);
-    return Array.from(new Set(labels)).slice(0, 5);
+    const res = await fetch(`${WEB_INTERNAL_URL}/api/v2/geo`, { signal: AbortSignal.timeout(900) });
+    if (!res.ok) return { cities: [] };
+    const d = (await res.json()) as {
+      liveCities?: Array<{ label: string; city?: string; liveCount?: number }>;
+      recentCities?: Array<{ label: string; city?: string; isLive?: boolean }>;
+      stats?: { uniqueCities?: number; uniqueCountries?: number };
+    };
+    const live = Array.isArray(d.liveCities) ? d.liveCities : [];
+    const recent = Array.isArray(d.recentCities) ? d.recentCities : [];
+    const allLabels = Array.from(new Set([...live, ...recent.slice(0, 8)].map((c) => c.label))).slice(0, 6);
+    const now = Date.now();
+    const COOLDOWN_MS = 40 * 60 * 1000;
+    const cityN = d.stats?.uniqueCities || allLabels.length || 1;
+    const countryN = d.stats?.uniqueCountries || 1;
+
+    // Prioritize a fresh non-Atlanta LIVE listener city first!
+    const freshLiveNonAtl = live.find(
+      (c) => !/^atlanta\b/i.test(c.label) && now - (shoutedCityLastAt.get(c.label) || 0) > COOLDOWN_MS,
+    );
+    if (freshLiveNonAtl) {
+      shoutedCityLastAt.set(freshLiveNonAtl.label, now);
+      return {
+        cities: allLabels,
+        directive: `Someone just lit up our real-time listener radar from ${freshLiveNonAtl.label}! Drop ONE quick, genuine, warm shoutout welcoming our listener in ${freshLiveNonAtl.label} (and you can mention the station radar has reached ${cityN} cities across ${countryN} countries). Keep it effortless and natural, 1 short sentence.`,
+      };
+    }
+
+    // Otherwise, every 2nd talk segment give a warm shoutout to a fresh recent city (or Atlanta + a recent city)
+    shoutoutTalkCounter += 1;
+    if (shoutoutTalkCounter % 2 === 1) {
+      const freshRecent = recent.find(
+        (c) => !/^atlanta\b/i.test(c.label) && now - (shoutedCityLastAt.get(c.label) || 0) > COOLDOWN_MS,
+      );
+      if (freshRecent) {
+        shoutedCityLastAt.set(freshRecent.label, now);
+        return {
+          cities: allLabels,
+          directive: `Give a quick, warm 1-sentence radio shoutout to listeners tuning in from ${freshRecent.label} (and our crew back home in Atlanta) on the global listener radar (${cityN} cities across ${countryN} countries). Keep it breezy and natural.`,
+        };
+      }
+    }
+    return { cities: allLabels };
   } catch {
-    return [];
+    return { cities: [] };
   }
 }
 
@@ -792,10 +832,20 @@ async function stitchSpokenMp3Inner(
     }
     if (it.kind === 'rawAudio') {
       // Real FM phone-caller voice clip spliced directly onto the broadcast timeline!
+      // Add a crisp 45ms studio console line-open click right before the caller speaks,
+      // mix subtle authentic FM telephone-hybrid ambience underneath, and keep tight 0.09s handoff into Larry!
+      const clickWav = join(workDir, `line-open-${sfxIdx++}.wav`);
       const callerStereo = join(workDir, `caller-${String(turnIdx++).padStart(2, '0')}.wav`);
+      const clickDur = await renderSfxWav('MIC_SWITCH', clickWav).catch(() => 0);
+      if (clickDur > 0.02) {
+        const clickStereo = join(workDir, `line-open-st-${sfxIdx}.wav`);
+        await runCmd(['ffmpeg', '-y', '-v', 'error', '-i', clickWav, '-af', 'volume=0.55,pan=stereo|c0=0.50*c0|c1=0.50*c0', '-ar', '24000', '-ac', '2', clickStereo]);
+        concatEntries.push(`file '${clickStereo}'`);
+        cursor += clickDur;
+      }
       await runCmd([
         'ffmpeg', '-y', '-v', 'error', '-i', it.audioPath,
-        '-af', 'aresample=24000,pan=stereo|c0=0.50*c0|c1=0.50*c0',
+        '-af', 'aresample=24000,afade=t=in:st=0:d=0.02,pan=stereo|c0=0.50*c0|c1=0.50*c0',
         '-ar', '24000', '-ac', '2', callerStereo,
       ]);
       const dur = await probeDuration(callerStereo);
@@ -812,8 +862,9 @@ async function stitchSpokenMp3Inner(
         });
         concatEntries.push(`file '${callerStereo}'`);
         if (i < items.length - 1) {
-          concatEntries.push(`file '${gapQuick}'`);
-          cursor += 0.15;
+          // Ultra-tight 0.09s live radio studio handoff so Larry jumps right in reacting to the caller!
+          concatEntries.push(`file '${gapSnap}'`);
+          cursor += 0.09;
         }
       }
       continue;
@@ -1038,8 +1089,8 @@ FORMAT RULES (STRICT):
     hour12: true,
   });
 
-  const liveCities = await fetchLiveListenerCities();
-  const loreBlock = buildHostLorePromptBlock([host1.name, host2.name], loreJournal.recent(3), liveCities);
+  const shoutCtx = await fetchListenerShoutoutContext();
+  const loreBlock = buildHostLorePromptBlock([host1.name, host2.name], loreJournal.recent(3), shoutCtx.cities, shoutCtx.directive);
 
   const convoVibe = nextConvoVibe();
   const user = `${loreBlock}
@@ -1476,6 +1527,9 @@ interface ListenerQuestionRecord {
   verifiedFred?: boolean;
   isVoiceCallIn?: boolean;
   callerAudioPath?: string;
+  isSpotlight?: boolean;
+  spotlightHandle?: string;
+  spotlightTitle?: string;
   facts?: string[];
   sources?: string[];
 }
@@ -1626,9 +1680,15 @@ async function buildListenerQaSegment(
   cast: VoiceCastRotator,
 ): Promise<SegmentMeta> {
   const isBoss = Boolean(q.verifiedFred);
+  const isSpotlight = Boolean(q.isSpotlight && q.spotlightHandle);
+  const spotHandle = (q.spotlightHandle || '').replace(/^@+/, '');
   const hasCallerAudio = Boolean(q.callerAudioPath && (await stat(q.callerAudioPath).then((s) => s.size > 4000).catch(() => false)));
   // Verified Fred Boss Hotline gets "000000-boss-" so it jumps ahead of all regular listener questions in PRIORITY_DIR!
-  const id = isBoss ? `000000-boss-${Date.now()}` : `${String(seq).padStart(6, '0')}-qa-${Date.now()}`;
+  const id = isSpotlight
+    ? `000000-boss-${spotHandle.toLowerCase()}-${Date.now()}`
+    : isBoss
+      ? `000000-boss-${Date.now()}`
+      : `${String(seq).padStart(6, '0')}-qa-${Date.now()}`;
   const host1 = await getCurrentOnAirAnchor(cast);
   const host2: HostInfo = { slot: 'host2', name: 'Larry', role: 'Special Guest', voice: LARRY_GUEST_VOICE };
   const h1 = host1.name.toUpperCase();
@@ -1640,9 +1700,17 @@ async function buildListenerQaSegment(
 
   const handoffAngles = hasCallerAudio
     ? [
-        `THIS IS A REAL LIVE VOICE CALL-IN ON LINE ONE! Your VERY FIRST ${h1} turn MUST be a crisp 1-sentence welcome putting the caller live on the air (e.g. "Hold on, line one just lit up — we've got ${isBoss ? 'Fred' : (hasRealName ? q.name : 'a caller')} calling in live ${fromWhere}! Go ahead, you're on NIX/FM!"). DO NOT read their question aloud in Turn 1 because their REAL VOICE AUDIO plays immediately after Turn 1! Then in Turn 2, LARRY reacts directly to having just heard their voice live on the air and dives right into answering their exact question.`,
+        `THIS IS A REAL, LIVE VOICE CALL-IN ON STUDIO LINE ONE!
+- Turn 1 (${h1}): MUST be a crisp, energetic 1-sentence live console pickup welcoming the caller right onto the air! Example: "Hold everything, Line One is flashing! We've got ${isBoss ? 'Fred' : (hasRealName ? q.name : 'a caller')} calling in ${fromWhere} — ${isBoss ? 'Fred' : (hasRealName ? q.name : 'friend')}, you're on the air on NIX/FM, go ahead!"
+- DO NOT read or paraphrase their question in Turn 1 — their REAL FM-PROCESSED VOICE AUDIO plays immediately after Turn 1!
+- Turn 2 (LARRY): React IMMEDIATELY and NATURALLY in second person as if you just heard ${isBoss ? 'Fred' : (hasRealName ? q.name : 'them')} speak live through your studio headphones! Start with a warm spontaneous reaction ("Hey ${isBoss ? 'Fred' : (hasRealName ? q.name : 'man')}, appreciate you calling in ${fromWhere}..." or "Oh man, ${isBoss ? 'Fred' : (hasRealName ? q.name : 'great question')}...") and answer their exact question directly — NEVER repeat their full question back robotically!
+- Close warmly thanking ${isBoss ? 'Fred' : (hasRealName ? q.name : 'our caller')} for calling into Line One!`,
       ]
-    : isBoss
+    : isSpotlight
+      ? [
+          `THIS IS A FULL, LONG CREATOR SPOTLIGHT SPECIAL (~4.5 to 5.5 minutes, 14 to 16 rich alternating turns, 650 to 850 words!) on @${spotHandle}! Fred just dropped @${spotHandle} onto the studio desk and asked for a deep, personal, thorough spotlight covering who they are, their standout projects/posts, their real connections to @nixfred and the Omarchy/local-AI builder community, and any specific question or note Fred included. Make it warm, deeply grounded in ONLY the verified facts below, conversational, and unforgettable — and remind listeners to click the link on the station site to follow @${spotHandle} on X!`,
+        ]
+      : isBoss
       ? [
           `Fred just sent a note straight into the studio from his direct line. Keep it super chill and casual ("Hey, Fred just pinged the studio desk directly..."), read his exact message or question naturally, and toss to Larry like two friends hanging out — zero fanfare, zero worship.`,
           `Catch Fred's direct studio message smoothly ("Oh cool, Fred just dropped a note straight onto the desk..."), read what he wrote verbatim, and slide it over to Larry for a laid-back peer-to-peer reply.`,
@@ -1691,7 +1759,7 @@ ANSWER-THE-QUESTION RULES (HARD LAWS — NEVER VIOLATE):
    - If the listener asks something not covered in the verified facts, have Larry say plainly and honestly what he knows (or that he doesn't have that exact detail on the sheet) — short and honest beats long and fabricated every single time.
 
 FORMAT RULES (STRICT):
-- Write 4 to 8 alternating speaker turns matching the depth of the question (4-6 turns for casual/simple questions, 6-8 turns for deep webpage or technical questions).
+- Write ${isSpotlight ? '14 to 16 rich, thorough alternating speaker turns (650 to 850 total words, roughly 4.5 to 5.5 minutes of engaging creator spotlight banter!)' : '4 to 8 alternating speaker turns matching the depth of the question (4-6 turns for casual/simple questions, 6-8 turns for deep webpage or technical questions)'}.
 - EVERY spoken line MUST start with either "${h1}: " or "LARRY: " (exact prefix, one turn per line, no markdown, NO stage directions like [laughs], (dry laugh), or "Groans").
 - SOUND EFFECTS (MANDATORY — 2 TO 4 PER Q&A): Place 2 to 4 standalone [SFX:...] cues on their own lines (for example on incoming hotline arrival, Larry's sharpest punchline, and smooth sign-off) using ONLY tags from:
   ${qaSfxPalette}
@@ -1718,18 +1786,19 @@ ${(q.facts || []).map((f) => `- ${f}`).join('\n')}
 
 Answer the listener's EXACT question ("${q.question}") with a 100% FRESH, CUSTOM, never-repeated Larry reply grounded in ONLY the verified facts above. Do NOT repeat jokes or wording from any previous Q&A answer above, do NOT go off on unrelated tangents, and do NOT invent fake facts.`;
 
-  const raw = await ollamaChat(system, user, 950);
+  const raw = await ollamaChat(system, user, isSpotlight ? 2400 : 950);
   const parsed = parseDialogue(raw, host1.name, host2.name);
   const parsedQaTurns = parsed.filter((x) => x.kind === 'turn').length;
   if (parsedQaTurns < 2) {
     throw new Error(`Parsed only ${parsedQaTurns} Q&A turns`);
   }
 
+  const maxQaTurns = isSpotlight ? 18 : 10;
   const cappedQa: ParsedDialogueItem[] = [];
   let keptQa = 0;
   for (const item of parsed) {
     if (item.kind === 'turn') {
-      if (keptQa >= 10) break;
+      if (keptQa >= maxQaTurns) break;
       cappedQa.push(item);
       keptQa += 1;
     } else {
@@ -1785,27 +1854,33 @@ Answer the listener's EXACT question ("${q.question}") with a 100% FRESH, CUSTOM
 
   const outMp3 = join(PRIORITY_DIR, `${id}.mp3`);
   const shortQ = q.question.length > 64 ? q.question.slice(0, 61) + '...' : q.question;
-  const qaTitle = hasCallerAudio
-    ? `${isBoss ? 'Fred' : (hasRealName ? q.name : 'Listener')} (Live Call-In${loc ? `, ${loc}` : ''}): ${shortQ}`
-    : isBoss
-      ? `Fred (Studio Line): ${shortQ}`
-      : `Audience Q&A (${q.name}${loc ? `, ${loc}` : ''}): ${shortQ}`;
+  const qaTitle = isSpotlight
+    ? q.spotlightTitle || `Creator Spotlight: @${spotHandle}`
+    : hasCallerAudio
+      ? `${isBoss ? 'Fred' : (hasRealName ? q.name : 'Listener')} (Live Call-In${loc ? `, ${loc}` : ''}): ${shortQ}`
+      : isBoss
+        ? `Fred (Studio Line): ${shortQ}`
+        : `Audience Q&A (${q.name}${loc ? `, ${loc}` : ''}): ${shortQ}`;
   const [{ durationSec, timeline, sfxCount }, artRes] = await Promise.all([
     stitchSpokenMp3(stitchQaItems, join(TMP_DIR, id), outMp3),
     artEngine.generateSegmentArt(
       {
         segmentId: id,
         title: qaTitle,
-        subtitle: hasCallerAudio
-          ? `LIVE VOICE CALL-IN ${fromWhere} · ${host1.name} & Larry`
-          : isBoss
-            ? `Direct Studio Line · ${host1.name} & Larry`
-            : `Live Question ${fromWhere}`,
-        topicSummary: q.question,
+        subtitle: isSpotlight
+          ? `X Creator Spotlight · @${spotHandle} · ${host1.name} & Larry`
+          : hasCallerAudio
+            ? `LIVE VOICE CALL-IN ${fromWhere} · ${host1.name} & Larry`
+            : isBoss
+              ? `Direct Studio Line · ${host1.name} & Larry`
+              : `Live Question ${fromWhere}`,
+        topicSummary: isSpotlight
+          ? `Futuristic glass-walled near-future developer broadcast studio spotlighting open-source creator @${spotHandle}, glowing emerald-mint Linux workstation displays, broadcast console microphones, warm amber lighting, and a calm emerald cyberpunk monitor lizard wearing headphones`
+          : q.question,
         sourceUrl: verifiedQaSourceUrl,
-        landmarkName: !isBoss && loc ? `Live Caller from ${loc}` : undefined,
+        landmarkName: !isBoss && !isSpotlight && loc ? `Live Caller from ${loc}` : undefined,
         hosts: [host1.name, 'Larry'],
-        kind: 'qa',
+        kind: isSpotlight ? 'larry' : 'qa',
       },
       ollamaChat,
     ),
@@ -1836,7 +1911,13 @@ Answer the listener's EXACT question ("${q.question}") with a 100% FRESH, CUSTOM
         ? `Direct Studio Line · ${host1.name} & Larry`
         : `Live Question ${fromWhere} · ${host1.name} & Larry`,
     sourceUrl: verifiedQaSourceUrl,
-    sourceLabel: hasCallerAudio ? 'Live Voice Call-In · CT 320 Whisper' : isBoss ? 'Direct Studio Line · nixfred.com' : 'Audience Q&A · nixfred.com',
+    sourceLabel: isSpotlight
+      ? `X Creator Spotlight · @${spotHandle}`
+      : hasCallerAudio
+        ? 'Live Voice Call-In · CT 320 Whisper'
+        : isBoss
+          ? 'Direct Studio Line · nixfred.com'
+          : 'Audience Q&A · nixfred.com',
     durationSec: Number(durationSec.toFixed(1)),
     audioPath: outMp3,
     createdAt: new Date().toISOString(),
@@ -1863,12 +1944,20 @@ Answer the listener's EXACT question ("${q.question}") with a 100% FRESH, CUSTOM
         const bmData = (await bmRes.json().catch(() => null)) as any;
         const clipId = bmData?.bookmark?.clipId;
         if (clipId) {
-          console.log(`[producer] auto-bookmarked Fred special ${id} -> ${clipId}, pre-rendering X Audiogram MP4...`);
+          console.log(`[producer] auto-bookmarked Fred special ${id} -> ${clipId}, pre-rendering 60s Teaser & Full X Audiogram MP4...`);
+          if (durationSec > 68) {
+            await fetch('http://127.0.0.1:7700/api/clip-video', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ clipId, teaserSec: 60 }),
+              signal: AbortSignal.timeout(180_000),
+            }).catch(() => {});
+          }
           await fetch('http://127.0.0.1:7700/api/clip-video', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ clipId }),
-            signal: AbortSignal.timeout(180_000),
+            signal: AbortSignal.timeout(300_000),
           });
           console.log(`[producer] Fred special MP4 pre-rendered & ready in /library: ${clipId}`);
         }

@@ -815,6 +815,62 @@
   .po-k { font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
   .perf-mob-foot { display: none; }
 
+  /* CENTERED STUDIO MODALS (VERIFIED FRED UNLOCK + LIVE VOICE CALL-IN COACHING BOOTH) */
+  .studio-modal-bg {
+    position: fixed; inset: 0; z-index: 988; background: rgba(4, 8, 14, 0.82);
+    backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center;
+    padding: 16px;
+  }
+  .studio-modal-bg.open { display: flex; }
+  .studio-modal {
+    width: min(460px, 100%); background: #0a131d;
+    border: 1.5px solid rgba(0, 245, 160, 0.55); border-radius: 14px;
+    padding: 16px 18px; display: flex; flex-direction: column; gap: 12px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.85), 0 0 32px rgba(0, 245, 160, 0.16);
+  }
+  .studio-modal.amber { border-color: rgba(255, 184, 77, 0.65); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.85), 0 0 32px rgba(255, 184, 77, 0.18); }
+  .sm-hdr { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .sm-title { font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 800; color: var(--mint); letter-spacing: 0.5px; display: flex; align-items: center; gap: 7px; }
+  .studio-modal.amber .sm-title { color: var(--amber); }
+  .sm-steps {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px;
+    font-family: 'JetBrains Mono', monospace; font-size: 9.5px; color: #b7d2e4;
+  }
+  .sm-step {
+    padding: 7px 8px; border-radius: 8px; background: rgba(7, 13, 21, 0.85);
+    border: 1px solid var(--border); line-height: 1.3;
+  }
+  .sm-step strong { color: var(--mint); display: block; margin-bottom: 2px; }
+  .coach-box {
+    padding: 11px 13px; border-radius: 10px;
+    background: linear-gradient(145deg, rgba(0, 245, 160, 0.10), rgba(0, 196, 204, 0.08));
+    border: 1px solid rgba(0, 245, 160, 0.42); display: flex; flex-direction: column; gap: 5px;
+  }
+  .coach-kicker { font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 800; color: var(--mint); letter-spacing: 0.5px; text-transform: uppercase; }
+  .coach-quote { font-size: 14px; font-weight: 700; color: #fff; line-height: 1.4; }
+  .coach-quote em { color: var(--amber); font-style: normal; }
+  .coach-tip { font-size: 11.5px; color: var(--muted); line-height: 1.38; }
+  .sm-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .vu-track { height: 7px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+  .vu-fill { height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg, var(--mint), var(--amber), #ff4d6d); transition: width .07s linear; }
+  .sm-rec-btn {
+    width: 100%; min-height: 46px; border-radius: 10px; border: none; cursor: pointer;
+    background: linear-gradient(110deg, var(--teal), var(--mint)); color: #04120e;
+    font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 800; letter-spacing: 0.4px;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    box-shadow: 0 0 22px rgba(0, 245, 160, 0.30); transition: all .15s;
+  }
+  .sm-rec-btn.recording {
+    background: linear-gradient(110deg, #ff4d6d, #ff7a45); color: #fff;
+    box-shadow: 0 0 26px rgba(255, 77, 109, 0.52); animation: pulse 1.0s infinite;
+  }
+  .sm-rec-btn:disabled { opacity: 0.65; cursor: wait; }
+  .pill-btn.studio-key { padding: 5px 8px; color: var(--muted); border-color: rgba(36, 62, 86, 0.9); }
+  .pill-btn.studio-key.unlocked {
+    background: rgba(255, 184, 77, 0.18); border-color: var(--amber); color: var(--amber); font-weight: 800;
+    box-shadow: 0 0 12px rgba(255, 184, 77, 0.25);
+  }
+
   /* === MOBILE 390x844 RESPONSIVE ZERO-SCROLL === */
   @media (max-width: 920px) {
     .shell {
@@ -941,6 +997,10 @@
       <a class="pill-btn engine" href="https://nixfred.cloud" target="_blank" rel="noopener noreferrer" title="Build your own 100% private local AI stack at nixfred.cloud">
         <span>LOCAL AI<span class="hide-sm"> · $0 CLOUD</span></span>
       </a>
+      <button id="studioLockBtn" type="button" class="pill-btn studio-key" title="Unlock Verified Fred Studio Line (Boss Priority, Save to Library &amp; 1-Click @handle Spotlights)">
+        <svg id="studioLockIcon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <span id="studioLockLbl" class="hide-sm">STUDIO</span>
+      </button>
     </div>
   </header>
 
@@ -1126,9 +1186,9 @@
     <input id="askInput" class="ask-inp" type="text" maxlength="280" placeholder="Ask Larry or the crew a question (or drop an X link if you're Fred)...">
     <input id="askName" class="ask-inp ask-small" type="text" maxlength="32" placeholder="Your name">
     <input id="askLoc" class="ask-inp ask-small" type="text" maxlength="36" placeholder="Your city">
-    <button id="callInBtn" type="button" class="callin-btn" title="Record a live 15-second voice call-in (transcribed locally on CT 320 Whisper &amp; played ON AIR!)">
+    <button id="callInBtn" type="button" class="callin-btn" title="Open Live Studio Line 1 Call-In Booth (your real voice plays ON AIR right before Larry answers!)">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-      <span id="callInLbl" class="callin-lbl">CALL IN</span>
+      <span id="callInLbl" class="callin-lbl">CALL IN LIVE</span>
     </button>
     <button id="askSendBtn" type="button" class="ask-send">ASK &rarr;</button>
     <span id="askStatus" class="ask-status"></span>
@@ -1347,6 +1407,51 @@
   </div>
   <div id="toastMsg" class="toast-msg"></div>
   <div id="toastActs" class="toast-acts"></div>
+</div>
+
+<!-- LIVE VOICE CALL-IN COACHING BOOTH MODAL -->
+<div id="callInModal" class="studio-modal-bg" role="dialog" aria-modal="true" aria-label="Call In Live to NIX/FM Studio Line 1">
+  <div class="studio-modal">
+    <div class="sm-hdr">
+      <span class="sm-title"><span class="dot"></span>STUDIO LINE 1 · CALL IN LIVE</span>
+      <button type="button" class="drawer-close" id="callModalClose">&#10005;</button>
+    </div>
+    <div class="sm-steps">
+      <div class="sm-step"><strong>1. LINE 1 RINGS</strong>Host welcomes you live on the air.</div>
+      <div class="sm-step"><strong>2. YOUR VOICE AIRS</strong>Your real FM-filtered voice plays right in the booth.</div>
+      <div class="sm-step"><strong>3. LARRY REPLIES</strong>Larry &amp; co-host react directly to you!</div>
+    </div>
+    <div class="coach-box">
+      <span class="coach-kicker">How to sound 100% live on air (say it like this):</span>
+      <div id="coachQuote" class="coach-quote">"Hey Larry, it's <em>Fred</em> calling from <em>Atlanta</em> &mdash; [ask your question in 1 or 2 punchy sentences]!"</div>
+      <div class="coach-tip">Skip "can you hear me?" &mdash; our host introduces you right before your voice drops in. Keep it natural &amp; under 15 seconds so it blends straight into the show!</div>
+    </div>
+    <div class="sm-row">
+      <input id="ciName" class="ask-inp" type="text" maxlength="32" placeholder="Your name (e.g. Fred)">
+      <input id="ciLoc" class="ask-inp" type="text" maxlength="36" placeholder="Your city (e.g. Atlanta)">
+    </div>
+    <div class="vu-track"><div id="ciVuFill" class="vu-fill"></div></div>
+    <button id="ciRecBtn" type="button" class="sm-rec-btn">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+      <span id="ciRecLbl">START LIVE CALL-IN (UP TO 15s)</span>
+    </button>
+    <div id="ciStatus" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--mint);min-height:16px;text-align:center"></div>
+  </div>
+</div>
+
+<!-- VERIFIED FRED STUDIO UNLOCK MODAL -->
+<div id="unlockModal" class="studio-modal-bg" role="dialog" aria-modal="true" aria-label="Verified Fred Studio Line Unlock">
+  <div class="studio-modal amber">
+    <div class="sm-hdr">
+      <span class="sm-title">&#9733; VERIFIED FRED STUDIO LINE</span>
+      <button type="button" class="drawer-close" id="unlockModalClose">&#10005;</button>
+    </div>
+    <div id="unlockDesc" class="dos-txt">Unlock Fred's Direct Studio Line on this browser for 30 days: Boss priority queue, 1-click <code>@handle</code> 5-min X Spotlights, Save to Library, and Library management.</div>
+    <input id="studioPinInp" class="ask-inp" type="password" autocomplete="current-password" placeholder="Enter Fred's Studio PIN...">
+    <button id="studioUnlockSubmit" type="button" class="sm-rec-btn" style="background:linear-gradient(90deg,#ff9900,var(--amber));color:#170d00">UNLOCK STUDIO LINE &rarr;</button>
+    <button id="studioLockSubmit" type="button" class="drawer-close" style="display:none;width:100%">LOCK / SIGN OUT OF STUDIO LINE</button>
+    <div id="unlockStatus" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--amber);min-height:16px;text-align:center"></div>
+  </div>
 </div>
 
 <audio id="radioAudio" crossorigin="anonymous" preload="none"></audio>
@@ -2350,8 +2455,15 @@ async function submitAsk() {
     const d = await r.json();
     if (!r.ok || !d.ok) throw new Error(d.error || 'Could not queue question');
     qEl.value = '';
-    stEl.textContent = 'Queued! Larry & crew are prepping your answer.';
-    setTimeout(() => { stEl.textContent = ''; }, 7000);
+    stEl.textContent = d.message || 'Queued! Larry & crew are prepping your answer.';
+    if (d.isSpotlight) {
+      showToast(
+        '1-Click X Spotlight Armed!',
+        `Researching <strong>@${esc(d.spotlightHandle || '')}</strong> (X + GitHub + RAG) &amp; producing a full 5-min special with local GPU art. It will air next and auto-save to Library!`,
+        `<a class="primary" href="/library">OPEN CLIP LIBRARY &nearr;</a>`,
+      );
+    }
+    setTimeout(() => { stEl.textContent = ''; }, 9000);
   } catch (err) {
     stEl.textContent = err?.message || 'Error sending question';
   } finally {
@@ -2361,34 +2473,165 @@ async function submitAsk() {
 document.getElementById('askSendBtn').addEventListener('click', submitAsk);
 document.getElementById('askInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitAsk(); });
 
-// === LIVE VOICE CALL-IN RECORDER (CT 320 EARS WHISPER -> PLAYS REAL VOICE ON AIR!) ===
+// === VERIFIED FRED STUDIO UNLOCK MODAL (30-DAY SIGNED COOKIE ON RADIO.NIXFRED.COM!) ===
+const unlockModal = document.getElementById('unlockModal');
+const studioPinInp = document.getElementById('studioPinInp');
+const unlockStatus = document.getElementById('unlockStatus');
+const studioLockBtn = document.getElementById('studioLockBtn');
+
+function openUnlockModal() {
+  unlockStatus.textContent = '';
+  studioPinInp.value = '';
+  const lockSubmit = document.getElementById('studioLockSubmit');
+  const unlockSubmit = document.getElementById('studioUnlockSubmit');
+  if (isBossViewer) {
+    document.getElementById('unlockDesc').innerHTML = 'Your browser is currently unlocked as <strong>Verified Fred</strong> (Boss Priority, 1-click <code>@handle</code> Spotlights, Save &amp; Library delete).';
+    studioPinInp.style.display = 'none';
+    unlockSubmit.style.display = 'none';
+    lockSubmit.style.display = '';
+  } else {
+    document.getElementById('unlockDesc').innerHTML = 'Unlock Fred\'s Direct Studio Line on this browser for 30 days: Boss priority queue, 1-click <code>@handle</code> 5-min X Spotlights, Save to Library, and Library management.';
+    studioPinInp.style.display = '';
+    unlockSubmit.style.display = '';
+    lockSubmit.style.display = 'none';
+    setTimeout(() => studioPinInp.focus(), 60);
+  }
+  unlockModal.classList.add('open');
+}
+function closeUnlockModal() { unlockModal.classList.remove('open'); }
+studioLockBtn?.addEventListener('click', openUnlockModal);
+document.getElementById('unlockModalClose')?.addEventListener('click', closeUnlockModal);
+unlockModal.addEventListener('click', (e) => { if (e.target === unlockModal) closeUnlockModal(); });
+
+async function submitStudioUnlock() {
+  const pin = studioPinInp.value.trim();
+  if (!pin) return;
+  unlockStatus.textContent = 'Verifying Studio PIN...';
+  try {
+    const r = await fetch('/api/studio-unlock', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pin }),
+    });
+    const d = await r.json();
+    if (!r.ok || !d.ok) throw new Error(d.error || 'Invalid PIN');
+    closeUnlockModal();
+    await pollNowPlaying();
+    showToast('Verified Studio Line Unlocked!', 'Boss priority, 1-click @handle X Spotlights, Save to Library, and Library management are now active for 30 days.');
+  } catch (err) {
+    unlockStatus.textContent = err?.message || 'Unlock failed';
+  }
+}
+document.getElementById('studioUnlockSubmit')?.addEventListener('click', submitStudioUnlock);
+studioPinInp?.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitStudioUnlock(); });
+document.getElementById('studioLockSubmit')?.addEventListener('click', async () => {
+  await fetch('/api/studio-lock', { method: 'POST' }).catch(() => {});
+  closeUnlockModal();
+  await pollNowPlaying();
+  showToast('Studio Line Locked', 'Returned to standard listener view.');
+});
+
+// === CALLER-COACHED LIVE VOICE CALL-IN BOOTH (CT 320 WHISPER -> PLAYS REAL VOICE LIVE ON AIR!) ===
+const callInModal = document.getElementById('callInModal');
+const ciName = document.getElementById('ciName');
+const ciLoc = document.getElementById('ciLoc');
+const ciRecBtn = document.getElementById('ciRecBtn');
+const ciRecLbl = document.getElementById('ciRecLbl');
+const ciStatus = document.getElementById('ciStatus');
+const ciVuFill = document.getElementById('ciVuFill');
 let callRecorder = null;
 let callChunks = [];
 let callStream = null;
 let callTimer = null;
 let callSec = 0;
+let callVuRaf = null;
+let callVuCtx = null;
+
+function updateCoachQuote() {
+  const nm = (ciName.value || '').trim() || (isBossViewer ? 'Fred' : 'Alex');
+  const lc = (ciLoc.value || '').trim() || (isBossViewer ? 'Atlanta' : 'Chicago');
+  document.getElementById('coachQuote').innerHTML =
+    `"Hey Larry, it's <em>${esc(nm)}</em> calling from <em>${esc(lc)}</em> &mdash; [ask your question in 1 or 2 punchy sentences]!"`;
+}
+ciName?.addEventListener('input', updateCoachQuote);
+ciLoc?.addEventListener('input', updateCoachQuote);
+
+function stopCallVu() {
+  if (callVuRaf) { cancelAnimationFrame(callVuRaf); callVuRaf = null; }
+  if (callVuCtx) { try { callVuCtx.close(); } catch {} callVuCtx = null; }
+  if (ciVuFill) ciVuFill.style.width = '0%';
+}
 
 function stopCallInRecorder() {
   if (callTimer) { clearInterval(callTimer); callTimer = null; }
+  stopCallVu();
   if (callRecorder && callRecorder.state === 'recording') {
     try { callRecorder.stop(); } catch {}
   }
 }
 
-document.getElementById('callInBtn').addEventListener('click', async () => {
-  const btn = document.getElementById('callInBtn');
-  const lbl = document.getElementById('callInLbl');
+function openCallInModal() {
+  ciName.value = document.getElementById('askName').value.trim() || (isBossViewer ? 'Fred' : '');
+  ciLoc.value = document.getElementById('askLoc').value.trim() || (isBossViewer ? 'Atlanta' : '');
+  ciStatus.textContent = '';
+  updateCoachQuote();
+  callInModal.classList.add('open');
+}
+function closeCallInModal() {
+  if (callRecorder && callRecorder.state === 'recording') stopCallInRecorder();
+  callInModal.classList.remove('open');
+}
+
+document.getElementById('callInBtn').addEventListener('click', openCallInModal);
+document.getElementById('callModalClose')?.addEventListener('click', closeCallInModal);
+callInModal.addEventListener('click', (e) => { if (e.target === callInModal && !(callRecorder && callRecorder.state === 'recording')) closeCallInModal(); });
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (unlockModal.classList.contains('open')) closeUnlockModal();
+    if (callInModal.classList.contains('open') && !(callRecorder && callRecorder.state === 'recording')) closeCallInModal();
+  }
+});
+
+ciRecBtn?.addEventListener('click', async () => {
   const stEl = document.getElementById('askStatus');
   if (callRecorder && callRecorder.state === 'recording') {
     stopCallInRecorder();
     return;
   }
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-    showToast('Mic Unavailable', 'Browser microphone recording requires HTTPS and mic permission.');
+    ciStatus.textContent = 'Browser microphone recording requires HTTPS and mic permission.';
     return;
   }
   try {
-    callStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    // Sync fields back to footer bar
+    document.getElementById('askName').value = ciName.value.trim();
+    document.getElementById('askLoc').value = ciLoc.value.trim();
+
+    // Gently duck live radio audio while caller speaks so mic stays crystal-clean!
+    const prevVol = audio.volume;
+    if (playing) audio.volume = Math.min(prevVol, 0.08);
+
+    callStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    // Live mic VU meter so caller sees their voice is hot!
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      callVuCtx = new AC();
+      const src = callVuCtx.createMediaStreamSource(callStream);
+      const an = callVuCtx.createAnalyser();
+      an.fftSize = 256;
+      src.connect(an);
+      const buf = new Uint8Array(an.frequencyBinCount);
+      const tickVu = () => {
+        an.getByteTimeDomainData(buf);
+        let peak = 0;
+        for (let i = 0; i < buf.length; i++) peak = Math.max(peak, Math.abs(buf[i] - 128));
+        const pct = Math.min(100, Math.round((peak / 70) * 100));
+        if (ciVuFill) ciVuFill.style.width = pct + '%';
+        callVuRaf = requestAnimationFrame(tickVu);
+      };
+      tickVu();
+    } catch {}
+
     const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
       ? 'audio/webm;codecs=opus'
       : MediaRecorder.isTypeSupported('audio/mp4')
@@ -2398,50 +2641,54 @@ document.getElementById('callInBtn').addEventListener('click', async () => {
     callRecorder = mime ? new MediaRecorder(callStream, { mimeType: mime }) : new MediaRecorder(callStream);
     callRecorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) callChunks.push(ev.data); };
     callRecorder.onstop = async () => {
-      btn.classList.remove('recording');
+      ciRecBtn.classList.remove('recording');
+      stopCallVu();
+      if (playing) audio.volume = prevVol;
       if (callStream) { callStream.getTracks().forEach((t) => t.stop()); callStream = null; }
       const blob = new Blob(callChunks, { type: callRecorder?.mimeType || 'audio/webm' });
       callRecorder = null;
       if (blob.size < 1500) {
-        lbl.textContent = 'CALL IN';
+        ciRecLbl.textContent = 'START LIVE CALL-IN (UP TO 15s)';
+        ciStatus.textContent = 'Recording was too short — hold for at least 2 seconds.';
         return;
       }
-      btn.disabled = true;
-      lbl.textContent = 'WHISPER...';
-      if (stEl) stEl.textContent = 'Transcribing locally on CT 320 Whisper...';
+      ciRecBtn.disabled = true;
+      ciRecLbl.textContent = 'SENDING TO LINE 1 (WHISPER GPU)...';
+      ciStatus.textContent = 'Processing FM phone hybrid + transcribing locally on CT 320 Whisper...';
       try {
         const fd = new FormData();
         fd.append('audio', blob, 'callin.webm');
-        fd.append('name', document.getElementById('askName').value.trim());
-        fd.append('location', document.getElementById('askLoc').value.trim());
+        fd.append('name', ciName.value.trim());
+        fd.append('location', ciLoc.value.trim());
         const r = await fetch('/api/ask-voice', { method: 'POST', body: fd });
         const d = await r.json();
         if (!r.ok || !d.ok) throw new Error(d.error || 'Call-in failed');
+        closeCallInModal();
         showToast(
           'Line 1 Live! Your Voice Is Queued',
-          `<strong>Whisper heard:</strong> "${esc(d.transcript)}"<div style="color:var(--mint);margin-top:4px;font-family:monospace;font-size:11px">Your FM-processed voice will air next as Larry &amp; crew answer live!</div>`,
+          `<strong>Whisper heard:</strong> "${esc(d.transcript)}"<div style="color:var(--mint);margin-top:4px;font-family:monospace;font-size:11px">Studio Line 1 will ring next — your real FM-filtered voice will play on air right before Larry answers!</div>`,
         );
         if (stEl) stEl.textContent = 'Line 1 queued! Stay tuned to hear yourself on air.';
-        setTimeout(() => { if (stEl) stEl.textContent = ''; }, 8000);
+        setTimeout(() => { if (stEl) stEl.textContent = ''; }, 9000);
       } catch (err) {
-        showToast('Call-In Could Not Connect', esc(err?.message || 'Try recording again.'));
-        if (stEl) stEl.textContent = err?.message || 'Call-in failed';
+        ciStatus.textContent = err?.message || 'Call-in failed — try again.';
       } finally {
-        btn.disabled = false;
-        lbl.textContent = 'CALL IN';
+        ciRecBtn.disabled = false;
+        ciRecLbl.textContent = 'START LIVE CALL-IN (UP TO 15s)';
       }
     };
     callSec = 0;
     callRecorder.start();
-    btn.classList.add('recording');
-    lbl.textContent = 'STOP 0:00';
+    ciRecBtn.classList.add('recording');
+    ciRecLbl.textContent = 'STOP & SEND TO LINE 1 (0:00 / 0:15)';
+    ciStatus.textContent = 'LIVE MIC HOT — speak your intro & question now!';
     callTimer = setInterval(() => {
       callSec += 1;
-      lbl.textContent = `STOP 0:${String(callSec).padStart(2, '0')}`;
+      ciRecLbl.textContent = `STOP & SEND TO LINE 1 (0:${String(callSec).padStart(2, '0')} / 0:15)`;
       if (callSec >= 15) stopCallInRecorder();
     }, 1000);
   } catch (err) {
-    showToast('Microphone Access Needed', 'Allow mic access in your browser to call in live to NIX/FM.');
+    ciStatus.textContent = 'Allow microphone access in your browser to call in live.';
   }
 });
 
@@ -2467,6 +2714,16 @@ async function pollNowPlaying() {
     askBar.classList.toggle('boss', isBossViewer);
     document.getElementById('askTag').textContent = isBossViewer ? 'DIRECT STUDIO LINE · FRED' : 'ASK LARRY ON AIR';
     document.getElementById('askSendBtn').innerHTML = isBossViewer ? 'SEND AS FRED &rarr;' : 'ASK &rarr;';
+    const askInp = document.getElementById('askInput');
+    if (askInp) {
+      askInp.placeholder = isBossViewer
+        ? 'Ask Larry, drop @handle for a 1-click 5-min Spotlight, or paste an X link...'
+        : 'Ask Larry or the crew a question (or tap CALL IN LIVE to speak on air)...';
+    }
+    const lockBtn = document.getElementById('studioLockBtn');
+    const lockLbl = document.getElementById('studioLockLbl');
+    if (lockBtn) lockBtn.classList.toggle('unlocked', isBossViewer);
+    if (lockLbl) lockLbl.textContent = isBossViewer ? 'FRED' : 'STUDIO';
 
     if (d.geo) renderGeoPanel(d.geo, d.listeners);
 
