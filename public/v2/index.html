@@ -164,14 +164,35 @@
   .src-url { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .src-cta { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 800; color: var(--mint); flex-shrink: 0; }
 
-  /* STUDIO ENGINE TELEMETRY STRIP (BALANCES LEFT STAGE ON DESKTOP; OPENS LIVE TELEMETRY HUD) */
+  /* STUDIO ENGINE TELEMETRY STRIP (LIVE HEX CPU/GPU/VRAM/RAM — ZERO DISK + LIVE PIPELINE TICKER) */
   .studio-pulse {
-    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px;
-    padding: 9px 10px; border-radius: 10px; cursor: pointer;
-    background: rgba(11, 20, 30, 0.72); border: 1px solid rgba(36, 62, 86, 0.72);
+    display: flex; flex-direction: column; gap: 6px;
+    padding: 8px 10px; border-radius: 10px; cursor: pointer; flex-shrink: 0;
+    background: rgba(11, 20, 30, 0.78); border: 1px solid rgba(36, 62, 86, 0.78);
     transition: border-color .15s, background .15s;
   }
   .studio-pulse:hover { border-color: rgba(0, 245, 160, 0.55); background: rgba(0, 245, 160, 0.08); }
+  .hex-gauges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+  .hg-cell { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .hg-top { display: flex; justify-content: space-between; align-items: baseline; gap: 3px; font-family: 'JetBrains Mono', monospace; font-size: 9.5px; }
+  .hg-k { color: var(--muted); font-weight: 700; }
+  .hg-v { color: var(--mint); font-weight: 800; white-space: nowrap; }
+  .hg-v.amber { color: var(--amber); }
+  .hg-v.teal { color: var(--teal); }
+  .hg-bar { height: 4px; border-radius: 99px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+  .hg-fill { height: 100%; width: 0%; border-radius: 99px; background: var(--mint); transition: width .6s ease; }
+  .hg-fill.gpu { background: linear-gradient(90deg, var(--teal), var(--amber)); }
+  .hg-fill.vram { background: var(--teal); }
+  .hg-fill.ram { background: #7dd3fc; }
+  .pipe-ticker {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding-top: 5px; border-top: 1px solid rgba(36, 62, 86, 0.5);
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #b7d2e4; min-width: 0;
+  }
+  .pipe-left { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; }
+  .pipe-led { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 8px var(--mint); flex-shrink: 0; animation: pulse 1.6s infinite; }
+  .pipe-txt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pipe-odo { color: var(--amber); font-weight: 800; flex-shrink: 0; }
   .sp-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .sp-k { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
   .sp-v { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800; color: var(--mint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -275,9 +296,15 @@
   .host-chip:hover { border-color: var(--teal); transform: translateY(-1px); }
   .host-chip.speaking {
     border-color: var(--mint); background: rgba(0, 245, 160, 0.12);
-    box-shadow: 0 0 16px rgba(0, 245, 160, 0.32);
+    box-shadow: 0 0 calc(14px + var(--voice-amp, 0) * 26px) rgba(0, 245, 160, calc(0.32 + var(--voice-amp, 0) * 0.55));
   }
-  .host-chip.larry.speaking { box-shadow: 0 0 20px rgba(0, 245, 160, 0.48); }
+  .host-chip.speaking .host-av {
+    border-color: var(--mint);
+    box-shadow: 0 0 calc(6px + var(--voice-amp, 0) * 18px) rgba(0, 245, 160, calc(0.45 + var(--voice-amp, 0) * 0.5));
+    transform: scale(calc(1 + var(--voice-amp, 0) * 0.09));
+    transition: transform .08s linear;
+  }
+  .host-chip.larry.speaking { box-shadow: 0 0 calc(18px + var(--voice-amp, 0) * 28px) rgba(0, 245, 160, calc(0.45 + var(--voice-amp, 0) * 0.5)); }
   .host-av {
     width: 34px; height: 34px; border-radius: 50%; object-fit: cover;
     border: 1.5px solid rgba(255, 255, 255, 0.25); flex-shrink: 0; background: #070b10;
@@ -455,25 +482,67 @@
   .hc-fred strong { color: var(--amber); }
   .hc-hint { font-family: 'JetBrains Mono', monospace; font-size: 9.5px; color: var(--mint); }
 
-  /* SLIDE-OVER DRAWER (HOST DOSSIER & LOCAL AI ENGINE HUD) */
+  /* LIVE VOICE CALL-IN BUTTON (CT 320 WHISPER) */
+  .callin-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    padding: 8px 11px; border-radius: 7px; cursor: pointer; flex-shrink: 0;
+    border: 1.5px solid rgba(0, 196, 204, 0.55); background: rgba(0, 196, 204, 0.12);
+    color: var(--teal); font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800;
+    white-space: nowrap; transition: all .15s;
+  }
+  .callin-btn:hover:not(:disabled) { border-color: var(--mint); color: var(--mint); background: rgba(0, 245, 160, 0.14); }
+  .callin-btn.recording {
+    border-color: #ff4d6d; background: rgba(255, 77, 109, 0.22); color: #ff6b85;
+    box-shadow: 0 0 18px rgba(255, 77, 109, 0.45); animation: pulse 0.9s infinite;
+  }
+  .callin-btn:disabled { opacity: 0.6; cursor: wait; }
+
+  /* SLIDE-OVER DRAWER (HOST DOSSIER & LOCAL AI ENGINE HUD — MOBILE SAFE-AREA PROOF!) */
   .drawer-backdrop {
-    position: fixed; inset: 0; z-index: 980; background: rgba(4, 8, 13, 0.72);
-    backdrop-filter: blur(5px); display: none; justify-content: flex-end;
+    position: fixed; inset: 0; z-index: 980; background: rgba(4, 8, 13, 0.78);
+    backdrop-filter: blur(6px); display: none; justify-content: flex-end;
   }
   .drawer-backdrop.open { display: flex; }
   .drawer {
-    width: min(460px, 94vw); height: 100%; background: #0a121b;
-    border-left: 1.5px solid rgba(0, 245, 160, 0.42); padding: 18px;
-    display: flex; flex-direction: column; gap: 12px; overflow-y: auto;
+    width: min(480px, 100vw); height: 100%; height: 100dvh; background: #0a121b;
+    border-left: 1.5px solid rgba(0, 245, 160, 0.42);
+    display: flex; flex-direction: column; overflow: hidden;
     box-shadow: -12px 0 42px rgba(0, 0, 0, 0.75);
   }
-  .drawer-hdr { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-  .drawer-close {
-    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800;
-    padding: 5px 10px; border-radius: 7px; border: 1px solid var(--border);
-    background: var(--panel2); color: var(--text); cursor: pointer;
+  .drawer-hdr {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: max(14px, calc(env(safe-area-inset-top) + 10px)) 16px 12px;
+    background: rgba(10, 18, 27, 0.96); border-bottom: 1px solid var(--border);
+    flex-shrink: 0; z-index: 5;
   }
-  .drawer-close:hover { border-color: var(--mint); color: var(--mint); }
+  .drawer-scroll {
+    flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: 14px 16px; display: flex; flex-direction: column; gap: 11px;
+    scrollbar-width: thin; scrollbar-color: #21374b transparent;
+  }
+  .drawer-scroll::-webkit-scrollbar { width: 5px; }
+  .drawer-scroll::-webkit-scrollbar-thumb { background: #21374b; border-radius: 99px; }
+  .drawer-foot {
+    padding: 10px 16px max(12px, calc(env(safe-area-inset-bottom) + 8px));
+    background: rgba(10, 18, 27, 0.96); border-top: 1px solid var(--border);
+    flex-shrink: 0; display: flex; gap: 8px;
+  }
+  .drawer-back-full {
+    width: 100%; min-height: 44px; border-radius: 9px; border: 1.5px solid rgba(0, 245, 160, 0.55);
+    background: rgba(0, 245, 160, 0.14); color: var(--mint); cursor: pointer;
+    font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 800; letter-spacing: 0.4px;
+  }
+  .drawer-close {
+    font-family: 'JetBrains Mono', monospace; font-size: 11.5px; font-weight: 800;
+    min-height: 38px; padding: 7px 12px; border-radius: 8px; border: 1.5px solid rgba(0, 245, 160, 0.45);
+    background: rgba(0, 245, 160, 0.10); color: var(--mint); cursor: pointer; flex-shrink: 0;
+  }
+  .drawer-close:hover { border-color: #fff; color: #fff; }
+  canvas#hexSpark { width: 100%; height: 92px; display: block; border-radius: 7px; background: #060b12; border: 1px solid rgba(36, 62, 86, 0.7); }
+  .odo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .odo-card { background: rgba(7, 11, 16, 0.72); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+  .odo-v { font-family: 'JetBrains Mono', monospace; font-size: 17px; font-weight: 800; color: var(--mint); }
+  .odo-k { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--muted); text-transform: uppercase; margin-top: 2px; }
   .dos-hero { display: flex; gap: 14px; align-items: center; }
   .dos-pic { width: 96px; height: 96px; border-radius: 14px; object-fit: cover; border: 2px solid var(--mint); flex-shrink: 0; }
   .dos-sec { background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px; display: flex; flex-direction: column; gap: 5px; }
@@ -528,7 +597,10 @@
     .action-dock { gap: 5px; }
     .btn-x { padding: 8px 9px; font-size: 10.5px; }
     .btn-sec { padding: 8px 8px; font-size: 10px; }
-    .studio-pulse, .react-row { display: none; }
+    .react-row { display: none; }
+    .studio-pulse { padding: 5px 8px; gap: 4px; }
+    .hg-top { font-size: 8.5px; }
+    .pipe-ticker { display: none; }
 
     .stage-right { flex: 1; padding: 8px; gap: 7px; }
     .tab-btn { font-size: 10px; padding: 6px 4px; }
@@ -538,10 +610,14 @@
     .geo-map-box { height: 145px; }
     .geo-stats-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
-    footer.ask-bar { padding: 0 8px; gap: 6px; }
-    .ask-tag, .ask-small, .mic-slot, .ask-status { display: none; }
+    footer.ask-bar { padding: 0 7px; gap: 5px; }
+    .ask-tag, .ask-small, .ask-status { display: none; }
     .ask-inp { font-size: 16px; padding: 7px 9px; }
-    .ask-send { padding: 8px 11px; font-size: 11px; }
+    .callin-btn { padding: 8px 9px; font-size: 10px; }
+    .callin-btn .callin-lbl { display: none; }
+    .callin-btn.recording .callin-lbl { display: inline; }
+    .ask-send { padding: 8px 10px; font-size: 11px; }
+    .drawer { width: 100vw; border-left: none; }
     .hover-card { display: none !important; }
   }
 </style>
@@ -620,18 +696,31 @@
         <span class="src-cta">OPEN &nearr;</span>
       </a>
 
-      <div id="engineHudBtn" class="studio-pulse" role="button" tabindex="0" title="Click to inspect live local AI hardware telemetry on hex &amp; VM 130">
-        <div class="sp-cell">
-          <span class="sp-k">Local Script LLM</span>
-          <span class="sp-v">qwen3-coder:30b</span>
+      <div id="engineHudBtn" class="studio-pulse" role="button" tabindex="0" title="Click for live hex sparkline &amp; 100% local AI telemetry (CPU / GPU / VRAM / RAM — zero disk)">
+        <div class="hex-gauges">
+          <div class="hg-cell">
+            <div class="hg-top"><span class="hg-k">CPU</span><span id="hgCpuV" class="hg-v">--%</span></div>
+            <div class="hg-bar"><div id="hgCpuB" class="hg-fill"></div></div>
+          </div>
+          <div class="hg-cell">
+            <div class="hg-top"><span class="hg-k">GPU</span><span id="hgGpuV" class="hg-v amber">--%</span></div>
+            <div class="hg-bar"><div id="hgGpuB" class="hg-fill gpu"></div></div>
+          </div>
+          <div class="hg-cell">
+            <div class="hg-top"><span class="hg-k">VRAM</span><span id="hgVramV" class="hg-v teal">--G</span></div>
+            <div class="hg-bar"><div id="hgVramB" class="hg-fill vram"></div></div>
+          </div>
+          <div class="hg-cell">
+            <div class="hg-top"><span class="hg-k">RAM</span><span id="hgRamV" class="hg-v">--G</span></div>
+            <div class="hg-bar"><div id="hgRamB" class="hg-fill ram"></div></div>
+          </div>
         </div>
-        <div class="sp-cell">
-          <span class="sp-k">Live Segment Art</span>
-          <span id="spArtVal" class="sp-v teal">MOSS-Image-SFT</span>
-        </div>
-        <div class="sp-cell">
-          <span class="sp-k">Cloud API Spend</span>
-          <span class="sp-v amber">$0.00 / 100% LOCAL</span>
+        <div class="pipe-ticker">
+          <div class="pipe-left">
+            <span class="pipe-led"></span>
+            <span id="pipeTxt" class="pipe-txt">LOCAL STUDIO: qwen3-coder:30b + MOSS-Image-SFT standing by...</span>
+          </div>
+          <span id="pipeOdo" class="pipe-odo">$0 CLOUD</span>
         </div>
       </div>
 
@@ -729,9 +818,10 @@
     <input id="askInput" class="ask-inp" type="text" maxlength="280" placeholder="Ask Larry or the crew a question (or drop an X link if you're Fred)...">
     <input id="askName" class="ask-inp ask-small" type="text" maxlength="32" placeholder="Your name">
     <input id="askLoc" class="ask-inp ask-small" type="text" maxlength="36" placeholder="Your city">
-    <span class="mic-slot" title="Live 15-second Voice Call-Ins via Local Whisper (CT 320 ears) arriving in NIX/FM 2.1">
-      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;margin-right:3px"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>CALL-IN v2.1
-    </span>
+    <button id="callInBtn" type="button" class="callin-btn" title="Record a live 15-second voice call-in (transcribed locally on CT 320 Whisper &amp; played ON AIR!)">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+      <span id="callInLbl" class="callin-lbl">CALL IN</span>
+    </button>
     <button id="askSendBtn" type="button" class="ask-send">ASK &rarr;</button>
     <span id="askStatus" class="ask-status"></span>
   </footer>
@@ -831,6 +921,7 @@ function togglePlay() {
 }
 playBtn.addEventListener('click', togglePlay);
 
+let lastMapTick = 0;
 function drawViz() {
   requestAnimationFrame(drawViz);
   const w = vizCanvas.width, h = vizCanvas.height;
@@ -838,14 +929,25 @@ function drawViz() {
   const bars = 36;
   const gap = 4;
   const bw = (w - gap * (bars - 1)) / bars;
+  let energySum = 0;
   if (playing && analyser && freqData) {
     analyser.getByteFrequencyData(freqData);
   }
   for (let i = 0; i < bars; i++) {
     const v = playing && freqData ? (freqData[i % freqData.length] || 0) / 255 : (0.08 + 0.05 * Math.sin(Date.now() / 420 + i * 0.4));
+    energySum += v;
     const bh = Math.max(3, v * h);
     vizCtx.fillStyle = i % 3 === 0 ? '#00c4cc' : '#00f5a0';
     vizCtx.fillRect(i * (bw + gap), h - bh, bw, bh);
+  }
+  // Drive audio-reactive portrait pulse on the active in-booth speaker!
+  const amp = playing ? Math.min(1, (energySum / bars) * 2.1) : 0;
+  document.documentElement.style.setProperty('--voice-amp', amp.toFixed(3));
+  // Smooth 12 fps radar ping pulse when the Global Listener Map tab is open
+  const now = performance.now();
+  if (lastGeo && document.getElementById('tab-listeners')?.classList.contains('active') && now - lastMapTick > 80) {
+    lastMapTick = now;
+    drawWorldMap(lastGeo);
   }
 }
 drawViz();
@@ -925,18 +1027,67 @@ function hideHoverCard() { hoverCard.classList.remove('show'); }
 
 const drawerBg = document.getElementById('drawerBg');
 const drawerBody = document.getElementById('drawerBody');
-function closeDrawer() { drawerBg.classList.remove('open'); }
+let drawerHistoryPushed = false;
+
+function closeDrawer(fromPopState = false) {
+  if (!drawerBg.classList.contains('open')) return;
+  drawerBg.classList.remove('open');
+  if (drawerHistoryPushed && !fromPopState) {
+    drawerHistoryPushed = false;
+    try { history.back(); } catch {}
+  } else {
+    drawerHistoryPushed = false;
+  }
+}
+
+function openDrawerShell(kickerHtml, innerHtml) {
+  drawerBody.innerHTML = `
+    <div class="drawer-hdr">
+      <button type="button" class="drawer-close" id="dBackTopBtn">&larr; BACK</button>
+      <span class="dos-kicker" style="text-align:center;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${kickerHtml}</span>
+      <button type="button" class="drawer-close" id="dCloseBtn">&#10005;</button>
+    </div>
+    <div class="drawer-scroll">${innerHtml}</div>
+    <div class="drawer-foot">
+      <button type="button" class="drawer-back-full" id="dBackFootBtn">&larr; BACK TO STUDIO</button>
+    </div>
+  `;
+  document.getElementById('dBackTopBtn')?.addEventListener('click', () => closeDrawer());
+  document.getElementById('dCloseBtn')?.addEventListener('click', () => closeDrawer());
+  document.getElementById('dBackFootBtn')?.addEventListener('click', () => closeDrawer());
+  const wasOpen = drawerBg.classList.contains('open');
+  drawerBg.classList.add('open');
+  if (!wasOpen) {
+    try {
+      history.pushState({ nixfmDrawer: true }, '');
+      drawerHistoryPushed = true;
+    } catch {}
+  }
+}
+
 drawerBg.addEventListener('click', (e) => { if (e.target === drawerBg) closeDrawer(); });
+window.addEventListener('popstate', () => { if (drawerBg.classList.contains('open')) closeDrawer(true); });
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && drawerBg.classList.contains('open')) closeDrawer(); });
+
+// Native iOS-style swipe-right-to-close gesture on the drawer!
+let touchStartX = 0, touchStartY = 0;
+drawerBody.addEventListener('touchstart', (e) => {
+  const t = e.touches?.[0];
+  if (t) { touchStartX = t.clientX; touchStartY = t.clientY; }
+}, { passive: true });
+drawerBody.addEventListener('touchend', (e) => {
+  const t = e.changedTouches?.[0];
+  if (!t) return;
+  const dx = t.clientX - touchStartX;
+  const dy = Math.abs(t.clientY - touchStartY);
+  if (dx > 75 && dy < 65) closeDrawer();
+}, { passive: true });
 
 function openCastDossier(castId) {
   hideHoverCard();
   const p = findCast(castId);
   if (!p) return;
-  drawerBody.innerHTML = `
-    <div class="drawer-hdr">
-      <span class="dos-kicker">NIX/FM 2.0 STUDIO DOSSIER</span>
-      <button type="button" class="drawer-close" id="dCloseBtn">CLOSE &#10005;</button>
-    </div>
+  openDrawerShell('STUDIO DOSSIER', `
     <div class="dos-hero">
       <img class="dos-pic" src="${esc(p.portraitUrl)}" alt="${esc(p.name)}">
       <div>
@@ -969,9 +1120,7 @@ function openCastDossier(castId) {
         <div class="dos-txt">${esc(p.lastHeardOn.title)} (${fmtTime(p.lastHeardOn.durationSec)})</div>
       </div>
     ` : ''}
-  `;
-  document.getElementById('dCloseBtn').addEventListener('click', closeDrawer);
-  drawerBg.classList.add('open');
+  `);
 }
 
 // Delegated hover & click for ALL host portraits across Booth, Transcript, and Crew Grid
@@ -996,33 +1145,83 @@ document.addEventListener('click', (e) => {
   if (el) openCastDossier(el.getAttribute('data-cast-id'));
 });
 
+function drawHexSparkline(hist) {
+  const c = document.getElementById('hexSpark');
+  if (!c || !Array.isArray(hist) || hist.length < 2) return;
+  const ctx = c.getContext('2d');
+  const w = c.width, h = c.height;
+  ctx.clearRect(0, 0, w, h);
+  ctx.strokeStyle = 'rgba(36, 62, 86, 0.45)';
+  ctx.lineWidth = 1;
+  for (let y = 1; y <= 3; y++) {
+    ctx.beginPath(); ctx.moveTo(0, (h / 4) * y); ctx.lineTo(w, (h / 4) * y); ctx.stroke();
+  }
+  const plot = (vals, color) => {
+    ctx.beginPath();
+    vals.forEach((v, i) => {
+      const x = (i / Math.max(1, vals.length - 1)) * w;
+      const y = h - (Math.max(0, Math.min(100, v)) / 100) * (h - 10) - 5;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  };
+  plot(hist.map((s) => (s.vramUsedGb / Math.max(1, s.vramTotalGb)) * 100), '#00c4cc');
+  plot(hist.map((s) => s.cpuPct), '#00f5a0');
+  plot(hist.map((s) => s.gpuPct), '#ffb84d');
+}
+
+function fmtBigNum(n) {
+  const v = Number(n || 0);
+  if (v >= 1_000_000) return (v / 1_000_000).toFixed(2) + 'M';
+  if (v >= 1_000) return (v / 1_000).toFixed(1) + 'K';
+  return String(Math.round(v));
+}
+
 // === LOCAL AI ENGINE PROOF HUD DRAWER ===
-document.getElementById('engineHudBtn').addEventListener('click', async () => {
-  drawerBody.innerHTML = `<div class="drawer-hdr"><span class="dos-kicker">&#9889; LIVE LOCAL AI ENGINE TELEMETRY</span><button type="button" class="drawer-close" id="dCloseBtn">CLOSE &#10005;</button></div><div class="dos-txt">Querying hex (Minisforum MS-S1 MAX) &amp; VM 130...</div>`;
-  document.getElementById('dCloseBtn').addEventListener('click', closeDrawer);
-  drawerBg.classList.add('open');
+async function openTelemetryHud() {
+  openDrawerShell('&#9889; LIVE LOCAL AI TELEMETRY', `<div class="dos-txt">Querying hex (Minisforum MS-S1 MAX) &amp; VM 130...</div>`);
   try {
     const r = await fetch('/api/v2/telemetry', { cache: 'no-store' });
     const d = await r.json();
+    const hm = d.hexMetrics;
+    const odo = d.odometer || {};
     const mHtml = (d.ollama?.models || []).length
       ? d.ollama.models.map((m) => `<div><strong style="color:var(--mint)">${esc(m.name)}</strong> · ${esc(String(m.vramGb))} GB VRAM · ${esc(String(m.ctx))} ctx</div>`).join('')
       : '<div style="color:var(--muted)">Idle in VRAM (wakes on next script)</div>';
     const artLast = d.flux?.lastRender
       ? `Last painted <strong>${esc(d.flux.lastRender.title || d.flux.lastRender.segmentId)}</strong> in <strong style="color:var(--mint)">${esc(String(d.flux.lastRender.renderSec))}s</strong> (${esc(d.flux.lastRender.model)})`
       : 'Standing by for next live segment render';
-    drawerBody.innerHTML = `
-      <div class="drawer-hdr">
-        <span class="dos-kicker">&#9889; 100% LOCAL AI ENGINE PROOF</span>
-        <button type="button" class="drawer-close" id="dCloseBtn">CLOSE &#10005;</button>
-      </div>
+    openDrawerShell('&#9889; 100% LOCAL AI ENGINE PROOF', `
       <div class="dos-sec" style="border-color:rgba(0,245,160,0.45)">
         <div class="dos-kicker">Cloud API Spend Today</div>
-        <div style="font-family:'JetBrains Mono',monospace;font-size:32px;font-weight:800;color:var(--mint)">${esc(d.cloudSpendUsd || '$0.00')}</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:30px;font-weight:800;color:var(--mint)">${esc(d.cloudSpendUsd || '$0.00')}</div>
         <div class="dos-txt">${esc(d.hardware)}</div>
+      </div>
+      ${hm ? `
+      <div class="dos-sec">
+        <div class="dos-kicker">Live hex Silicon (CPU · GPU · VRAM · RAM)</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:11.5px;display:flex;flex-wrap:wrap;gap:10px;color:#fff">
+          <span><strong style="color:var(--mint)">CPU</strong> ${esc(String(hm.cpuPct))}%</span>
+          <span><strong style="color:var(--amber)">GPU</strong> ${esc(String(hm.gpuPct))}% (${esc(String(hm.gpuTempC))}&deg;C)</span>
+          <span><strong style="color:var(--teal)">VRAM</strong> ${esc(String(hm.vramUsedGb))}/${esc(String(hm.vramTotalGb))}G</span>
+          <span><strong style="color:#7dd3fc">RAM</strong> ${esc(String(hm.ramUsedGb))}/${esc(String(hm.ramTotalGb))}G</span>
+        </div>
+        <canvas id="hexSpark" width="420" height="92" style="margin-top:4px"></canvas>
+      </div>` : ''}
+      <div class="dos-sec">
+        <div class="dos-kicker">Cumulative Local AI Odometer</div>
+        <div class="odo-grid">
+          <div class="odo-card"><div class="odo-v">${esc(fmtBigNum(odo.totalTokens))}</div><div class="odo-k">Local Tokens</div></div>
+          <div class="odo-card"><div class="odo-v" style="color:var(--amber)">$${esc(String(odo.cloudDollarsSaved || 0))}</div><div class="odo-k">Cloud Bill Saved</div></div>
+          <div class="odo-card"><div class="odo-v" style="color:var(--teal)">${esc(String(odo.totalArtPainted || 0))}</div><div class="odo-k">GPU Artworks Painted</div></div>
+          <div class="odo-card"><div class="odo-v">${esc(String(Math.round((odo.totalVoiceSec || 0) / 60)))}m</div><div class="odo-k">Local Voice Air Time</div></div>
+        </div>
       </div>
       <div class="dos-sec">
         <div class="dos-kicker">Script &amp; Lore LLM (Ollama on hex CT 300)</div>
-        <div class="dos-txt">Status: <strong style="color:${d.ollama?.online ? 'var(--mint)' : 'var(--amber)'}">${d.ollama?.online ? 'ONLINE' : 'STANDBY'}</strong></div>
+        <div class="dos-txt">Status: <strong style="color:${d.ollama?.online ? 'var(--mint)' : 'var(--amber)'}">${d.ollama?.online ? 'ONLINE' : 'STANDBY'}</strong> · ${esc(d.pipeline?.label || 'Ready')}</div>
         <div class="dos-txt" style="font-family:'JetBrains Mono',monospace;font-size:11.5px">${mHtml}</div>
       </div>
       <div class="dos-sec">
@@ -1031,17 +1230,18 @@ document.getElementById('engineHudBtn').addEventListener('click', async () => {
         <div class="dos-txt">${artLast}</div>
       </div>
       <div class="dos-sec">
-        <div class="dos-kicker">Voice Synthesis &amp; Broadcast Mastering (VM 130)</div>
+        <div class="dos-kicker">Voice Synthesis &amp; Call-Ins (VM 130 + CT 320 Whisper)</div>
         <div class="dos-txt">${esc(d.tts?.engine || '')}<br>${esc(d.tts?.mastering || '')}</div>
       </div>
       <div class="dos-sec">
         <div class="dos-kicker">Global Listener Footprint</div>
         <div class="dos-txt"><strong>${esc(String(d.geoStats?.uniqueCities || 1))}</strong> cities across <strong>${esc(String(d.geoStats?.uniqueCountries || 1))}</strong> countries (${esc(String(d.geoStats?.totalSessions || 1))} total sessions, zero raw IPs stored).</div>
       </div>
-    `;
-    document.getElementById('dCloseBtn').addEventListener('click', closeDrawer);
+    `);
+    if (d.hexHistory) drawHexSparkline(d.hexHistory);
   } catch {}
-});
+}
+document.getElementById('engineHudBtn').addEventListener('click', openTelemetryHud);
 
 // === WORLD LISTENER MAP RENDERER ===
 function proj(lat, lon, w, h) {
@@ -1116,15 +1316,23 @@ function drawWorldMap(geo) {
     }
   }
 
-  // Draw live listener glowing mint beacons
+  // Draw live listener glowing mint beacons + animated expanding radar ping rings!
+  const phase = (Date.now() % 2200) / 2200;
   for (const pt of geo?.liveCities || []) {
     const [x, y] = proj(pt.lat, pt.lon, w, h);
+    const ringR = 5 + phase * 18;
     ctx.beginPath();
-    ctx.arc(x, y, 11, 0, Math.PI * 2);
+    ctx.arc(x, y, ringR, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(0, 245, 160, ${(1 - phase) * 0.72})`;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(x, y, 10, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(0, 245, 160, 0.22)';
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(x, y, 5, 0, Math.PI * 2);
+    ctx.arc(x, y, 4.8, 0, Math.PI * 2);
     ctx.fillStyle = '#00f5a0';
     ctx.fill();
   }
@@ -1207,7 +1415,7 @@ async function runPostToX(segmentId, btnEl) {
     showToast(
       'X Post Ready + Rendering MP4',
       `${esc(d.title)}<div id="tMp4St" style="color:var(--mint);margin-top:4px;font-family:monospace;font-size:11px">Rendering 1280x720 X Audiogram MP4...</div>`,
-      `<a class="primary" href="${esc(d.xShareUrl)}" target="_blank" rel="noopener">OPEN PRE-FILLED &#120143; POST &nearr;</a><button type="button" id="tDlAgain">DOWNLOAD MP4 &darr;</button>`,
+      `<a class="primary" href="${esc(d.xShareUrl)}" target="_blank" rel="noopener">OPEN PRE-FILLED &#120143; POST &nearr;</a>${d.xReplyUrl ? `<a href="${esc(d.xReplyUrl)}" target="_blank" rel="noopener" style="border-color:var(--amber);color:var(--amber)">&#8617; REPLY ${d.xHandle ? '@' + esc(d.xHandle) : 'AUTHOR'}</a>` : ''}<button type="button" id="tDlAgain">DOWNLOAD MP4 &darr;</button>`,
     );
     document.getElementById('tDlAgain')?.addEventListener('click', () => runDownloadMp4(d.segmentId, document.getElementById('tDlAgain'), d.clipId));
 
@@ -1362,6 +1570,90 @@ async function submitAsk() {
 document.getElementById('askSendBtn').addEventListener('click', submitAsk);
 document.getElementById('askInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitAsk(); });
 
+// === LIVE VOICE CALL-IN RECORDER (CT 320 EARS WHISPER -> PLAYS REAL VOICE ON AIR!) ===
+let callRecorder = null;
+let callChunks = [];
+let callStream = null;
+let callTimer = null;
+let callSec = 0;
+
+function stopCallInRecorder() {
+  if (callTimer) { clearInterval(callTimer); callTimer = null; }
+  if (callRecorder && callRecorder.state === 'recording') {
+    try { callRecorder.stop(); } catch {}
+  }
+}
+
+document.getElementById('callInBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('callInBtn');
+  const lbl = document.getElementById('callInLbl');
+  const stEl = document.getElementById('askStatus');
+  if (callRecorder && callRecorder.state === 'recording') {
+    stopCallInRecorder();
+    return;
+  }
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+    showToast('Mic Unavailable', 'Browser microphone recording requires HTTPS and mic permission.');
+    return;
+  }
+  try {
+    callStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+      ? 'audio/webm;codecs=opus'
+      : MediaRecorder.isTypeSupported('audio/mp4')
+        ? 'audio/mp4'
+        : '';
+    callChunks = [];
+    callRecorder = mime ? new MediaRecorder(callStream, { mimeType: mime }) : new MediaRecorder(callStream);
+    callRecorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) callChunks.push(ev.data); };
+    callRecorder.onstop = async () => {
+      btn.classList.remove('recording');
+      if (callStream) { callStream.getTracks().forEach((t) => t.stop()); callStream = null; }
+      const blob = new Blob(callChunks, { type: callRecorder?.mimeType || 'audio/webm' });
+      callRecorder = null;
+      if (blob.size < 1500) {
+        lbl.textContent = 'CALL IN';
+        return;
+      }
+      btn.disabled = true;
+      lbl.textContent = 'WHISPER...';
+      if (stEl) stEl.textContent = 'Transcribing locally on CT 320 Whisper...';
+      try {
+        const fd = new FormData();
+        fd.append('audio', blob, 'callin.webm');
+        fd.append('name', document.getElementById('askName').value.trim());
+        fd.append('location', document.getElementById('askLoc').value.trim());
+        const r = await fetch('/api/ask-voice', { method: 'POST', body: fd });
+        const d = await r.json();
+        if (!r.ok || !d.ok) throw new Error(d.error || 'Call-in failed');
+        showToast(
+          'Line 1 Live! Your Voice Is Queued',
+          `<strong>Whisper heard:</strong> "${esc(d.transcript)}"<div style="color:var(--mint);margin-top:4px;font-family:monospace;font-size:11px">Your FM-processed voice will air next as Larry &amp; crew answer live!</div>`,
+        );
+        if (stEl) stEl.textContent = 'Line 1 queued! Stay tuned to hear yourself on air.';
+        setTimeout(() => { if (stEl) stEl.textContent = ''; }, 8000);
+      } catch (err) {
+        showToast('Call-In Could Not Connect', esc(err?.message || 'Try recording again.'));
+        if (stEl) stEl.textContent = err?.message || 'Call-in failed';
+      } finally {
+        btn.disabled = false;
+        lbl.textContent = 'CALL IN';
+      }
+    };
+    callSec = 0;
+    callRecorder.start();
+    btn.classList.add('recording');
+    lbl.textContent = 'STOP 0:00';
+    callTimer = setInterval(() => {
+      callSec += 1;
+      lbl.textContent = `STOP 0:${String(callSec).padStart(2, '0')}`;
+      if (callSec >= 15) stopCallInRecorder();
+    }, 1000);
+  } catch (err) {
+    showToast('Microphone Access Needed', 'Allow mic access in your browser to call in live to NIX/FM.');
+  }
+});
+
 // === LIVE POLLING LOOP ===
 function linkify(txt) {
   return esc(txt).replace(/(https?:\/\/[^\s<>"']+)/g, (u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u.replace(/^https?:\/\/(?:www\.)?/i, '').slice(0, 44)}</a>`);
@@ -1386,6 +1678,27 @@ async function pollNowPlaying() {
     document.getElementById('askSendBtn').innerHTML = isBossViewer ? 'SEND AS FRED &rarr;' : 'ASK &rarr;';
 
     if (d.geo) renderGeoPanel(d.geo, d.listeners);
+
+    // Update live hex CPU/GPU/VRAM/RAM bars (ZERO disk!) + live Studio Factory pipeline ticker
+    if (d.hexMetrics) {
+      const m = d.hexMetrics;
+      const vramPct = Math.min(100, Math.round((m.vramUsedGb / Math.max(1, m.vramTotalGb)) * 100));
+      const ramPct = Math.min(100, Math.round((m.ramUsedGb / Math.max(1, m.ramTotalGb)) * 100));
+      document.getElementById('hgCpuV').textContent = `${Math.round(m.cpuPct)}%`;
+      document.getElementById('hgCpuB').style.width = `${Math.round(m.cpuPct)}%`;
+      document.getElementById('hgGpuV').textContent = `${Math.round(m.gpuPct)}%·${Math.round(m.gpuTempC)}°`;
+      document.getElementById('hgGpuB').style.width = `${Math.round(m.gpuPct)}%`;
+      document.getElementById('hgVramV').textContent = `${m.vramUsedGb}/${Math.round(m.vramTotalGb)}G`;
+      document.getElementById('hgVramB').style.width = `${vramPct}%`;
+      document.getElementById('hgRamV').textContent = `${Math.round(m.ramUsedGb)}/${Math.round(m.ramTotalGb)}G`;
+      document.getElementById('hgRamB').style.width = `${ramPct}%`;
+    }
+    if (d.pipeline?.label) {
+      document.getElementById('pipeTxt').textContent = `NEXT: ${d.pipeline.label}`;
+    }
+    if (d.odometer) {
+      document.getElementById('pipeOdo').textContent = `${fmtBigNum(d.odometer.totalTokens)} TOK · $0 CLOUD`;
+    }
 
     if (d.reactions) {
       document.getElementById('rc-fire').textContent = String(d.reactions.fire || 0);
@@ -1432,12 +1745,6 @@ async function pollNowPlaying() {
       document.getElementById('artBadge').textContent = np.artUrl
         ? `LOCAL GPU ART${np.artRenderSec ? ' · ' + np.artRenderSec + 's' : ''}`
         : 'ATLANTA GLASS STUDIO';
-      const spArt = document.getElementById('spArtVal');
-      if (spArt) {
-        spArt.textContent = np.artUrl
-          ? `PAINTED IN ${np.artRenderSec ? np.artRenderSec + 's' : 'LOCAL GPU'}`
-          : 'MOSS-Image-SFT';
-      }
 
       const curSaved = bookmarkedIds.has(np.id);
       bmBtn.classList.toggle('saved', curSaved);

@@ -297,8 +297,8 @@ export class SegmentArtEngine {
         '',
         '[V4+ Styles]',
         'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-        'Style: TopTag,DejaVu Sans Mono,14,&H00A0F500,&H00A0F500,&H00070B10,&H00000000,-1,0,0,0,100,100,1,0,1,1,0,7,24,24,18,1',
-        'Style: MainStamp,DejaVu Sans,23,&H00FFFFFF,&H00FFFFFF,&H00070B10,&H00000000,-1,0,0,0,100,100,0,0,1,2,1,7,24,24,42,1',
+        'Style: TopTag,DejaVu Sans Mono,14,&H00A0F500,&H00A0F500,&H00070B10,&H00000000,-1,0,0,0,100,100,1,0,1,1,0,7,88,88,18,1',
+        'Style: MainStamp,DejaVu Sans,22,&H00FFFFFF,&H00FFFFFF,&H00070B10,&H00000000,-1,0,0,0,100,100,0,0,1,2,1,7,88,88,42,1',
         '',
         '[Events]',
         'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
@@ -311,15 +311,16 @@ export class SegmentArtEngine {
       const finalJpg = join(this.artDir, `${safeId}.jpg`);
       const assEsc = assPath.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
 
-      const stampBoxW = Math.min(680, Math.max(290, stampLabel.length * 14 + 44));
+      // 8% broadcast title-safe horizontal inset so object-fit:cover never clips the stamp on tall desktop viewports!
+      const stampBoxW = Math.min(620, Math.max(290, stampLabel.length * 13 + 44));
       const { code, stderr } = await runCmd([
         'ffmpeg', '-y', '-v', 'error',
         '-i', rawPng,
         '-vf',
         `scale=1024:576:flags=lanczos,` +
           `drawbox=x=0:y=0:w=1024:h=4:color=#00f5a0:t=fill,` +
-          `drawbox=x=14:y=12:w=${stampBoxW}:h=64:color=#070b10@0.72:t=fill,` +
-          `drawbox=x=14:y=12:w=3:h=64:color=#00f5a0:t=fill,` +
+          `drawbox=x=76:y=12:w=${stampBoxW}:h=62:color=#070b10@0.72:t=fill,` +
+          `drawbox=x=76:y=12:w=3:h=62:color=#00f5a0:t=fill,` +
           `ass='${assEsc}'`,
         '-frames:v', '1',
         '-q:v', '3',

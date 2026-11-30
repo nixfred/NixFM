@@ -379,6 +379,77 @@ async function probeDuration(filePath: string): Promise<number> {
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
+const PIPELINE_FILE = join(STATE_DIR, 'studio-pipeline.json');
+const ODOMETER_FILE = join(STATE_DIR, 'local-odometer.json');
+
+interface OdometerState {
+  totalTokens: number;
+  totalArtPainted: number;
+  totalSegmentsBuilt: number;
+  totalVoiceSec: number;
+  totalVoiceCallIns: number;
+  lastTokPerSec: number;
+  updatedAt: string;
+}
+
+let odometerCache: OdometerState | null = null;
+
+async function readOdometer(): Promise<OdometerState> {
+  if (odometerCache) return odometerCache;
+  try {
+    const raw = JSON.parse(await readFile(ODOMETER_FILE, 'utf8'));
+    if (raw && typeof raw.totalTokens === 'number') {
+      odometerCache = raw as OdometerState;
+      return odometerCache;
+    }
+  } catch {}
+  // Seed conservatively from real seq.txt count if odometer file does not exist yet
+  let seqCount = 0;
+  try {
+    seqCount = Math.max(0, Number((await readFile(join(STATE_DIR, 'seq.txt'), 'utf8')).trim()) || 0);
+  } catch {}
+  const talksEst = Math.round(seqCount * 0.45);
+  odometerCache = {
+    totalTokens: talksEst * 820,
+    totalArtPainted: 12,
+    totalSegmentsBuilt: talksEst,
+    totalVoiceSec: talksEst * 145,
+    totalVoiceCallIns: 0,
+    lastTokPerSec: 62.0,
+    updatedAt: new Date().toISOString(),
+  };
+  await writeFileAtomic(ODOMETER_FILE, JSON.stringify(odometerCache, null, 2)).catch(() => {});
+  return odometerCache;
+}
+
+async function bumpOdometer(delta: Partial<OdometerState>): Promise<void> {
+  const cur = await readOdometer();
+  if (delta.totalTokens) cur.totalTokens += Math.round(delta.totalTokens);
+  if (delta.totalArtPainted) cur.totalArtPainted += delta.totalArtPainted;
+  if (delta.totalSegmentsBuilt) cur.totalSegmentsBuilt += delta.totalSegmentsBuilt;
+  if (delta.totalVoiceSec) cur.totalVoiceSec += Math.round(delta.totalVoiceSec);
+  if (delta.totalVoiceCallIns) cur.totalVoiceCallIns += delta.totalVoiceCallIns;
+  if (delta.lastTokPerSec && delta.lastTokPerSec > 0) cur.lastTokPerSec = Number(delta.lastTokPerSec.toFixed(1));
+  cur.updatedAt = new Date().toISOString();
+  await writeFileAtomic(ODOMETER_FILE, JSON.stringify(cur, null, 2)).catch(() => {});
+}
+
+async function setPipelineStage(
+  stage: 'idle' | 'scripting' | 'painting' | 'voicing' | 'mastering' | 'queued',
+  label: string,
+  extra?: { model?: string; tokPerSec?: number; title?: string },
+): Promise<void> {
+  const payload = {
+    stage,
+    label,
+    model: extra?.model || '',
+    tokPerSec: extra?.tokPerSec || 0,
+    title: extra?.title || '',
+    updatedAt: new Date().toISOString(),
+  };
+  await writeFileAtomic(PIPELINE_FILE, JSON.stringify(payload)).catch(() => {});
+}
+
 async function ollamaChat(system: string, user: string, maxTokens = 1800): Promise<string> {
   const baseModels = [PRIMARY_MODEL, FALLBACK_MODEL, 'gpt-oss:20b'].filter((m, i, a) => Boolean(m) && a.indexOf(m) === i);
   // Check which model is ALREADY warm in VRAM on hex so we avoid slow 30-40GB VRAM swaps when hex is busy!
@@ -397,6 +468,8 @@ async function ollamaChat(system: string, user: string, maxTokens = 1800): Promi
   let lastErr: unknown = null;
   for (const model of models) {
     try {
+      const t0 = Date.now();
+      void setPipelineStage('scripting', `Writing next script on ${model}...`, { model });
       const res = await fetch(`${OLLAMA_URL}/v1/chat/completions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ollama' },
@@ -417,7 +490,13 @@ async function ollamaChat(system: string, user: string, maxTokens = 1800): Promi
       const data = (await res.json()) as any;
       const content = String(data?.choices?.[0]?.message?.content || '').trim();
       if (content.length > 80) {
-        console.log(`[llm] ok model=${model} chars=${content.length}`);
+        const elapsedSec = Math.max(0.2, (Date.now() - t0) / 1000);
+        const compTokens = Number(data?.usage?.completion_tokens) || Math.round(content.length / 4);
+        const totalTokens = Number(data?.usage?.total_tokens) || Math.round((system.length + user.length + content.length) / 4);
+        const tokPerSec = Number((compTokens / elapsedSec).toFixed(1));
+        void bumpOdometer({ totalTokens, lastTokPerSec: tokPerSec });
+        void setPipelineStage('scripting', `Script ready (${compTokens} tok @ ${tokPerSec} tok/s)`, { model, tokPerSec });
+        console.log(`[llm] ok model=${model} chars=${content.length} tok=${compTokens} rate=${tokPerSec}tok/s`);
         return content;
       }
       throw new Error(`empty/short reply from ${model}`);
@@ -477,6 +556,8 @@ type ParsedDialogueItem =
 
 type StitchItem =
   | { kind: 'turn'; speaker: SpeakerSlot; name: string; voice: string; text: string }
+  | { kind: 'rawAudio'; speaker: SpeakerSlot; name: string; audioPath: string; text: string }
+  | { kind: 'phoneRing' }
   | { kind: 'sfx'; sfx: SfxKind };
 
 function parseSfxTag(raw: string): SfxKind | null {
@@ -685,8 +766,58 @@ async function stitchSpokenMp3Inner(
   let turnIdx = 0;
   let sfxIdx = 0;
 
+  const totalTurns = items.filter((x) => x.kind === 'turn' || x.kind === 'rawAudio').length;
+  void setPipelineStage('voicing', `Synthesizing ${totalTurns} voice turns + painting local GPU art...`);
+
   for (let i = 0; i < items.length; i++) {
     const it = items[i]!;
+    if (it.kind === 'phoneRing') {
+      // Authentic FM studio hotline ring + line-in switch click (1.25s)
+      const ringWav = join(workDir, `phone-ring-${sfxIdx++}.wav`);
+      await runCmd([
+        'ffmpeg', '-y', '-v', 'error',
+        '-f', 'lavfi',
+        '-i', "aevalsrc='0.22*(sin(2*PI*440*t)+sin(2*PI*480*t))*(lt(t,0.45)+between(t,0.65,1.05))+0.18*sin(2*PI*1400*t)*between(t,1.12,1.16)':s=24000:d=1.22",
+        '-af', 'highpass=f=300,lowpass=f=3400,afade=t=in:st=0:d=0.02,afade=t=out:st=1.18:d=0.04,pan=stereo|c0=0.50*c0|c1=0.50*c0',
+        '-ar', '24000', '-ac', '2', ringWav,
+      ]);
+      const dur = await probeDuration(ringWav);
+      if (dur > 0.1) {
+        concatEntries.push(`file '${ringWav}'`);
+        cursor += dur;
+        concatEntries.push(`file '${gapSfx}'`);
+        cursor += 0.11;
+      }
+      continue;
+    }
+    if (it.kind === 'rawAudio') {
+      // Real FM phone-caller voice clip spliced directly onto the broadcast timeline!
+      const callerStereo = join(workDir, `caller-${String(turnIdx++).padStart(2, '0')}.wav`);
+      await runCmd([
+        'ffmpeg', '-y', '-v', 'error', '-i', it.audioPath,
+        '-af', 'aresample=24000,pan=stereo|c0=0.50*c0|c1=0.50*c0',
+        '-ar', '24000', '-ac', '2', callerStereo,
+      ]);
+      const dur = await probeDuration(callerStereo);
+      if (dur > 0.2) {
+        const startSec = Number(cursor.toFixed(2));
+        cursor += dur;
+        timeline.push({
+          speaker: it.speaker,
+          name: it.name,
+          voice: 'caller',
+          text: it.text,
+          startSec,
+          endSec: Number(cursor.toFixed(2)),
+        });
+        concatEntries.push(`file '${callerStereo}'`);
+        if (i < items.length - 1) {
+          concatEntries.push(`file '${gapQuick}'`);
+          cursor += 0.15;
+        }
+      }
+      continue;
+    }
     if (it.kind === 'sfx') {
       const sfxMono = join(workDir, `sfx-mono-${String(sfxIdx).padStart(2, '0')}-${it.sfx}.wav`);
       const sfxStereo = join(workDir, `sfx-${String(sfxIdx++).padStart(2, '0')}-${it.sfx}.wav`);
@@ -696,13 +827,14 @@ async function stitchSpokenMp3Inner(
       cursor += dur;
       if (i < items.length - 1) {
         concatEntries.push(`file '${gapSfx}'`);
-        cursor += 0.09;
+        cursor += 0.11;
       }
       continue;
     }
 
     const turnMono = join(workDir, `turn-mono-${String(turnIdx).padStart(2, '0')}.wav`);
     const turnStereo = join(workDir, `turn-${String(turnIdx++).padStart(2, '0')}.wav`);
+    void setPipelineStage('voicing', `Voicing ${it.name} (${turnIdx}/${totalTurns}) + local GPU art...`);
     const dur = await synthesizeTurn(it.text, it.voice, turnMono);
     // Subtle stereo studio console panning (Host 1 -10% L, Host 2 +10% R) + Kokoro am_eric studio booth EQ match
     const panFilter =
@@ -753,6 +885,7 @@ async function stitchSpokenMp3Inner(
   await writeFile(listFile, concatEntries.join('\n') + '\n');
   const stagedMp3 = join(workDir, 'out.mp3');
 
+  void setPipelineStage('mastering', 'Mastering broadcast audio to -16 LUFS stereo...');
   // Stitch with studio mic warmth/clarity/de-ess EQ + gentle compression + -16 LUFS broadcast loudnorm
   const { code, stderr } = await runCmd([
     'ffmpeg', '-y',
@@ -1341,6 +1474,8 @@ interface ListenerQuestionRecord {
   location?: string;
   question: string;
   verifiedFred?: boolean;
+  isVoiceCallIn?: boolean;
+  callerAudioPath?: string;
   facts?: string[];
   sources?: string[];
 }
@@ -1491,6 +1626,7 @@ async function buildListenerQaSegment(
   cast: VoiceCastRotator,
 ): Promise<SegmentMeta> {
   const isBoss = Boolean(q.verifiedFred);
+  const hasCallerAudio = Boolean(q.callerAudioPath && (await stat(q.callerAudioPath).then((s) => s.size > 4000).catch(() => false)));
   // Verified Fred Boss Hotline gets "000000-boss-" so it jumps ahead of all regular listener questions in PRIORITY_DIR!
   const id = isBoss ? `000000-boss-${Date.now()}` : `${String(seq).padStart(6, '0')}-qa-${Date.now()}`;
   const host1 = await getCurrentOnAirAnchor(cast);
@@ -1502,18 +1638,22 @@ async function buildListenerQaSegment(
   const hasRealName = q.name && q.name.toLowerCase() !== 'listener';
   const callerRef = isBoss ? 'Fred Nix himself on the verified direct studio hotline' : hasRealName ? `${q.name} ${fromWhere}` : `a listener ${fromWhere}`;
 
-  const handoffAngles = isBoss
+  const handoffAngles = hasCallerAudio
     ? [
-        `Fred just sent a note straight into the studio from his direct line. Keep it super chill and casual ("Hey, Fred just pinged the studio desk directly..."), read his exact message or question naturally, and toss to Larry like two friends hanging out — zero fanfare, zero worship.`,
-        `Catch Fred's direct studio message smoothly ("Oh cool, Fred just dropped a note straight onto the desk..."), read what he wrote verbatim, and slide it over to Larry for a laid-back peer-to-peer reply.`,
-        `Roll right into Fred's message like a friend texting the booth ("Hey, looks like Fred is listening and just sent a message in on the direct studio line..."), read it naturally, and hand it to Larry for straight, honest banter.`,
+        `THIS IS A REAL LIVE VOICE CALL-IN ON LINE ONE! Your VERY FIRST ${h1} turn MUST be a crisp 1-sentence welcome putting the caller live on the air (e.g. "Hold on, line one just lit up — we've got ${isBoss ? 'Fred' : (hasRealName ? q.name : 'a caller')} calling in live ${fromWhere}! Go ahead, you're on NIX/FM!"). DO NOT read their question aloud in Turn 1 because their REAL VOICE AUDIO plays immediately after Turn 1! Then in Turn 2, LARRY reacts directly to having just heard their voice live on the air and dives right into answering their exact question.`,
       ]
-    : [
-        `Start like a real FM DJ smoothly catching a message on the studio screen ("Hold on, before we roll on, we just got a question coming in ${fromWhere}..."), greet ${hasRealName ? q.name : 'our listener'}, read their question naturally, and playfully slide the mic to Larry since he's always hanging out in the studio.`,
-        `Transition smoothly right out of the broadcast ("Wait a second, a great question just lit up the desk ${fromWhere}..."), shout out ${callerRef}, and hand off to Larry in a fresh, spontaneous way without any canned phrasing.`,
-        `Jump in warmly ("Oh hey, we've got an audience question rolling in ${fromWhere} from ${hasRealName ? q.name : 'a listener'}!"), read what they asked with real curiosity, and pull Larry straight into the spotlight to break it down.`,
-        `Slide into the listener Q&A seamlessly ("Hold everything, ${callerRef} just dropped a question right into the booth..."), and toss to Larry with dry studio chemistry so it sounds effortless and live.`,
-      ];
+    : isBoss
+      ? [
+          `Fred just sent a note straight into the studio from his direct line. Keep it super chill and casual ("Hey, Fred just pinged the studio desk directly..."), read his exact message or question naturally, and toss to Larry like two friends hanging out — zero fanfare, zero worship.`,
+          `Catch Fred's direct studio message smoothly ("Oh cool, Fred just dropped a note straight onto the desk..."), read what he wrote verbatim, and slide it over to Larry for a laid-back peer-to-peer reply.`,
+          `Roll right into Fred's message like a friend texting the booth ("Hey, looks like Fred is listening and just sent a message in on the direct studio line..."), read it naturally, and hand it to Larry for straight, honest banter.`,
+        ]
+      : [
+          `Start like a real FM DJ smoothly catching a message on the studio screen ("Hold on, before we roll on, we just got a question coming in ${fromWhere}..."), greet ${hasRealName ? q.name : 'our listener'}, read their question naturally, and playfully slide the mic to Larry since he's always hanging out in the studio.`,
+          `Transition smoothly right out of the broadcast ("Wait a second, a great question just lit up the desk ${fromWhere}..."), shout out ${callerRef}, and hand off to Larry in a fresh, spontaneous way without any canned phrasing.`,
+          `Jump in warmly ("Oh hey, we've got an audience question rolling in ${fromWhere} from ${hasRealName ? q.name : 'a listener'}!"), read what they asked with real curiosity, and pull Larry straight into the spotlight to break it down.`,
+          `Slide into the listener Q&A seamlessly ("Hold everything, ${callerRef} just dropped a question right into the booth..."), and toss to Larry with dry studio chemistry so it sounds effortless and live.`,
+        ];
   const angle = handoffAngles[Math.floor(Math.random() * handoffAngles.length)]!;
   const larryFreshAngle = nextLarryCustomAngle();
   const recentQa = await loadQaHistory();
@@ -1615,29 +1755,52 @@ Answer the listener's EXACT question ("${q.question}") with a 100% FRESH, CUSTOM
   }
 
   let qIdx = 0;
+  let insertedCallerVoice = false;
   const interleavedQa: StitchItem[] = [];
+  if (hasCallerAudio) {
+    interleavedQa.push({ kind: 'phoneRing' });
+  }
   for (const item of cappedQa) {
     if (item.kind === 'sfx') {
       interleavedQa.push({ kind: 'sfx', sfx: item.sfx });
     } else {
       const vt = verifiedQaTurns[qIdx++];
-      if (vt) interleavedQa.push({ kind: 'turn', ...vt });
+      if (vt) {
+        interleavedQa.push({ kind: 'turn', ...vt });
+        // Splice the real FM phone-EQ'd caller voice audio right after Host 1 welcomes them on Line 1!
+        if (hasCallerAudio && !insertedCallerVoice && q.callerAudioPath) {
+          insertedCallerVoice = true;
+          interleavedQa.push({
+            kind: 'rawAudio',
+            speaker: 'host3',
+            name: isBoss ? 'Fred (Live Call-In)' : `${hasRealName ? q.name : 'Caller'} (Live Call-In)`,
+            audioPath: q.callerAudioPath,
+            text: q.question,
+          });
+        }
+      }
     }
   }
   const stitchQaItems = ensureSegmentSfx(interleavedQa, isBoss ? 'larry' : 'qa', 2, 3);
 
   const outMp3 = join(PRIORITY_DIR, `${id}.mp3`);
   const shortQ = q.question.length > 64 ? q.question.slice(0, 61) + '...' : q.question;
-  const qaTitle = isBoss
-    ? `Fred (Studio Line): ${shortQ}`
-    : `Audience Q&A (${q.name}${loc ? `, ${loc}` : ''}): ${shortQ}`;
+  const qaTitle = hasCallerAudio
+    ? `${isBoss ? 'Fred' : (hasRealName ? q.name : 'Listener')} (Live Call-In${loc ? `, ${loc}` : ''}): ${shortQ}`
+    : isBoss
+      ? `Fred (Studio Line): ${shortQ}`
+      : `Audience Q&A (${q.name}${loc ? `, ${loc}` : ''}): ${shortQ}`;
   const [{ durationSec, timeline, sfxCount }, artRes] = await Promise.all([
     stitchSpokenMp3(stitchQaItems, join(TMP_DIR, id), outMp3),
     artEngine.generateSegmentArt(
       {
         segmentId: id,
         title: qaTitle,
-        subtitle: isBoss ? `Direct Studio Line · ${host1.name} & Larry` : `Live Question ${fromWhere}`,
+        subtitle: hasCallerAudio
+          ? `LIVE VOICE CALL-IN ${fromWhere} · ${host1.name} & Larry`
+          : isBoss
+            ? `Direct Studio Line · ${host1.name} & Larry`
+            : `Live Question ${fromWhere}`,
         topicSummary: q.question,
         sourceUrl: verifiedQaSourceUrl,
         landmarkName: !isBoss && loc ? `Live Caller from ${loc}` : undefined,
@@ -1647,29 +1810,76 @@ Answer the listener's EXACT question ("${q.question}") with a 100% FRESH, CUSTOM
       ollamaChat,
     ),
   ]);
+  if (hasCallerAudio && q.callerAudioPath) {
+    await rm(q.callerAudioPath, { force: true }).catch(() => {});
+  }
+  void bumpOdometer({
+    totalSegmentsBuilt: 1,
+    totalVoiceSec: durationSec,
+    totalArtPainted: artRes ? 1 : 0,
+    totalVoiceCallIns: hasCallerAudio ? 1 : 0,
+  });
+  void setPipelineStage('queued', `Queued: ${qaTitle.slice(0, 48)}`, { title: qaTitle });
+
+  const hostsList: HostInfo[] = hasCallerAudio
+    ? [host1, { slot: 'host3', name: isBoss ? 'Fred (Caller)' : `${hasRealName ? q.name : 'Caller'}`, role: `Live Voice Call-In (${loc || 'Line 1'})`, voice: 'caller' }, host2]
+    : [host1, host2];
+
   const meta: SegmentMeta = {
     id,
     seq,
     type: 'talk',
     title: qaTitle,
-    subtitle: isBoss
-      ? `Direct Studio Line · ${host1.name} & Larry`
-      : `Live Question ${fromWhere} · ${host1.name} & Larry`,
+    subtitle: hasCallerAudio
+      ? `Live Voice Call-In ${fromWhere} · ${host1.name} & Larry`
+      : isBoss
+        ? `Direct Studio Line · ${host1.name} & Larry`
+        : `Live Question ${fromWhere} · ${host1.name} & Larry`,
     sourceUrl: verifiedQaSourceUrl,
-    sourceLabel: isBoss ? 'Direct Studio Line · nixfred.com' : 'Audience Q&A · nixfred.com',
+    sourceLabel: hasCallerAudio ? 'Live Voice Call-In · CT 320 Whisper' : isBoss ? 'Direct Studio Line · nixfred.com' : 'Audience Q&A · nixfred.com',
     durationSec: Number(durationSec.toFixed(1)),
     audioPath: outMp3,
     createdAt: new Date().toISOString(),
     ...(artRes ? { artUrl: artRes.artUrl, artRenderSec: artRes.renderSec, artModel: artRes.model, artStamp: artRes.stampLabel } : {}),
     questionId: q.id,
     verifiedFred: isBoss,
-    hosts: [host1, host2],
+    hosts: hostsList,
     lines: timeline,
   };
   await writeFileAtomic(join(PRIORITY_DIR, `${id}.json`), JSON.stringify(meta, null, 2));
   await recordQaHistory(q.question, timeline);
+
+  // One-Tap X Spotlight Auto-Package: whenever Verified Fred drops an X post URL, auto-bookmark into /library
+  // AND pre-render its 1280x720 X Audiogram MP4 in the background so it's 100% ready for 1-click Reply-to-Author!
+  if (isBoss && /https?:\/\/(?:www\.)?(?:x|twitter)\.com\/[A-Za-z0-9_]+\/status\/\d+/i.test(`${q.question} ${verifiedQaSourceUrl}`)) {
+    void (async () => {
+      try {
+        const bmRes = await fetch('http://127.0.0.1:7700/api/bookmarks', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ segmentId: id }),
+          signal: AbortSignal.timeout(45_000),
+        });
+        const bmData = (await bmRes.json().catch(() => null)) as any;
+        const clipId = bmData?.bookmark?.clipId;
+        if (clipId) {
+          console.log(`[producer] auto-bookmarked X Spotlight ${id} -> ${clipId}, pre-rendering X Audiogram MP4...`);
+          await fetch('http://127.0.0.1:7700/api/clip-video', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ clipId }),
+            signal: AbortSignal.timeout(180_000),
+          });
+          console.log(`[producer] X Spotlight MP4 pre-rendered & ready in /library: ${clipId}`);
+        }
+      } catch (err) {
+        console.warn(`[producer] X Spotlight auto-package skipped: ${(err as Error).message}`);
+      }
+    })();
+  }
+
   console.log(
-    `[producer] built ${isBoss ? 'VERIFIED BOSS HOTLINE' : 'PRIORITY Q&A'} ${id} (${durationSec.toFixed(1)}s, ${verifiedQaTurns.length} turns, ${sfxCount} SFX, voices=${host1.name}:${host1.voice} + Larry:${host2.voice}) — "${q.question}"`,
+    `[producer] built ${hasCallerAudio ? 'LIVE VOICE CALL-IN' : isBoss ? 'VERIFIED BOSS HOTLINE' : 'PRIORITY Q&A'} ${id} (${durationSec.toFixed(1)}s, ${verifiedQaTurns.length} turns, ${sfxCount} SFX, voices=${host1.name}:${host1.voice} + Larry:${host2.voice}) — "${q.question}"`,
   );
   return meta;
 }

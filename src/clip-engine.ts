@@ -87,8 +87,10 @@ export interface BookmarkView extends BookmarkEntry {
   lines: TranscriptLine[];
   hasMp4: boolean;
   xHandle: string | null;
+  xStatusId: string | null;
   xShareText: string;
   xShareUrl: string;
+  xReplyUrl: string | null;
   shareUrl: string;
   mp3Url: string;
   mp4Url: string;
@@ -543,7 +545,7 @@ export class ClipEngine {
   private async hydrateBookmark(entry: BookmarkEntry, clip: ClipRecord, publicOrigin: string): Promise<BookmarkView> {
     const origin = publicOrigin.replace(/\/+$/, '');
     const shareUrl = `${origin}/clip/${encodeURIComponent(clip.clipId)}`;
-    const { xHandle, xShareText, xShareUrl } = buildClipXShare(clip, shareUrl);
+    const { xHandle, xStatusId, xShareText, xShareUrl, xReplyUrl } = buildClipXShare(clip, shareUrl);
     const hasMp4 = Boolean(await this.getClipVideoPath(clip.clipId));
     return {
       clipId: clip.clipId,
@@ -560,8 +562,10 @@ export class ClipEngine {
       lines: clip.lines || [],
       hasMp4,
       xHandle,
+      xStatusId,
       xShareText,
       xShareUrl,
+      xReplyUrl,
       shareUrl,
       mp3Url: `/clips/${encodeURIComponent(clip.clipId)}.mp3`,
       mp4Url: `/clips/${encodeURIComponent(clip.clipId)}.mp4`,
@@ -775,11 +779,18 @@ export function extractStoryXHandle(clip: Pick<ClipRecord, 'sourceUrl' | 'title'
   return null;
 }
 
+export function extractStoryXStatusId(clip: Pick<ClipRecord, 'sourceUrl'>): string | null {
+  const src = String(clip.sourceUrl || '').trim();
+  const m = src.match(/^https?:\/\/(?:www\.)?(?:x|twitter)\.com\/[A-Za-z0-9_]{1,25}\/status\/(\d{10,24})/i);
+  return m?.[1] || null;
+}
+
 export function buildClipXShare(
   clip: Pick<ClipRecord, 'title' | 'subtitle' | 'sourceUrl'>,
   _shareUrl?: string,
-): { xHandle: string | null; xShareText: string; xShareUrl: string } {
+): { xHandle: string | null; xStatusId: string | null; xShareText: string; xShareUrl: string; xReplyUrl: string | null } {
   const xHandle = extractStoryXHandle(clip);
+  const xStatusId = extractStoryXStatusId(clip);
   let cleanTitle = String(clip.title || 'NIX/FM Studio Clip').trim();
   if (xHandle) {
     // Avoid duplicating a trailing "(@handle)" when we put "(@handle)" on its own line directly underneath
@@ -795,7 +806,10 @@ export function buildClipXShare(
     'Listen live and ask Larry your own question at https://radio.nixfred.com!',
   ].join('\n');
   const xShareUrl = `https://x.com/intent/tweet?text=${encodeURIComponent(xShareText)}`;
-  return { xHandle, xShareText, xShareUrl };
+  const xReplyUrl = xStatusId
+    ? `https://x.com/intent/tweet?in_reply_to=${encodeURIComponent(xStatusId)}&text=${encodeURIComponent(xShareText)}`
+    : null;
+  return { xHandle, xStatusId, xShareText, xShareUrl, xReplyUrl };
 }
 
 export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): string {
@@ -1409,6 +1423,7 @@ function renderList() {
         </div>
         <div class="bm-actions">
           <button type="button" class="btn x-primary" data-postx="\${esc(b.clipId)}">&#9986; POST TO &#120143; &nearr;</button>
+          \${b.xReplyUrl ? \`<button type="button" class="btn mp4" data-replyx="\${esc(b.clipId)}" title="Reply directly to author on X + download MP4">&#8617; REPLY \${b.xHandle ? '@' + esc(b.xHandle) : ''}</button>\` : ''}
           <button type="button" class="btn mp4" data-mp4="\${esc(b.clipId)}">&darr; MP4</button>
           <a class="btn" href="\${esc(b.shareUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">CLIP &nearr;</a>
           <button type="button" class="btn del" data-del="\${esc(b.clipId)}" title="Remove from Library">&#10005;</button>
@@ -1453,6 +1468,7 @@ function renderPreview(b, switchOnMobile = true) {
     <audio id="prevAudio" controls preload="metadata" src="\${esc(b.mp3Url)}"></audio>
     <div class="bm-actions">
       <button type="button" class="btn x-primary" id="prevPostX">&#9986; POST TO &#120143; + MP4 &nearr;</button>
+      \${b.xReplyUrl ? \`<button type="button" class="btn mp4" id="prevReplyX">&#8617; REPLY \${b.xHandle ? '@' + esc(b.xHandle) : 'AUTHOR'} + MP4</button>\` : ''}
       <button type="button" class="btn mp4" id="prevDlMp4">&darr; MP4</button>
       <button type="button" class="btn" id="prevCopyX">COPY X TEXT</button>
       \${b.sourceUrl ? \`<a class="btn" href="\${esc(b.sourceUrl)}" target="_blank" rel="noopener">STORY &nearr;</a>\` : ''}
@@ -1489,6 +1505,7 @@ function renderPreview(b, switchOnMobile = true) {
     });
   });
   document.getElementById('prevPostX').addEventListener('click', (e) => postToXWithMp4(b, e.currentTarget));
+  document.getElementById('prevReplyX')?.addEventListener('click', (e) => replyToXWithMp4(b, e.currentTarget));
   document.getElementById('prevDlMp4').addEventListener('click', (e) => downloadMp4(b, e.currentTarget));
   document.getElementById('prevCopyX').addEventListener('click', async (e) => {
     const btn = e.currentTarget;
@@ -1533,12 +1550,24 @@ async function postToXWithMp4(b, btnEl) {
   await downloadMp4(b, btnEl);
 }
 
+async function replyToXWithMp4(b, btnEl) {
+  window.open(b.xReplyUrl || b.xShareUrl, '_blank', 'noopener,noreferrer');
+  await downloadMp4(b, btnEl);
+}
+
 document.getElementById('bmList').addEventListener('click', async (e) => {
   const postBtn = e.target.closest?.('[data-postx]');
   if (postBtn) {
     e.stopPropagation();
     const b = allBookmarks.find((x) => x.clipId === postBtn.getAttribute('data-postx'));
     if (b) { renderPreview(b, false); postToXWithMp4(b, postBtn); }
+    return;
+  }
+  const repBtn = e.target.closest?.('[data-replyx]');
+  if (repBtn) {
+    e.stopPropagation();
+    const b = allBookmarks.find((x) => x.clipId === repBtn.getAttribute('data-replyx'));
+    if (b) { renderPreview(b, false); replyToXWithMp4(b, repBtn); }
     return;
   }
   const mp4Btn = e.target.closest?.('[data-mp4]');

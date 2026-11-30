@@ -24,6 +24,107 @@ const ICECAST_URL = process.env.ICECAST_URL || 'http://127.0.0.1:8000';
 const PUBLIC_DIR = join(import.meta.dir, '..', 'public');
 const OLLAMA_URL = (process.env.OLLAMA_URL || 'http://10.0.0.201:11434').replace(/\/+$/, '');
 const COMFY_URL = (process.env.COMFY_URL || 'http://10.0.0.201:8188').replace(/\/+$/, '');
+const HEX_METRICS_URL = process.env.HEX_METRICS_URL || 'http://10.0.0.199:8796/metrics';
+const EARS_WHISPER_URL = process.env.EARS_WHISPER_URL || 'http://10.0.0.202:8178/v1/audio/transcriptions';
+
+interface HexMetricsSample {
+  cpuPct: number;
+  gpuPct: number;
+  gpuTempC: number;
+  vramUsedGb: number;
+  vramTotalGb: number;
+  ramUsedGb: number;
+  ramTotalGb: number;
+  ts: number;
+}
+
+let latestHexMetrics: HexMetricsSample | null = null;
+const hexMetricsHistory: HexMetricsSample[] = [];
+
+async function pollHexMetrics(): Promise<void> {
+  try {
+    const r = await fetch(HEX_METRICS_URL, { signal: AbortSignal.timeout(1500) });
+    if (!r.ok) return;
+    const d = (await r.json()) as Partial<HexMetricsSample>;
+    if (typeof d.cpuPct !== 'number' || typeof d.ramTotalGb !== 'number') return;
+    const sample: HexMetricsSample = {
+      cpuPct: Math.max(0, Math.min(100, Number(d.cpuPct) || 0)),
+      gpuPct: Math.max(0, Math.min(100, Number(d.gpuPct) || 0)),
+      gpuTempC: Number(d.gpuTempC) || 0,
+      vramUsedGb: Number(d.vramUsedGb) || 0,
+      vramTotalGb: Number(d.vramTotalGb) || 80,
+      ramUsedGb: Number(d.ramUsedGb) || 0,
+      ramTotalGb: Number(d.ramTotalGb) || 128,
+      ts: Number(d.ts) || Math.floor(Date.now() / 1000),
+    };
+    latestHexMetrics = sample;
+    hexMetricsHistory.push(sample);
+    if (hexMetricsHistory.length > 36) hexMetricsHistory.shift();
+  } catch {}
+}
+void pollHexMetrics();
+setInterval(() => void pollHexMetrics(), 2500);
+
+async function readPipelineAndOdometer(): Promise<{ pipeline: any; odometer: any }> {
+  const [pipeline, rawOdo] = await Promise.all([
+    readFile(join(STATE_DIR, 'studio-pipeline.json'), 'utf8').then((s) => JSON.parse(s)).catch(() => null),
+    readFile(join(STATE_DIR, 'local-odometer.json'), 'utf8').then((s) => JSON.parse(s)).catch(() => null),
+  ]);
+  const odo = rawOdo || {
+    totalTokens: 0,
+    totalArtPainted: 0,
+    totalSegmentsBuilt: 0,
+    totalVoiceSec: 0,
+    totalVoiceCallIns: 0,
+    lastTokPerSec: 60,
+  };
+  const cloudDollarsSaved = Number(
+    (
+      ((Number(odo.totalTokens) || 0) / 1_000_000) * 15.0 +
+      (Number(odo.totalArtPainted) || 0) * 0.04 +
+      ((Number(odo.totalVoiceSec) || 0) / 60) * 0.18
+    ).toFixed(2),
+  );
+  return {
+    pipeline: pipeline || { stage: 'idle', label: 'Standing by for next live segment...', updatedAt: new Date().toISOString() },
+    odometer: { ...odo, cloudDollarsSaved },
+  };
+}
+
+async function runFfmpegCmd(args: string[]): Promise<{ code: number; stderr: string }> {
+  const p = Bun.spawn(args, { stdout: 'ignore', stderr: 'pipe' });
+  const [stderr, code] = await Promise.all([new Response(p.stderr).text(), p.exited]);
+  return { code, stderr };
+}
+
+async function moderatePublicVoiceTranscript(transcript: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${OLLAMA_URL}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ollama' },
+      body: JSON.stringify({
+        model: 'qwen3-coder:30b',
+        temperature: 0.0,
+        max_tokens: 12,
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You are a strict broadcast radio call screener. Reply with ONLY one word: SAFE or BLOCK. Reply BLOCK if the transcript contains hate speech, racial slurs, explicit sexual content, violent threats, doxxing, spam/scams, or unintelligible gibberish. Otherwise reply SAFE.',
+          },
+          { role: 'user', content: `Caller transcript: "${transcript.slice(0, 400)}"` },
+        ],
+      }),
+      signal: AbortSignal.timeout(12_000),
+    });
+    if (!res.ok) return true; // fallback to regex screenListenerQuestion already passed
+    const d = (await res.json()) as any;
+    const verdict = String(d?.choices?.[0]?.message?.content || '').trim().toUpperCase();
+    return !verdict.includes('BLOCK');
+  } catch {
+    return true;
+  }
+}
 
 await mkdir(QUEUE_DIR, { recursive: true });
 await mkdir(PRIORITY_DIR, { recursive: true });
@@ -695,6 +796,150 @@ Bun.serve({
       return Response.json({ query: q, results });
     }
 
+    // Live Voice Call-In -> CT 320 ears (local whisper.cpp) -> authentic FM phone-EQ WAV -> plays caller's real voice ON AIR!
+    if (path === '/api/ask-voice' && req.method === 'POST') {
+      const verifiedFred = isDirectVerifiedFred(req, peerIp);
+      const ip = req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for') || 'local';
+      const isLocal = verifiedFred || ip === 'local' || ip === '127.0.0.1';
+      const now = Date.now();
+      const prev = askRateMap.get(ip) || 0;
+      if (!isLocal && now - prev < ASK_COOLDOWN_MS) {
+        return Response.json(
+          { ok: false, error: 'Give it 45 seconds before another voice call-in.' },
+          { status: 429, headers: CORS_HEADERS },
+        );
+      }
+      if (!isLocal) askRateMap.set(ip, now);
+      const releaseSlot = () => {
+        if (!isLocal && askRateMap.get(ip) === now) {
+          if (prev) askRateMap.set(ip, prev);
+          else askRateMap.delete(ip);
+        }
+      };
+
+      const callId = `${now}-${Math.random().toString(36).slice(2, 7)}`;
+      const workDir = join(STATE_DIR, 'tmp', `callin-${callId}`);
+      await mkdir(workDir, { recursive: true });
+      try {
+        const form = await req.formData();
+        const audioFile = form.get('audio');
+        if (!(audioFile instanceof Blob) || audioFile.size < 1500) {
+          releaseSlot();
+          return Response.json({ ok: false, error: 'Recording was empty — hold the mic button and speak for at least 1 second.' }, { status: 400, headers: CORS_HEADERS });
+        }
+        if (audioFile.size > 2.2 * 1024 * 1024) {
+          releaseSlot();
+          return Response.json({ ok: false, error: 'Voice call-in too large (keep call-ins under 15 seconds).' }, { status: 413, headers: CORS_HEADERS });
+        }
+        const rawNameInput = String(form.get('name') || '').trim();
+        const rawLocInput = String(form.get('location') || '').trim();
+        const effectiveName = verifiedFred ? rawNameInput || 'Fred' : rawNameInput || 'Caller';
+
+        const inAudio = join(workDir, 'raw-upload.bin');
+        const sttWav = join(workDir, 'stt-16k.wav');
+        const callerBroadcastWav = join(QUESTIONS_DIR, `caller-${callId}.wav`);
+        await writeFile(inAudio, new Uint8Array(await audioFile.arrayBuffer()));
+
+        // Convert browser recording to (1) 16 kHz mono WAV for local Whisper & (2) authentic FM phone-caller WAV
+        const [sttConv, fmConv] = await Promise.all([
+          runFfmpegCmd(['ffmpeg', '-y', '-v', 'error', '-i', inAudio, '-t', '16', '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', sttWav]),
+          runFfmpegCmd([
+            'ffmpeg', '-y', '-v', 'error', '-i', inAudio, '-t', '16',
+            '-af', 'highpass=f=320,lowpass=f=3400,equalizer=f=1800:t=q:w=1.2:g=2.4,acompressor=threshold=-22dB:ratio=4:attack=5:release=60,silenceremove=start_periods=1:start_silence=0.12:start_threshold=-42dB:stop_periods=1:stop_silence=0.25:stop_threshold=-42dB,loudnorm=I=-16.5:TP=-1.5:LRA=9',
+            '-ar', '24000', '-ac', '2', '-c:a', 'pcm_s16le', callerBroadcastWav,
+          ]),
+        ]);
+        if (sttConv.code !== 0 || fmConv.code !== 0) {
+          await rm(callerBroadcastWav, { force: true }).catch(() => {});
+          releaseSlot();
+          return Response.json({ ok: false, error: 'Could not decode browser audio clip — try recording again.' }, { status: 400, headers: CORS_HEADERS });
+        }
+
+        // Transcribe locally on CT 320 ears (whisper.cpp large-v3-turbo GPU)
+        const whisperForm = new FormData();
+        whisperForm.append('file', new Blob([await readFile(sttWav)], { type: 'audio/wav' }), 'callin.wav');
+        whisperForm.append('response_format', 'json');
+        const wRes = await fetch(EARS_WHISPER_URL, {
+          method: 'POST',
+          body: whisperForm,
+          signal: AbortSignal.timeout(30_000),
+        });
+        if (!wRes.ok) {
+          await rm(callerBroadcastWav, { force: true }).catch(() => {});
+          releaseSlot();
+          return Response.json({ ok: false, error: 'Local Whisper transcription service busy — try again in a moment.' }, { status: 503, headers: CORS_HEADERS });
+        }
+        const wJson = (await wRes.json()) as { text?: string };
+        const transcript = String(wJson?.text || '')
+          .replace(/\[[^\]]*\]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 280);
+        if (transcript.length < 4) {
+          await rm(callerBroadcastWav, { force: true }).catch(() => {});
+          releaseSlot();
+          return Response.json({ ok: false, error: 'Could not hear speech clearly — speak closer to your mic and try again!' }, { status: 400, headers: CORS_HEADERS });
+        }
+
+        const screened = screenListenerQuestion(effectiveName, transcript);
+        if (!screened.ok) {
+          await rm(callerBroadcastWav, { force: true }).catch(() => {});
+          releaseSlot();
+          return Response.json({ ok: false, error: screened.reason }, { status: 400, headers: CORS_HEADERS });
+        }
+        if (!verifiedFred) {
+          const safe = await moderatePublicVoiceTranscript(screened.question);
+          if (!safe) {
+            await rm(callerBroadcastWav, { force: true }).catch(() => {});
+            releaseSlot();
+            return Response.json({ ok: false, error: 'Call screener flagged that clip — keep call-ins clean and on topic!' }, { status: 400, headers: CORS_HEADERS });
+          }
+        }
+
+        const location = inferVisitorLocation(req, rawLocInput) || (verifiedFred ? 'Atlanta' : '');
+        const askedMemory = /\b(lgms|memory|remember|sqlite|sync|brain|database|db|recall|persist|persistence|forget|gitleaks|mcp)\b/i.test(screened.question);
+        const rawRagHits = await rag.search(screened.question, 8);
+        const ragHits = rawRagHits.filter((h) => askedMemory || !/\bLGMS\b/i.test(h.title)).slice(0, 5);
+        const facts = ragHits.map((h) => `[${h.title}] ${h.text}`);
+        const sources = ragHits.map((h) => h.source);
+
+        const qRecord = {
+          id: `voice-${callId}`,
+          name: screened.name,
+          location,
+          question: screened.question,
+          verifiedFred,
+          isVoiceCallIn: true,
+          callerAudioPath: callerBroadcastWav,
+          facts,
+          sources,
+          askedAt: new Date().toISOString(),
+        };
+        await writeFileAtomic(join(QUESTIONS_DIR, `${qRecord.id}.json`), JSON.stringify(qRecord, null, 2));
+        console.log(`[call-in] queued LIVE VOICE CALL-IN ${qRecord.id} (${qRecord.name} / ${location || 'online'}): "${qRecord.question}"`);
+        return Response.json(
+          {
+            ok: true,
+            id: qRecord.id,
+            transcript: qRecord.question,
+            name: qRecord.name,
+            location,
+            verifiedFred,
+            isVoiceCallIn: true,
+          },
+          { headers: CORS_HEADERS },
+        );
+      } catch (err) {
+        releaseSlot();
+        return Response.json(
+          { ok: false, error: (err as Error).message || 'Voice call-in failed.' },
+          { status: 500, headers: CORS_HEADERS },
+        );
+      } finally {
+        await rm(workDir, { recursive: true, force: true }).catch(() => {});
+      }
+    }
+
     // Typed Question -> Public RAG lookup -> Priority producer lane -> slides smoothly onto air next!
     if (path === '/api/ask' && req.method === 'POST') {
       try {
@@ -950,7 +1195,10 @@ Bun.serve({
       }));
       const verifiedFred = isDirectVerifiedFred(req, peerIp);
       geoAtlas.recordVisit(req, peerIp, verifiedFred);
-      const bmSummary = verifiedFred ? await clipEngine.getBookmarkSummary() : null;
+      const [bmSummary, pipeOdo] = await Promise.all([
+        verifiedFred ? clipEngine.getBookmarkSummary() : Promise.resolve(null),
+        readPipelineAndOdometer(),
+      ]);
       return Response.json(
         {
           station: 'NIX/FM',
@@ -960,6 +1208,9 @@ Bun.serve({
           bookmarkCount: bmSummary ? bmSummary.count : 0,
           bookmarkedSegmentIds: bmSummary ? bmSummary.segmentIds : [],
           geo: geoAtlas.getSnapshot(),
+          hexMetrics: latestHexMetrics,
+          pipeline: pipeOdo.pipeline,
+          odometer: pipeOdo.odometer,
           pendingQuestions: pendingQs.length + prioMetas.length + prioOnDeck,
           elapsedSec: Number(elapsedSec.toFixed(1)),
           queuedLeadSec: Number(queuedLeadSec.toFixed(1)),
@@ -1021,7 +1272,7 @@ Bun.serve({
 
     if (path === '/api/v2/telemetry' && req.method === 'GET') {
       const mossUrl = (process.env.MOSS_URL || 'http://10.0.0.201:7860').replace(/\/+$/, '');
-      const [ollamaPs, mossOk, comfyStats, artTel] = await Promise.all([
+      const [ollamaPs, mossOk, comfyStats, artTel, pipeOdo] = await Promise.all([
         fetch(`${OLLAMA_URL}/api/ps`, { signal: AbortSignal.timeout(1500) })
           .then((r) => (r.ok ? r.json() : null))
           .catch(() => null),
@@ -1034,6 +1285,7 @@ Bun.serve({
         readFile(join(STATE_DIR, 'art-telemetry.json'), 'utf8')
           .then((s) => JSON.parse(s))
           .catch(() => null),
+        readPipelineAndOdometer(),
       ]);
       const models = Array.isArray((ollamaPs as any)?.models)
         ? (ollamaPs as any).models.map((m: any) => ({
@@ -1048,6 +1300,10 @@ Bun.serve({
           ok: true,
           hardware: 'Minisforum MS-S1 MAX (128 GB Unified · AMD Radeon 8060S · Proxmox VE)',
           cloudSpendUsd: '$0.00',
+          hexMetrics: latestHexMetrics,
+          hexHistory: hexMetricsHistory,
+          pipeline: pipeOdo.pipeline,
+          odometer: pipeOdo.odometer,
           ollama: {
             online: Boolean(ollamaPs),
             models,
@@ -1275,7 +1531,7 @@ Bun.serve({
         const clip = alreadyCached || (await clipEngine.createOrGetClip(segId));
         const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
         const shareUrl = `${publicOrigin}/clip/${encodeURIComponent(clip.clipId)}`;
-        const { xHandle, xShareText, xShareUrl } = buildClipXShare(clip, shareUrl);
+        const { xHandle, xStatusId, xShareText, xShareUrl, xReplyUrl } = buildClipXShare(clip, shareUrl);
         return Response.json(
           {
             ok: true,
@@ -1286,6 +1542,7 @@ Bun.serve({
             subtitle: clip.subtitle,
             sourceUrl: clip.sourceUrl,
             xHandle,
+            xStatusId,
             durationSec: clip.durationSec,
             introSec: clip.introSec,
             segmentSec: clip.segmentSec,
@@ -1295,6 +1552,7 @@ Bun.serve({
             shareUrl,
             xShareText,
             xShareUrl,
+            xReplyUrl,
             mp3Url: `/clips/${encodeURIComponent(clip.clipId)}.mp3`,
             mp4Url: `/clips/${encodeURIComponent(clip.clipId)}.mp4`,
           },
