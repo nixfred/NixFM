@@ -427,7 +427,7 @@ const APP_SPOTLIGHTS: TopicBrief[] = [
     sourceUrl: 'https://myowndatacenter.com',
     sourceLabel: 'myowndatacenter.com',
     facts: [
-      'My Own Data Center (myowndatacenter.com) is an open-source, self-hosted platform built on Omarchy that Fred Nix co-founded and develops — turning an Omarchy desktop into a server managing apps, storage, VMs, files, and desktop from one unified web interface.',
+      'My Own Data Center (myowndatacenter.com, github.com/MyOwnDataCenter/Server) is an open-source, self-hosted platform built on Omarchy, created and led by Christopher Weis (@OnTheLiftAI / weisguyenterprise), with Joe (@calledtocnstrct) and Fred Nix (@nixfred) as active contributors — turning an Omarchy desktop into a server managing apps, storage, VMs, files, and desktop from one unified web interface.',
       'omadesign (omadesign.app) and omarchy.nixfred.com showcase Fred’s open-source Omarchy plugins, themes, bar widgets, and Mac bridges.',
       'Fred uses Omarchy (created by DHH and Basecamp) daily, co-founded OATLUG (oatlug.org) in Atlanta with Augie Bralley, co-hosts Sunday Builders Club on X (omarchyspaces.com), and interviews builders at omarchy.builders.',
     ],
