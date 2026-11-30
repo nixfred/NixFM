@@ -1828,7 +1828,7 @@
     },
     {
       "term": "aiwatch",
-      "spoken": "AI watch",
+      "spoken": "A-eye watch",
       "category": "nix"
     },
     {
@@ -3749,18 +3749,23 @@
     },
     {
       "term": "repos",
-      "spoken": "ree-poz",
+      "spoken": "re-pose",
       "category": "dev"
     },
     {
       "term": "monorepo",
-      "spoken": "mono ree-po",
+      "spoken": "mono re-poe",
       "category": "dev"
     },
     {
       "term": "monorepos",
-      "spoken": "mono ree-poz",
+      "spoken": "mono re-pose",
       "category": "dev"
+    },
+    {
+      "term": "Linux",
+      "spoken": "lynn-knux",
+      "category": "linux"
     },
     {
       "term": "semver",

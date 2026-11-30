@@ -59,7 +59,7 @@ const LABEL_MAP: Record<string, string> = {
   playsigkill: 'play sig-kill',
   buildlarry: 'build larry',
   oatlug: 'oat lug',
-  aiwatch: 'ay-eye watch',
+  aiwatch: 'A-eye watch',
   townhop: 'town hop',
   homelab: 'home lab',
   haeb: 'H A E B',
