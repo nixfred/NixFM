@@ -2040,6 +2040,110 @@ Bun.serve({
       return new Response('Not found', { status: 404 });
     }
 
+    // Explicit open robots.txt so AI assistants (Gemini/Google-Extended, GPTBot, ClaudeBot, Grok) can read NIX/FM freely
+    if (path === '/robots.txt' && (req.method === 'GET' || req.method === 'HEAD')) {
+      const robotsBody = [
+        '# NIX/FM (radio.nixfred.com) — Open to search engines and AI assistants',
+        'User-agent: *',
+        'Content-Signal: search=yes, ai-input=yes, ai-train=yes',
+        'Allow: /',
+        '',
+        'User-agent: Google-Extended',
+        'Allow: /',
+        '',
+        'User-agent: Googlebot',
+        'Allow: /',
+        '',
+        'User-agent: GPTBot',
+        'Allow: /',
+        '',
+        'User-agent: OAI-SearchBot',
+        'Allow: /',
+        '',
+        'User-agent: ClaudeBot',
+        'Allow: /',
+        '',
+        'User-agent: PerplexityBot',
+        'Allow: /',
+        '',
+        'User-agent: Applebot-Extended',
+        'Allow: /',
+        '',
+        '# Live machine-readable station overview for AI assistants:',
+        '# https://radio.nixfred.com/llms.txt',
+        '',
+      ].join('\n');
+      return new Response(robotsBody, {
+        headers: {
+          'Content-Type': 'text/plain; charset=utf-8',
+          'Cache-Control': 'public, max-age=300',
+          'X-Robots-Tag': 'all',
+          'Access-Control-Allow-Origin': '*',
+        },
+      });
+    }
+
+    // Live machine-readable AI summary (/llms.txt) for Gemini, ChatGPT, Claude, Grok, and Perplexity
+    if ((path === '/llms.txt' || path === '/llms-full.txt') && (req.method === 'GET' || req.method === 'HEAD')) {
+      const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
+      const seg = current.segment;
+      const [prioMetas, queueMetas, bms] = await Promise.all([
+        listDirMetas(PRIORITY_DIR).catch(() => []),
+        listDirMetas(QUEUE_DIR).catch(() => []),
+        clipEngine.listBookmarks(publicOrigin).catch(() => []),
+      ]);
+      const upcomingList = [...prioMetas, ...queueMetas].filter((m) => m.id !== seg?.id).slice(0, 8);
+      const lines: string[] = [
+        '# NIX/FM 2.0 (radio.nixfred.com)',
+        '',
+        '> 100% self-hosted, 24/7 autonomous local-AI broadcast radio station created by Fred Nix (@nixfred) and Larry in Atlanta, GA.',
+        '> Zero cloud LLM/TTS/image API spend: script generation (qwen3-coder:30b via Ollama) and live per-segment artwork (MOSS-Image) run on a local Minisforum MS-S1 MAX (AMD Ryzen AI Max+ 395 / Radeon 8060S, 128 GB unified memory), while voice synthesis (Kyutai PocketTTS 21 voices + Kokoro-82M) and Icecast/Liquidsoap broadcasting run on Proxmox VM 130.',
+        '',
+        '## Live Broadcast Status',
+        `- Stream URL: ${publicOrigin}/stream.mp3`,
+        `- Now Playing: ${seg ? `${seg.title} (${seg.durationSec}s)` : 'Live rotation'}`,
+        ...(seg?.subtitle ? [`- Subtitle: ${seg.subtitle}`] : []),
+        ...(seg?.sourceUrl ? [`- Featured Link: ${seg.sourceUrl}`] : []),
+        '',
+        '## Key Station Features',
+        '- 24/7 Brand-New Broadcast Clock: 67% fresh real-time wire (Omarchy Linux news + 7 rotating infinite feeds: The Register, Phoronix, Hacker News, Lobste.rs, Ars Technica, LWN.net, Simon Willison) and 33% zero-repeat Nix Universe decks (85+ sites on nixfred.com, 55+ original Omarchy apps/plugins, v8 B-Sides).',
+        '- Interactive Studio Line & Live Voice Call-In Coaching Booth: Listeners submit text questions or record a 15-second voice call-in that gets phone-hybrid mastered and merged live on air with Larry reacting.',
+        '- Live Global Listener Radar & City Shoutouts: Real-time map of where listeners are tuned in worldwide, with hosts shouting out active listener cities live on air.',
+        '- Full-Screen Hex Performance Cockpit (/performance): Live gauges for local CPU, GPU, VRAM, RAM, oscilloscope telemetry, 4-stage AI factory pipeline, and cumulative cloud spend saved.',
+        '- 1-Click X Video Clips & Public Broadcast Library (/library): Every segment can be clipped into a 60-second X teaser MP4 or full-length MP4 with synced captions and bespoke local GPU artwork.',
+        '- Signature Shows: Larry on the Streets of ATL (30 Atlanta neighborhoods/landmarks), Larry 60-Second Unfiltered Hot Takes (reacting to breaking news), Inside NIX/FM 12-Part Architecture Deep Dive, and Full Creator/Project Spotlights.',
+        '',
+        '## Up Next in Queue',
+        ...(upcomingList.length
+          ? upcomingList.map((u) => `- ${u.title}${u.durationSec ? ` (${Math.round(u.durationSec)}s)` : ''}`)
+          : ['- Continuous live producer queue']),
+        '',
+        '## Featured Broadcast Library (/library)',
+        ...(bms.length
+          ? bms.slice(0, 20).map((b) => `- ${b.title || b.clipId}: ${publicOrigin}/clip/${b.clipId}`)
+          : [`- Browse saved specials at ${publicOrigin}/library`]),
+        '',
+        '## Public Pages & JSON APIs',
+        `- Main Studio: ${publicOrigin}/`,
+        `- Broadcast Library: ${publicOrigin}/library`,
+        `- Hex Silicon Performance Cockpit: ${publicOrigin}/performance`,
+        `- Now Playing JSON: ${publicOrigin}/api/now-playing`,
+        `- Cast Story Bible JSON: ${publicOrigin}/api/v2/cast`,
+        `- Live Listener Geo JSON: ${publicOrigin}/api/v2/geo`,
+        `- Live Silicon Telemetry JSON: ${publicOrigin}/api/v2/telemetry`,
+        `- Library Bookmarks JSON: ${publicOrigin}/api/bookmarks`,
+        '',
+      ];
+      return new Response(lines.join('\n'), {
+        headers: {
+          'Content-Type': 'text/markdown; charset=utf-8',
+          'Cache-Control': 'public, max-age=60',
+          'X-Robots-Tag': 'all',
+          'Access-Control-Allow-Origin': '*',
+        },
+      });
+    }
+
     const hostHeader = (req.headers.get('host') || '').toLowerCase();
     // NIX/FM 2.0 is now the live default on both radio.nixfred.com and nixfm.nixfred.com!
     // Legacy v1 remains preserved at /v1 for reference.
@@ -2061,6 +2165,9 @@ Bun.serve({
           : '100% self-hosted local-AI broadcast studio running in Atlanta. Meet Larry the Lizard and Fred\'s 8 studio friends, watch live local GPU artwork, and ask Larry on air.';
         const ogImage = seg?.artUrl ? `${v2Origin}${seg.artUrl}` : `${v2Origin}/v2/studio-hero-default.jpg`;
         const ogTags = [
+          `<meta name="description" content="${escMeta(ogDesc)}">`,
+          `<meta name="robots" content="index, follow">`,
+          `<link rel="alternate" type="text/markdown" href="/llms.txt" title="NIX/FM AI Station Guide">`,
           `<meta property="og:type" content="website">`,
           `<meta property="og:site_name" content="NIX/FM 2.0">`,
           `<meta property="og:url" content="${escMeta(v2Origin)}">`,
@@ -2072,9 +2179,17 @@ Bun.serve({
           `<meta name="twitter:description" content="${escMeta(ogDesc)}">`,
           `<meta name="twitter:image" content="${escMeta(ogImage)}">`,
         ].join('\n');
-        return new Response(html.replace('</head>', `${ogTags}\n</head>`), {
-          headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' },
-        });
+        const noscriptSummary = `<noscript><main style="max-width:780px;margin:2rem auto;padding:1.5rem;font-family:system-ui,sans-serif;color:#e9f2f9;background:#0a121b"><h1>NIX/FM 2.0 — 100% Local-AI 24/7 Broadcast Studio</h1><p>Self-hosted autonomous AI talk radio built by Fred Nix (@nixfred) and Larry in Atlanta, GA. Zero cloud LLM, TTS, or image spend: Ollama qwen3-coder:30b + MOSS-Image artwork run locally on a Minisforum MS-S1 MAX (AMD Radeon 8060S, 128 GB unified memory), paired with Kyutai PocketTTS (21 human voices) + Kokoro-82M + Icecast/Liquidsoap on Proxmox VM 130.</p><p><strong>Now Playing:</strong> ${escMeta(seg?.title || 'Live 24/7 rotation')}</p><ul><li><a href="/library">Public Broadcast Library (saved full specials &amp; MP4 clips)</a></li><li><a href="/performance">Hex Silicon Performance Cockpit</a></li><li><a href="/llms.txt">Full Machine-Readable Station Guide (/llms.txt)</a></li><li><a href="/api/now-playing">Live Now Playing JSON API</a></li></ul></main></noscript>`;
+        return new Response(
+          html.replace('</head>', `${ogTags}\n</head>`).replace('<body>', `<body>\n${noscriptSummary}`),
+          {
+            headers: {
+              'Content-Type': 'text/html; charset=utf-8',
+              'Cache-Control': 'no-cache',
+              'X-Robots-Tag': 'all',
+            },
+          },
+        );
       } catch {
         return new Response('NIX/FM 2.0 UI not staged yet', { status: 503 });
       }
