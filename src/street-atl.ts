@@ -432,7 +432,7 @@ export class StreetAtlScheduler {
 }
 
 // === PROCEDURAL STEREO ATLANTA LANDMARK SOUNDSCAPE GENERATOR (ZERO COPYRIGHT, CONTINUOUS UNDER VOICES!) ===
-async function renderAtlAmbienceWav(
+export async function renderAtlAmbienceWav(
   kind: AtlLandmark['ambienceKind'],
   durSec: number,
   outWav: string,
@@ -464,7 +464,7 @@ async function renderAtlAmbienceWav(
     case 'marta_five_points':
       // Deep subway rail rumble + periodic passing train swell + signature dual-tone MARTA door chimes
       filterGraph =
-        `anoisesrc=color=brown:r=44100:d=${d}:a=0.22,bandpass=f=110:w=130,tremolo=f=0.06:d=0.55[rail];` +
+        `anoisesrc=color=brown:r=44100:d=${d}:a=0.22,bandpass=f=110:w=130,tremolo=f=0.12:d=0.55[rail];` +
         `anoisesrc=color=pink:r=44100:d=${d}:a=0.10,bandpass=f=680:w=450[hall];` +
         `aevalsrc='0.16*sin(2*PI*660*t)*exp(-4.5*mod(t+6,23))*lt(mod(t+6,23),0.45)+0.16*sin(2*PI*523*t)*exp(-4.5*mod(t+5.55,23))*lt(mod(t+5.55,23),0.45)':s=44100:d=${d}[chime];` +
         `[rail][hall][chime]amix=inputs=3:normalize=0,aecho=0.7:0.6:42:0.25,afade=t=in:st=0:d=1.6,afade=t=out:st=${fadeOutStart}:d=2.0,volume=-19dB[amb]`;
@@ -474,7 +474,7 @@ async function renderAtlAmbienceWav(
       // Warm indoor food hall chatter wash + espresso steam bursts + light glass/cup clinks
       filterGraph =
         `anoisesrc=color=pink:r=44100:d=${d}:a=0.18,bandpass=f=560:w=480,tremolo=f=0.32:d=0.22[crowd];` +
-        `anoisesrc=color=white:r=44100:d=${d}:a=0.09,bandpass=f=3200:w=1800,tremolo=f=0.09:d=0.85[steam];` +
+        `anoisesrc=color=white:r=44100:d=${d}:a=0.09,bandpass=f=3200:w=1800,tremolo=f=0.15:d=0.85[steam];` +
         `aevalsrc='0.14*sin(2*PI*4200*t)*exp(-18*mod(t+3,9.5))*lt(mod(t+3,9.5),0.18)+0.11*sin(2*PI*5100*t)*exp(-20*mod(t+6.4,13))*lt(mod(t+6.4,13),0.15)':s=44100:d=${d}[clink];` +
         `[crowd][steam][clink]amix=inputs=3:normalize=0,aecho=0.7:0.5:28:0.2,afade=t=in:st=0:d=1.6,afade=t=out:st=${fadeOutStart}:d=2.0,volume=-19dB[amb]`;
       break;
@@ -482,7 +482,7 @@ async function renderAtlAmbienceWav(
     case 'tech_square':
       // Midtown street traffic wash + crisp pedestrian crosswalk beacon chirps + light sidewalk wind
       filterGraph =
-        `anoisesrc=color=brown:r=44100:d=${d}:a=0.19,lowpass=f=420,tremolo=f=0.11:d=0.38[traffic];` +
+        `anoisesrc=color=brown:r=44100:d=${d}:a=0.19,lowpass=f=420,tremolo=f=0.12:d=0.38[traffic];` +
         `anoisesrc=color=pink:r=44100:d=${d}:a=0.11,bandpass=f=900:w=700[street];` +
         `aevalsrc='0.13*sin(2*PI*1850*t)*exp(-16*mod(t+1,1.1))*lt(mod(t+1,1.1),0.12)*lt(mod(t+5,19),4.5)':s=44100:d=${d}[walk];` +
         `[traffic][street][walk]amix=inputs=3:normalize=0,stereowiden=delay=16:feedback=0.25,afade=t=in:st=0:d=1.6,afade=t=out:st=${fadeOutStart}:d=2.0,volume=-19dB[amb]`;
@@ -491,7 +491,7 @@ async function renderAtlAmbienceWav(
     case 'krog_street_tunnel':
       // Resonant tunnel air + swooshing cars + faint warm street-busker acoustic chord shimmer
       filterGraph =
-        `anoisesrc=color=brown:r=44100:d=${d}:a=0.20,bandpass=f=185:w=220,tremolo=f=0.08:d=0.55[tunnel];` +
+        `anoisesrc=color=brown:r=44100:d=${d}:a=0.20,bandpass=f=185:w=220,tremolo=f=0.14:d=0.55[tunnel];` +
         `aevalsrc='0.09*(sin(2*PI*220*t)+0.7*sin(2*PI*277.18*t)+0.6*sin(2*PI*329.63*t))*exp(-1.8*mod(t+2,7.5))*lt(mod(t+2,7.5),2.8)':s=44100:d=${d}[guitar];` +
         `[tunnel][guitar]amix=inputs=2:normalize=0,aecho=0.8:0.75:55:0.35,afade=t=in:st=0:d=1.6,afade=t=out:st=${fadeOutStart}:d=2.0,volume=-19dB[amb]`;
       break;
