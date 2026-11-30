@@ -81,35 +81,41 @@ function extractStampLabel(req: SegmentArtRequest): string {
 
 function buildDeterministicPrompt(req: SegmentArtRequest): string {
   const t = `${req.title} ${req.subtitle || ''} ${req.topicSummary || ''}`.toLowerCase();
-  const hasLarry = (req.hosts || []).some((h) => h.toLowerCase().includes('larry')) || /larry/i.test(req.title);
+  const hasLarry = (req.hosts || []).some((h) => h.toLowerCase().includes('larry')) || /\blarry\b/i.test(req.title);
 
   if (req.kind === 'street' || req.landmarkName) {
     const place = req.landmarkName || 'downtown Atlanta street';
     return `Wide cinematic twilight street scene at ${place} in Atlanta Georgia, a handheld broadcast microphone in the foreground with a sleek emerald cyberpunk lizard field reporter interviewing a passerby under glowing warm streetlamps and subtle mint neon skyline reflections, ${ART_STYLE_SUFFIX}`;
   }
-  if (req.kind === 'takeover' || /coup|takeover/i.test(t)) {
+  if (req.kind === 'takeover' || /\b(?:coup|takeover)\b/i.test(t)) {
     return `Dramatic glass-walled futuristic radio control booth where a calm emerald monitor lizard wearing studio headphones flips glowing amber and neon-mint switches on a high-tech broadcast mixing desk, holographic terminal lines floating gently in the air, ${ART_STYLE_SUFFIX}`;
   }
-  if (req.kind === 'deepdive' || /inside nix\/fm|minisforum|proxmox/i.test(t)) {
+  if (req.kind === 'deepdive' || /\b(?:inside nix\/fm|minisforum|proxmox)\b/i.test(t)) {
     return `Cutaway architectural view of a sleek compact matte-black local AI mini-supercomputer glowing with emerald-mint cooling light beside a glowing analog-digital radio mixing console overlooking the Atlanta twilight skyline, ${ART_STYLE_SUFFIX}`;
   }
-  if (/iphone|mobile|ios|phone/i.test(t)) {
-    return `Sleek futuristic smartphone floating above a glowing dark obsidian workstation desk, thin luminous mint light streams linking the phone to a compact local AI desktop supercomputer in front of a twilight city window, ${ART_STYLE_SUFFIX}`;
+  // When a special segment provides an explicit descriptive topicSummary, honor it directly
+  // instead of falling into a narrow generic keyword bucket!
+  if (req.topicSummary && req.topicSummary.trim().length >= 45) {
+    const scene = req.topicSummary.replace(/\s+/g, ' ').trim().slice(0, 220);
+    return `Wide cinematic 16:9 editorial scene: ${scene}, ${ART_STYLE_SUFFIX}`;
   }
-  if (/omarchy|linux|hyprland|distro|arch|kernel|terminal/i.test(t)) {
-    return `Sleek minimalist dark-glass developer workstation overlooking twilight Atlanta, glowing geometric emerald-mint tiling desktop glow illuminating a custom mechanical keyboard and compact local GPU rig, ${ART_STYLE_SUFFIX}`;
+  if (/\b(?:iphone|smartphone|ios app|mobile phone)\b/i.test(t)) {
+    return `Sleek futuristic smartphone resting beside a glowing dark obsidian workstation desk, thin luminous mint light streams linking the device to a compact local AI desktop supercomputer in front of a twilight city window, ${ART_STYLE_SUFFIX}`;
   }
-  if (/security|firewall|tailscale|zero-trust|encryption|privacy/i.test(t)) {
+  if (/\b(?:omarchy|linux|hyprland|distro|arch|kernel|terminal|herdr|dotfiles|github)\b/i.test(t)) {
+    return `Sleek minimalist dark-glass developer workstation overlooking a glowing twilight skyline, geometric emerald-mint tiling desktop monitors illuminating a custom mechanical keyboard, studio broadcast microphones, and a compact local GPU rig, ${ART_STYLE_SUFFIX}`;
+  }
+  if (/\b(?:security|firewall|tailscale|zero-trust|encryption|privacy)\b/i.test(t)) {
     return `Crystalline glowing emerald-mint geometric network shield enclosing a sleek home server rack inside a calm modern glass studio, warm amber status LEDs, zero-trust sovereign tech atmosphere, ${ART_STYLE_SUFFIX}`;
   }
-  if (/gpu|nvidia|dgx|radeon|ollama|model|benchmark|local ai/i.test(t)) {
+  if (/\b(?:gpu|nvidia|dgx|radeon|ollama|benchmark|local ai)\b/i.test(t)) {
     return `Macro architectural hero shot of a sleek compact desktop AI supercomputer with luminous emerald-mint and warm amber optical heat-pipes on a dark studio desk with broadcast headphones beside it, ${ART_STYLE_SUFFIX}`;
   }
-  if (/monolith|liam|thomas|daisy|peer ai|children/i.test(t)) {
+  if (/\b(?:monolith|liam|thomas|daisy|peer ai|children)\b/i.test(t)) {
     return `Four distinct glowing crystalline AI workstations arranged in a warm circle inside a twilight glass observatory, linked by subtle emerald-mint light arcs to a central calm emerald lizard architect at a radio console, ${ART_STYLE_SUFFIX}`;
   }
   if (hasLarry) {
-    return `Editorial scene inside a futuristic glass-walled Atlanta radio studio: ${req.title.slice(0, 90)}, subtle emerald-mint holographic data visualization hovering over a warm amber broadcast desk with studio microphones, ${ART_STYLE_SUFFIX}`;
+    return `Editorial scene inside a futuristic glass-walled Atlanta radio studio: ${req.title.slice(0, 90)}, calm emerald monitor lizard wearing studio headphones beside warm amber broadcast microphones and subtle mint holographic data curves, ${ART_STYLE_SUFFIX}`;
   }
   return `Futuristic editorial visual representing ${req.title.slice(0, 100)} inside an optimistic near-future local-AI broadcast universe, sleek hardware and glowing geometric light, ${ART_STYLE_SUFFIX}`;
 }
@@ -289,11 +295,11 @@ export class SegmentArtEngine {
       const stagedJpg = join(workDir, `${safeId}.jpg`);
       const finalJpg = join(this.artDir, `${safeId}.jpg`);
 
-      // Clean full-bleed Lanczos 1024x576 studio artwork — zero baked-in metadata boxes blocking the art!
+      // Clean full-bleed Lanczos 1024x576 studio artwork — aspect-preserving crop, zero distortion, zero baked-in metadata!
       const { code, stderr } = await runCmd([
         'ffmpeg', '-y', '-v', 'error',
         '-i', rawPng,
-        '-vf', 'scale=1024:576:flags=lanczos',
+        '-vf', 'scale=1024:576:force_original_aspect_ratio=increase:flags=lanczos,crop=1024:576',
         '-frames:v', '1',
         '-q:v', '2',
         stagedJpg,

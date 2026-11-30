@@ -1196,7 +1196,7 @@ Bun.serve({
       const verifiedFred = isDirectVerifiedFred(req, peerIp);
       geoAtlas.recordVisit(req, peerIp, verifiedFred);
       const [bmSummary, pipeOdo] = await Promise.all([
-        verifiedFred ? clipEngine.getBookmarkSummary() : Promise.resolve(null),
+        clipEngine.getBookmarkSummary(),
         readPipelineAndOdometer(),
       ]);
       return Response.json(
@@ -1206,7 +1206,7 @@ Bun.serve({
           listeners: current.listeners,
           verifiedFredViewer: verifiedFred,
           bookmarkCount: bmSummary ? bmSummary.count : 0,
-          bookmarkedSegmentIds: bmSummary ? bmSummary.segmentIds : [],
+          bookmarkedSegmentIds: verifiedFred && bmSummary ? bmSummary.segmentIds : [],
           geo: geoAtlas.getSnapshot(),
           hexMetrics: latestHexMetrics,
           pipeline: pipeOdo.pipeline,
@@ -1632,23 +1632,18 @@ Bun.serve({
       }
     }
 
-    // Verified-Fred-Only Clip Library & Bookmarks API (never accessible via public Cloudflare edge!)
+    // Clip Library & Specials Archive: publicly browsable/playable (read-only), mutations strictly Verified-Fred-Only!
     if (path === '/library' && req.method === 'GET') {
-      if (!isDirectVerifiedFred(req, peerIp)) {
-        return new Response('Forbidden: Direct Verified Studio Line only', { status: 403 });
-      }
       return new Response(renderLibraryPageHtml(), {
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' },
       });
     }
 
     if (path === '/api/bookmarks' && req.method === 'GET') {
-      if (!isDirectVerifiedFred(req, peerIp)) {
-        return Response.json({ ok: false, error: 'Verified Studio Line only' }, { status: 403, headers: CORS_HEADERS });
-      }
+      const canManage = isDirectVerifiedFred(req, peerIp);
       const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
       const bookmarks = await clipEngine.listBookmarks(publicOrigin);
-      return Response.json({ ok: true, count: bookmarks.length, bookmarks }, { headers: CORS_HEADERS });
+      return Response.json({ ok: true, canManage, count: bookmarks.length, bookmarks }, { headers: CORS_HEADERS });
     }
 
     if (path === '/api/bookmarks' && req.method === 'POST') {
@@ -1847,7 +1842,7 @@ Bun.serve({
     const hostHeader = (req.headers.get('host') || '').toLowerCase();
     // NIX/FM 2.0 is now the live default on both radio.nixfred.com and nixfm.nixfred.com!
     // Legacy v1 remains preserved at /v1 for reference.
-    const isV2Route = path === '/' || path === '/index.html' || path === '/v2' || path === '/v2/';
+    const isV2Route = path === '/' || path === '/index.html' || path === '/v2' || path === '/v2/' || path === '/performance' || path === '/performance/';
 
     if (isV2Route) {
       geoAtlas.recordVisit(req, peerIp, isDirectVerifiedFred(req, peerIp));

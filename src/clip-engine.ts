@@ -1371,6 +1371,7 @@ document.querySelectorAll('.mob-tab').forEach((b) => {
 
 let allBookmarks = [];
 let selectedClipId = null;
+let canManageBookmarks = false;
 
 function updateCounts() {
   document.getElementById('libCount').textContent = allBookmarks.length + ' saved';
@@ -1385,6 +1386,7 @@ async function loadBookmarks() {
     document.getElementById('bmList').innerHTML = '<div class="prev-empty">' + esc(d.error || 'Could not load bookmarks') + '</div>';
     return;
   }
+  canManageBookmarks = Boolean(d.canManage);
   allBookmarks = d.bookmarks || [];
   updateCounts();
   renderList();
@@ -1439,7 +1441,7 @@ function renderList() {
           \${b.xReplyUrl ? \`<button type="button" class="btn mp4" data-replyx="\${esc(b.clipId)}" title="Reply directly to author on X + download MP4">&#8617; REPLY \${b.xHandle ? '@' + esc(b.xHandle) : ''}</button>\` : ''}
           <button type="button" class="btn mp4" data-mp4="\${esc(b.clipId)}">&darr; MP4</button>
           <a class="btn" href="\${esc(b.shareUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">CLIP &nearr;</a>
-          <button type="button" class="btn del" data-del="\${esc(b.clipId)}" title="Remove from Library">&#10005;</button>
+          \${canManageBookmarks ? \`<button type="button" class="btn del" data-del="\${esc(b.clipId)}" title="Remove from Library">&#10005;</button>\` : ''}
         </div>
       </div>
     \`;
