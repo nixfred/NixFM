@@ -1036,7 +1036,7 @@ export function renderLibraryPageHtml(): string {
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Fred's Clip Library | NIX/FM</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <style>
@@ -1046,69 +1046,77 @@ export function renderLibraryPageHtml(): string {
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
-    height: 100%; overflow: hidden;
+    height: 100%; height: 100dvh; overflow: hidden;
     background: radial-gradient(circle at 18% 12%, #0e202e 0%, var(--bg) 56%);
     color: var(--text); font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+    -webkit-text-size-adjust: 100%;
   }
   .shell {
-    height: 100vh; max-width: 1460px; margin: 0 auto; padding: 12px 16px;
+    height: 100vh; height: 100dvh; max-width: 1460px; margin: 0 auto; padding: 12px 16px;
     display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px;
+    overflow: hidden;
   }
   header {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
     padding: 9px 14px; background: var(--panel); border: 1.5px solid rgba(255, 184, 77, 0.45);
     border-radius: 10px; box-shadow: 0 0 22px rgba(255, 184, 77, 0.12);
+    min-width: 0;
   }
   .hdr-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .logo {
     font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 13px;
     padding: 3px 9px; border-radius: 6px; background: rgba(255, 184, 77, 0.16);
     border: 1px solid rgba(255, 184, 77, 0.6); color: var(--amber); letter-spacing: 0.5px;
-    white-space: nowrap;
+    white-space: nowrap; flex-shrink: 0;
   }
   .hdr-title { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 800; color: #ffffff; white-space: nowrap; }
   .hdr-cnt {
     font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;
     color: var(--mint); background: rgba(0, 245, 160, 0.12); border: 1px solid rgba(0, 245, 160, 0.35);
-    padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+    padding: 2px 8px; border-radius: 999px; white-space: nowrap; flex-shrink: 0;
   }
   .hdr-right { display: flex; align-items: center; gap: 8px; flex: 1; justify-content: flex-end; min-width: 0; }
   .search-inp {
     width: 100%; max-width: 360px; background: #060b10; border: 1px solid #264154; border-radius: 7px;
-    color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 6px 10px; outline: none;
+    color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 12px; padding: 6px 10px; outline: none; min-width: 0;
   }
   .search-inp:focus { border-color: var(--mint); }
   .back-btn {
     font-family: 'JetBrains Mono', monospace; font-size: 11.5px; font-weight: 700;
     color: var(--mint); text-decoration: none; border: 1px solid rgba(0, 245, 160, 0.45);
-    padding: 6px 11px; border-radius: 7px; background: rgba(0, 245, 160, 0.08); white-space: nowrap;
+    padding: 6px 11px; border-radius: 7px; background: rgba(0, 245, 160, 0.08); white-space: nowrap; flex-shrink: 0;
   }
   .back-btn:hover { background: rgba(0, 245, 160, 0.18); }
 
+  /* Mobile-only tab bar & back-to-list button (hidden on desktop) */
+  .mob-tabs { display: none; }
+  .mob-back-list { display: none; }
+
   .grid {
-    display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(340px, 0.85fr); gap: 12px; min-height: 0;
+    display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(340px, 0.85fr); gap: 12px; min-height: 0; min-width: 0;
   }
   .pane {
     background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
-    padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-height: 0;
+    padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; overflow: hidden;
   }
   .pane-hdr {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;
-    color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; flex-shrink: 0;
+    color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; flex-shrink: 0; min-width: 0;
   }
   .scroll-box {
-    overflow-y: auto; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding-right: 4px;
+    overflow-y: auto; -webkit-overflow-scrolling: touch; flex: 1; min-height: 0; min-width: 0;
+    display: flex; flex-direction: column; gap: 8px; padding-right: 4px;
   }
   .bm-card {
     background: var(--panel2); border: 1px solid var(--border); border-radius: 9px;
     padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; cursor: pointer;
-    transition: border-color .15s, background .15s;
+    transition: border-color .15s, background .15s; min-width: 0;
   }
   .bm-card:hover { border-color: rgba(0, 245, 160, 0.5); }
   .bm-card.active { border-color: var(--amber); background: rgba(255, 184, 77, 0.08); box-shadow: 0 0 16px rgba(255, 184, 77, 0.14); }
-  .bm-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-  .bm-title { font-size: 14px; font-weight: 700; color: #ffffff; line-height: 1.3; }
+  .bm-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; min-width: 0; }
+  .bm-title { font-size: 14px; font-weight: 700; color: #ffffff; line-height: 1.3; word-break: break-word; overflow-wrap: anywhere; }
   .bm-meta {
     display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
     font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--muted);
@@ -1143,13 +1151,14 @@ export function renderLibraryPageHtml(): string {
     margin: auto; text-align: center; color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: 12px;
     padding: 24px; line-height: 1.6;
   }
-  .prev-title { font-size: 16px; font-weight: 800; color: #ffffff; line-height: 1.3; }
-  .prev-sub { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted); }
+  .prev-title { font-size: 16px; font-weight: 800; color: #ffffff; line-height: 1.3; word-break: break-word; overflow-wrap: anywhere; }
+  .prev-sub { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--muted); word-break: break-word; }
   audio { width: 100%; height: 38px; flex-shrink: 0; }
   .x-preview {
     background: #071019; border: 1px solid #1e3547; border-radius: 8px; padding: 8px 10px;
     font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #cbe0ee;
-    white-space: pre-wrap; line-height: 1.45; flex-shrink: 0; max-height: 132px; overflow-y: auto;
+    white-space: pre-wrap; word-break: break-word; line-height: 1.45; flex-shrink: 0; max-height: 132px; overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
   }
   .status-line {
     font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--mint); min-height: 15px; flex-shrink: 0;
@@ -1157,13 +1166,65 @@ export function renderLibraryPageHtml(): string {
   .t-line {
     padding: 6px 9px; border-radius: 7px; background: rgba(18, 29, 42, 0.72);
     border: 1px solid transparent; font-size: 12.5px; line-height: 1.4; cursor: pointer;
+    word-break: break-word; overflow-wrap: anywhere;
   }
   .t-line.active { background: rgba(0, 245, 160, 0.12); border-color: rgba(0, 245, 160, 0.45); }
   .t-spk { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 800; color: var(--mint); margin-bottom: 1px; }
   .t-spk.h2 { color: var(--amber); }
 
   @media (max-width: 900px) {
-    .grid { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 0.9fr); }
+    .shell {
+      padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+      gap: 7px;
+      grid-template-rows: auto auto minmax(0, 1fr);
+    }
+    header {
+      flex-direction: column; align-items: stretch; gap: 7px; padding: 8px 10px; border-radius: 9px;
+    }
+    .hdr-left { justify-content: space-between; gap: 6px; }
+    .hdr-title { display: none; }
+    .logo { font-size: 11.5px; padding: 3px 7px; }
+    .hdr-cnt { font-size: 10.5px; }
+    .hdr-right { width: 100%; justify-content: space-between; gap: 6px; }
+    /* 16px font prevents iOS Safari automatic zoom on search focus */
+    .search-inp { max-width: none; font-size: 16px; padding: 8px 10px; flex: 1; }
+    .back-btn { font-size: 11px; padding: 8px 10px; }
+
+    .mob-tabs {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 9px; padding: 4px;
+      flex-shrink: 0;
+    }
+    .mob-tab {
+      border: none; border-radius: 6px; background: transparent; color: var(--muted);
+      font-family: 'JetBrains Mono', monospace; font-size: 11.5px; font-weight: 800;
+      padding: 8px 6px; cursor: pointer; letter-spacing: 0.3px;
+    }
+    .mob-tab.active {
+      background: rgba(255, 184, 77, 0.16); color: var(--amber);
+      box-shadow: inset 0 0 0 1px rgba(255, 184, 77, 0.45);
+    }
+
+    .grid { display: flex; flex-direction: column; min-height: 0; gap: 0; }
+    .pane { flex: 1; padding: 10px; border-radius: 9px; }
+    .grid[data-mob-tab="list"] #previewPane { display: none; }
+    .grid[data-mob-tab="preview"] #listPane { display: none; }
+
+    .mob-back-list {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 800;
+      padding: 4px 8px; border-radius: 6px; border: 1px solid rgba(0, 245, 160, 0.4);
+      background: rgba(0, 245, 160, 0.10); color: var(--mint); cursor: pointer;
+    }
+
+    .bm-card { padding: 11px; gap: 8px; }
+    .bm-title { font-size: 14.5px; }
+    .bm-actions { gap: 6px; }
+    .btn { padding: 9px 11px; font-size: 11px; min-height: 38px; display: inline-flex; align-items: center; justify-content: center; }
+    .bm-actions .btn.x-primary { flex: 1 1 auto; }
+    .prev-title { font-size: 15px; }
+    .x-preview { max-height: 108px; font-size: 11px; }
+    .t-line { font-size: 13px; padding: 8px 10px; }
   }
 </style>
 </head>
@@ -1171,20 +1232,25 @@ export function renderLibraryPageHtml(): string {
 <div class="shell">
   <header>
     <div class="hdr-left">
-      <span class="logo">&#9733; VERIFIED FRED</span>
+      <span class="logo">&#9733; FRED'S LIBRARY</span>
       <span class="hdr-title">NIX/FM CLIP LIBRARY</span>
       <span id="libCount" class="hdr-cnt">0 saved</span>
     </div>
     <div class="hdr-right">
-      <input id="searchInp" class="search-inp" type="search" placeholder="Filter by title, @handle, host, or transcript...">
-      <a class="back-btn" href="/">&larr; LIVE STUDIO</a>
+      <input id="searchInp" class="search-inp" type="search" placeholder="Filter title, @handle, transcript...">
+      <a class="back-btn" href="/">&larr; STUDIO</a>
     </div>
   </header>
 
-  <div class="grid">
-    <section class="pane">
+  <nav class="mob-tabs" aria-label="Library sections">
+    <button type="button" class="mob-tab active" data-mob-tab="list">&#9733; SAVED (<span id="mobTabCnt">0</span>)</button>
+    <button type="button" class="mob-tab" data-mob-tab="preview">&#9654; PREVIEW &amp; MP4</button>
+  </nav>
+
+  <div id="libGrid" class="grid" data-mob-tab="list">
+    <section class="pane" id="listPane">
       <div class="pane-hdr">
-        <span>Bookmarked Segments (Protected From Auto-Prune)</span>
+        <span>Saved Segments</span>
         <span id="listMeta">Loading...</span>
       </div>
       <div id="bmList" class="scroll-box"></div>
@@ -1192,10 +1258,11 @@ export function renderLibraryPageHtml(): string {
 
     <section class="pane" id="previewPane">
       <div class="pane-hdr">
-        <span>Studio Preview &amp; X Video Export</span>
+        <button type="button" class="mob-back-list" id="mobBackBtn">&larr; SAVED</button>
+        <span>Preview &amp; MP4 Export</span>
         <span id="prevDur">--</span>
       </div>
-      <div id="prevBody" class="prev-empty">Select a bookmarked segment on the left to play, inspect its synced transcript, or export its 1280x720 X Audiogram MP4.</div>
+      <div id="prevBody" class="prev-empty">Tap any bookmarked segment to play, inspect its synced transcript, or export its 1280x720 X Audiogram MP4.</div>
     </section>
   </div>
 </div>
@@ -1214,9 +1281,40 @@ function triggerDownload(url, filename) {
   a.click();
   document.body.removeChild(a);
 }
+async function copyTextSafe(txt) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(txt); return true; }
+  } catch {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = txt; ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.top = '-9999px';
+    document.body.appendChild(ta); ta.focus(); ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return Boolean(ok);
+  } catch { return false; }
+}
+
+function setMobTab(tab) {
+  const grid = document.getElementById('libGrid');
+  if (grid) grid.setAttribute('data-mob-tab', tab);
+  document.querySelectorAll('.mob-tab').forEach((b) => {
+    b.classList.toggle('active', b.getAttribute('data-mob-tab') === tab);
+  });
+}
+document.querySelectorAll('.mob-tab').forEach((b) => {
+  b.addEventListener('click', () => setMobTab(b.getAttribute('data-mob-tab') || 'list'));
+});
 
 let allBookmarks = [];
 let selectedClipId = null;
+
+function updateCounts() {
+  document.getElementById('libCount').textContent = allBookmarks.length + ' saved';
+  const mt = document.getElementById('mobTabCnt');
+  if (mt) mt.textContent = String(allBookmarks.length);
+}
 
 async function loadBookmarks() {
   const r = await fetch('/api/bookmarks', { cache: 'no-store' });
@@ -1226,15 +1324,15 @@ async function loadBookmarks() {
     return;
   }
   allBookmarks = d.bookmarks || [];
-  document.getElementById('libCount').textContent = allBookmarks.length + ' saved';
+  updateCounts();
   renderList();
   if (selectedClipId) {
     const still = allBookmarks.find((b) => b.clipId === selectedClipId);
-    if (still) renderPreview(still);
-    else if (allBookmarks[0]) renderPreview(allBookmarks[0]);
+    if (still) renderPreview(still, false);
+    else if (allBookmarks[0]) renderPreview(allBookmarks[0], false);
     else clearPreview();
   } else if (allBookmarks[0]) {
-    renderPreview(allBookmarks[0]);
+    renderPreview(allBookmarks[0], false);
   } else {
     clearPreview();
   }
@@ -1257,7 +1355,7 @@ function renderList() {
   document.getElementById('listMeta').textContent = list.length + ' of ' + allBookmarks.length + ' shown';
   const box = document.getElementById('bmList');
   if (!list.length) {
-    box.innerHTML = '<div class="prev-empty">' + (allBookmarks.length ? 'No saved clips match your filter.' : 'No bookmarks yet. Click ★ SAVE on any live or aired segment in the NIX/FM studio to freeze it here for MP4 export later.') + '</div>';
+    box.innerHTML = '<div class="prev-empty">' + (allBookmarks.length ? 'No saved clips match your filter.' : 'No bookmarks yet. Tap ★ SAVE on any live or aired segment in the NIX/FM studio to freeze it here for MP4 export later.') + '</div>';
     return;
   }
   box.innerHTML = list.map((b) => {
@@ -1277,7 +1375,7 @@ function renderList() {
         <div class="bm-actions">
           <button type="button" class="btn x-primary" data-postx="\${esc(b.clipId)}">&#9986; POST TO &#120143; &nearr;</button>
           <button type="button" class="btn mp4" data-mp4="\${esc(b.clipId)}">&darr; MP4</button>
-          <a class="btn" href="\${esc(b.shareUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">CLIP PAGE &nearr;</a>
+          <a class="btn" href="\${esc(b.shareUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">CLIP &nearr;</a>
           <button type="button" class="btn del" data-del="\${esc(b.clipId)}" title="Remove from Library">&#10005;</button>
         </div>
       </div>
@@ -1287,14 +1385,18 @@ function renderList() {
 
 function clearPreview() {
   selectedClipId = null;
-  document.getElementById('prevDur').textContent = '--';
   document.getElementById('previewPane').innerHTML = \`
-    <div class="pane-hdr"><span>Studio Preview &amp; X Video Export</span><span id="prevDur">--</span></div>
-    <div class="prev-empty">Select a bookmarked segment on the left to play, inspect its synced transcript, or export its 1280x720 X Audiogram MP4.</div>
+    <div class="pane-hdr">
+      <button type="button" class="mob-back-list" id="mobBackBtn">&larr; SAVED</button>
+      <span>Preview &amp; MP4 Export</span>
+      <span id="prevDur">--</span>
+    </div>
+    <div class="prev-empty">Tap any bookmarked segment to play, inspect its synced transcript, or export its 1280x720 X Audiogram MP4.</div>
   \`;
+  document.getElementById('mobBackBtn')?.addEventListener('click', () => setMobTab('list'));
 }
 
-function renderPreview(b) {
+function renderPreview(b, switchOnMobile = true) {
   selectedClipId = b.clipId;
   renderList();
   const hostMap = {};
@@ -1306,19 +1408,25 @@ function renderPreview(b) {
   });
   const pane = document.getElementById('previewPane');
   pane.innerHTML = \`
-    <div class="pane-hdr"><span>Studio Preview &amp; X Video Export</span><span id="prevDur">\${fmtDur(b.durationSec)} (\${b.lines.length} turns)</span></div>
+    <div class="pane-hdr">
+      <button type="button" class="mob-back-list" id="mobBackBtn">&larr; SAVED</button>
+      <span>Preview &amp; MP4</span>
+      <span id="prevDur">\${fmtDur(b.durationSec)} (\${b.lines.length}t)</span>
+    </div>
     <div class="prev-title">\${esc(b.title)}</div>
     <div class="prev-sub">\${b.xHandle ? '(@' + esc(b.xHandle) + ') &middot; ' : ''}\${esc(b.subtitle)}</div>
     <audio id="prevAudio" controls preload="metadata" src="\${esc(b.mp3Url)}"></audio>
     <div class="bm-actions">
-      <button type="button" class="btn x-primary" id="prevPostX">&#9986; POST TO &#120143; + DOWNLOAD MP4 &nearr;</button>
-      <button type="button" class="btn mp4" id="prevDlMp4">&darr; DOWNLOAD X VIDEO (MP4)</button>
-      \${b.sourceUrl ? \`<a class="btn" href="\${esc(b.sourceUrl)}" target="_blank" rel="noopener">STORY LINK &nearr;</a>\` : ''}
+      <button type="button" class="btn x-primary" id="prevPostX">&#9986; POST TO &#120143; + MP4 &nearr;</button>
+      <button type="button" class="btn mp4" id="prevDlMp4">&darr; MP4</button>
+      <button type="button" class="btn" id="prevCopyX">COPY X TEXT</button>
+      \${b.sourceUrl ? \`<a class="btn" href="\${esc(b.sourceUrl)}" target="_blank" rel="noopener">STORY &nearr;</a>\` : ''}
     </div>
     <div id="prevStatus" class="status-line"></div>
     <div class="x-preview">\${esc(b.xShareText)}</div>
     <div id="prevTranscript" class="scroll-box"></div>
   \`;
+  document.getElementById('mobBackBtn')?.addEventListener('click', () => setMobTab('list'));
   const tBox = document.getElementById('prevTranscript');
   const audio = document.getElementById('prevAudio');
   (b.lines || []).forEach((l, i) => {
@@ -1347,13 +1455,22 @@ function renderPreview(b) {
   });
   document.getElementById('prevPostX').addEventListener('click', (e) => postToXWithMp4(b, e.currentTarget));
   document.getElementById('prevDlMp4').addEventListener('click', (e) => downloadMp4(b, e.currentTarget));
+  document.getElementById('prevCopyX').addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    const ok = await copyTextSafe(b.xShareText);
+    btn.textContent = ok ? 'COPIED!' : 'COPY FAILED';
+    setTimeout(() => { btn.textContent = 'COPY X TEXT'; }, 1800);
+  });
+  if (switchOnMobile && window.matchMedia('(max-width: 900px)').matches) {
+    setMobTab('preview');
+  }
 }
 
 async function downloadMp4(b, btnEl) {
   const orig = btnEl ? btnEl.textContent : '';
   const st = document.getElementById('prevStatus');
-  if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'RENDERING MP4...'; }
-  if (st) st.textContent = 'Rendering 1280x720 X Audiogram MP4 (live waveform + synced captions)...';
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'RENDERING...'; }
+  if (st) st.textContent = 'Rendering 1280x720 X Audiogram MP4 (waveform + captions)...';
   try {
     const r = await fetch('/api/clip-video', {
       method: 'POST',
@@ -1365,8 +1482,8 @@ async function downloadMp4(b, btnEl) {
     triggerDownload(d.downloadUrl, 'nixfm-' + titleSlug(b.title, b.clipId) + '-x-video.mp4');
     b.hasMp4 = true;
     renderList();
-    if (st) st.textContent = 'X Video (.mp4) downloaded! Drag it straight into your X post.';
-    if (btnEl) btnEl.textContent = 'MP4 SAVED!';
+    if (st) st.textContent = 'X Video (.mp4) downloaded! Attach it to your X post.';
+    if (btnEl) btnEl.textContent = 'SAVED!';
     setTimeout(() => { if (btnEl) btnEl.textContent = orig; }, 2000);
   } catch (err) {
     if (st) st.textContent = err?.message || 'MP4 render failed';
@@ -1386,14 +1503,14 @@ document.getElementById('bmList').addEventListener('click', async (e) => {
   if (postBtn) {
     e.stopPropagation();
     const b = allBookmarks.find((x) => x.clipId === postBtn.getAttribute('data-postx'));
-    if (b) { renderPreview(b); postToXWithMp4(b, postBtn); }
+    if (b) { renderPreview(b, false); postToXWithMp4(b, postBtn); }
     return;
   }
   const mp4Btn = e.target.closest?.('[data-mp4]');
   if (mp4Btn) {
     e.stopPropagation();
     const b = allBookmarks.find((x) => x.clipId === mp4Btn.getAttribute('data-mp4'));
-    if (b) { renderPreview(b); downloadMp4(b, mp4Btn); }
+    if (b) { renderPreview(b, false); downloadMp4(b, mp4Btn); }
     return;
   }
   const delBtn = e.target.closest?.('[data-del]');
@@ -1403,9 +1520,9 @@ document.getElementById('bmList').addEventListener('click', async (e) => {
     delBtn.disabled = true;
     await fetch('/api/bookmarks/' + encodeURIComponent(id), { method: 'DELETE' });
     allBookmarks = allBookmarks.filter((x) => x.clipId !== id);
-    document.getElementById('libCount').textContent = allBookmarks.length + ' saved';
+    updateCounts();
     if (selectedClipId === id) {
-      if (allBookmarks[0]) renderPreview(allBookmarks[0]);
+      if (allBookmarks[0]) renderPreview(allBookmarks[0], false);
       else clearPreview();
     } else {
       renderList();
@@ -1415,7 +1532,7 @@ document.getElementById('bmList').addEventListener('click', async (e) => {
   const card = e.target.closest?.('[data-select]');
   if (card) {
     const b = allBookmarks.find((x) => x.clipId === card.getAttribute('data-select'));
-    if (b) renderPreview(b);
+    if (b) renderPreview(b, true);
   }
 });
 

@@ -599,6 +599,16 @@
     .cta-full { display: none; }
     .cta-short { display: inline; }
     .cta-btn { font-size: 10px; padding: 5px 8px; flex-shrink: 0; }
+    .rss-pill { display: none; }
+    .lib-pill { font-size: 10.5px; padding: 5px 9px; flex-shrink: 0; }
+    body.boss-viewer .cta-btn { display: none; }
+    body.boss-viewer #listenerBadge { display: none; }
+    .clip-action-row { gap: 5px; }
+    .clip-x-bar { padding: 6px 8px; gap: 6px; }
+    .clip-x-title { font-size: 11px; }
+    .clip-x-sub { display: none; }
+    .clip-x-pill { font-size: 10px; padding: 4px 7px; }
+    .clip-mp4-btn, .clip-bm-btn { padding: 5px 8px; font-size: 10px; }
 
     /* Flatten two-column layout into a clean single-screen mobile app stack */
     main {
@@ -1334,6 +1344,7 @@ async function poll() {
     const np = d.nowPlaying;
     // Highlight Verified Boss Hotline UI when Fred connects directly over LAN/Tailnet (http://10.0.0.46:7700)
     const isBossViewer = Boolean(d.verifiedFredViewer);
+    document.body.classList.toggle('boss-viewer', isBossViewer);
     window.__isBossViewer = isBossViewer;
     window.__bookmarkedIds = new Set(Array.isArray(d.bookmarkedSegmentIds) ? d.bookmarkedSegmentIds : []);
     const libNav = document.getElementById('libraryNavBtn');
