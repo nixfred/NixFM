@@ -614,7 +614,7 @@ export function extractStoryXHandle(clip: Pick<ClipRecord, 'sourceUrl' | 'title'
 
 export function buildClipXShare(
   clip: Pick<ClipRecord, 'title' | 'subtitle' | 'sourceUrl'>,
-  shareUrl: string,
+  _shareUrl?: string,
 ): { xHandle: string | null; xShareText: string; xShareUrl: string } {
   const xHandle = extractStoryXHandle(clip);
   let cleanTitle = String(clip.title || 'NIX/FM Studio Clip').trim();
@@ -629,10 +629,7 @@ export function buildClipXShare(
     '',
     titleBlock,
     '',
-    `${shareUrl}`,
-    'by @nixfred',
-    '',
-    'Listen live and ask Larry your own question at radio.nixfred.com!',
+    'Listen live and ask Larry your own question at https://radio.nixfred.com!',
   ].join('\n');
   const xShareUrl = `https://x.com/intent/tweet?text=${encodeURIComponent(xShareText)}`;
   return { xHandle, xShareText, xShareUrl };
