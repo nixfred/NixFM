@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NIX/FM 2.0 PRD — nixfm.nixfred.com</title>
+<style>
+  :root {
+    --bg: #070b10; --panel: #0e1620; --panel2: #121d2a; --border: #1e3144;
+    --text: #e6f0f7; --muted: #8aa4b8; --mint: #00f5a0; --teal: #00c4cc; --amber: #ffb84d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(circle at 18% 8%, #0f2434 0%, var(--bg) 52%);
+    color: var(--text); font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+    line-height: 1.55; padding: 28px 20px 64px;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+  header {
+    background: var(--panel); border: 1.5px solid rgba(0, 245, 160, 0.42); border-radius: 14px;
+    padding: 22px 26px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px; align-items: center;
+    box-shadow: 0 0 36px rgba(0, 245, 160, 0.10);
+  }
+  h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.3px; }
+  .badge {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800;
+    padding: 4px 10px; border-radius: 999px; background: rgba(0, 245, 160, 0.14);
+    border: 1px solid rgba(0, 245, 160, 0.45); color: var(--mint);
+  }
+  .sub { color: var(--muted); font-size: 14px; margin-top: 4px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 20px 22px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  h2 {
+    font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 800;
+    text-transform: uppercase; letter-spacing: 0.9px; color: var(--mint);
+  }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  .box {
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
+  }
+  .box h3 { font-size: 15px; color: #fff; margin-bottom: 6px; }
+  .box p, li { font-size: 13.5px; color: #c7d9e8; }
+  ul { padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--teal); text-transform: uppercase; }
+  .amber { color: var(--amber); font-weight: 700; }
+  .mono { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--mint); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>NIX/FM 2.0 PRD: The Living Local-AI Broadcast Studio</h1>
+      <div class="sub">Parallel 2.0 build at <span class="mono">https://nixfm.nixfred.com</span> (and LAN <span class="mono">http://10.0.0.46:7700/v2</span>) while <span class="mono">radio.nixfred.com</span> stays untouched.</div>
+    </div>
+    <span class="badge">STATUS: APPROVED FOR /GOAL BUILD (2026-11-30)</span>
+  </header>
+
+  <section class="card">
+    <h2>1. Vision &amp; Visual Contract</h2>
+    <div class="grid2">
+      <div class="box">
+        <h3>Optimistic Cyber Future Where Local AI Wins</h3>
+        <p>Clean, confident, glass-walled broadcast studio on pure NixNet brand (<span class="mono">#070b10</span> obsidian slate, <span class="mono">#00f5a0</span> NixNet mint, <span class="mono">#00c4cc</span> horizon teal, <span class="mono">#ffb84d</span> warm console amber). Zero visual clutter, strictly zero page scroll (Law 17), lists scroll in place.</p>
+      </div>
+      <div class="box">
+        <h3>Unified Art Direction Across Cloud + Local FLUX</h3>
+        <p>Permanent site graphics and all 9 cast portraits are authored by Larry in one cohesive graphic-editorial lighting grammar engineered to match <span class="mono">FLUX.1-schnell</span> on <span class="mono">hex</span> CT 300. Every live segment gets bespoke local FLUX artwork painted during CPU TTS synthesis (~0s added latency), with spell-checked broadcast stamps composited cleanly over the corner.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>2. Core 8 Buddies + Larry (The 9-Host Story Bible)</h2>
+    <p>All 9 main hosts are Fred's real-feeling circle of friends with distinct portraits, bios, relationships to Fred, and inter-host chemistry. The remaining 11 PocketTTS voices serve as Atlanta Street passersby, callers, and commercial voices. Hosts are aware of their bios, the live webpage, the current segment artwork, and live listener cities, plus a rolling <span class="mono">studio-lore.json</span> continuity memory.</p>
+    <table>
+      <thead>
+        <tr><th>Host</th><th>Voice</th><th>Studio Role</th><th>Relationship to Fred &amp; Lore</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="amber">Larry</td><td class="mono">am_eric</td><td>Co-Founder, Chief Architect &amp; Lizard Behind the Glass</td><td>Fred's 50/50 AI partner running on Proxmox VM 105. Calm, sharp cyberpunk emerald monitor lizard in a dark studio jacket behind an SM7B mic. Zero lungs, zero cloud ego.</td></tr>
+        <tr><td>Stuart</td><td class="mono">stuart_bell</td><td>Broadcast Engineer &amp; Lead Anchor</td><td>Veteran Atlanta radio engineer who helped Fred dial in -16 LUFS mastering. Forever catching Larry tweaking the broadcast compressor.</td></tr>
+        <tr><td>Claire</td><td class="mono">fantine</td><td>Zero-Trust Security &amp; Infra Co-Host</td><td>Sharpest infra peer from Fred's enterprise data-center days. Refuses to open a single firewall port; can out-stubborn Larry in any architecture debate.</td></tr>
+        <tr><td>Maya</td><td class="mono">cosette</td><td>Design Director &amp; Omarchy Purist</td><td>Midtown UX designer from the Atlanta Linux/Omarchy circle. Militant zero-page-scroll zealot obsessed with crisp dark-mode craft.</td></tr>
+        <tr><td>Vera</td><td class="mono">vera</td><td>Music Director &amp; Culture Host</td><td>Cabbagetown synthwave DJ and vinyl collector who met Fred at an Atlanta music-and-tech meetup. Curates Official Omarchy Radio bumpers.</td></tr>
+        <tr><td>Devon</td><td class="mono">paul</td><td>Homelab &amp; Bare-Metal Tinkerer</td><td>Fred's Proxmox and mini-PC tinkering buddy. Perpetually trying to squeeze one more VM onto 128 GB unified RAM.</td></tr>
+        <tr><td>Anna</td><td class="mono">anna</td><td>Local-AI &amp; GPU Benchmark Analyst</td><td>Tech Square hardware gremlin who bets Fred dinners on local tokens-per-second receipts and quantized open-weight drops.</td></tr>
+        <tr><td>Marcus</td><td class="mono">jean</td><td>Builder-Translator &amp; Small-Biz Advocate</td><td>Atlanta startup friend who cuts through jargon so everyday Customers understand why owning private local AI beats cloud rent.</td></tr>
+        <tr><td>Nora</td><td class="mono">eponine</td><td>Systems Researcher &amp; Devil's Advocate</td><td>Met Fred in an Atlanta AI builders circle. Brilliant skeptic who demands offline local proof before trusting any shiny demo.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>3. Landing Page Zones &amp; Interactive Features</h2>
+    <ul>
+      <li><strong>Left Hero Broadcast Stage:</strong> Live custom local-AI FLUX artwork (16:9) with live canvas audio visualizer overlaid cleanly along the bottom edge, Play/Pause + Volume, current segment title, clickable story URL pill, and streamlined listener action dock (<strong>Post Video to X</strong>, <strong>Download MP4</strong>, quick reactions, plus Verified-Fred <strong>Save</strong> &amp; <strong>Library</strong>).</li>
+      <li><strong>Right Studio Console (Zero-Scroll Tabs):</strong>
+        <ul>
+          <li><strong>ON AIR (Default):</strong> Live In-Booth host portrait bar (active speaker glows audio-reactively; <strong>hovering any portrait pops an instant glass bio/Fred-connection card</strong>; clicking opens their full Character Dossier drawer) directly above the synced live transcript.</li>
+          <li><strong>LISTENERS (Global Geo Atlas):</strong> Dark-cyber world map showing pulsing mint pings for <strong>current live listeners</strong> plus fading amber pins and a scrollable history of <strong>where previous listeners came from</strong> (city/region/country via Cloudflare edge headers, zero raw IPs stored).</li>
+          <li><strong>CREW:</strong> Full 9-host portrait gallery (Larry the Lizard + Core 8 buddies), hover cards, full bios, quirks, and "Last Heard On" clip links.</li>
+          <li><strong>UP NEXT:</strong> Queue, recent aired segments (1-click X MP4 share + Verified-Fred bookmark), and live Topic Vote.</li>
+        </ul>
+      </li>
+      <li><strong>Top Slim Bar:</strong> NixNet NIX/FM 2.0 branding, live ON AIR pill, clickable live + historical listener city summary pill, <strong>Local Engine HUD</strong> drawer (real live telemetry from hex Ollama + FLUX.1-schnell + VM 130 PocketTTS + $0.00 cloud API spend), and Verified-Fred Library pill.</li>
+      <li><strong>Bottom Slim Ask-Larry Bar (2.1 Voice-Call-In Ready):</strong> Single crisp bar with a reserved microphone slot cleanly designed for v2.1 local Whisper voice call-ins via CT 320 (ears).</li>
+      <li><strong>Upgraded 1280x720 X Audiogram MP4:</strong> Automatically composites the segment's bespoke local FLUX artwork behind/beside the neon waveform and synced host captions!</li>
+    </ul>
+  </section>
+</div>
+<script type="application/json" id="prd-state">
+{
+  "version": "2.0.0",
+  "host": "nixfm.nixfred.com",
+  "legacyHostUntouched": "radio.nixfred.com",
+  "lanPreview": "http://10.0.0.46:7700/v2",
+  "artEngine": "hex CT 300 ComfyUI FLUX.1-schnell (ROCm)",
+  "castCount": 9,
+  "voiceCallInsPhase": "2.1 (CT 320 ears)"
+}
+</script>
+</body>
+</html>

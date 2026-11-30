@@ -5,7 +5,14 @@
 
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import {
+  buildHostLorePromptBlock,
+  CORE_HUMAN_FEMALE_CAST,
+  CORE_HUMAN_MALE_CAST,
+  StudioLoreJournal,
+} from './cast-lore.ts';
 import { buildLarryDropInSegment, LarryDropInScheduler, type LarryDropInDeps } from './larry-dropin.ts';
+import { SegmentArtEngine } from './segment-art.ts';
 import { cleanDisplay, mixUpOverusedAdjectives, pickEpisodeAdjectiveHints, prepareForTts } from './pronunciation.ts';
 import {
   formatPromptSfxPalette,
@@ -115,6 +122,10 @@ export interface SegmentMeta {
   durationSec: number;
   audioPath: string;
   createdAt: string;
+  artUrl?: string;
+  artRenderSec?: number;
+  artModel?: string;
+  artStamp?: string;
   questionId?: string;
   verifiedFred?: boolean;
   hosts?: HostInfo[];
@@ -138,33 +149,50 @@ interface CastMember {
 const LARRY_GUEST_VOICE = process.env.LARRY_VOICE || 'am_eric';
 const EXCLUDED_VOICES = new Set([LARRY_GUEST_VOICE, 'javert', 'marius']);
 
-// 19 smooth, real-sounding rotating English Kyutai PocketTTS voices (8 male + 11 female; marius reserved for Larry)
-const MALE_CAST: CastMember[] = [
-  { voice: 'jean', name: 'Grant', gender: 'M' },
+// Core 8 studio friends + Larry (am_eric) = 9 Main Broadcast Cast (see src/cast-lore.ts).
+// The other 11 real PocketTTS voices serve as Atlanta Street passersby & commercial announcers.
+const MALE_CAST: CastMember[] = [...CORE_HUMAN_MALE_CAST];
+const FEMALE_CAST: CastMember[] = [...CORE_HUMAN_FEMALE_CAST];
+
+const EXTRA_VOICES_CAST: CastMember[] = [
   { voice: 'charles', name: 'Charles', gender: 'M' },
   { voice: 'george', name: 'George', gender: 'M' },
   { voice: 'michael', name: 'Michael', gender: 'M' },
-  { voice: 'paul', name: 'Paul', gender: 'M' },
   { voice: 'bill_boerst', name: 'Bill', gender: 'M' },
   { voice: 'peter_yearsley', name: 'Peter', gender: 'M' },
-  { voice: 'stuart_bell', name: 'Stuart', gender: 'M' },
-];
-
-const FEMALE_CAST: CastMember[] = [
   { voice: 'alba', name: 'Alba', gender: 'F' },
-  { voice: 'anna', name: 'Anna', gender: 'F' },
   { voice: 'azelma', name: 'Elena', gender: 'F' },
   { voice: 'caro_davy', name: 'Caro', gender: 'F' },
-  { voice: 'cosette', name: 'Maya', gender: 'F' },
-  { voice: 'eponine', name: 'Nora', gender: 'F' },
   { voice: 'eve', name: 'Eve', gender: 'F' },
-  { voice: 'fantine', name: 'Claire', gender: 'F' },
   { voice: 'jane', name: 'Jane', gender: 'F' },
   { voice: 'mary', name: 'Mary', gender: 'F' },
-  { voice: 'vera', name: 'Vera', gender: 'F' },
 ];
 
-const ALL_CAST: CastMember[] = [...MALE_CAST, ...FEMALE_CAST];
+const ALL_CAST: CastMember[] = [...MALE_CAST, ...FEMALE_CAST, ...EXTRA_VOICES_CAST];
+const artEngine = new SegmentArtEngine(STATE_DIR);
+const loreJournal = new StudioLoreJournal(STATE_DIR);
+
+async function fetchLiveListenerCities(): Promise<string[]> {
+  try {
+    const res = await fetch(`${WEB_INTERNAL_URL}/api/v2/geo`, { signal: AbortSignal.timeout(800) });
+    if (!res.ok) return [];
+    const d = (await res.json()) as { liveCities?: Array<{ label: string }>; recentCities?: Array<{ label: string }> };
+    const labels = [...(d.liveCities || []), ...(d.recentCities || []).slice(0, 5)].map((c) => c.label);
+    return Array.from(new Set(labels)).slice(0, 5);
+  } catch {
+    return [];
+  }
+}
+
+function pickTwoStreetPassersby(): [{ voice: string; name: string }, { voice: string; name: string }] {
+  const pool = [...EXTRA_VOICES_CAST].sort(() => Math.random() - 0.5);
+  const first = pool[0]!;
+  const second = pool.find((p) => p.gender !== first.gender) || pool[1]!;
+  return [
+    { voice: first.voice, name: first.name },
+    { voice: second.voice, name: second.name },
+  ];
+}
 
 // Write-then-rename: server.ts polls QUEUE_DIR/PRIORITY_DIR and must never parse a half-written meta,
 // and a SIGTERM during a deploy must never leave a truncated state file behind. Temp names end in .tmp
@@ -877,8 +905,13 @@ FORMAT RULES (STRICT):
     hour12: true,
   });
 
+  const liveCities = await fetchLiveListenerCities();
+  const loreBlock = buildHostLorePromptBlock([host1.name, host2.name], loreJournal.recent(3), liveCities);
+
   const convoVibe = nextConvoVibe();
-  const user = `ESTIMATED ON-AIR ATLANTA TIME (rounded to nearest 5 min): ${atlantaNow} Eastern Time (if mentioning time, refer to it casually like "around ${atlantaNow.split(', ').pop()}" or time-of-day rather than claiming an exact minute)
+  const user = `${loreBlock}
+
+ESTIMATED ON-AIR ATLANTA TIME (rounded to nearest 5 min): ${atlantaNow} Eastern Time (if mentioning time, refer to it casually like "around ${atlantaNow.split(', ').pop()}" or time-of-day rather than claiming an exact minute)
 TOPIC: ${topic.title}
 SUBTITLE: ${topic.subtitle}
 SOURCE: ${topic.sourceLabel}
@@ -968,16 +1001,33 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
   const targetDir = opts.outDir || QUEUE_DIR;
   await mkdir(targetDir, { recursive: true });
   const outMp3 = join(targetDir, `${id}.mp3`);
-  const { durationSec, timeline, sfxCount } = await stitchSpokenMp3(stitchItems, join(TMP_DIR, id), outMp3);
+  const segTitle = isLarryGuest
+    ? `Special Guest Larry: ${topic.title}`
+    : isDebate
+      ? `Debate Desk: ${topic.title}`
+      : topic.title;
+  // Paint bespoke local FLUX.1-schnell artwork on hex IN PARALLEL while VM 130 synthesizes voices (0s added wait!)
+  const artPromise = artEngine.generateSegmentArt(
+    {
+      segmentId: id,
+      title: segTitle,
+      subtitle: topic.subtitle,
+      topicSummary: topic.facts.slice(0, 3).join(' '),
+      sourceUrl: verifiedSourceUrl,
+      hosts: [host1.name, host2.name],
+      kind: isDeepDive ? 'deepdive' : isLarryGuest ? 'larry' : 'talk',
+    },
+    ollamaChat,
+  );
+  const [{ durationSec, timeline, sfxCount }, artRes] = await Promise.all([
+    stitchSpokenMp3(stitchItems, join(TMP_DIR, id), outMp3),
+    artPromise,
+  ]);
   const meta: SegmentMeta = {
     id,
     seq,
     type: 'talk',
-    title: isLarryGuest
-      ? `Special Guest Larry: ${topic.title}`
-      : isDebate
-        ? `Debate Desk: ${topic.title}`
-        : topic.title,
+    title: segTitle,
     subtitle: isLarryGuest
       ? `SUPER SPECIAL GUEST: Larry (with ${host1.name}) · ${topic.subtitle}`
       : isDebate
@@ -988,10 +1038,14 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
     durationSec: Number(durationSec.toFixed(1)),
     audioPath: outMp3,
     createdAt: new Date().toISOString(),
+    ...(artRes ? { artUrl: artRes.artUrl, artRenderSec: artRes.renderSec, artModel: artRes.model, artStamp: artRes.stampLabel } : {}),
     hosts: [host1, host2],
     lines: timeline,
   };
   await writeFileAtomic(join(targetDir, `${id}.json`), JSON.stringify(meta, null, 2));
+  await loreJournal
+    .record([host1.name, host2.name], `${host1.name} and ${host2.name} riffed on "${topic.title.slice(0, 72)}" on air.`)
+    .catch(() => {});
   console.log(
     `[producer] built ${isDeepDive ? 'STATION DEEP DIVE' : isDebate ? 'STEEL-MAN DEBATE' : isNews ? 'NEWS TALK' : isLarryGuest ? 'LARRY GUEST TALK' : 'TALK'} ${id} (${durationSec.toFixed(1)}s, ${verifiedTurns.length} turns, ${sfxCount} SFX, voices=${host1.name}:${host1.voice} + ${host2.name}:${host2.voice}) — ${topic.title}`,
   );
@@ -1027,12 +1081,26 @@ async function buildStationDeepDiveSegment(
   const targetDir = opts.outDir || QUEUE_DIR;
   await mkdir(targetDir, { recursive: true });
   const outMp3 = join(targetDir, `${id}.mp3`);
-  const { durationSec, timeline, sfxCount } = await stitchSpokenMp3(stitchItems, join(TMP_DIR, id), outMp3);
+  const ddTitle = isLarryGuest ? `Special Guest Larry: ${episode.title}` : episode.title;
+  const [{ durationSec, timeline, sfxCount }, artRes] = await Promise.all([
+    stitchSpokenMp3(stitchItems, join(TMP_DIR, id), outMp3),
+    artEngine.generateSegmentArt(
+      {
+        segmentId: id,
+        title: ddTitle,
+        subtitle: episode.subtitle,
+        sourceUrl: episode.sourceUrl,
+        hosts: [host1.name, host2.name],
+        kind: 'deepdive',
+      },
+      ollamaChat,
+    ),
+  ]);
   const meta: SegmentMeta = {
     id,
     seq,
     type: 'talk',
-    title: isLarryGuest ? `Special Guest Larry: ${episode.title}` : episode.title,
+    title: ddTitle,
     subtitle: isLarryGuest
       ? `SUPER SPECIAL GUEST: Larry (with ${host1.name}) · ${episode.subtitle}`
       : `${host1.name} & ${host2.name} · ${episode.subtitle}`,
@@ -1041,6 +1109,7 @@ async function buildStationDeepDiveSegment(
     durationSec: Number(durationSec.toFixed(1)),
     audioPath: outMp3,
     createdAt: new Date().toISOString(),
+    ...(artRes ? { artUrl: artRes.artUrl, artRenderSec: artRes.renderSec, artModel: artRes.model, artStamp: artRes.stampLabel } : {}),
     hosts: [host1, host2],
     lines: timeline,
   };
@@ -1558,15 +1627,31 @@ Answer the listener's EXACT question ("${q.question}") with a 100% FRESH, CUSTOM
   const stitchQaItems = ensureSegmentSfx(interleavedQa, isBoss ? 'larry' : 'qa', 2, 3);
 
   const outMp3 = join(PRIORITY_DIR, `${id}.mp3`);
-  const { durationSec, timeline, sfxCount } = await stitchSpokenMp3(stitchQaItems, join(TMP_DIR, id), outMp3);
   const shortQ = q.question.length > 64 ? q.question.slice(0, 61) + '...' : q.question;
+  const qaTitle = isBoss
+    ? `Fred (Studio Line): ${shortQ}`
+    : `Audience Q&A (${q.name}${loc ? `, ${loc}` : ''}): ${shortQ}`;
+  const [{ durationSec, timeline, sfxCount }, artRes] = await Promise.all([
+    stitchSpokenMp3(stitchQaItems, join(TMP_DIR, id), outMp3),
+    artEngine.generateSegmentArt(
+      {
+        segmentId: id,
+        title: qaTitle,
+        subtitle: isBoss ? `Direct Studio Line · ${host1.name} & Larry` : `Live Question ${fromWhere}`,
+        topicSummary: q.question,
+        sourceUrl: verifiedQaSourceUrl,
+        landmarkName: !isBoss && loc ? `Live Caller from ${loc}` : undefined,
+        hosts: [host1.name, 'Larry'],
+        kind: 'qa',
+      },
+      ollamaChat,
+    ),
+  ]);
   const meta: SegmentMeta = {
     id,
     seq,
     type: 'talk',
-    title: isBoss
-      ? `Fred (Studio Line): ${shortQ}`
-      : `Audience Q&A (${q.name}${loc ? `, ${loc}` : ''}): ${shortQ}`,
+    title: qaTitle,
     subtitle: isBoss
       ? `Direct Studio Line · ${host1.name} & Larry`
       : `Live Question ${fromWhere} · ${host1.name} & Larry`,
@@ -1575,6 +1660,7 @@ Answer the listener's EXACT question ("${q.question}") with a 100% FRESH, CUSTOM
     durationSec: Number(durationSec.toFixed(1)),
     audioPath: outMp3,
     createdAt: new Date().toISOString(),
+    ...(artRes ? { artUrl: artRes.artUrl, artRenderSec: artRes.renderSec, artModel: artRes.model, artStamp: artRes.stampLabel } : {}),
     questionId: q.id,
     verifiedFred: isBoss,
     hosts: [host1, host2],
@@ -1645,6 +1731,8 @@ async function main() {
   await larryDropInScheduler.load();
   await deepDiveScheduler.load();
   await streetAtlScheduler.load();
+  await artEngine.init();
+  await loreJournal.load();
 
   const takeoverDeps: TakeoverDeps = {
     stateDir: STATE_DIR,
@@ -1688,6 +1776,7 @@ async function main() {
     probeDuration,
     runCmd,
     scrubPrices,
+    generateArt: (req) => artEngine.generateSegmentArt(req, ollamaChat),
   };
 
   if (isTestWave1) {
@@ -1776,11 +1865,11 @@ async function main() {
   if (process.argv.includes('--run-street-atl-now')) {
     const seqNow = await nextSeq();
     await saveSeq(seqNow);
-    const pair = await cast.nextRegularPair();
+    const [g1, g2] = pickTwoStreetPassersby();
     const meta = await buildStreetAtlSegment(
       seqNow,
-      { voice: pair.host1.voice, name: pair.host1.name },
-      { voice: pair.host2.voice, name: pair.host2.name },
+      g1,
+      g2,
       streetAtlScheduler,
       streetAtlDeps,
       { outDir: PRIORITY_DIR, priorityPrefix: '000001' },
@@ -1893,11 +1982,11 @@ async function main() {
           seq += 1;
           await saveSeq(seq);
           try {
-            const pair = await cast.nextRegularPair();
+            const [g1, g2] = pickTwoStreetPassersby();
             await buildStreetAtlSegment(
               seq,
-              { voice: pair.host1.voice, name: pair.host1.name },
-              { voice: pair.host2.voice, name: pair.host2.name },
+              g1,
+              g2,
               streetAtlScheduler,
               streetAtlDeps,
             );

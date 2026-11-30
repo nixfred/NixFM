@@ -3,7 +3,9 @@
 
 import { appendFile, copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { CORE_CAST_PROFILES } from './cast-lore.ts';
 import { buildClipXShare, ClipEngine, renderClipPageHtml, renderLibraryPageHtml } from './clip-engine.ts';
+import { ListenerGeoAtlas } from './listener-geo.ts';
 import type { SegmentMeta } from './producer.ts';
 import { PublicRagIndex, screenListenerQuestion } from './rag.ts';
 import { checkUrlLive } from './urlguard.ts';
@@ -17,8 +19,11 @@ const FALLBACK_DIR = join(STATE_DIR, 'fallback');
 const MUSIC_DIR = process.env.NIXFM_MUSIC_DIR || join(STATE_DIR, 'omarchy-music');
 const QUESTIONS_DIR = join(STATE_DIR, 'questions');
 const TRANSCRIPTS_DIR = join(STATE_DIR, 'transcripts');
+const ART_DIR = join(STATE_DIR, 'art');
 const ICECAST_URL = process.env.ICECAST_URL || 'http://127.0.0.1:8000';
 const PUBLIC_DIR = join(import.meta.dir, '..', 'public');
+const OLLAMA_URL = (process.env.OLLAMA_URL || 'http://10.0.0.201:11434').replace(/\/+$/, '');
+const COMFY_URL = (process.env.COMFY_URL || 'http://10.0.0.201:8188').replace(/\/+$/, '');
 
 await mkdir(QUEUE_DIR, { recursive: true });
 await mkdir(PRIORITY_DIR, { recursive: true });
@@ -26,6 +31,10 @@ await mkdir(AIRING_DIR, { recursive: true });
 await mkdir(FALLBACK_DIR, { recursive: true });
 await mkdir(QUESTIONS_DIR, { recursive: true });
 await mkdir(TRANSCRIPTS_DIR, { recursive: true });
+await mkdir(ART_DIR, { recursive: true });
+
+const geoAtlas = new ListenerGeoAtlas(STATE_DIR);
+await geoAtlas.load();
 
 // Text-only timestamped broadcast archive (/var/lib/nixfm/transcripts/YYYY-MM-DD.jsonl — zero audio)
 const archivedIds = new Set<string>();
@@ -940,6 +949,7 @@ Bun.serve({
         votes: pollState.votes[id] || 0,
       }));
       const verifiedFred = isDirectVerifiedFred(req, peerIp);
+      geoAtlas.recordVisit(req, peerIp, verifiedFred);
       const bmSummary = verifiedFred ? await clipEngine.getBookmarkSummary() : null;
       return Response.json(
         {
@@ -949,6 +959,7 @@ Bun.serve({
           verifiedFredViewer: verifiedFred,
           bookmarkCount: bmSummary ? bmSummary.count : 0,
           bookmarkedSegmentIds: bmSummary ? bmSummary.segmentIds : [],
+          geo: geoAtlas.getSnapshot(),
           pendingQuestions: pendingQs.length + prioMetas.length + prioOnDeck,
           elapsedSec: Number(elapsedSec.toFixed(1)),
           queuedLeadSec: Number(queuedLeadSec.toFixed(1)),
@@ -968,6 +979,10 @@ Bun.serve({
                 sourceUrl: current.segment.sourceUrl,
                 sourceLabel: current.segment.sourceLabel,
                 durationSec: current.segment.durationSec,
+                artUrl: current.segment.artUrl || null,
+                artRenderSec: current.segment.artRenderSec || null,
+                artModel: current.segment.artModel || null,
+                artStamp: current.segment.artStamp || null,
                 questionId: current.segment.questionId || null,
                 verifiedFred: Boolean(current.segment.verifiedFred),
                 hosts: current.segment.hosts || [],
@@ -976,6 +991,78 @@ Bun.serve({
             : null,
           upcoming: combined,
           history: history.slice(0, 12),
+        },
+        { headers: CORS_HEADERS },
+      );
+    }
+
+    // === NIX/FM 2.0 APIs: Listener Geo Atlas, Cast Story Bible, Live Local Engine Telemetry ===
+    if (path === '/api/v2/geo' && req.method === 'GET') {
+      const verifiedFred = isDirectVerifiedFred(req, peerIp);
+      geoAtlas.recordVisit(req, peerIp, verifiedFred);
+      return Response.json(geoAtlas.getSnapshot(), { headers: CORS_HEADERS });
+    }
+
+    if (path === '/api/v2/cast' && req.method === 'GET') {
+      const castEnriched = CORE_CAST_PROFILES.map((p) => {
+        const last = history.find(
+          (h) =>
+            h.type !== 'bumper' &&
+            (h.title.toLowerCase().includes(p.name.toLowerCase()) ||
+              (h.subtitle || '').toLowerCase().includes(p.name.toLowerCase())),
+        );
+        return {
+          ...p,
+          lastHeardOn: last ? { id: last.id, title: last.title, durationSec: last.durationSec } : null,
+        };
+      });
+      return Response.json({ ok: true, cast: castEnriched }, { headers: CORS_HEADERS });
+    }
+
+    if (path === '/api/v2/telemetry' && req.method === 'GET') {
+      const mossUrl = (process.env.MOSS_URL || 'http://10.0.0.201:7860').replace(/\/+$/, '');
+      const [ollamaPs, mossOk, comfyStats, artTel] = await Promise.all([
+        fetch(`${OLLAMA_URL}/api/ps`, { signal: AbortSignal.timeout(1500) })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        fetch(`${mossUrl}/gradio_api/info`, { signal: AbortSignal.timeout(1500) })
+          .then((r) => r.ok)
+          .catch(() => false),
+        fetch(`${COMFY_URL}/system_stats`, { signal: AbortSignal.timeout(1500) })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        readFile(join(STATE_DIR, 'art-telemetry.json'), 'utf8')
+          .then((s) => JSON.parse(s))
+          .catch(() => null),
+      ]);
+      const models = Array.isArray((ollamaPs as any)?.models)
+        ? (ollamaPs as any).models.map((m: any) => ({
+            name: String(m.name || ''),
+            vramGb: Number(((Number(m.size_vram || m.size || 0)) / 1073741824).toFixed(1)),
+            ctx: Number(m.context_length || 0),
+          }))
+        : [];
+      const dev = Array.isArray((comfyStats as any)?.devices) ? (comfyStats as any).devices[0] : null;
+      return Response.json(
+        {
+          ok: true,
+          hardware: 'Minisforum MS-S1 MAX (128 GB Unified · AMD Radeon 8060S · Proxmox VE)',
+          cloudSpendUsd: '$0.00',
+          ollama: {
+            online: Boolean(ollamaPs),
+            models,
+          },
+          flux: {
+            online: Boolean(mossOk || comfyStats),
+            engine: mossOk ? 'MOSS-Image-SFT (ROCm Hybrid GTT)' : 'FLUX.1-schnell (ROCm)',
+            device: dev?.name || 'AMD Radeon 8060S (ROCm)',
+            lastRender: artTel || null,
+          },
+          tts: {
+            engine: 'Kyutai PocketTTS + Kokoro-82M ONNX (VM 130 CPU)',
+            mastering: 'EBU R128 (-16 LUFS / -1.5 dBTP, 192 kbps stereo)',
+          },
+          geoStats: geoAtlas.getSnapshot().stats,
         },
         { headers: CORS_HEADERS },
       );
@@ -1449,6 +1536,85 @@ Bun.serve({
           'Access-Control-Allow-Origin': '*',
         },
       });
+    }
+
+    // Serve bespoke per-segment local FLUX artwork (/art/:id.jpg), falling back cleanly to 2.0 Studio Hero
+    if (path.startsWith('/art/') && path.endsWith('.jpg')) {
+      const segId = decodeURIComponent(path.slice('/art/'.length, -4)).replace(/[^a-zA-Z0-9_-]/g, '');
+      const artPath = segId ? join(ART_DIR, `${segId}.jpg`) : '';
+      const exists = artPath ? await stat(artPath).then((s) => s.size > 4096).catch(() => false) : false;
+      const target = exists ? artPath : join(PUBLIC_DIR, 'v2', 'studio-hero-default.jpg');
+      return new Response(Bun.file(target), {
+        headers: {
+          'Content-Type': 'image/jpeg',
+          'Cache-Control': exists ? 'public, max-age=86400' : 'public, max-age=300',
+          'Access-Control-Allow-Origin': '*',
+        },
+      });
+    }
+
+    // Serve static NIX/FM 2.0 assets (/v2/cast/*.jpg, /v2/studio-hero-default.jpg, etc.)
+    if (path.startsWith('/v2/') && path !== '/v2/' && !path.includes('..')) {
+      const rel = path.slice('/v2/'.length).replace(/^\/+/, '');
+      const full = join(PUBLIC_DIR, 'v2', rel);
+      const st = await stat(full).catch(() => null);
+      if (st && st.isFile()) {
+        const ext = rel.split('.').pop()?.toLowerCase() || '';
+        const ct =
+          ext === 'jpg' || ext === 'jpeg'
+            ? 'image/jpeg'
+            : ext === 'png'
+              ? 'image/png'
+              : ext === 'svg'
+                ? 'image/svg+xml'
+                : ext === 'css'
+                  ? 'text/css; charset=utf-8'
+                  : ext === 'js'
+                    ? 'application/javascript; charset=utf-8'
+                    : 'application/octet-stream';
+        return new Response(Bun.file(full), {
+          headers: { 'Content-Type': ct, 'Cache-Control': 'public, max-age=86400', 'Access-Control-Allow-Origin': '*' },
+        });
+      }
+      return new Response('Not found', { status: 404 });
+    }
+
+    const hostHeader = (req.headers.get('host') || '').toLowerCase();
+    const isV2Route = path === '/v2' || path === '/v2/' || ((path === '/' || path === '/index.html') && hostHeader.startsWith('nixfm.'));
+
+    if (isV2Route) {
+      geoAtlas.recordVisit(req, peerIp, isDirectVerifiedFred(req, peerIp));
+      try {
+        const html = await readFile(join(PUBLIC_DIR, 'v2', 'index.html'), 'utf8');
+        const seg = current.segment;
+        const v2Origin = 'https://nixfm.nixfred.com';
+        const escMeta = (s: string) =>
+          String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
+        const ogTitle = seg?.title
+          ? `ON AIR: ${seg.title} | NIX/FM 2.0`
+          : 'NIX/FM 2.0 | 100% Local-AI Broadcast Studio by Fred Nix & Larry';
+        const ogDesc = seg?.subtitle
+          ? `${seg.subtitle} · 100% Local AI on a Minisforum MS-S1 MAX in Atlanta. Live FLUX art, 9 studio friends, synced transcripts & X video clips.`
+          : '100% self-hosted local-AI broadcast studio running in Atlanta. Meet Larry the Lizard and Fred\'s 8 studio friends, watch live FLUX artwork, and ask Larry on air.';
+        const ogImage = seg?.artUrl ? `${v2Origin}${seg.artUrl}` : `${v2Origin}/v2/studio-hero-default.jpg`;
+        const ogTags = [
+          `<meta property="og:type" content="website">`,
+          `<meta property="og:site_name" content="NIX/FM 2.0">`,
+          `<meta property="og:url" content="${escMeta(v2Origin)}">`,
+          `<meta property="og:title" content="${escMeta(ogTitle)}">`,
+          `<meta property="og:description" content="${escMeta(ogDesc)}">`,
+          `<meta property="og:image" content="${escMeta(ogImage)}">`,
+          `<meta name="twitter:card" content="summary_large_image">`,
+          `<meta name="twitter:title" content="${escMeta(ogTitle)}">`,
+          `<meta name="twitter:description" content="${escMeta(ogDesc)}">`,
+          `<meta name="twitter:image" content="${escMeta(ogImage)}">`,
+        ].join('\n');
+        return new Response(html.replace('</head>', `${ogTags}\n</head>`), {
+          headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' },
+        });
+      } catch {
+        return new Response('NIX/FM 2.0 UI not staged yet', { status: 503 });
+      }
     }
 
     if (path === '/' || path === '/index.html') {

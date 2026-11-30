@@ -22,6 +22,7 @@ export interface ClipRecord {
   outroSec: number;
   durationSec: number;
   createdAt: string;
+  artUrl?: string;
   hosts: HostInfo[];
   lines: TranscriptLine[];
   mp3Path: string;
@@ -346,6 +347,7 @@ export class ClipEngine {
         outroSec: Number(outroRes.durSec.toFixed(1)),
         durationSec: Number(totalDur.toFixed(1)),
         createdAt: new Date().toISOString(),
+        ...(meta.artUrl ? { artUrl: meta.artUrl } : {}),
         hosts: meta.hosts || [],
         lines: syncedLines,
         mp3Path: finalMp3,
@@ -387,51 +389,80 @@ export class ClipEngine {
     const workDir = join(this.tmpDir, `mp4-${clip.clipId}-${Date.now()}`);
     await mkdir(workDir, { recursive: true });
     try {
+      // Check if bespoke local FLUX segment art exists — if so, composite it into the studio backdrop!
+      const candidateArt = join(this.cfg.stateDir, 'art', `${clip.segmentId}.jpg`);
+      const artExists = await stat(candidateArt).then((s) => s.size > 4096).catch(() => false);
+
       const assPath = join(workDir, 'audiogram.ass');
-      await writeFile(assPath, buildAudiogramAss(clip));
+      await writeFile(assPath, buildAudiogramAss(clip, artExists));
 
       const stagedMp4 = join(workDir, `${clip.clipId}.mp4`);
       const finalMp4 = join(this.clipsDir, `${clip.clipId}.mp4`);
       const dur = Math.max(2, Number(clip.durationSec) || 10);
       const assEsc = assPath.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
 
-      // Dark-cyber NIX/FM studio card (1280x720, 15 fps) + live neon waveform + libass synced captions
-      const filterComplex = [
-        `color=c=#070b10:s=1280x720:r=15:d=${dur.toFixed(2)}[bg0]`,
-        // Top neon mint accent bar + studio header/waveform/caption/footer boxes
-        `[bg0]drawbox=x=0:y=0:w=1280:h=6:color=#00f5a0:t=fill,` +
-          `drawbox=x=44:y=218:w=1192:h=174:color=#0c1520@0.95:t=fill,` +
-          `drawbox=x=44:y=218:w=1192:h=174:color=#1e3144:t=2,` +
-          `drawbox=x=44:y=414:w=1192:h=228:color=#0c1520@0.95:t=fill,` +
-          `drawbox=x=44:y=414:w=1192:h=228:color=#1e3144:t=2,` +
-          `drawbox=x=0:y=660:w=1280:h=60:color=#0b131d:t=fill,` +
-          `drawbox=x=0:y=660:w=1280:h=2:color=#1e3144:t=fill[bg1]`,
-        `[0:a]showwaves=s=1160x150:mode=cline:rate=15:scale=sqrt:draw=full:colors=0x00f5a0|0x55ffe0,format=rgba[wave]`,
-        `[bg1][wave]overlay=x=60:y=230:shortest=1,ass='${assEsc}',format=yuv420p[vout]`,
-      ].join(';');
+      let ffmpegArgs: string[];
+      if (artExists) {
+        // Blurred atmospheric FLUX backdrop + crisp framed FLUX cover art on the right (baseline-aligned at y=392) + live waveform + synced captions
+        const filterComplex = [
+          `[1:v]scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,gblur=sigma=24,eq=brightness=-0.32:saturation=0.85[bg0]`,
+          `[1:v]scale=420:236:force_original_aspect_ratio=increase,crop=420:236[thumb]`,
+          `[bg0]drawbox=x=0:y=0:w=1280:h=6:color=#00f5a0:t=fill,` +
+            `drawbox=x=44:y=218:w=748:h=174:color=#070b10@0.82:t=fill,` +
+            `drawbox=x=44:y=218:w=748:h=174:color=#1e3144:t=2,` +
+            `drawbox=x=812:y=154:w=424:h=240:color=#00f5a0@0.72:t=2,` +
+            `drawbox=x=44:y=414:w=1192:h=228:color=#070b10@0.86:t=fill,` +
+            `drawbox=x=44:y=414:w=1192:h=228:color=#1e3144:t=2,` +
+            `drawbox=x=0:y=660:w=1280:h=60:color=#070b10@0.92:t=fill,` +
+            `drawbox=x=0:y=660:w=1280:h=2:color=#1e3144:t=fill[bg1]`,
+          `[bg1][thumb]overlay=x=814:y=156[bg2]`,
+          `[0:a]showwaves=s=720x150:mode=cline:rate=15:scale=sqrt:draw=full:colors=0x00f5a0|0x55ffe0,format=rgba[wave]`,
+          `[bg2][wave]overlay=x=58:y=230:shortest=1,ass='${assEsc}',format=yuv420p[vout]`,
+        ].join(';');
+        ffmpegArgs = [
+          'nice', '-n', '10',
+          'ffmpeg', '-y',
+          '-i', clip.mp3Path,
+          '-loop', '1', '-r', '15', '-t', dur.toFixed(2), '-i', candidateArt,
+          '-filter_complex', filterComplex,
+          '-map', '[vout]',
+          '-map', '0:a',
+          '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-pix_fmt', 'yuv420p',
+          '-r', '15', '-g', '30', '-threads', '2',
+          '-c:a', 'aac', '-b:a', '192k', '-ar', '44100', '-ac', '2',
+          '-movflags', '+faststart', '-shortest',
+          stagedMp4,
+        ];
+      } else {
+        // Dark-cyber NIX/FM studio card (1280x720, 15 fps) + live neon waveform + libass synced captions
+        const filterComplex = [
+          `color=c=#070b10:s=1280x720:r=15:d=${dur.toFixed(2)}[bg0]`,
+          `[bg0]drawbox=x=0:y=0:w=1280:h=6:color=#00f5a0:t=fill,` +
+            `drawbox=x=44:y=218:w=1192:h=174:color=#0c1520@0.95:t=fill,` +
+            `drawbox=x=44:y=218:w=1192:h=174:color=#1e3144:t=2,` +
+            `drawbox=x=44:y=414:w=1192:h=228:color=#0c1520@0.95:t=fill,` +
+            `drawbox=x=44:y=414:w=1192:h=228:color=#1e3144:t=2,` +
+            `drawbox=x=0:y=660:w=1280:h=60:color=#0b131d:t=fill,` +
+            `drawbox=x=0:y=660:w=1280:h=2:color=#1e3144:t=fill[bg1]`,
+          `[0:a]showwaves=s=1160x150:mode=cline:rate=15:scale=sqrt:draw=full:colors=0x00f5a0|0x55ffe0,format=rgba[wave]`,
+          `[bg1][wave]overlay=x=60:y=230:shortest=1,ass='${assEsc}',format=yuv420p[vout]`,
+        ].join(';');
+        ffmpegArgs = [
+          'nice', '-n', '10',
+          'ffmpeg', '-y',
+          '-i', clip.mp3Path,
+          '-filter_complex', filterComplex,
+          '-map', '[vout]',
+          '-map', '0:a',
+          '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-pix_fmt', 'yuv420p',
+          '-r', '15', '-g', '30', '-threads', '2',
+          '-c:a', 'aac', '-b:a', '192k', '-ar', '44100', '-ac', '2',
+          '-movflags', '+faststart', '-shortest',
+          stagedMp4,
+        ];
+      }
 
-      const { code, stderr } = await runCmd([
-        'nice', '-n', '10',
-        'ffmpeg', '-y',
-        '-i', clip.mp3Path,
-        '-filter_complex', filterComplex,
-        '-map', '[vout]',
-        '-map', '0:a',
-        '-c:v', 'libx264',
-        '-preset', 'veryfast',
-        '-crf', '24',
-        '-pix_fmt', 'yuv420p',
-        '-r', '15',
-        '-g', '30',
-        '-threads', '2',
-        '-c:a', 'aac',
-        '-b:a', '192k',
-        '-ar', '44100',
-        '-ac', '2',
-        '-movflags', '+faststart',
-        '-shortest',
-        stagedMp4,
-      ]);
+      const { code, stderr } = await runCmd(ffmpegArgs);
       if (code !== 0) throw new Error(`ffmpeg audiogram MP4 failed: ${stderr.slice(-300)}`);
 
       await rename(stagedMp4, finalMp4).catch(async (err: any) => {
@@ -631,7 +662,7 @@ function chunkCaptionWords(text: string, maxWordsPerChunk = 18): string[] {
   return chunks;
 }
 
-function buildAudiogramAss(clip: ClipRecord): string {
+function buildAudiogramAss(clip: ClipRecord, hasArt = false): string {
   const endT = fmtAssTime(Math.max(2, Number(clip.durationSec) || 10));
   const xHandle = extractStoryXHandle(clip);
   let titleText = String(clip.title || 'NIX/FM Studio Clip').trim();
@@ -639,8 +670,12 @@ function buildAudiogramAss(clip: ClipRecord): string {
     const trailingRe = new RegExp(`\\s*\\(\\s*@${xHandle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\)\\s*$`, 'i');
     titleText = titleText.replace(trailingRe, '').trim() || titleText;
   }
-  const wrappedTitle = wrapAssLines(titleText, 54, 2);
-  const handleLine = xHandle ? `(@${escAssText(xHandle)})` : escAssText(clip.subtitle || '24/7 Nix Universe Talk Radio').slice(0, 74);
+  const wrappedTitle = wrapAssLines(titleText, hasArt ? 38 : 54, 2);
+  const handleLine = xHandle
+    ? `(@${escAssText(xHandle)})`
+    : escAssText(clip.subtitle || '24/7 Nix Universe Talk Radio').slice(0, hasArt ? 48 : 74);
+  const titleMarginR = hasArt ? 490 : 48;
+  const titleFontSize = hasArt ? 32 : 34;
 
   const header = [
     '[Script Info]',
@@ -654,8 +689,8 @@ function buildAudiogramAss(clip: ClipRecord): string {
     'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
     'Style: BrandL,DejaVu Sans Mono,24,&H00A0F500,&H00A0F500,&H00070B10,&H00000000,-1,0,0,0,100,100,1,0,1,0,0,7,48,48,26,1',
     'Style: BrandR,DejaVu Sans Mono,19,&H00CCC400,&H00CCC400,&H00070B10,&H00000000,-1,0,0,0,100,100,0.5,0,1,0,0,9,48,48,30,1',
-    'Style: Title,DejaVu Sans,34,&H00FFFFFF,&H00FFFFFF,&H00070B10,&H00000000,-1,0,0,0,100,100,0,0,1,1,0,7,48,48,74,1',
-    'Style: Handle,DejaVu Sans Mono,22,&H00CCC400,&H00CCC400,&H00070B10,&H00000000,-1,0,0,0,100,100,0.5,0,1,0,0,7,48,48,166,1',
+    `Style: Title,DejaVu Sans,${titleFontSize},&H00FFFFFF,&H00FFFFFF,&H00070B10,&H00000000,-1,0,0,0,100,100,0,0,1,1,0,7,48,${titleMarginR},72,1`,
+    `Style: Handle,DejaVu Sans Mono,22,&H00CCC400,&H00CCC400,&H00070B10,&H00000000,-1,0,0,0,100,100,0.5,0,1,0,0,7,48,${titleMarginR},164,1`,
     'Style: Speaker,DejaVu Sans Mono,22,&H00A0F500,&H00A0F500,&H00070B10,&H00000000,-1,0,0,0,100,100,1,0,1,0,0,7,72,72,434,1',
     'Style: Caption,DejaVu Sans,30,&H00F7F0E6,&H00F7F0E6,&H00070B10,&H00000000,0,0,0,0,100,100,0,0,1,1,0,7,72,72,474,1',
     'Style: Footer,DejaVu Sans Mono,19,&H00B8A48A,&H00B8A48A,&H00070B10,&H00000000,-1,0,0,0,100,100,0.5,0,1,0,0,2,48,48,18,1',

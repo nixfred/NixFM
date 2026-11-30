@@ -1,0 +1,1570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>NIX/FM 2.0 | 100% Local-AI Broadcast Studio</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #070b10;
+    --bg2: #0a121b;
+    --panel: rgba(13, 21, 32, 0.88);
+    --panel2: rgba(18, 29, 43, 0.86);
+    --border: rgba(36, 62, 86, 0.82);
+    --text: #e9f2f9;
+    --muted: #8aa5bb;
+    --mint: #00f5a0;
+    --teal: #00c4cc;
+    --amber: #ffb84d;
+    --accent: var(--mint);
+  }
+  body.mood-amber { --accent: var(--amber); }
+  body.mood-teal { --accent: var(--teal); }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%; height: 100dvh; overflow: hidden;
+    background:
+      radial-gradient(circle at 14% 8%, rgba(0, 245, 160, 0.10) 0%, transparent 42%),
+      radial-gradient(circle at 86% 90%, rgba(0, 196, 204, 0.09) 0%, transparent 44%),
+      var(--bg);
+    color: var(--text);
+    font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  .shell {
+    height: 100vh; height: 100dvh; max-width: 1520px; margin: 0 auto;
+    padding: 10px 14px;
+    display: grid; grid-template-rows: 50px minmax(0, 1fr) 54px; gap: 10px;
+    overflow: hidden;
+  }
+
+  /* === TOP SLIM STUDIO BAR === */
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 0 14px; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 11px; backdrop-filter: blur(12px); min-width: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 9px; text-decoration: none; color: #fff; flex-shrink: 0; }
+  .brand-word { font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 16px; display: flex; align-items: center; gap: 7px; letter-spacing: -0.3px; }
+  .v2-tag {
+    font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 5px;
+    background: rgba(0, 245, 160, 0.14); border: 1px solid rgba(0, 245, 160, 0.45);
+    color: var(--mint); letter-spacing: 0.6px;
+  }
+  .hdr-center { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 800;
+    padding: 4px 10px; border-radius: 999px;
+    background: rgba(0, 245, 160, 0.12); border: 1px solid rgba(0, 245, 160, 0.42);
+    color: var(--mint); white-space: nowrap;
+  }
+  .status-pill.boss { background: rgba(255, 184, 77, 0.18); border-color: var(--amber); color: var(--amber); }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%; background: currentColor;
+    box-shadow: 0 0 10px currentColor; animation: pulse 1.8s infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(.85); } }
+
+  .hdr-actions { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+  .pill-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 700;
+    padding: 5px 10px; border-radius: 999px; cursor: pointer; text-decoration: none;
+    background: rgba(18, 30, 44, 0.9); border: 1px solid var(--border); color: var(--text);
+    white-space: nowrap; transition: border-color .15s, background .15s, color .15s;
+  }
+  .pill-btn:hover { border-color: var(--mint); color: var(--mint); }
+  .pill-btn.engine { border-color: rgba(0, 196, 204, 0.45); color: var(--teal); background: rgba(0, 196, 204, 0.08); }
+  .pill-btn.engine:hover { border-color: var(--mint); color: var(--mint); }
+  .pill-btn.lib {
+    background: linear-gradient(90deg, #ff9900, var(--amber)); color: #170d00;
+    border-color: var(--amber); font-weight: 800; box-shadow: 0 0 14px rgba(255, 184, 77, 0.28);
+  }
+  .pill-btn.lib:hover { filter: brightness(1.07); color: #170d00; }
+
+  /* === MAIN TWO-STAGE BROADCAST FLOOR === */
+  main {
+    display: grid; grid-template-columns: minmax(340px, 44%) minmax(0, 56%);
+    gap: 12px; min-height: 0; min-width: 0; overflow: hidden;
+  }
+
+  /* LEFT STAGE: HERO ARTWORK + PLAYER + ACTION DOCK */
+  .stage-left {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 13px;
+    padding: 12px; display: flex; flex-direction: column; gap: 10px;
+    min-height: 0; min-width: 0; overflow: hidden; backdrop-filter: blur(12px);
+  }
+
+  .hero-art-wrap {
+    position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px;
+    overflow: hidden; background: #05090e; border: 1px solid rgba(0, 245, 160, 0.28);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); flex-shrink: 0;
+  }
+  .hero-art-img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+    transition: opacity .35s ease;
+  }
+  .hero-art-scrim {
+    position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(180deg, rgba(7,11,16,0.22) 0%, transparent 38%, rgba(7,11,16,0.92) 100%);
+  }
+  .art-chip {
+    position: absolute; top: 9px; right: 9px;
+    font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 800;
+    padding: 3px 8px; border-radius: 999px; letter-spacing: 0.4px;
+    background: rgba(7, 11, 16, 0.78); border: 1px solid rgba(0, 245, 160, 0.42); color: var(--mint);
+    backdrop-filter: blur(6px);
+  }
+  .hero-controls {
+    position: absolute; left: 10px; right: 10px; bottom: 9px;
+    display: flex; align-items: center; gap: 10px; z-index: 2;
+  }
+  .play-orb {
+    width: 48px; height: 48px; border-radius: 50%; border: none; cursor: pointer; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--teal), var(--mint)); color: #04120e;
+    font-size: 19px; font-weight: 800; display: grid; place-items: center;
+    box-shadow: 0 0 22px rgba(0, 245, 160, 0.48); transition: transform .12s, filter .15s;
+  }
+  .play-orb:hover { transform: scale(1.05); filter: brightness(1.08); }
+  .viz-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  canvas#viz { width: 100%; height: 24px; display: block; }
+  .vol-meta {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #b7d2e4;
+  }
+  .vol-box { display: flex; align-items: center; gap: 5px; }
+  input#volSlider { width: 78px; accent-color: var(--mint); cursor: pointer; }
+
+  .seg-info { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .seg-title {
+    font-size: 18px; font-weight: 800; color: #ffffff; line-height: 1.24;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .seg-sub {
+    font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  .source-pill {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 11px; border-radius: 9px; text-decoration: none;
+    background: rgba(0, 245, 160, 0.07); border: 1px solid rgba(0, 245, 160, 0.30);
+    color: var(--text); transition: border-color .15s, background .15s; min-width: 0;
+  }
+  .source-pill:hover { border-color: var(--mint); background: rgba(0, 245, 160, 0.14); }
+  .src-left { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .src-kicker { font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 700; color: var(--mint); text-transform: uppercase; letter-spacing: 0.6px; }
+  .src-url { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .src-cta { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 800; color: var(--mint); flex-shrink: 0; }
+
+  /* STUDIO ENGINE TELEMETRY STRIP (BALANCES LEFT STAGE ON DESKTOP) */
+  .studio-pulse {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px;
+    padding: 9px 10px; border-radius: 10px;
+    background: rgba(11, 20, 30, 0.72); border: 1px solid rgba(36, 62, 86, 0.72);
+  }
+  .sp-cell { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .sp-k { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .sp-v { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800; color: var(--mint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sp-v.amber { color: var(--amber); }
+  .sp-v.teal { color: var(--teal); }
+
+  /* GUEST INITIALS AVATAR (FOR ATLANTA STREET PASSERSBY) */
+  .guest-av {
+    width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+    display: grid; place-items: center;
+    background: linear-gradient(135deg, rgba(255, 184, 77, 0.22), rgba(0, 196, 204, 0.18));
+    border: 1.5px solid rgba(255, 184, 77, 0.65); color: var(--amber);
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800;
+  }
+  .guest-av.sm { width: 30px; height: 30px; font-size: 10px; margin-top: 2px; }
+
+  /* STREAMLINED LISTENER ACTION DOCK */
+  .action-dock {
+    display: flex; align-items: stretch; gap: 6px; width: 100%; margin-top: auto;
+  }
+  .btn-x {
+    flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px;
+    padding: 10px 12px; border-radius: 9px; border: none; cursor: pointer;
+    background: linear-gradient(110deg, #5cffc6 0%, var(--mint) 48%, #00d2cc 100%); color: #04120e;
+    font-family: 'JetBrains Mono', monospace; font-size: 11.5px; font-weight: 800;
+    letter-spacing: 0.3px; box-shadow: 0 0 18px rgba(0, 245, 160, 0.26);
+    transition: transform .12s, filter .15s; white-space: nowrap;
+  }
+  .btn-x:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.06); }
+  .btn-x:disabled { opacity: 0.65; cursor: wait; }
+  .btn-sec {
+    padding: 9px 11px; border-radius: 9px; cursor: pointer; white-space: nowrap;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800;
+    background: rgba(255, 184, 77, 0.11); border: 1.5px solid rgba(255, 184, 77, 0.48); color: var(--amber);
+    transition: background .15s, color .15s, border-color .15s;
+  }
+  .btn-sec:hover:not(:disabled) { background: rgba(255, 184, 77, 0.25); color: #fff; border-color: #fff; }
+  .btn-sec.saved { background: linear-gradient(90deg, #ff9900, var(--amber)); color: #170d00; border-color: var(--amber); }
+  .btn-sec:disabled { opacity: 0.6; cursor: wait; }
+
+  .react-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding-top: 6px; border-top: 1px solid rgba(36, 62, 86, 0.55);
+  }
+  .react-grp { display: flex; align-items: center; gap: 6px; }
+  .r-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 9px; border-radius: 999px; cursor: pointer;
+    background: rgba(18, 29, 43, 0.9); border: 1px solid var(--border); color: var(--text);
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;
+    transition: border-color .15s, transform .1s;
+  }
+  .r-btn:hover { border-color: var(--mint); transform: translateY(-1px); }
+  .r-btn.pop { border-color: var(--mint); background: rgba(0, 245, 160, 0.18); }
+  .nixnet-note {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--muted);
+    text-decoration: none; white-space: nowrap;
+  }
+  .nixnet-note strong { color: var(--mint); }
+
+  /* RIGHT STAGE: TABBED STUDIO CONSOLE */
+  .stage-right {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 13px;
+    padding: 12px 14px; display: flex; flex-direction: column; gap: 10px;
+    min-height: 0; min-width: 0; overflow: hidden; backdrop-filter: blur(12px);
+  }
+  .tab-bar {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px;
+    background: rgba(7, 11, 16, 0.65); border: 1px solid var(--border);
+    border-radius: 9px; padding: 4px; flex-shrink: 0;
+  }
+  .tab-btn {
+    border: none; border-radius: 6px; background: transparent; color: var(--muted);
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800;
+    padding: 7px 6px; cursor: pointer; letter-spacing: 0.3px; white-space: nowrap;
+    transition: background .15s, color .15s;
+  }
+  .tab-btn.active {
+    background: rgba(0, 245, 160, 0.15); color: var(--mint);
+    box-shadow: inset 0 0 0 1px rgba(0, 245, 160, 0.38);
+  }
+  .tab-panel { display: none; flex-direction: column; gap: 9px; flex: 1; min-height: 0; min-width: 0; overflow: hidden; }
+  .tab-panel.active { display: flex; }
+
+  /* IN-BOOTH LIVE HOSTS STRIP (WITH HOVER BIO CARDS!) */
+  .booth-strip {
+    display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: nowrap;
+    padding-bottom: 4px; border-bottom: 1px solid rgba(36, 62, 86, 0.55);
+  }
+  .booth-label {
+    font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 800;
+    color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; flex-shrink: 0;
+  }
+  .booth-hosts { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+  .booth-hosts::-webkit-scrollbar { display: none; }
+  .host-chip {
+    display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 5px;
+    border-radius: 999px; background: var(--panel2); border: 1.5px solid var(--border);
+    cursor: pointer; flex-shrink: 0; transition: border-color .18s, box-shadow .18s, transform .12s;
+  }
+  .host-chip:hover { border-color: var(--teal); transform: translateY(-1px); }
+  .host-chip.speaking {
+    border-color: var(--mint); background: rgba(0, 245, 160, 0.12);
+    box-shadow: 0 0 16px rgba(0, 245, 160, 0.32);
+  }
+  .host-chip.larry.speaking { box-shadow: 0 0 20px rgba(0, 245, 160, 0.48); }
+  .host-av {
+    width: 34px; height: 34px; border-radius: 50%; object-fit: cover;
+    border: 1.5px solid rgba(255, 255, 255, 0.25); flex-shrink: 0; background: #070b10;
+  }
+  .host-chip-meta { display: flex; flex-direction: column; line-height: 1.15; }
+  .host-chip-name { font-family: 'JetBrains Mono', monospace; font-size: 11.5px; font-weight: 800; color: #fff; }
+  .host-chip-role { font-size: 9.5px; color: var(--muted); max-width: 145px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* SCROLL-IN-PLACE LIST BOXES (LAW 17) */
+  .scroll-box {
+    overflow-y: auto; -webkit-overflow-scrolling: touch; flex: 1; min-height: 0; min-width: 0;
+    display: flex; flex-direction: column; gap: 7px; padding-right: 4px;
+  }
+  .scroll-box::-webkit-scrollbar { width: 5px; }
+  .scroll-box::-webkit-scrollbar-thumb { background: #21374b; border-radius: 99px; }
+
+  .t-line {
+    display: flex; gap: 10px; align-items: flex-start;
+    padding: 9px 11px; border-radius: 9px; background: rgba(16, 26, 38, 0.72);
+    border: 1px solid transparent; transition: border-color .18s, background .18s;
+  }
+  .t-line.active {
+    background: rgba(0, 245, 160, 0.10); border-color: rgba(0, 245, 160, 0.42);
+  }
+  .t-av {
+    width: 30px; height: 30px; border-radius: 50%; object-fit: cover; flex-shrink: 0;
+    border: 1px solid rgba(255, 255, 255, 0.2); cursor: pointer; margin-top: 2px;
+  }
+  .t-body { min-width: 0; flex: 1; }
+  .t-spk {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800;
+    color: var(--mint); margin-bottom: 2px; cursor: pointer; display: inline-block;
+  }
+  .t-spk.h2 { color: var(--amber); }
+  .t-txt { font-size: 13.5px; line-height: 1.46; color: #e2eef7; word-break: break-word; }
+  .t-txt a { color: var(--mint); text-decoration: underline; }
+
+  /* GLOBAL LISTENER ATLAS */
+  .geo-map-box {
+    position: relative; width: 100%; height: 225px; flex-shrink: 0;
+    border-radius: 10px; overflow: hidden; background: #060b12;
+    border: 1px solid rgba(0, 196, 204, 0.32);
+  }
+  canvas#worldMap { width: 100%; height: 100%; display: block; }
+  .geo-legend {
+    position: absolute; left: 10px; bottom: 8px; display: flex; gap: 10px;
+    font-family: 'JetBrains Mono', monospace; font-size: 9.5px; color: #b7d2e4;
+    background: rgba(7, 11, 16, 0.78); padding: 3px 8px; border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+  .geo-stats-row {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; flex-shrink: 0;
+  }
+  .g-stat {
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 7px 9px; display: flex; flex-direction: column; gap: 1px;
+  }
+  .g-val { font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 800; color: var(--mint); }
+  .g-lbl { font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+  .geo-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 10px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--border);
+    font-family: 'JetBrains Mono', monospace; font-size: 11.5px;
+  }
+  .geo-row.live { border-color: rgba(0, 245, 160, 0.45); background: rgba(0, 245, 160, 0.08); }
+  .geo-tag {
+    font-size: 9.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
+    background: rgba(255, 184, 77, 0.14); color: var(--amber);
+  }
+  .geo-row.live .geo-tag { background: rgba(0, 245, 160, 0.18); color: var(--mint); }
+
+  /* CREW GALLERY (9 FRIENDS) */
+  .crew-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 9px;
+    overflow-y: auto; -webkit-overflow-scrolling: touch; flex: 1; min-height: 0; padding-right: 4px;
+    align-content: start;
+  }
+  .crew-card {
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px; display: flex; flex-direction: column; gap: 7px; cursor: pointer;
+    transition: border-color .16s, transform .12s, box-shadow .16s;
+  }
+  .crew-card:hover { border-color: var(--mint); transform: translateY(-2px); box-shadow: 0 8px 22px rgba(0, 245, 160, 0.12); }
+  .crew-card.larry-card { border-color: rgba(0, 245, 160, 0.48); background: linear-gradient(155deg, rgba(0, 245, 160, 0.10), rgba(16, 26, 38, 0.92)); }
+  .crew-top { display: flex; align-items: center; gap: 10px; }
+  .crew-pic { width: 54px; height: 54px; border-radius: 10px; object-fit: cover; border: 1.5px solid rgba(0, 245, 160, 0.35); flex-shrink: 0; }
+  .crew-name { font-size: 15px; font-weight: 800; color: #fff; }
+  .crew-role { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--teal); line-height: 1.25; }
+  .crew-tag { font-size: 12px; color: #c7d9e8; line-height: 1.38; }
+
+  /* UP NEXT & TOPIC VOTE */
+  .poll-strip {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    padding: 7px 10px; border-radius: 8px; background: var(--panel2); border: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .poll-lbl { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 800; color: var(--muted); text-transform: uppercase; }
+  .poll-btns { display: flex; gap: 5px; }
+  .p-vote {
+    font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 700;
+    padding: 4px 9px; border-radius: 6px; border: 1px solid var(--border);
+    background: #0b141e; color: var(--text); cursor: pointer;
+  }
+  .p-vote:hover, .p-vote.voted { border-color: var(--mint); color: var(--mint); background: rgba(0, 245, 160, 0.14); }
+  .q-item {
+    display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px;
+    background: var(--panel2); border: 1px solid var(--border); min-width: 0;
+  }
+  .q-badge {
+    font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 800;
+    padding: 2px 6px; border-radius: 4px; background: rgba(0, 196, 204, 0.16); color: var(--teal);
+    flex-shrink: 0; text-transform: uppercase;
+  }
+  .q-badge.aired { background: rgba(138, 165, 187, 0.14); color: var(--muted); }
+  .q-badge.boss { background: rgba(255, 184, 77, 0.22); color: var(--amber); }
+  .q-title { flex: 1; font-size: 12.5px; color: #e2eef7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .q-mini {
+    font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 800;
+    padding: 3px 6px; border-radius: 5px; border: 1px solid rgba(0, 245, 160, 0.42);
+    background: rgba(0, 245, 160, 0.10); color: var(--mint); cursor: pointer; flex-shrink: 0;
+  }
+  .q-mini.mp4 { border-color: rgba(255, 184, 77, 0.48); background: rgba(255, 184, 77, 0.10); color: var(--amber); }
+  .q-mini.bm { border-color: rgba(255, 184, 77, 0.48); color: var(--amber); background: transparent; }
+  .q-mini.bm.saved { background: var(--amber); color: #170d00; }
+  .q-dur { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--muted); flex-shrink: 0; }
+
+  /* BOTTOM SLIM ASK-LARRY BAR (2.1 VOICE CALL-IN READY!) */
+  footer.ask-bar {
+    display: flex; align-items: center; gap: 8px;
+    padding: 0 12px; background: var(--panel); border: 1.5px solid rgba(0, 245, 160, 0.38);
+    border-radius: 11px; box-shadow: 0 0 22px rgba(0, 245, 160, 0.10); min-width: 0;
+  }
+  footer.ask-bar.boss { border-color: rgba(255, 184, 77, 0.72); box-shadow: 0 0 22px rgba(255, 184, 77, 0.15); }
+  .ask-tag {
+    font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 800;
+    color: var(--mint); white-space: nowrap; flex-shrink: 0;
+  }
+  footer.ask-bar.boss .ask-tag { color: var(--amber); }
+  .ask-inp {
+    flex: 1; min-width: 0; background: rgba(6, 11, 16, 0.85); border: 1px solid #243c50;
+    border-radius: 7px; color: #fff; font-family: inherit; font-size: 13.5px; padding: 8px 11px; outline: none;
+  }
+  .ask-inp:focus { border-color: var(--mint); }
+  .ask-small { width: 118px; flex: 0 0 auto; font-size: 12px; padding: 8px 9px; }
+  .mic-slot {
+    display: inline-flex; align-items: center; gap: 5px; padding: 7px 9px; border-radius: 7px;
+    border: 1px dashed rgba(0, 196, 204, 0.45); background: rgba(0, 196, 204, 0.06);
+    color: var(--teal); font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700;
+    white-space: nowrap; cursor: help; flex-shrink: 0; opacity: 0.82;
+  }
+  .ask-send {
+    padding: 8px 14px; border-radius: 7px; border: none; cursor: pointer; flex-shrink: 0;
+    background: linear-gradient(90deg, var(--teal), var(--mint)); color: #04120e;
+    font-family: 'JetBrains Mono', monospace; font-size: 11.5px; font-weight: 800; white-space: nowrap;
+  }
+  footer.ask-bar.boss .ask-send { background: linear-gradient(90deg, #ff9900, var(--amber)); color: #170d00; }
+  .ask-status {
+    font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--mint);
+    white-space: nowrap; max-width: 210px; overflow: hidden; text-overflow: ellipsis; flex-shrink: 0;
+  }
+
+  /* FLOATING HOVER BIO POPOVER (DESKTOP HOVER!) */
+  .hover-card {
+    position: fixed; z-index: 950; width: 320px; pointer-events: none;
+    background: rgba(9, 16, 24, 0.96); border: 1.5px solid rgba(0, 245, 160, 0.55);
+    border-radius: 12px; padding: 12px; box-shadow: 0 18px 46px rgba(0, 0, 0, 0.8), 0 0 26px rgba(0, 245, 160, 0.2);
+    backdrop-filter: blur(14px); display: none; flex-direction: column; gap: 8px;
+  }
+  .hover-card.show { display: flex; }
+  .hc-top { display: flex; gap: 10px; align-items: center; }
+  .hc-img { width: 58px; height: 58px; border-radius: 10px; object-fit: cover; border: 1.5px solid var(--mint); flex-shrink: 0; }
+  .hc-name { font-size: 16px; font-weight: 800; color: #fff; }
+  .hc-role { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--teal); }
+  .hc-fred { font-size: 12px; color: #d5e5f2; line-height: 1.4; }
+  .hc-fred strong { color: var(--amber); }
+  .hc-hint { font-family: 'JetBrains Mono', monospace; font-size: 9.5px; color: var(--mint); }
+
+  /* SLIDE-OVER DRAWER (HOST DOSSIER & LOCAL AI ENGINE HUD) */
+  .drawer-backdrop {
+    position: fixed; inset: 0; z-index: 980; background: rgba(4, 8, 13, 0.72);
+    backdrop-filter: blur(5px); display: none; justify-content: flex-end;
+  }
+  .drawer-backdrop.open { display: flex; }
+  .drawer {
+    width: min(460px, 94vw); height: 100%; background: #0a121b;
+    border-left: 1.5px solid rgba(0, 245, 160, 0.42); padding: 18px;
+    display: flex; flex-direction: column; gap: 12px; overflow-y: auto;
+    box-shadow: -12px 0 42px rgba(0, 0, 0, 0.75);
+  }
+  .drawer-hdr { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .drawer-close {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800;
+    padding: 5px 10px; border-radius: 7px; border: 1px solid var(--border);
+    background: var(--panel2); color: var(--text); cursor: pointer;
+  }
+  .drawer-close:hover { border-color: var(--mint); color: var(--mint); }
+  .dos-hero { display: flex; gap: 14px; align-items: center; }
+  .dos-pic { width: 96px; height: 96px; border-radius: 14px; object-fit: cover; border: 2px solid var(--mint); flex-shrink: 0; }
+  .dos-sec { background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px; display: flex; flex-direction: column; gap: 5px; }
+  .dos-kicker { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 800; color: var(--mint); text-transform: uppercase; letter-spacing: 0.6px; }
+  .dos-txt { font-size: 13px; color: #d7e7f3; line-height: 1.48; }
+  .dos-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .dos-chip {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; padding: 3px 8px;
+    border-radius: 999px; background: rgba(0, 196, 204, 0.14); border: 1px solid rgba(0, 196, 204, 0.35); color: var(--teal);
+  }
+
+  /* TOAST */
+  .toast {
+    position: fixed; right: 16px; bottom: 72px; z-index: 990; width: 370px; max-width: calc(100vw - 24px);
+    background: #0b1520; border: 1.5px solid var(--mint); border-radius: 11px; padding: 12px 14px;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.78); display: none; flex-direction: column; gap: 7px;
+  }
+  .toast.show { display: flex; }
+  .toast-hdr { display: flex; justify-content: space-between; align-items: center; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800; color: var(--mint); }
+  .toast-msg { font-size: 12.5px; color: #dbeaf5; line-height: 1.38; }
+  .toast-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+  .toast-acts a, .toast-acts button {
+    flex: 1; text-align: center; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 800;
+    padding: 7px 9px; border-radius: 7px; border: 1px solid var(--border); background: var(--panel2);
+    color: var(--text); text-decoration: none; cursor: pointer;
+  }
+  .toast-acts a.primary { flex: 1 0 100%; background: linear-gradient(90deg, #fff, var(--mint)); color: #04120e; border: none; }
+
+  /* === MOBILE 390x844 RESPONSIVE ZERO-SCROLL === */
+  @media (max-width: 920px) {
+    .shell {
+      padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+      grid-template-rows: 44px minmax(0, 1fr) 48px; gap: 6px;
+    }
+    header { padding: 0 9px; gap: 6px; }
+    .brand-word { font-size: 14px; }
+    .v2-tag { font-size: 9px; padding: 1px 5px; }
+    .hdr-center { display: none; }
+    .pill-btn { font-size: 9.5px; padding: 4px 7px; }
+    .pill-btn .hide-sm { display: none; }
+
+    main { display: flex; flex-direction: column; gap: 6px; }
+    .stage-left { padding: 8px; gap: 6px; flex-shrink: 0; }
+    .hero-art-wrap { aspect-ratio: 21 / 9; }
+    .play-orb { width: 42px; height: 42px; font-size: 16px; }
+    .vol-box { display: none; }
+    .seg-title { font-size: 14.5px; -webkit-line-clamp: 1; }
+    .seg-sub { display: none; }
+    .source-pill { padding: 5px 8px; }
+    .src-kicker { display: none; }
+    .src-url { font-size: 11px; }
+    .action-dock { gap: 5px; }
+    .btn-x { padding: 8px 9px; font-size: 10.5px; }
+    .btn-sec { padding: 8px 8px; font-size: 10px; }
+    .studio-pulse, .react-row { display: none; }
+
+    .stage-right { flex: 1; padding: 8px; gap: 7px; }
+    .tab-btn { font-size: 10px; padding: 6px 4px; }
+    .booth-label { display: none; }
+    .host-av { width: 28px; height: 28px; }
+    .host-chip-role { display: none; }
+    .geo-map-box { height: 145px; }
+    .geo-stats-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+    footer.ask-bar { padding: 0 8px; gap: 6px; }
+    .ask-tag, .ask-small, .mic-slot, .ask-status { display: none; }
+    .ask-inp { font-size: 16px; padding: 7px 9px; }
+    .ask-send { padding: 8px 11px; font-size: 11px; }
+    .hover-card { display: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header>
+    <a class="brand" href="https://nixfred.com" target="_blank" rel="noopener">
+      <svg width="28" height="28" viewBox="0 0 100 100" aria-label="NixNet hexagon logo">
+        <defs>
+          <linearGradient id="nfHex" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#00b8d4"/>
+            <stop offset="50%" stop-color="#00dfa8"/>
+            <stop offset="100%" stop-color="#00f5a0"/>
+          </linearGradient>
+        </defs>
+        <polygon points="50,4 92,27 92,73 50,96 8,73 8,27" fill="none" stroke="url(#nfHex)" stroke-width="8" stroke-linejoin="round"/>
+        <text x="50" y="61" text-anchor="middle" fill="#ffffff" font-family="JetBrains Mono, monospace" font-weight="800" font-size="34">&gt;_</text>
+      </svg>
+      <div class="brand-word">
+        <span>nixfred</span>
+        <span class="v2-tag">NIX/FM 2.0</span>
+      </div>
+    </a>
+
+    <div class="hdr-center">
+      <span id="statusPill" class="status-pill"><span class="dot"></span><span id="statusText">ON AIR</span></span>
+      <button id="geoSummaryPill" type="button" class="pill-btn" title="Open live &amp; previous listener world map">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+        <span id="geoSummaryTxt">Atlanta HQ</span>
+      </button>
+    </div>
+
+    <div class="hdr-actions">
+      <button id="engineHudBtn" type="button" class="pill-btn engine" title="Inspect live local hardware telemetry on hex &amp; VM 130">
+        <span>&#9889;</span><span>LOCAL AI</span><span class="hide-sm"> · $0 CLOUD</span>
+      </button>
+      <a id="libBtn" class="pill-btn lib" href="/library" target="_blank" rel="noopener" style="display:none">
+        &#9733; LIBRARY <span id="libCnt">0</span>
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <!-- LEFT HERO STAGE -->
+    <section class="stage-left">
+      <div class="hero-art-wrap">
+        <img id="heroArtImg" class="hero-art-img" src="/v2/studio-hero-default.jpg" alt="NIX/FM Live Segment Artwork">
+        <div class="hero-art-scrim"></div>
+        <span id="artBadge" class="art-chip">NIX/FM STUDIO</span>
+        <div class="hero-controls">
+          <button id="playBtn" class="play-orb" title="Listen live" aria-label="Play or pause live stream">&#9654;</button>
+          <div class="viz-wrap">
+            <canvas id="viz" width="480" height="24"></canvas>
+            <div class="vol-meta">
+              <span id="timeTxt">READY · 192K STEREO</span>
+              <div class="vol-box">
+                <span>VOL</span>
+                <input id="volSlider" type="range" min="0" max="1" step="0.02" value="0.9">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="seg-info">
+        <div id="segTitle" class="seg-title">Tuning into NIX/FM 2.0...</div>
+        <div id="segSub" class="seg-sub">100% Local-AI Broadcast Studio · Atlanta, GA</div>
+      </div>
+
+      <a id="sourceLink" class="source-pill" href="https://nixfred.com" target="_blank" rel="noopener noreferrer">
+        <div class="src-left">
+          <span id="srcKicker" class="src-kicker">Now Talking About · Opens in New Tab</span>
+          <span id="srcUrl" class="src-url">nixfred.com</span>
+        </div>
+        <span class="src-cta">OPEN &nearr;</span>
+      </a>
+
+      <div class="studio-pulse" title="Live local AI studio hardware proof (click LOCAL AI above for full telemetry)">
+        <div class="sp-cell">
+          <span class="sp-k">Local Script LLM</span>
+          <span class="sp-v">qwen3-coder:30b</span>
+        </div>
+        <div class="sp-cell">
+          <span class="sp-k">Live Segment Art</span>
+          <span id="spArtVal" class="sp-v teal">MOSS-Image-SFT</span>
+        </div>
+        <div class="sp-cell">
+          <span class="sp-k">Cloud API Spend</span>
+          <span class="sp-v amber">$0.00 / 100% LOCAL</span>
+        </div>
+      </div>
+
+      <div class="action-dock">
+        <button id="postXBtn" type="button" class="btn-x" title="Open pre-filled X post + auto-download custom 1280x720 X Video (.mp4)">
+          &#9986; POST CLIP TO &#120143;
+        </button>
+        <button id="dlMp4Btn" type="button" class="btn-sec" title="Download 1280x720 X Audiogram MP4 with custom artwork, waveform &amp; captions">
+          &darr; MP4
+        </button>
+        <button id="bmNowBtn" type="button" class="btn-sec" style="display:none" title="Bookmark segment to Fred's Clip Library">
+          &#9734; SAVE
+        </button>
+      </div>
+
+      <div class="react-row">
+        <div class="react-grp">
+          <button type="button" class="r-btn" data-react="fire" title="Fire take">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#ff7a45" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c.5 4-2 6.5-2 9.5a4 4 0 0 0 8 0c0-3.5-2.5-6.5-6-9.5z"/><path d="M8.5 14.5c0 2 1.5 3.5 3.5 3.5"/></svg>
+            <span id="rc-fire">0</span>
+          </button>
+          <button type="button" class="r-btn" data-react="hottake" title="Bullseye insight">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#ffb84d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="#ffb84d"/></svg>
+            <span id="rc-hottake">0</span>
+          </button>
+          <button type="button" class="r-btn" data-react="factcheck" title="Signal boost">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#00f5a0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <span id="rc-factcheck">0</span>
+          </button>
+        </div>
+        <a class="nixnet-note" href="https://nixfred.cloud" target="_blank" rel="noopener">Powered by <strong>NixNet Local AI</strong> &nearr;</a>
+      </div>
+    </section>
+
+    <!-- RIGHT STUDIO CONSOLE -->
+    <section class="stage-right">
+      <nav class="tab-bar" role="tablist">
+        <button type="button" class="tab-btn active" data-tab="onair">ON AIR</button>
+        <button type="button" class="tab-btn" data-tab="listeners">LISTENERS</button>
+        <button type="button" class="tab-btn" data-tab="crew">THE CREW (9)</button>
+        <button type="button" class="tab-btn" data-tab="upnext">UP NEXT</button>
+      </nav>
+
+      <!-- TAB 1: ON AIR (IN-BOOTH HOSTS + LIVE TRANSCRIPT) -->
+      <div id="tab-onair" class="tab-panel active">
+        <div class="booth-strip">
+          <span class="booth-label">In Booth</span>
+          <div id="boothHosts" class="booth-hosts"></div>
+        </div>
+        <div id="transcriptList" class="scroll-box"></div>
+      </div>
+
+      <!-- TAB 2: GLOBAL LISTENER ATLAS (LIVE + PREVIOUS!) -->
+      <div id="tab-listeners" class="tab-panel">
+        <div class="geo-map-box">
+          <canvas id="worldMap" width="760" height="225"></canvas>
+          <div class="geo-legend">
+            <span><strong style="color:#00f5a0">&#9679;</strong> LIVE NOW</span>
+            <span><strong style="color:#ffb84d">&#9679;</strong> PREVIOUS LISTENERS</span>
+            <span><strong style="color:#00c4cc">&#9670;</strong> ATLANTA HQ</span>
+          </div>
+        </div>
+        <div class="geo-stats-row">
+          <div class="g-stat"><span id="gsLive" class="g-val">0</span><span class="g-lbl">Listening Now</span></div>
+          <div class="g-stat"><span id="gsCities" class="g-val">1</span><span class="g-lbl">Cities Reached</span></div>
+          <div class="g-stat"><span id="gsCountries" class="g-val">1</span><span class="g-lbl">Countries</span></div>
+          <div class="g-stat"><span id="gsSessions" class="g-val">1</span><span class="g-lbl">Total Check-Ins</span></div>
+        </div>
+        <div id="geoList" class="scroll-box"></div>
+      </div>
+
+      <!-- TAB 3: THE CREW (LARRY THE LIZARD + CORE 8 FRIENDS) -->
+      <div id="tab-crew" class="tab-panel">
+        <div id="crewGrid" class="crew-grid"></div>
+      </div>
+
+      <!-- TAB 4: UP NEXT + AIRED + POLL -->
+      <div id="tab-upnext" class="tab-panel">
+        <div class="poll-strip">
+          <span class="poll-lbl">Vote Next Topic</span>
+          <div class="poll-btns">
+            <button type="button" class="p-vote" data-vote="omarchy">Omarchy <span id="pv-omarchy">0</span></button>
+            <button type="button" class="p-vote" data-vote="ai">Local AI <span id="pv-ai">0</span></button>
+            <button type="button" class="p-vote" data-vote="nix">Nix Universe <span id="pv-nix">0</span></button>
+          </div>
+        </div>
+        <div id="queueList" class="scroll-box"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- BOTTOM SLIM ASK-LARRY BAR (2.1 VOICE CALL-IN SLOT RESERVED!) -->
+  <footer id="askBar" class="ask-bar">
+    <span id="askTag" class="ask-tag">ASK LARRY ON AIR</span>
+    <input id="askInput" class="ask-inp" type="text" maxlength="280" placeholder="Ask Larry or the crew a question (or drop an X link if you're Fred)...">
+    <input id="askName" class="ask-inp ask-small" type="text" maxlength="32" placeholder="Your name">
+    <input id="askLoc" class="ask-inp ask-small" type="text" maxlength="36" placeholder="Your city">
+    <span class="mic-slot" title="Live 15-second Voice Call-Ins via Local Whisper (CT 320 ears) arriving in NIX/FM 2.1">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;margin-right:3px"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>CALL-IN v2.1
+    </span>
+    <button id="askSendBtn" type="button" class="ask-send">ASK &rarr;</button>
+    <span id="askStatus" class="ask-status"></span>
+  </footer>
+</div>
+
+<!-- FLOATING HOVER BIO CARD -->
+<div id="hoverCard" class="hover-card"></div>
+
+<!-- SLIDE-OVER DRAWER (HOST DOSSIER OR LOCAL ENGINE HUD) -->
+<div id="drawerBg" class="drawer-backdrop">
+  <aside class="drawer" id="drawerBody"></aside>
+</div>
+
+<!-- CLIP / STATUS TOAST -->
+<div id="toast" class="toast">
+  <div class="toast-hdr">
+    <span id="toastTitle">NIX/FM 2.0</span>
+    <button type="button" class="drawer-close" id="toastClose">&#10005;</button>
+  </div>
+  <div id="toastMsg" class="toast-msg"></div>
+  <div id="toastActs" class="toast-acts"></div>
+</div>
+
+<audio id="radioAudio" crossorigin="anonymous" preload="none"></audio>
+
+<script>
+const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const fmtTime = (s) => {
+  const n = Math.max(0, Math.floor(Number(s) || 0));
+  return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+};
+const relTime = (iso) => {
+  const d = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (d < 60) return d + 's ago';
+  if (d < 3600) return Math.floor(d / 60) + 'm ago';
+  if (d < 86400) return Math.floor(d / 3600) + 'h ago';
+  return Math.floor(d / 86400) + 'd ago';
+};
+const titleSlug = (t, fb) => String(t || fb || 'clip').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 64) || String(fb || 'clip');
+function triggerDownload(url, fn) {
+  const a = document.createElement('a'); a.href = url; a.download = fn;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+
+// === STATE ===
+let castList = [];
+let castByKey = new Map();
+let lastSegId = '';
+let lastArtSrc = '/v2/studio-hero-default.jpg';
+let lastLines = [];
+let lastHostMap = {};
+let isBossViewer = false;
+let bookmarkedIds = new Set();
+let lastGeo = null;
+let playing = false;
+let audioCtx = null, analyser = null, freqData = null;
+
+const audio = document.getElementById('radioAudio');
+const playBtn = document.getElementById('playBtn');
+const volSlider = document.getElementById('volSlider');
+const vizCanvas = document.getElementById('viz');
+const vizCtx = vizCanvas.getContext('2d');
+
+// === AUDIO ENGINE & SPECTRUM VISUALIZER ===
+audio.volume = Number(volSlider.value);
+volSlider.addEventListener('input', () => { audio.volume = Number(volSlider.value); });
+
+function togglePlay() {
+  if (playing) {
+    audio.pause();
+    audio.src = '';
+    playing = false;
+    playBtn.innerHTML = '&#9654;';
+    document.getElementById('timeTxt').textContent = 'PAUSED · TAP PLAY';
+    return;
+  }
+  try {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AC();
+      const src = audioCtx.createMediaElementSource(audio);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 64;
+      freqData = new Uint8Array(analyser.frequencyBinCount);
+      src.connect(analyser);
+      analyser.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch {}
+  audio.src = '/stream.mp3?ts=' + Date.now();
+  audio.play().then(() => {
+    playing = true;
+    playBtn.innerHTML = '&#9646;&#9646;';
+  }).catch(() => {
+    document.getElementById('timeTxt').textContent = 'TAP PLAY AGAIN TO START AUDIO';
+  });
+}
+playBtn.addEventListener('click', togglePlay);
+
+function drawViz() {
+  requestAnimationFrame(drawViz);
+  const w = vizCanvas.width, h = vizCanvas.height;
+  vizCtx.clearRect(0, 0, w, h);
+  const bars = 36;
+  const gap = 4;
+  const bw = (w - gap * (bars - 1)) / bars;
+  if (playing && analyser && freqData) {
+    analyser.getByteFrequencyData(freqData);
+  }
+  for (let i = 0; i < bars; i++) {
+    const v = playing && freqData ? (freqData[i % freqData.length] || 0) / 255 : (0.08 + 0.05 * Math.sin(Date.now() / 420 + i * 0.4));
+    const bh = Math.max(3, v * h);
+    vizCtx.fillStyle = i % 3 === 0 ? '#00c4cc' : '#00f5a0';
+    vizCtx.fillRect(i * (bw + gap), h - bh, bw, bh);
+  }
+}
+drawViz();
+
+// === TABS ===
+function setTab(name) {
+  document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.getAttribute('data-tab') === name));
+  document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + name));
+  if (name === 'listeners' && lastGeo) drawWorldMap(lastGeo);
+}
+document.querySelectorAll('.tab-btn').forEach((b) => {
+  b.addEventListener('click', () => setTab(b.getAttribute('data-tab') || 'onair'));
+});
+document.getElementById('geoSummaryPill').addEventListener('click', () => setTab('listeners'));
+
+// === CAST STORY BIBLE + HOVER CARDS + DOSSIER DRAWER ===
+function findCast(nameOrVoice) {
+  const k = String(nameOrVoice || '').trim().toLowerCase();
+  return castByKey.get(k) || null;
+}
+
+async function loadCast() {
+  try {
+    const r = await fetch('/api/v2/cast', { cache: 'no-store' });
+    const d = await r.json();
+    if (!d?.ok) return;
+    castList = d.cast || [];
+    castByKey.clear();
+    castList.forEach((p) => {
+      castByKey.set(p.id.toLowerCase(), p);
+      castByKey.set(p.name.toLowerCase(), p);
+      castByKey.set(p.voice.toLowerCase(), p);
+    });
+    renderCrewGallery();
+  } catch {}
+}
+
+function renderCrewGallery() {
+  const box = document.getElementById('crewGrid');
+  box.innerHTML = castList.map((p) => `
+    <div class="crew-card ${p.id === 'larry' ? 'larry-card' : ''}" data-cast-id="${esc(p.id)}">
+      <div class="crew-top">
+        <img class="crew-pic" src="${esc(p.portraitUrl)}" alt="${esc(p.name)}" loading="lazy">
+        <div style="min-width:0">
+          <div class="crew-name">${esc(p.name)}</div>
+          <div class="crew-role">${esc(p.role)}</div>
+        </div>
+      </div>
+      <div class="crew-tag">${esc(p.tagline)}</div>
+    </div>
+  `).join('');
+}
+
+const hoverCard = document.getElementById('hoverCard');
+function showHoverCard(castId, ev) {
+  const p = findCast(castId);
+  if (!p || window.matchMedia('(max-width: 920px)').matches) return;
+  hoverCard.innerHTML = `
+    <div class="hc-top">
+      <img class="hc-img" src="${esc(p.portraitUrl)}" alt="${esc(p.name)}">
+      <div style="min-width:0">
+        <div class="hc-name">${esc(p.name)}</div>
+        <div class="hc-role">${esc(p.role)}</div>
+      </div>
+    </div>
+    <div class="hc-fred"><strong>How they know Fred:</strong> ${esc(p.howTheyKnowFred)}</div>
+    <div class="hc-fred"><strong>Go-to stack:</strong> ${esc(p.favoriteTool)}</div>
+    <div class="hc-hint">Click portrait for full studio dossier &rarr;</div>
+  `;
+  const x = Math.min(window.innerWidth - 336, Math.max(12, ev.clientX + 14));
+  const y = Math.min(window.innerHeight - 230, Math.max(12, ev.clientY + 14));
+  hoverCard.style.left = x + 'px';
+  hoverCard.style.top = y + 'px';
+  hoverCard.classList.add('show');
+}
+function hideHoverCard() { hoverCard.classList.remove('show'); }
+
+const drawerBg = document.getElementById('drawerBg');
+const drawerBody = document.getElementById('drawerBody');
+function closeDrawer() { drawerBg.classList.remove('open'); }
+drawerBg.addEventListener('click', (e) => { if (e.target === drawerBg) closeDrawer(); });
+
+function openCastDossier(castId) {
+  hideHoverCard();
+  const p = findCast(castId);
+  if (!p) return;
+  drawerBody.innerHTML = `
+    <div class="drawer-hdr">
+      <span class="dos-kicker">NIX/FM 2.0 STUDIO DOSSIER</span>
+      <button type="button" class="drawer-close" id="dCloseBtn">CLOSE &#10005;</button>
+    </div>
+    <div class="dos-hero">
+      <img class="dos-pic" src="${esc(p.portraitUrl)}" alt="${esc(p.name)}">
+      <div>
+        <div style="font-size:22px;font-weight:800;color:#fff">${esc(p.name)}</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--teal);margin-top:2px">${esc(p.role)}</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);margin-top:4px">${esc(p.neighborhood)}</div>
+      </div>
+    </div>
+    <div class="dos-sec">
+      <div class="dos-kicker">Bio</div>
+      <div class="dos-txt">${esc(p.bio)}</div>
+    </div>
+    <div class="dos-sec">
+      <div class="dos-kicker" style="color:var(--amber)">How They Know Fred</div>
+      <div class="dos-txt">${esc(p.howTheyKnowFred)}</div>
+    </div>
+    <div class="dos-sec">
+      <div class="dos-kicker">Specialties &amp; Favorite Stack</div>
+      <div class="dos-chips">${(p.specialties || []).map((s) => `<span class="dos-chip">${esc(s)}</span>`).join('')}</div>
+      <div class="dos-txt" style="margin-top:5px;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--mint)">Favorite: ${esc(p.favoriteTool)}</div>
+    </div>
+    <div class="dos-sec">
+      <div class="dos-kicker">Studio Quirks &amp; Chemistry</div>
+      <div class="dos-txt">${(p.quirks || []).map((q) => '• ' + esc(q)).join('<br>')}</div>
+      <div class="dos-txt" style="margin-top:6px;color:var(--muted)">${esc(p.chemistryNote)}</div>
+    </div>
+    ${p.lastHeardOn ? `
+      <div class="dos-sec">
+        <div class="dos-kicker">Last Heard On Air</div>
+        <div class="dos-txt">${esc(p.lastHeardOn.title)} (${fmtTime(p.lastHeardOn.durationSec)})</div>
+      </div>
+    ` : ''}
+  `;
+  document.getElementById('dCloseBtn').addEventListener('click', closeDrawer);
+  drawerBg.classList.add('open');
+}
+
+// Delegated hover & click for ALL host portraits across Booth, Transcript, and Crew Grid
+document.addEventListener('mouseover', (e) => {
+  const el = e.target.closest?.('[data-cast-id]');
+  if (el) showHoverCard(el.getAttribute('data-cast-id'), e);
+});
+document.addEventListener('mousemove', (e) => {
+  if (!hoverCard.classList.contains('show')) return;
+  const el = e.target.closest?.('[data-cast-id]');
+  if (!el) { hideHoverCard(); return; }
+  hoverCard.style.left = Math.min(window.innerWidth - 336, Math.max(12, e.clientX + 14)) + 'px';
+  hoverCard.style.top = Math.min(window.innerHeight - 230, Math.max(12, e.clientY + 14)) + 'px';
+});
+document.addEventListener('mouseout', (e) => {
+  if (e.target.closest?.('[data-cast-id]') && !e.relatedTarget?.closest?.('[data-cast-id]')) {
+    hideHoverCard();
+  }
+});
+document.addEventListener('click', (e) => {
+  const el = e.target.closest?.('[data-cast-id]');
+  if (el) openCastDossier(el.getAttribute('data-cast-id'));
+});
+
+// === LOCAL AI ENGINE PROOF HUD DRAWER ===
+document.getElementById('engineHudBtn').addEventListener('click', async () => {
+  drawerBody.innerHTML = `<div class="drawer-hdr"><span class="dos-kicker">&#9889; LIVE LOCAL AI ENGINE TELEMETRY</span><button type="button" class="drawer-close" id="dCloseBtn">CLOSE &#10005;</button></div><div class="dos-txt">Querying hex (Minisforum MS-S1 MAX) &amp; VM 130...</div>`;
+  document.getElementById('dCloseBtn').addEventListener('click', closeDrawer);
+  drawerBg.classList.add('open');
+  try {
+    const r = await fetch('/api/v2/telemetry', { cache: 'no-store' });
+    const d = await r.json();
+    const mHtml = (d.ollama?.models || []).length
+      ? d.ollama.models.map((m) => `<div><strong style="color:var(--mint)">${esc(m.name)}</strong> · ${esc(String(m.vramGb))} GB VRAM · ${esc(String(m.ctx))} ctx</div>`).join('')
+      : '<div style="color:var(--muted)">Idle in VRAM (wakes on next script)</div>';
+    const artLast = d.flux?.lastRender
+      ? `Last painted <strong>${esc(d.flux.lastRender.title || d.flux.lastRender.segmentId)}</strong> in <strong style="color:var(--mint)">${esc(String(d.flux.lastRender.renderSec))}s</strong> (${esc(d.flux.lastRender.model)})`
+      : 'Standing by for next live segment render';
+    drawerBody.innerHTML = `
+      <div class="drawer-hdr">
+        <span class="dos-kicker">&#9889; 100% LOCAL AI ENGINE PROOF</span>
+        <button type="button" class="drawer-close" id="dCloseBtn">CLOSE &#10005;</button>
+      </div>
+      <div class="dos-sec" style="border-color:rgba(0,245,160,0.45)">
+        <div class="dos-kicker">Cloud API Spend Today</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:32px;font-weight:800;color:var(--mint)">${esc(d.cloudSpendUsd || '$0.00')}</div>
+        <div class="dos-txt">${esc(d.hardware)}</div>
+      </div>
+      <div class="dos-sec">
+        <div class="dos-kicker">Script &amp; Lore LLM (Ollama on hex CT 300)</div>
+        <div class="dos-txt">Status: <strong style="color:${d.ollama?.online ? 'var(--mint)' : 'var(--amber)'}">${d.ollama?.online ? 'ONLINE' : 'STANDBY'}</strong></div>
+        <div class="dos-txt" style="font-family:'JetBrains Mono',monospace;font-size:11.5px">${mHtml}</div>
+      </div>
+      <div class="dos-sec">
+        <div class="dos-kicker">Live Per-Segment Artwork (${esc(d.flux?.engine || 'MOSS-Image-SFT')})</div>
+        <div class="dos-txt">Status: <strong style="color:${d.flux?.online ? 'var(--mint)' : 'var(--amber)'}">${d.flux?.online ? 'ONLINE' : 'STANDBY'}</strong> · ${esc(d.flux?.device || '')}</div>
+        <div class="dos-txt">${artLast}</div>
+      </div>
+      <div class="dos-sec">
+        <div class="dos-kicker">Voice Synthesis &amp; Broadcast Mastering (VM 130)</div>
+        <div class="dos-txt">${esc(d.tts?.engine || '')}<br>${esc(d.tts?.mastering || '')}</div>
+      </div>
+      <div class="dos-sec">
+        <div class="dos-kicker">Global Listener Footprint</div>
+        <div class="dos-txt"><strong>${esc(String(d.geoStats?.uniqueCities || 1))}</strong> cities across <strong>${esc(String(d.geoStats?.uniqueCountries || 1))}</strong> countries (${esc(String(d.geoStats?.totalSessions || 1))} total sessions, zero raw IPs stored).</div>
+      </div>
+    `;
+    document.getElementById('dCloseBtn').addEventListener('click', closeDrawer);
+  } catch {}
+});
+
+// === WORLD LISTENER MAP RENDERER ===
+function proj(lat, lon, w, h) {
+  const x = ((lon + 180) / 360) * w;
+  const y = ((90 - lat) / 180) * h;
+  return [x, y];
+}
+
+// Simplified stylized continent outlines (lightweight inline polygons for zero external map dependency!)
+const CONTINENTS = [
+  [[-168,66],[-140,70],[-125,70],[-95,68],[-78,62],[-65,52],[-55,47],[-67,44],[-75,35],[-81,25],[-88,21],[-97,22],[-105,20],[-117,32],[-125,49],[-140,60],[-165,61]],
+  [[-80,9],[-62,10],[-50,0],[-35,-6],[-38,-14],[-48,-26],[-58,-38],[-68,-54],[-74,-48],[-72,-30],[-77,-12],[-81,-3]],
+  [[-10,36],[0,39],[5,43],[14,45],[24,38],[30,46],[42,46],[52,55],[40,68],[24,70],[10,63],[5,52],[-5,48],[-9,43]],
+  [[-17,15],[-8,32],[10,37],[32,31],[43,12],[51,11],[40,-6],[35,-24],[20,-35],[12,-18],[8,4],[-8,5]],
+  [[36,41],[55,42],[75,55],[110,68],[145,68],[170,64],[145,48],[132,35],[120,23],[105,10],[98,18],[88,22],[77,8],[67,24],[52,25],[44,13],[35,31]],
+  [[113,-22],[130,-12],[143,-11],[153,-28],[147,-38],[135,-35],[115,-34]],
+];
+
+function drawWorldMap(geo) {
+  const c = document.getElementById('worldMap');
+  if (!c) return;
+  const ctx = c.getContext('2d');
+  const w = c.width, h = c.height;
+  ctx.clearRect(0, 0, w, h);
+
+  // Subtle lat/lon radar grid
+  ctx.strokeStyle = 'rgba(36, 62, 86, 0.35)';
+  ctx.lineWidth = 1;
+  for (let gx = 0; gx <= 12; gx++) {
+    ctx.beginPath(); ctx.moveTo((w / 12) * gx, 0); ctx.lineTo((w / 12) * gx, h); ctx.stroke();
+  }
+  for (let gy = 0; gy <= 6; gy++) {
+    ctx.beginPath(); ctx.moveTo(0, (h / 6) * gy); ctx.lineTo(w, (h / 6) * gy); ctx.stroke();
+  }
+
+  // Draw clean dark-cyber continents
+  ctx.fillStyle = 'rgba(20, 36, 52, 0.92)';
+  ctx.strokeStyle = 'rgba(0, 196, 204, 0.35)';
+  ctx.lineWidth = 1.2;
+  for (const poly of CONTINENTS) {
+    ctx.beginPath();
+    poly.forEach(([lon, lat], idx) => {
+      const [x, y] = proj(lat, lon, w, h);
+      if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  const [hqX, hqY] = proj(33.749, -84.388, w, h);
+
+  // Draw signal arcs + previous listener amber pins
+  const recent = geo?.recentCities || [];
+  for (const pt of recent) {
+    const [x, y] = proj(pt.lat, pt.lon, w, h);
+    if (Math.hypot(x - hqX, y - hqY) > 10) {
+      ctx.beginPath();
+      ctx.moveTo(hqX, hqY);
+      const midX = (hqX + x) / 2;
+      const midY = Math.min(hqY, y) - 24;
+      ctx.quadraticCurveTo(midX, midY, x, y);
+      ctx.strokeStyle = pt.isLive ? 'rgba(0, 245, 160, 0.48)' : 'rgba(255, 184, 77, 0.22)';
+      ctx.lineWidth = pt.isLive ? 1.6 : 1;
+      ctx.stroke();
+    }
+    if (!pt.isLive) {
+      ctx.beginPath();
+      ctx.arc(x, y, 4, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 184, 77, 0.78)';
+      ctx.fill();
+    }
+  }
+
+  // Draw live listener glowing mint beacons
+  for (const pt of geo?.liveCities || []) {
+    const [x, y] = proj(pt.lat, pt.lon, w, h);
+    ctx.beginPath();
+    ctx.arc(x, y, 11, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 245, 160, 0.22)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x, y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = '#00f5a0';
+    ctx.fill();
+  }
+
+  // Atlanta HQ diamond
+  ctx.save();
+  ctx.translate(hqX, hqY);
+  ctx.rotate(Math.PI / 4);
+  ctx.fillStyle = '#00c4cc';
+  ctx.fillRect(-4.5, -4.5, 9, 9);
+  ctx.restore();
+}
+
+function renderGeoPanel(geo, liveListenersCount) {
+  lastGeo = geo;
+  const liveTotal = Math.max(Number(liveListenersCount || 0), Number(geo?.liveCount || 0));
+  document.getElementById('gsLive').textContent = String(liveTotal);
+  document.getElementById('gsCities').textContent = String(geo?.stats?.uniqueCities || 1);
+  document.getElementById('gsCountries').textContent = String(geo?.stats?.uniqueCountries || 1);
+  document.getElementById('gsSessions').textContent = String(geo?.stats?.totalSessions || 1);
+
+  const liveNames = (geo?.liveCities || []).slice(0, 2).map((c) => c.city).join(', ');
+  const cityN = Number(geo?.stats?.uniqueCities || 1);
+  const cityWord = cityN === 1 ? 'city' : 'cities';
+  document.getElementById('geoSummaryTxt').textContent = liveNames
+    ? `${liveTotal} live (${liveNames}) · ${cityN} ${cityWord}`
+    : `${liveTotal} live · ${cityN} ${cityWord}`;
+
+  const list = document.getElementById('geoList');
+  const rows = geo?.recentCities || [];
+  list.innerHTML = rows.length
+    ? rows.map((c) => `
+      <div class="geo-row ${c.isLive ? 'live' : ''}">
+        <div>
+          <strong style="color:#fff">${esc(c.label)}</strong>
+          <span style="color:var(--muted);margin-left:8px">${esc(String(c.sessions))} ${c.sessions === 1 ? 'visit' : 'visits'}</span>
+        </div>
+        <span class="geo-tag">${c.isLive ? 'LIVE NOW' : esc(relTime(c.lastSeen))}</span>
+      </div>
+    `).join('')
+    : '<div class="dos-txt" style="padding:12px">Waiting for listener check-ins...</div>';
+
+  if (document.getElementById('tab-listeners').classList.contains('active')) {
+    drawWorldMap(geo);
+  }
+}
+
+// === TOAST HELPER ===
+const toast = document.getElementById('toast');
+document.getElementById('toastClose').addEventListener('click', () => toast.classList.remove('show'));
+function showToast(title, msgHtml, actsHtml = '') {
+  document.getElementById('toastTitle').textContent = title;
+  document.getElementById('toastMsg').innerHTML = msgHtml;
+  document.getElementById('toastActs').innerHTML = actsHtml;
+  toast.classList.add('show');
+}
+
+// === CLIP TO X (WITH AUTO-MP4!) + STANDALONE MP4 + BOOKMARK ===
+async function runPostToX(segmentId, btnEl) {
+  const orig = btnEl ? btnEl.innerHTML : '';
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'CLIPPING...'; }
+  let xWin = null;
+  try {
+    xWin = window.open('', '_blank');
+    if (xWin && !xWin.closed) {
+      xWin.document.write('<!doctype html><html><body style="margin:0;height:100vh;display:grid;place-items:center;background:#070b10;color:#00f5a0;font-family:monospace">Opening your pre-filled X post + preparing custom FLUX MP4 video...</body></html>');
+      xWin.document.close();
+    }
+  } catch {}
+  try {
+    const r = await fetch('/api/clip', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ segmentId: segmentId || lastSegId || '' }),
+    });
+    const d = await r.json();
+    if (!r.ok || !d.ok) throw new Error(d.error || 'Clip failed');
+    if (xWin && !xWin.closed) xWin.location.href = d.xShareUrl;
+    const slug = titleSlug(d.title, d.clipId);
+    showToast(
+      'X Post Ready + Rendering MP4',
+      `${esc(d.title)}<div id="tMp4St" style="color:var(--mint);margin-top:4px;font-family:monospace;font-size:11px">Rendering 1280x720 X Audiogram MP4...</div>`,
+      `<a class="primary" href="${esc(d.xShareUrl)}" target="_blank" rel="noopener">OPEN PRE-FILLED &#120143; POST &nearr;</a><button type="button" id="tDlAgain">DOWNLOAD MP4 &darr;</button>`,
+    );
+    document.getElementById('tDlAgain')?.addEventListener('click', () => runDownloadMp4(d.segmentId, document.getElementById('tDlAgain'), d.clipId));
+
+    fetch('/api/clip-video', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clipId: d.clipId }),
+    })
+      .then((vr) => vr.json().then((v) => ({ ok: vr.ok && v.ok, v })))
+      .then(({ ok, v }) => {
+        const st = document.getElementById('tMp4St');
+        if (ok) {
+          triggerDownload(v.downloadUrl, `nixfm-${slug}-x-video.mp4`);
+          if (st) st.textContent = 'X Video (.mp4) downloaded! Drag it straight into your open X post.';
+        } else if (st) {
+          st.textContent = 'X post opened. Tap DOWNLOAD MP4 to retry video.';
+        }
+      })
+      .catch(() => {});
+  } catch (err) {
+    if (xWin && !xWin.closed) try { xWin.close(); } catch {}
+    showToast('Clip Failed', esc(err?.message || 'Try again in a moment.'));
+  } finally {
+    if (btnEl) { btnEl.disabled = false; btnEl.innerHTML = orig; }
+  }
+}
+
+async function runDownloadMp4(segmentId, btnEl, clipId) {
+  const orig = btnEl ? btnEl.textContent : '';
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'MP4...'; }
+  try {
+    const r = await fetch('/api/clip-video', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(clipId ? { clipId } : { segmentId: segmentId || lastSegId || '' }),
+    });
+    const d = await r.json();
+    if (!r.ok || !d.ok) throw new Error(d.error || 'MP4 export failed');
+    triggerDownload(d.downloadUrl, `nixfm-${titleSlug(d.title, d.clipId)}-x-video.mp4`);
+    if (btnEl) btnEl.textContent = 'SAVED!';
+    setTimeout(() => { if (btnEl) btnEl.textContent = orig; }, 1800);
+  } catch (err) {
+    showToast('MP4 Export Failed', esc(err?.message || 'Try again shortly.'));
+    if (btnEl) btnEl.textContent = orig;
+  } finally {
+    if (btnEl) btnEl.disabled = false;
+  }
+}
+
+async function runBookmark(segmentId, btnEl) {
+  const isMain = btnEl === document.getElementById('bmNowBtn');
+  const orig = btnEl ? btnEl.textContent : '';
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = isMain ? 'SAVING...' : '...'; }
+  try {
+    const r = await fetch('/api/bookmarks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ segmentId: segmentId || lastSegId || '' }),
+    });
+    const d = await r.json();
+    if (!r.ok || !d.ok) throw new Error(d.error || 'Bookmark failed');
+    if (d.bookmark?.segmentId) bookmarkedIds.add(d.bookmark.segmentId);
+    document.getElementById('libCnt').textContent = String(d.count || bookmarkedIds.size);
+    if (btnEl) { btnEl.classList.add('saved'); btnEl.textContent = isMain ? '★ SAVED' : '★'; }
+    showToast(
+      d.alreadySaved ? 'Already in Clip Library' : 'Saved to Fred\'s Library',
+      esc(d.bookmark?.title || ''),
+      `<a class="primary" href="/library" target="_blank" rel="noopener">OPEN CLIP LIBRARY (${esc(String(d.count || 1))}) &nearr;</a>`,
+    );
+  } catch (err) {
+    showToast('Bookmark Error', esc(err?.message || 'Verified Studio Line only.'));
+    if (btnEl) btnEl.textContent = orig;
+  } finally {
+    if (btnEl) btnEl.disabled = false;
+  }
+}
+
+document.getElementById('postXBtn').addEventListener('click', (e) => runPostToX(lastSegId, e.currentTarget));
+document.getElementById('dlMp4Btn').addEventListener('click', (e) => runDownloadMp4(lastSegId, e.currentTarget));
+document.getElementById('bmNowBtn').addEventListener('click', (e) => runBookmark(lastSegId, e.currentTarget));
+
+// === REACTIONS & POLL ===
+document.querySelectorAll('[data-react]').forEach((b) => {
+  b.addEventListener('click', async () => {
+    const kind = b.getAttribute('data-react');
+    b.classList.add('pop'); setTimeout(() => b.classList.remove('pop'), 500);
+    try {
+      const r = await fetch('/api/react', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind, segmentId: lastSegId }),
+      });
+      const d = await r.json();
+      if (d?.reactions) {
+        document.getElementById('rc-fire').textContent = String(d.reactions.fire || 0);
+        document.getElementById('rc-hottake').textContent = String(d.reactions.hottake || 0);
+        document.getElementById('rc-factcheck').textContent = String(d.reactions.factcheck || 0);
+      }
+    } catch {}
+  });
+});
+
+document.querySelectorAll('[data-vote]').forEach((b) => {
+  b.addEventListener('click', async () => {
+    const option = b.getAttribute('data-vote');
+    document.querySelectorAll('[data-vote]').forEach((x) => x.classList.toggle('voted', x === b));
+    try {
+      const r = await fetch('/api/vote', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ option }),
+      });
+      const d = await r.json();
+      if (d?.topicPoll?.options) {
+        d.topicPoll.options.forEach((o) => {
+          const el = document.getElementById('pv-' + o.id);
+          if (el) el.textContent = String(o.votes || 0);
+        });
+      }
+    } catch {}
+  });
+});
+
+// === ASK LARRY ON AIR ===
+async function submitAsk() {
+  const qEl = document.getElementById('askInput');
+  const stEl = document.getElementById('askStatus');
+  const btn = document.getElementById('askSendBtn');
+  const question = qEl.value.trim();
+  if (question.length < 3) return;
+  btn.disabled = true;
+  stEl.textContent = 'Sending to studio...';
+  try {
+    const r = await fetch('/api/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        question,
+        name: document.getElementById('askName').value.trim(),
+        location: document.getElementById('askLoc').value.trim(),
+      }),
+    });
+    const d = await r.json();
+    if (!r.ok || !d.ok) throw new Error(d.error || 'Could not queue question');
+    qEl.value = '';
+    stEl.textContent = 'Queued! Larry & crew are prepping your answer.';
+    setTimeout(() => { stEl.textContent = ''; }, 7000);
+  } catch (err) {
+    stEl.textContent = err?.message || 'Error sending question';
+  } finally {
+    btn.disabled = false;
+  }
+}
+document.getElementById('askSendBtn').addEventListener('click', submitAsk);
+document.getElementById('askInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitAsk(); });
+
+// === LIVE POLLING LOOP ===
+function linkify(txt) {
+  return esc(txt).replace(/(https?:\/\/[^\s<>"']+)/g, (u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u.replace(/^https?:\/\/(?:www\.)?/i, '').slice(0, 44)}</a>`);
+}
+
+async function pollNowPlaying() {
+  try {
+    const r = await fetch('/api/now-playing', { cache: 'no-store' });
+    if (!r.ok) return;
+    const d = await r.json();
+
+    isBossViewer = Boolean(d.verifiedFredViewer);
+    bookmarkedIds = new Set(Array.isArray(d.bookmarkedSegmentIds) ? d.bookmarkedSegmentIds : []);
+    document.getElementById('libBtn').style.display = isBossViewer ? '' : 'none';
+    document.getElementById('libCnt').textContent = String(d.bookmarkCount || 0);
+    const bmBtn = document.getElementById('bmNowBtn');
+    bmBtn.style.display = isBossViewer ? '' : 'none';
+
+    const askBar = document.getElementById('askBar');
+    askBar.classList.toggle('boss', isBossViewer);
+    document.getElementById('askTag').textContent = isBossViewer ? 'DIRECT STUDIO LINE · FRED' : 'ASK LARRY ON AIR';
+    document.getElementById('askSendBtn').innerHTML = isBossViewer ? 'SEND AS FRED &rarr;' : 'ASK &rarr;';
+
+    if (d.geo) renderGeoPanel(d.geo, d.listeners);
+
+    if (d.reactions) {
+      document.getElementById('rc-fire').textContent = String(d.reactions.fire || 0);
+      document.getElementById('rc-hottake').textContent = String(d.reactions.hottake || 0);
+      document.getElementById('rc-factcheck').textContent = String(d.reactions.factcheck || 0);
+    }
+    if (d.topicPoll?.options) {
+      d.topicPoll.options.forEach((o) => {
+        const el = document.getElementById('pv-' + o.id);
+        if (el) el.textContent = String(o.votes || 0);
+      });
+    }
+
+    const np = d.nowPlaying;
+    if (np) {
+      const sp = document.getElementById('statusPill');
+      sp.classList.toggle('boss', Boolean(np.verifiedFred));
+      document.getElementById('statusText').textContent = np.verifiedFred
+        ? 'FRED ON THE LINE'
+        : np.type === 'bumper'
+          ? 'OMARCHY RADIO BUMPER'
+          : np.type === 'commercial'
+            ? 'NIXFRED.CLOUD SPOT'
+            : 'LIVE ON AIR';
+
+      document.body.classList.toggle('mood-amber', Boolean(np.verifiedFred) || /streets of atl/i.test(np.title || ''));
+      document.getElementById('segTitle').textContent = np.title || 'NIX/FM 2.0';
+      document.getElementById('segSub').textContent = np.subtitle || '24/7 Local-AI Broadcast Studio';
+      document.getElementById('timeTxt').textContent = `${playing ? 'LIVE' : 'READY'} · ${fmtTime(d.elapsedSec)} / ${fmtTime(np.durationSec)}`;
+
+      const srcHref = np.sourceUrl && /^https?:\/\//i.test(np.sourceUrl) ? np.sourceUrl : 'https://nixfred.com';
+      document.getElementById('sourceLink').href = srcHref;
+      document.getElementById('srcUrl').textContent = srcHref.replace(/^https?:\/\/(?:www\.)?/i, '').slice(0, 56);
+      document.getElementById('srcKicker').textContent = np.sourceLabel ? `${np.sourceLabel} · Opens in New Tab` : 'Now Talking About · New Tab';
+
+      // Bespoke Local FLUX Artwork (with graceful fallback to twilight Atlanta studio hero!)
+      const desiredArt = np.artUrl ? np.artUrl : '/v2/studio-hero-default.jpg';
+      if (desiredArt !== lastArtSrc) {
+        lastArtSrc = desiredArt;
+        const img = document.getElementById('heroArtImg');
+        img.onerror = () => { img.src = '/v2/studio-hero-default.jpg'; };
+        img.src = desiredArt;
+      }
+      document.getElementById('artBadge').textContent = np.artUrl
+        ? `LOCAL GPU ART${np.artRenderSec ? ' · ' + np.artRenderSec + 's' : ''}`
+        : 'ATLANTA GLASS STUDIO';
+      const spArt = document.getElementById('spArtVal');
+      if (spArt) {
+        spArt.textContent = np.artUrl
+          ? `PAINTED IN ${np.artRenderSec ? np.artRenderSec + 's' : 'LOCAL GPU'}`
+          : 'MOSS-Image-SFT';
+      }
+
+      const curSaved = bookmarkedIds.has(np.id);
+      bmBtn.classList.toggle('saved', curSaved);
+      if (!bmBtn.disabled) bmBtn.textContent = curSaved ? '★ SAVED' : '☆ SAVE';
+
+      if (np.id !== lastSegId) {
+        lastSegId = np.id;
+        lastLines = Array.isArray(np.lines) ? np.lines : [];
+        lastHostMap = {};
+        const boothEl = document.getElementById('boothHosts');
+        const hostsArr = Array.isArray(np.hosts) ? np.hosts : [];
+        const normalizedHosts = [];
+        hostsArr.forEach((h) => {
+          if (typeof h === 'string') {
+            const p = findCast(h);
+            lastHostMap[h.toLowerCase()] = h;
+            normalizedHosts.push({ slot: h.toLowerCase(), name: h, profile: p });
+          } else if (h && typeof h === 'object' && h.name) {
+            const slot = String(h.slot || h.name).toLowerCase();
+            const p = findCast(h.name) || findCast(h.voice);
+            lastHostMap[slot] = h.name;
+            lastHostMap[h.name.toLowerCase()] = h.name;
+            normalizedHosts.push({ slot, name: h.name, role: h.role, profile: p });
+          }
+        });
+        const initialsOf = (nm) => String(nm || 'G').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || 'G';
+        boothEl.innerHTML = normalizedHosts.length
+          ? normalizedHosts.map((h) => {
+              const p = h.profile;
+              const cid = p ? p.id : '';
+              const avatarHtml = p
+                ? `<img class="host-av" src="${esc(p.portraitUrl)}" alt="${esc(h.name)}">`
+                : `<span class="guest-av">${esc(initialsOf(h.name))}</span>`;
+              return `
+                <div class="host-chip ${cid === 'larry' ? 'larry' : ''}" data-slot="${esc(h.slot)}" ${cid ? `data-cast-id="${esc(cid)}"` : ''}>
+                  ${avatarHtml}
+                  <div class="host-chip-meta">
+                    <span class="host-chip-name">${esc(h.name)}</span>
+                    <span class="host-chip-role">${esc(p ? p.role : (h.role || 'Atlanta Street Guest'))}</span>
+                  </div>
+                </div>
+              `;
+            }).join('')
+          : '<span style="font-size:11px;color:var(--muted);font-family:monospace">Official Omarchy Radio Track</span>';
+
+        const tBox = document.getElementById('transcriptList');
+        tBox.innerHTML = lastLines.length
+          ? lastLines.map((l, idx) => {
+              const raw = String(l.speaker || 'NIX/FM');
+              const dispName = lastHostMap[raw.toLowerCase()] || raw;
+              const p = findCast(dispName) || findCast(raw);
+              const isLarry = dispName.toLowerCase().includes('larry');
+              const avEl = p
+                ? `<img class="t-av" src="${esc(p.portraitUrl)}" alt="${esc(dispName)}" data-cast-id="${esc(p.id)}">`
+                : `<span class="guest-av sm">${esc(initialsOf(dispName))}</span>`;
+              return `
+                <div class="t-line" id="tl-${idx}">
+                  ${avEl}
+                  <div class="t-body">
+                    <span class="t-spk ${isLarry ? '' : 'h2'}" ${p ? `data-cast-id="${esc(p.id)}"` : ''}>${esc(dispName.toUpperCase())}</span>
+                    <div class="t-txt">${linkify(l.text)}</div>
+                  </div>
+                </div>
+              `;
+            }).join('')
+          : '<div style="margin:auto;text-align:center;color:var(--muted);font-family:monospace;font-size:12px;padding:20px">Official Omarchy Radio music bumper rolling... next live studio conversation coming right up.</div>';
+      }
+
+      // Highlight active speaker & transcript line
+      const elSec = Number(d.elapsedSec || 0);
+      let activeSpk = '';
+      lastLines.forEach((l, idx) => {
+        const el = document.getElementById('tl-' + idx);
+        if (!el) return;
+        const act = elSec >= (l.startSec || 0) && elSec <= (l.endSec || 0) + 0.5;
+        el.classList.toggle('active', act);
+        if (act) {
+          activeSpk = String(l.speaker || '').toLowerCase();
+          if (document.getElementById('tab-onair').classList.contains('active')) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        }
+      });
+      document.querySelectorAll('.host-chip').forEach((chip) => {
+        const slot = chip.getAttribute('data-slot') || '';
+        const name = (chip.querySelector('.host-chip-name')?.textContent || '').toLowerCase();
+        chip.classList.toggle('speaking', Boolean(activeSpk && (slot === activeSpk || name === activeSpk)));
+      });
+    }
+
+    // Queue + Aired list
+    const qBox = document.getElementById('queueList');
+    const rows = [
+      ...(d.upcoming || []).map((u) => ({ ...u, isNext: true })),
+      ...(d.history || []).slice(0, 8).map((h) => ({ ...h, isNext: false })),
+    ];
+    qBox.innerHTML = rows.map((r) => `
+      <div class="q-item">
+        <span class="q-badge ${r.verifiedFred ? 'boss' : r.isNext ? '' : 'aired'}">${esc(r.verifiedFred ? 'FRED' : r.isNext ? (r.type || 'NEXT') : 'AIRED')}</span>
+        <span class="q-title" title="${esc(r.title)}">${esc(r.title)}</span>
+        ${!r.isNext && r.type !== 'bumper' ? `
+          <button type="button" class="q-mini" data-qx="${esc(r.id)}">&#9986; &#120143;</button>
+          <button type="button" class="q-mini mp4" data-qmp4="${esc(r.id)}">&darr; MP4</button>
+          ${isBossViewer ? `<button type="button" class="q-mini bm ${bookmarkedIds.has(r.id) ? 'saved' : ''}" data-qbm="${esc(r.id)}">${bookmarkedIds.has(r.id) ? '&#9733;' : '&#9734;'}</button>` : ''}
+        ` : ''}
+        <span class="q-dur">${fmtTime(r.durationSec)}</span>
+      </div>
+    `).join('');
+  } catch {}
+}
+
+document.getElementById('queueList').addEventListener('click', (e) => {
+  const xBtn = e.target.closest?.('[data-qx]');
+  if (xBtn) { runPostToX(xBtn.getAttribute('data-qx'), xBtn); return; }
+  const mBtn = e.target.closest?.('[data-qmp4]');
+  if (mBtn) { runDownloadMp4(mBtn.getAttribute('data-qmp4'), mBtn); return; }
+  const bBtn = e.target.closest?.('[data-qbm]');
+  if (bBtn) runBookmark(bBtn.getAttribute('data-qbm'), bBtn);
+});
+
+loadCast().then(() => {
+  pollNowPlaying();
+  setInterval(pollNowPlaying, 3000);
+  const qp = new URLSearchParams(location.search);
+  const wantTab = qp.get('tab');
+  if (wantTab && ['onair', 'listeners', 'crew', 'upnext'].includes(wantTab)) setTab(wantTab);
+  const wantCast = qp.get('cast');
+  if (wantCast) openCastDossier(wantCast);
+  if (qp.get('hud') === '1') document.getElementById('engineHudBtn')?.click();
+});
+</script>
+</body>
+</html>

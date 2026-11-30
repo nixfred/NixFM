@@ -15,6 +15,7 @@ import { copyFile, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/
 import { join } from 'node:path';
 import type { HostInfo, SegmentMeta, SpeakerSlot, TranscriptLine } from './producer.ts';
 import { cleanDisplay } from './pronunciation.ts';
+import type { SegmentArtRequest, SegmentArtResult } from './segment-art.ts';
 
 export interface AtlLandmark {
   id: string;
@@ -322,6 +323,7 @@ export interface StreetAtlDeps {
   probeDuration: (filePath: string) => Promise<number>;
   runCmd: (args: string[]) => Promise<{ code: number; stdout: string; stderr: string }>;
   scrubPrices: (text: string) => string;
+  generateArt?: (req: SegmentArtRequest) => Promise<SegmentArtResult | null>;
 }
 
 interface StreetDeckState {
@@ -804,6 +806,19 @@ export async function buildStreetAtlSegment(
       }
     };
 
+    const shortLandmark = landmark.name.replace(/^the\s+/i, '');
+    const segTitle = `Larry on the Streets of ATL: ${shortLandmark}`;
+    const artPromise = deps.generateArt
+      ? deps.generateArt({
+          segmentId: id,
+          title: segTitle,
+          subtitle: `${landmark.neighborhood} · ${basic.tool} + ${expert.role}`,
+          landmarkName: shortLandmark,
+          hosts: ['Larry', guest1Cast.name, guest2Cast.name],
+          kind: 'street',
+        })
+      : Promise.resolve(null);
+
     await renderAct(act1Turns, 'act1');
     voiceParts.push(walkWav);
     cursor += WALK_GAP_SEC;
@@ -866,17 +881,19 @@ export async function buildStreetAtlSegment(
       { slot: 'host2', name: guest2Cast.name, role: `${expert.role}`, voice: guest2Cast.voice },
     ];
 
-    const shortLandmark = landmark.name.replace(/^the\s+/i, '');
+    const artRes = await artPromise.catch(() => null);
     const meta: SegmentMeta = {
       id,
+      seq,
       type: 'talk',
-      title: `Larry on the Streets of ATL: ${shortLandmark}`,
+      title: segTitle,
       subtitle: `Larry with ${guest1Cast.name} (${basic.tool}) & ${guest2Cast.name} (${expert.role}) · Live ${landmark.neighborhood} field audio`,
       sourceUrl: 'https://radio.nixfred.com',
       sourceLabel: `ATL Field · ${landmark.neighborhood}`,
       durationSec: finalDur,
       audioPath: finalMp3,
       createdAt: new Date(ts).toISOString(),
+      ...(artRes ? { artUrl: artRes.artUrl, artRenderSec: artRes.renderSec, artModel: artRes.model, artStamp: artRes.stampLabel } : {}),
       hosts,
       lines: timedLines,
     };
