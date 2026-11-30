@@ -142,10 +142,10 @@ export class StationIdScheduler {
     }
   }
 
-  // Due when we enter the top-of-hour window (:52..:08) and have not yet aired an ID for that hourKey.
+  // Due when the estimated air time enters the tight top-of-hour window (:55..:05) and has not yet aired for that hourKey.
   isDue(timeOffsetMin = 8): boolean {
     const { hourKey, minute } = getEtTimeParts(timeOffsetMin);
-    const inTopOfHourWindow = minute >= 52 || minute <= 8;
+    const inTopOfHourWindow = minute >= 55 || minute <= 5;
     return inTopOfHourWindow && this.state.lastHourKey !== hourKey;
   }
 

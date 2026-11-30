@@ -922,6 +922,17 @@ Bun.serve({
       }));
       const prioOnDeck = prefetchedPriority && prefetchedPriority.id !== current.segment?.id ? 1 : 0;
       const elapsedSec = current.segment ? Math.max(0, (Date.now() - current.startedAtMs) / 1000) : 0;
+      const remCurrentSec = current.segment ? Math.max(0, (current.segment.durationSec || 0) - elapsedSec) : 0;
+      const prioOrdered: SegmentMeta[] = [];
+      const seenPrio = new Set<string>(current.segment ? [current.segment.id] : []);
+      for (const m of [...(prefetchedPriority ? [prefetchedPriority] : []), ...prioMetas]) {
+        if (!seenPrio.has(m.id)) {
+          seenPrio.add(m.id);
+          prioOrdered.push(m);
+        }
+      }
+      const priorityLeadSec = remCurrentSec + prioOrdered.reduce((sum, m) => sum + (Number(m.durationSec) || 0), 0) + 4;
+      const queuedLeadSec = remCurrentSec + ordered.reduce((sum, m) => sum + (Number(m.durationSec) || 0), 0) + 4;
       const pollState = await readTopicPoll();
       const pollOptions = (['omarchy', 'ai', 'nix'] as PollOptionId[]).map((id) => ({
         id,
@@ -936,6 +947,8 @@ Bun.serve({
           verifiedFredViewer: isDirectVerifiedFred(req, peerIp),
           pendingQuestions: pendingQs.length + prioMetas.length + prioOnDeck,
           elapsedSec: Number(elapsedSec.toFixed(1)),
+          queuedLeadSec: Number(queuedLeadSec.toFixed(1)),
+          priorityLeadSec: Number(priorityLeadSec.toFixed(1)),
           reactions: getReactionsFor(current.segment?.id),
           topicPoll: {
             cycleId: pollState.cycleId,

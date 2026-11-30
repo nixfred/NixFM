@@ -35,10 +35,51 @@ const OLLAMA_URL = process.env.OLLAMA_URL || 'http://10.0.0.201:11434';
 const PRIMARY_MODEL = process.env.OLLAMA_MODEL || 'qwen3-coder:30b';
 const FALLBACK_MODEL = process.env.OLLAMA_FALLBACK_MODEL || 'gemma3:27b';
 const KOKORO_URL = process.env.KOKORO_URL || 'http://127.0.0.1:8881';
-const TARGET_QUEUED_TALKS = Number(process.env.TARGET_QUEUED_TALKS || '6');
+const TARGET_QUEUED_TALKS = Number(process.env.TARGET_QUEUED_TALKS || '3');
 const BUMPER_SEC = Number(process.env.BUMPER_SEC || '12');
 const TIME_OFFSET_MIN = Number(process.env.TIME_OFFSET_MIN || '8');
 const COMMERCIAL_EVERY_N_TALKS = Number(process.env.COMMERCIAL_EVERY_N_TALKS || '4');
+
+// Dynamically calculate exact minutes until a newly rendered segment actually hits listeners' speakers
+// (remaining currently airing audio + Liquidsoap prefetched track + priority/normal queue + 4s Icecast buffer).
+async function estimateLeadMinutes(forPriority = false): Promise<number> {
+  try {
+    const res = await fetch(`${WEB_INTERNAL_URL}/api/now-playing`, { signal: AbortSignal.timeout(2000) });
+    if (res.ok) {
+      const data = (await res.json()) as { queuedLeadSec?: number; priorityLeadSec?: number };
+      const sec = forPriority ? data.priorityLeadSec : data.queuedLeadSec;
+      if (typeof sec === 'number' && Number.isFinite(sec) && sec >= 0) {
+        return sec / 60;
+      }
+    }
+  } catch {}
+  // Disk fallback if nixfm-web is momentarily restarting
+  try {
+    let totalSec = 4;
+    try {
+      const nowAiring = JSON.parse(await readFile(join(STATE_DIR, 'now-airing.json'), 'utf8')) as {
+        segment?: { durationSec?: number };
+        startedAtMs?: number;
+      };
+      if (nowAiring?.segment?.durationSec && nowAiring.startedAtMs) {
+        totalSec += Math.max(0, Number(nowAiring.segment.durationSec) - (Date.now() - Number(nowAiring.startedAtMs)) / 1000);
+      }
+    } catch {}
+    const dirs = forPriority ? [PRIORITY_DIR] : [PRIORITY_DIR, QUEUE_DIR];
+    for (const dir of dirs) {
+      const files = (await readdir(dir).catch(() => [])).filter((f) => f.endsWith('.json'));
+      for (const f of files) {
+        try {
+          const m = JSON.parse(await readFile(join(dir, f), 'utf8')) as { durationSec?: number };
+          totalSec += Number(m.durationSec || 0);
+        } catch {}
+      }
+    }
+    return totalSec / 60;
+  } catch {
+    return TIME_OFFSET_MIN;
+  }
+}
 
 export type SpeakerSlot = 'host1' | 'host2' | 'announcer';
 
@@ -819,8 +860,11 @@ FORMAT RULES (STRICT):
 - NEVER mention dollar figures, fees, or prices on air.
 - NEVER mention Daniel Miessler. NEVER mention BlueAlly (former employer).${pollWinnerLabel ? `\n- LISTENER STUDIO POLL WINNER: Listeners on radio.nixfred.com just voted "${pollWinnerLabel}" to the top of the rundown! Give a quick, genuine 1-line shoutout in your opening turn acknowledging that the listeners picked this topic.` : ''}${includeClipPromo ? '\n- CLIP BUTTON CALLOUT (FOR THIS EPISODE): Near the wrap-up, naturally tell listeners that if they like this story, share it on X, just press the clip button!' : ''}${cleanNextTease ? `\n- COMING UP NEXT TEASE (FOR THIS EPISODE): On your closing sign-off right before tossing to the Omarchy music track, drop one crisp 5-second radio tease that right after this track we are diving into "${cleanNextTease}", stick around!` : ''}`;
 
-  // Offset by +8 min (default) so pre-rendered queued shows match real on-air Atlanta wall clock
-  const atlantaNow = new Date(Date.now() + TIME_OFFSET_MIN * 60_000).toLocaleString('en-US', {
+  // Compute exact dynamic queue lead time (including Liquidsoap prefetched track + Icecast buffer)
+  // so spoken Atlanta wall-clock time matches when listeners actually hear this segment!
+  const leadMin = await estimateLeadMinutes(opts.outDir === PRIORITY_DIR);
+  const roundedAirMs = Math.round((Date.now() + leadMin * 60_000) / (5 * 60_000)) * (5 * 60_000);
+  const atlantaNow = new Date(roundedAirMs).toLocaleString('en-US', {
     timeZone: 'America/New_York',
     weekday: 'long',
     hour: 'numeric',
@@ -829,7 +873,7 @@ FORMAT RULES (STRICT):
   });
 
   const convoVibe = nextConvoVibe();
-  const user = `CURRENT ATLANTA TIME: ${atlantaNow} Eastern Time (match any time-of-day greeting to this exact hour)
+  const user = `ESTIMATED ON-AIR ATLANTA TIME (rounded to nearest 5 min): ${atlantaNow} Eastern Time (if mentioning time, refer to it casually like "around ${atlantaNow.split(', ').pop()}" or time-of-day rather than claiming an exact minute)
 TOPIC: ${topic.title}
 SUBTITLE: ${topic.subtitle}
 SOURCE: ${topic.sourceLabel}
@@ -1713,8 +1757,11 @@ async function main() {
 
       const queuedTalks = await listQueuedTalks();
       if (queuedTalks < TARGET_QUEUED_TALKS) {
-        // 0b. Top-of-the-Hour Station ID + Live Atlanta Weather + Event Countdowns (isolated so it never blocks talks)
-        if (stationIdScheduler.isDue(TIME_OFFSET_MIN)) {
+        // 0b. Top-of-the-Hour Station ID + Live Atlanta Weather + Event Countdowns (using exact live queue lead time!)
+        const liveLeadMin = await estimateLeadMinutes(false);
+        stationIdDeps.timeOffsetMin = liveLeadMin;
+        takeoverDeps.timeOffsetMin = liveLeadMin;
+        if (stationIdScheduler.isDue(liveLeadMin)) {
           try {
             seq += 1;
             await saveSeq(seq);
