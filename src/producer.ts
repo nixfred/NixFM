@@ -19,7 +19,11 @@ import {
   type SfxKind,
 } from './sfx-library.ts';
 import { UniverseHarvester, type CommercialBrief, type TopicBrief } from './sources.ts';
-import { buildStationDeepDiveTopic, StationDeepDiveScheduler } from './station-deepdive.ts';
+import {
+  renderScriptText,
+  StationDeepDiveScheduler,
+  type DeepDiveEpisodeScript,
+} from './station-deepdive.ts';
 import { buildStationIdSegment, StationIdScheduler, type StationIdDeps } from './station-id.ts';
 import { buildTakeoverSegment, TakeoverScheduler, type TakeoverDeps, type TakeoverFormat } from './takeover.ts';
 import { checkUrlLive, verifyAndSanitizeTextUrls, verifyDialogueTurns } from './urlguard.ts';
@@ -994,6 +998,58 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
 }
 
 
+// Direct hand-crafted 12-Part "Inside NIX/FM" technical script renderer (NO local LLM rewrite!).
+// Runs verbatim through our rotating studio voices, pronunciation compiler, stereo pan & EBU R128 master chain.
+async function buildStationDeepDiveSegment(
+  seq: number,
+  episode: DeepDiveEpisodeScript,
+  cast: VoiceCastRotator,
+  forceLarry = false,
+  opts: { outDir?: string; idOverride?: string } = {},
+): Promise<SegmentMeta> {
+  const id = opts.idOverride || `${String(seq).padStart(6, '0')}-deepdive-p${String(episode.partNumber).padStart(2, '0')}-${Date.now()}`;
+  const { host1, host2, isLarryGuest } = await cast.nextTalkPair(forceLarry);
+
+  const stitchItems: StitchItem[] = [];
+  let turnCount = 0;
+  for (const item of episode.script) {
+    if (item.kind === 'sfx') {
+      stitchItems.push({ kind: 'sfx', sfx: item.sfx });
+    } else {
+      const h = item.speaker === 'host1' ? host1 : host2;
+      const text = cleanDisplay(renderScriptText(item.text, host1.name, host2.name));
+      stitchItems.push({ kind: 'turn', speaker: h.slot, name: h.name, voice: h.voice, text });
+      turnCount += 1;
+    }
+  }
+
+  const targetDir = opts.outDir || QUEUE_DIR;
+  await mkdir(targetDir, { recursive: true });
+  const outMp3 = join(targetDir, `${id}.mp3`);
+  const { durationSec, timeline, sfxCount } = await stitchSpokenMp3(stitchItems, join(TMP_DIR, id), outMp3);
+  const meta: SegmentMeta = {
+    id,
+    seq,
+    type: 'talk',
+    title: isLarryGuest ? `Special Guest Larry: ${episode.title}` : episode.title,
+    subtitle: isLarryGuest
+      ? `SUPER SPECIAL GUEST: Larry (with ${host1.name}) · ${episode.subtitle}`
+      : `${host1.name} & ${host2.name} · ${episode.subtitle}`,
+    sourceUrl: episode.sourceUrl,
+    sourceLabel: episode.sourceLabel,
+    durationSec: Number(durationSec.toFixed(1)),
+    audioPath: outMp3,
+    createdAt: new Date().toISOString(),
+    hosts: [host1, host2],
+    lines: timeline,
+  };
+  await writeFileAtomic(join(targetDir, `${id}.json`), JSON.stringify(meta, null, 2));
+  console.log(
+    `[producer] built HAND-CRAFTED DEEP DIVE (${episode.partNumber}/${episode.totalParts}) ${id} (${durationSec.toFixed(1)}s, ${turnCount} turns, ${sfxCount} SFX, voices=${host1.name}:${host1.voice} + ${host2.name}:${host2.voice}) — ${episode.title}`,
+  );
+  return meta;
+}
+
 async function buildCommercialSegment(seq: number, spot: CommercialBrief, cast: VoiceCastRotator): Promise<SegmentMeta> {
   const id = `${String(seq).padStart(6, '0')}-commercial-${Date.now()}`;
   const announcer = await cast.nextCommercialVoice();
@@ -1679,22 +1735,24 @@ async function main() {
     return;
   }
 
-  // One-shot immediate priority run: build the next "Inside NIX/FM" deep technical show wrapped around
-  // the last 5 aired stories and drop it straight into PRIORITY_DIR so it airs in the very next slot!
+  // One-shot immediate priority run: render the next hand-crafted "Inside NIX/FM" Part (1..12)
+  // directly into PRIORITY_DIR so it airs in the very next slot!
   if (process.argv.includes('--run-deepdive-now')) {
+    if (process.argv.includes('--reset-deepdive')) {
+      await deepDiveScheduler.resetToPartOne();
+    }
     const seqNow = (await nextSeq()) + 1;
     await saveSeq(seqNow);
-    const { chapter, recentStories, topic } = await buildStationDeepDiveTopic(STATE_DIR, deepDiveScheduler);
-    const prioId = `000002-deepdive-${Date.now()}`;
+    const episode = deepDiveScheduler.nextScript();
+    const prioId = `000002-deepdive-p${String(episode.partNumber).padStart(2, '0')}-${Date.now()}`;
     console.log(
-      `[deepdive] building immediate PRIORITY Deep Technical segment (${chapter.id}, anchored to ${recentStories.length} recent stories) -> ${prioId}`,
+      `[deepdive] rendering HAND-CRAFTED PRIORITY Part ${episode.partNumber}/${episode.totalParts} (${episode.id}) -> ${prioId}`,
     );
-    const meta = await buildTalkSegment(seqNow, topic, cast, true, undefined, undefined, {
+    const meta = await buildStationDeepDiveSegment(seqNow, episode, cast, true, {
       outDir: PRIORITY_DIR,
       idOverride: prioId,
     });
-    const hook = meta.lines[0]?.text || chapter.title;
-    await deepDiveScheduler.recordCompleted(chapter.id, hook);
+    await deepDiveScheduler.recordCompleted();
     console.log(`[deepdive] PRIORITY READY: ${meta.id} (${meta.durationSec}s, ${meta.lines.length} turns) — ${meta.title}`);
     return;
   }
@@ -1703,7 +1761,7 @@ async function main() {
   let talkCount = 0;
 
   console.log(
-    `[producer] NIX/FM Talk Show Producer started (Ollama=${OLLAMA_URL} model=${PRIMARY_MODEL}, bumper=${BUMPER_SEC}s, voices=${ALL_CAST.length} real PocketTTS hosts + Larry, takeoverChance=${Math.round(takeoverScheduler.chance * 100)}%, minGap=${takeoverScheduler.minGapTalks} talks, next=F${takeoverScheduler.nextFormat()}, deepDiveEvery=${deepDiveScheduler.everyNTalks} talks, nextLayer=${deepDiveScheduler.nextChapter().chapterNumber}/6)`,
+    `[producer] NIX/FM Talk Show Producer started (Ollama=${OLLAMA_URL} model=${PRIMARY_MODEL}, bumper=${BUMPER_SEC}s, voices=${ALL_CAST.length} real PocketTTS hosts + Larry, takeoverChance=${Math.round(takeoverScheduler.chance * 100)}%, minGap=${takeoverScheduler.minGapTalks} talks, next=F${takeoverScheduler.nextFormat()}, deepDiveEvery=${deepDiveScheduler.everyNTalks} talks, nextPart=${deepDiveScheduler.nextScript().partNumber}/12)`,
   );
 
   const drainListenerQuestions = async (): Promise<boolean> => {
@@ -1772,77 +1830,81 @@ async function main() {
           }
         }
 
-        // 1. Produce either a scheduled every-8th-segment Deep Technical "Inside NIX/FM" show,
-        //    a probabilistic 10% cyberpunk TAKEOVER, or a normal talk segment!
+        // 1. Produce either a scheduled every-8th-segment hand-crafted Deep Technical "Inside NIX/FM"
+        //    episode (strict sequential order Part 1 -> 2 -> ... -> 12), a 10% real-tech TAKEOVER, or a normal talk!
         const pollWinner = await consumeTopicPollWinner();
-        const runDeepDiveNow = !pollWinner && deepDiveScheduler.isDue();
-        const runTakeoverNow = !runDeepDiveNow && takeoverScheduler.isDue();
+        const runDeepDiveNow = !pollWinner && (await deepDiveScheduler.isDueFresh());
 
-        let topic: TopicBrief;
-        let activeDeepDiveChapterId: string | null = null;
         if (runDeepDiveNow) {
-          const dd = await buildStationDeepDiveTopic(STATE_DIR, deepDiveScheduler);
-          topic = dd.topic;
-          activeDeepDiveChapterId = dd.chapter.id;
-        } else if (pollWinner) {
-          console.log(`[poll] listener vote winner: ${pollWinner.label} (${pollWinner.votes} votes)`);
-          topic = await harvester.nextTopic(pollWinner.id);
-        } else {
-          topic = pendingTopic ?? queuedNextTopic ?? (await harvester.nextTopic());
-          if (topic === queuedNextTopic) {
-            queuedNextTopic = null;
-            await rm(NEXT_TOPIC_FILE, { force: true }).catch(() => {});
-          }
-        }
-        pendingTopic = topic;
-        seq += 1;
-        await saveSeq(seq);
-        if (!runTakeoverNow && !queuedNextTopic) {
-          queuedNextTopic = await harvester.nextTopic().catch(() => null);
-          if (queuedNextTopic) {
-            await writeFileAtomic(NEXT_TOPIC_FILE, JSON.stringify(queuedNextTopic, null, 2)).catch(() => {});
-          }
-        }
-        try {
-          if (runTakeoverNow) {
-            const fmt = takeoverScheduler.nextFormat();
-            const pair = await cast.nextRegularPair();
-            await buildTakeoverSegment(
-              seq,
-              fmt,
-              topic,
-              { host1: pair.host1, host2: pair.host2, larryVoice: LARRY_GUEST_VOICE },
-              takeoverScheduler,
-              takeoverDeps,
-            );
-            await deepDiveScheduler.recordOtherTalk();
-          } else {
-            const builtMeta = await buildTalkSegment(seq, topic, cast, false, queuedNextTopic?.title, pollWinner?.label);
-            await takeoverScheduler.recordNormalTalk();
-            await larryDropInScheduler.recordRegularTalk();
-            if (activeDeepDiveChapterId) {
-              await deepDiveScheduler.recordCompleted(activeDeepDiveChapterId, builtMeta.lines[0]?.text || topic.title);
-            } else {
-              await deepDiveScheduler.recordOtherTalk();
-            }
-          }
+          seq += 1;
+          await saveSeq(seq);
+          const episode = deepDiveScheduler.nextScript();
+          await buildStationDeepDiveSegment(seq, episode, cast, false);
+          await takeoverScheduler.recordNormalTalk();
+          await larryDropInScheduler.recordRegularTalk();
+          await deepDiveScheduler.recordCompleted();
           pendingTopic = null;
           pendingTopicAttempts = 0;
-        } catch (err) {
-          if (runTakeoverNow) {
-            // Never stall the air queue on a takeover failure; fall back cleanly to normal talk on next tick
-            console.error(`[producer] takeover render failed, falling back to regular talk: ${(err as Error).message}`);
-            await buildTalkSegment(seq, topic, cast, false, queuedNextTopic?.title);
+        } else {
+          const runTakeoverNow = takeoverScheduler.isDue();
+          let topic: TopicBrief;
+          if (pollWinner) {
+            console.log(`[poll] listener vote winner: ${pollWinner.label} (${pollWinner.votes} votes)`);
+            topic = await harvester.nextTopic(pollWinner.id);
+          } else {
+            topic = pendingTopic ?? queuedNextTopic ?? (await harvester.nextTopic());
+            if (topic === queuedNextTopic) {
+              queuedNextTopic = null;
+              await rm(NEXT_TOPIC_FILE, { force: true }).catch(() => {});
+            }
+          }
+          pendingTopic = topic;
+          seq += 1;
+          await saveSeq(seq);
+          if (!runTakeoverNow && !queuedNextTopic) {
+            queuedNextTopic = await harvester.nextTopic().catch(() => null);
+            if (queuedNextTopic) {
+              await writeFileAtomic(NEXT_TOPIC_FILE, JSON.stringify(queuedNextTopic, null, 2)).catch(() => {});
+            }
+          }
+          try {
+            if (runTakeoverNow) {
+              const fmt = takeoverScheduler.nextFormat();
+              const pair = await cast.nextRegularPair();
+              await buildTakeoverSegment(
+                seq,
+                fmt,
+                topic,
+                { host1: pair.host1, host2: pair.host2, larryVoice: LARRY_GUEST_VOICE },
+                takeoverScheduler,
+                takeoverDeps,
+              );
+              await deepDiveScheduler.recordOtherTalk();
+            } else {
+              await buildTalkSegment(seq, topic, cast, false, queuedNextTopic?.title, pollWinner?.label);
+              await takeoverScheduler.recordNormalTalk();
+              await larryDropInScheduler.recordRegularTalk();
+              await deepDiveScheduler.recordOtherTalk();
+            }
             pendingTopic = null;
             pendingTopicAttempts = 0;
-          } else {
-            pendingTopicAttempts += 1;
-            if (pendingTopicAttempts >= 3) {
-              console.error(`[producer] dropping topic "${topic.title}" after ${pendingTopicAttempts} failed renders`);
+          } catch (err) {
+            if (runTakeoverNow) {
+              // Never stall the air queue on a takeover failure; fall back cleanly to normal talk on next tick
+              console.error(`[producer] takeover render failed, falling back to regular talk: ${(err as Error).message}`);
+              await buildTalkSegment(seq, topic, cast, false, queuedNextTopic?.title);
+              await deepDiveScheduler.recordOtherTalk();
               pendingTopic = null;
               pendingTopicAttempts = 0;
+            } else {
+              pendingTopicAttempts += 1;
+              if (pendingTopicAttempts >= 3) {
+                console.error(`[producer] dropping topic "${topic.title}" after ${pendingTopicAttempts} failed renders`);
+                pendingTopic = null;
+                pendingTopicAttempts = 0;
+              }
+              throw err;
             }
-            throw err;
           }
         }
         talkCount += 1;
