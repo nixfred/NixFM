@@ -2064,6 +2064,7 @@ async function main() {
     synthesizeTurn,
     probeDuration,
     runCmd,
+    fetchLiveHeadline: () => harvester.nextLiveHeadlineForHotTake(),
   };
   const streetAtlDeps: StreetAtlDeps = {
     stateDir: STATE_DIR,

@@ -10,11 +10,15 @@ import threading
 import time
 import wave
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 import numpy as np
 
 PORT = int(os.environ.get("KOKORO_PORT", "8881"))
 KOKORO_MODEL = os.environ.get("KOKORO_MODEL", "/opt/nixfm/models/kokoro-v1.0.onnx")
 KOKORO_VOICES = os.environ.get("KOKORO_VOICES", "/opt/nixfm/models/voices-v1.0.bin")
+LARRY_CLONE_WAV = os.environ.get("LARRY_CLONE_WAV", "/opt/nixfm/models/larry_ref.wav")
+LARRY_CLONE_STATE = os.environ.get("LARRY_CLONE_STATE", "/opt/nixfm/models/larry_pocket_state.safetensors")
+LARRY_CLONE_ENABLED = os.environ.get("LARRY_POCKET_CLONE", "1").lower() not in ("0", "false", "no")
 
 POCKET_VOICES = [
     "alba", "anna", "azelma", "bill_boerst", "caro_davy", "charles",
@@ -49,7 +53,39 @@ try:
             pocket_states[v] = pocket_model.get_state_for_audio_prompt(v)
         except Exception as vexc:
             print(f"[tts] skipped voice {v}: {vexc!r}", flush=True)
-    print(f"[tts] PocketTTS ready in {time.time() - t0:.2f}s (sr={pocket_model.sample_rate}, temp={pocket_model.temp}, cached={len(pocket_states)}/{len(POCKET_VOICES)})", flush=True)
+
+    # Path 1: Clone Larry's signature voice straight into Kyutai PocketTTS (zero staccato, 100% local!)
+    has_vc = bool(getattr(pocket_model, "has_voice_cloning", False))
+    if LARRY_CLONE_ENABLED:
+        if os.path.isfile(LARRY_CLONE_STATE):
+            try:
+                pocket_states["larry_cloned"] = pocket_model.get_state_for_audio_prompt(Path(LARRY_CLONE_STATE))
+                print(f"[tts] Larry PocketTTS cloned voice loaded from {LARRY_CLONE_STATE}", flush=True)
+            except Exception as lexc:
+                print(f"[tts] Larry safetensors state load skipped: {lexc!r}", flush=True)
+        if "larry_cloned" not in pocket_states and os.path.isfile(LARRY_CLONE_WAV):
+            if has_vc:
+                try:
+                    t_clone = time.time()
+                    pocket_states["larry_cloned"] = pocket_model.get_state_for_audio_prompt(
+                        Path(LARRY_CLONE_WAV), truncate=True
+                    )
+                    print(
+                        f"[tts] Larry voice CLONED into PocketTTS from {LARRY_CLONE_WAV} in {time.time() - t_clone:.2f}s!",
+                        flush=True,
+                    )
+                except Exception as lexc:
+                    print(f"[tts] Larry WAV clone failed (using Kokoro fallback): {lexc!r}", flush=True)
+            else:
+                print(
+                    f"[tts] Larry reference WAV staged at {LARRY_CLONE_WAV}; awaiting HF_TOKEN for kyutai/pocket-tts to unlock voice cloning (Kokoro fallback active)",
+                    flush=True,
+                )
+
+    print(
+        f"[tts] PocketTTS ready in {time.time() - t0:.2f}s (sr={pocket_model.sample_rate}, temp={pocket_model.temp}, has_voice_cloning={has_vc}, larry_cloned={'larry_cloned' in pocket_states}, cached={len(pocket_states)}/{len(POCKET_VOICES)})",
+        flush=True,
+    )
 except Exception as exc:
     print(f"[tts] PocketTTS load failed, falling back to Kokoro: {exc!r}", flush=True)
 
@@ -250,13 +286,21 @@ def render_kokoro_expressive(text: str, kv: str, base_speed: float, lang: str) -
 
 def render_wav(text: str, voice: str = "am_eric", speed: float = 0.92, temp: float = 0.80) -> tuple[bytes, str]:
     with lock:
-        is_explicit_kokoro = voice.startswith(("am_", "bm_", "af_", "bf_"))
-        if not is_explicit_kokoro and pocket_model is not None and voice in POCKET_VOICE_SET:
+        # If Larry's cloned PocketTTS voice state is armed, route am_eric straight through PocketTTS
+        # for fluid autoregressive speech (identical smoothness to George & all other PocketTTS hosts!)
+        use_larry_pocket = (
+            voice in ("am_eric", "larry", "larry_cloned")
+            and pocket_model is not None
+            and "larry_cloned" in pocket_states
+        )
+        is_explicit_kokoro = voice.startswith(("am_", "bm_", "af_", "bf_")) and not use_larry_pocket
+        pocket_key = "larry_cloned" if use_larry_pocket else voice
+        if (use_larry_pocket or (not is_explicit_kokoro and voice in POCKET_VOICE_SET)) and pocket_model is not None:
             try:
-                state = pocket_states.get(voice)
+                state = pocket_states.get(pocket_key)
                 if state is None:
-                    state = pocket_model.get_state_for_audio_prompt(voice)
-                    pocket_states[voice] = state
+                    state = pocket_model.get_state_for_audio_prompt(pocket_key)
+                    pocket_states[pocket_key] = state
                 sr = int(pocket_model.sample_rate)
                 chunks = split_sentences_for_prosody(text, max_single=165)
                 if len(chunks) == 1:
@@ -264,7 +308,7 @@ def render_wav(text: str, voice: str = "am_eric", speed: float = 0.92, temp: flo
                     audio = pocket_model.generate_audio(state, chunks[0])
                     if hasattr(audio, "detach"):
                         audio = audio.detach().cpu().numpy()
-                    return to_wav(audio, sr), f"pocket:{voice}@t={pocket_model.temp:.2f}"
+                    return to_wav(audio, sr), f"pocket:{pocket_key}@t={pocket_model.temp:.2f}"
 
                 pieces: list[np.ndarray] = []
                 for idx, chunk in enumerate(chunks):
@@ -276,12 +320,12 @@ def render_wav(text: str, voice: str = "am_eric", speed: float = 0.92, temp: flo
                     if idx < len(chunks) - 1:
                         pieces.append(make_room_breath_gap(sr, breath_gap_sec(chunk)))
                 combined = np.concatenate(pieces) if pieces else np.zeros(int(sr * 0.2), dtype=np.float32)
-                return to_wav(combined, sr), f"pocket:{voice}@chunks={len(chunks)}"
+                return to_wav(combined, sr), f"pocket:{pocket_key}@chunks={len(chunks)}"
             except Exception as exc:
-                print(f"[tts] PocketTTS error ({voice}), trying Kokoro fallback: {exc!r}", flush=True)
+                print(f"[tts] PocketTTS error ({pocket_key}), trying Kokoro fallback: {exc!r}", flush=True)
 
         if kokoro_model is not None:
-            kv = voice if is_explicit_kokoro else KOKORO_FALLBACK_MAP.get(voice, "am_eric")
+            kv = voice if voice.startswith(("am_", "bm_", "af_", "bf_")) else KOKORO_FALLBACK_MAP.get(voice, "am_eric")
             lang = "en-gb" if kv.startswith(("bm_", "bf_")) else "en-us"
             return render_kokoro_expressive(text, kv=kv, base_speed=float(speed), lang=lang)
 
@@ -302,7 +346,19 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/health":
             engine = "pocket-tts" if pocket_model is not None else "kokoro"
-            self._send(200, json.dumps({"ok": True, "engine": engine, "voices": sorted(pocket_states.keys())}).encode())
+            self._send(
+                200,
+                json.dumps(
+                    {
+                        "ok": True,
+                        "engine": engine,
+                        "voice_cloning": bool(getattr(pocket_model, "has_voice_cloning", False)),
+                        "larry_engine": "pocket-tts-cloned" if "larry_cloned" in pocket_states else "kokoro-fallback",
+                        "larry_ref_staged": os.path.isfile(LARRY_CLONE_WAV),
+                        "voices": sorted(pocket_states.keys()),
+                    }
+                ).encode(),
+            )
         else:
             self._send(404, b'{"error":"not found"}')
 

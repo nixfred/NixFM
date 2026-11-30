@@ -18,6 +18,7 @@ export interface LarryDropInDeps {
   synthesizeTurn: (text: string, voice: string, outWav: string) => Promise<number>;
   probeDuration: (path: string) => Promise<number>;
   runCmd: (cmd: string[]) => Promise<{ code: number; stdout: string; stderr: string }>;
+  fetchLiveHeadline?: () => Promise<{ title: string; summary: string; url: string; feed: string } | null>;
 }
 
 interface DropInState {
@@ -93,6 +94,66 @@ const DROPIN_SEEDS: DropInSeed[] = [
     prompt: 'Give a funny, deadpan engineering hot take on the eternal temptation to rewrite a boring script that has worked flawlessly for three years just because a shinier framework dropped last Tuesday.',
     sourceUrl: 'https://nixfred.com',
   },
+  {
+    title: 'The Unified Memory Wake-Up Call',
+    prompt: 'Drop a crisp deadpan take on why huge unified-memory desktop boxes changed local AI forever: no more juggling split VRAM budgets just to keep a serious reasoning model resident at home.',
+    sourceUrl: 'https://nixfred.cloud',
+  },
+  {
+    title: 'Keyboard Shortcuts Compound Like Interest',
+    prompt: 'Riff deadpan on why spending twenty minutes learning real terminal and tiling window manager bindings pays back hours every week for the rest of your engineering life.',
+    sourceUrl: 'https://omarchy.nixfred.com',
+  },
+  {
+    title: 'Observability Beats Guessing',
+    prompt: 'Give a sharp solo take on why one clean metrics cockpit or structured JSON log beats forty-five minutes of squinting at a problem and saying "it should be working."',
+    sourceUrl: 'https://nixfred.com/github',
+  },
+  {
+    title: 'The Notification Epidemic',
+    prompt: 'Deliver a dry, funny take on how modern desktops drown builders in red badges, pop-up toasts, and fake urgency when real work happens in quiet, focused terminals.',
+    sourceUrl: 'https://omarchy.nixfred.com',
+  },
+  {
+    title: 'Local-First Data Ownership',
+    prompt: 'Explain deadpan why keeping your notes, audio library, and memory graph on disks you can actually touch means no vendor shutdown or surprise terms update can ever lock you out.',
+    sourceUrl: 'https://nixfred.com',
+  },
+  {
+    title: 'Why Boring Infrastructure Wins',
+    prompt: 'Drop a crisp engineering hot take on why systemd units, plain HTTP endpoints, and zero-magic shell scripts survive five years of upgrades while Rube Goldberg container stacks crumble at 2 AM.',
+    sourceUrl: 'https://nixfred.cloud',
+  },
+  {
+    title: 'Real Backups Are Tested Restores',
+    prompt: 'Riff deadpan on the classic sysadmin lie: an untested backup is just a hopeful folder taking up disk space until the day you actually prove you can restore from it.',
+    sourceUrl: 'https://nixfred.com/github',
+  },
+  {
+    title: 'Agents Need Guardrails, Not Cheerleading',
+    prompt: 'Deliver a sharp self-aware take on why autonomous AI tools work ten times better when wired to deterministic test suites and explicit boundaries instead of vague pep talks.',
+    sourceUrl: 'https://nixfred.com/claude',
+  },
+  {
+    title: 'The Latency Illusion in Developer Tools',
+    prompt: 'Talk deadpan about how shaving 400 milliseconds off a tool you run 200 times a day changes how you think, because your brain stays inside the problem instead of wandering off.',
+    sourceUrl: 'https://omarchy.nixfred.com',
+  },
+  {
+    title: 'Read the Error Message Out Loud',
+    prompt: 'Give a funny, relatable solo take on how nine out of ten developers skim past line one of a stack trace that literally tells them the exact filename, line number, and fix.',
+    sourceUrl: 'https://nixfred.com/claude',
+  },
+  {
+    title: 'Open Source Runs the World Quietly',
+    prompt: 'Deliver a genuine, crisp deadpan salute to the quiet maintainers of curl, FFmpeg, SQLite, and Linux whose unglamorous commits keep every flashy AI demo alive.',
+    sourceUrl: 'https://nixfred.com/github',
+  },
+  {
+    title: 'Ship Small, Verify Live',
+    prompt: 'Drop a tight builder take on why shipping one verified working change beats sitting on a giant three-week branch that explodes the second it meets real traffic.',
+    sourceUrl: 'https://nixfred.com/v8',
+  },
 ];
 
 const BROADCAST_MASTER_AF =
@@ -114,9 +175,9 @@ export class LarryDropInScheduler {
   readonly everyNTalks: number;
   private state: DropInState;
 
-  constructor(stateDir: string, everyN = Number(process.env.LARRY_DROPIN_EVERY_N || '6')) {
+  constructor(stateDir: string, everyN = Number(process.env.LARRY_DROPIN_EVERY_N || '15')) {
     this.statePath = join(stateDir, 'larry-dropin-state.json');
-    this.everyNTalks = Number.isFinite(everyN) && everyN >= 3 ? Math.floor(everyN) : 6;
+    this.everyNTalks = Number.isFinite(everyN) && everyN >= 3 ? Math.floor(everyN) : 15;
     this.state = { talksSinceLastDropIn: 0, cursor: 0, history: [] };
   }
 
@@ -156,9 +217,11 @@ export class LarryDropInScheduler {
     return this.state.history.slice(-8).map((h) => `${h.seedTitle}: "${h.sample}"`);
   }
 
-  async recordCompleted(seedTitle: string, sample: string): Promise<void> {
+  async recordCompleted(seedTitle: string, sample: string, advanceCursor = true): Promise<void> {
     this.state.talksSinceLastDropIn = 0;
-    this.state.cursor = (this.state.cursor + 1) % DROPIN_SEEDS.length;
+    if (advanceCursor) {
+      this.state.cursor = (this.state.cursor + 1) % DROPIN_SEEDS.length;
+    }
     this.state.history.push({ at: new Date().toISOString(), seedTitle, sample: sample.slice(0, 180) });
     if (this.state.history.length > 15) this.state.history = this.state.history.slice(-15);
     await writeFileAtomic(this.statePath, JSON.stringify(this.state, null, 2)).catch(() => {});
@@ -172,7 +235,20 @@ export async function buildLarryDropInSegment(
   opts: { outDir?: string; recordState?: boolean } = {},
 ): Promise<SegmentMeta> {
   const id = `${String(seq).padStart(6, '0')}-larrydropin-${Date.now()}`;
-  const seed = scheduler.nextSeed();
+  // Alternate between brand-new LIVE breaking news hot takes (never repeats!) and the 24-seed deck
+  let seed: DropInSeed = scheduler.nextSeed();
+  let usedLiveHeadline = false;
+  if (deps.fetchLiveHeadline && seq % 2 === 1) {
+    const live = await deps.fetchLiveHeadline().catch(() => null);
+    if (live && live.title) {
+      usedLiveHeadline = true;
+      seed = {
+        title: live.title,
+        prompt: `Deliver a razor-sharp, deadpan 50-second solo hot take reacting to THIS breaking real-world tech/Linux/AI headline from ${live.feed}: "${live.title}". Verified context: ${live.summary.slice(0, 420)}. Stick strictly to the verified facts, explain why builders should actually care (or call out any hype), and do NOT force unrelated projects into the story.`,
+        sourceUrl: live.url,
+      };
+    }
+  }
   const avoid = scheduler.recentAvoidSamples();
   const avoidBlock = avoid.length
     ? `\nRECENT DROP-INS (DO NOT REPEAT THESE ANGLES OR PUNCHLINES):\n${avoid.map((a) => `- ${a}`).join('\n')}\n`
@@ -296,7 +372,7 @@ Write Larry's 105-to-140-word solo broadcast drop-in now.`;
 
     await writeFileAtomic(join(targetDir, `${id}.json`), JSON.stringify(meta, null, 2));
     if (opts.recordState !== false) {
-      await scheduler.recordCompleted(seed.title, script);
+      await scheduler.recordCompleted(seed.title, script, !usedLiveHeadline);
     }
     console.log(
       `[producer] built LARRY SOLO DROP-IN ${id} (${durationSec.toFixed(1)}s, sfx=${openSfx}+${closeSfx}) — ${seed.title}`,

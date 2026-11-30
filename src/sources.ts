@@ -44,10 +44,10 @@ const BLOCKED_BRAND_RE = /(nixfredos|vibeforge|easi\.?run|xnulinux|asknix)/i;
 const STATE_DIR = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
 const COOLDOWN_FILE = join(STATE_DIR, 'topic-cooldowns.json');
 const OMARCHY_DECK_FILE = join(STATE_DIR, 'omarchy-deck.json');
-const TOPIC_COOLDOWN_MS = 2 * 60 * 60_000; // Hard 2-hour minimum no-repeat window across ALL sources
-const HISTORY_RETENTION_MS = 24 * 60 * 60_000; // Persist 24h aired history so unplayed apps/sites ALWAYS go first across restarts
-const COGMESH_COOLDOWN_MS = 60 * 60_000; // Strictly max ONCE per hour for Cognition Mesh
-const AIWATCH_COOLDOWN_MS = 30 * 60_000; // Push aiwatch.nixfred.com (AI Signal) every 30 minutes
+const TOPIC_COOLDOWN_MS = 18 * 60 * 60_000; // Hard 18-hour minimum no-repeat window across ALL static/catalog sources
+const HISTORY_RETENTION_MS = 48 * 60 * 60_000; // Persist 48h aired history so unplayed apps/sites ALWAYS go first across restarts
+const COGMESH_COOLDOWN_MS = 5 * 60 * 60_000; // Strictly max once every 5 hours for Cognition Mesh
+const AIWATCH_COOLDOWN_MS = 4 * 60 * 60_000; // Push aiwatch.nixfred.com (AI Signal) once every 4 hours (fresh daily intelligence)
 
 const KNOWN_APP_SLUGS = [
   'blip', 'infomarchy', 'burnbar', 'infodash', 'sigkill', 'nix64',
@@ -1039,12 +1039,31 @@ export class UniverseHarvester {
     return { ...topic, facts: topic.facts.map(scrubPriceFacts), angle: scrubPriceFacts(topic.angle) };
   }
 
-  // News Mix (Fred 2026-11-29):
-  // - 50% of all talks = News Slots, split STRICTLY 70% Omarchy News (Popular Omarchy X Posts +
-  //   Upstream Omarchy Releases/PRs + Omarchy Community GitHub Repos) / 30% General Tech News
-  //   (The Register -> Phoronix -> Hacker News)!
-  // - 50% of all talks = Exhaustive Zero-Repeat Nix Universe Decks (every Omarchy app, every
-  //   nixfred.com portal site, every v8 B-Side, every GitHub app gets covered 100% before any repeat!).
+  // Brand-New 24/7 Mix (Fred 2026-11-30):
+  // - 67% (2 of every 3 talks) = Fresh Infinite Wire: 50% Omarchy News (X + Upstream Releases +
+  //   Community Repos) / 50% General Tech, Linux & AI Wire (7 rotating infinite feeds: The Register,
+  //   Phoronix, Hacker News, Lobste.rs, Ars Technica, LWN.net, Simon Willison) with 7-day strict dedupe.
+  //   When Omarchy daily news is caught up, slots spill straight into the 7-feed infinite wire so
+  //   nothing ever repeats.
+  // - 33% (1 of every 3 talks) = Exhaustive Zero-Repeat Nix Universe Decks (18-hour hard cooldown,
+  //   every Omarchy app, every nixfred.com portal site, every v8 B-Side, every GitHub app).
+  async nextLiveHeadlineForHotTake(): Promise<{ title: string; summary: string; url: string; feed: string } | null> {
+    const topic = await this.newsHarvester.nextRealNewsTopic().catch(() => null);
+    if (!topic) return null;
+    const cleanTitle = topic.title.replace(/^Tech News \([^)]+\):\s*/i, '').trim();
+    const summaryBits = topic.facts
+      .filter((f) => f.startsWith('Summary:') || f.startsWith('From the article:'))
+      .slice(0, 2)
+      .map((f) => f.replace(/^(Summary|From the article):\s*/i, '').trim())
+      .join(' ');
+    return {
+      title: cleanTitle,
+      summary: summaryBits || topic.subtitle,
+      url: topic.sourceUrl,
+      feed: topic.sourceLabel,
+    };
+  }
+
   async nextTopic(preferredCategory?: 'omarchy' | 'ai' | 'nix'): Promise<TopicBrief> {
     await this.ensureCooldownsLoaded();
     await this.ensureDecksLoaded();
@@ -1069,13 +1088,13 @@ export class UniverseHarvester {
     }
 
     this.splitTurn += 1;
-    const isNewsSlot = this.splitTurn % 2 === 1;
+    // 2 out of every 3 talks (67%) are brand-new live news & community wire!
+    const isNewsSlot = this.splitTurn % 3 !== 0;
     if (isNewsSlot) {
       this.newsMixTurn += 1;
       await this.saveDecksState();
-      // Exact 70% Omarchy News / 30% General Tech News (slots 3, 6, 9 out of 10 = general; other 7 = Omarchy!)
-      const slot10 = ((this.newsMixTurn - 1) % 10) + 1;
-      const isOmarchyNews = slot10 !== 3 && slot10 !== 6 && slot10 !== 9;
+      // Alternate 50% Omarchy News / 50% 7-Feed General Tech, Linux & AI Wire (spilling cleanly to general wire)
+      const isOmarchyNews = this.newsMixTurn % 2 === 1;
       if (isOmarchyNews) {
         const omTopic = await this.omarchyNewsHarvester.nextOmarchyNewsTopic().catch(() => null);
         if (omTopic) {
@@ -1090,7 +1109,7 @@ export class UniverseHarvester {
     }
 
     const now = Date.now();
-    // Every 30 minutes (on Nix Universe slots): push aiwatch.nixfred.com (AI Signal) with fresh live daily intelligence!
+    // Every 4 hours (on Nix Universe slots): push aiwatch.nixfred.com (AI Signal) with fresh live daily intelligence!
     if (now - this.lastAiWatchAt >= AIWATCH_COOLDOWN_MS) {
       this.lastAiWatchAt = now;
       return await this.markUsed(await this.nextAiWatchTopic());

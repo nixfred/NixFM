@@ -132,6 +132,166 @@ export const ATL_LANDMARKS: AtlLandmark[] = [
     soundCueDesc: 'rustling trees, morning birdsong, and soft coffee patio clinks',
     ambienceKind: 'emory_village',
   },
+  {
+    id: 'decatur-square',
+    name: 'Decatur Square right outside the Old Courthouse',
+    neighborhood: 'Downtown Decatur',
+    vibe: 'walkable brick plaza, indie bookstores, coffee patios, families and engineers',
+    soundCueDesc: 'leafy town square breeze, patio chatter, and distant commuter chimes',
+    ambienceKind: 'emory_village',
+  },
+  {
+    id: 'inman-park-beltline',
+    name: 'Inman Park along North Highland Avenue',
+    neighborhood: 'Inman Park',
+    vibe: 'historic Victorian porches, bustling brunch sidewalks, cyclists rolling off the BeltLine',
+    soundCueDesc: 'neighborhood breeze, passing bicycles, and warm sidewalk cafe murmur',
+    ambienceKind: 'beltline_eastside',
+  },
+  {
+    id: 'virginia-highland',
+    name: 'Virginia-Highland at North Highland and Virginia Avenue',
+    neighborhood: 'Virginia-Highland',
+    vibe: 'corner coffee shops, neighborhood bookshops, evening patio crowd',
+    soundCueDesc: 'relaxed neighborhood traffic wash, rustling oaks, and espresso patio hum',
+    ambienceKind: 'emory_village',
+  },
+  {
+    id: 'westside-provisions',
+    name: 'Westside Provisions District off Howell Mill Road',
+    neighborhood: 'West Midtown',
+    vibe: 'converted brick meatpacking warehouses, industrial design studios, footbridge over rail tracks',
+    soundCueDesc: 'urban courtyard chatter, footsteps on steel bridge, and distant Midtown traffic',
+    ambienceKind: 'ponce_city_market',
+  },
+  {
+    id: 'the-interlock',
+    name: 'The Interlock rooftop courtyard on Howell Mill',
+    neighborhood: 'West Midtown',
+    vibe: 'startup founders, Georgia Tech spinouts, rooftop coffee lounges overlooking downtown',
+    soundCueDesc: 'open-air city breeze, bustling tech courtyard murmur, and distant street traffic',
+    ambienceKind: 'tech_square',
+  },
+  {
+    id: 'atlanta-tech-village',
+    name: 'Atlanta Tech Village on Piedmont Road',
+    neighborhood: 'Buckhead',
+    vibe: 'dense SaaS founders, AI builders, pitch decks and cold brew on the Buckhead patio',
+    soundCueDesc: 'lively startup hub lobby buzz, espresso bar clinks, and Piedmont Avenue traffic',
+    ambienceKind: 'ponce_city_market',
+  },
+  {
+    id: 'buckhead-village',
+    name: 'Buckhead Village Plaza along Peachtree Road',
+    neighborhood: 'Buckhead',
+    vibe: 'glass towers, tree-lined pedestrian promenades, midday finance and tech crowd',
+    soundCueDesc: 'Peachtree boulevard wash, sunlit plaza chatter, and high-rise breeze',
+    ambienceKind: 'colony_square_peachtree',
+  },
+  {
+    id: 'grant-park',
+    name: 'Grant Park by the Sunday Farmers Market',
+    neighborhood: 'Grant Park',
+    vibe: 'century-old oak canopy, local bakers, neighbors walking dogs past Victorian homes',
+    soundCueDesc: 'morning birdsong under tall oaks, market bustle, and gentle park breeze',
+    ambienceKind: 'piedmont_park',
+  },
+  {
+    id: 'east-atlanta-village',
+    name: 'East Atlanta Village at Flat Shoals and Glenwood',
+    neighborhood: 'East Atlanta Village',
+    vibe: 'indie coffee roasters, late-night vinyl bars, musicians and remote developers',
+    soundCueDesc: 'eclectic sidewalk chatter, passing cars, and faint guitar chords from a corner shop',
+    ambienceKind: 'little_five_points',
+  },
+  {
+    id: 'west-end-lee-white',
+    name: 'Lee + White on the BeltLine Westside Trail',
+    neighborhood: 'Historic West End',
+    vibe: 'brick warehouse row, craft roasteries, cyclists and runners along the Westside Trail',
+    soundCueDesc: 'open-air trail breeze, bicycle bells, and warm warehouse patio crowd',
+    ambienceKind: 'beltline_eastside',
+  },
+  {
+    id: 'sweet-auburn-market',
+    name: 'Sweet Auburn Curb Market on Edgewood Avenue',
+    neighborhood: 'Sweet Auburn',
+    vibe: 'historic indoor market stalls, local bakers, Georgia State students and downtown regulars',
+    soundCueDesc: 'bustling indoor market hall murmur, kitchen clatter, and warm neighborhood voices',
+    ambienceKind: 'ponce_city_market',
+  },
+  {
+    id: 'old-fourth-ward-park',
+    name: 'Historic Fourth Ward Park by the splash basin and amphitheater',
+    neighborhood: 'Old Fourth Ward',
+    vibe: 'wide green lawn, retention pond walkways, joggers and laptop workers on sunny benches',
+    soundCueDesc: 'rushing water over the stone weir, open park breeze, and distant skyline hum',
+    ambienceKind: 'centennial_park',
+  },
+  {
+    id: 'atlantic-station',
+    name: 'Atlantic Station Central Park Green',
+    neighborhood: 'Midtown West',
+    vibe: 'open-air town square ringed by offices, commuters, and afternoon patio crowds',
+    soundCueDesc: 'open plaza breeze, fountain murmur, and surrounding Midtown street hum',
+    ambienceKind: 'centennial_park',
+  },
+  {
+    id: 'chattahoochee-food-works',
+    name: 'Chattahoochee Food Works at The Works on the Upper Westside',
+    neighborhood: 'Upper Westside',
+    vibe: 'sprawling adaptive-reuse industrial food hall, remote engineers, weekend patio energy',
+    soundCueDesc: 'energetic food hall chatter, coffee grinder bursts, and clinking glassware',
+    ambienceKind: 'ponce_city_market',
+  },
+  {
+    id: 'kirkwood-village',
+    name: 'Downtown Kirkwood along Hosea Williams Drive',
+    neighborhood: 'Kirkwood',
+    vibe: 'cozy brick storefronts, neighborhood coffee bar, creative freelancers on morning walks',
+    soundCueDesc: 'quiet tree-lined street breeze, birdsong, and neighborhood coffee patio hum',
+    ambienceKind: 'emory_village',
+  },
+  {
+    id: 'oakhurst-village',
+    name: 'Oakhurst Village Square in South Decatur',
+    neighborhood: 'Oakhurst',
+    vibe: 'shaded neighborhood green, dog walkers, independent cafes, relaxed creative energy',
+    soundCueDesc: 'warm breeze through shade trees, birdsong, and soft neighborhood voices',
+    ambienceKind: 'piedmont_park',
+  },
+  {
+    id: 'reynoldstown-beltline',
+    name: 'Reynoldstown along Memorial Drive and the Eastside BeltLine',
+    neighborhood: 'Reynoldstown',
+    vibe: 'bright street murals, coffee walk-up windows, cyclists heading toward Madison Yards',
+    soundCueDesc: 'trail breeze, distant bicycle bells, and passing streetcars and traffic',
+    ambienceKind: 'beltline_eastside',
+  },
+  {
+    id: 'summerhill-georgia-ave',
+    name: 'Georgia Avenue in Summerhill',
+    neighborhood: 'Summerhill',
+    vibe: 'revived brick storefronts, wood-fired bakeries, engineers grabbing midday espresso',
+    soundCueDesc: 'bustling neighborhood sidewalk, warm patio chatter, and gentle city hum',
+    ambienceKind: 'little_five_points',
+  },
+  {
+    id: 'midtown-arts-center',
+    name: 'Arts Center MARTA Plaza beside the High Museum of Art',
+    neighborhood: 'Midtown Atlanta',
+    vibe: 'sculptural white museum facade, commuters emerging from MARTA, creatives and architects',
+    soundCueDesc: 'distant MARTA rail rumble, transit chimes, and lively Peachtree plaza footsteps',
+    ambienceKind: 'marta_five_points',
+  },
+  {
+    id: 'chamblee-rail-trail',
+    name: 'Chamblee Rail Trail near Downtown Chamblee',
+    neighborhood: 'Chamblee',
+    vibe: 'converted rail greenway, industrial coffee roasters, northern-perimeter engineers and runners',
+    soundCueDesc: 'open rail-trail breeze, distant commuter train horn, and friendly neighborhood bustle',
+    ambienceKind: 'beltline_eastside',
+  },
 ];
 
 export const BASIC_PERSONAS: BasicUserPersona[] = [
@@ -235,6 +395,46 @@ export const BASIC_PERSONAS: BasicUserPersona[] = [
       'Always keep patient-identifying info completely out of cloud chats and use anonymized templates you reuse across cases',
     ],
   },
+  {
+    id: 'architect-claude',
+    role: 'commercial interior architect grabbing espresso',
+    tool: 'Claude',
+    currentHabit: 'uses Claude to summarize long building-code PDFs but struggles to verify exact section numbers',
+    coachAngles: [
+      'Ask Claude to quote the exact section heading and verbatim clause beside every summary bullet so you can spot-check code citations in ten seconds',
+      'Use a Claude Project preloaded with your studio spec checklist so every client kickoff brief follows your firm standards automatically',
+    ],
+  },
+  {
+    id: 'podcaster-gemini',
+    role: 'independent Atlanta sports and culture podcaster',
+    tool: 'Gemini',
+    currentHabit: 'dumps raw hour-long episode transcripts into Gemini and asks for "show notes" getting bland generic bullets',
+    coachAngles: [
+      'Tell Gemini to extract three timestamped debate moments, five quotable one-liners, and two cold-open hooks instead of a generic summary',
+      'Drop three past episode descriptions you loved into the same prompt so Gemini mirrors your exact punchy voice',
+    ],
+  },
+  {
+    id: 'contractor-chatgpt',
+    role: 'residential renovation general contractor',
+    tool: 'ChatGPT',
+    currentHabit: 'dictates messy job-site notes at the end of the day and still spends an hour rewriting homeowner updates',
+    coachAngles: [
+      'Use ChatGPT voice mode in the truck to ramble through completed tasks, delays, and next-day deliveries, then ask for a clean 3-section homeowner text',
+      'Keep one pinned prompt template that turns rough material lists into an organized hardware-store pickup sheet grouped by aisle',
+    ],
+  },
+  {
+    id: 'nonprofit-claude',
+    role: 'community arts nonprofit grant writer',
+    tool: 'Claude',
+    currentHabit: 'asks Claude to draft full grant proposals from scratch and spends hours stripping out stiff buzzwords',
+    coachAngles: [
+      'Feed Claude last year awarded grant plus a 5-bullet fact sheet of real community impact numbers first so every paragraph stays grounded in real outcomes',
+      'Ask Claude to act as a skeptical foundation reviewer and highlight the three weakest claims in your draft before you submit',
+    ],
+  },
 ];
 
 export const EXPERT_PERSONAS: ExpertUserPersona[] = [
@@ -310,6 +510,42 @@ export const EXPERT_PERSONAS: ExpertUserPersona[] = [
       'Use deterministic synthetic test tones and LUFS/peak probes so the agent optimizes measured acoustics instead of guessing from code alone',
     ],
   },
+  {
+    id: 'robotics-firmware',
+    role: 'embedded Linux and robotics firmware lead near Tech Square',
+    workflow: 'pairs local coding models with hardware-in-the-loop pytest rigs to validate CAN-bus telemetry and Rust microcontrollers',
+    expertAngles: [
+      'Feed the agent exact register maps and logic-analyzer CSV captures instead of paraphrasing symptoms so it debugs real timing glitches',
+      'Keep a fast QEMU or simulated bus replay harness so coding agents verify protocol state machines locally in seconds before flashing hardware',
+    ],
+  },
+  {
+    id: 'db-internals',
+    role: 'distributed database systems engineer working out of Decatur',
+    workflow: 'uses coding agents to build deterministic simulation tests, Jepsen-style fault injectors, and SQLite WAL recovery harnesses',
+    expertAngles: [
+      'Ask the model to generate property-based fuzzers and seed-reproducible crash schedules rather than hand-written happy-path unit tests',
+      'Keep commit diffs small and atomic with benchmark before-and-after numbers attached so regressions get caught immediately',
+    ],
+  },
+  {
+    id: 'mlops-infra',
+    role: 'local-first ML infrastructure architect in West Midtown',
+    workflow: 'orchestrates quantized vLLM and llama.cpp inference pools across mixed AMD and NVIDIA boxes with Prometheus latency alerts',
+    expertAngles: [
+      'Benchmark time-to-first-token and p95 throughput under real concurrent prompt shapes instead of trusting synthetic single-stream tokens-per-second claims',
+      'Pin KV-cache quantization and context lengths explicitly per workload so a single huge prompt never evicts your hot production model from VRAM',
+    ],
+  },
+  {
+    id: 'design-systems-eng',
+    role: 'principal frontend and Wayland UI engineer living in Inman Park',
+    workflow: 'pairs headless Playwright screenshot diffs with local vision models to catch layout clipping and responsive regressions automatically',
+    expertAngles: [
+      'Assert real computed bounding boxes and viewport overflow metrics in automated checks so silent clipping or unwanted scrollbars fail the build every time',
+      'Separate design tokens from component behavior so an AI agent can restyle an entire cockpit cleanly without breaking keyboard focus or accessibility',
+    ],
+  },
 ];
 
 export interface StreetAtlDeps {
@@ -365,9 +601,9 @@ export class StreetAtlScheduler {
     expertDeck: [],
   };
 
-  constructor(stateDir: string, everyNTalks = Number(process.env.STREET_ATL_EVERY_N_TALKS || '5')) {
+  constructor(stateDir: string, everyNTalks = Number(process.env.STREET_ATL_EVERY_N_TALKS || '18')) {
     this.statePath = join(stateDir, 'street-atl-state.json');
-    this.everyNTalks = Math.max(2, Number.isFinite(everyNTalks) ? everyNTalks : 5);
+    this.everyNTalks = Math.max(2, Number.isFinite(everyNTalks) ? everyNTalks : 18);
   }
 
   async load(): Promise<void> {

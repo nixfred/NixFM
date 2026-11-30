@@ -1,7 +1,11 @@
-// Real Tech, Linux & AI News Harvester for NIX/FM (Top 3 Rotating Feeds):
-//   0: The Register (full-text RSS 2.0 via headlines.atom)
-//   1: Phoronix     (Linux/kernel/GPU/Vulkan/open-source RSS + article body)
-//   2: Hacker News  (topstories + beststories + showstories JSON API + live article body)
+// Real Tech, Linux & AI News Harvester for NIX/FM (7 Rotating Infinite Feeds):
+//   0: The Register   (full-text RSS 2.0 via headlines.atom)
+//   1: Phoronix       (Linux/kernel/GPU/Vulkan/open-source RSS + live article body)
+//   2: Hacker News    (topstories + beststories + showstories JSON API + live article body)
+//   3: Lobste.rs      (systems/Linux/compilers/open-source RSS + live article body)
+//   4: Ars Technica   (Biz & IT / AI / hardware RSS + live article body)
+//   5: LWN.net        (free public Linux kernel & open-source dispatches, skipping subscriber [$] items)
+//   6: Simon Willison (AI engineering, coding agents & local LLM Atom feed with full text)
 //
 // Enforces:
 //   - Hard 7-day persisted NO-DUPLICATE dedupe by BOTH canonical URL and normalized title
@@ -33,7 +37,14 @@ interface NewsHistoryState {
 }
 
 interface RawFeedItem {
-  feed: 'The Register' | 'Phoronix' | 'Hacker News';
+  feed:
+    | 'The Register'
+    | 'Phoronix'
+    | 'Hacker News'
+    | 'Lobste.rs'
+    | 'Ars Technica'
+    | 'LWN.net'
+    | 'Simon Willison';
   title: string;
   url: string;
   pubDate: string;
@@ -179,6 +190,18 @@ export class RealNewsHarvester {
   private hnIdPool: number[] = [];
   private hnPoolAt = 0;
   private hnItemCache = new Map<number, any>();
+
+  private lobstersCache: RawFeedItem[] = [];
+  private lobstersAt = 0;
+
+  private arsCache: RawFeedItem[] = [];
+  private arsAt = 0;
+
+  private lwnCache: RawFeedItem[] = [];
+  private lwnAt = 0;
+
+  private simonCache: RawFeedItem[] = [];
+  private simonAt = 0;
 
   private async ensureHistoryLoaded(): Promise<void> {
     if (this.historyLoaded) return;
@@ -420,11 +443,263 @@ export class RealNewsHarvester {
     return null;
   }
 
+  // FEED 4: Lobste.rs (deep systems, Linux, compilers, databases, open-source engineering RSS)
+  private async loadLobsters(): Promise<RawFeedItem[]> {
+    const now = Date.now();
+    if (this.lobstersCache.length && now - this.lobstersAt < 20 * 60_000) return this.lobstersCache;
+    try {
+      const res = await fetch('https://lobste.rs/rss', {
+        headers: { 'User-Agent': 'NIX-FM/1.0 (+https://radio.nixfred.com)' },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res.ok) return this.lobstersCache;
+      const xml = await res.text();
+      const items: RawFeedItem[] = [];
+      for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)) {
+        const block = m[1]!;
+        const title = extractXmlTag(block, 'title');
+        const url = extractXmlTag(block, 'link');
+        const pubDate = extractXmlTag(block, 'pubDate');
+        const category = extractXmlTag(block, 'category');
+        if (!title || !url) continue;
+        if (/\.(pdf|zip|tar\.gz|mp4|png|jpg)$/i.test(url)) continue;
+        if (PAYWALLED_HOSTS_RE.test(url)) continue;
+        if (POLITICS_FILTER_RE.test(title)) continue;
+        items.push({
+          feed: 'Lobste.rs',
+          title,
+          url,
+          pubDate,
+          summary: category ? `Featured on Lobste.rs (${category}).` : 'Featured on Lobste.rs.',
+          paragraphs: [],
+          category,
+        });
+      }
+      if (items.length) {
+        this.lobstersCache = items;
+        this.lobstersAt = now;
+        console.log(`[news] synced ${items.length} systems/engineering stories from Lobste.rs`);
+      }
+    } catch (err) {
+      console.warn(`[news] Lobste.rs fetch failed: ${(err as Error).message}`);
+    }
+    return this.lobstersCache;
+  }
+
+  private async pickFromLobsters(): Promise<TopicBrief | null> {
+    const items = await this.loadLobsters();
+    let inspected = 0;
+    for (const item of items) {
+      if (inspected >= 14) break;
+      if (this.isAlreadyAired(item.title, item.url)) continue;
+      inspected++;
+      const paras = await fetchLiveArticleParagraphs(item.url, false);
+      if (paras.length < 2) continue;
+      const host = item.url.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0] || 'lobste.rs';
+      const enriched: RawFeedItem = {
+        ...item,
+        summary: `Featured on Lobste.rs from ${host}${item.category ? ` (${item.category})` : ''}.`,
+        paragraphs: paras,
+      };
+      await this.recordAired(item.title, item.url);
+      return this.toTopicBrief(enriched);
+    }
+    return null;
+  }
+
+  // FEED 5: Ars Technica Tech / IT / AI RSS
+  private async loadArsTechnica(): Promise<RawFeedItem[]> {
+    const now = Date.now();
+    if (this.arsCache.length && now - this.arsAt < 25 * 60_000) return this.arsCache;
+    try {
+      const res = await fetch('https://feeds.arstechnica.com/arstechnica/technology-lab', {
+        headers: { 'User-Agent': 'NIX-FM/1.0 (+https://radio.nixfred.com)' },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res.ok) return this.arsCache;
+      const xml = await res.text();
+      const items: RawFeedItem[] = [];
+      for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)) {
+        const block = m[1]!;
+        const title = extractXmlTag(block, 'title');
+        const url = extractXmlTag(block, 'link');
+        const pubDate = extractXmlTag(block, 'pubDate');
+        const author = extractXmlTag(block, 'dc:creator');
+        const summary = stripTags(extractXmlTag(block, 'description'));
+        const encoded = extractXmlTag(block, 'content:encoded');
+        if (!title || !url) continue;
+        if (POLITICS_FILTER_RE.test(`${title} ${summary}`)) continue;
+        const paragraphs = extractParagraphsFromHtml(encoded, 5);
+        items.push({
+          feed: 'Ars Technica',
+          title,
+          url,
+          pubDate,
+          summary,
+          paragraphs,
+          author,
+        });
+      }
+      if (items.length) {
+        this.arsCache = items;
+        this.arsAt = now;
+        console.log(`[news] synced ${items.length} tech/IT stories from Ars Technica`);
+      }
+    } catch (err) {
+      console.warn(`[news] Ars Technica fetch failed: ${(err as Error).message}`);
+    }
+    return this.arsCache;
+  }
+
+  private async pickFromArsTechnica(): Promise<TopicBrief | null> {
+    const items = await this.loadArsTechnica();
+    let inspected = 0;
+    for (const item of items) {
+      if (inspected >= 10) break;
+      if (this.isAlreadyAired(item.title, item.url)) continue;
+      let paras = item.paragraphs;
+      if (paras.length < 2) {
+        inspected++;
+        paras = await fetchLiveArticleParagraphs(item.url, false);
+      }
+      if (paras.length < 2 && item.summary.length < 80) continue;
+      const enriched: RawFeedItem = {
+        ...item,
+        paragraphs: paras.length >= 2 ? paras : [item.summary],
+      };
+      await this.recordAired(item.title, item.url);
+      return this.toTopicBrief(enriched);
+    }
+    return null;
+  }
+
+  // FEED 6: LWN.net public Linux kernel, distro, and open-source dispatches (strictly skips [$] subscriber-only items)
+  private async loadLwn(): Promise<RawFeedItem[]> {
+    const now = Date.now();
+    if (this.lwnCache.length && now - this.lwnAt < 30 * 60_000) return this.lwnCache;
+    try {
+      const res = await fetch('https://lwn.net/headlines/rss', {
+        headers: { 'User-Agent': 'NIX-FM/1.0 (+https://radio.nixfred.com)' },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res.ok) return this.lwnCache;
+      const xml = await res.text();
+      const items: RawFeedItem[] = [];
+      for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)) {
+        const block = m[1]!;
+        const title = extractXmlTag(block, 'title');
+        const url = extractXmlTag(block, 'link');
+        const pubDate = extractXmlTag(block, 'pubDate');
+        const author = extractXmlTag(block, 'dc:creator');
+        const descRaw = extractXmlTag(block, 'description');
+        if (!title || !url) continue;
+        // Skip subscriber-only LWN articles marked with [$]
+        if (/^\s*\[\$\]/.test(title)) continue;
+        if (POLITICS_FILTER_RE.test(title)) continue;
+        const descParas = extractParagraphsFromHtml(descRaw, 4);
+        const summary = stripTags(descRaw);
+        if (descParas.length === 0 && summary.length < 80) continue;
+        items.push({
+          feed: 'LWN.net',
+          title,
+          url,
+          pubDate,
+          summary,
+          paragraphs: descParas,
+          author,
+        });
+      }
+      if (items.length) {
+        this.lwnCache = items;
+        this.lwnAt = now;
+        console.log(`[news] synced ${items.length} public Linux/open-source dispatches from LWN.net`);
+      }
+    } catch (err) {
+      console.warn(`[news] LWN.net fetch failed: ${(err as Error).message}`);
+    }
+    return this.lwnCache;
+  }
+
+  private async pickFromLwn(): Promise<TopicBrief | null> {
+    const items = await this.loadLwn();
+    let inspected = 0;
+    for (const item of items) {
+      if (inspected >= 8) break;
+      if (this.isAlreadyAired(item.title, item.url)) continue;
+      let paras = item.paragraphs;
+      if (paras.length < 2) {
+        inspected++;
+        const live = await fetchLiveArticleParagraphs(item.url, false);
+        if (live.length >= 2) paras = live;
+      }
+      const finalParas = paras.length ? paras : [item.summary];
+      if (!finalParas.length || finalParas[0]!.length < 60) continue;
+      await this.recordAired(item.title, item.url);
+      return this.toTopicBrief({ ...item, paragraphs: finalParas });
+    }
+    return null;
+  }
+
+  // FEED 7: Simon Willison's AI Engineering, Coding Agents & Local LLM Atom Feed (full text inline)
+  private async loadSimonWillison(): Promise<RawFeedItem[]> {
+    const now = Date.now();
+    if (this.simonCache.length && now - this.simonAt < 30 * 60_000) return this.simonCache;
+    try {
+      const res = await fetch('https://simonwillison.net/atom/everything/', {
+        headers: { 'User-Agent': 'NIX-FM/1.0 (+https://radio.nixfred.com)' },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res.ok) return this.simonCache;
+      const xml = await res.text();
+      const items: RawFeedItem[] = [];
+      for (const m of xml.matchAll(/<entry>([\s\S]*?)<\/entry>/gi)) {
+        const block = m[1]!;
+        const title = extractXmlTag(block, 'title').replace(/\s*-\s*Simon Willison\s*$/i, '').trim();
+        const linkM = /<link[^>]+href=["']([^"']+)["']/i.exec(block);
+        const url = linkM?.[1] ? decodeEntities(linkM[1]) : '';
+        const pubDate = extractXmlTag(block, 'published') || extractXmlTag(block, 'updated');
+        const summaryHtml = extractXmlTag(block, 'summary') || extractXmlTag(block, 'content');
+        if (!title || !url || !summaryHtml) continue;
+        if (POLITICS_FILTER_RE.test(`${title} ${summaryHtml.slice(0, 400)}`)) continue;
+        const paragraphs = extractParagraphsFromHtml(summaryHtml, 5);
+        if (paragraphs.length < 2) continue;
+        items.push({
+          feed: 'Simon Willison',
+          title,
+          url,
+          pubDate,
+          summary: paragraphs[0]!,
+          paragraphs,
+          author: 'Simon Willison',
+        });
+      }
+      if (items.length) {
+        this.simonCache = items;
+        this.simonAt = now;
+        console.log(`[news] synced ${items.length} AI/coding-agent notes from Simon Willison`);
+      }
+    } catch (err) {
+      console.warn(`[news] Simon Willison fetch failed: ${(err as Error).message}`);
+    }
+    return this.simonCache;
+  }
+
+  private async pickFromSimonWillison(): Promise<TopicBrief | null> {
+    const items = await this.loadSimonWillison();
+    for (const item of items) {
+      if (this.isAlreadyAired(item.title, item.url)) continue;
+      await this.recordAired(item.title, item.url);
+      return this.toTopicBrief(item);
+    }
+    return null;
+  }
+
   private toTopicBrief(item: RawFeedItem): TopicBrief {
-    let host = item.url.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0] || item.feed;
+    const host = item.url.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0] || item.feed;
+    const isAggregator = item.feed === 'Hacker News' || item.feed === 'Lobste.rs';
     const pubShort = item.pubDate ? item.pubDate.slice(0, 16) : 'today';
     const facts: string[] = [
-      `VERIFIED REAL NEWS STORY (${item.feed}${item.feed === 'Hacker News' ? ` · published at ${host}` : ''}, ${pubShort}): "${scrubNewsText(item.title)}"`,
+      `VERIFIED REAL NEWS STORY (${item.feed}${isAggregator ? ` · published at ${host}` : ''}, ${pubShort}): "${scrubNewsText(item.title)}"`,
       `Verified article URL: ${item.url}`,
     ];
     if (item.author) facts.push(`Reporter / Author: ${item.author}`);
@@ -435,25 +710,28 @@ export class RealNewsHarvester {
       facts.push(`From the article: ${scrubNewsText(p)}`);
     }
     return {
-      id: `news:${item.feed.toLowerCase().replace(/\s+/g, '-')}:${normalizeUrlKey(item.url).slice(0, 60)}`,
+      id: `news:${item.feed.toLowerCase().replace(/[^a-z0-9]+/g, '-')}:${normalizeUrlKey(item.url).slice(0, 60)}`,
       kind: 'news',
       title: `Tech News (${item.feed}): ${item.title}`,
-      subtitle: `${item.feed}${item.feed === 'Hacker News' ? ` · ${host}` : ''} · Real-Time Tech & Linux Wire`,
+      subtitle: `${item.feed}${isAggregator ? ` · ${host}` : ''} · Real-Time Tech, Linux & AI Wire`,
       sourceUrl: item.url,
-      sourceLabel: item.feed === 'Hacker News' ? `${host} via Hacker News` : `${item.feed} (${host})`,
+      sourceLabel: isAggregator ? `${host} via ${item.feed}` : `${item.feed} (${host})`,
       facts,
       angle: `Cover this real breaking story from ${item.feed} like two sharp Linux/AI/infrastructure engineers at the NIX/FM News Desk: break down what actually happened based strictly on the verified article excerpts, why it matters technically, and give honest dry engineering commentary. Do NOT force Fred Nix or nixfred.com into an unrelated news story.`,
     };
   }
 
-  // Strictly rotates through the Top 3 feeds: The Register -> Phoronix -> Hacker News,
-  // spilling cleanly to the next feed if one feed's current window is completely exhausted.
+  // Strictly rotates through all 7 infinite feeds (spilling cleanly to the next feed if one feed's window is caught up).
   async nextRealNewsTopic(): Promise<TopicBrief | null> {
     await this.ensureHistoryLoaded();
     const pickers: Array<{ name: string; fn: () => Promise<TopicBrief | null> }> = [
       { name: 'The Register', fn: () => this.pickFromTheRegister() },
       { name: 'Phoronix', fn: () => this.pickFromPhoronix() },
       { name: 'Hacker News', fn: () => this.pickFromHackerNews() },
+      { name: 'Lobste.rs', fn: () => this.pickFromLobsters() },
+      { name: 'Ars Technica', fn: () => this.pickFromArsTechnica() },
+      { name: 'LWN.net', fn: () => this.pickFromLwn() },
+      { name: 'Simon Willison', fn: () => this.pickFromSimonWillison() },
     ];
     const startIdx = this.history.feedCursor % pickers.length;
     this.history.feedCursor = (startIdx + 1) % pickers.length;
