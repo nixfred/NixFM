@@ -741,10 +741,10 @@
           </div>
           <span class="featured-url-cta">OPEN &nearr;</span>
         </a>
-        <button id="clipNowBtn" type="button" class="clip-x-bar" title="Clip entire segment with Omarchy intro &amp; outro bumper music and share to X">
+        <button id="clipNowBtn" type="button" class="clip-x-bar" title="Clip entire segment with Official Omarchy Radio outro bumper and share to X">
           <div class="clip-x-left">
             <span class="clip-x-title">&#9986; CLIP THIS SEGMENT TO &#120143;</span>
-            <span class="clip-x-sub">Full segment + Omarchy intro &amp; outro bumpers</span>
+            <span class="clip-x-sub">Full segment + Omarchy outro bumper</span>
           </div>
           <span id="clipNowPill" class="clip-x-pill">CLIP TO &#120143; &nearr;</span>
         </button>
@@ -848,7 +848,7 @@
 
 <div id="clipToast" class="clip-toast" role="status" aria-live="polite">
   <div class="clip-toast-hdr">
-    <span>&#9986; CLIP READY (WITH INTRO + OUTRO BUMPERS)</span>
+    <span>&#9986; CLIP READY (WITH OUTRO BUMPER)</span>
     <button id="clipToastClose" type="button" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;">&times;</button>
   </div>
   <div id="clipToastTitle" class="clip-toast-title"></div>
@@ -1518,7 +1518,7 @@ async function triggerSegmentClip(segmentId, btnEl) {
   try {
     xWin = window.open('', '_blank');
     if (xWin && !xWin.closed) {
-      xWin.document.write('<!doctype html><html><head><title>Opening X Composer — NIX/FM</title><style>body{margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#070b10;color:#e6f0f7;font-family:monospace;gap:10px}h2{color:#00f5a0;margin:0}p{color:#8aa4b8;margin:0;font-size:13px}</style></head><body><h2>NIX/FM &middot; Packaging Clip...</h2><p>Adding Official Omarchy Radio intro &amp; outro bumpers, opening X composer right now...</p></body></html>');
+      xWin.document.write('<!doctype html><html><head><title>Opening X Composer — NIX/FM</title><style>body{margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#070b10;color:#e6f0f7;font-family:monospace;gap:10px}h2{color:#00f5a0;margin:0}p{color:#8aa4b8;margin:0;font-size:13px}</style></head><body><h2>NIX/FM &middot; Packaging Clip...</h2><p>Adding Official Omarchy Radio outro bumper, opening X composer right now...</p></body></html>');
       xWin.document.close();
     }
   } catch {}
@@ -1540,7 +1540,7 @@ async function triggerSegmentClip(segmentId, btnEl) {
       xWin.location.href = xUrl;
     }
     clipToastTitle.textContent = d.title;
-    clipToastMeta.innerHTML = `${esc(String(d.durationSec))}s (${esc(String(d.introSec))}s intro + ${esc(String(d.segmentSec))}s segment + ${esc(String(d.outroSec))}s outro)${esc(copiedNote)}<div class="clip-toast-url">${esc(publicShareUrl)}</div>`;
+    clipToastMeta.innerHTML = `${esc(String(d.durationSec))}s (${esc(String(d.segmentSec))}s segment + ${esc(String(d.outroSec))}s outro bumper)${esc(copiedNote)}<div class="clip-toast-url">${esc(publicShareUrl)}</div>`;
     clipToastActions.innerHTML = `
       <a class="clip-toast-x-hero" href="${xUrl}" target="_blank" rel="noopener noreferrer">POST CLIP TO &#120143; (TAGS @nixfred) &nearr;</a>
       <a href="${esc(publicShareUrl)}" target="_blank" rel="noopener noreferrer">OPEN CLIP &nearr;</a>

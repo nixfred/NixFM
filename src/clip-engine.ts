@@ -230,7 +230,7 @@ export class ClipEngine {
     const clipId = this.clipIdForSegment(segmentId);
 
     const cached = await this.getClip(clipId);
-    if (cached) return cached;
+    if (cached && !(cached.introSec > 0)) return cached;
 
     const existingPromise = this.inflight.get(clipId);
     if (existingPromise) return await existingPromise;
@@ -254,15 +254,13 @@ export class ClipEngine {
     const workDir = join(this.tmpDir, `${clipId}-${Date.now()}`);
     await mkdir(workDir, { recursive: true });
     try {
-      const introWav = join(workDir, 'intro.wav');
       const segWav = join(workDir, 'segment.wav');
       const outroWav = join(workDir, 'outro.wav');
       const gapWav = join(workDir, 'gap.wav');
 
-      // Render intro bumper, normalize segment to matching 44.1kHz stereo WAV, and render outro bumper!
-      const introRes = await this.renderBumperWav('intro', adjacent.intro, undefined, introWav);
-      const outroRes = await this.renderBumperWav('outro', adjacent.outro, introRes.title, outroWav);
-      const [segConv] = await Promise.all([
+      // Package full segment immediately from 0.00s + ending Official Omarchy Radio outro bumper only (no front intro bumper)!
+      const [outroRes, segConv] = await Promise.all([
+        this.renderBumperWav('outro', adjacent.outro, undefined, outroWav),
         runCmd(['ffmpeg', '-y', '-i', mp3Path, '-ar', '44100', '-ac', '2', segWav]),
         runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo', '-t', '0.25', gapWav]),
       ]);
@@ -273,7 +271,7 @@ export class ClipEngine {
       const listFile = join(workDir, 'concat.txt');
       await writeFile(
         listFile,
-        `file '${introWav}'\nfile '${gapWav}'\nfile '${segWav}'\nfile '${gapWav}'\nfile '${outroWav}'\n`,
+        `file '${segWav}'\nfile '${gapWav}'\nfile '${outroWav}'\n`,
       );
 
       const stagedMp3 = join(workDir, `${clipId}.mp3`);
@@ -299,12 +297,11 @@ export class ClipEngine {
         }
       });
 
-      // Shift transcript line timestamps by introDur + 0.25s breath so Clip Player stays in exact sync!
-      const offsetSec = introRes.durSec + 0.25;
-      const shiftedLines: TranscriptLine[] = (meta.lines || []).map((l) => ({
+      // No front intro bumper: segment starts cleanly at 0.00s so transcript cues need zero offset!
+      const syncedLines: TranscriptLine[] = (meta.lines || []).map((l) => ({
         ...l,
-        startSec: Number(((l.startSec || 0) + offsetSec).toFixed(2)),
-        endSec: Number(((l.endSec || 0) + offsetSec).toFixed(2)),
+        startSec: Number((l.startSec || 0).toFixed(2)),
+        endSec: Number((l.endSec || 0).toFixed(2)),
       }));
 
       const rec: ClipRecord = {
@@ -314,21 +311,21 @@ export class ClipEngine {
         subtitle: meta.subtitle || 'NIX/FM · radio.nixfred.com',
         sourceUrl: /^https?:\/\//i.test(meta.sourceUrl || '') ? meta.sourceUrl : 'https://radio.nixfred.com',
         sourceLabel: meta.sourceLabel || 'NIX/FM Studio',
-        introBumperTitle: introRes.title,
+        introBumperTitle: '',
         outroBumperTitle: outroRes.title,
-        introSec: Number(introRes.durSec.toFixed(1)),
+        introSec: 0,
         segmentSec: Number(segDur.toFixed(1)),
         outroSec: Number(outroRes.durSec.toFixed(1)),
         durationSec: Number(totalDur.toFixed(1)),
         createdAt: new Date().toISOString(),
         hosts: meta.hosts || [],
-        lines: shiftedLines,
+        lines: syncedLines,
         mp3Path: finalMp3,
       };
 
       await writeFileAtomic(join(this.clipsDir, `${clipId}.json`), JSON.stringify(rec, null, 2));
       console.log(
-        `[clip] built ${clipId} (${rec.durationSec}s = ${rec.introSec}s intro + ${rec.segmentSec}s seg + ${rec.outroSec}s outro) — "${rec.title}"`,
+        `[clip] built ${clipId} (${rec.durationSec}s = ${rec.segmentSec}s seg + ${rec.outroSec}s outro) — "${rec.title}"`,
       );
       await this.pruneOldClips().catch(() => {});
       return rec;
@@ -368,9 +365,9 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
     .slice(0, 56) || clip.clipId;
-  const xShareText = encodeURIComponent(`Check out this NIX/FM segment: "${clip.title}" (with Omarchy Radio bumpers) via @nixfred`);
+  const xShareText = encodeURIComponent(`Check out this NIX/FM segment: "${clip.title}" via @nixfred`);
   const xShareHref = `https://x.com/intent/tweet?text=${xShareText}&url=${encodeURIComponent(shareUrl)}`;
-  const desc = `${clip.subtitle} (${Math.round(clip.durationSec)}s full segment with Official Omarchy Radio intro & outro bumpers on NIX/FM).`;
+  const desc = `${clip.subtitle} (${Math.round(clip.durationSec)}s full segment with Official Omarchy Radio outro bumper on NIX/FM).`;
   const linesJson = JSON.stringify(clip.lines || []).replace(/</g, '\\u003c');
 
   return `<!DOCTYPE html>
@@ -483,7 +480,7 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
   <header>
     <a class="brand" href="/">
       <span class="logo">NIX/FM</span>
-      <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);">FULL SEGMENT CLIP &middot; INTRO + OUTRO BUMPERS</span>
+      <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);">FULL SEGMENT CLIP &middot; OMARCHY OUTRO BUMPER</span>
     </a>
     <a class="live-link" href="/">TUNE IN LIVE &rarr;</a>
   </header>
@@ -500,10 +497,9 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
   <section class="player-card">
     <div>
       <div class="clip-title">${escHtml(clip.title)}</div>
-      <div class="clip-sub">${escHtml(clip.subtitle)} &middot; ${clip.durationSec}s total (${clip.introSec}s intro + ${clip.segmentSec}s segment + ${clip.outroSec}s outro)</div>
+      <div class="clip-sub">${escHtml(clip.subtitle)} &middot; ${clip.durationSec}s total (${clip.segmentSec}s segment + ${clip.outroSec}s outro bumper)</div>
     </div>
     <div class="bumpers">
-      <span class="b-pill"><strong>INTRO BUMPER:</strong> ${escHtml(clip.introBumperTitle)}</span>
       <span class="b-pill"><strong>OUTRO BUMPER:</strong> ${escHtml(clip.outroBumperTitle)}</span>
     </div>
     <audio id="clipAudio" controls preload="metadata" src="${mp3Url}"></audio>

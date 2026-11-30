@@ -1165,7 +1165,8 @@ Bun.serve({
 
         // Fast-path cached clips never count against rate limits
         const clipId = clipEngine.clipIdForSegment(segId);
-        const alreadyCached = await clipEngine.getClip(clipId);
+        const alreadyCachedRaw = await clipEngine.getClip(clipId);
+        const alreadyCached = alreadyCachedRaw && !(alreadyCachedRaw.introSec > 0) ? alreadyCachedRaw : null;
         if (!alreadyCached && !verifiedFred) {
           const ip = req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for') || peerIp || 'anon';
           const now = Date.now();
