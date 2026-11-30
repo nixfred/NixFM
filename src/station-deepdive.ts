@@ -358,7 +358,7 @@ export const STATION_DEEPDIVE_SCRIPTS: DeepDiveEpisodeScript[] = [
       {
         kind: 'turn',
         speaker: 'host2',
-        text: 'Then the 730-term lexicon in tech-pronunciation dot json fires longest-term-first so compound terms like PostgreSQL or JSONL always beat shorter stems. That is where Omarchy locks to soft-CH Oh-mar-chee, AIWatch maps cleanly, repos becomes re-pose, and Linux stays lynn-knux even on British voices.',
+        text: 'Then the 730-term lexicon in tech-pronunciation dot json fires longest-term-first so compound terms like PostgreSQL or JSONL always beat shorter stems. That is where Omarchy locks to soft-CH Oh-mar-chee, AIWatch maps cleanly, repos becomes re-pose, and Linux stays Lynnix even on British voices.',
       },
       {
         kind: 'turn',
