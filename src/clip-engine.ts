@@ -73,6 +73,7 @@ export class ClipEngine {
   private readonly tmpDir: string;
   private readonly cfg: ClipEngineConfig;
   private readonly inflight = new Map<string, Promise<ClipRecord>>();
+  private readonly inflightMp4 = new Map<string, Promise<string>>();
   private fallbackCursor = 0;
 
   constructor(cfg: ClipEngineConfig) {
@@ -334,6 +335,96 @@ export class ClipEngine {
     }
   }
 
+  async getClipVideoPath(clipId: string): Promise<string | null> {
+    if (!SAFE_ID_RE.test(clipId)) return null;
+    const mp4Path = join(this.clipsDir, `${clipId}.mp4`);
+    const st = await stat(mp4Path).catch(() => null);
+    return st && st.size > 4096 ? mp4Path : null;
+  }
+
+  async createOrGetClipVideo(clipId: string): Promise<{ mp4Path: string; cached: boolean; clip: ClipRecord }> {
+    const clip = await this.getClip(clipId);
+    if (!clip) throw new Error(`Clip not found: ${clipId}`);
+    const existing = await this.getClipVideoPath(clipId);
+    if (existing) return { mp4Path: existing, cached: true, clip };
+    let p = this.inflightMp4.get(clipId);
+    if (!p) {
+      p = this.buildClipVideo(clip).finally(() => this.inflightMp4.delete(clipId));
+      this.inflightMp4.set(clipId, p);
+    }
+    const mp4Path = await p;
+    return { mp4Path, cached: false, clip };
+  }
+
+  private async buildClipVideo(clip: ClipRecord): Promise<string> {
+    const workDir = join(this.tmpDir, `mp4-${clip.clipId}-${Date.now()}`);
+    await mkdir(workDir, { recursive: true });
+    try {
+      const assPath = join(workDir, 'audiogram.ass');
+      await writeFile(assPath, buildAudiogramAss(clip));
+
+      const stagedMp4 = join(workDir, `${clip.clipId}.mp4`);
+      const finalMp4 = join(this.clipsDir, `${clip.clipId}.mp4`);
+      const dur = Math.max(2, Number(clip.durationSec) || 10);
+      const assEsc = assPath.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
+
+      // Dark-cyber NIX/FM studio card (1280x720, 15 fps) + live neon waveform + libass synced captions
+      const filterComplex = [
+        `color=c=#070b10:s=1280x720:r=15:d=${dur.toFixed(2)}[bg0]`,
+        // Top neon mint accent bar + studio header/waveform/caption/footer boxes
+        `[bg0]drawbox=x=0:y=0:w=1280:h=6:color=#00f5a0:t=fill,` +
+          `drawbox=x=44:y=218:w=1192:h=174:color=#0c1520@0.95:t=fill,` +
+          `drawbox=x=44:y=218:w=1192:h=174:color=#1e3144:t=2,` +
+          `drawbox=x=44:y=414:w=1192:h=228:color=#0c1520@0.95:t=fill,` +
+          `drawbox=x=44:y=414:w=1192:h=228:color=#1e3144:t=2,` +
+          `drawbox=x=0:y=660:w=1280:h=60:color=#0b131d:t=fill,` +
+          `drawbox=x=0:y=660:w=1280:h=2:color=#1e3144:t=fill[bg1]`,
+        `[0:a]showwaves=s=1160x150:mode=cline:rate=15:scale=sqrt:draw=full:colors=0x00f5a0|0x55ffe0,format=rgba[wave]`,
+        `[bg1][wave]overlay=x=60:y=230:shortest=1,ass='${assEsc}',format=yuv420p[vout]`,
+      ].join(';');
+
+      const { code, stderr } = await runCmd([
+        'nice', '-n', '10',
+        'ffmpeg', '-y',
+        '-i', clip.mp3Path,
+        '-filter_complex', filterComplex,
+        '-map', '[vout]',
+        '-map', '0:a',
+        '-c:v', 'libx264',
+        '-preset', 'veryfast',
+        '-crf', '24',
+        '-pix_fmt', 'yuv420p',
+        '-r', '15',
+        '-g', '30',
+        '-threads', '2',
+        '-c:a', 'aac',
+        '-b:a', '192k',
+        '-ar', '44100',
+        '-ac', '2',
+        '-movflags', '+faststart',
+        '-shortest',
+        stagedMp4,
+      ]);
+      if (code !== 0) throw new Error(`ffmpeg audiogram MP4 failed: ${stderr.slice(-300)}`);
+
+      await rename(stagedMp4, finalMp4).catch(async (err: any) => {
+        if (err?.code === 'EXDEV') {
+          await copyFile(stagedMp4, finalMp4);
+          await rm(stagedMp4, { force: true }).catch(() => {});
+        } else {
+          throw err;
+        }
+      });
+      const st = await stat(finalMp4).catch(() => null);
+      console.log(
+        `[clip] rendered X audiogram MP4 ${clip.clipId}.mp4 (${((st?.size || 0) / 1048576).toFixed(2)} MB, ${dur.toFixed(1)}s)`,
+      );
+      return finalMp4;
+    } finally {
+      await rm(workDir, { recursive: true, force: true }).catch(() => {});
+    }
+  }
+
   private async pruneOldClips(): Promise<void> {
     const entries = (await readdir(this.clipsDir)).filter((f) => f.endsWith('.json'));
     if (entries.length <= MAX_CACHED_CLIPS) return;
@@ -349,8 +440,154 @@ export class ClipEngine {
       const stem = withAge[i]!.stem;
       await rm(join(this.clipsDir, `${stem}.json`), { force: true }).catch(() => {});
       await rm(join(this.clipsDir, `${stem}.mp3`), { force: true }).catch(() => {});
+      await rm(join(this.clipsDir, `${stem}.mp4`), { force: true }).catch(() => {});
     }
   }
+}
+
+function fmtAssTime(sec: number): string {
+  const s = Math.max(0, Number(sec) || 0);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const rem = s % 60;
+  const whole = Math.floor(rem);
+  const cs = Math.min(99, Math.floor((rem - whole) * 100));
+  return `${h}:${String(m).padStart(2, '0')}:${String(whole).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
+}
+
+function escAssText(s: string): string {
+  return String(s || '')
+    .replace(/\\/g, '/')
+    .replace(/\{/g, '(')
+    .replace(/\}/g, ')')
+    .replace(/\r?\n/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function wrapAssLines(text: string, maxChars: number, maxLines: number): string {
+  const words = escAssText(text).split(' ').filter(Boolean);
+  const lines: string[] = [];
+  let cur = '';
+  let truncated = false;
+  for (const w of words) {
+    if (!cur) {
+      cur = w;
+    } else if ((cur.length + 1 + w.length) <= maxChars) {
+      cur += ' ' + w;
+    } else {
+      lines.push(cur);
+      if (lines.length >= maxLines) {
+        truncated = true;
+        cur = '';
+        break;
+      }
+      cur = w;
+    }
+  }
+  if (cur && lines.length < maxLines) lines.push(cur);
+  if (truncated && lines.length > 0) {
+    const last = lines[lines.length - 1]!;
+    lines[lines.length - 1] = (last.length > maxChars - 3 ? last.slice(0, Math.max(10, maxChars - 3)).trimEnd() : last) + '...';
+  }
+  return lines.join('\\N');
+}
+
+function chunkCaptionWords(text: string, maxWordsPerChunk = 18): string[] {
+  const words = escAssText(text).split(' ').filter(Boolean);
+  if (words.length <= maxWordsPerChunk) return [words.join(' ')];
+  const chunks: string[] = [];
+  for (let i = 0; i < words.length; i += maxWordsPerChunk) {
+    chunks.push(words.slice(i, i + maxWordsPerChunk).join(' '));
+  }
+  return chunks;
+}
+
+function buildAudiogramAss(clip: ClipRecord): string {
+  const endT = fmtAssTime(Math.max(2, Number(clip.durationSec) || 10));
+  const xHandle = extractStoryXHandle(clip);
+  let titleText = String(clip.title || 'NIX/FM Studio Clip').trim();
+  if (xHandle) {
+    const trailingRe = new RegExp(`\\s*\\(\\s*@${xHandle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\)\\s*$`, 'i');
+    titleText = titleText.replace(trailingRe, '').trim() || titleText;
+  }
+  const wrappedTitle = wrapAssLines(titleText, 54, 2);
+  const handleLine = xHandle ? `(@${escAssText(xHandle)})` : escAssText(clip.subtitle || '24/7 Nix Universe Talk Radio').slice(0, 74);
+
+  const header = [
+    '[Script Info]',
+    'ScriptType: v4.00+',
+    'PlayResX: 1280',
+    'PlayResY: 720',
+    'WrapStyle: 2',
+    'ScaledBorderAndShadow: yes',
+    '',
+    '[V4+ Styles]',
+    'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
+    'Style: BrandL,DejaVu Sans Mono,24,&H00A0F500,&H00A0F500,&H00070B10,&H00000000,-1,0,0,0,100,100,1,0,1,0,0,7,48,48,26,1',
+    'Style: BrandR,DejaVu Sans Mono,19,&H00CCC400,&H00CCC400,&H00070B10,&H00000000,-1,0,0,0,100,100,0.5,0,1,0,0,9,48,48,30,1',
+    'Style: Title,DejaVu Sans,34,&H00FFFFFF,&H00FFFFFF,&H00070B10,&H00000000,-1,0,0,0,100,100,0,0,1,1,0,7,48,48,74,1',
+    'Style: Handle,DejaVu Sans Mono,22,&H00CCC400,&H00CCC400,&H00070B10,&H00000000,-1,0,0,0,100,100,0.5,0,1,0,0,7,48,48,166,1',
+    'Style: Speaker,DejaVu Sans Mono,22,&H00A0F500,&H00A0F500,&H00070B10,&H00000000,-1,0,0,0,100,100,1,0,1,0,0,7,72,72,434,1',
+    'Style: Caption,DejaVu Sans,30,&H00F7F0E6,&H00F7F0E6,&H00070B10,&H00000000,0,0,0,0,100,100,0,0,1,1,0,7,72,72,474,1',
+    'Style: Footer,DejaVu Sans Mono,19,&H00B8A48A,&H00B8A48A,&H00070B10,&H00000000,-1,0,0,0,100,100,0.5,0,1,0,0,2,48,48,18,1',
+    '',
+    '[Events]',
+    'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
+    `Dialogue: 0,0:00:00.00,${endT},BrandL,,0,0,0,,NIX/FM  {\\c&H00B8A48A&\\fs18\\b0}LIVE AI TALK RADIO`,
+    `Dialogue: 0,0:00:00.00,${endT},BrandR,,0,0,0,,{\\c&H004DB8FF&}ON AIR CLIP  {\\c&H00B8A48A&}|  {\\c&H00A0F500&}by @nixfred`,
+    `Dialogue: 0,0:00:00.00,${endT},Title,,0,0,0,,${wrappedTitle}`,
+    `Dialogue: 0,0:00:00.00,${endT},Handle,,0,0,0,,${handleLine}`,
+    `Dialogue: 0,0:00:00.00,${endT},Footer,,0,0,0,,Listen live and ask Larry your own question at {\\c&H00A0F500&}radio.nixfred.com`,
+  ];
+
+  const hostMap = new Map<string, string>();
+  for (const h of Array.isArray(clip.hosts) ? clip.hosts : []) {
+    if (h && typeof h === 'object' && 'name' in h) {
+      const k = (h as any).slot || (h as any).id;
+      if (k) hostMap.set(String(k).toLowerCase(), String((h as any).name));
+    }
+  }
+
+  const events: string[] = [];
+  const lines = Array.isArray(clip.lines) ? clip.lines : [];
+  for (let i = 0; i < lines.length; i++) {
+    const ln = lines[i]!;
+    const start = Math.max(0, Number(ln.startSec) || 0);
+    const nextStart = i + 1 < lines.length ? Math.max(start + 0.4, Number(lines[i + 1]!.startSec) || 0) : Math.max(start + 0.5, Number(clip.segmentSec) || start + 3);
+    const end = Math.max(start + 0.4, Number(ln.endSec) || nextStart);
+    const rawSpk = String(ln.speaker || 'NIX/FM').trim();
+    const resolvedSpk = hostMap.get(rawSpk.toLowerCase()) || rawSpk;
+    const spk = escAssText(resolvedSpk).toUpperCase();
+    const isLarry = spk.includes('LARRY');
+    const spkColor = isLarry ? '{\\c&H00A0F500&}' : '{\\c&H004DB8FF&}';
+
+    const chunks = chunkCaptionWords(ln.text || '', 20);
+    const totalWords = chunks.reduce((acc, c) => acc + c.split(' ').length, 0) || 1;
+    let cursor = start;
+    for (let cIdx = 0; cIdx < chunks.length; cIdx++) {
+      const ch = chunks[cIdx]!;
+      const frac = ch.split(' ').length / totalWords;
+      const cEnd = cIdx === chunks.length - 1 ? end : Math.min(end, cursor + Math.max(0.5, (end - start) * frac));
+      const t0 = fmtAssTime(cursor);
+      const t1 = fmtAssTime(cEnd);
+      const wrapped = wrapAssLines(ch, 58, 3);
+      events.push(`Dialogue: 1,${t0},${t1},Speaker,,0,0,0,,${spkColor}${spk}`);
+      events.push(`Dialogue: 1,${t0},${t1},Caption,,0,0,0,,${wrapped}`);
+      cursor = cEnd;
+    }
+  }
+
+  // Outro bumper caption card
+  const outroStart = Math.max(0, Number(clip.segmentSec) || 0);
+  if ((Number(clip.durationSec) || 0) > outroStart + 0.5) {
+    const t0 = fmtAssTime(outroStart);
+    const outroName = escAssText(clip.outroBumperTitle || 'Official Omarchy Radio');
+    events.push(`Dialogue: 1,${t0},${endT},Speaker,,0,0,0,,{\\c&H004DB8FF&}OFFICIAL OMARCHY RADIO OUTRO`);
+    events.push(`Dialogue: 1,${t0},${endT},Caption,,0,0,0,,${wrapAssLines(`${outroName} | Listen live 24/7 at radio.nixfred.com`, 58, 2)}`);
+  }
+
+  return [...header, ...events, ''].join('\n');
 }
 
 function escHtml(s: string): string {
@@ -548,6 +785,7 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
     <audio id="clipAudio" controls preload="metadata" src="${mp3Url}"></audio>
     <div class="actions">
       <a class="btn primary" href="${xShareHref}" target="_blank" rel="noopener noreferrer">POST CLIP TO &#120143; &nearr;</a>
+      <button type="button" class="btn" id="dlMp4Btn">DOWNLOAD X VIDEO (MP4) &darr;</button>
       <a class="btn" href="${mp3Url}?download=1" download="nixfm-${escHtml(safeSlug)}.mp3">DOWNLOAD MP3 &darr;</a>
       <button type="button" class="btn" id="copyBtn">COPY CLIP LINK</button>
       <a class="btn" href="${escHtml(clip.sourceUrl)}" target="_blank" rel="noopener noreferrer">STORY LINK &nearr;</a>
@@ -618,6 +856,37 @@ document.getElementById('copyBtn').addEventListener('click', async () => {
   document.getElementById('copyMsg').textContent = ok ? 'Copied link to clipboard!' : txt;
   setTimeout(() => { document.getElementById('copyMsg').textContent = ''; }, 2500);
 });
+const dlMp4Btn = document.getElementById('dlMp4Btn');
+if (dlMp4Btn) {
+  dlMp4Btn.addEventListener('click', async () => {
+    const orig = dlMp4Btn.textContent;
+    dlMp4Btn.disabled = true;
+    dlMp4Btn.textContent = 'RENDERING X VIDEO...';
+    try {
+      const r = await fetch('/api/clip-video', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clipId: ${JSON.stringify(clip.clipId)} }),
+      });
+      const d = await r.json();
+      if (!r.ok || !d.ok) throw new Error(d.error || 'MP4 render failed');
+      const a = document.createElement('a');
+      a.href = d.downloadUrl;
+      a.download = 'nixfm-' + ${JSON.stringify(safeSlug)} + '-x-video.mp4';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      document.getElementById('copyMsg').textContent = 'X Video (.mp4) downloaded! Drag it straight into your X post.';
+      dlMp4Btn.textContent = 'MP4 SAVED!';
+      setTimeout(() => { dlMp4Btn.textContent = orig; }, 2200);
+    } catch (e) {
+      document.getElementById('copyMsg').textContent = e?.message || 'MP4 render failed';
+      dlMp4Btn.textContent = orig;
+    } finally {
+      dlMp4Btn.disabled = false;
+    }
+  });
+}
 async function pollLiveBanner() {
   try {
     const r = await fetch('/api/now-playing', { cache: 'no-store' });

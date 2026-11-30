@@ -1205,12 +1205,75 @@ Bun.serve({
             xShareText,
             xShareUrl,
             mp3Url: `/clips/${encodeURIComponent(clip.clipId)}.mp3`,
+            mp4Url: `/clips/${encodeURIComponent(clip.clipId)}.mp4`,
           },
           { headers: CORS_HEADERS },
         );
       } catch (err) {
         return Response.json(
           { ok: false, error: (err as Error).message || 'Could not create clip.' },
+          { status: 400, headers: CORS_HEADERS },
+        );
+      }
+    }
+
+    // X-Native Audiogram MP4 Video API (H.264 + AAC + animated waveform + burned-in synced captions)
+    if (path === '/api/clip-video' && req.method === 'POST') {
+      try {
+        const verifiedFred = isDirectVerifiedFred(req, peerIp);
+        let body: { clipId?: string; segmentId?: string } = {};
+        try {
+          body = (await req.json()) as { clipId?: string; segmentId?: string };
+        } catch {}
+
+        let clipId = clipEngine.sanitizeId(body?.clipId || '');
+        if (!clipId) {
+          let segId = clipEngine.sanitizeId(body?.segmentId || current.segment?.id || '');
+          const requestedIsCurrentBumper =
+            (!body?.segmentId || segId === current.segment?.id) && current.segment?.type === 'bumper';
+          if (requestedIsCurrentBumper || /-bumper-/.test(segId)) {
+            const lastTalk = history.find((h) => h.type !== 'bumper');
+            if (lastTalk?.id) segId = clipEngine.sanitizeId(lastTalk.id);
+          }
+          if (!segId) {
+            return Response.json({ ok: false, error: 'No active segment to export right now.' }, { status: 400, headers: CORS_HEADERS });
+          }
+          const clip = await clipEngine.createOrGetClip(segId);
+          clipId = clip.clipId;
+        }
+
+        const alreadyMp4 = await clipEngine.getClipVideoPath(clipId);
+        if (!alreadyMp4 && !verifiedFred) {
+          const ip = req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for') || peerIp || 'anon';
+          const now = Date.now();
+          const recent = (clipRateMap.get(`mp4:${ip}`) || []).filter((t) => now - t < 5 * 60_000);
+          if (recent.length >= 4) {
+            return Response.json(
+              { ok: false, error: 'Video export limit reached (4 new MP4s per 5 minutes). Try again shortly!' },
+              { status: 429, headers: CORS_HEADERS },
+            );
+          }
+          recent.push(now);
+          clipRateMap.set(`mp4:${ip}`, recent);
+        }
+
+        const { cached, clip } = await clipEngine.createOrGetClipVideo(clipId);
+        const mp4Url = `/clips/${encodeURIComponent(clip.clipId)}.mp4`;
+        return Response.json(
+          {
+            ok: true,
+            cached,
+            clipId: clip.clipId,
+            title: clip.title,
+            durationSec: clip.durationSec,
+            mp4Url,
+            downloadUrl: `${mp4Url}?download=1`,
+          },
+          { headers: CORS_HEADERS },
+        );
+      } catch (err) {
+        return Response.json(
+          { ok: false, error: (err as Error).message || 'Could not render X audiogram video.' },
           { status: 400, headers: CORS_HEADERS },
         );
       }
@@ -1244,6 +1307,27 @@ Bun.serve({
         headers['Content-Disposition'] = `attachment; filename="nixfm-${slug}.mp3"`;
       }
       return new Response(Bun.file(clip.mp3Path), { headers });
+    }
+
+    if (path.startsWith('/clips/') && path.endsWith('.mp4')) {
+      const clipId = decodeURIComponent(path.slice('/clips/'.length, -4));
+      const clip = await clipEngine.getClip(clipId);
+      const mp4Path = await clipEngine.getClipVideoPath(clipId);
+      if (!clip || !mp4Path) return new Response('Clip video not found', { status: 404 });
+      const headers: Record<string, string> = {
+        'Content-Type': 'video/mp4',
+        'Cache-Control': 'public, max-age=86400',
+        'Access-Control-Allow-Origin': '*',
+      };
+      if (url.searchParams.get('download') === '1') {
+        const slug = String(clip.title || clip.clipId)
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '')
+          .slice(0, 64) || clip.clipId;
+        headers['Content-Disposition'] = `attachment; filename="nixfm-${slug}-x-video.mp4"`;
+      }
+      return new Response(Bun.file(mp4Path), { headers });
     }
 
     if (path === '/favicon.svg' || path === '/favicon.ico') {
