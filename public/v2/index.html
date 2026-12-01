@@ -2397,7 +2397,7 @@ function renderGeoPanel(geo, liveListenersCount) {
     const liveArr = Array.isArray(geo?.liveCities) ? geo.liveCities : [];
     const recentArr = (Array.isArray(geo?.recentCities) ? geo.recentCities : []).filter((c) => !c.isLive);
     const chipHtml = [
-      ...liveArr.slice(0, 6).map((c) => `<span class="lg-chip"><span style="color:#00f5a0">&#9679;</span>${esc(c.label)}${c.liveCount > 1 ? ' &times;' + c.liveCount : ''}</span>`),
+      ...liveArr.slice(0, 6).map((c) => `<span class="lg-chip"><span style="color:#00f5a0">&#9679;</span>${esc(c.label)}${c.listeners > 1 ? ' &times;' + c.listeners : ''}</span>`),
       ...recentArr.slice(0, Math.max(0, 8 - liveArr.length)).map((c) => `<span class="lg-chip recent">${esc(c.label)}</span>`),
     ].join('');
     chipsEl.innerHTML = chipHtml || '<span class="lg-chip">Atlanta, GA</span>';
@@ -2413,7 +2413,7 @@ function renderGeoPanel(geo, liveListenersCount) {
           <strong style="color:#fff">${esc(c.label)}</strong>
           <span style="color:var(--muted);margin-left:8px">${esc(String(c.sessions))} ${c.sessions === 1 ? 'visit' : 'visits'}</span>
         </div>
-        <span class="geo-tag">${c.isLive ? 'LIVE NOW' : esc(relTime(c.lastSeen))}</span>
+        <span class="geo-tag">${c.isLive ? (c.liveListeners > 1 ? `LIVE NOW &times;${c.liveListeners}` : 'LIVE NOW') : esc(relTime(c.lastSeen))}</span>
       </div>
     `).join('')
     : '<div class="dos-txt" style="padding:12px">Waiting for listener check-ins...</div>';

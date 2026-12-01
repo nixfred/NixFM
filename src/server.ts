@@ -1849,11 +1849,19 @@ Bun.serve({
 
     if (path === '/stream.mp3') {
       try {
+        const verifiedFred = isDirectVerifiedFred(req, peerIp);
+        geoAtlas.recordVisit(req, peerIp, verifiedFred);
+        const keepAlive = setInterval(() => {
+          geoAtlas.recordVisit(req, peerIp, verifiedFred);
+        }, 30_000);
+        req.signal.addEventListener('abort', () => clearInterval(keepAlive), { once: true });
+
         const upstream = await fetch(`${ICECAST_URL}/stream.mp3`, {
           headers: { 'Icy-MetaData': '0' },
           signal: req.signal,
         });
         if (!upstream.ok || !upstream.body) {
+          clearInterval(keepAlive);
           return new Response('Stream offline', { status: 503 });
         }
         return new Response(upstream.body, {
