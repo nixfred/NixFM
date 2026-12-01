@@ -367,6 +367,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, b'{"error":"not found"}')
         try:
             length = int(self.headers.get("Content-Length", "0"))
+            if length < 0 or length > 32768:
+                return self._send(413, b'{"error":"payload too large"}')
             body = json.loads(self.rfile.read(length) or b"{}")
             text = str(body.get("text") or "").strip()
             # marius & javert are retired; Larry's voice is am_eric

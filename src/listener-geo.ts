@@ -74,12 +74,31 @@ const ACTIVE_TTL_MS = 90_000;
 const SESSION_IDLE_TIMEOUT_MS = 30 * 60_000; // Real visit = new visitor OR returning after >= 30 min idle
 const IP_CACHE_TTL_MS = 6 * 3600_000;
 const IP_FAIL_TTL_MS = 10 * 60_000;
+const TUNNEL_CONNECTOR_IPS = new Set(
+  (process.env.NIXFM_TUNNEL_IPS || '10.0.0.203')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
+);
+
+function getEasternDateKey(): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/New_York',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+}
+
+function cleanGeoText(raw: string, maxLen = 48): string {
+  return raw.replace(/[^a-zA-Z0-9 ,.'-]/g, '').replace(/\s+/g, ' ').trim().slice(0, maxLen);
+}
 
 function isPrivateOrLocalIp(rawIp: string): boolean {
   const ip = rawIp.replace(/^::ffff:/, '').trim();
   if (!ip) return true;
-  if (ip === '127.0.0.1' || ip === '::1' || ip === 'localhost') return true;
-  if (ip.startsWith('10.') || ip.startsWith('192.168.')) return true;
+  if (ip === '::1' || ip === '::' || ip === '0.0.0.0' || ip === 'localhost' || ip.startsWith('127.')) return true;
+  if (ip.startsWith('10.') || ip.startsWith('192.168.') || ip.startsWith('169.254.')) return true;
   if (/^172\.(?:1[6-9]|2\d|3[01])\./.test(ip)) return true;
   if (/^100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(ip)) return true;
   if (ip.startsWith('fe80:') || ip.startsWith('fc') || ip.startsWith('fd')) return true;
@@ -88,13 +107,14 @@ function isPrivateOrLocalIp(rawIp: string): boolean {
 
 function isInternalNonListener(req: Request, rawPeerIp: string): boolean {
   const ip = rawPeerIp.replace(/^::ffff:/, '').trim();
-  const cfIp = (req.headers.get('cf-connecting-ip') || '').trim();
+  const trustedEdge = TUNNEL_CONNECTOR_IPS.has(ip);
+  const cfIp = trustedEdge ? (req.headers.get('cf-connecting-ip') || '').trim() : '';
   const ua = (req.headers.get('user-agent') || '').trim();
   const referer = (req.headers.get('referer') || '').trim();
   const url = new URL(req.url);
 
   // Skip internal loopback probes, producer checks, curl, FFmpeg YouTube relay, and headless ?tv=1 capture
-  if (!cfIp && (ip === '127.0.0.1' || ip === '::1')) return true;
+  if (!cfIp && (ip.startsWith('127.') || ip === '::1')) return true;
   if (/\b(?:curl|wget|lavf|ffmpeg|bun\/|nix-fm-|python-urllib|go-http-client|uptimerobot|pingdom)\b/i.test(ua)) return true;
   if (!cfIp && (url.searchParams.get('tv') === '1' || /[?&]tv=1\b/.test(referer))) return true;
   return false;
@@ -110,7 +130,7 @@ function formatCityLabel(city: string, region: string, country: string): string 
 
 export class ListenerGeoAtlas {
   private readonly filePath: string;
-  private saltDate = new Date().toISOString().slice(0, 10);
+  private saltDate = getEasternDateKey();
   private ephemeralSalt = randomBytes(16).toString('hex');
   private readonly active = new Map<string, ActiveVisitor>();
   // Tracks last seen timestamp per salted visitorId (30-min idle gap = new visit; continuous open tab = 1 visit!)
@@ -125,11 +145,18 @@ export class ListenerGeoAtlas {
   }
 
   private getDailySalt(): string {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = getEasternDateKey();
     if (today !== this.saltDate) {
       this.saltDate = today;
-      this.ephemeralSalt = randomBytes(16).toString('hex');
-      this.lastActivity.clear();
+      // Rotate salt ONLY when no active session is open across midnight; prune expired >30m entries
+      // instead of clearing active sessions so an overnight open tab never mints a fake second visit.
+      const nowMs = Date.now();
+      for (const [vid, ts] of this.lastActivity.entries()) {
+        if (nowMs - ts >= SESSION_IDLE_TIMEOUT_MS) this.lastActivity.delete(vid);
+      }
+      if (this.lastActivity.size === 0) {
+        this.ephemeralSalt = randomBytes(16).toString('hex');
+      }
     }
     return this.ephemeralSalt;
   }
@@ -137,7 +164,7 @@ export class ListenerGeoAtlas {
   async load(): Promise<void> {
     try {
       const raw = JSON.parse(await readFile(this.filePath, 'utf8'));
-      const today = new Date().toISOString().slice(0, 10);
+      const today = getEasternDateKey();
       if (raw?.saltDate === today && typeof raw?.salt === 'string' && raw.salt.length >= 16) {
         this.saltDate = raw.saltDate;
         this.ephemeralSalt = raw.salt;
@@ -189,9 +216,18 @@ export class ListenerGeoAtlas {
           this.lastActivity.delete(vid);
         }
       }
+      for (const [vid, v] of this.active.entries()) {
+        if (nowMs - v.lastSeenMs > ACTIVE_TTL_MS) {
+          this.active.delete(vid);
+        }
+      }
       const list = Array.from(this.cities.values())
         .sort((a, b) => new Date(b.lastSeen).getTime() - new Date(a.lastSeen).getTime())
         .slice(0, 250);
+      // Keep RAM map bounded to the same 250-city cap saved to disk
+      if (this.cities.size > 250) {
+        this.cities = new Map(list.map((c) => [c.key, c]));
+      }
       const tmp = `${this.filePath}.${process.pid}.tmp`;
       try {
         await writeFile(
@@ -282,24 +318,21 @@ export class ListenerGeoAtlas {
         }
       }
     } catch {}
-    // Fallback: ip-api.com (free, zero key)
+    // Fallback: ipapi.co (HTTPS, free, zero key)
     try {
-      const r = await fetch(
-        `http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,city,region,countryCode,lat,lon`,
-        {
-          headers: { 'User-Agent': 'NIX-FM-Geo/2.0' },
-          signal: AbortSignal.timeout(4000),
-        },
-      );
+      const r = await fetch(`https://ipapi.co/${encodeURIComponent(ip)}/json/`, {
+        headers: { 'User-Agent': 'NIX-FM-Geo/2.0' },
+        signal: AbortSignal.timeout(4000),
+      });
       if (r.ok) {
         const d = (await r.json()) as any;
-        if (d?.status === 'success' && d?.city && typeof d.lat === 'number' && typeof d.lon === 'number') {
+        if (!d?.error && d?.city && typeof d.latitude === 'number' && typeof d.longitude === 'number') {
           return {
-            city: String(d.city).trim(),
-            region: String(d.region || '').trim(),
-            country: String(d.countryCode || '').trim().toUpperCase(),
-            lat: d.lat,
-            lon: d.lon,
+            city: cleanGeoText(String(d.city)),
+            region: cleanGeoText(String(d.region_code || d.region || ''), 24),
+            country: cleanGeoText(String(d.country_code || ''), 4).toUpperCase(),
+            lat: d.latitude,
+            lon: d.longitude,
           };
         }
       }
@@ -310,14 +343,16 @@ export class ListenerGeoAtlas {
   recordVisit(req: Request, rawPeerIp: string, isVerifiedLan: boolean): void {
     if (isInternalNonListener(req, rawPeerIp)) return;
 
-    const cfCity = (req.headers.get('cf-ipcity') || '').trim();
-    const cfRegion = (req.headers.get('cf-region-code') || req.headers.get('cf-region') || '').trim();
-    const cfCountry = (req.headers.get('cf-ipcountry') || '').trim().toUpperCase();
-    const cfLat = parseFloat(req.headers.get('cf-iplatitude') || '');
-    const cfLon = parseFloat(req.headers.get('cf-iplongitude') || '');
+    const peer = rawPeerIp.replace(/^::ffff:/, '').trim();
+    const trustedEdge = TUNNEL_CONNECTOR_IPS.has(peer);
+    const cfCity = trustedEdge ? cleanGeoText(req.headers.get('cf-ipcity') || '') : '';
+    const cfRegion = trustedEdge ? cleanGeoText(req.headers.get('cf-region-code') || req.headers.get('cf-region') || '', 24) : '';
+    const cfCountry = trustedEdge ? cleanGeoText(req.headers.get('cf-ipcountry') || '', 4).toUpperCase() : '';
+    const cfLat = trustedEdge ? parseFloat(req.headers.get('cf-iplatitude') || '') : NaN;
+    const cfLon = trustedEdge ? parseFloat(req.headers.get('cf-iplongitude') || '') : NaN;
 
-    const xffFirst = (req.headers.get('x-forwarded-for') || '').split(',')[0]?.trim() || '';
-    const clientIp = (req.headers.get('cf-connecting-ip') || xffFirst || rawPeerIp || 'lan').replace(/^::ffff:/, '').trim();
+    const xffFirst = trustedEdge ? (req.headers.get('x-forwarded-for') || '').split(',')[0]?.trim() || '' : '';
+    const clientIp = (trustedEdge ? (req.headers.get('cf-connecting-ip') || xffFirst || peer) : (peer || 'lan')).replace(/^::ffff:/, '').trim();
     const ua = (req.headers.get('user-agent') || '').slice(0, 60);
     // Daily salted hash — raw IP never touches disk, and server restarts never double-count open tabs!
     const visitorId = createHash('sha256').update(`${this.getDailySalt()}|${clientIp}|${ua}`).digest('hex').slice(0, 16);

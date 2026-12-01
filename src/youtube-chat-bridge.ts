@@ -51,11 +51,16 @@ function markSeen(id: string): boolean {
 export function extractQuestionFromChat(rawText: string): string | null {
   const clean = rawText.replace(/\s+/g, ' ').trim();
   if (!clean) return null;
-  // Trigger on: !ask ..., !larry ..., !nix ..., @larry ..., or "larry, ..."
-  const m = /^(?:!(?:ask|larry|nix|q)\b[\s:,-]*|@larry\b[\s:,-]*)/i.exec(clean);
-  if (!m) return null;
-  const q = clean.slice(m[0].length).trim();
-  return q.length >= 4 ? q.slice(0, 280) : null;
+  // Trigger on !ask / !larry / !nix / !q / @larry anywhere in the message, or leading "larry, ..."
+  const lead = /^(?:!(?:ask|larry|nix|q)\b[\s:,-]*|@larry\b[\s:,-]*|larry\s*[:,]\s*)/i.exec(clean);
+  if (lead) {
+    const q = clean.slice(lead[0].length).trim();
+    return q.length >= 4 ? q.slice(0, 280) : null;
+  }
+  const mid = /(?:^|\s)(?:!(?:ask|larry|nix|q)|@larry)\b[\s:,-]*/i.exec(clean);
+  if (!mid) return null;
+  const stripped = `${clean.slice(0, mid.index)} ${clean.slice(mid.index + mid[0].length)}`.replace(/\s+/g, ' ').trim();
+  return stripped.length >= 4 ? stripped.slice(0, 280) : null;
 }
 
 function extractMessageText(runs: unknown): string {
@@ -88,8 +93,9 @@ async function discoverLiveChat(): Promise<ChatSession | null> {
   const isLiveNow = /"isLiveNow":true/.test(html) || /"isLive":true/.test(html);
   const videoId =
     YOUTUBE_VIDEO_ID ||
-    html.match(/"videoId":"([A-Za-z0-9_-]{11})"/)?.[1] ||
+    html.match(/"videoDetails":\{[^}]*"videoId":"([A-Za-z0-9_-]{11})"/)?.[1] ||
     res.url.match(/[?&]v=([A-Za-z0-9_-]{11})/)?.[1] ||
+    html.match(/"videoId":"([A-Za-z0-9_-]{11})"/)?.[1] ||
     '';
   const apiKey = html.match(/"INNERTUBE_API_KEY":"([^"]+)"/)?.[1] || '';
   const clientVersion = html.match(/"INNERTUBE_CLIENT_VERSION":"([^"]+)"/)?.[1] || '2.20260101.00.00';
@@ -143,11 +149,11 @@ async function pollLiveChatOnce(session: ChatSession): Promise<{ messages: Parse
     return { messages: [], waitMs: 10_000, alive: false };
   }
 
-  const contObj = lc.continuations?.[0];
+  const contList = Array.isArray(lc.continuations) ? lc.continuations : [];
   const nextData =
-    contObj?.invalidationContinuationData ||
-    contObj?.timedContinuationData ||
-    contObj?.reloadContinuationData ||
+    contList.find((c: any) => c?.timedContinuationData)?.timedContinuationData ||
+    contList.find((c: any) => c?.invalidationContinuationData)?.invalidationContinuationData ||
+    contList.find((c: any) => c?.reloadContinuationData)?.reloadContinuationData ||
     null;
 
   if (!nextData?.continuation) {
@@ -203,6 +209,10 @@ async function forwardQuestionToNixFm(msg: ParsedChatMsg, question: string): Pro
   const body = (await res.json().catch(() => ({}))) as any;
   if (res.ok && body?.ok) {
     userLastSent.set(msg.authorChannelId, now);
+    if (userLastSent.size > 600) {
+      const oldestKey = userLastSent.keys().next().value;
+      if (oldestKey) userLastSent.delete(oldestKey);
+    }
     globalLastSent = now;
     console.log(`[yt-chat] QUEUED ON AIR from ${msg.authorName} (YouTube Live Chat): "${question}" -> id=${body.id}`);
   } else {
@@ -216,6 +226,7 @@ async function main() {
   );
 
   let session: ChatSession | null = null;
+  let hasPrimedOnce = false;
   while (true) {
     try {
       if (!session) {
@@ -224,13 +235,16 @@ async function main() {
           await Bun.sleep(20_000);
           continue;
         }
+        // On reconnect after initial startup, keep seenMsgIds and do NOT drop messages posted during the gap!
+        if (hasPrimedOnce) session.primed = true;
       }
 
       const { messages, waitMs, alive } = await pollLiveChatOnce(session);
       if (!session.primed) {
-        // Seed initial backlog IDs without replaying old chat messages on restart
+        // Seed initial backlog IDs without replaying old chat messages on first boot
         for (const m of messages) markSeen(m.id);
         session.primed = true;
+        hasPrimedOnce = true;
         console.log(`[yt-chat] primed (${messages.length} existing backlog messages skipped); listening live for !ask / !larry / @larry`);
       } else {
         for (const m of messages) {

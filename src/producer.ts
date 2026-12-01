@@ -642,7 +642,7 @@ function parseDialogue(
     }
 
     const text = mixUpOverusedAdjectives(scrubPrices(cleanDisplay(body.replace(/^["']|["']$/g, ''))));
-    if (text.length < 15) return false;
+    if (text.length < 4) return false;
 
     items.push({ kind: 'turn', speaker, text });
     if (trailingSfx) items.push({ kind: 'sfx', sfx: trailingSfx });
@@ -684,6 +684,21 @@ function parseDialogue(
       const spk = pendingSpeaker;
       pendingSpeaker = null;
       if (pushTurn(spk, trimmed)) break;
+      continue;
+    }
+
+    // Preserve wrapped multi-line prose continuation for the previous spoken turn (like parseStreetTurns)
+    if (!/^(\[|\(|scene|act\s+\d|#{1,3}\s|---)/i.test(trimmed)) {
+      for (let i = items.length - 1; i >= 0; i--) {
+        const prev = items[i];
+        if (prev?.kind === 'turn') {
+          const extra = mixUpOverusedAdjectives(scrubPrices(cleanDisplay(trimmed.replace(/^["']|["']$/g, ''))));
+          if (extra.length >= 2) {
+            prev.text = `${prev.text} ${extra}`.replace(/\s+/g, ' ').trim();
+          }
+          break;
+        }
+      }
     }
   }
   return items;
@@ -1547,7 +1562,7 @@ class OmarchyBumperPicker {
 
 async function listQueuedTalks(): Promise<number> {
   const files = await readdir(QUEUE_DIR);
-  return files.filter((f) => f.endsWith('.json') && (f.includes('-talk-') || f.includes('-takeover-'))).length;
+  return files.filter((f) => f.endsWith('.json') && !f.includes('-bumper-')).length;
 }
 
 async function nextSeq(): Promise<number> {
@@ -1609,11 +1624,35 @@ interface ClaimedQuestion {
   inflightPath: string;
 }
 
+async function isQuestionAlreadyQueuedOrAiring(questionId: string): Promise<boolean> {
+  if (!questionId) return false;
+  for (const dir of [PRIORITY_DIR, AIRING_DIR]) {
+    try {
+      for (const f of await readdir(dir)) {
+        if (!f.endsWith('.json')) continue;
+        try {
+          const meta = JSON.parse(await readFile(join(dir, f), 'utf8')) as { questionId?: string };
+          if (meta?.questionId === questionId) return true;
+        } catch {}
+      }
+    } catch {}
+  }
+  return false;
+}
+
 async function recoverInflightQuestions(): Promise<void> {
   try {
     for (const f of await readdir(QUESTIONS_DIR)) {
       if (!f.endsWith('.inflight')) continue;
       const src = join(QUESTIONS_DIR, f);
+      try {
+        const q = JSON.parse(await readFile(src, 'utf8')) as { id?: string; callerAudioPath?: string };
+        if (q?.id && (await isQuestionAlreadyQueuedOrAiring(q.id))) {
+          await rm(src, { force: true }).catch(() => {});
+          console.log(`[qa] pruned already-queued in-flight question ${f} after restart (no duplicate airing)`);
+          continue;
+        }
+      } catch {}
       await rename(src, src.replace(/\.inflight$/, '.json')).catch(() => {});
       console.log(`[qa] recovered in-flight question ${f} after restart`);
     }
@@ -1652,6 +1691,9 @@ async function releaseFailedQuestion(claim: ClaimedQuestion, err: unknown): Prom
   if (attempts >= MAX_QA_ATTEMPTS) {
     console.error(`[qa] giving up on question ${claim.q.id} after ${attempts} attempts: ${(err as Error)?.message}`);
     await rm(claim.inflightPath, { force: true }).catch(() => {});
+    if (claim.q.callerAudioPath) {
+      await rm(claim.q.callerAudioPath, { force: true }).catch(() => {});
+    }
     return;
   }
   console.error(`[qa] question ${claim.q.id} failed (attempt ${attempts}/${MAX_QA_ATTEMPTS}), requeued: ${(err as Error)?.message}`);
@@ -1979,6 +2021,7 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
 
   let qIdx = 0;
   let insertedCallerVoice = false;
+  const hasHost1Turn = verifiedQaTurns.some((t) => t.speaker === 'host1');
   const interleavedQa: StitchItem[] = [];
   if (hasCallerAudio) {
     interleavedQa.push({ kind: 'phoneRing' });
@@ -1991,7 +2034,8 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
       if (vt) {
         interleavedQa.push({ kind: 'turn', ...vt });
         // Splice the real FM phone-EQ'd caller voice audio right after Host 1 welcomes them on Line 1!
-        if (hasCallerAudio && !insertedCallerVoice && q.callerAudioPath) {
+        const shouldInsertHere = hasHost1Turn ? vt.speaker === 'host1' : true;
+        if (hasCallerAudio && !insertedCallerVoice && shouldInsertHere && q.callerAudioPath) {
           insertedCallerVoice = true;
           interleavedQa.push({
             kind: 'rawAudio',
@@ -2376,10 +2420,13 @@ async function main() {
       try {
         await buildListenerQaSegment(seq, claim.q, cast);
       } catch (err) {
-        // Never requeue if the Q&A segment already landed in PRIORITY_DIR (prevents duplicate airing!)
-        const alreadyBuilt = (await readdir(PRIORITY_DIR).catch(() => [])).some(
-          (f) => f.endsWith('.json') && (f.startsWith(`${String(seq).padStart(6, '0')}-qa-`) || f.startsWith('000000-boss-')),
-        );
+        // Never requeue if THIS exact Q&A segment already landed in PRIORITY_DIR (prevents duplicate airing
+        // AND prevents an unrelated 000000-boss-* file from silently deleting a failed listener question!).
+        const alreadyBuilt =
+          (await isQuestionAlreadyQueuedOrAiring(claim.q.id)) ||
+          (await readdir(PRIORITY_DIR).catch(() => [])).some(
+            (f) => f.endsWith('.json') && f.startsWith(`${String(seq).padStart(6, '0')}-qa-`),
+          );
         if (alreadyBuilt) {
           console.warn(`[qa] post-write error on ${claim.q.id}, segment already queued — not requeuing:`, (err as Error).message);
           await rm(claim.inflightPath, { force: true }).catch(() => {});

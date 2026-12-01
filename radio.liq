@@ -97,8 +97,8 @@ output.icecast(
   port=8000,
   password=icecast_pass,
   mount="/stream.mp3",
-  name="NIX/FM - 24/7 Talk Radio from the Nix Universe",
-  description="Vance & Larry live 24/7 covering nixfred.com, nixnet.dev, nixfred.cloud, and Official Omarchy Radio bumpers",
+  name="NIX/FM - 100% Local AI 24/7 Tech Talk Radio",
+  description="Larry & the NIX/FM Studio Cast live 24/7 covering Omarchy, local AI, nixfred.com, nixnet.dev, and Official Omarchy Radio bumpers",
   url="https://radio.nixfred.com",
   genre="Tech Talk",
   radio

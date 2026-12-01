@@ -1614,15 +1614,52 @@ function armFirstGestureUnlock() {
   window.addEventListener('keydown', unlock, { capture: true });
 }
 
+let reconnectTimer = null;
+let reconnectAttempt = 0;
+
+function scheduleStreamReconnect() {
+  if (userPaused || isTvMode || reconnectTimer) return;
+  const delayMs = Math.min(8000, 1000 * Math.pow(2, reconnectAttempt));
+  reconnectAttempt = Math.min(4, reconnectAttempt + 1);
+  playing = false;
+  playBtn.innerHTML = '&#9654;';
+  const tt = document.getElementById('timeTxt');
+  if (tt) tt.textContent = 'RECONNECTING LIVE STREAM...';
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    if (userPaused || isTvMode) return;
+    audio.src = '/stream.mp3?ts=' + Date.now();
+    startLiveStream(false);
+  }, delayMs);
+}
+
+audio.addEventListener('playing', () => {
+  reconnectAttempt = 0;
+  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+});
+audio.addEventListener('error', () => { if (!userPaused) scheduleStreamReconnect(); });
+audio.addEventListener('ended', () => { if (!userPaused) scheduleStreamReconnect(); });
+audio.addEventListener('stalled', () => { if (!userPaused && playing && audio.readyState < 3) scheduleStreamReconnect(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && !userPaused && !isTvMode) {
+    if (playing && (audio.paused || audio.ended || audio.error)) {
+      scheduleStreamReconnect();
+    }
+    pollNowPlaying();
+  }
+});
+
 function startLiveStream(isAuto = false) {
-  if (playing) return;
+  if (playing && !audio.paused && !audio.ended) return;
+  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
   if (!isAuto) userPaused = false;
   ensureAudioContext();
-  if (!audio.src || !audio.src.includes('/stream.mp3')) {
+  if (!audio.src || !audio.src.includes('/stream.mp3') || audio.ended || audio.error) {
     audio.src = '/stream.mp3?ts=' + Date.now();
   }
   audio.play().then(() => {
     playing = true;
+    reconnectAttempt = 0;
     playBtn.innerHTML = '&#9646;&#9646;';
     autoplayHint?.classList.remove('show');
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
@@ -1640,6 +1677,7 @@ function startLiveStream(isAuto = false) {
 }
 
 function togglePlay() {
+  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
   if (playing) {
     userPaused = true;
     audio.pause();
@@ -2571,7 +2609,7 @@ document.querySelectorAll('[data-vote]').forEach((b) => {
     try {
       const r = await fetch('/api/vote', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ option }),
+        body: JSON.stringify({ optionId: option }),
       });
       const d = await r.json();
       if (d?.topicPoll?.options) {
@@ -3102,7 +3140,16 @@ function syncTranscriptHighlight() {
       if (el) el.classList.toggle('active', i === activeIdx);
     }
     if (activeIdx >= 0 && document.getElementById('tab-onair')?.classList.contains('active')) {
-      document.getElementById('tl-' + activeIdx)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      const activeEl = document.getElementById('tl-' + activeIdx);
+      const scroller = activeEl?.closest('.transcript-list') || activeEl?.parentElement;
+      if (activeEl && scroller) {
+        const sRect = scroller.getBoundingClientRect();
+        const eRect = activeEl.getBoundingClientRect();
+        const nearViewport = eRect.top >= sRect.top - 120 && eRect.bottom <= sRect.bottom + 140;
+        if (nearViewport || lastActiveLineIdx === 0) {
+          activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      }
     }
   }
 

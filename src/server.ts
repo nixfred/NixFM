@@ -1,7 +1,7 @@
 // NIX/FM Web Server + Liquidsoap Priority Queue Coordinator + Icecast Proxy +
 // Public RAG API + Listener Typed Q&A Queue + Embeddable /widget on :7700.
 
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { appendFile, copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CORE_CAST_PROFILES } from './cast-lore.ts';
@@ -486,7 +486,7 @@ async function buildPodcastRssXml(publicOrigin: string): Promise<string> {
   // If fewer than 2 clips exist yet, auto-package the currently airing talk segment so /feed.xml is never empty!
   if (entries.length < 2 && current.segment && current.segment.type !== 'bumper') {
     try {
-      await clipEngine.createClip(current.segment.id, history as unknown as SegmentMeta[]);
+      await clipEngine.createOrGetClip(current.segment.id);
       entries = (await readdir(clipsDir)).filter((f) => f.endsWith('.json'));
     } catch {}
   }
@@ -559,10 +559,23 @@ ${itemXml}
 `;
 }
 
-// Prune expired rate-limit entries so the map cannot grow without bound (one entry per public IP ever seen).
+// Prune expired rate-limit entries so maps cannot grow without bound over multi-week uptime.
 setInterval(() => {
-  const cutoff = Date.now() - ASK_COOLDOWN_MS;
-  for (const [ip, ts] of askRateMap) if (ts < cutoff) askRateMap.delete(ip);
+  const now = Date.now();
+  const askCutoff = now - ASK_COOLDOWN_MS;
+  for (const [ip, ts] of askRateMap) if (ts < askCutoff) askRateMap.delete(ip);
+  const clipCutoff = now - 5 * 60_000;
+  for (const [key, list] of clipRateMap) {
+    const fresh = list.filter((t) => t >= clipCutoff);
+    if (fresh.length === 0) clipRateMap.delete(key);
+    else if (fresh.length !== list.length) clipRateMap.set(key, fresh);
+  }
+  const authCutoff = now - 15 * 60_000;
+  for (const [key, list] of studioAuthFailures) {
+    const fresh = list.filter((t) => t >= authCutoff);
+    if (fresh.length === 0) studioAuthFailures.delete(key);
+    else if (fresh.length !== list.length) studioAuthFailures.set(key, fresh);
+  }
 }, 60_000);
 
 // Write-then-rename so concurrent readers (producer, Liquidsoap, this server) never parse a half-written file.
@@ -766,12 +779,73 @@ function escapeAnnotate(s: string): string {
   return s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n]/g, ' ');
 }
 
-function inferVisitorLocation(req: Request, explicitLoc?: string): string {
+function isFromTunnelConnector(rawPeerIp: string): boolean {
+  const ip = rawPeerIp.replace(/^::ffff:/, '').trim();
+  return Boolean(ip && TUNNEL_CONNECTOR_IPS.has(ip));
+}
+
+function isLanOrLoopbackIp(ip: string): boolean {
+  return (
+    ip === '127.0.0.1' ||
+    ip === '::1' ||
+    ip.startsWith('10.') ||
+    ip.startsWith('192.168.') ||
+    /^172\.(?:1[6-9]|2\d|3[01])\./.test(ip) ||
+    /^100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(ip)
+  );
+}
+
+// Derive rate-limit identity strictly from trusted tunnel headers (when peer is CT 140),
+// our LAN YouTube chat bridge (`yt-chat-*` from RFC1918), or direct socket peerIp.
+// Never defaults to 'local' so missing proxy headers can NEVER bypass public cooldowns.
+function getTrustedClientIp(req: Request, rawPeerIp: string): string {
+  const peer = rawPeerIp.replace(/^::ffff:/, '').trim();
+  if (isFromTunnelConnector(peer)) {
+    const cf = (req.headers.get('cf-connecting-ip') || '').trim();
+    const xff = (req.headers.get('x-forwarded-for') || '').split(',')[0]?.trim() || '';
+    return cf || xff || peer || 'unknown';
+  }
+  const xff = (req.headers.get('x-forwarded-for') || '').split(',')[0]?.trim() || '';
+  if (isLanOrLoopbackIp(peer) && /^yt-chat-[A-Za-z0-9_-]{1,80}$/.test(xff)) {
+    return xff;
+  }
+  return peer || 'unknown';
+}
+
+async function readLimitedText(res: Response, maxBytes = 262_144): Promise<string> {
+  if (!res.body) return '';
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let out = '';
+  let received = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      received += value.byteLength;
+      if (received > maxBytes) {
+        const keep = value.subarray(0, Math.max(0, value.byteLength - (received - maxBytes)));
+        if (keep.byteLength > 0) out += decoder.decode(keep, { stream: false });
+        await reader.cancel().catch(() => {});
+        break;
+      }
+      out += decoder.decode(value, { stream: true });
+    }
+    out += decoder.decode();
+  } finally {
+    reader.releaseLock();
+  }
+  return out;
+}
+
+function inferVisitorLocation(req: Request, rawPeerIp: string, explicitLoc?: string): string {
   const cleanExplicit = (explicitLoc || '').replace(/[^a-zA-Z0-9 ,.'-]/g, '').trim().slice(0, 40);
   if (cleanExplicit) return cleanExplicit;
-  const city = (req.headers.get('cf-ipcity') || '').trim();
-  const region = (req.headers.get('cf-region') || req.headers.get('cf-region-code') || '').trim();
-  const country = (req.headers.get('cf-ipcountry') || '').trim();
+  if (!isFromTunnelConnector(rawPeerIp)) return '';
+  const city = (req.headers.get('cf-ipcity') || '').replace(/[^a-zA-Z0-9 ,.'-]/g, '').trim().slice(0, 40);
+  const region = (req.headers.get('cf-region') || req.headers.get('cf-region-code') || '').replace(/[^a-zA-Z0-9 ,.'-]/g, '').trim().slice(0, 24);
+  const country = (req.headers.get('cf-ipcountry') || '').replace(/[^a-zA-Z0-9]/g, '').trim().slice(0, 4).toUpperCase();
   if (city && region && country === 'US') return `${city}, ${region}`;
   if (city && country) return `${city}, ${country}`;
   if (city) return city;
@@ -794,12 +868,16 @@ const STUDIO_COOKIE_NAME = 'nixfm_studio';
 const STUDIO_SECRET = (process.env.NIXFM_STUDIO_SECRET || '').trim();
 const STUDIO_PIN = (process.env.NIXFM_STUDIO_PIN || '').trim();
 const studioAuthFailures = new Map<string, number[]>();
+let activeVoiceJobs = 0;
+const MAX_VOICE_JOBS = 2;
+let activeClipEncodes = 0;
+const MAX_CLIP_ENCODES = 2;
 
 function safeEq(a: string, b: string): boolean {
-  const ab = Buffer.from(a, 'utf8');
-  const bb = Buffer.from(b, 'utf8');
-  if (ab.length !== bb.length || ab.length === 0) return false;
-  return timingSafeEqual(ab, bb);
+  if (!a || !b) return false;
+  const ah = createHash('sha256').update(a, 'utf8').digest();
+  const bh = createHash('sha256').update(b, 'utf8').digest();
+  return timingSafeEqual(ah, bh);
 }
 
 function signStudioToken(expMs: number): string {
@@ -817,7 +895,12 @@ function hasValidStudioCookie(req: Request): boolean {
     if (idx < 0) continue;
     const k = part.slice(0, idx).trim();
     if (k !== STUDIO_COOKIE_NAME) continue;
-    const val = decodeURIComponent(part.slice(idx + 1).trim());
+    let val = '';
+    try {
+      val = decodeURIComponent(part.slice(idx + 1).trim());
+    } catch {
+      return false;
+    }
     const segs = val.split('.');
     if (segs.length !== 3 || segs[0] !== 'v1') return false;
     const expMs = Number(segs[1]);
@@ -1031,7 +1114,7 @@ Bun.serve({
       if (!STUDIO_SECRET || !STUDIO_PIN) {
         return Response.json({ ok: false, error: 'Studio unlock PIN not configured on server.' }, { status: 503, headers: CORS_HEADERS });
       }
-      const clientIp = req.headers.get('cf-connecting-ip') || peerIp || 'anon';
+      const clientIp = getTrustedClientIp(req, peerIp);
       const now = Date.now();
       const recentFails = (studioAuthFailures.get(clientIp) || []).filter((t) => now - t < 15 * 60_000);
       if (recentFails.length >= 8) {
@@ -1079,14 +1162,29 @@ Bun.serve({
     // Live Voice Call-In -> CT 320 ears (local whisper.cpp) -> authentic FM phone-EQ WAV -> plays caller's real voice ON AIR!
     if (path === '/api/ask-voice' && req.method === 'POST') {
       const verifiedFred = isDirectVerifiedFred(req, peerIp);
-      const ip = req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for') || 'local';
-      const isLocal = verifiedFred || ip === 'local' || ip === '127.0.0.1';
+      const ip = getTrustedClientIp(req, peerIp);
+      const isLocal = verifiedFred;
       const now = Date.now();
       const prev = askRateMap.get(ip) || 0;
       if (!isLocal && now - prev < ASK_COOLDOWN_MS) {
         return Response.json(
           { ok: false, error: 'Give it 45 seconds before another voice call-in.' },
           { status: 429, headers: CORS_HEADERS },
+        );
+      }
+      if (!verifiedFred) {
+        const pendingVoice = await listPendingQuestions();
+        if (pendingVoice.length >= 15) {
+          return Response.json(
+            { ok: false, error: 'The studio question queue is packed right now — try again in a few minutes!' },
+            { status: 429, headers: CORS_HEADERS },
+          );
+        }
+      }
+      if (activeVoiceJobs >= MAX_VOICE_JOBS) {
+        return Response.json(
+          { ok: false, error: 'Studio voice line is busy processing call-ins — try again in a few seconds!' },
+          { status: 503, headers: CORS_HEADERS },
         );
       }
       if (!isLocal) askRateMap.set(ip, now);
@@ -1097,6 +1195,7 @@ Bun.serve({
         }
       };
 
+      activeVoiceJobs += 1;
       const callId = `${now}-${Math.random().toString(36).slice(2, 7)}`;
       const workDir = join(STATE_DIR, 'tmp', `callin-${callId}`);
       await mkdir(workDir, { recursive: true });
@@ -1195,7 +1294,7 @@ Bun.serve({
           }
         }
 
-        const location = inferVisitorLocation(req, rawLocInput) || (verifiedFred ? 'Atlanta' : '');
+        const location = inferVisitorLocation(req, peerIp, rawLocInput) || (verifiedFred ? 'Atlanta' : '');
         const askedMemory = /\b(lgms|memory|remember|sqlite|sync|brain|database|db|recall|persist|persistence|forget|gitleaks|mcp)\b/i.test(screened.question);
         const rawRagHits = await rag.search(screened.question, 8);
         const ragHits = rawRagHits.filter((h) => askedMemory || !/\bLGMS\b/i.test(h.title)).slice(0, 5);
@@ -1218,6 +1317,7 @@ Bun.serve({
           callerAudioPath: callerBroadcastWav,
           facts,
           sources,
+          createdAt: new Date().toISOString(),
           askedAt: new Date().toISOString(),
         };
         const qFilename = verifiedFred ? `000000-boss-${qRecord.id}.json` : `${qRecord.id}.json`;
@@ -1244,16 +1344,18 @@ Bun.serve({
           { status: 500, headers: CORS_HEADERS },
         );
       } finally {
+        activeVoiceJobs = Math.max(0, activeVoiceJobs - 1);
         await rm(workDir, { recursive: true, force: true }).catch(() => {});
       }
     }
 
     // Typed Question -> Public RAG lookup -> Priority producer lane -> slides smoothly onto air next!
     if (path === '/api/ask' && req.method === 'POST') {
+      let releaseSlot = () => {};
       try {
         const verifiedFred = isDirectVerifiedFred(req, peerIp);
-        const ip = req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for') || 'local';
-        const isLocal = verifiedFred || ip === 'local' || ip === '127.0.0.1';
+        const ip = getTrustedClientIp(req, peerIp);
+        const isLocal = verifiedFred;
         const now = Date.now();
         const prev = askRateMap.get(ip) || 0;
         if (!isLocal && now - prev < ASK_COOLDOWN_MS) {
@@ -1265,7 +1367,7 @@ Bun.serve({
         // Reserve the slot BEFORE any await: previously the check and the set straddled three awaits,
         // so a burst of parallel POSTs from one IP all passed the 45 s limit. Released again on rejection.
         if (!isLocal) askRateMap.set(ip, now);
-        const releaseSlot = () => {
+        releaseSlot = () => {
           if (!isLocal && askRateMap.get(ip) === now) {
             if (prev) askRateMap.set(ip, prev);
             else askRateMap.delete(ip);
@@ -1295,7 +1397,7 @@ Bun.serve({
             { status: 429, headers: CORS_HEADERS },
           );
         }
-        const location = inferVisitorLocation(req, body?.location) || (verifiedFred ? 'Atlanta' : '');
+        const location = inferVisitorLocation(req, peerIp, body?.location) || (verifiedFred ? 'Atlanta' : '');
         const askedMemory = /\b(lgms|memory|remember|sqlite|sync|brain|database|db|recall|persist|persistence|forget|gitleaks|mcp)\b/i.test(
           screened.question,
         );
@@ -1321,10 +1423,11 @@ Bun.serve({
             if (check.ok) {
               const pRes = await fetch(targetUrl, {
                 headers: { 'User-Agent': 'NIX-FM-Ask/1.0' },
+                redirect: 'manual',
                 signal: AbortSignal.timeout(4500),
               });
               if (pRes.ok) {
-                const fullHtml = await pRes.text();
+                const fullHtml = await readLimitedText(pRes, 262_144);
                 const titleM = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(fullHtml);
                 const title = (titleM?.[1] || rawMention).replace(/\s+/g, ' ').trim();
                 const metaM =
@@ -1490,6 +1593,7 @@ Bun.serve({
           { headers: CORS_HEADERS },
         );
       } catch (err) {
+        releaseSlot();
         // Log the detail, never echo internal error text (paths, parser output) to the public.
         console.error('[ask] failed:', (err as Error).message);
         return Response.json({ ok: false, error: 'The studio desk hiccuped. Try again in a moment.' }, { status: 500, headers: CORS_HEADERS });
@@ -1754,7 +1858,7 @@ Bun.serve({
         if (!segId) {
           return Response.json({ ok: false, error: 'No active segment' }, { status: 400, headers: CORS_HEADERS });
         }
-        const ip = req.headers.get('cf-connecting-ip') || peerIp || 'anon';
+        const ip = getTrustedClientIp(req, peerIp);
         const rk = `${ip}:${segId}:${kind}`;
         const now = Date.now();
         if (now - (reactRateMap.get(rk) || 0) < 3000) {
@@ -1777,12 +1881,12 @@ Bun.serve({
 
     if (path === '/api/vote' && req.method === 'POST') {
       try {
-        const body = (await req.json().catch(() => ({}))) as { optionId?: string };
-        const opt = body.optionId as PollOptionId;
+        const body = (await req.json().catch(() => ({}))) as { optionId?: string; option?: string };
+        const opt = (body.optionId || body.option) as PollOptionId;
         if (opt !== 'omarchy' && opt !== 'ai' && opt !== 'nix') {
           return Response.json({ ok: false, error: 'Invalid poll option' }, { status: 400, headers: CORS_HEADERS });
         }
-        const ip = req.headers.get('cf-connecting-ip') || peerIp || 'anon';
+        const ip = getTrustedClientIp(req, peerIp);
         const poll = await readTopicPoll();
         const alreadyVoted = !isDirectVerifiedFred(req, peerIp) && poll.voters.includes(ip);
         if (!alreadyVoted) {
@@ -1853,7 +1957,7 @@ Bun.serve({
       try {
         const body = (await req.json()) as { id?: string };
         const id = String(body?.id || '').trim();
-        if (id) {
+        if (id && /^[A-Za-z0-9._-]+$/.test(id)) {
           const metaPath = join(AIRING_DIR, `${id}.json`);
           const meta = JSON.parse(await readFile(metaPath, 'utf8')) as SegmentMeta;
           if (prefetchedPriority?.id === meta.id) prefetchedPriority = null;
@@ -1887,20 +1991,23 @@ Bun.serve({
     }
 
     if (path === '/stream.mp3') {
+      let keepAlive: ReturnType<typeof setInterval> | null = null;
       try {
         const verifiedFred = isDirectVerifiedFred(req, peerIp);
         geoAtlas.recordVisit(req, peerIp, verifiedFred);
-        const keepAlive = setInterval(() => {
+        keepAlive = setInterval(() => {
           geoAtlas.recordVisit(req, peerIp, verifiedFred);
         }, 30_000);
-        req.signal.addEventListener('abort', () => clearInterval(keepAlive), { once: true });
+        const timerRef = keepAlive;
+        req.signal.addEventListener('abort', () => clearInterval(timerRef), { once: true });
 
         const upstream = await fetch(`${ICECAST_URL}/stream.mp3`, {
           headers: { 'Icy-MetaData': '0' },
           signal: req.signal,
         });
         if (!upstream.ok || !upstream.body) {
-          clearInterval(keepAlive);
+          clearInterval(timerRef);
+          keepAlive = null;
           return new Response('Stream offline', { status: 503 });
         }
         return new Response(upstream.body, {
@@ -1914,6 +2021,7 @@ Bun.serve({
           },
         });
       } catch {
+        if (keepAlive) clearInterval(keepAlive);
         return new Response('Stream unavailable', { status: 503 });
       }
     }
@@ -1944,7 +2052,7 @@ Bun.serve({
         const alreadyCachedRaw = await clipEngine.getClip(clipId);
         const alreadyCached = alreadyCachedRaw && !(alreadyCachedRaw.introSec > 0) ? alreadyCachedRaw : null;
         if (!alreadyCached && !verifiedFred) {
-          const ip = req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for') || peerIp || 'anon';
+          const ip = getTrustedClientIp(req, peerIp);
           const now = Date.now();
           const recent = (clipRateMap.get(ip) || []).filter((t) => now - t < 5 * 60_000);
           if (recent.length >= 6) {
@@ -2024,7 +2132,7 @@ Bun.serve({
         const wantSuffix = teaserSec >= 20 ? `-${teaserSec}s` : '';
         const alreadyMp4 = await clipEngine.getClipVideoPath(clipId, wantSuffix);
         if (!alreadyMp4 && !verifiedFred) {
-          const ip = req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for') || peerIp || 'anon';
+          const ip = getTrustedClientIp(req, peerIp);
           const now = Date.now();
           const recent = (clipRateMap.get(`mp4:${ip}`) || []).filter((t) => now - t < 5 * 60_000);
           if (recent.length >= 4) {
@@ -2037,7 +2145,20 @@ Bun.serve({
           clipRateMap.set(`mp4:${ip}`, recent);
         }
 
-        const { cached, clip, isTeaser } = await clipEngine.createOrGetClipVideo(clipId, teaserSec);
+        if (!alreadyMp4 && activeClipEncodes >= MAX_CLIP_ENCODES) {
+          return Response.json(
+            { ok: false, error: 'Video encoder is busy rendering clips — try again in a few seconds!' },
+            { status: 503, headers: CORS_HEADERS },
+          );
+        }
+        if (!alreadyMp4) activeClipEncodes += 1;
+        let encodeResult: Awaited<ReturnType<typeof clipEngine.createOrGetClipVideo>>;
+        try {
+          encodeResult = await clipEngine.createOrGetClipVideo(clipId, teaserSec);
+        } finally {
+          if (!alreadyMp4) activeClipEncodes = Math.max(0, activeClipEncodes - 1);
+        }
+        const { cached, clip, isTeaser } = encodeResult;
         const suffix = isTeaser ? `-${teaserSec}s` : '';
         const mp4Url = `/clips/${encodeURIComponent(clip.clipId + suffix)}.mp4`;
         return Response.json(

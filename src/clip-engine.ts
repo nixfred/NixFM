@@ -431,13 +431,13 @@ export class ClipEngine {
             `drawbox=x=0:y=660:w=1280:h=2:color=#1e3144:t=fill[bg1]`,
           `[bg1][thumb]overlay=x=814:y=156[bg2]`,
           `[0:a]showwaves=s=720x150:mode=cline:rate=15:scale=sqrt:draw=full:colors=0x00f5a0|0x55ffe0,format=rgba[wave]`,
-          `[bg2][wave]overlay=x=58:y=230:shortest=1,ass='${assEsc}',format=yuv420p[vout]`,
+          `[bg2][wave]overlay=x=58:y=230:eof_action=pass,ass='${assEsc}',format=yuv420p[vout]`,
         ].join(';');
         ffmpegArgs = [
           'nice', '-n', '10',
           'ffmpeg', '-y',
           '-i', clip.mp3Path,
-          '-loop', '1', '-r', '15', '-t', dur.toFixed(2), '-i', candidateArt,
+          '-loop', '1', '-r', '15', '-t', (dur + 0.35).toFixed(2), '-i', candidateArt,
           '-filter_complex', filterComplex,
           '-map', '[vout]',
           '-map', '0:a',
@@ -451,7 +451,7 @@ export class ClipEngine {
       } else {
         // Dark-cyber NIX/FM studio card (1280x720, 15 fps) + live neon waveform + libass synced captions
         const filterComplex = [
-          `color=c=#070b10:s=1280x720:r=15:d=${dur.toFixed(2)}[bg0]`,
+          `color=c=#070b10:s=1280x720:r=15:d=${(dur + 0.35).toFixed(2)}[bg0]`,
           `[bg0]drawbox=x=0:y=0:w=1280:h=6:color=#00f5a0:t=fill,` +
             `drawbox=x=44:y=218:w=1192:h=174:color=#0c1520@0.95:t=fill,` +
             `drawbox=x=44:y=218:w=1192:h=174:color=#1e3144:t=2,` +
@@ -460,7 +460,7 @@ export class ClipEngine {
             `drawbox=x=0:y=660:w=1280:h=60:color=#0b131d:t=fill,` +
             `drawbox=x=0:y=660:w=1280:h=2:color=#1e3144:t=fill[bg1]`,
           `[0:a]showwaves=s=1160x150:mode=cline:rate=15:scale=sqrt:draw=full:colors=0x00f5a0|0x55ffe0,format=rgba[wave]`,
-          `[bg1][wave]overlay=x=60:y=230:shortest=1,ass='${assEsc}',format=yuv420p[vout]`,
+          `[bg1][wave]overlay=x=60:y=230:eof_action=pass,ass='${assEsc}',format=yuv420p[vout]`,
         ].join(';');
         ffmpegArgs = [
           'nice', '-n', '10',

@@ -290,9 +290,11 @@ export class SegmentArtEngine {
           }
         }
       }
-      if (!imagePath) throw new Error('MOSS-Image completed without returning an image path');
+      if (!imagePath || imagePath.includes('..') || /^https?:\/\//i.test(imagePath)) {
+        throw new Error('MOSS-Image completed without returning a safe image path');
+      }
 
-      const imgRes = await fetch(`${MOSS_URL}/gradio_api/file=${imagePath}`, {
+      const imgRes = await fetch(`${MOSS_URL}/gradio_api/file=${encodeURI(imagePath)}`, {
         signal: AbortSignal.timeout(15_000),
       });
       if (!imgRes.ok) throw new Error(`MOSS-Image file fetch HTTP ${imgRes.status}`);
@@ -327,7 +329,10 @@ export class SegmentArtEngine {
         segmentId: safeId,
         title: req.title,
       };
-      await writeFile(this.telemetryPath, JSON.stringify(this.lastStats, null, 2)).catch(() => {});
+      const tmpTelemetry = `${this.telemetryPath}.${process.pid}.tmp`;
+      await writeFile(tmpTelemetry, JSON.stringify(this.lastStats, null, 2))
+        .then(() => rename(tmpTelemetry, this.telemetryPath))
+        .catch(() => rm(tmpTelemetry, { force: true }).catch(() => {}));
       await this.pruneOldArt().catch(() => {});
 
       console.log(`[art] painted local MOSS-Image artwork for ${safeId} in ${renderSec}s ("${stampLabel}")`);
