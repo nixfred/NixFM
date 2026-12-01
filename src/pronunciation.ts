@@ -116,6 +116,28 @@ export function sanitizeStaleVersions(text: string): string {
   return text.replace(/\bOmarchy\s+(?:v|version\s+)?3(?:\.\d+){1,2}(?:[-a-z0-9]*)?\b/gi, 'Omarchy 4.6rc1');
 }
 
+// Final script safety boundary before English TTS (inspired by SUB/WAVE spoken-script-policy #2432):
+// English espeak/Kokoro/PocketTTS reads leaked CJK/non-Latin codepoints or raw emojis as awkward
+// character classes ("Japanese letter") or glitches. Scrub them cleanly while keeping Latin/punctuation intact.
+const NON_LATIN_TTS_RE =
+  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Cyrillic}\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Thai}\p{Script=Devanagari}\p{Extended_Pictographic}\uFE0E\uFE0F\u200D]+/gu;
+
+export function scrubNonLatinForSpeech(text: string): string {
+  if (!text) return text;
+  NON_LATIN_TTS_RE.lastIndex = 0;
+  if (!NON_LATIN_TTS_RE.test(text)) return text;
+  NON_LATIN_TTS_RE.lastIndex = 0;
+  return text
+    .replace(NON_LATIN_TTS_RE, ' ')
+    .replace(/\(\s*\)|\[\s*\]/g, ' ')
+    .replace(/(^|\s)[-–—]+(?=[A-Za-z0-9])/g, '$1')
+    .replace(/\b(?:with|by|from|in)\s*([,.;:!?])/gi, '$1')
+    .replace(/([!?])\1+/g, '$1')
+    .replace(/[ \t]+([,.;:!?])/g, '$1')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}
+
 function normalizeAllCapsForTts(text: string): string {
   // Prevent PocketTTS from spelling stray ALL-CAPS words like CARO, JANE, VOLT, SLAM letter-by-letter.
   return text.replace(/\b([A-Z]{2,})\b/g, (word) => {
@@ -320,7 +342,7 @@ function smoothBroadcastCadence(text: string): string {
 
 export function prepareForTts(raw: string, voice = ''): string {
   const engine: 'pocket' | 'kokoro' = /^(?:am|bm|af|bf)_/.test(voice) ? 'kokoro' : 'pocket';
-  let text = sanitizeStaleVersions(stripMarkdownLinks(raw))
+  let text = scrubNonLatinForSpeech(sanitizeStaleVersions(stripMarkdownLinks(raw)))
     .replace(/```[\s\S]*?```/g, ' ')
     // Normalize curly Unicode quotes (prevents PocketTTS distorting opening syllables like “Run -> "ruin")
     .replace(/[“”]/g, ' ')

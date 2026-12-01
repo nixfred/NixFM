@@ -1448,7 +1448,63 @@ Bun.serve({
       );
     }
 
-    // === NIX/FM 2.0 APIs: Listener Geo Atlas, Cast Story Bible, Live Local Engine Telemetry ===
+    // === NIX/FM 2.0 APIs: Unified Status Contract, Listener Geo Atlas, Cast Story Bible, Live Local Engine Telemetry ===
+    if (path === '/api/v2/status' && req.method === 'GET') {
+      const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
+      const [prioMetas, queueMetas, bmSummary, ttsHealth] = await Promise.all([
+        listDirMetas(PRIORITY_DIR).catch(() => []),
+        listDirMetas(QUEUE_DIR).catch(() => []),
+        clipEngine.getBookmarkSummary().catch(() => null),
+        fetch('http://127.0.0.1:8881/health', { signal: AbortSignal.timeout(1200) })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+      ]);
+      const seg = current.segment;
+      const elapsedSec = seg && current.startedAt ? Math.max(0, (Date.now() - current.startedAt) / 1000) : 0;
+      return Response.json(
+        {
+          schemaVersion: 1,
+          ok: true,
+          station: 'NIX/FM 2.0',
+          onAir: Boolean(seg),
+          listeners: current.listeners,
+          elapsedSec: Number(elapsedSec.toFixed(1)),
+          upNextCount: prioMetas.length + queueMetas.length,
+          libraryCount: bmSummary ? bmSummary.count : 0,
+          nowPlaying: seg
+            ? {
+                id: seg.id,
+                type: seg.type,
+                title: seg.title,
+                subtitle: seg.subtitle,
+                durationSec: seg.durationSec,
+                sourceUrl: seg.sourceUrl,
+                artUrl: seg.artUrl ? `${publicOrigin}${seg.artUrl}` : `${publicOrigin}/v2/studio-hero-default.jpg`,
+                hosts: (seg.hosts || []).map((h) => h.name),
+                verifiedFred: Boolean(seg.verifiedFred),
+              }
+            : null,
+          tts: ttsHealth
+            ? {
+                ok: Boolean((ttsHealth as any).ok),
+                engine: (ttsHealth as any).engine || 'unknown',
+                larryEngine: (ttsHealth as any).larry_engine || 'unknown',
+                voiceCloning: Boolean((ttsHealth as any).voice_cloning),
+              }
+            : { ok: false },
+          urls: {
+            web: `${publicOrigin}/`,
+            stream: `${publicOrigin}/stream.mp3`,
+            library: `${publicOrigin}/library`,
+            performance: `${publicOrigin}/performance`,
+            llms: `${publicOrigin}/llms.txt`,
+            nowPlaying: `${publicOrigin}/api/now-playing`,
+          },
+        },
+        { headers: CORS_HEADERS },
+      );
+    }
+
     if (path === '/api/v2/geo' && req.method === 'GET') {
       const verifiedFred = isDirectVerifiedFred(req, peerIp);
       geoAtlas.recordVisit(req, peerIp, verifiedFred);

@@ -1089,6 +1089,22 @@ FORMAT RULES (STRICT):
     minute: '2-digit',
     hour12: true,
   });
+  const atlHour24 =
+    Number(
+      new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/New_York',
+        hour: 'numeric',
+        hour12: false,
+      }).format(new Date(roundedAirMs)),
+    ) % 24;
+  const timeOfDayGuard =
+    atlHour24 >= 5 && atlHour24 < 12
+      ? 'MORNING in Atlanta — NEVER say "tonight", "this evening", "after dark", or "late night"'
+      : atlHour24 >= 12 && atlHour24 < 17
+        ? 'AFTERNOON in Atlanta — NEVER say "this morning", "tonight", "after dark", or "late night"'
+        : atlHour24 >= 17 && atlHour24 < 22
+          ? 'EVENING in Atlanta — NEVER say "good morning", "this morning", or "early morning"'
+          : 'LATE NIGHT in Atlanta — NEVER say "good morning", "this afternoon", or "midday"';
 
   const shoutCtx = await fetchListenerShoutoutContext();
   const loreBlock = buildHostLorePromptBlock([host1.name, host2.name], loreJournal.recent(3), shoutCtx.cities, shoutCtx.directive);
@@ -1096,7 +1112,7 @@ FORMAT RULES (STRICT):
   const convoVibe = nextConvoVibe();
   const user = `${loreBlock}
 
-ESTIMATED ON-AIR ATLANTA TIME (rounded to nearest 5 min): ${atlantaNow} Eastern Time (if mentioning time, refer to it casually like "around ${atlantaNow.split(', ').pop()}" or time-of-day rather than claiming an exact minute)
+ESTIMATED ON-AIR ATLANTA TIME (rounded to nearest 5 min): ${atlantaNow} Eastern Time (${timeOfDayGuard}; if mentioning time, refer to it casually like "around ${atlantaNow.split(', ').pop()}" rather than claiming an exact minute)
 TOPIC: ${topic.title}
 SUBTITLE: ${topic.subtitle}
 SOURCE: ${topic.sourceLabel}
