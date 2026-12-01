@@ -105,7 +105,7 @@ function isPrivateOrLocalIp(rawIp: string): boolean {
   return false;
 }
 
-function isInternalNonListener(req: Request, rawPeerIp: string): boolean {
+export function isInternalNonListener(req: Request, rawPeerIp: string): boolean {
   const ip = rawPeerIp.replace(/^::ffff:/, '').trim();
   const trustedEdge = TUNNEL_CONNECTOR_IPS.has(ip);
   const cfIp = trustedEdge ? (req.headers.get('cf-connecting-ip') || '').trim() : '';
@@ -113,9 +113,15 @@ function isInternalNonListener(req: Request, rawPeerIp: string): boolean {
   const referer = (req.headers.get('referer') || '').trim();
   const url = new URL(req.url);
 
-  // Skip internal loopback probes, producer checks, curl, FFmpeg YouTube relay, and headless ?tv=1 capture
+  // Skip internal loopback probes, producer checks, curl, FFmpeg YouTube relay, headless ?tv=1 capture, and crawlers/link-unfurlers
   if (!cfIp && (ip.startsWith('127.') || ip === '::1')) return true;
-  if (/\b(?:curl|wget|lavf|ffmpeg|bun\/|nix-fm-|python-urllib|go-http-client|uptimerobot|pingdom)\b/i.test(ua)) return true;
+  if (
+    /\b(?:curl|wget|lavf|ffmpeg|bun\/|nix-fm-|python-urllib|python-requests|go-http-client|okhttp|uptimerobot|pingdom|headlesschrome|lighthouse|twitterbot|facebookexternalhit|meta-externalagent|discordbot|slackbot|whatsapp|telegrambot|applebot|googlebot|bingbot|bingpreview|duckduckbot|yandex|bytespider|gptbot|claudebot|anthropic|oai-searchbot|perplexitybot|semrush|ahrefs|mj12bot|dotbot|petalbot|slurp|spider|crawler|unfurl)\b/i.test(
+      ua,
+    )
+  ) {
+    return true;
+  }
   if (!cfIp && (url.searchParams.get('tv') === '1' || /[?&]tv=1\b/.test(referer))) return true;
   return false;
 }
@@ -353,9 +359,9 @@ export class ListenerGeoAtlas {
 
     const xffFirst = trustedEdge ? (req.headers.get('x-forwarded-for') || '').split(',')[0]?.trim() || '' : '';
     const clientIp = (trustedEdge ? (req.headers.get('cf-connecting-ip') || xffFirst || peer) : (peer || 'lan')).replace(/^::ffff:/, '').trim();
-    const ua = (req.headers.get('user-agent') || '').slice(0, 60);
-    // Daily salted hash — raw IP never touches disk, and server restarts never double-count open tabs!
-    const visitorId = createHash('sha256').update(`${this.getDailySalt()}|${clientIp}|${ua}`).digest('hex').slice(0, 16);
+    // Daily salted IP hash — raw IP never touches disk, server restarts never double-count open tabs,
+    // and Safari/iOS/mobile <audio> media UAs (e.g. AppleCoreMedia) stay unified with the same listener's browser tab!
+    const visitorId = createHash('sha256').update(`${this.getDailySalt()}|${clientIp}`).digest('hex').slice(0, 16);
 
     // 1. Fast path: Cloudflare managed location headers present
     if (cfCity && Number.isFinite(cfLat) && Number.isFinite(cfLon)) {
@@ -430,9 +436,9 @@ export class ListenerGeoAtlas {
 
     const recentCities = Array.from(this.cities.values())
       .sort((a, b) => {
-        const aLive = liveMap.has(a.key) ? 1 : 0;
-        const bLive = liveMap.has(b.key) ? 1 : 0;
-        if (aLive !== bLive) return bLive - aLive;
+        const aLiveCount = liveMap.get(a.key)?.listeners || 0;
+        const bLiveCount = liveMap.get(b.key)?.listeners || 0;
+        if (aLiveCount !== bLiveCount) return bLiveCount - aLiveCount;
         return new Date(b.lastSeen).getTime() - new Date(a.lastSeen).getTime();
       })
       .slice(0, 60)

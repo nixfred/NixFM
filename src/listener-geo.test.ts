@@ -1,0 +1,81 @@
+import { describe, expect, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { isInternalNonListener, ListenerGeoAtlas } from './listener-geo.ts';
+
+function makeCfReq(url: string, ip: string, ua: string, city: string, region: string, lat: string, lon: string): Request {
+  return new Request(url, {
+    headers: {
+      'user-agent': ua,
+      'cf-connecting-ip': ip,
+      'cf-ipcity': city,
+      'cf-region-code': region,
+      'cf-ipcountry': 'US',
+      'cf-iplatitude': lat,
+      'cf-iplongitude': lon,
+    },
+  });
+}
+
+describe('ListenerGeoAtlas live counts, dedupe & bot filtering', () => {
+  test('unifies browser tab UA and Safari/iOS AppleCoreMedia audio UA from the same IP into 1 live listener', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'nixfm-geo-test-'));
+    try {
+      const atlas = new ListenerGeoAtlas(dir);
+      await atlas.load();
+
+      // Same listener IP hitting /api/now-playing with Safari and /stream.mp3 with AppleCoreMedia
+      atlas.recordVisit(
+        makeCfReq('https://radio.nixfred.com/api/now-playing', '198.51.100.10', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) Safari/604.1', 'Fort Collins', 'CO', '40.585', '-105.084'),
+        '10.0.0.203',
+        false,
+      );
+      atlas.recordVisit(
+        makeCfReq('https://radio.nixfred.com/stream.mp3', '198.51.100.10', 'AppleCoreMedia/1.0.0.22A3354 (iPhone; U; CPU OS 18_0)', 'Fort Collins', 'CO', '40.585', '-105.084'),
+        '10.0.0.203',
+        false,
+      );
+
+      const snap = atlas.getSnapshot();
+      expect(snap.liveCount).toBe(1);
+      expect(snap.liveCities.length).toBe(1);
+      expect(snap.liveCities[0]!.label).toBe('Fort Collins, CO');
+      expect(snap.liveCities[0]!.listeners).toBe(1);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('filters bots, link unfurlers, YouTube FFmpeg Lavf relay, and ?tv=1 kiosk polls', () => {
+    expect(isInternalNonListener(new Request('http://10.0.0.46:7700/api/now-playing?tv=1', { headers: { 'user-agent': 'Mozilla/5.0 Chromium' } }), '10.0.0.128')).toBe(true);
+    expect(isInternalNonListener(new Request('http://10.0.0.46:7700/stream.mp3', { headers: { 'user-agent': 'Lavf/61.7.100' } }), '10.0.0.128')).toBe(true);
+    expect(isInternalNonListener(makeCfReq('https://radio.nixfred.com/', '198.51.100.55', 'Twitterbot/1.0', 'San Jose', 'CA', '37.338', '-121.886'), '10.0.0.203')).toBe(true);
+    expect(isInternalNonListener(makeCfReq('https://radio.nixfred.com/', '198.51.100.56', 'Discordbot/2.0', 'San Jose', 'CA', '37.338', '-121.886'), '10.0.0.203')).toBe(true);
+    expect(isInternalNonListener(makeCfReq('https://radio.nixfred.com/', '198.51.100.57', 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/130.0', 'San Jose', 'CA', '37.338', '-121.886'), '10.0.0.203')).toBe(true);
+    // Real listener passes
+    expect(isInternalNonListener(makeCfReq('https://radio.nixfred.com/api/now-playing', '198.51.100.99', 'Mozilla/5.0 (X11; Linux x86_64) Chrome/131.0', 'New York City', 'NY', '40.714', '-74.006'), '10.0.0.203')).toBe(false);
+  });
+
+  test('sorts live cities by liveListeners descending and liveCount matches sum of liveCities', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'nixfm-geo-sort-'));
+    try {
+      const atlas = new ListenerGeoAtlas(dir);
+      await atlas.load();
+
+      atlas.recordVisit(makeCfReq('https://radio.nixfred.com/api/now-playing', '198.51.100.1', 'Mozilla/5.0', 'New York City', 'NY', '40.714', '-74.006'), '10.0.0.203', false);
+      atlas.recordVisit(makeCfReq('https://radio.nixfred.com/api/now-playing', '198.51.100.2', 'Mozilla/5.0', 'Atlanta', 'GA', '33.749', '-84.388'), '10.0.0.203', false);
+      atlas.recordVisit(makeCfReq('https://radio.nixfred.com/api/now-playing', '198.51.100.3', 'Mozilla/5.0', 'Atlanta', 'GA', '33.749', '-84.388'), '10.0.0.203', false);
+
+      const snap = atlas.getSnapshot();
+      expect(snap.liveCount).toBe(3);
+      expect(snap.liveCities.reduce((a, b) => a + b.listeners, 0)).toBe(snap.liveCount);
+      expect(snap.recentCities[0]!.label).toBe('Atlanta, GA');
+      expect(snap.recentCities[0]!.liveListeners).toBe(2);
+      expect(snap.recentCities[1]!.label).toBe('New York City, NY');
+      expect(snap.recentCities[1]!.liveListeners).toBe(1);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});

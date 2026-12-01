@@ -6,7 +6,7 @@ import { appendFile, copyFile, mkdir, readdir, readFile, rename, rm, stat, write
 import { join } from 'node:path';
 import { CORE_CAST_PROFILES } from './cast-lore.ts';
 import { buildClipXShare, ClipEngine, renderClipPageHtml, renderLibraryPageHtml } from './clip-engine.ts';
-import { ListenerGeoAtlas } from './listener-geo.ts';
+import { isInternalNonListener, ListenerGeoAtlas } from './listener-geo.ts';
 import type { SegmentMeta } from './producer.ts';
 import { PublicRagIndex, screenListenerQuestion } from './rag.ts';
 import { checkUrlLive } from './urlguard.ts';
@@ -169,6 +169,9 @@ await mkdir(ART_DIR, { recursive: true });
 
 const geoAtlas = new ListenerGeoAtlas(STATE_DIR);
 await geoAtlas.load();
+// Track internal audio relays (e.g. nixfm-youtube FFmpeg Lavf) proxied through /stream.mp3
+// so Icecast's raw listener count doesn't count our own YouTube broadcast relay as a listener.
+let activeInternalStreamRelays = 0;
 
 // Text-only timestamped broadcast archive (/var/lib/nixfm/transcripts/YYYY-MM-DD.jsonl — zero audio)
 const archivedIds = new Set<string>();
@@ -1668,7 +1671,7 @@ Bun.serve({
         {
           station: 'NIX/FM',
           tagline: '24/7 Talk Radio from the Nix Universe',
-          listeners: current.listeners,
+          listeners: Math.max(0, current.listeners - activeInternalStreamRelays),
           verifiedFredViewer: verifiedFred,
           bookmarkCount: bmSummary ? bmSummary.count : 0,
           bookmarkedSegmentIds: verifiedFred && bmSummary ? bmSummary.segmentIds : [],
@@ -1992,22 +1995,42 @@ Bun.serve({
 
     if (path === '/stream.mp3') {
       let keepAlive: ReturnType<typeof setInterval> | null = null;
+      const isInternalRelay = isInternalNonListener(req, peerIp);
+      let relayReleased = false;
+      const releaseRelay = () => {
+        if (isInternalRelay && !relayReleased) {
+          relayReleased = true;
+          activeInternalStreamRelays = Math.max(0, activeInternalStreamRelays - 1);
+        }
+      };
       try {
         const verifiedFred = isDirectVerifiedFred(req, peerIp);
-        geoAtlas.recordVisit(req, peerIp, verifiedFred);
-        keepAlive = setInterval(() => {
+        if (isInternalRelay) {
+          activeInternalStreamRelays += 1;
+        } else {
           geoAtlas.recordVisit(req, peerIp, verifiedFred);
-        }, 30_000);
+          keepAlive = setInterval(() => {
+            geoAtlas.recordVisit(req, peerIp, verifiedFred);
+          }, 30_000);
+        }
         const timerRef = keepAlive;
-        req.signal.addEventListener('abort', () => clearInterval(timerRef), { once: true });
+        req.signal.addEventListener(
+          'abort',
+          () => {
+            if (timerRef) clearInterval(timerRef);
+            releaseRelay();
+          },
+          { once: true },
+        );
 
         const upstream = await fetch(`${ICECAST_URL}/stream.mp3`, {
           headers: { 'Icy-MetaData': '0' },
           signal: req.signal,
         });
         if (!upstream.ok || !upstream.body) {
-          clearInterval(timerRef);
+          if (timerRef) clearInterval(timerRef);
           keepAlive = null;
+          releaseRelay();
           return new Response('Stream offline', { status: 503 });
         }
         return new Response(upstream.body, {
@@ -2022,6 +2045,7 @@ Bun.serve({
         });
       } catch {
         if (keepAlive) clearInterval(keepAlive);
+        releaseRelay();
         return new Response('Stream unavailable', { status: 503 });
       }
     }
@@ -2499,7 +2523,8 @@ Bun.serve({
     const isV2Route = path === '/' || path === '/index.html' || path === '/v2' || path === '/v2/' || path === '/performance' || path === '/performance/';
 
     if (isV2Route) {
-      geoAtlas.recordVisit(req, peerIp, isDirectVerifiedFred(req, peerIp));
+      // Do NOT record a geo visit on raw HTML GET /: bots, link unfurlers, and pre-fetchers
+      // hit / without ever executing JS. Real browsers check in immediately via /api/now-playing and /stream.mp3.
       try {
         const html = await readFile(join(PUBLIC_DIR, 'v2', 'index.html'), 'utf8');
         const seg = current.segment;
