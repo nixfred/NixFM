@@ -1,6 +1,6 @@
 {
   "name": "nixfm-tech-pronunciation-lexicon",
-  "version": "2.1.2",
+  "version": "2.1.3",
   "description": "Comprehensive 800+ term smooth plain-English TTS phonetic respelling lexicon for Linux, Arch/Omarchy, AI/ML, networking, security, cloud, databases, audio, and developer terminology. Zero staccato hyphens, tuned for Kyutai PocketTTS and Kokoro.",
   "entries": [
     {
@@ -4316,6 +4316,138 @@
       "spoken": "D H H",
       "caseSensitive": true,
       "category": "creators"
+    },
+    {
+      "term": "UPS",
+      "spoken": "U P S",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "UPSs",
+      "spoken": "U P S ez",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "PSU",
+      "spoken": "P S U",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "PDU",
+      "spoken": "P D U",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "BMC",
+      "spoken": "B M C",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "IPMI",
+      "spoken": "I P M I",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "HBA",
+      "spoken": "H B A",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "JBOD",
+      "spoken": "J bod",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "SFF",
+      "spoken": "S F F",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "VRM",
+      "spoken": "V R M",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "TDP",
+      "spoken": "T D P",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "PoE",
+      "spoken": "P O E",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "ECC",
+      "spoken": "E C C",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "APC",
+      "spoken": "A P C",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "ATS",
+      "spoken": "A T S",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "DMZ",
+      "spoken": "D M Z",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "NTP",
+      "spoken": "N T P",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "SNMP",
+      "spoken": "S N M P",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "LED",
+      "spoken": "L E D",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "LEDs",
+      "spoken": "L E Deez",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "SAN",
+      "spoken": "S A N",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "DAS",
+      "spoken": "D A S",
+      "caseSensitive": true,
+      "category": "hardware"
     }
   ]
 }
