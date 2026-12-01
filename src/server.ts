@@ -825,7 +825,9 @@ async function researchXHandleForSpotlight(
   let displayName = cleanHandle;
   let bestSourceUrl = explicitStatusUrl || `https://x.com/${cleanHandle}`;
   let githubUser = '';
+  let gotXProfile = false;
 
+  // Layer 1: Paid X API v2 (when credits exist) — pulls profile, recent tweets, and direct @nixfred interactions
   if (bearer) {
     const hdrs = { Authorization: `Bearer ${bearer}`, 'User-Agent': 'NIX-FM-Spotlight/2.1' };
     try {
@@ -837,6 +839,7 @@ async function researchXHandleForSpotlight(
         const uJson = (await uRes.json()) as any;
         const u = uJson?.data;
         if (u?.id) {
+          gotXProfile = true;
           displayName = String(u.name || cleanHandle).replace(/[^\x20-\x7E]/g, '').trim() || cleanHandle;
           const m = u.public_metrics || {};
           const expandedUrl = u.entities?.url?.urls?.[0]?.expanded_url || u.url || '';
@@ -874,11 +877,53 @@ async function researchXHandleForSpotlight(
             }
           }
         }
+      } else {
+        console.warn(`[spotlight] X API v2 HTTP ${uRes.status} for @${cleanHandle} — falling back to free vxtwitter + GitHub`);
       }
-    } catch {}
+    } catch (err) {
+      console.warn(`[spotlight] X API v2 error for @${cleanHandle}: ${(err as Error).message}`);
+    }
   }
 
-  // Also check matching GitHub repos (either linked from X bio or matching handle!)
+  // Layer 2: Free, zero-key public profile fallback via api.vxtwitter.com (works even when X API credits = $0!)
+  if (!gotXProfile) {
+    try {
+      const vxRes = await fetch(`https://api.vxtwitter.com/${encodeURIComponent(cleanHandle)}`, {
+        headers: { 'User-Agent': 'NIX-FM-Spotlight/2.1' },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (vxRes.ok) {
+        const vx = (await vxRes.json()) as any;
+        if (vx?.screen_name || vx?.name) {
+          gotXProfile = true;
+          displayName = String(vx.name || cleanHandle).replace(/[^\x20-\x7E]/g, '').trim() || cleanHandle;
+          let bio = String(vx.description || '').replace(/\s+/g, ' ').trim();
+          const expandedLinks: string[] = [];
+          const tcoMatches = bio.match(/https?:\/\/t\.co\/[A-Za-z0-9]+/g) || [];
+          for (const shortUrl of tcoMatches.slice(0, 3)) {
+            try {
+              const r = await fetch(shortUrl, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(3000) });
+              const loc = r.headers.get('location') || '';
+              if (loc && /^https?:\/\//i.test(loc)) {
+                expandedLinks.push(loc);
+                bio = bio.replace(shortUrl, loc);
+              }
+            } catch {}
+          }
+          const ghMatch = /github\.com\/([A-Za-z0-9_-]+)/i.exec(`${bio} ${expandedLinks.join(' ')}`);
+          if (ghMatch?.[1]) githubUser = ghMatch[1];
+          facts.push(
+            `[X Profile @${vx.screen_name || cleanHandle}] Name: ${displayName}. Location: ${vx.location || 'online'}. Followers: ${vx.followers_count || 0}. Posts: ${vx.tweet_count || 0}. Joined: ${vx.created_at || 'unknown'}. Bio: "${bio}"${expandedLinks.length ? `. Links: ${expandedLinks.join(', ')}` : ''}`,
+          );
+          console.log(`[spotlight] fetched free vxtwitter profile for @${cleanHandle} (${displayName})`);
+        }
+      }
+    } catch (err) {
+      console.warn(`[spotlight] vxtwitter lookup failed for @${cleanHandle}: ${(err as Error).message}`);
+    }
+  }
+
+  // Layer 3: Public GitHub repos (either linked from X bio or matching handle!)
   const ghCandidate = githubUser || cleanHandle;
   try {
     const ghRes = await fetch(`https://api.github.com/users/${encodeURIComponent(ghCandidate)}/repos?sort=updated&per_page=8`, {
@@ -1352,8 +1397,23 @@ Bun.serve({
             isSpotlight = true;
             spotlightHandle = candidateHandle;
             spotlightTitle = spot.title;
-            facts = [...spot.facts, ...facts.slice(0, 4)];
-            sources = [spot.sourceUrl, ...sources.filter((s) => s !== spot.sourceUrl)];
+            // Keep spotlight facts strictly focused on the creator (drop unrelated Fred/Larry RAG chunks so the LLM stays on topic!)
+            const fredExtraNote = screened.question.replace(new RegExp(`@${candidateHandle}\\b`, 'gi'), '').trim();
+            facts = [
+              `PRIMARY FEATURE SUBJECT: ${spot.title} (${spot.sourceUrl}). Stay 100% focused on celebrating and unpacking THIS builder's real bio, skills, projects, and community connection — do NOT wander off into generic Fred/Larry meta-banter!`,
+              ...(fredExtraNote.length >= 3 ? [`[Fred's Studio Note] "${fredExtraNote}"`] : []),
+              ...spot.facts,
+            ];
+            sources = [spot.sourceUrl];
+          } else if (/^@[A-Za-z0-9_]{1,25}$/.test(screened.question.trim())) {
+            releaseSlot();
+            return Response.json(
+              {
+                ok: false,
+                error: `Could not fetch public X or GitHub profile for @${candidateHandle} — check the handle spelling or paste a direct X post link.`,
+              },
+              { status: 400, headers: CORS_HEADERS },
+            );
           }
         }
 

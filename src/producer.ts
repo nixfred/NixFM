@@ -1981,7 +1981,7 @@ Answer the listener's EXACT question ("${q.question}") with a 100% FRESH, CUSTOM
               ? `Direct Studio Line · ${host1.name} & Larry`
               : `Live Question ${fromWhere}`,
         topicSummary: isSpotlight
-          ? `Futuristic glass-walled near-future developer broadcast studio spotlighting open-source creator @${spotHandle}, glowing emerald-mint Linux workstation displays, broadcast console microphones, warm amber lighting, and a calm emerald cyberpunk monitor lizard wearing headphones`
+          ? `Sleek futuristic dark-glass tech workstation and broadcast studio desk honoring open-source builder @${spotHandle}, illuminated emerald-mint hardware schematics, glowing telemetry displays, and warm amber console lighting`
           : q.question,
         sourceUrl: verifiedQaSourceUrl,
         landmarkName: !isBoss && !isSpotlight && loc ? `Live Caller from ${loc}` : undefined,
