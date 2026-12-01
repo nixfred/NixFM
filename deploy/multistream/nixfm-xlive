@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # nixfm-xlive — Dead-simple manager for NIX/FM 2.0 Zero-Extra-CPU Multistream (YouTube Live + X Live)
 # Usage:
-#   nixfm-xlive setup    # 2-prompt setup for your dedicated NIXFM X Live Studio source key
-#   nixfm-xlive status   # Live health, CPU %, zero-copy status, and watchdog state
-#   nixfm-xlive on       # Enable & start X Live relay (zero effect on YouTube Live)
-#   nixfm-xlive off      # Stop & pause X Live relay (YouTube Live keeps rolling untouched)
-#   nixfm-xlive restart  # Restart X Live relay cleanly
-#   nixfm-xlive logs     # Tail recent X Live + Watchdog logs
+#   nixfm-xlive setup            # 2-prompt setup for your dedicated NIXFM X Live Studio source key
+#   nixfm-xlive chat <x-url>     # Attach X comment bridge to your live X post (budget-capped!)
+#   nixfm-xlive status           # Live health, CPU %, X comment bridge & daily API spend
+#   nixfm-xlive on               # Enable & start X Live relay (zero effect on YouTube Live)
+#   nixfm-xlive off              # Stop & pause X Live relay (YouTube Live keeps rolling untouched)
+#   nixfm-xlive restart          # Restart X Live relay cleanly
+#   nixfm-xlive logs             # Tail recent X Live + X Chat + Watchdog logs
 set -euo pipefail
 
 X_ENV="/etc/nixfm-youtube/x-live.env"
+X_CHAT_ENV="/etc/nixfm-youtube/x-chat.env"
 STATE_DIR="/var/lib/nixfm-multistream"
 
 cmd="${1:-status}"
@@ -76,9 +78,10 @@ EOF
 }
 
 cmd_status() {
-  local yt_act x_act wd_act
+  local yt_act x_act xc_act wd_act
   yt_act="$(systemctl is-active nixfm-youtube.service 2>/dev/null || true)"
   x_act="$(systemctl is-active nixfm-x-live.service 2>/dev/null || true)"
+  xc_act="$(systemctl is-active nixfm-x-chat.service 2>/dev/null || true)"
   wd_act="$(systemctl is-active nixfm-multistream-watchdog.timer 2>/dev/null || true)"
 
   local yt_cpu="0.0%" x_cpu="0.0%"
@@ -91,16 +94,53 @@ cmd_status() {
   echo "=== NIX/FM Zero-Extra-CPU Multistream Status ==="
   printf "  %-24s %s (ffmpeg pid=%s, cpu=%s)\n" "YouTube Primary Encoder:" "$yt_act" "${yt_ff:-none}" "$yt_cpu"
   printf "  %-24s %s (ffmpeg pid=%s, cpu=%s)\n" "X Live Zero-Copy Relay:" "$x_act" "${x_ff:-none}" "$x_cpu"
+  printf "  %-24s %s\n" "X Comments -> Larry:" "$xc_act"
   printf "  %-24s %s\n" "Multistream Watchdog:" "$wd_act"
   if [[ -f "${STATE_DIR}/x-live-state.json" ]]; then
     echo ""
     echo "  X Live State:"
     jq -r '"    phase=" + .phase + "  enabled=" + (.enabled|tostring) + "  quickDrops=" + (.quickDrops|tostring) + "\n    rtmp=" + .rtmpHost + "\n    note=" + .note + "\n    updated=" + .updatedAt' "${STATE_DIR}/x-live-state.json" 2>/dev/null || true
   fi
+  if [[ -f "${STATE_DIR}/x-chat-state.json" ]]; then
+    echo ""
+    echo "  X Comments Bridge:"
+    jq -r '"    tweet=" + .tweetId + "  broadcast=" + (.broadcastId // "none") + " (" + .broadcastState + ")\n    phase=" + .phase + "  sinceId=" + (.sinceId // "priming") + "\n    note=" + .note' "${STATE_DIR}/x-chat-state.json" 2>/dev/null || true
+  fi
+  if [[ -f "${STATE_DIR}/x-chat-budget.json" ]]; then
+    jq -r '"    budget (" + .dayKey + "): $" + (.estSpendUsd|tostring) + " / $" + (.dailyCapUsd|tostring) + " cap | calls=" + (.callsToday|tostring) + "/" + (.maxCallsPerDay|tostring) + " | tweets=" + (.tweetsReadToday|tostring) + " | sent_to_larry=" + (.forwardedToday|tostring)' "${STATE_DIR}/x-chat-budget.json" 2>/dev/null || true
+  fi
   if [[ ! -f "$X_ENV" ]]; then
     echo ""
     echo "  Next step: run 'nixfm-xlive setup' to plug in your NIXFM X Live Studio stream key."
   fi
+}
+
+cmd_chat() {
+  local raw="${2:-}"
+  if [[ -z "$raw" ]]; then
+    read -r -p "Paste your X livestream post URL (e.g. https://x.com/NixFred/status/...): " raw
+  fi
+  local tweet_id
+  tweet_id="$(printf '%s' "$raw" | grep -oE '[0-9]{15,22}' | tail -n1 || true)"
+  if [[ -z "$tweet_id" ]]; then
+    echo "Error: Could not find a tweet ID in '${raw}'."
+    exit 1
+  fi
+  local broadcast_id=""
+  broadcast_id="$(curl -s -m 8 "https://cdn.syndication.twimg.com/tweet-result?id=${tweet_id}&token=4f5g6h" | grep -oE 'broadcasts/[A-Za-z0-9_-]{8,}' | head -n1 | cut -d/ -f2 || true)"
+  local daily_cap="${X_CHAT_DAILY_BUDGET_USD:-0.35}"
+  sudo install -d -m 755 /etc/nixfm-youtube
+  sudo tee "$X_CHAT_ENV" >/dev/null <<EOF
+X_CHAT_TWEET_ID=${tweet_id}
+X_CHAT_BROADCAST_ID=${broadcast_id}
+X_CHAT_DAILY_BUDGET_USD=${daily_cap}
+X_CHAT_MAX_CALLS_PER_DAY=800
+EOF
+  sudo chown pi:pi "$X_CHAT_ENV"
+  sudo chmod 600 "$X_CHAT_ENV"
+  sudo systemctl enable --now nixfm-x-chat.service
+  sudo systemctl restart nixfm-x-chat.service
+  echo "X Comments Bridge armed for tweet ${tweet_id} (broadcast=${broadcast_id:-auto}, cap=\$${daily_cap}/day)."
 }
 
 cmd_on() {
@@ -130,18 +170,19 @@ cmd_restart() {
 }
 
 cmd_logs() {
-  journalctl -u nixfm-x-live.service -u nixfm-multistream-watchdog.service -n 40 --no-pager
+  journalctl -u nixfm-x-live.service -u nixfm-x-chat.service -u nixfm-multistream-watchdog.service -n 45 --no-pager
 }
 
 case "$cmd" in
   setup) cmd_setup ;;
+  chat) cmd_chat "$@" ;;
   status) cmd_status ;;
   on|start) cmd_on ;;
   off|stop) cmd_off ;;
   restart) cmd_restart ;;
   logs) cmd_logs ;;
   *)
-    echo "Usage: nixfm-xlive {setup|status|on|off|restart|logs}"
+    echo "Usage: nixfm-xlive {setup|chat <x-url>|status|on|off|restart|logs}"
     exit 1
     ;;
 esac

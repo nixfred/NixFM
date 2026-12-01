@@ -1,0 +1,20 @@
+[Unit]
+Description=NIX/FM 2.0 Budget-Capped X Live Comment -> On-Air Larry Bridge
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+Nice=10
+EnvironmentFile=/home/pi/.config/x-api/env
+EnvironmentFile=-/etc/nixfm-youtube/x-chat.env
+ExecStart=/home/pi/.local/share/mise/installs/bun/latest/bin/bun run /opt/nixfm-youtube/x-chat-bridge.ts
+Restart=always
+RestartSec=10
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target
