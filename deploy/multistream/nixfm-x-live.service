@@ -2,6 +2,7 @@
 Description=NIX/FM 2.0 Zero-CPU X Live Stream Relay (copies single-encode UDP feed)
 After=network-online.target nixfm-youtube.service
 Wants=network-online.target nixfm-youtube.service
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
