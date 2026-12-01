@@ -172,8 +172,41 @@ const ALL_CAST: CastMember[] = [...MALE_CAST, ...FEMALE_CAST, ...EXTRA_VOICES_CA
 const artEngine = new SegmentArtEngine(STATE_DIR);
 const loreJournal = new StudioLoreJournal(STATE_DIR);
 
+const SHOUTOUT_STATE_FILE = join(STATE_DIR, 'shoutout-cities.json');
 const shoutedCityLastAt = new Map<string, number>();
 let shoutoutTalkCounter = 0;
+
+async function loadShoutoutState(): Promise<void> {
+  try {
+    const raw = JSON.parse(await readFile(SHOUTOUT_STATE_FILE, 'utf8')) as {
+      cities?: Record<string, number>;
+      talkCounter?: number;
+    };
+    const cutoff = Date.now() - 7 * 86_400_000;
+    if (raw?.cities && typeof raw.cities === 'object') {
+      for (const [city, ts] of Object.entries(raw.cities)) {
+        const n = Number(ts);
+        if (Number.isFinite(n) && n >= cutoff) shoutedCityLastAt.set(city, n);
+      }
+    }
+    if (typeof raw?.talkCounter === 'number' && Number.isFinite(raw.talkCounter)) {
+      shoutoutTalkCounter = Math.max(0, Math.floor(raw.talkCounter));
+    }
+  } catch {}
+}
+
+async function saveShoutoutState(): Promise<void> {
+  const cutoff = Date.now() - 7 * 86_400_000;
+  const cities: Record<string, number> = {};
+  for (const [city, ts] of shoutedCityLastAt.entries()) {
+    if (ts >= cutoff) cities[city] = ts;
+    else shoutedCityLastAt.delete(city);
+  }
+  await writeFileAtomic(
+    SHOUTOUT_STATE_FILE,
+    JSON.stringify({ updatedAt: new Date().toISOString(), talkCounter: shoutoutTalkCounter, cities }, null, 2),
+  ).catch(() => {});
+}
 
 async function fetchListenerShoutoutContext(): Promise<{ cities: string[]; directive?: string }> {
   try {
@@ -198,6 +231,7 @@ async function fetchListenerShoutoutContext(): Promise<{ cities: string[]; direc
     );
     if (freshLiveNonAtl) {
       shoutedCityLastAt.set(freshLiveNonAtl.label, now);
+      void saveShoutoutState();
       return {
         cities: allLabels,
         directive: `Someone just lit up our real-time listener radar from ${freshLiveNonAtl.label}! Drop ONE quick, genuine, warm shoutout welcoming our listener in ${freshLiveNonAtl.label} (and you can mention the station radar has reached ${cityN} cities across ${countryN} countries). Keep it effortless and natural, 1 short sentence.`,
@@ -212,12 +246,14 @@ async function fetchListenerShoutoutContext(): Promise<{ cities: string[]; direc
       );
       if (freshRecent) {
         shoutedCityLastAt.set(freshRecent.label, now);
+        void saveShoutoutState();
         return {
           cities: allLabels,
           directive: `Give a quick, warm 1-sentence radio shoutout to listeners tuning in from ${freshRecent.label} (and our crew back home in Atlanta) on the global listener radar (${cityN} cities across ${countryN} countries). Keep it breezy and natural.`,
         };
       }
     }
+    void saveShoutoutState();
     return { cities: allLabels };
   } catch {
     return { cities: [] };
@@ -1223,7 +1259,19 @@ FORMAT RULES (STRICT):
           : 'LATE NIGHT in Atlanta — NEVER say "good morning", "this afternoon", or "midday"';
 
   const shoutCtx = await fetchListenerShoutoutContext();
-  const loreBlock = buildHostLorePromptBlock([host1.name, host2.name], loreJournal.recent(3), shoutCtx.cities, shoutCtx.directive);
+  const longTermMem = await loreJournal
+    .retrieveForPair([host1.name, host2.name], `${topic.title} ${topic.subtitle} ${topic.angle}`, {
+      ollamaUrl: OLLAMA_URL,
+      embedModel: process.env.OLLAMA_EMBED_MODEL || 'nomic-embed-text',
+    })
+    .catch(() => null);
+  const loreBlock = buildHostLorePromptBlock(
+    [host1.name, host2.name],
+    loreJournal.recent(3),
+    shoutCtx.cities,
+    shoutCtx.directive,
+    longTermMem,
+  );
   const liveHexLine = await buildLiveHexPromptLine();
 
   const convoVibe = nextConvoVibe();
@@ -1365,6 +1413,16 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
     .record([host1.name, host2.name], `${host1.name} and ${host2.name} riffed on "${topic.title.slice(0, 72)}" on air.`)
     .catch(() => {});
   await captureHexMention(verifiedTurns).catch(() => {});
+  // Off-critical-path cheap LLM extraction of durable per-host jokes/opinions/relationships (never runs on Q&A!)
+  void loreJournal
+    .extractFromTalk({
+      hosts: [host1.name, host2.name],
+      topicTitle: topic.title,
+      turns: verifiedTurns,
+      ollamaUrl: OLLAMA_URL,
+      model: process.env.MEMORY_EXTRACT_MODEL || FALLBACK_MODEL || PRIMARY_MODEL,
+    })
+    .catch(() => {});
   console.log(
     `[producer] built ${isDeepDive ? 'STATION DEEP DIVE' : isDebate ? 'STEEL-MAN DEBATE' : isNews ? 'NEWS TALK' : isLarryGuest ? 'LARRY GUEST TALK' : 'TALK'} ${id} (${durationSec.toFixed(1)}s, ${verifiedTurns.length} turns, ${sfxCount} SFX, voices=${host1.name}:${host1.voice} + ${host2.name}:${host2.voice}) — ${topic.title}`,
   );
@@ -2347,6 +2405,7 @@ async function main() {
   await streetAtlScheduler.load();
   await artEngine.init();
   await loreJournal.load();
+  await loadShoutoutState();
 
   const takeoverDeps: TakeoverDeps = {
     stateDir: STATE_DIR,

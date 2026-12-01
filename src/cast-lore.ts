@@ -3,7 +3,7 @@
 // Every host has a distinct portrait, bio, Fred friendship origin, quirks, and inter-host chemistry
 // injected directly into local Ollama prompts so hosts know their bios, the web page, and live listeners.
 
-import { readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export interface CastProfile {
@@ -30,6 +30,34 @@ export interface LoreMoment {
   timestamp: string;
   hosts: string[];
   note: string;
+}
+
+export type HostMemoryKind = 'opinion' | 'joke' | 'nickname' | 'callback';
+
+export interface HostMemoryItem {
+  id: string;
+  host: string;
+  kind: HostMemoryKind;
+  text: string;
+  tags: string[];
+  score: number;
+  createdAt: string;
+  lastUsedAt?: string;
+  uses: number;
+}
+
+export interface PairRelationship {
+  pairKey: string;
+  hosts: [string, string];
+  dynamic: string;
+  note: string;
+  updatedAt: string;
+}
+
+export interface RetrievedHostMemory {
+  items: HostMemoryItem[];
+  pair: PairRelationship | null;
+  priorLine: string | null;
 }
 
 export const CORE_CAST_PROFILES: CastProfile[] = [
@@ -260,6 +288,7 @@ export function buildHostLorePromptBlock(
   recentLore: LoreMoment[],
   liveCities: string[],
   shoutoutDirective?: string,
+  longTermMemory?: RetrievedHostMemory | null,
 ): string {
   const profiles = hostNames.map((n) => lookupCastProfile(n)).filter((p): p is CastProfile => Boolean(p));
   const lines: string[] = [];
@@ -282,7 +311,34 @@ export function buildHostLorePromptBlock(
       `LIVE LISTENER RADAR: People are tuned in right now or recently from: ${liveCities.slice(0, 5).join(', ')}. You may drop one quick, warm, natural city shoutout if it fits smoothly.`,
     );
   }
-  if (recentLore.length > 0) {
+
+  // Long-term per-host memory + pair dynamic + prior transcript callback (hard-capped to ~300 tokens / 1050 chars)
+  const memParts: string[] = [];
+  let memChars = 0;
+  const MEM_CHAR_BUDGET = 1050;
+  const pushMemLine = (line: string) => {
+    if (!line || memChars + line.length + 1 > MEM_CHAR_BUDGET) return;
+    memParts.push(line);
+    memChars += line.length + 1;
+  };
+  if (longTermMemory) {
+    if (longTermMemory.pair) {
+      pushMemLine(
+        `Pair dynamic (${longTermMemory.pair.hosts[0]} & ${longTermMemory.pair.hosts[1]} - ${longTermMemory.pair.dynamic}): ${longTermMemory.pair.note}`,
+      );
+    }
+    for (const item of longTermMemory.items.slice(0, 4)) {
+      pushMemLine(`- ${item.host} (${item.kind}): ${item.text}`);
+    }
+    if (longTermMemory.priorLine) {
+      pushMemLine(longTermMemory.priorLine);
+    }
+  }
+  if (memParts.length > 0) {
+    lines.push(
+      `CAST LONG-TERM MEMORY (use AT MOST ONE as a light, natural callback if it fits; NEVER force it):\n${memParts.join('\n')}`,
+    );
+  } else if (recentLore.length > 0) {
     lines.push(
       `RECENT STUDIO CONTINUITY (optional light callback if natural): ${recentLore.slice(0, 3).map((m) => m.note).join(' | ')}`,
     );
@@ -290,12 +346,117 @@ export function buildHostLorePromptBlock(
   return lines.join('\n');
 }
 
+interface HostMemoryFile {
+  version: number;
+  updatedAt: string;
+  byHost: Record<string, HostMemoryItem[]>;
+  pairs: Record<string, PairRelationship>;
+}
+
+const MEMORY_STOPWORDS = new Set([
+  'about', 'after', 'again', 'being', 'could', 'every', 'first', 'from', 'have', 'here',
+  'into', 'just', 'like', 'make', 'more', 'most', 'only', 'other', 'over', 'really',
+  'right', 'said', 'same', 'should', 'some', 'still', 'that', 'their', 'them', 'then',
+  'there', 'these', 'they', 'thing', 'this', 'through', 'very', 'want', 'were', 'what',
+  'when', 'where', 'which', 'while', 'with', 'would', 'your', 'nixfm', 'radio', 'show',
+]);
+
+const UNSAFE_MEMORY_RE =
+  /(?:\b(?:\d{1,3}\.){3}\d{1,3}\b|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|\b(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}\b|\b(?:password|api[_ -]?key|secret|token|bearer|ssh[- ]?key|salary|ssn|medical|health|address|home address|family|wife|kids|children|listener|caller|blueally|nutanix|miessler)\b|\/(?:etc|home|var|opt|run)\/)/i;
+
+export function isSafeShowMemory(text: string): boolean {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (clean.length < 10 || clean.length > 160) return false;
+  if (UNSAFE_MEMORY_RE.test(clean)) return false;
+  return true;
+}
+
+function tokenizeMemory(text: string): Set<string> {
+  const tokens = text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !MEMORY_STOPWORDS.has(w));
+  return new Set(tokens);
+}
+
+function jaccardSim(a: Set<string>, b: Set<string>): number {
+  if (a.size === 0 || b.size === 0) return 0;
+  let inter = 0;
+  for (const w of a) if (b.has(w)) inter += 1;
+  return inter / (a.size + b.size - inter);
+}
+
+function pairKeyFor(h1: string, h2: string): string {
+  return [h1.trim().toLowerCase(), h2.trim().toLowerCase()].sort().join('|');
+}
+
+function decayedScore(item: HostMemoryItem, nowMs = Date.now()): number {
+  const createdMs = Date.parse(item.createdAt) || nowMs;
+  const ageDays = Math.max(0, (nowMs - createdMs) / 86_400_000);
+  // 21-day half-life decay so durable week-scale jokes stick while old low-value lines fade out
+  return item.score * Math.exp(-ageDays / 21);
+}
+
+function cosineSim(a: number[], b: number[]): number {
+  if (a.length === 0 || a.length !== b.length) return 0;
+  let dot = 0;
+  let na = 0;
+  let nb = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i]! * b[i]!;
+    na += a[i]! * a[i]!;
+    nb += b[i]! * b[i]!;
+  }
+  const denom = Math.sqrt(na) * Math.sqrt(nb);
+  return denom > 0 ? dot / denom : 0;
+}
+
+const DEFAULT_PAIRS: Record<string, PairRelationship> = {
+  'larry|stuart': {
+    pairKey: 'larry|stuart',
+    hosts: ['Larry', 'Stuart'],
+    dynamic: 'friendly studio feud',
+    note: 'Stuart guards the -16 LUFS compressor like sacred ground whenever Larry reaches for the rack.',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+  },
+  'devon|maya': {
+    pairKey: 'devon|maya',
+    hosts: ['Devon', 'Maya'],
+    dynamic: 'design vs bare-metal banter',
+    note: 'Maya threatens to confiscate Devon\'s keyboard whenever a Proxmox dashboard grows a page scrollbar.',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+  },
+  'anna|larry': {
+    pairKey: 'anna|larry',
+    hosts: ['Anna', 'Larry'],
+    dynamic: 'running benchmark bet',
+    note: 'Anna keeps receipts on every tokens-per-second bet with Larry over local GPU speed.',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+  },
+  'claire|larry': {
+    pairKey: 'claire|larry',
+    hosts: ['Claire', 'Larry'],
+    dynamic: 'zero-trust sparring partners',
+    note: 'Claire is the only host who routinely out-stubborns Larry on threat models and firewall rules.',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+  },
+};
+
 export class StudioLoreJournal {
+  private readonly stateDir: string;
   private readonly filePath: string;
+  private readonly memoryPath: string;
+  private readonly transcriptsDir: string;
   private moments: LoreMoment[] = [];
+  private memory: HostMemoryFile | null = null;
+  private readonly embedCache = new Map<string, number[]>();
 
   constructor(stateDir: string) {
+    this.stateDir = stateDir;
     this.filePath = join(stateDir, 'studio-lore.json');
+    this.memoryPath = join(stateDir, 'host-memory.json');
+    this.transcriptsDir = join(stateDir, 'transcripts');
   }
 
   async load(): Promise<void> {
@@ -324,6 +485,48 @@ export class StudioLoreJournal {
         },
       ];
     }
+
+    await this.loadHostMemory();
+  }
+
+  private async loadHostMemory(): Promise<void> {
+    try {
+      const rawText = await readFile(this.memoryPath, 'utf8');
+      const parsed = JSON.parse(rawText) as Partial<HostMemoryFile>;
+      if (!parsed || typeof parsed !== 'object' || typeof parsed.byHost !== 'object' || typeof parsed.pairs !== 'object') {
+        throw new Error('invalid host-memory.json shape');
+      }
+      this.memory = {
+        version: Number(parsed.version) || 1,
+        updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
+        byHost: parsed.byHost as Record<string, HostMemoryItem[]>,
+        pairs: { ...DEFAULT_PAIRS, ...(parsed.pairs as Record<string, PairRelationship>) },
+      };
+    } catch (err: any) {
+      if (err?.code === 'ENOENT') {
+        this.memory = {
+          version: 1,
+          updatedAt: new Date().toISOString(),
+          byHost: {},
+          pairs: { ...DEFAULT_PAIRS },
+        };
+      } else {
+        console.warn(`[lore] host-memory.json corrupt (${(err as Error)?.message || 'parse error'}) — falling back to StudioLoreJournal FIFO`);
+        this.memory = null;
+      }
+    }
+  }
+
+  private async saveHostMemory(): Promise<void> {
+    if (!this.memory) return;
+    this.memory.updatedAt = new Date().toISOString();
+    const tmp = `${this.memoryPath}.${process.pid}.${Math.random().toString(36).slice(2, 6)}.tmp`;
+    try {
+      await writeFile(tmp, JSON.stringify(this.memory, null, 2));
+      await rename(tmp, this.memoryPath);
+    } catch {
+      await rm(tmp, { force: true }).catch(() => {});
+    }
   }
 
   recent(limit = 4): LoreMoment[] {
@@ -347,5 +550,346 @@ export class StudioLoreJournal {
     } catch {
       await rm(tmp, { force: true }).catch(() => {});
     }
+  }
+
+  addHostItems(
+    items: Array<{ host: string; kind: HostMemoryKind; text: string; tags?: string[] }>,
+    pair?: { hosts: [string, string]; dynamic: string; note: string } | null,
+  ): number {
+    if (!this.memory) {
+      this.memory = { version: 1, updatedAt: new Date().toISOString(), byHost: {}, pairs: { ...DEFAULT_PAIRS } };
+    }
+    const nowIso = new Date().toISOString();
+    const nowMs = Date.now();
+    const perHostAdded = new Map<string, number>();
+    let totalSaved = 0;
+
+    for (const raw of items) {
+      const hostName = lookupCastProfile(raw.host)?.name || String(raw.host || '').trim();
+      const hostKey = hostName.toLowerCase();
+      if (!hostKey || !lookupCastProfile(hostKey)) continue;
+      if ((perHostAdded.get(hostKey) || 0) >= 3) continue; // max 3 durable items per host per talk
+
+      const text = String(raw.text || '').replace(/\s+/g, ' ').trim().slice(0, 130);
+      if (!isSafeShowMemory(text)) continue;
+
+      const kind: HostMemoryKind =
+        raw.kind === 'opinion' || raw.kind === 'joke' || raw.kind === 'nickname' || raw.kind === 'callback'
+          ? raw.kind
+          : 'opinion';
+      const tags = Array.isArray(raw.tags)
+        ? raw.tags
+            .map((t) => String(t || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24))
+            .filter(Boolean)
+            .slice(0, 5)
+        : Array.from(tokenizeMemory(text)).slice(0, 5);
+
+      const list = this.memory.byHost[hostKey] || [];
+      const candTokens = tokenizeMemory(text);
+      const dup = list.find((m) => jaccardSim(tokenizeMemory(m.text), candTokens) >= 0.58);
+      if (dup) {
+        dup.score = Math.min(3.0, Number((dup.score + 0.35).toFixed(2)));
+        dup.createdAt = nowIso;
+        dup.tags = Array.from(new Set([...dup.tags, ...tags])).slice(0, 6);
+      } else {
+        list.push({
+          id: `hm-${nowMs}-${Math.random().toString(36).slice(2, 6)}`,
+          host: hostName,
+          kind,
+          text,
+          tags,
+          score: 1.0,
+          createdAt: nowIso,
+          uses: 0,
+        });
+      }
+      // Decay + prune to cap 24 durable memories per host
+      this.memory.byHost[hostKey] = list
+        .filter((m) => decayedScore(m, nowMs) >= 0.15)
+        .sort((a, b) => decayedScore(b, nowMs) - decayedScore(a, nowMs))
+        .slice(0, 24);
+      perHostAdded.set(hostKey, (perHostAdded.get(hostKey) || 0) + 1);
+      totalSaved += 1;
+    }
+
+    if (pair && pair.hosts[0] && pair.hosts[1] && isSafeShowMemory(pair.note)) {
+      const p1 = lookupCastProfile(pair.hosts[0])?.name;
+      const p2 = lookupCastProfile(pair.hosts[1])?.name;
+      if (p1 && p2 && p1 !== p2) {
+        const key = pairKeyFor(p1, p2);
+        const sorted: [string, string] = p1 < p2 ? [p1, p2] : [p2, p1];
+        this.memory.pairs[key] = {
+          pairKey: key,
+          hosts: sorted,
+          dynamic: String(pair.dynamic || 'studio banter').replace(/\s+/g, ' ').trim().slice(0, 48),
+          note: String(pair.note).replace(/\s+/g, ' ').trim().slice(0, 140),
+          updatedAt: nowIso,
+        };
+        const pairEntries = Object.entries(this.memory.pairs)
+          .sort((a, b) => Date.parse(b[1].updatedAt) - Date.parse(a[1].updatedAt))
+          .slice(0, 24);
+        this.memory.pairs = Object.fromEntries(pairEntries);
+      }
+    }
+
+    return totalSaved;
+  }
+
+  async extractFromTalk(opts: {
+    hosts: [string, string];
+    topicTitle: string;
+    turns: Array<{ name: string; text: string }>;
+    ollamaUrl: string;
+    model: string;
+  }): Promise<number> {
+    if (!this.memory || opts.turns.length < 4) return 0;
+    const [h1, h2] = opts.hosts;
+    const transcript = opts.turns
+      .slice(0, 14)
+      .map((t) => `${t.name}: ${t.text}`)
+      .join('\n')
+      .slice(0, 3200);
+
+    const sys =
+      'Extract durable show-bible character memories from a fictional NIX/FM radio script. Output STRICT JSON only with keys "items" and optional "pair". ' +
+      'Rules: ONLY fictional on-air cast opinions, running jokes, nicknames, or studio disagreements between the two hosts. ' +
+      'NEVER include private facts about real people, listeners, callers, IPs, emails, passwords, or secrets. ' +
+      'At most 2-3 short items per host (<= 115 chars each). If nothing memorable happened, return {"items":[]}.';
+    const usr = `Hosts: ${h1} and ${h2}\nTopic: ${opts.topicTitle}\n\nScript:\n${transcript}\n\nReturn JSON: {"items":[{"host":"${h1}","kind":"opinion|joke|nickname|callback","text":"...","tags":["..."]}],"pair":{"dynamic":"...","note":"..."}}`;
+
+    try {
+      const res = await fetch(`${opts.ollamaUrl.replace(/\/+$/, '')}/v1/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ollama' },
+        body: JSON.stringify({
+          model: opts.model,
+          temperature: 0.25,
+          max_tokens: 340,
+          messages: [
+            { role: 'system', content: sys },
+            { role: 'user', content: usr },
+          ],
+        }),
+        signal: AbortSignal.timeout(22_000),
+      });
+      if (!res.ok) return 0;
+      const data = (await res.json()) as any;
+      const raw = String(data?.choices?.[0]?.message?.content || '').trim();
+      const jsonMatch = raw.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) return 0;
+      const parsed = JSON.parse(jsonMatch[0]) as {
+        items?: Array<{ host: string; kind: HostMemoryKind; text: string; tags?: string[] }>;
+        pair?: { dynamic?: string; note?: string } | null;
+      };
+      const pairObj =
+        parsed?.pair?.note && isSafeShowMemory(parsed.pair.note)
+          ? { hosts: [h1, h2] as [string, string], dynamic: String(parsed.pair.dynamic || 'studio banter'), note: parsed.pair.note }
+          : null;
+      const saved = this.addHostItems(Array.isArray(parsed?.items) ? parsed.items : [], pairObj);
+      if (saved > 0 || pairObj) {
+        await this.saveHostMemory();
+        console.log(`[lore] extracted ${saved} long-term host memories for ${h1}/${h2}`);
+      }
+      return saved;
+    } catch (err) {
+      console.warn(`[lore] memory extraction skipped: ${(err as Error).message}`);
+      return 0;
+    }
+  }
+
+  private async embedShort(text: string, ollamaUrl: string, embedModel: string): Promise<number[] | null> {
+    const key = text.slice(0, 200);
+    const cached = this.embedCache.get(key);
+    if (cached) return cached;
+    try {
+      const res = await fetch(`${ollamaUrl.replace(/\/+$/, '')}/api/embed`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: embedModel, input: key }),
+        signal: AbortSignal.timeout(2000),
+      });
+      if (!res.ok) return null;
+      const d = (await res.json()) as { embeddings?: number[][]; embedding?: number[] };
+      const vec = Array.isArray(d?.embeddings?.[0]) ? d.embeddings[0] : Array.isArray(d?.embedding) ? d.embedding : null;
+      if (!vec || vec.length === 0) return null;
+      this.embedCache.set(key, vec);
+      if (this.embedCache.size > 400) {
+        const oldest = this.embedCache.keys().next().value;
+        if (oldest) this.embedCache.delete(oldest);
+      }
+      return vec;
+    } catch {
+      return null;
+    }
+  }
+
+  async recallPriorTopicLine(
+    hostNames: string[],
+    topicText: string,
+    opts?: { ollamaUrl?: string; embedModel?: string; minAgeMs?: number },
+  ): Promise<string | null> {
+    const queryTokens = tokenizeMemory(topicText);
+    if (queryTokens.size < 2) return null;
+    const hostSet = new Set(hostNames.map((n) => n.trim().toLowerCase()));
+    const nowMs = Date.now();
+    const minAgeMs = opts?.minAgeMs ?? 2 * 3600_000;
+
+    let files: string[];
+    try {
+      files = (await readdir(this.transcriptsDir))
+        .filter((f) => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(f))
+        .sort()
+        .slice(-14)
+        .reverse();
+    } catch {
+      return null;
+    }
+
+    interface CandidateLine {
+      host: string;
+      title: string;
+      text: string;
+      ageDays: number;
+      kwScore: number;
+    }
+    const candidates: CandidateLine[] = [];
+
+    for (const fn of files) {
+      let content = '';
+      try {
+        content = await readFile(join(this.transcriptsDir, fn), 'utf8');
+      } catch {
+        continue;
+      }
+      for (const rawLine of content.split('\n')) {
+        if (!rawLine.trim()) continue;
+        let rec: any;
+        try {
+          rec = JSON.parse(rawLine);
+        } catch {
+          continue;
+        }
+        const segId = String(rec?.id || '');
+        const title = String(rec?.title || '');
+        const segType = String(rec?.type || '');
+        // Skip bumpers, listener Q&A, voice call-ins, and spots to avoid ever recalling private listener info
+        if (segType === 'bumper' || /-qa-|-boss-|-spot-|-bumper-/.test(segId) || /listener|call-in|question/i.test(title)) {
+          continue;
+        }
+        const startedMs = Date.parse(String(rec?.startedAt || rec?.createdAt || '')) || 0;
+        if (startedMs > 0 && nowMs - startedMs < minAgeMs) continue;
+
+        const hostMap = new Map<string, string>();
+        for (const h of Array.isArray(rec?.hosts) ? rec.hosts : []) {
+          if (h?.slot && h?.name) hostMap.set(String(h.slot), String(h.name));
+        }
+
+        const titleTokens = tokenizeMemory(title);
+        const titleOverlap = jaccardSim(queryTokens, titleTokens);
+
+        for (const line of Array.isArray(rec?.lines) ? rec.lines : []) {
+          const spkName = String(line?.name || hostMap.get(String(line?.speaker || '')) || '').trim();
+          if (!spkName || !hostSet.has(spkName.toLowerCase())) continue;
+          const text = String(line?.text || '').replace(/\s+/g, ' ').trim();
+          if (text.length < 30 || !isSafeShowMemory(text.slice(0, 150))) continue;
+          const lineTokens = tokenizeMemory(`${title} ${text}`);
+          let hits = 0;
+          for (const w of queryTokens) if (lineTokens.has(w)) hits += 1;
+          if (hits < 2) continue;
+          const kwScore = Math.min(1, hits / Math.min(5, queryTokens.size) * 0.75 + titleOverlap * 0.4);
+          if (kwScore >= 0.36) {
+            const ageDays = startedMs > 0 ? Math.max(0, Math.round((nowMs - startedMs) / 86_400_000)) : 1;
+            candidates.push({ host: spkName, title: title.slice(0, 64), text: text.slice(0, 125), ageDays, kwScore });
+          }
+        }
+      }
+      if (candidates.length >= 40) break;
+    }
+
+    if (candidates.length === 0) return null;
+    candidates.sort((a, b) => b.kwScore - a.kwScore);
+    const top = candidates.slice(0, 6);
+
+    let best = top[0]!;
+    let bestScore = best.kwScore;
+
+    if (opts?.ollamaUrl && top.length > 1) {
+      const embedModel = opts.embedModel || 'nomic-embed-text';
+      const qVec = await this.embedShort(topicText, opts.ollamaUrl, embedModel);
+      if (qVec) {
+        for (const c of top) {
+          const cVec = await this.embedShort(`${c.title}: ${c.text}`, opts.ollamaUrl, embedModel);
+          const sim = cVec ? cosineSim(qVec, cVec) : 0;
+          const combined = cVec ? 0.6 * sim + 0.4 * c.kwScore : c.kwScore;
+          if (combined > bestScore) {
+            bestScore = combined;
+            best = c;
+          }
+        }
+      }
+    }
+
+    if (bestScore < 0.42) return null;
+    const when = best.ageDays <= 0 ? 'earlier today' : best.ageDays === 1 ? 'yesterday' : `${best.ageDays} days ago`;
+    return `You said this before (${when}): ${best.host} previously remarked on "${best.title}": "${best.text}"`;
+  }
+
+  async retrieveForPair(
+    hostNames: [string, string],
+    topicText: string,
+    opts?: { ollamaUrl?: string; embedModel?: string; skipTranscriptRecall?: boolean },
+  ): Promise<RetrievedHostMemory | null> {
+    if (!this.memory) return null;
+    const nowMs = Date.now();
+    const topicTokens = tokenizeMemory(topicText);
+    const scored: Array<{ item: HostMemoryItem; rank: number }> = [];
+
+    for (const h of hostNames) {
+      const key = h.trim().toLowerCase();
+      const list = this.memory.byHost[key] || [];
+      for (const item of list) {
+        const base = decayedScore(item, nowMs);
+        if (base < 0.15) continue;
+        const itemTokens = new Set([...tokenizeMemory(item.text), ...item.tags]);
+        let overlap = 0;
+        for (const w of topicTokens) if (itemTokens.has(w)) overlap += 1;
+        // Favor topic-relevant memories + fresh/less-used jokes
+        const usePenalty = item.lastUsedAt && nowMs - Date.parse(item.lastUsedAt) < 4 * 3600_000 ? 0.4 : 1.0;
+        const rank = (base + overlap * 0.85) * usePenalty;
+        scored.push({ item, rank });
+      }
+    }
+
+    scored.sort((a, b) => b.rank - a.rank);
+    const picked: HostMemoryItem[] = [];
+    const perHostCount = new Map<string, number>();
+    for (const s of scored) {
+      if (picked.length >= 4) break;
+      const hk = s.item.host.toLowerCase();
+      if ((perHostCount.get(hk) || 0) >= 2) continue;
+      picked.push(s.item);
+      perHostCount.set(hk, (perHostCount.get(hk) || 0) + 1);
+    }
+
+    // Mark retrieved memories so we rotate callbacks naturally
+    if (picked.length > 0) {
+      const usedIso = new Date(nowMs).toISOString();
+      for (const p of picked) {
+        p.lastUsedAt = usedIso;
+        p.uses = (p.uses || 0) + 1;
+      }
+      void this.saveHostMemory();
+    }
+
+    const pair = this.memory.pairs[pairKeyFor(hostNames[0], hostNames[1])] || null;
+    const priorLine = opts?.skipTranscriptRecall
+      ? null
+      : await this.recallPriorTopicLine(hostNames, topicText, {
+          ollamaUrl: opts?.ollamaUrl,
+          embedModel: opts?.embedModel,
+        }).catch(() => null);
+
+    if (picked.length === 0 && !pair && !priorLine) return null;
+    return { items: picked, pair, priorLine };
   }
 }
