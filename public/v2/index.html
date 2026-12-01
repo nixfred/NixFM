@@ -2762,7 +2762,7 @@ ciRecBtn?.addEventListener('click', async () => {
         fd.append('audio', blob, 'callin.webm');
         fd.append('name', ciName.value.trim());
         fd.append('location', ciLoc.value.trim());
-        const r = await fetch('/api/ask-voice', { method: 'POST', body: fd });
+        const r = await fetch('/api/ask-voice', { method: 'POST', body: fd, credentials: 'same-origin' });
         const d = await r.json();
         if (!r.ok || !d.ok) throw new Error(d.error || 'Call-in failed');
         closeCallInModal();

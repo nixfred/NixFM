@@ -98,6 +98,38 @@ async function runFfmpegCmd(args: string[]): Promise<{ code: number; stderr: str
   return { code, stderr };
 }
 
+async function probeAudioDurationSec(filePath: string): Promise<number> {
+  const p = Bun.spawn(
+    ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', filePath],
+    { stdout: 'pipe', stderr: 'ignore' },
+  );
+  const [stdout, code] = await Promise.all([new Response(p.stdout).text(), p.exited]);
+  if (code !== 0) return 0;
+  const v = Number(stdout.trim());
+  return Number.isFinite(v) ? v : 0;
+}
+
+// Catch unverified public listeners trying to impersonate Fred Nix on either typed Q&A or live voice call-ins
+// without false-positiving on regular listeners who are merely talking TO or ABOUT Fred ("Hey Fred, love the show!").
+function detectFredImpersonator(name: string, text: string): { isImpersonator: boolean; claimedAs: string } {
+  const cleanName = (name || '').trim();
+  const cleanText = (text || '').trim();
+  const nameLooksLikeFred =
+    /^(?:@?nixfred|fred(?:\s+nix)?|freddy(?:\s+nix)?|frederick(?:\s+nix)?|nix|spike(?:\s+nix)?|boss|the\s+boss|station\s+owner|owner|admin|creator)$/i.test(
+      cleanName,
+    ) || /\b(?:fred\s+nix|nixfred|spike\s+nix)\b/i.test(cleanName);
+  const textClaimsToBeFred =
+    /\b(?:this\s+is|it'?s(?:\s+me,?)?|i'?m|i\s+am|call(?:ing)?\s+(?:in\s+)?as|speaking\s+as)\s+(?:fred(?:\s+nix)?|freddy|nixfred|@?nix|spike(?:\s+nix)?|the\s+(?:real\s+)?(?:fred|nix|boss|owner|founder|creator)|your\s+(?:boss|creator|owner|maker))\b/i.test(
+      cleanText,
+    ) ||
+    /\b(?:hey\s+(?:larry|studio|crew|guys)[,!.\s]+(?:it'?s|this\s+is)\s+(?:me|fred|nix|spike|the\s+boss))\b/i.test(cleanText) ||
+    /\bmy\s+name\s+is\s+(?:fred(?:\s+nix)?|nixfred|spike\s+nix)\b/i.test(cleanText);
+  if (!nameLooksLikeFred && !textClaimsToBeFred) {
+    return { isImpersonator: false, claimedAs: '' };
+  }
+  return { isImpersonator: true, claimedAs: cleanName || 'Fred' };
+}
+
 async function moderatePublicVoiceTranscript(transcript: string): Promise<boolean> {
   try {
     const res = await fetch(`${OLLAMA_URL}/v1/chat/completions`, {
@@ -1011,12 +1043,18 @@ Bun.serve({
         const callerBroadcastWav = join(QUESTIONS_DIR, `caller-${callId}.wav`);
         await writeFile(inAudio, new Uint8Array(await audioFile.arrayBuffer()));
 
-        // Convert browser recording to (1) 16 kHz mono WAV for local Whisper & (2) authentic FM broadcast telephone-hybrid WAV
+        // Convert browser recording to (1) 16 kHz mono WAV for local Whisper & (2) authentic FM broadcast telephone-hybrid WAV.
+        // IMPORTANT: NEVER use silenceremove stop_periods=1 on forward audio — any 180ms mid-sentence breath truncates the rest
+        // of the caller's voice! Only trim leading silence, then reverse -> trim trailing silence -> reverse, with a duration safety net.
+        const fmBaseAf =
+          'afftdn=nf=-26,highpass=f=280,lowpass=f=3600,equalizer=f=1600:t=q:w=1.2:g=2.8,acompressor=threshold=-20dB:ratio=4:attack=4:release=55';
+        const fmTrimAf =
+          `${fmBaseAf},silenceremove=start_periods=1:start_duration=0.04:start_threshold=-46dB,areverse,silenceremove=start_periods=1:start_duration=0.12:start_threshold=-46dB,areverse,loudnorm=I=-16.0:TP=-1.5:LRA=8`;
         const [sttConv, fmConv] = await Promise.all([
-          runFfmpegCmd(['ffmpeg', '-y', '-v', 'error', '-i', inAudio, '-t', '16', '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', sttWav]),
+          runFfmpegCmd(['ffmpeg', '-y', '-v', 'error', '-i', inAudio, '-t', '20', '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', sttWav]),
           runFfmpegCmd([
-            'ffmpeg', '-y', '-v', 'error', '-i', inAudio, '-t', '16',
-            '-af', 'afftdn=nf=-26,highpass=f=300,lowpass=f=3600,equalizer=f=1600:t=q:w=1.2:g=2.8,acompressor=threshold=-20dB:ratio=4:attack=4:release=55,silenceremove=start_periods=1:start_silence=0.08:start_threshold=-40dB:stop_periods=1:stop_silence=0.18:stop_threshold=-40dB,loudnorm=I=-16.0:TP=-1.5:LRA=8',
+            'ffmpeg', '-y', '-v', 'error', '-i', inAudio, '-t', '20',
+            '-af', fmTrimAf,
             '-ar', '24000', '-ac', '2', '-c:a', 'pcm_s16le', callerBroadcastWav,
           ]),
         ]);
@@ -1024,6 +1062,19 @@ Bun.serve({
           await rm(callerBroadcastWav, { force: true }).catch(() => {});
           releaseSlot();
           return Response.json({ ok: false, error: 'Could not decode browser audio clip — try recording again.' }, { status: 400, headers: CORS_HEADERS });
+        }
+        const rawDur = await probeAudioDurationSec(sttWav);
+        let fmDur = await probeAudioDurationSec(callerBroadcastWav);
+        if ((rawDur >= 1.2 && fmDur < rawDur * 0.45) || (rawDur >= 0.8 && fmDur < 0.7)) {
+          console.warn(`[call-in] trim over-clipped caller audio (raw=${rawDur.toFixed(2)}s -> fm=${fmDur.toFixed(2)}s); re-rendering untrimmed`);
+          const fallbackConv = await runFfmpegCmd([
+            'ffmpeg', '-y', '-v', 'error', '-i', inAudio, '-t', '20',
+            '-af', `${fmBaseAf},loudnorm=I=-16.0:TP=-1.5:LRA=8`,
+            '-ar', '24000', '-ac', '2', '-c:a', 'pcm_s16le', callerBroadcastWav,
+          ]);
+          if (fallbackConv.code === 0) {
+            fmDur = await probeAudioDurationSec(callerBroadcastWav);
+          }
         }
 
         // Transcribe locally on CT 320 ears (whisper.cpp large-v3-turbo GPU)
@@ -1074,20 +1125,29 @@ Bun.serve({
         const facts = ragHits.map((h) => `[${h.title}] ${h.text}`);
         const sources = ragHits.map((h) => h.source);
 
+        const spoof = verifiedFred
+          ? { isImpersonator: false, claimedAs: '' }
+          : detectFredImpersonator(rawNameInput, screened.question);
+
         const qRecord = {
           id: `voice-${callId}`,
-          name: screened.name,
+          name: spoof.isImpersonator ? 'Unverified Impostor' : screened.name,
           location,
           question: screened.question,
           verifiedFred,
+          impersonatorAttempt: spoof.isImpersonator,
+          ...(spoof.isImpersonator ? { claimedName: spoof.claimedAs } : {}),
           isVoiceCallIn: true,
           callerAudioPath: callerBroadcastWav,
           facts,
           sources,
           askedAt: new Date().toISOString(),
         };
-        await writeFileAtomic(join(QUESTIONS_DIR, `${qRecord.id}.json`), JSON.stringify(qRecord, null, 2));
-        console.log(`[call-in] queued LIVE VOICE CALL-IN ${qRecord.id} (${qRecord.name} / ${location || 'online'}): "${qRecord.question}"`);
+        const qFilename = verifiedFred ? `000000-boss-${qRecord.id}.json` : `${qRecord.id}.json`;
+        await writeFileAtomic(join(QUESTIONS_DIR, qFilename), JSON.stringify(qRecord, null, 2));
+        console.log(
+          `[call-in] queued ${spoof.isImpersonator ? 'IMPERSONATOR ALERT ' : verifiedFred ? 'VERIFIED FRED ' : ''}LIVE VOICE CALL-IN ${qRecord.id} (${rawNameInput || qRecord.name} / ${location || 'online'}, raw=${rawDur.toFixed(2)}s -> fm=${fmDur.toFixed(2)}s): "${qRecord.question}"`,
+        );
         return Response.json(
           {
             ok: true,
@@ -1297,13 +1357,18 @@ Bun.serve({
           }
         }
 
+        const spoof = verifiedFred
+          ? { isImpersonator: false, claimedAs: '' }
+          : detectFredImpersonator(rawNameInput, screened.question);
         const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
         const record = {
           id,
-          name: screened.name,
+          name: spoof.isImpersonator ? 'Unverified Impostor' : screened.name,
           location,
           question: screened.question,
           verifiedFred,
+          impersonatorAttempt: spoof.isImpersonator,
+          ...(spoof.isImpersonator ? { claimedName: spoof.claimedAs } : {}),
           isSpotlight,
           ...(spotlightHandle ? { spotlightHandle, spotlightTitle } : {}),
           createdAt: new Date().toISOString(),
@@ -1314,7 +1379,7 @@ Bun.serve({
         const qFilename = verifiedFred ? `000000-boss-${id}.json` : `${id}.json`;
         await writeFileAtomic(join(QUESTIONS_DIR, qFilename), JSON.stringify(record, null, 2));
         console.log(
-          `[ask] ${isSpotlight ? `1-CLICK X SPOTLIGHT @${spotlightHandle}` : verifiedFred ? 'VERIFIED FRED BOSS HOTLINE' : 'priority question'} ${id} from ${screened.name} (${location || 'web'}): "${screened.question}"`,
+          `[ask] ${spoof.isImpersonator ? `IMPERSONATOR ALERT (${spoof.claimedAs})` : isSpotlight ? `1-CLICK X SPOTLIGHT @${spotlightHandle}` : verifiedFred ? 'VERIFIED FRED BOSS HOTLINE' : 'priority question'} ${id} from ${rawNameInput || screened.name} (${location || 'web'}): "${screened.question}"`,
         );
         return Response.json(
           {
