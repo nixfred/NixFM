@@ -1,0 +1,11 @@
+[Unit]
+Description=Run NIX/FM Multistream Watchdog every 2 minutes
+
+[Timer]
+OnBootSec=90s
+OnUnitActiveSec=2min
+AccuracySec=15s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

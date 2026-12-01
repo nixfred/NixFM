@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# NIX/FM 2.0 Multistream Watcher (YouTube Live + X Live Zero-Copy Relay)
+# Runs every 2 minutes via systemd timer:
+#   1. Verifies nixfm-youtube.service is active AND its ffmpeg process is actively writing bytes (not zombied).
+#   2. If X_LIVE_ENABLED=1 in /etc/nixfm-youtube/x-live.env, verifies nixfm-x-live.service is active AND pumping bytes.
+#   3. Auto-heals stalled/dead services independently (X restart never drops YouTube!).
+#   4. Sends a larry-report email alert if either stream fails 3 consecutive checks (~6 min).
+set -euo pipefail
+
+STATE_DIR="/var/lib/nixfm-multistream"
+mkdir -p "$STATE_DIR"
+X_ENV_FILE="/etc/nixfm-youtube/x-live.env"
+
+check_service_stream() {
+  local svc="$1"
+  local tag="$2"
+  local bytes_file="${STATE_DIR}/${tag}.bytes"
+  local fails_file="${STATE_DIR}/${tag}.fails"
+
+  local prev_fails=0
+  [[ -f "$fails_file" ]] && prev_fails="$(cat "$fails_file" 2>/dev/null || echo 0)"
+
+  # 1. Must be active
+  if ! systemctl is-active --quiet "$svc"; then
+    echo "[watchdog] ${svc} is NOT active — restarting..."
+    systemctl restart "$svc" || true
+    echo $((prev_fails + 1)) > "$fails_file"
+    return 1
+  fi
+
+  # 2. Find ffmpeg PID inside this service's cgroup
+  local main_pid
+  main_pid="$(systemctl show -p MainPID --value "$svc" 2>/dev/null || echo 0)"
+  local ff_pid=""
+  if [[ "$main_pid" -gt 1 ]]; then
+    ff_pid="$(pgrep -P "$main_pid" -f "ffmpeg" 2>/dev/null | head -n1 || true)"
+    if [[ -z "$ff_pid" ]]; then
+      local cg
+      cg="$(systemctl show -p ControlGroup --value "$svc" 2>/dev/null || true)"
+      if [[ -n "$cg" && -f "/sys/fs/cgroup${cg}/cgroup.procs" ]]; then
+        while read -r p; do
+          if [[ -r "/proc/${p}/comm" ]] && [[ "$(cat "/proc/${p}/comm" 2>/dev/null)" == "ffmpeg" ]]; then
+            ff_pid="$p"
+            break
+          fi
+        done < "/sys/fs/cgroup${cg}/cgroup.procs"
+      fi
+    fi
+  fi
+
+  if [[ -z "$ff_pid" ]]; then
+    # If x-live is intentionally in 60s circuit-breaker backoff, don't thrash it
+    if [[ "$tag" == "xlive" && -f "${STATE_DIR}/x-live-state.json" ]] && grep -q '"phase": "backoff"' "${STATE_DIR}/x-live-state.json"; then
+      echo "[watchdog] ${svc} in X quick-drop backoff (check stream key / Live Studio source)"
+      echo $((prev_fails + 1)) > "$fails_file"
+      return 1
+    fi
+    echo "[watchdog] ${svc} active but NO ffmpeg child found — restarting..."
+    systemctl restart "$svc" || true
+    echo $((prev_fails + 1)) > "$fails_file"
+    return 1
+  fi
+
+  # 3. Check real bytes pushed via /proc/<pid>/io (catches frozen RTMP sockets!)
+  local cur_bytes=0
+  if [[ -r "/proc/${ff_pid}/io" ]]; then
+    cur_bytes="$(awk '/^write_bytes:/ {print $2}' "/proc/${ff_pid}/io" 2>/dev/null || echo 0)"
+    # Fallback to wchar (network socket writes show in wchar, not disk write_bytes!)
+    local cur_wchar
+    cur_wchar="$(awk '/^wchar:/ {print $2}' "/proc/${ff_pid}/io" 2>/dev/null || echo 0)"
+    cur_bytes=$((cur_bytes + cur_wchar))
+  fi
+
+  local prev_pid="" prev_bytes=0
+  if [[ -f "$bytes_file" ]]; then
+    read -r prev_pid prev_bytes < "$bytes_file" || true
+  fi
+  echo "${ff_pid} ${cur_bytes}" > "$bytes_file"
+
+  if [[ "$prev_pid" == "$ff_pid" && "$cur_bytes" -le "$prev_bytes" ]]; then
+    echo "[watchdog] ${svc} ffmpeg pid=${ff_pid} STALLED (0 bytes written in 2m) — restarting!"
+    systemctl restart "$svc" || true
+    echo $((prev_fails + 1)) > "$fails_file"
+    return 1
+  fi
+
+  if [[ "$prev_fails" -gt 0 ]]; then
+    echo "[watchdog] ${svc} RECOVERED (ffmpeg pid=${ff_pid}, bytes=${cur_bytes})"
+  else
+    echo "[watchdog] OK ${svc} (ffmpeg pid=${ff_pid}, bytes=${cur_bytes})"
+  fi
+  echo 0 > "$fails_file"
+  return 0
+}
+
+alert_if_stuck() {
+  local svc="$1"
+  local tag="$2"
+  local fails_file="${STATE_DIR}/${tag}.fails"
+  local alerted_file="${STATE_DIR}/${tag}.alerted"
+  local fails=0
+  [[ -f "$fails_file" ]] && fails="$(cat "$fails_file" 2>/dev/null || echo 0)"
+  if [[ "$fails" -eq 3 && ! -f "$alerted_file" ]]; then
+    touch "$alerted_file"
+    local tmp_html="/tmp/nixfm-ms-alert-${tag}.html"
+    cat > "$tmp_html" <<EOF
+<h2>NIX/FM Multistream Watchdog Alert: ${svc}</h2>
+<p><strong>${svc}</strong> failed 3 consecutive health checks (~6 minutes) on host <code>larry</code>.</p>
+<p>Run <code>nixfm-xlive status</code> or <code>journalctl -u ${svc} -n 40</code> to inspect.</p>
+EOF
+    if [[ -x /home/pi/.local/share/mise/installs/bun/latest/bin/bun && -f /home/pi/.local/share/larry-mind/app/bin/larry-report ]]; then
+      sudo -u pi /home/pi/.local/share/mise/installs/bun/latest/bin/bun \
+        /home/pi/.local/share/larry-mind/app/bin/larry-report \
+        --subject "NIX/FM Multistream Alert: ${svc} down" \
+        --body "$tmp_html" || true
+    fi
+    rm -f "$tmp_html"
+  elif [[ "$fails" -eq 0 && -f "$alerted_file" ]]; then
+    rm -f "$alerted_file"
+  fi
+}
+
+# Always watch primary YouTube Live encoder
+check_service_stream "nixfm-youtube.service" "youtube" || true
+alert_if_stuck "nixfm-youtube.service" "youtube"
+
+# Watch X Live relay ONLY when enabled & configured
+X_LIVE_ENABLED=0
+X_STREAM_KEY=""
+if [[ -f "$X_ENV_FILE" ]]; then
+  # shellcheck disable=SC1090
+  source "$X_ENV_FILE"
+fi
+if [[ "${X_LIVE_ENABLED:-0}" == "1" && -n "${X_STREAM_KEY:-}" ]]; then
+  check_service_stream "nixfm-x-live.service" "xlive" || true
+  alert_if_stuck "nixfm-x-live.service" "xlive"
+fi

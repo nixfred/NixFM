@@ -1,0 +1,7 @@
+[Unit]
+Description=NIX/FM 2.0 Multistream Watchdog (YouTube Live + X Live auto-heal)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/nixfm-youtube/multistream-watchdog.sh

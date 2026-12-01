@@ -1,0 +1,17 @@
+[Unit]
+Description=NIX/FM 2.0 Zero-CPU X Live Stream Relay (copies single-encode UDP feed)
+After=network-online.target nixfm-youtube.service
+Wants=network-online.target nixfm-youtube.service
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+Nice=10
+ExecStart=/opt/nixfm-youtube/x-live-relay.sh
+Restart=always
+RestartSec=5
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target

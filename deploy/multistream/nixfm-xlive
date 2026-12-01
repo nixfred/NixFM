@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+# nixfm-xlive — Dead-simple manager for NIX/FM 2.0 Zero-Extra-CPU Multistream (YouTube Live + X Live)
+# Usage:
+#   nixfm-xlive setup    # 2-prompt setup for your dedicated NIXFM X Live Studio source key
+#   nixfm-xlive status   # Live health, CPU %, zero-copy status, and watchdog state
+#   nixfm-xlive on       # Enable & start X Live relay (zero effect on YouTube Live)
+#   nixfm-xlive off      # Stop & pause X Live relay (YouTube Live keeps rolling untouched)
+#   nixfm-xlive restart  # Restart X Live relay cleanly
+#   nixfm-xlive logs     # Tail recent X Live + Watchdog logs
+set -euo pipefail
+
+X_ENV="/etc/nixfm-youtube/x-live.env"
+STATE_DIR="/var/lib/nixfm-multistream"
+
+cmd="${1:-status}"
+
+show_go_live_guide() {
+  cat <<'EOF'
+
+  X Live Studio 3-Click Go-Live Checklist (https://studio.x.com/live):
+    1. Click "New Livestream" -> enter a Title (Go Live stays grey if Title is empty!)
+    2. Select Source: "NIXFM" (should show a green Connected dot once relay is streaming)
+    3. Check Audience = "Public" -> click "Go Live" (and post the livestream link on X!)
+
+  Reminder: Keep a dedicated "NIXFM" source in Live Studio (separate from "Gus"/MOBS)
+  so MOBS and NIX/FM never evict each other!
+EOF
+}
+
+cmd_setup() {
+  echo "=== NIX/FM Zero-CPU X Live Setup ==="
+  echo "Create a dedicated source named 'NIXFM' at: https://studio.x.com/live/sources"
+  echo "(Keep it separate from 'Gus'/MOBS so they never kick each other off X!)"
+  echo ""
+  local default_rtmp="rtmp://va.pscp.tv:80/x"
+  read -r -p "X RTMP Server URL [${default_rtmp}]: " rtmp_url
+  rtmp_url="${rtmp_url:-$default_rtmp}"
+  rtmp_url="${rtmp_url%/}"
+
+  echo -n "Paste your NIXFM X Stream Key (hidden): "
+  read -r -s stream_key
+  echo ""
+  stream_key="$(printf '%s' "$stream_key" | tr -d ' \r\n')"
+  if [[ -z "$stream_key" ]]; then
+    echo "Error: Stream key was empty — nothing changed."
+    exit 1
+  fi
+
+  sudo install -d -m 755 /etc/nixfm-youtube
+  sudo tee "$X_ENV" >/dev/null <<EOF
+X_LIVE_ENABLED=1
+X_RTMP_URL=${rtmp_url}
+X_STREAM_KEY=${stream_key}
+X_LOCAL_UDP_PORT=19351
+EOF
+  sudo chown pi:pi "$X_ENV"
+  sudo chmod 600 "$X_ENV"
+
+  echo "Saved securely to ${X_ENV} (mode 600, pi:pi)."
+  sudo systemctl enable --now nixfm-x-live.service
+  sudo systemctl restart nixfm-x-live.service
+  echo "Waiting 6s to verify X RTMP ingest accepts the key..."
+  sleep 6
+
+  local st="unknown"
+  if [[ -f "${STATE_DIR}/x-live-state.json" ]]; then
+    st="$(jq -r '.phase + " (quickDrops=" + (.quickDrops|tostring) + "): " + .note' "${STATE_DIR}/x-live-state.json" 2>/dev/null || echo unknown)"
+  fi
+  echo "X Live Relay State: ${st}"
+  if grep -q '"quickDrops": 0' "${STATE_DIR}/x-live-state.json" 2>/dev/null && systemctl is-active --quiet nixfm-x-live.service; then
+    echo "SUCCESS: Zero-copy stream is pushing to X Live ingest right now!"
+    show_go_live_guide
+  else
+    echo "Heads up: X ingest dropped early. Check 'nixfm-xlive logs' (wrong key or region URL?)."
+  fi
+}
+
+cmd_status() {
+  local yt_act x_act wd_act
+  yt_act="$(systemctl is-active nixfm-youtube.service 2>/dev/null || true)"
+  x_act="$(systemctl is-active nixfm-x-live.service 2>/dev/null || true)"
+  wd_act="$(systemctl is-active nixfm-multistream-watchdog.timer 2>/dev/null || true)"
+
+  local yt_cpu="0.0%" x_cpu="0.0%"
+  local yt_ff x_ff
+  yt_ff="$(pgrep -f "tee .*19351" 2>/dev/null | head -n1 || true)"
+  x_ff="$(pgrep -f "aac_adtstoasc" 2>/dev/null | head -n1 || true)"
+  [[ -n "$yt_ff" ]] && yt_cpu="$(ps -p "$yt_ff" -o %cpu= 2>/dev/null | tr -d ' ')%"
+  [[ -n "$x_ff" ]] && x_cpu="$(ps -p "$x_ff" -o %cpu= 2>/dev/null | tr -d ' ')%"
+
+  echo "=== NIX/FM Zero-Extra-CPU Multistream Status ==="
+  printf "  %-24s %s (ffmpeg pid=%s, cpu=%s)\n" "YouTube Primary Encoder:" "$yt_act" "${yt_ff:-none}" "$yt_cpu"
+  printf "  %-24s %s (ffmpeg pid=%s, cpu=%s)\n" "X Live Zero-Copy Relay:" "$x_act" "${x_ff:-none}" "$x_cpu"
+  printf "  %-24s %s\n" "Multistream Watchdog:" "$wd_act"
+  if [[ -f "${STATE_DIR}/x-live-state.json" ]]; then
+    echo ""
+    echo "  X Live State:"
+    jq -r '"    phase=" + .phase + "  enabled=" + (.enabled|tostring) + "  quickDrops=" + (.quickDrops|tostring) + "\n    rtmp=" + .rtmpHost + "\n    note=" + .note + "\n    updated=" + .updatedAt' "${STATE_DIR}/x-live-state.json" 2>/dev/null || true
+  fi
+  if [[ ! -f "$X_ENV" ]]; then
+    echo ""
+    echo "  Next step: run 'nixfm-xlive setup' to plug in your NIXFM X Live Studio stream key."
+  fi
+}
+
+cmd_on() {
+  if [[ ! -f "$X_ENV" ]]; then
+    echo "No X Live key configured yet — launching setup..."
+    cmd_setup
+    return
+  fi
+  sudo sed -i 's/^X_LIVE_ENABLED=.*/X_LIVE_ENABLED=1/' "$X_ENV"
+  sudo systemctl enable --now nixfm-x-live.service
+  sudo systemctl restart nixfm-x-live.service
+  echo "X Live relay ON (YouTube Live untouched)."
+  show_go_live_guide
+}
+
+cmd_off() {
+  if [[ -f "$X_ENV" ]]; then
+    sudo sed -i 's/^X_LIVE_ENABLED=.*/X_LIVE_ENABLED=0/' "$X_ENV"
+  fi
+  sudo systemctl stop nixfm-x-live.service || true
+  echo "X Live relay OFF (YouTube Live keeps running untouched)."
+}
+
+cmd_restart() {
+  sudo systemctl restart nixfm-x-live.service
+  echo "Restarted nixfm-x-live.service (YouTube Live untouched)."
+}
+
+cmd_logs() {
+  journalctl -u nixfm-x-live.service -u nixfm-multistream-watchdog.service -n 40 --no-pager
+}
+
+case "$cmd" in
+  setup) cmd_setup ;;
+  status) cmd_status ;;
+  on|start) cmd_on ;;
+  off|stop) cmd_off ;;
+  restart) cmd_restart ;;
+  logs) cmd_logs ;;
+  *)
+    echo "Usage: nixfm-xlive {setup|status|on|off|restart|logs}"
+    exit 1
+    ;;
+esac
