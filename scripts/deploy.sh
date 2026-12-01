@@ -34,6 +34,21 @@ rsync -az --checksum \
 rsync -az --checksum \
   "${ROOT_DIR}/radio.liq" "${VM_HOST}:${APP_DIR}/radio.liq" -e "ssh ${SSH_OPTS[*]}"
 
+echo "==> Pushing scrubbed 72h commit subjects -> ${VM_HOST}:/var/lib/nixfm/recent-commits.json"
+(cd "${ROOT_DIR}" && bun -e '
+import { scrubActivityString } from "./src/larry-activity.ts";
+const p = Bun.spawnSync(["git", "-C", process.argv[1]!, "log", "--since=72 hours ago", "--no-merges", "--format=%aI\t%s", "-n", "14"], { stdout: "pipe" });
+const lines = p.exitCode === 0 ? new TextDecoder().decode(p.stdout).trim().split("\n").filter(Boolean) : [];
+const commits = lines.map((l) => {
+  const [at, ...rest] = l.split("\t");
+  return { at, subject: scrubActivityString(rest.join(" "), 100) };
+}).filter((c) => c.at && c.subject.length >= 6);
+await Bun.write("/tmp/nixfm-recent-commits.json", JSON.stringify({ updatedAt: new Date().toISOString(), commits }, null, 2) + "\n");
+' "${ROOT_DIR}")
+scp "${SSH_OPTS[@]}" /tmp/nixfm-recent-commits.json "${VM_HOST}:/var/lib/nixfm/recent-commits.json.tmp" >/dev/null
+ssh "${SSH_OPTS[@]}" "${VM_HOST}" 'mv /var/lib/nixfm/recent-commits.json.tmp /var/lib/nixfm/recent-commits.json'
+rm -f /tmp/nixfm-recent-commits.json
+
 if [[ "${WITH_RADIO}" -eq 1 ]]; then
   echo "==> Checking radio.liq syntax and restarting nixfm-producer, nixfm-web, nixfm-radio"
   ssh "${SSH_OPTS[@]}" "${VM_HOST}" '

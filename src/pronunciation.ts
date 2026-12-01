@@ -348,6 +348,54 @@ function smoothBroadcastCadence(text: string): string {
   return s;
 }
 
+const US_STATE_NAMES: Record<string, string> = {
+  AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California',
+  CO: 'Colorado', CT: 'Connecticut', DE: 'Delaware', FL: 'Florida', GA: 'Georgia',
+  HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana', IA: 'Iowa',
+  KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland',
+  MA: 'Massachusetts', MI: 'Michigan', MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri',
+  MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey',
+  NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio',
+  OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania', RI: 'Rhode Island', SC: 'South Carolina',
+  SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont',
+  VA: 'Virginia', WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming',
+  DC: 'D C',
+};
+
+const COUNTRY_CODE_NAMES: Record<string, string> = {
+  US: 'the United States', UK: 'the U K', GB: 'the U K', NL: 'the Netherlands',
+  DK: 'Denmark', IE: 'Ireland', DE: 'Germany', FR: 'France', FI: 'Finland',
+  SE: 'Sweden', NO: 'Norway', AU: 'Australia', NZ: 'New Zealand', JP: 'Japan',
+  BR: 'Brazil', ES: 'Spain', IT: 'Italy', CH: 'Switzerland', PL: 'Poland',
+  SG: 'Singapore', KR: 'South Korea', BE: 'Belgium', AT: 'Austria', PT: 'Portugal',
+  MX: 'Mexico', CZ: 'Czechia', ZA: 'South Africa', IL: 'Israel', TW: 'Taiwan',
+};
+
+// Expand "Rocklin, CA" / "Rocklin CA" -> "Rocklin, California", "Copenhagen, 84, DK" -> "Copenhagen, Denmark"
+// so PocketTTS never reads postal codes like CA ("Cah") or DK ("dick") literally.
+export function expandSpokenGeoAbbreviations(text: string): string {
+  let s = text;
+  // 1. "City, <2-letter/numeric sub-region>, <ISO2 country>" (e.g. "Copenhagen, 84, DK", "Amsterdam, NH, NL", "Dublin, L, IE")
+  s = s.replace(
+    /(\b[A-Z][A-Za-z.'-]+(?:\s+[A-Z][A-Za-z.'-]+){0,2}),\s*(?:[0-9]{1,3}|[A-Z]{1,2}),\s*([A-Z]{2})\b/g,
+    (full, city: string, cc: string) => {
+      if (cc === 'CA') return `${city}, Canada`;
+      const country = COUNTRY_CODE_NAMES[cc];
+      return country ? `${city}, ${country}` : full;
+    },
+  );
+  // 2. "City, <US_STATE>" or "City <US_STATE>" (followed by comma/period/exclamation/question/closing paren/end or "and"/"in"/"right")
+  s = s.replace(
+    /(\b[A-Z][A-Za-z.'-]+(?:\s+[A-Z][A-Za-z.'-]+){0,2})(?:,\s*|\s+)([A-Z]{2})(?=(?:[,.;:!?)}\]]|\s+(?:and|or|in|on|from|right|tuning|checking|listening|tonight|today|this|for|with|at|out|over)\b|$))/g,
+    (full, city: string, code: string) => {
+      if (US_STATE_NAMES[code]) return `${city}, ${US_STATE_NAMES[code]}`;
+      if (COUNTRY_CODE_NAMES[code]) return `${city}, ${COUNTRY_CODE_NAMES[code]}`;
+      return full;
+    },
+  );
+  return s;
+}
+
 export function prepareForTts(raw: string, voice = ''): string {
   const engine: 'pocket' | 'kokoro' = /^(?:am|bm|af|bf)_/.test(voice) ? 'kokoro' : 'pocket';
   let text = scrubNonLatinForSpeech(sanitizeStaleVersions(stripMarkdownLinks(raw)))
@@ -379,6 +427,9 @@ export function prepareForTts(raw: string, voice = ''): string {
 
   // Smooth versions, operators, and technical symbols before lexicon pass
   text = smoothVersionsAndSymbols(text);
+
+  // Expand US state & country abbreviations ("Rocklin, CA" -> "Rocklin, California") BEFORE downcasing ALL-CAPS
+  text = expandSpokenGeoAbbreviations(text);
 
   // Normalize stray ALL-CAPS words (CARO, JANE, VOLT, SLAM) before lexicon pass
   text = normalizeAllCapsForTts(text);

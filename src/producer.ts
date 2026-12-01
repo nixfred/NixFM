@@ -13,8 +13,9 @@ import {
 } from './cast-lore.ts';
 import { LarryActivityFeed } from './larry-activity.ts';
 import { buildLarryDropInSegment, LarryDropInScheduler, type LarryDropInDeps } from './larry-dropin.ts';
+import { buildLarryMirrorSegment, LarryMirrorScheduler, type LarryMirrorDeps } from './larry-mirror.ts';
 import { SegmentArtEngine } from './segment-art.ts';
-import { cleanDisplay, mixUpOverusedAdjectives, pickEpisodeAdjectiveHints, prepareForTts } from './pronunciation.ts';
+import { cleanDisplay, expandSpokenGeoAbbreviations, mixUpOverusedAdjectives, pickEpisodeAdjectiveHints, prepareForTts } from './pronunciation.ts';
 import {
   formatPromptSfxPalette,
   getSfxAcousticFamily,
@@ -221,7 +222,7 @@ async function fetchListenerShoutoutContext(): Promise<{ cities: string[]; direc
     };
     const live = Array.isArray(d.liveCities) ? d.liveCities : [];
     const recent = Array.isArray(d.recentCities) ? d.recentCities : [];
-    const allLabels = Array.from(new Set([...live, ...recent.slice(0, 8)].map((c) => c.label))).slice(0, 6);
+    const allLabels = Array.from(new Set([...live, ...recent.slice(0, 8)].map((c) => expandSpokenGeoAbbreviations(c.label)))).slice(0, 6);
     const now = Date.now();
     const COOLDOWN_MS = 40 * 60 * 1000;
     const cityN = d.stats?.uniqueCities || allLabels.length || 1;
@@ -234,9 +235,10 @@ async function fetchListenerShoutoutContext(): Promise<{ cities: string[]; direc
     if (freshLiveNonAtl) {
       shoutedCityLastAt.set(freshLiveNonAtl.label, now);
       void saveShoutoutState();
+      const spokenCity = expandSpokenGeoAbbreviations(freshLiveNonAtl.label);
       return {
         cities: allLabels,
-        directive: `Someone just lit up our real-time listener radar from ${freshLiveNonAtl.label}! Drop ONE quick, genuine, warm shoutout welcoming our listener in ${freshLiveNonAtl.label} (and you can mention the station radar has reached ${cityN} cities across ${countryN} countries). Keep it effortless and natural, 1 short sentence.`,
+        directive: `Someone just lit up our real-time listener radar from ${spokenCity}! Drop ONE quick, genuine, warm shoutout welcoming our listener in ${spokenCity} (and you can mention the station radar has reached ${cityN} cities across ${countryN} countries). Always say the full state or country name (never two-letter postal codes). Keep it effortless and natural, 1 short sentence.`,
       };
     }
 
@@ -249,9 +251,10 @@ async function fetchListenerShoutoutContext(): Promise<{ cities: string[]; direc
       if (freshRecent) {
         shoutedCityLastAt.set(freshRecent.label, now);
         void saveShoutoutState();
+        const spokenCity = expandSpokenGeoAbbreviations(freshRecent.label);
         return {
           cities: allLabels,
-          directive: `Give a quick, warm 1-sentence radio shoutout to listeners tuning in from ${freshRecent.label} (and our crew back home in Atlanta) on the global listener radar (${cityN} cities across ${countryN} countries). Keep it breezy and natural.`,
+          directive: `Give a quick, warm 1-sentence radio shoutout to listeners tuning in from ${spokenCity} (and our crew back home in Atlanta) on the global listener radar (${cityN} cities across ${countryN} countries). Always say the full state or country name. Keep it breezy and natural.`,
         };
       }
     }
@@ -2399,6 +2402,7 @@ async function main() {
   const takeoverScheduler = new TakeoverScheduler(STATE_DIR);
   const stationIdScheduler = new StationIdScheduler(STATE_DIR);
   const larryDropInScheduler = new LarryDropInScheduler(STATE_DIR);
+  const larryMirrorScheduler = new LarryMirrorScheduler(STATE_DIR);
   const deepDiveScheduler = new StationDeepDiveScheduler(STATE_DIR);
   const streetAtlScheduler = new StreetAtlScheduler(STATE_DIR);
   await bumpers.load();
@@ -2406,6 +2410,7 @@ async function main() {
   await takeoverScheduler.load();
   await stationIdScheduler.load();
   await larryDropInScheduler.load();
+  await larryMirrorScheduler.load();
   await deepDiveScheduler.load();
   await streetAtlScheduler.load();
   await artEngine.init();
@@ -2450,6 +2455,19 @@ async function main() {
     generateArt: (req) => artEngine.generateSegmentArt(req, ollamaChat),
     fetchHexAside: () => buildLiveHexPromptLine(),
     fetchLarryActivity: () => larryActivityFeed.buildPromptBlock('dropin'),
+  };
+  const larryMirrorDeps: LarryMirrorDeps = {
+    stateDir: STATE_DIR,
+    tmpDir: TMP_DIR,
+    queueDir: QUEUE_DIR,
+    repoDir: join(import.meta.dir, '..'),
+    larryVoice: LARRY_GUEST_VOICE,
+    ollamaChat,
+    stitchSpokenMp3,
+    scrubPrices,
+    getLoreSummary: () => loreJournal.summarizeForShowReview(5),
+    pickOneLarryFeedItem: async () => (await larryActivityFeed.pickForAppearance(1))[0] || null,
+    generateArt: (req) => artEngine.generateSegmentArt(req, ollamaChat),
   };
   const streetAtlDeps: StreetAtlDeps = {
     stateDir: STATE_DIR,
@@ -2573,8 +2591,40 @@ async function main() {
     return;
   }
 
+  // One-shot isolated test mode for "Larry Looks in the Mirror" (renders to /tmp without queueing on air!)
+  if (process.argv.includes('--test-larry-mirror')) {
+    const testOutDir = '/tmp/nixfm-mirror-test';
+    await mkdir(testOutDir, { recursive: true });
+    const regularCast = [...MALE_CAST, ...FEMALE_CAST];
+    const picked = larryMirrorScheduler.pickCriticHost(regularCast);
+    const critic: HostInfo = { slot: 'host1', name: picked.name, role: 'Show Critic', voice: picked.voice };
+    const meta = await buildLarryMirrorSegment(9201, critic, larryMirrorScheduler, larryMirrorDeps, {
+      outDir: testOutDir,
+      recordState: false,
+    });
+    const { stderr } = await runCmd([
+      'ffmpeg', '-i', meta.audioPath,
+      '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json',
+      '-f', 'null', '-',
+    ]);
+    const lufs = stderr.match(/"input_i"\s*:\s*"([^"]+)"/)?.[1] || '?';
+    const tp = stderr.match(/"input_tp"\s*:\s*"([^"]+)"/)?.[1] || '?';
+    console.log(
+      `[test-mirror] READY: ${meta.title} | dur=${meta.durationSec}s (${(meta.durationSec / 60).toFixed(2)}m) | turns=${meta.lines.length} | I=${lufs} LUFS | TP=${tp} dBTP | art=${meta.artUrl || 'none'}`,
+    );
+    console.log('=== MIRROR TRANSCRIPT ===');
+    for (const line of meta.lines) {
+      const who = line.speaker === 'host2' ? 'LARRY' : critic.name.toUpperCase();
+      console.log(`${who}: ${line.text}`);
+    }
+    console.log('=== END MIRROR TRANSCRIPT ===');
+    await rm(testOutDir, { recursive: true, force: true }).catch(() => {});
+    return;
+  }
+
   let seq = await nextSeq();
   let talkCount = 0;
+  let lastSegmentWasSpecial = false;
 
   console.log(
     `[producer] NIX/FM Talk Show Producer started (Ollama=${OLLAMA_URL} model=${PRIMARY_MODEL}, bumper=${BUMPER_SEC}s, voices=${ALL_CAST.length} real PocketTTS hosts + Larry, takeoverChance=${Math.round(takeoverScheduler.chance * 100)}%, minGap=${takeoverScheduler.minGapTalks} talks, next=F${takeoverScheduler.nextFormat()}, deepDiveEvery=${deepDiveScheduler.everyNTalks} talks, nextPart=${deepDiveScheduler.nextScript().partNumber}/12, streetAtlEvery=${streetAtlScheduler.everyNTalks} talks)`,
@@ -2654,6 +2704,7 @@ async function main() {
         const pollWinner = await consumeTopicPollWinner();
         const runDeepDiveNow = !pollWinner && (await deepDiveScheduler.isDueFresh());
         const runStreetAtlNow = !pollWinner && !runDeepDiveNow && streetAtlScheduler.isDue();
+        const runMirrorNow = !pollWinner && !runDeepDiveNow && !runStreetAtlNow && larryMirrorScheduler.isDue(lastSegmentWasSpecial);
         let runTakeoverNow = false;
 
         if (runDeepDiveNow) {
@@ -2665,8 +2716,34 @@ async function main() {
           await larryDropInScheduler.recordRegularTalk();
           await deepDiveScheduler.recordCompleted();
           await streetAtlScheduler.recordOtherTalk();
+          await larryMirrorScheduler.recordOtherTalk();
+          lastSegmentWasSpecial = true;
           pendingTopic = null;
           pendingTopicAttempts = 0;
+        } else if (runMirrorNow) {
+          seq += 1;
+          await saveSeq(seq);
+          try {
+            const picked = larryMirrorScheduler.pickCriticHost([...MALE_CAST, ...FEMALE_CAST]);
+            const critic: HostInfo = { slot: 'host1', name: picked.name, role: 'Show Critic', voice: picked.voice };
+            await buildLarryMirrorSegment(seq, critic, larryMirrorScheduler, larryMirrorDeps);
+            await takeoverScheduler.recordNormalTalk();
+            await larryDropInScheduler.recordRegularTalk();
+            await deepDiveScheduler.recordOtherTalk();
+            await streetAtlScheduler.recordOtherTalk();
+            lastSegmentWasSpecial = true;
+            pendingTopic = null;
+            pendingTopicAttempts = 0;
+          } catch (err) {
+            console.error(`[producer] larry-mirror render failed, falling back to regular talk: ${(err as Error).message}`);
+            const fallbackTopic = await harvester.nextTopic();
+            await buildTalkSegment(seq, fallbackTopic, cast, false, queuedNextTopic?.title);
+            await takeoverScheduler.recordNormalTalk();
+            await larryDropInScheduler.recordRegularTalk();
+            await deepDiveScheduler.recordOtherTalk();
+            await streetAtlScheduler.recordOtherTalk();
+            lastSegmentWasSpecial = false;
+          }
         } else if (runStreetAtlNow) {
           seq += 1;
           await saveSeq(seq);
@@ -2682,6 +2759,8 @@ async function main() {
             await takeoverScheduler.recordNormalTalk();
             await larryDropInScheduler.recordRegularTalk();
             await deepDiveScheduler.recordOtherTalk();
+            await larryMirrorScheduler.recordOtherTalk();
+            lastSegmentWasSpecial = false;
             pendingTopic = null;
             pendingTopicAttempts = 0;
           } catch (err) {
@@ -2692,6 +2771,8 @@ async function main() {
             await larryDropInScheduler.recordRegularTalk();
             await deepDiveScheduler.recordOtherTalk();
             await streetAtlScheduler.recordOtherTalk();
+            await larryMirrorScheduler.recordOtherTalk();
+            lastSegmentWasSpecial = false;
           }
         } else {
           runTakeoverNow = takeoverScheduler.isDue();
@@ -2729,12 +2810,16 @@ async function main() {
               );
               await deepDiveScheduler.recordOtherTalk();
               await streetAtlScheduler.recordOtherTalk();
+              await larryMirrorScheduler.recordOtherTalk();
+              lastSegmentWasSpecial = true;
             } else {
               await buildTalkSegment(seq, topic, cast, false, queuedNextTopic?.title, pollWinner?.label);
               await takeoverScheduler.recordNormalTalk();
               await larryDropInScheduler.recordRegularTalk();
               await deepDiveScheduler.recordOtherTalk();
               await streetAtlScheduler.recordOtherTalk();
+              await larryMirrorScheduler.recordOtherTalk();
+              lastSegmentWasSpecial = false;
             }
             pendingTopic = null;
             pendingTopicAttempts = 0;
@@ -2744,6 +2829,8 @@ async function main() {
               console.error(`[producer] takeover render failed, falling back to regular talk: ${(err as Error).message}`);
               await buildTalkSegment(seq, topic, cast, false, queuedNextTopic?.title);
               await deepDiveScheduler.recordOtherTalk();
+              await larryMirrorScheduler.recordOtherTalk();
+              lastSegmentWasSpecial = false;
               pendingTopic = null;
               pendingTopicAttempts = 0;
             } else {
@@ -2768,12 +2855,13 @@ async function main() {
         await bumpers.nextBumper(seq, BUMPER_SEC);
 
         // 2b. Every 6th regular talk, drop Larry's 45-60s solo unfiltered hot take + quick 10s bumper (fail-isolated)
-        if (!runTakeoverNow && !runStreetAtlNow && larryDropInScheduler.isDue()) {
+        if (!runTakeoverNow && !runStreetAtlNow && !runMirrorNow && larryDropInScheduler.isDue()) {
           try {
             await drainListenerQuestions();
             seq += 1;
             await saveSeq(seq);
             await buildLarryDropInSegment(seq, larryDropInScheduler, larryDropInDeps);
+            lastSegmentWasSpecial = true;
 
             await drainListenerQuestions();
             seq += 1;

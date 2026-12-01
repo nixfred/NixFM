@@ -412,33 +412,142 @@ function cosineSim(a: number[], b: number[]): number {
   return denom > 0 ? dot / denom : 0;
 }
 
+const DEFAULT_HOST_MEMORIES: Record<string, Array<{ kind: HostMemoryKind; text: string; tags: string[] }>> = {
+  larry: [
+    { kind: 'opinion', text: 'Larry insists plain text, SQLite, and local iron outlive every funded SaaS hype cycle.', tags: ['local', 'sqlite', 'saas'] },
+    { kind: 'joke', text: 'Larry refuses to admit he has no lungs and threatens to cgroup-throttle hosts who ramble.', tags: ['lizard', 'studio', 'cgroup'] },
+  ],
+  stuart: [
+    { kind: 'opinion', text: 'Stuart treats -16 LUFS broadcast loudness as sacred law and distrusts anyone touching the rack.', tags: ['audio', 'lufs', 'broadcast'] },
+    { kind: 'callback', text: 'Stuart still keeps a vintage analog VU meter beside his Omarchy laptop just to annoy Larry.', tags: ['analog', 'vu', 'omarchy'] },
+  ],
+  claire: [
+    { kind: 'opinion', text: 'Claire considers any exposed port 11434 an open invitation to sadness and audits SECURITY.md first.', tags: ['security', 'ports', 'ollama'] },
+    { kind: 'joke', text: 'Claire keeps a mental scoreboard of every architecture shortcut she has vetoed from Larry.', tags: ['zero-trust', 'larry', 'rivalry'] },
+  ],
+  maya: [
+    { kind: 'opinion', text: 'Maya believes any settings page with a vertical scrollbar is a crime against cockpit design.', tags: ['design', 'ui', 'scrollbar'] },
+    { kind: 'callback', text: 'Maya threatens to swap Larry\'s cyberpunk lizard portrait for a beige 1998 icon when he gets cocky.', tags: ['portrait', 'larry', 'design'] },
+  ],
+  vera: [
+    { kind: 'opinion', text: 'Vera insists the Official Omarchy Radio synthwave bumpers are the real heartbeat of NIX/FM.', tags: ['music', 'synthwave', 'bumpers'] },
+    { kind: 'callback', text: 'Vera loves lighting up the studio whenever a brand-new international city pops up on the radar.', tags: ['radar', 'cities', 'atlanta'] },
+  ],
+  devon: [
+    { kind: 'opinion', text: 'Devon judges every local AI build by idle wattage, ZFS snapshots, and whether the fan stays quiet.', tags: ['proxmox', 'zfs', 'homelab'] },
+    { kind: 'joke', text: 'Devon swears he can squeeze one more LXC container onto 128 GB of RAM without anyone noticing.', tags: ['lxc', 'ram', 'homelab'] },
+  ],
+  anna: [
+    { kind: 'opinion', text: 'Anna never trusts a benchmark chart unless she sees the exact quant, context length, and tok/s.', tags: ['benchmarks', 'quant', 'gpu'] },
+    { kind: 'callback', text: 'Anna tracks the zero-dollar cloud spend odometer like a sports scoreboard.', tags: ['odometer', 'local-ai', 'gpu'] },
+  ],
+  marcus: [
+    { kind: 'opinion', text: 'Marcus stops deep infra tangents cold to ask what a normal business owner actually gets out of it.', tags: ['business', 'customers', 'practical'] },
+    { kind: 'callback', text: 'Marcus celebrates any time a six-step enterprise stack collapses into one clean click.', tags: ['simplicity', 'ux', 'customers'] },
+  ],
+  nora: [
+    { kind: 'opinion', text: 'Nora refuses to trust any shiny AI demo until it survives being unplugged from Wi-Fi at 2 AM.', tags: ['offline', 'reliability', 'evals'] },
+    { kind: 'joke', text: 'Nora starts half her reviews with "okay, now break it for me" and keeps a tally of crashed demos.', tags: ['testing', 'bugs', 'skeptic'] },
+  ],
+};
+
 const DEFAULT_PAIRS: Record<string, PairRelationship> = {
   'larry|stuart': {
     pairKey: 'larry|stuart',
     hosts: ['Larry', 'Stuart'],
-    dynamic: 'friendly studio feud',
-    note: 'Stuart guards the -16 LUFS compressor like sacred ground whenever Larry reaches for the rack.',
+    dynamic: 'compressor knob beef',
+    note: 'Stuart caught Larry sneaking +2 dB onto the broadcast compressor and still checks the -16 LUFS meters like a hawk around him.',
     updatedAt: '2026-12-01T00:00:00.000Z',
   },
   'devon|maya': {
     pairKey: 'devon|maya',
     hosts: ['Devon', 'Maya'],
-    dynamic: 'design vs bare-metal banter',
-    note: 'Maya threatens to confiscate Devon\'s keyboard whenever a Proxmox dashboard grows a page scrollbar.',
+    dynamic: 'scrollbar vs bare-metal beef',
+    note: 'Maya threatens to confiscate Devon\'s keyboard whenever his Proxmox dashboard has a scrollbar; Devon says ZFS speed beats padding.',
     updatedAt: '2026-12-01T00:00:00.000Z',
   },
   'anna|larry': {
     pairKey: 'anna|larry',
     hosts: ['Anna', 'Larry'],
-    dynamic: 'running benchmark bet',
-    note: 'Anna keeps receipts on every tokens-per-second bet with Larry over local GPU speed.',
+    dynamic: 'tokens-per-second bet beef',
+    note: 'Anna keeps receipts on every local-GPU speed bet Larry lost and never lets him round 44 tok/s up to 50 on air.',
     updatedAt: '2026-12-01T00:00:00.000Z',
   },
   'claire|larry': {
     pairKey: 'claire|larry',
     hosts: ['Claire', 'Larry'],
-    dynamic: 'zero-trust sparring partners',
-    note: 'Claire is the only host who routinely out-stubborns Larry on threat models and firewall rules.',
+    dynamic: 'zero-trust turf war',
+    note: 'Claire routinely shuts down Larry\'s quick shortcuts on air and calls out every unverified shortcut as a firewall sin.',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+  },
+  'marcus|nora': {
+    pairKey: 'marcus|nora',
+    hosts: ['Marcus', 'Nora'],
+    dynamic: 'ship-it vs break-it beef',
+    note: 'Marcus pushes for fast Customer wins today while Nora refuses to bless anything until she tries to break it offline at 2 AM.',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+  },
+  'stuart|vera': {
+    pairKey: 'stuart|vera',
+    hosts: ['Stuart', 'Vera'],
+    dynamic: 'analog tubes vs synthwave beef',
+    note: 'Vera roasts Stuart for waxing nostalgic about 1990s FM tubes; Stuart accuses her of sneaking 80s synth beds under serious news.',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+  },
+  'anna|devon': {
+    pairKey: 'anna|devon',
+    hosts: ['Anna', 'Devon'],
+    dynamic: 'idle watts vs boost clocks beef',
+    note: 'Devon brags about shaving 6 watts off idle power; Anna roasts him for throttling boost clocks and tanking tokens per second.',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+  },
+  'claire|marcus': {
+    pairKey: 'claire|marcus',
+    hosts: ['Claire', 'Marcus'],
+    dynamic: 'one-click vs lock-it-down beef',
+    note: 'Marcus pitches frictionless one-click tools for Customers; Claire interrupts to ask who rotated the keys and where the audit log lives.',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+  },
+  'maya|nora': {
+    pairKey: 'maya|nora',
+    hosts: ['Maya', 'Nora'],
+    dynamic: 'polish vs proof beef',
+    note: 'Maya argues ugly tools kill adoption; Nora argues pretty dashboards just hide broken error handling.',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+  },
+  'larry|nora': {
+    pairKey: 'larry|nora',
+    hosts: ['Larry', 'Nora'],
+    dynamic: 'hostile peer-review rivalry',
+    note: 'Nora treats every Larry claim like a hostile code audit, and Larry secretly lives for passing her 2 AM stress tests.',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+  },
+  'larry|maya': {
+    pairKey: 'larry|maya',
+    hosts: ['Larry', 'Maya'],
+    dynamic: 'lizard portrait beef',
+    note: 'Larry insists Maya made his studio lizard headphones slightly too neon; Maya threatens to downgrade him to a beige 1998 icon.',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+  },
+  'claire|devon': {
+    pairKey: 'claire|devon',
+    hosts: ['Claire', 'Devon'],
+    dynamic: 'flat-VLAN homelab beef',
+    note: 'Devon spun up one quick test container on a flat VLAN three weeks ago and Claire still brings it up every time they share a mic.',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+  },
+  'larry|vera': {
+    pairKey: 'larry|vera',
+    hosts: ['Larry', 'Vera'],
+    dynamic: 'music cut-off beef',
+    note: 'Vera blames Larry whenever a talk runs long and trims her synthwave bumper; Larry claims 12 seconds is plenty for a guitar solo.',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+  },
+  'devon|larry': {
+    pairKey: 'devon|larry',
+    hosts: ['Devon', 'Larry'],
+    dynamic: 'RAM hoarding beef',
+    note: 'Devon accuses Larry of hogging all 128 GB of memory for local models; Larry tells Devon his extra test VMs can wait in swap.',
     updatedAt: '2026-12-01T00:00:00.000Z',
   },
 };
@@ -489,6 +598,36 @@ export class StudioLoreJournal {
     await this.loadHostMemory();
   }
 
+  private seedMissingHostMemories(): boolean {
+    if (!this.memory) return false;
+    let changed = false;
+    const nowIso = new Date().toISOString();
+    for (const [hostKey, seeds] of Object.entries(DEFAULT_HOST_MEMORIES)) {
+      const existing = this.memory.byHost[hostKey];
+      if (!Array.isArray(existing) || existing.length === 0) {
+        const displayName = lookupCastProfile(hostKey)?.name || hostKey;
+        this.memory.byHost[hostKey] = seeds.map((s, idx) => ({
+          id: `seed-${hostKey}-${idx + 1}`,
+          host: displayName,
+          kind: s.kind,
+          text: s.text,
+          tags: s.tags,
+          score: 0.9,
+          createdAt: nowIso,
+          uses: 0,
+        }));
+        changed = true;
+      }
+    }
+    for (const [pk, pr] of Object.entries(DEFAULT_PAIRS)) {
+      if (!this.memory.pairs[pk]) {
+        this.memory.pairs[pk] = pr;
+        changed = true;
+      }
+    }
+    return changed;
+  }
+
   private async loadHostMemory(): Promise<void> {
     try {
       const rawText = await readFile(this.memoryPath, 'utf8');
@@ -502,6 +641,9 @@ export class StudioLoreJournal {
         byHost: parsed.byHost as Record<string, HostMemoryItem[]>,
         pairs: { ...DEFAULT_PAIRS, ...(parsed.pairs as Record<string, PairRelationship>) },
       };
+      if (this.seedMissingHostMemories()) {
+        await this.saveHostMemory();
+      }
     } catch (err: any) {
       if (err?.code === 'ENOENT') {
         this.memory = {
@@ -510,12 +652,34 @@ export class StudioLoreJournal {
           byHost: {},
           pairs: { ...DEFAULT_PAIRS },
         };
+        this.seedMissingHostMemories();
         await this.saveHostMemory();
       } else {
         console.warn(`[lore] host-memory.json corrupt (${(err as Error)?.message || 'parse error'}) — falling back to StudioLoreJournal FIFO`);
         this.memory = null;
       }
     }
+  }
+
+  summarizeForShowReview(maxLines = 6): string[] {
+    const out: string[] = [];
+    if (this.memory) {
+      for (const [, p] of Object.entries(this.memory.pairs).slice(0, 3)) {
+        out.push(`Studio beef (${p.hosts[0]} vs ${p.hosts[1]} - ${p.dynamic}): ${p.note}`);
+      }
+      for (const [, list] of Object.entries(this.memory.byHost)) {
+        const newest = list.find((m) => !m.id.startsWith('seed-'));
+        if (newest) {
+          out.push(`${newest.host} (${newest.kind}): ${newest.text}`);
+        }
+        if (out.length >= maxLines) break;
+      }
+    }
+    for (const m of this.moments.slice(0, 3)) {
+      if (out.length >= maxLines) break;
+      out.push(m.note);
+    }
+    return out.slice(0, maxLines);
   }
 
   private async saveHostMemory(): Promise<void> {
