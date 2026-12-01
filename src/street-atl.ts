@@ -54,7 +54,7 @@ export interface ExpertUserPersona {
 export const ATL_LANDMARKS: AtlLandmark[] = [
   {
     id: 'beltline-eastside',
-    name: 'the Atlanta BeltLine Eastside Trail near Ponce City Market',
+    name: 'the Atlanta BeltLine Eastside Trail by Irwin Street',
     neighborhood: 'Old Fourth Ward',
     vibe: 'joggers, cyclists, mural art, patio coffee crowd',
     soundCueDesc: 'open-air trail breeze, distant bicycle bells, and passing joggers',
@@ -291,6 +291,126 @@ export const ATL_LANDMARKS: AtlLandmark[] = [
     vibe: 'converted rail greenway, industrial coffee roasters, northern-perimeter engineers and runners',
     soundCueDesc: 'open rail-trail breeze, distant commuter train horn, and friendly neighborhood bustle',
     ambienceKind: 'beltline_eastside',
+  },
+  {
+    id: 'fox-theatre-peachtree',
+    name: 'Peachtree Street under the Fox Theatre marquee',
+    neighborhood: 'Midtown Atlanta',
+    vibe: 'iconic Moorish-revival marquee lights, Midtown pedestrians, evening theater and tech crowd',
+    soundCueDesc: 'Peachtree Avenue traffic wash, warm marquee sidewalk buzz, and distant city horns',
+    ambienceKind: 'colony_square_peachtree',
+  },
+  {
+    id: 'oakland-cemetery-overlook',
+    name: 'Oakland Cemetery Overlook along Memorial Drive',
+    neighborhood: 'Grant Park',
+    vibe: 'historic stone walls, towering magnolias framing the downtown skyline, neighborhood walkers',
+    soundCueDesc: 'quiet magnolia breeze, birdsong, and soft distant downtown traffic',
+    ambienceKind: 'piedmont_park',
+  },
+  {
+    id: 'cabbagetown-carroll-street',
+    name: 'Carroll Street in Cabbagetown',
+    neighborhood: 'Cabbagetown',
+    vibe: 'historic mill-town shotgun cottages, painted alley murals, neighborhood cafes and indie makers',
+    soundCueDesc: 'relaxed neighborhood chatter, soft patio cups, and faint acoustic guitar down the block',
+    ambienceKind: 'little_five_points',
+  },
+  {
+    id: 'avondale-estates',
+    name: 'Avondale Estates Tudor Village along North Avondale Road',
+    neighborhood: 'Avondale Estates',
+    vibe: 'storybook half-timber storefronts, neighborhood coffee roasters, craft studios and cyclists',
+    soundCueDesc: 'tree-lined town breeze, birdsong, and gentle cafe patio murmur',
+    ambienceKind: 'emory_village',
+  },
+  {
+    id: 'the-battery-atlanta',
+    name: 'The Battery Atlanta plaza outside Truist Park',
+    neighborhood: 'Cumberland',
+    vibe: 'bustling open-air plaza, Braves fans, northwest metro engineers grabbing coffee and lunch',
+    soundCueDesc: 'lively open plaza crowd, fountain spray, and distant Cobb Parkway hum',
+    ambienceKind: 'centennial_park',
+  },
+  {
+    id: 'marietta-square',
+    name: 'Historic Marietta Square by Glover Park',
+    neighborhood: 'Marietta',
+    vibe: 'classic brick town square, gazebo lawn, indie bookstores and northwest Atlanta builders',
+    soundCueDesc: 'gentle park breeze, birdsong under the square oaks, and cheerful sidewalk chatter',
+    ambienceKind: 'piedmont_park',
+  },
+  {
+    id: 'roswell-canton-street',
+    name: 'Canton Street in Historic Roswell',
+    neighborhood: 'Roswell',
+    vibe: 'oak-shaded porch restaurants, brick sidewalks, north-metro founders and remote devs',
+    soundCueDesc: 'warm suburban patio murmur, rustling leaves, and clinking coffee cups',
+    ambienceKind: 'emory_village',
+  },
+  {
+    id: 'alpharetta-avalon',
+    name: 'Avalon Boulevard in Alpharetta',
+    neighborhood: 'Alpharetta',
+    vibe: 'north-metro tech corridor boulevard, sunny plaza benches, enterprise architects on coffee breaks',
+    soundCueDesc: 'open boulevard breeze, lively plaza chatter, and soft fountain water',
+    ambienceKind: 'centennial_park',
+  },
+  {
+    id: 'edgewood-avenue',
+    name: 'Edgewood Avenue near Boulevard',
+    neighborhood: 'Old Fourth Ward',
+    vibe: 'streetcar tracks, late-night vinyl spots, mural walls, creative technologists and musicians',
+    soundCueDesc: 'vibrant sidewalk bustle, passing streetcar hum, and faint warm chords from a doorway',
+    ambienceKind: 'little_five_points',
+  },
+  {
+    id: 'castleberry-hill',
+    name: 'Castleberry Hill Arts District on Peters Street',
+    neighborhood: 'Castleberry Hill',
+    vibe: 'century-old brick lofts, independent galleries, film crews and local software builders',
+    soundCueDesc: 'echoing historic brick street air, distant downtown rail rumble, and studio loft chatter',
+    ambienceKind: 'krog_street_tunnel',
+  },
+  {
+    id: 'pemberton-place',
+    name: 'Pemberton Place lawn beside the Georgia Aquarium',
+    neighborhood: 'Downtown Atlanta',
+    vibe: 'wide green downtown commons, visitors and engineers cutting across toward Luckie Street',
+    soundCueDesc: 'open plaza breeze, fountain rush, and busy downtown Atlanta backdrop',
+    ambienceKind: 'centennial_park',
+  },
+  {
+    id: 'chastain-park-trail',
+    name: 'Chastain Park Trail along Powers Ferry Road',
+    neighborhood: 'Buckhead North',
+    vibe: 'winding shaded walking path, morning joggers, dog walkers and Buckhead tech workers',
+    soundCueDesc: 'morning birdsong, wind through tall pines, and quiet park footsteps',
+    ambienceKind: 'piedmont_park',
+  },
+  {
+    id: 'pullman-yards',
+    name: 'Historic Pullman Yards in Kirkwood',
+    neighborhood: 'Kirkwood',
+    vibe: 'restored industrial rail-car brick sheds, outdoor art installations, weekend makers and families',
+    soundCueDesc: 'spacious brick courtyard acoustics, patio voices, and breezy open-air ambience',
+    ambienceKind: 'ponce_city_market',
+  },
+  {
+    id: 'buford-highway-plaza',
+    name: 'Buford Highway international food plaza near Doraville',
+    neighborhood: 'Buford Highway',
+    vibe: 'vibrant international bakeries, boba shops, multilingual metro Atlanta builders and students',
+    soundCueDesc: 'lively street-side buzz, espresso and kitchen clinks, and Buford Highway traffic hum',
+    ambienceKind: 'tech_square',
+  },
+  {
+    id: 'hartsfield-atrium',
+    name: 'Hartsfield-Jackson Domestic Terminal Atrium',
+    neighborhood: 'South Atlanta',
+    vibe: 'soaring glass atrium, arriving travelers, consultants and pilots grabbing coffee between flights',
+    soundCueDesc: 'spacious terminal atrium murmur, rolling luggage hum, and soft concourse chimes',
+    ambienceKind: 'marta_five_points',
   },
 ];
 
@@ -566,6 +686,8 @@ interface StreetDeckState {
   talksSinceLast: number;
   totalProduced: number;
   landmarkDeck: string[];
+  recentLandmarks: string[];
+  catalogSize?: number;
   basicDeck: string[];
   expertDeck: string[];
 }
@@ -597,6 +719,8 @@ export class StreetAtlScheduler {
     talksSinceLast: 0,
     totalProduced: 0,
     landmarkDeck: [],
+    recentLandmarks: [],
+    catalogSize: ATL_LANDMARKS.length,
     basicDeck: [],
     expertDeck: [],
   };
@@ -607,24 +731,50 @@ export class StreetAtlScheduler {
   }
 
   async load(): Promise<void> {
+    let loaded = false;
     try {
       const raw = JSON.parse(await readFile(this.statePath, 'utf8'));
       if (raw && typeof raw === 'object') {
+        const validIds = new Set(ATL_LANDMARKS.map((l) => l.id));
         this.state = {
           talksSinceLast: Number(raw.talksSinceLast) || 0,
           totalProduced: Number(raw.totalProduced) || 0,
-          landmarkDeck: Array.isArray(raw.landmarkDeck) ? raw.landmarkDeck : [],
+          landmarkDeck: Array.isArray(raw.landmarkDeck) ? raw.landmarkDeck.filter((id: string) => validIds.has(id)) : [],
+          recentLandmarks: Array.isArray(raw.recentLandmarks) ? raw.recentLandmarks.filter((id: string) => validIds.has(id)).slice(-15) : [],
+          catalogSize: Number(raw.catalogSize) || 0,
           basicDeck: Array.isArray(raw.basicDeck) ? raw.basicDeck : [],
           expertDeck: Array.isArray(raw.expertDeck) ? raw.expertDeck : [],
         };
+        loaded = true;
       }
     } catch {}
+    const prevCount = this.state.catalogSize || 0;
+    const prevDeckLen = this.state.landmarkDeck.length;
     this.refillDecksIfEmpty();
+    // If new ATL landmarks were added to the catalog, immediately mix them into the active random deck
+    // instead of waiting days for the old smaller deck to drain!
+    if (prevCount < ATL_LANDMARKS.length) {
+      const inDeck = new Set(this.state.landmarkDeck);
+      const recentSet = new Set(this.state.recentLandmarks.slice(-10));
+      const added = ATL_LANDMARKS.map((l) => l.id).filter((id) => !inDeck.has(id) && !recentSet.has(id));
+      if (added.length > 0) {
+        this.state.landmarkDeck = shuffle([...this.state.landmarkDeck.filter((id) => !recentSet.has(id)), ...added]);
+      }
+      this.state.catalogSize = ATL_LANDMARKS.length;
+      if (loaded || prevDeckLen !== this.state.landmarkDeck.length) {
+        await this.save().catch(() => {});
+      }
+    }
   }
 
   private refillDecksIfEmpty(): void {
     if (this.state.landmarkDeck.length === 0) {
-      this.state.landmarkDeck = shuffle(ATL_LANDMARKS.map((l) => l.id));
+      const recentSet = new Set(this.state.recentLandmarks.slice(-10));
+      const fresh = shuffle(ATL_LANDMARKS.map((l) => l.id).filter((id) => !recentSet.has(id)));
+      const cooled = shuffle(ATL_LANDMARKS.map((l) => l.id).filter((id) => recentSet.has(id)));
+      // Fresh unvisited Atlanta locations ALWAYS deal first; recently visited ones sit at the very back.
+      this.state.landmarkDeck = [...fresh, ...cooled];
+      this.state.catalogSize = ATL_LANDMARKS.length;
     }
     if (this.state.basicDeck.length === 0) {
       this.state.basicDeck = shuffle(BASIC_PERSONAS.map((b) => b.id));
@@ -659,7 +809,10 @@ export class StreetAtlScheduler {
   }
 
   async recordCompleted(): Promise<void> {
-    this.state.landmarkDeck.shift();
+    const doneLandmark = this.state.landmarkDeck.shift();
+    if (doneLandmark) {
+      this.state.recentLandmarks = [...this.state.recentLandmarks.filter((id) => id !== doneLandmark), doneLandmark].slice(-15);
+    }
     this.state.basicDeck.shift();
     this.state.expertDeck.shift();
     this.refillDecksIfEmpty();
