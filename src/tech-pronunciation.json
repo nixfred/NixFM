@@ -1909,15 +1909,21 @@
       "category": "linux"
     },
     {
+      "term": "README.md",
+      "spoken": "reed-me dot M D",
+      "caseSensitive": false,
+      "category": "dev"
+    },
+    {
       "term": "README",
-      "spoken": "read me",
-      "caseSensitive": true,
+      "spoken": "reed-me",
+      "caseSensitive": false,
       "category": "dev"
     },
     {
       "term": "READMEs",
-      "spoken": "read meez",
-      "caseSensitive": true,
+      "spoken": "reed-meez",
+      "caseSensitive": false,
       "category": "dev"
     },
     {
