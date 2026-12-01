@@ -1,6 +1,6 @@
 {
   "name": "nixfm-tech-pronunciation-lexicon",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "description": "Comprehensive 800+ term smooth plain-English TTS phonetic respelling lexicon for Linux, Arch/Omarchy, AI/ML, networking, security, cloud, databases, audio, and developer terminology. Zero staccato hyphens, tuned for Kyutai PocketTTS and Kokoro.",
   "entries": [
     {
@@ -84,18 +84,13 @@
       "category": "databases"
     },
     {
-      "term": "Kubernetes",
-      "spoken": "kooberneteez",
-      "category": "infra"
-    },
-    {
       "term": "kubectl",
       "spoken": "kube control",
       "category": "infra"
     },
     {
       "term": "k8s",
-      "spoken": "kooberneteez",
+      "spoken": "Kubernetes",
       "category": "infra"
     },
     {
@@ -124,11 +119,6 @@
       "category": "infra"
     },
     {
-      "term": "Proxmox",
-      "spoken": "procksmocks",
-      "category": "infra"
-    },
-    {
       "term": "cloudflared",
       "spoken": "Cloudflare D",
       "category": "infra"
@@ -141,11 +131,6 @@
     {
       "term": "Tailscale",
       "spoken": "Tail scale",
-      "category": "infra"
-    },
-    {
-      "term": "Grafana",
-      "spoken": "grafahna",
       "category": "infra"
     },
     {
@@ -495,16 +480,6 @@
       "category": "linux"
     },
     {
-      "term": "Debian",
-      "spoken": "Debbian",
-      "category": "linux"
-    },
-    {
-      "term": "Ubuntu",
-      "spoken": "ooboontoo",
-      "category": "linux"
-    },
-    {
       "term": "openSUSE",
       "spoken": "open soozuh",
       "category": "linux"
@@ -695,11 +670,6 @@
       "term": "Phoronix",
       "spoken": "foronix",
       "category": "linux"
-    },
-    {
-      "term": "Ollama",
-      "spoken": "ohlama",
-      "category": "ai"
     },
     {
       "term": "vLLM",
@@ -1994,11 +1964,6 @@
       "spoken": "G C P",
       "caseSensitive": true,
       "category": "infra"
-    },
-    {
-      "term": "NVIDIA",
-      "spoken": "Envidia",
-      "category": "hardware"
     },
     {
       "term": "AMD",
