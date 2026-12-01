@@ -51,10 +51,10 @@ const TLD_SET = new Set([
 const LABEL_MAP: Record<string, string> = {
   nixfred: 'nix fred',
   nixnet: 'nix net',
-  omarchy: 'omarchee',
-  infomarchy: 'infomarchee',
+  omarchy: 'omartchi',
+  infomarchy: 'infomartchi',
   omadesign: 'oma design',
-  omarchyspaces: 'omarchee spaces',
+  omarchyspaces: 'omartchi spaces',
   myowndatacenter: 'my own data center',
   playsigkill: 'play sig kill',
   buildlarry: 'build larry',

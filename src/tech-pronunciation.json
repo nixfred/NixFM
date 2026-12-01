@@ -1,6 +1,6 @@
 {
   "name": "nixfm-tech-pronunciation-lexicon",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Comprehensive 800+ term smooth plain-English TTS phonetic respelling lexicon for Linux, Arch/Omarchy, AI/ML, networking, security, cloud, databases, audio, and developer terminology. Zero staccato hyphens, tuned for Kyutai PocketTTS and Kokoro.",
   "entries": [
     {
@@ -703,7 +703,7 @@
     },
     {
       "term": "vLLM",
-      "spoken": "V L L M",
+      "spoken": "V ell ell em",
       "category": "ai"
     },
     {
@@ -843,13 +843,13 @@
     },
     {
       "term": "LLM",
-      "spoken": "L L M",
+      "spoken": "ell ell em",
       "caseSensitive": true,
       "category": "ai"
     },
     {
       "term": "LLMs",
-      "spoken": "L L M's",
+      "spoken": "ell ell ems",
       "caseSensitive": true,
       "category": "ai"
     },
@@ -1324,7 +1324,7 @@
     },
     {
       "term": "LLVM",
-      "spoken": "L L V M",
+      "spoken": "ell ell V M",
       "caseSensitive": true,
       "category": "dev"
     },
@@ -1748,17 +1748,17 @@
     },
     {
       "term": "Infomarchy",
-      "spoken": "infomarchee",
+      "spoken": "infomartchi",
       "category": "nix"
     },
     {
       "term": "Omarchy",
-      "spoken": "omarchee",
+      "spoken": "omartchi",
       "category": "nix"
     },
     {
       "term": "Omarki",
-      "spoken": "omarchee",
+      "spoken": "omartchi",
       "category": "nix"
     },
     {
@@ -2488,7 +2488,7 @@
     },
     {
       "term": "LANarchy",
-      "spoken": "lanarchee",
+      "spoken": "lanartchi",
       "category": "nix"
     },
     {
@@ -2568,7 +2568,7 @@
     },
     {
       "term": "prOdiMARCHY",
-      "spoken": "prodimarchee",
+      "spoken": "prodimartchi",
       "category": "nix"
     },
     {
@@ -2583,7 +2583,7 @@
     },
     {
       "term": "Sonomarchy",
-      "spoken": "sonomarchee",
+      "spoken": "sonomartchi",
       "category": "nix"
     },
     {
@@ -3946,7 +3946,7 @@
     },
     {
       "term": "llvmpipe",
-      "spoken": "L L V M pipe",
+      "spoken": "ell ell V M pipe",
       "category": "linux"
     },
     {
@@ -4011,7 +4011,7 @@
     },
     {
       "term": "iOMARCHY",
-      "spoken": "eye omarchee",
+      "spoken": "eye omartchi",
       "category": "omarchy"
     },
     {
@@ -4165,7 +4165,7 @@
     },
     {
       "term": "Remarchy",
-      "spoken": "remarchee",
+      "spoken": "remartchi",
       "category": "omarchy"
     },
     {
@@ -4339,6 +4339,18 @@
       "spoken": "S C P",
       "caseSensitive": true,
       "category": "linux"
+    },
+    {
+      "term": "LLMS",
+      "spoken": "ell ell ems",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "DHH",
+      "spoken": "D H H",
+      "caseSensitive": true,
+      "category": "creators"
     }
   ]
 }
