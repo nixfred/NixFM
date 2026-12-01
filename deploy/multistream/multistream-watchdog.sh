@@ -61,15 +61,20 @@ check_service_stream() {
     return 1
   fi
 
-  # 3. Check real bytes pushed via /proc/<pid>/io (catches frozen RTMP sockets!)
+  # 3. Check real TCP bytes_acked pushed to ingest via `ss -tipn` (works for both RTMP and TLS RTMPS,
+  # unlike /proc/<pid>/io wchar which misses send()/sendto() on TLS sockets!)
   local cur_bytes=0
-  if [[ -r "/proc/${ff_pid}/io" ]]; then
-    cur_bytes="$(awk '/^write_bytes:/ {print $2}' "/proc/${ff_pid}/io" 2>/dev/null || echo 0)"
-    # Fallback to wchar (network socket writes show in wchar, not disk write_bytes!)
-    local cur_wchar
-    cur_wchar="$(awk '/^wchar:/ {print $2}' "/proc/${ff_pid}/io" 2>/dev/null || echo 0)"
-    cur_bytes=$((cur_bytes + cur_wchar))
-  fi
+  cur_bytes="$(ss -tipn 2>/dev/null | awk -v pat="pid=${ff_pid}," '
+    index($0, pat) { hit=1; next }
+    hit {
+      if (match($0, /bytes_acked:[0-9]+/)) {
+        s = substr($0, RSTART + 12, RLENGTH - 12)
+        total += s + 0
+      }
+      hit=0
+    }
+    END { printf "%.0f\n", total+0 }
+  ')"
 
   local prev_pid="" prev_bytes=0
   if [[ -f "$bytes_file" ]]; then
@@ -78,16 +83,16 @@ check_service_stream() {
   echo "${ff_pid} ${cur_bytes}" > "$bytes_file"
 
   if [[ "$prev_pid" == "$ff_pid" && "$cur_bytes" -le "$prev_bytes" ]]; then
-    echo "[watchdog] ${svc} ffmpeg pid=${ff_pid} STALLED (0 bytes written in 2m) — restarting!"
+    echo "[watchdog] ${svc} ffmpeg pid=${ff_pid} STALLED (0 TCP bytes_acked in 2m) — restarting!"
     systemctl restart "$svc" || true
     echo $((prev_fails + 1)) > "$fails_file"
     return 1
   fi
 
   if [[ "$prev_fails" -gt 0 ]]; then
-    echo "[watchdog] ${svc} RECOVERED (ffmpeg pid=${ff_pid}, bytes=${cur_bytes})"
+    echo "[watchdog] ${svc} RECOVERED (ffmpeg pid=${ff_pid}, bytes_acked=${cur_bytes})"
   else
-    echo "[watchdog] OK ${svc} (ffmpeg pid=${ff_pid}, bytes=${cur_bytes})"
+    echo "[watchdog] OK ${svc} (ffmpeg pid=${ff_pid}, bytes_acked=${cur_bytes})"
   fi
   echo 0 > "$fails_file"
   return 0
