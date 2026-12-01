@@ -510,6 +510,7 @@ export class StudioLoreJournal {
           byHost: {},
           pairs: { ...DEFAULT_PAIRS },
         };
+        await this.saveHostMemory();
       } else {
         console.warn(`[lore] host-memory.json corrupt (${(err as Error)?.message || 'parse error'}) — falling back to StudioLoreJournal FIFO`);
         this.memory = null;

@@ -1416,14 +1416,15 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
     .record([host1.name, host2.name], `${host1.name} and ${host2.name} riffed on "${topic.title.slice(0, 72)}" on air.`)
     .catch(() => {});
   await captureHexMention(verifiedTurns).catch(() => {});
-  // Off-critical-path cheap LLM extraction of durable per-host jokes/opinions/relationships (never runs on Q&A!)
+  // Off-critical-path cheap LLM extraction of durable per-host jokes/opinions/relationships (never runs on Q&A!).
+  // Use the already-warm PRIMARY_MODEL on hex (override via MEMORY_EXTRACT_MODEL) so we never trigger a slow VRAM swap.
   void loreJournal
     .extractFromTalk({
       hosts: [host1.name, host2.name],
       topicTitle: topic.title,
       turns: verifiedTurns,
       ollamaUrl: OLLAMA_URL,
-      model: process.env.MEMORY_EXTRACT_MODEL || FALLBACK_MODEL || PRIMARY_MODEL,
+      model: process.env.MEMORY_EXTRACT_MODEL || PRIMARY_MODEL,
     })
     .catch(() => {});
   console.log(
