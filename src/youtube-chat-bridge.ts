@@ -1,0 +1,267 @@
+// NIX/FM 2.0 YouTube Live Chat -> On-Air Q&A Bridge (Zero-Quota InnerTube Poller)
+//
+// Continuously watches Fred's live YouTube stream chat (via https://www.youtube.com/@nixfred/live
+// or explicit YOUTUBE_VIDEO_ID) using YouTube's public InnerTube live_chat endpoint (zero OAuth,
+// zero Data API quota burn) and forwards listener questions prefixed with !ask, !larry, !nix, or @larry
+// straight into NIX/FM's /api/ask screener + impersonator detector!
+//
+// Security invariant: ALWAYS forwards `X-Forwarded-For: yt-chat-<channelId>` so YouTube chatters
+// are strictly treated as public listeners (verifiedFred = false) — preventing any spoofed "Boss"
+// priority and triggering Larry's on-air impersonator roast ("Nice try!") if anyone pretends to be Fred.
+
+const YOUTUBE_CHANNEL_LIVE_URL = process.env.YOUTUBE_CHANNEL_LIVE_URL || 'https://www.youtube.com/@nixfred/live';
+const YOUTUBE_VIDEO_ID = (process.env.YOUTUBE_VIDEO_ID || '').trim();
+const NIXFM_ASK_URL = (process.env.NIXFM_ASK_URL || 'http://10.0.0.46:7700/api/ask').trim();
+const POLL_MIN_MS = Math.max(3000, Number(process.env.YT_CHAT_POLL_MIN_MS || '5000'));
+const USER_COOLDOWN_MS = Math.max(15_000, Number(process.env.YT_CHAT_USER_COOLDOWN_MS || '60000'));
+const GLOBAL_COOLDOWN_MS = Math.max(10_000, Number(process.env.YT_CHAT_GLOBAL_COOLDOWN_MS || '25000'));
+const UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+interface ChatSession {
+  videoId: string;
+  apiKey: string;
+  clientVersion: string;
+  continuation: string;
+  primed: boolean;
+}
+
+interface ParsedChatMsg {
+  id: string;
+  authorName: string;
+  authorChannelId: string;
+  text: string;
+}
+
+const seenMsgIds = new Set<string>();
+const seenOrder: string[] = [];
+const userLastSent = new Map<string, number>();
+let globalLastSent = 0;
+
+function markSeen(id: string): boolean {
+  if (!id || seenMsgIds.has(id)) return false;
+  seenMsgIds.add(id);
+  seenOrder.push(id);
+  if (seenOrder.length > 600) {
+    const old = seenOrder.shift();
+    if (old) seenMsgIds.delete(old);
+  }
+  return true;
+}
+
+export function extractQuestionFromChat(rawText: string): string | null {
+  const clean = rawText.replace(/\s+/g, ' ').trim();
+  if (!clean) return null;
+  // Trigger on: !ask ..., !larry ..., !nix ..., @larry ..., or "larry, ..."
+  const m = /^(?:!(?:ask|larry|nix|q)\b[\s:,-]*|@larry\b[\s:,-]*)/i.exec(clean);
+  if (!m) return null;
+  const q = clean.slice(m[0].length).trim();
+  return q.length >= 4 ? q.slice(0, 280) : null;
+}
+
+function extractMessageText(runs: unknown): string {
+  if (!Array.isArray(runs)) return '';
+  let out = '';
+  for (const r of runs) {
+    if (r && typeof r === 'object') {
+      const obj = r as Record<string, any>;
+      if (typeof obj.text === 'string') out += obj.text;
+      else if (obj.emoji?.shortcuts?.[0]) out += ` ${obj.emoji.shortcuts[0]} `;
+    }
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+async function discoverLiveChat(): Promise<ChatSession | null> {
+  const targetUrl = YOUTUBE_VIDEO_ID
+    ? `https://www.youtube.com/watch?v=${encodeURIComponent(YOUTUBE_VIDEO_ID)}`
+    : YOUTUBE_CHANNEL_LIVE_URL;
+
+  const res = await fetch(targetUrl, {
+    headers: { 'User-Agent': UA, 'Accept-Language': 'en-US,en;q=0.9' },
+    redirect: 'follow',
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) {
+    throw new Error(`Watch page HTTP ${res.status} for ${targetUrl}`);
+  }
+  const html = await res.text();
+  const isLiveNow = /"isLiveNow":true/.test(html) || /"isLive":true/.test(html);
+  const videoId =
+    YOUTUBE_VIDEO_ID ||
+    html.match(/"videoId":"([A-Za-z0-9_-]{11})"/)?.[1] ||
+    res.url.match(/[?&]v=([A-Za-z0-9_-]{11})/)?.[1] ||
+    '';
+  const apiKey = html.match(/"INNERTUBE_API_KEY":"([^"]+)"/)?.[1] || '';
+  const clientVersion = html.match(/"INNERTUBE_CLIENT_VERSION":"([^"]+)"/)?.[1] || '2.20260101.00.00';
+
+  // Prefer the liveChatRenderer continuation token (closest to liveChatRenderer in ytInitialData)
+  let continuation = '';
+  const lcIdx = html.indexOf('liveChatRenderer');
+  if (lcIdx >= 0) {
+    const slice = html.slice(lcIdx, lcIdx + 4000);
+    continuation = slice.match(/"continuation":"([A-Za-z0-9_%-]{40,})"/)?.[1] || '';
+  }
+  if (!continuation) {
+    continuation = html.match(/"continuation":"([A-Za-z0-9_%-]{40,})"/)?.[1] || '';
+  }
+
+  if (!isLiveNow || !videoId || !apiKey || !continuation) {
+    console.log(
+      `[yt-chat] stream not live or chat unavailable (isLiveNow=${isLiveNow}, videoId=${videoId || 'none'}, hasCont=${Boolean(continuation)})`,
+    );
+    return null;
+  }
+
+  console.log(`[yt-chat] connected to live chat for video=${videoId} (${targetUrl})`);
+  return { videoId, apiKey, clientVersion, continuation, primed: false };
+}
+
+async function pollLiveChatOnce(session: ChatSession): Promise<{ messages: ParsedChatMsg[]; waitMs: number; alive: boolean }> {
+  const res = await fetch(
+    `https://www.youtube.com/youtubei/v1/live_chat/get_live_chat?key=${encodeURIComponent(session.apiKey)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'User-Agent': UA },
+      body: JSON.stringify({
+        context: {
+          client: {
+            clientName: 'WEB',
+            clientVersion: session.clientVersion,
+          },
+        },
+        continuation: session.continuation,
+      }),
+      signal: AbortSignal.timeout(15_000),
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`get_live_chat HTTP ${res.status}`);
+  }
+  const data = (await res.json()) as any;
+  const lc = data?.continuationContents?.liveChatContinuation;
+  if (!lc) {
+    return { messages: [], waitMs: 10_000, alive: false };
+  }
+
+  const contObj = lc.continuations?.[0];
+  const nextData =
+    contObj?.invalidationContinuationData ||
+    contObj?.timedContinuationData ||
+    contObj?.reloadContinuationData ||
+    null;
+
+  if (!nextData?.continuation) {
+    return { messages: [], waitMs: 10_000, alive: false };
+  }
+  session.continuation = String(nextData.continuation);
+  const waitMs = Math.max(POLL_MIN_MS, Math.min(15_000, Number(nextData.timeoutMs) || POLL_MIN_MS));
+
+  const messages: ParsedChatMsg[] = [];
+  const actions = Array.isArray(lc.actions) ? lc.actions : [];
+  for (const act of actions) {
+    const item = act?.addChatItemAction?.item;
+    const renderer = item?.liveChatTextMessageRenderer || item?.liveChatPaidMessageRenderer;
+    if (!renderer) continue;
+    const id = String(renderer.id || '');
+    const authorName = String(renderer.authorName?.simpleText || 'YouTube Viewer').replace(/^@+/, '').trim() || 'YouTube Viewer';
+    const authorChannelId = String(renderer.authorExternalChannelId || authorName).trim();
+    const text = extractMessageText(renderer.message?.runs);
+    if (id && text) {
+      messages.push({ id, authorName, authorChannelId, text });
+    }
+  }
+
+  return { messages, waitMs, alive: true };
+}
+
+async function forwardQuestionToNixFm(msg: ParsedChatMsg, question: string): Promise<void> {
+  const now = Date.now();
+  const prevUser = userLastSent.get(msg.authorChannelId) || 0;
+  if (now - prevUser < USER_COOLDOWN_MS) {
+    console.log(`[yt-chat] cooldown skip for ${msg.authorName}: "${question}"`);
+    return;
+  }
+  if (now - globalLastSent < GLOBAL_COOLDOWN_MS) {
+    console.log(`[yt-chat] global rate skip for ${msg.authorName}: "${question}"`);
+    return;
+  }
+
+  const res = await fetch(NIXFM_ASK_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      // CRITICAL: Explicit X-Forwarded-For guarantees verifiedFred=false on server.ts AND per-user rate tracking!
+      'X-Forwarded-For': `yt-chat-${msg.authorChannelId}`,
+    },
+    body: JSON.stringify({
+      name: msg.authorName.slice(0, 36),
+      location: 'YouTube Live Chat',
+      question,
+    }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const body = (await res.json().catch(() => ({}))) as any;
+  if (res.ok && body?.ok) {
+    userLastSent.set(msg.authorChannelId, now);
+    globalLastSent = now;
+    console.log(`[yt-chat] QUEUED ON AIR from ${msg.authorName} (YouTube Live Chat): "${question}" -> id=${body.id}`);
+  } else {
+    console.warn(`[yt-chat] rejected by /api/ask (HTTP ${res.status}) for ${msg.authorName}: ${body?.error || 'unknown'}`);
+  }
+}
+
+async function main() {
+  console.log(
+    `[yt-chat] starting YouTube Live Chat -> NIX/FM bridge (source=${YOUTUBE_VIDEO_ID || YOUTUBE_CHANNEL_LIVE_URL}, target=${NIXFM_ASK_URL})`,
+  );
+
+  let session: ChatSession | null = null;
+  while (true) {
+    try {
+      if (!session) {
+        session = await discoverLiveChat();
+        if (!session) {
+          await Bun.sleep(20_000);
+          continue;
+        }
+      }
+
+      const { messages, waitMs, alive } = await pollLiveChatOnce(session);
+      if (!session.primed) {
+        // Seed initial backlog IDs without replaying old chat messages on restart
+        for (const m of messages) markSeen(m.id);
+        session.primed = true;
+        console.log(`[yt-chat] primed (${messages.length} existing backlog messages skipped); listening live for !ask / !larry / @larry`);
+      } else {
+        for (const m of messages) {
+          if (!markSeen(m.id)) continue;
+          const q = extractQuestionFromChat(m.text);
+          if (!q) continue;
+          await forwardQuestionToNixFm(m, q).catch((err) => {
+            console.warn(`[yt-chat] forward error: ${(err as Error).message}`);
+          });
+        }
+      }
+
+      if (!alive) {
+        console.log('[yt-chat] continuation ended; re-discovering live stream...');
+        session = null;
+        await Bun.sleep(10_000);
+        continue;
+      }
+
+      await Bun.sleep(waitMs);
+    } catch (err) {
+      console.warn(`[yt-chat] loop error: ${(err as Error).message}`);
+      session = null;
+      await Bun.sleep(12_000);
+    }
+  }
+}
+
+if (import.meta.main) {
+  main().catch((err) => {
+    console.error('[yt-chat] fatal:', err);
+    process.exit(1);
+  });
+}
