@@ -2948,6 +2948,7 @@ async function pollNowPlaying() {
 
       if (np.id !== lastSegId) {
         lastSegId = np.id;
+        lastActiveLineIdx = -1;
         updateMediaSessionMeta(np);
         lastLines = Array.isArray(np.lines) ? np.lines : [];
         lastHostMap = {};
@@ -3010,26 +3011,11 @@ async function pollNowPlaying() {
           : '<div style="margin:auto;text-align:center;color:var(--muted);font-family:monospace;font-size:12px;padding:20px">Official Omarchy Radio music bumper rolling... next live studio conversation coming right up.</div>';
       }
 
-      // Highlight active speaker & transcript line
-      const elSec = Number(d.elapsedSec || 0);
-      let activeSpk = '';
-      lastLines.forEach((l, idx) => {
-        const el = document.getElementById('tl-' + idx);
-        if (!el) return;
-        const act = elSec >= (l.startSec || 0) && elSec <= (l.endSec || 0) + 0.5;
-        el.classList.toggle('active', act);
-        if (act) {
-          activeSpk = String(l.speaker || '').toLowerCase();
-          if (document.getElementById('tab-onair').classList.contains('active')) {
-            el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          }
-        }
-      });
-      document.querySelectorAll('.host-chip').forEach((chip) => {
-        const slot = chip.getAttribute('data-slot') || '';
-        const name = (chip.querySelector('.host-chip-name')?.textContent || '').toLowerCase();
-        chip.classList.toggle('speaking', Boolean(activeSpk && (slot === activeSpk || name === activeSpk)));
-      });
+      // Anchor smooth 150ms local playback clock to server's playout-compensated elapsedSec
+      syncAnchorElapsed = Number(d.elapsedSec || 0);
+      syncAnchorPerfMs = performance.now();
+      syncDurationSec = Number(np.durationSec || 0);
+      syncTranscriptHighlight();
     }
 
     // Queue + Aired list
@@ -3062,9 +3048,76 @@ document.getElementById('queueList').addEventListener('click', (e) => {
   if (bBtn) runBookmark(bBtn.getAttribute('data-qbm'), bBtn);
 });
 
+let syncAnchorElapsed = 0;
+let syncAnchorPerfMs = 0;
+let syncDurationSec = 0;
+let lastActiveLineIdx = -1;
+
+function syncTranscriptHighlight() {
+  if (!syncAnchorPerfMs) return;
+  const liveElapsed = Math.max(
+    0,
+    Math.min(syncDurationSec || 99999, syncAnchorElapsed + (performance.now() - syncAnchorPerfMs) / 1000),
+  );
+  const timeEl = document.getElementById('timeTxt');
+  if (timeEl && syncDurationSec > 0) {
+    timeEl.textContent = `${playing ? 'LIVE' : 'READY'} · ${fmtTime(liveElapsed)} / ${fmtTime(syncDurationSec)}`;
+  }
+  if (!lastLines.length) return;
+
+  // Pick EXACTLY ONE active line: exact in-range match first, otherwise hold the most recent line
+  // cleanly across tiny 0.15s pauses so two lines never overlap and host glow never flickers!
+  let activeIdx = -1;
+  for (let i = 0; i < lastLines.length; i++) {
+    const l = lastLines[i];
+    const st = Number(l.startSec || 0);
+    const en = Number(l.endSec || 0);
+    if (liveElapsed >= st && liveElapsed < en) {
+      activeIdx = i;
+      break;
+    }
+    if (liveElapsed >= st) {
+      activeIdx = i;
+    }
+  }
+  if (activeIdx === -1 && liveElapsed < Number(lastLines[0]?.startSec || 0)) {
+    activeIdx = 0;
+  }
+
+  let activeSpkSlot = '';
+  let activeSpkName = '';
+  if (activeIdx >= 0 && lastLines[activeIdx]) {
+    const cur = lastLines[activeIdx];
+    activeSpkSlot = String(cur.speaker || '').toLowerCase();
+    activeSpkName = String(cur.name || lastHostMap[activeSpkSlot] || cur.speaker || '').toLowerCase();
+  }
+
+  if (activeIdx !== lastActiveLineIdx) {
+    lastActiveLineIdx = activeIdx;
+    for (let i = 0; i < lastLines.length; i++) {
+      const el = document.getElementById('tl-' + i);
+      if (el) el.classList.toggle('active', i === activeIdx);
+    }
+    if (activeIdx >= 0 && document.getElementById('tab-onair')?.classList.contains('active')) {
+      document.getElementById('tl-' + activeIdx)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }
+
+  document.querySelectorAll('.host-chip').forEach((chip) => {
+    const slot = (chip.getAttribute('data-slot') || '').toLowerCase();
+    const name = (chip.querySelector('.host-chip-name')?.textContent || '').toLowerCase();
+    const isSpeaking = Boolean(
+      (activeSpkSlot && (slot === activeSpkSlot || name === activeSpkSlot)) ||
+      (activeSpkName && (name === activeSpkName || slot === activeSpkName)),
+    );
+    chip.classList.toggle('speaking', isSpeaking);
+  });
+}
+
 loadCast().then(() => {
   pollNowPlaying();
   setInterval(pollNowPlaying, 3000);
+  setInterval(syncTranscriptHighlight, 150);
   const qp = new URLSearchParams(location.search);
   const wantTab = qp.get('tab');
   if (wantTab && ['onair', 'listeners', 'crew', 'upnext'].includes(wantTab)) setTab(wantTab);

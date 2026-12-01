@@ -278,6 +278,37 @@ let current: NowPlayingState = {
   listeners: 0,
 };
 
+// Audio pipeline latency compensation: Icecast2 burst-size=131072 bytes @ 192 kbps (24 KB/s) = 5.46s
+// + ~0.44s Liquidsoap MP3 frame & browser playout jitter = ~5.9s between Liquidsoap on_track and
+// the listener's speakers. Keeping a short rolling airingTimeline ensures the UI shows the EXACT
+// segment, host glow, and transcript line the listener is hearing right now (on web AND YouTube Live!).
+const STREAM_PLAYOUT_DELAY_MS = Math.max(0, Number(process.env.NIXFM_STREAM_DELAY_MS || '5900'));
+const airingTimeline: Array<{ segment: SegmentMeta; startedAtMs: number }> = [];
+
+function recordAiringTimeline(segment: SegmentMeta, startedAtMs: number): void {
+  const prev = airingTimeline[airingTimeline.length - 1];
+  if (prev && prev.segment.id === segment.id) return;
+  airingTimeline.push({ segment, startedAtMs });
+  if (airingTimeline.length > 6) airingTimeline.shift();
+}
+
+function getListenerHeardState(nowMs = Date.now()): { segment: SegmentMeta | null; elapsedSec: number } {
+  const heardAtMs = nowMs - STREAM_PLAYOUT_DELAY_MS;
+  for (let i = airingTimeline.length - 1; i >= 0; i--) {
+    const entry = airingTimeline[i]!;
+    if (entry.startedAtMs <= heardAtMs) {
+      const dur = Number(entry.segment.durationSec || 0);
+      const raw = Math.max(0, (heardAtMs - entry.startedAtMs) / 1000);
+      return { segment: entry.segment, elapsedSec: dur > 0 ? Math.min(dur, raw) : raw };
+    }
+  }
+  const fallback = airingTimeline[0] || (current.segment ? { segment: current.segment, startedAtMs: current.startedAtMs } : null);
+  if (!fallback) return { segment: null, elapsedSec: 0 };
+  const dur = Number(fallback.segment.durationSec || 0);
+  const raw = Math.max(0, (heardAtMs - fallback.startedAtMs) / 1000);
+  return { segment: fallback.segment, elapsedSec: dur > 0 ? Math.min(dur, raw) : raw };
+}
+
 let prefetchedPriority: SegmentMeta | null = null;
 let prefetchedNormal: SegmentMeta | null = null;
 
@@ -382,6 +413,7 @@ try {
   const saved = JSON.parse(await readFile(NOW_AIRING_FILE, 'utf8')) as { segment?: SegmentMeta; startedAtMs?: number };
   if (saved?.segment) {
     current = { segment: saved.segment, startedAtMs: Number(saved.startedAtMs || Date.now()), listeners: 0 };
+    recordAiringTimeline(saved.segment, current.startedAtMs);
     console.log(`[server] restored airing segment: ${saved.segment.id} (${saved.segment.title})`);
   }
 } catch {}
@@ -1501,8 +1533,11 @@ Bun.serve({
         hosts: m.hosts || [],
       }));
       const prioOnDeck = prefetchedPriority && prefetchedPriority.id !== current.segment?.id ? 1 : 0;
-      const elapsedSec = current.segment ? Math.max(0, (Date.now() - current.startedAtMs) / 1000) : 0;
-      const remCurrentSec = current.segment ? Math.max(0, (current.segment.durationSec || 0) - elapsedSec) : 0;
+      const rawElapsedSec = current.segment ? Math.max(0, (Date.now() - current.startedAtMs) / 1000) : 0;
+      const remCurrentSec = current.segment ? Math.max(0, (current.segment.durationSec || 0) - rawElapsedSec) : 0;
+      const heard = getListenerHeardState();
+      const heardSeg = heard.segment;
+      const elapsedSec = heard.elapsedSec;
       const prioOrdered: SegmentMeta[] = [];
       const seenPrio = new Set<string>(current.segment ? [current.segment.id] : []);
       for (const m of [...(prefetchedPriority ? [prefetchedPriority] : []), ...prioMetas]) {
@@ -1541,29 +1576,30 @@ Bun.serve({
           elapsedSec: Number(elapsedSec.toFixed(1)),
           queuedLeadSec: Number(queuedLeadSec.toFixed(1)),
           priorityLeadSec: Number(priorityLeadSec.toFixed(1)),
-          reactions: getReactionsFor(current.segment?.id),
+          reactions: getReactionsFor(heardSeg?.id),
           topicPoll: {
             cycleId: pollState.cycleId,
             options: pollOptions,
             totalVotes: pollOptions.reduce((a, b) => a + b.votes, 0),
           },
-          nowPlaying: current.segment
+          streamDelaySec: Number((STREAM_PLAYOUT_DELAY_MS / 1000).toFixed(2)),
+          nowPlaying: heardSeg
             ? {
-                id: current.segment.id,
-                type: current.segment.type,
-                title: current.segment.title,
-                subtitle: current.segment.subtitle,
-                sourceUrl: current.segment.sourceUrl,
-                sourceLabel: current.segment.sourceLabel,
-                durationSec: current.segment.durationSec,
-                artUrl: current.segment.artUrl || null,
-                artRenderSec: current.segment.artRenderSec || null,
-                artModel: current.segment.artModel || null,
-                artStamp: current.segment.artStamp || null,
-                questionId: current.segment.questionId || null,
-                verifiedFred: Boolean(current.segment.verifiedFred),
-                hosts: current.segment.hosts || [],
-                lines: current.segment.lines,
+                id: heardSeg.id,
+                type: heardSeg.type,
+                title: heardSeg.title,
+                subtitle: heardSeg.subtitle,
+                sourceUrl: heardSeg.sourceUrl,
+                sourceLabel: heardSeg.sourceLabel,
+                durationSec: heardSeg.durationSec,
+                artUrl: heardSeg.artUrl || null,
+                artRenderSec: heardSeg.artRenderSec || null,
+                artModel: heardSeg.artModel || null,
+                artStamp: heardSeg.artStamp || null,
+                questionId: heardSeg.questionId || null,
+                verifiedFred: Boolean(heardSeg.verifiedFred),
+                hosts: heardSeg.hosts || [],
+                lines: heardSeg.lines,
               }
             : null,
           upcoming: combined,
@@ -1584,8 +1620,9 @@ Bun.serve({
           .then((r) => (r.ok ? r.json() : null))
           .catch(() => null),
       ]);
-      const seg = current.segment;
-      const elapsedSec = seg && current.startedAt ? Math.max(0, (Date.now() - current.startedAt) / 1000) : 0;
+      const heardV2 = getListenerHeardState();
+      const seg = heardV2.segment;
+      const elapsedSec = heardV2.elapsedSec;
       return Response.json(
         {
           schemaVersion: 1,
@@ -1834,7 +1871,9 @@ Bun.serve({
             });
             if (history.length > 30) history.pop();
           }
-          current = { segment: meta, startedAtMs: Date.now(), listeners: current.listeners };
+          const nowMs = Date.now();
+          current = { segment: meta, startedAtMs: nowMs, listeners: current.listeners };
+          recordAiringTimeline(meta, nowMs);
           await writeFileAtomic(NOW_AIRING_FILE, JSON.stringify({ segment: meta, startedAtMs: current.startedAtMs })).catch(() => {});
           await archiveTranscript(meta, current.startedAtMs).catch((e) =>
             console.error('[transcript-archive] failed:', (e as Error).message),
