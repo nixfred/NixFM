@@ -175,6 +175,7 @@ export interface TakeoverDeps {
   runCmd: (cmd: string[]) => Promise<{ code: number; stdout: string; stderr: string }>;
   scrubPrices: (text: string) => string;
   generateArt?: (req: SegmentArtRequest) => Promise<SegmentArtResult | null>;
+  fetchHexAside?: () => Promise<string>;
 }
 
 const FORMAT_LABELS: Record<TakeoverFormat, string> = {
@@ -866,7 +867,9 @@ export async function buildTakeoverSegment(
   });
 
   const avoidList = await scheduler.recentAvoidList();
-  const { system, user } = buildTakeoverPrompts(effectiveFormat, effectiveScenario, topic, h1, h2, atlantaNow, avoidList);
+  const { system, user: baseUser } = buildTakeoverPrompts(effectiveFormat, effectiveScenario, topic, h1, h2, atlantaNow, avoidList);
+  const liveHexLine = deps.fetchHexAside ? await deps.fetchHexAside().catch(() => '') : '';
+  const user = liveHexLine ? `${baseUser}\n${liveHexLine}` : baseUser;
 
   const pirateVoice = PIRATE_VOICES[Math.floor(Math.random() * PIRATE_VOICES.length)]!;
   const extraSpeaker =

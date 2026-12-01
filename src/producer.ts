@@ -421,6 +421,106 @@ async function probeDuration(filePath: string): Promise<number> {
 
 const PIPELINE_FILE = join(STATE_DIR, 'studio-pipeline.json');
 const ODOMETER_FILE = join(STATE_DIR, 'local-odometer.json');
+const HEX_ASIDE_FILE = join(STATE_DIR, 'hex-aside-state.json');
+
+interface HexAsideState {
+  talksSincePrompt: number;
+  lastMention: string;
+}
+
+let hexAsideCache: HexAsideState | null = null;
+
+async function readHexAsideState(): Promise<HexAsideState> {
+  if (hexAsideCache) return hexAsideCache;
+  try {
+    const raw = JSON.parse(await readFile(HEX_ASIDE_FILE, 'utf8')) as Partial<HexAsideState>;
+    hexAsideCache = {
+      talksSincePrompt: Math.max(0, Number(raw?.talksSincePrompt) || 0),
+      lastMention: typeof raw?.lastMention === 'string' ? raw.lastMention.slice(0, 160) : '',
+    };
+  } catch {
+    hexAsideCache = { talksSincePrompt: 2, lastMention: '' };
+  }
+  return hexAsideCache;
+}
+
+async function saveHexAsideState(st: HexAsideState): Promise<void> {
+  hexAsideCache = st;
+  await writeFileAtomic(HEX_ASIDE_FILE, JSON.stringify(st, null, 2)).catch(() => {});
+}
+
+// Mention real live hex telemetry in at most 1 of every 3 talks as a casual dashboard glance.
+// Silent fallback to '' on any fetch error or missing metrics.
+async function buildLiveHexPromptLine(opts: { bypassThrottle?: boolean } = {}): Promise<string> {
+  try {
+    const st = await readHexAsideState();
+    if (!opts.bypassThrottle) {
+      st.talksSincePrompt += 1;
+      if (st.talksSincePrompt < 3) {
+        await saveHexAsideState(st);
+        return '';
+      }
+      st.talksSincePrompt = 0;
+      await saveHexAsideState(st);
+    }
+
+    const res = await fetch(`${WEB_INTERNAL_URL}/api/now-playing`, { signal: AbortSignal.timeout(1200) });
+    if (!res.ok) return '';
+    const d = (await res.json()) as {
+      hexMetrics?: {
+        cpuPct?: number;
+        gpuPct?: number;
+        gpuTempC?: number;
+        vramUsedGb?: number;
+        vramTotalGb?: number;
+        ramUsedGb?: number;
+        ramTotalGb?: number;
+      } | null;
+      pipeline?: { model?: string; tokPerSec?: number } | null;
+      odometer?: { lastTokPerSec?: number } | null;
+    };
+    const hm = d?.hexMetrics;
+    if (!hm || typeof hm.gpuPct !== 'number' || typeof hm.ramTotalGb !== 'number') return '';
+
+    const gpuPct = Math.round(hm.gpuPct);
+    const gpuTempC = Math.round(Number(hm.gpuTempC) || 0);
+    const vramUsed = Math.round(Number(hm.vramUsedGb) || 0);
+    const vramTotal = Math.round(Number(hm.vramTotalGb) || 80);
+    const ramUsed = Math.round(Number(hm.ramUsedGb) || 0);
+    const ramTotal = Math.round(Number(hm.ramTotalGb) || 128);
+    const cpuPct = Math.round(Number(hm.cpuPct) || 0);
+    const model = String(d?.pipeline?.model || PRIMARY_MODEL).replace(/[^A-Za-z0-9._:-]/g, '').slice(0, 48);
+    const tokPerSec = Math.round(Number(d?.odometer?.lastTokPerSec || d?.pipeline?.tokPerSec || 0));
+
+    const recentLoreHex = loreJournal
+      .recent(8)
+      .find((m) => /\b(?:hex|vram|gpu|degrees|tokens?\s+per\s+second)\b/i.test(m.note))?.note;
+    const avoid = (st.lastMention || recentLoreHex || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+    const avoidClause = avoid ? ` Avoid repeating last dashboard aside: "${avoid}".` : '';
+
+    const parts = [
+      `GPU ${gpuPct}%`,
+      ...(gpuTempC > 0 ? [`temp ${gpuTempC}C`] : []),
+      `VRAM ${vramUsed}/${vramTotal} GB`,
+      `RAM ${ramUsed}/${ramTotal} GB`,
+      `CPU ${cpuPct}%`,
+      ...(model ? [`model ${model}`] : []),
+      ...(tokPerSec > 0 ? [`~${tokPerSec} tok/s`] : []),
+    ];
+
+    return `LIVE HEX (optional 1-sentence passing aside ONLY, never make it the topic): Studio local AI box (hex) dashboard right now: ${parts.join(', ')}. Use ONLY numbers shown here, round naturally (e.g. "about ${gpuTempC || 60} degrees", "around ${vramUsed} gigs of VRAM"), never invent a number, vary phrasing, and never mention IPs, hostnames, or anything beyond the public studio story.${avoidClause}`;
+  } catch {
+    return '';
+  }
+}
+
+async function captureHexMention(turns: Array<{ text: string }>): Promise<void> {
+  const hit = turns.find((t) => /\b(?:hex|vram|gpu|degrees|tokens?\s+per\s+second)\b/i.test(t.text));
+  if (!hit) return;
+  const st = await readHexAsideState();
+  st.lastMention = hit.text.replace(/\s+/g, ' ').trim().slice(0, 140);
+  await saveHexAsideState(st);
+}
 
 interface OdometerState {
   totalTokens: number;
@@ -1124,9 +1224,10 @@ FORMAT RULES (STRICT):
 
   const shoutCtx = await fetchListenerShoutoutContext();
   const loreBlock = buildHostLorePromptBlock([host1.name, host2.name], loreJournal.recent(3), shoutCtx.cities, shoutCtx.directive);
+  const liveHexLine = await buildLiveHexPromptLine();
 
   const convoVibe = nextConvoVibe();
-  const user = `${loreBlock}
+  const user = `${loreBlock}${liveHexLine ? `\n${liveHexLine}` : ''}
 
 ESTIMATED ON-AIR ATLANTA TIME (rounded to nearest 5 min): ${atlantaNow} Eastern Time (${timeOfDayGuard}; if mentioning time, refer to it casually like "around ${atlantaNow.split(', ').pop()}" rather than claiming an exact minute)
 TOPIC: ${topic.title}
@@ -1263,6 +1364,7 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
   await loreJournal
     .record([host1.name, host2.name], `${host1.name} and ${host2.name} riffed on "${topic.title.slice(0, 72)}" on air.`)
     .catch(() => {});
+  await captureHexMention(verifiedTurns).catch(() => {});
   console.log(
     `[producer] built ${isDeepDive ? 'STATION DEEP DIVE' : isDebate ? 'STEEL-MAN DEBATE' : isNews ? 'NEWS TALK' : isLarryGuest ? 'LARRY GUEST TALK' : 'TALK'} ${id} (${durationSec.toFixed(1)}s, ${verifiedTurns.length} turns, ${sfxCount} SFX, voices=${host1.name}:${host1.voice} + ${host2.name}:${host2.voice}) — ${topic.title}`,
   );
@@ -2257,6 +2359,7 @@ async function main() {
     runCmd,
     scrubPrices,
     generateArt: (req) => artEngine.generateSegmentArt(req, ollamaChat),
+    fetchHexAside: () => buildLiveHexPromptLine(),
   };
   const stationIdDeps: StationIdDeps = {
     stateDir: STATE_DIR,
@@ -2280,6 +2383,7 @@ async function main() {
     runCmd,
     fetchLiveHeadline: () => harvester.nextLiveHeadlineForHotTake(),
     generateArt: (req) => artEngine.generateSegmentArt(req, ollamaChat),
+    fetchHexAside: () => buildLiveHexPromptLine(),
   };
   const streetAtlDeps: StreetAtlDeps = {
     stateDir: STATE_DIR,
