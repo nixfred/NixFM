@@ -2591,9 +2591,9 @@ async function main() {
     return;
   }
 
-  // One-shot isolated test mode for "Larry Looks in the Mirror" (renders to /tmp without queueing on air!)
+  // One-shot isolated test mode for "Larry Looks in the Mirror" (renders to TMP_DIR without queueing on air!)
   if (process.argv.includes('--test-larry-mirror')) {
-    const testOutDir = '/tmp/nixfm-mirror-test';
+    const testOutDir = join(TMP_DIR, 'mirror-test');
     await mkdir(testOutDir, { recursive: true });
     const regularCast = [...MALE_CAST, ...FEMALE_CAST];
     const picked = larryMirrorScheduler.pickCriticHost(regularCast);
