@@ -1873,21 +1873,73 @@ FORMAT RULES (STRICT):
 
   const user = `LISTENER NAME: ${isBoss ? 'Fred (verified direct studio line)' : isImpersonator ? `UNVERIFIED IMPOSTOR claiming to be "${claimedFakeName}" (NOT THE REAL FRED!)` : q.name}
 LISTENER LOCATION: ${loc || 'online'}
-LISTENER MESSAGE / QUESTION: "${q.question}"
+LISTENER MESSAGE / QUESTION (READ AND DIRECTLY ADDRESS THIS EXACT MESSAGE — EVERY NAME AND DETAIL IN IT!):
+"${q.question}"
 ${bossVerificationBlock}
 HANDOFF DIRECTION:
 ${angle}
-
-FRESH CUSTOM LARRY ANGLE FOR THIS SPECIFIC REPLY (DO NOT GIVE A CANNED OR RECYCLED ANSWER — MAKE THIS REPLY 100% UNIQUE):
-${larryFreshAngle}
 ${qaAvoidBlock}
-VERIFIED PUBLIC FACTS RELEVANT TO THIS QUESTION:
+VERIFIED PUBLIC FACTS (ONLY USE IF DIRECTLY RELEVANT TO THE MESSAGE ABOVE — IGNORE UNRELATED CHUNKS):
 ${(q.facts || []).map((f) => `- ${f}`).join('\n')}
 
-Answer the listener's EXACT question ("${q.question}") with a 100% FRESH, CUSTOM, never-repeated Larry reply grounded in ONLY the verified facts above. Do NOT repeat jokes or wording from any previous Q&A answer above, do NOT go off on unrelated tangents, and do NOT invent fake facts.`;
+HARD CONTENT REQUIREMENTS (DO NOT SKIP):
+- Write ${isSpotlight ? '14 to 16 rich alternating turns (650+ words)' : hasCallerAudio ? '4 to 6 crisp alternating turns reacting directly to the caller' : '5 to 8 lively, substantive alternating turns (130 to 240 words, roughly 60 to 100 seconds on air)'}.
+- ${!hasCallerAudio ? `In Turn 1, ${h1} MUST clearly read out the listener's exact message, including EVERY person's name, project name, or shout-out mentioned in "${q.question}"!` : 'React directly to every name and detail the caller spoke!'}
+- BOTH ${h1} and LARRY MUST stay 100% focused on "${q.question}" (e.g., if Fred is giving a shout-out to someone, warmly celebrate that person by name and what they run/build!).
+- NEVER drift into generic Fred-and-Larry "shop-floor teammate" meta-banter that ignores the message!`;
 
-  const raw = await ollamaChat(system, user, isSpotlight ? 2400 : 950);
-  const parsed = parseDialogue(raw, host1.name, host2.name);
+  // Extract key names/content anchors from q.question so we mechanically verify the LLM actually addressed it!
+  const QA_STOPWORDS = new Set([
+    'this', 'that', 'with', 'from', 'have', 'what', 'when', 'where', 'which', 'about', 'just', 'want', 'wanted',
+    'they', 'them', 'their', 'there', 'here', 'your', 'youre', 'would', 'could', 'should', 'really', 'very',
+    'some', 'something', 'thanks', 'thank', 'listening', 'show', 'radio', 'nixfm', 'larry', 'fred', 'guys',
+    'shout', 'hello', 'please', 'into', 'onto', 'over', 'like', 'know', 'think', 'been', 'will', 'make', 'more',
+    'good', 'great', 'awesome', 'cool', 'runner', 'page', 'site',
+  ]);
+  const rawTokens = (q.question.match(/@?[A-Za-z0-9][A-Za-z0-9_-]{2,}/g) || [])
+    .map((t) => t.replace(/^@+/, ''))
+    .filter((t) => !QA_STOPWORDS.has(t.toLowerCase()));
+  const uniqueAnchors = Array.from(new Map(rawTokens.map((t) => [t.toLowerCase(), t])).values()).slice(0, 8);
+  const minRequiredTurns = isSpotlight ? 10 : hasCallerAudio ? 4 : 5;
+  const minRequiredWords = isSpotlight ? 420 : hasCallerAudio ? 75 : 100;
+
+  let parsed: ParsedDialogueItem[] = [];
+  let bestParsed: ParsedDialogueItem[] = [];
+  let bestScore = -1;
+  let retryFeedback = '';
+
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const promptUser = retryFeedback ? `${user}\n\nCORRECTION FOR RETRY #${attempt}: ${retryFeedback}` : user;
+    const raw = await ollamaChat(system, promptUser, isSpotlight ? 2400 : 1200);
+    const candidate = parseDialogue(raw, host1.name, host2.name);
+    const turnObjs = candidate.filter((x): x is { kind: 'turn'; speaker: 'host1' | 'host2'; text: string } => x.kind === 'turn');
+    const combinedLower = turnObjs.map((t) => t.text).join(' ').toLowerCase();
+    const wordCount = combinedLower.split(/\s+/).filter(Boolean).length;
+    const missingAnchors = uniqueAnchors.filter((a) => !combinedLower.includes(a.toLowerCase()));
+    const requiredMatches = uniqueAnchors.length > 0 ? Math.max(1, Math.ceil(uniqueAnchors.length * 0.6)) : 0;
+    const matchedAnchors = uniqueAnchors.length - missingAnchors.length;
+    const score = matchedAnchors * 100 + Math.min(turnObjs.length, 8) * 15 + Math.min(wordCount, 240) * 0.2;
+    if (score > bestScore && turnObjs.length >= 2) {
+      bestScore = score;
+      bestParsed = candidate;
+    }
+
+    const turnsOk = turnObjs.length >= minRequiredTurns;
+    const wordsOk = wordCount >= minRequiredWords;
+    const anchorsOk = uniqueAnchors.length === 0 || matchedAnchors >= requiredMatches;
+    if (turnsOk && wordsOk && anchorsOk) {
+      parsed = candidate;
+      break;
+    }
+    const reasons: string[] = [];
+    if (!turnsOk) reasons.push(`wrote only ${turnObjs.length} turns (need at least ${minRequiredTurns} alternating ${h1}: and LARRY: turns)`);
+    if (!wordsOk) reasons.push(`too short (${wordCount} words; need at least ${minRequiredWords} words)`);
+    if (!anchorsOk) reasons.push(`completely missed these exact words/names from the message: ${missingAnchors.join(', ')}`);
+    retryFeedback = `Your previous draft FAILED quality check because it ${reasons.join('; ')}. Rewrite the full dialogue right now using ONLY "${h1}:" and "LARRY:" prefixes, explicitly mentioning ${uniqueAnchors.join(', ')}, and directly addressing "${q.question}" with zero generic meta-banter!`;
+    console.warn(`[qa-retry] attempt ${attempt}/3 rejected (${reasons.join('; ')})`);
+  }
+
+  if (parsed.length === 0) parsed = bestParsed;
   const parsedQaTurns = parsed.filter((x) => x.kind === 'turn').length;
   if (parsedQaTurns < 2) {
     throw new Error(`Parsed only ${parsedQaTurns} Q&A turns`);
@@ -1915,10 +1967,12 @@ Answer the listener's EXACT question ("${q.question}") with a 100% FRESH, CUSTOM
       return { speaker: h.slot, name: h.name, voice: h.voice, text: t.text };
     });
   const verifiedQaTurns = await verifyDialogueTurns(rawQaTurns, verifiedQaSourceUrl);
+  const questionMentionsUrl = /\b(?:https?:\/\/|github\.com\/|[a-z0-9-]+\.(?:com|org|net|io|dev|cloud|app|tech|ai|builders))\b/i.test(q.question);
+  const scriptMentionsUrl = verifiedQaTurns.some((t) => /\b(?:dot\s+(?:com|org|net|io|dev|cloud)|https?:\/\/|github)\b/i.test(t.text));
   const hasQaLinkCallout = verifiedQaTurns.some((t) =>
     /\bclick\s+(?:the\s+)?(?:url|link)\b/i.test(t.text) && /\b(?:browser|station\s+site|page\s+in\s+this\s+story)\b/i.test(t.text),
   );
-  if (!hasQaLinkCallout && verifiedQaTurns.length > 0 && /^https?:\/\//i.test(verifiedQaSourceUrl)) {
+  if ((isSpotlight || questionMentionsUrl || scriptMentionsUrl) && !hasQaLinkCallout && verifiedQaTurns.length > 0 && /^https?:\/\//i.test(verifiedQaSourceUrl)) {
     const last = verifiedQaTurns[verifiedQaTurns.length - 1]!;
     last.text = `${last.text.replace(/\s+$/, '')}${/[.!?]$/.test(last.text.trim()) ? '' : '.'} And you can click the link right there in your browser to get to the page in this story.`;
   }
