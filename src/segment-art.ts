@@ -32,8 +32,12 @@ export interface SegmentArtResult {
 const MOSS_URL = (process.env.MOSS_URL || 'http://10.0.0.201:7860').replace(/\/+$/, '');
 const MOSS_MODEL = process.env.MOSS_MODEL || '/opt/moss-image/models/MOSS-Image-SFT';
 const ART_STYLE_SUFFIX =
-  'optimistic near-future cyberpunk editorial illustration, clean atmospheric realism, deep obsidian slate shadows, warm broadcast console amber key lighting, electric emerald-mint and cyber-teal rim light, crisp focal silhouette, glass-walled modern tech aesthetic, ultra detailed, no text, no letters, no watermarks, no UI chrome';
-const NEGATIVE_PROMPT = 'text, letters, words, watermark, signature, blurry, distorted, ugly, lowres, messy UI';
+  'optimistic near-future cyberpunk editorial illustration, object and environment focal composition, strictly no people, no human faces, no portraits, clean atmospheric realism, deep obsidian slate shadows, warm broadcast console amber key lighting, electric emerald-mint and cyber-teal rim light, crisp focal silhouette, glass-walled modern tech aesthetic, ultra detailed, no text, no letters, no watermarks, no UI chrome';
+const NEGATIVE_PROMPT =
+  'person, people, human, man, woman, face, portrait, head, eyes, beard, hoodie, dj, streamer, crowd, silhouette of person, hands, text, letters, words, watermark, signature, blurry, distorted, ugly, lowres, messy UI';
+
+const HUMAN_LEAK_RE =
+  /\b(?:man|men|woman|women|person|people|human|humans|face|faces|portrait|portraits|guy|girl|boy|developer|engineer|programmer|hacker|host|hosts|dj|streamer|passerby|crowd|pedestrian|hoodie|bearded|smiling|staring|sitting at)\b/i;
 
 async function runCmd(args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
   const p = Bun.spawn(args, { stdout: 'pipe', stderr: 'pipe' });
@@ -81,43 +85,45 @@ function extractStampLabel(req: SegmentArtRequest): string {
 
 function buildDeterministicPrompt(req: SegmentArtRequest): string {
   const t = `${req.title} ${req.subtitle || ''} ${req.topicSummary || ''}`.toLowerCase();
-  const hasLarry = (req.hosts || []).some((h) => h.toLowerCase().includes('larry')) || /\blarry\b/i.test(req.title);
 
   if (req.kind === 'street' || req.landmarkName) {
     const place = req.landmarkName || 'downtown Atlanta street';
-    return `Wide cinematic twilight street scene at ${place} in Atlanta Georgia, a handheld broadcast microphone in the foreground with a sleek emerald cyberpunk lizard field reporter interviewing a passerby under glowing warm streetlamps and subtle mint neon skyline reflections, ${ART_STYLE_SUFFIX}`;
+    return `Wide cinematic architectural twilight view of ${place} in Atlanta Georgia, a matte-black broadcast field microphone resting on a stone ledge in the foreground, glowing warm streetlamps and subtle emerald-mint skyline reflections across glass and brick, empty quiet scene with zero people, ${ART_STYLE_SUFFIX}`;
   }
   if (req.kind === 'takeover' || /\b(?:coup|takeover)\b/i.test(t)) {
-    return `Dramatic glass-walled futuristic radio control booth where a calm emerald monitor lizard wearing studio headphones flips glowing amber and neon-mint switches on a high-tech broadcast mixing desk, holographic terminal lines floating gently in the air, ${ART_STYLE_SUFFIX}`;
+    return `Dramatic glass-walled futuristic radio control booth with an illuminated analog-digital broadcast mixing console, glowing amber and neon-mint toggle switches, twin studio VU meters, and floating holographic frequency curves overlooking twilight Atlanta, ${ART_STYLE_SUFFIX}`;
   }
   if (req.kind === 'deepdive' || /\b(?:inside nix\/fm|minisforum|proxmox)\b/i.test(t)) {
-    return `Cutaway architectural view of a sleek compact matte-black local AI mini-supercomputer glowing with emerald-mint cooling light beside a glowing analog-digital radio mixing console overlooking the Atlanta twilight skyline, ${ART_STYLE_SUFFIX}`;
+    return `Cutaway architectural view of a sleek compact matte-black local AI mini-supercomputer glowing with emerald-mint cooling light beside an analog-digital radio mixing console overlooking the Atlanta twilight skyline, ${ART_STYLE_SUFFIX}`;
   }
   // When a special segment provides an explicit descriptive topicSummary, honor it directly
   // instead of falling into a narrow generic keyword bucket!
-  if (req.topicSummary && req.topicSummary.trim().length >= 45) {
+  if (req.topicSummary && req.topicSummary.trim().length >= 45 && !HUMAN_LEAK_RE.test(req.topicSummary)) {
     const scene = req.topicSummary.replace(/\s+/g, ' ').trim().slice(0, 220);
     return `Wide cinematic 16:9 editorial scene: ${scene}, ${ART_STYLE_SUFFIX}`;
   }
+  if (/\b(?:audio|pulse|sound|waveform|music|dsp|radio|lamplight|lamp|lightshow|rgb|latency|ping|network)\b/i.test(t)) {
+    return `Macro editorial still life on a sleek dark desk: a sculpted warm-glowing ambient brass desk lamp casting golden light beside a precision glowing emerald-mint audio oscilloscope waveform display and luminous fiber-optic latency light trails arching across dark glass, ${ART_STYLE_SUFFIX}`;
+  }
   if (/\b(?:iphone|smartphone|ios app|mobile phone)\b/i.test(t)) {
-    return `Sleek futuristic smartphone resting beside a glowing dark obsidian workstation desk, thin luminous mint light streams linking the device to a compact local AI desktop supercomputer in front of a twilight city window, ${ART_STYLE_SUFFIX}`;
+    return `Sleek futuristic smartphone resting on a glowing dark obsidian desk, thin luminous mint light streams linking the device to a compact local AI desktop supercomputer in front of a twilight city window, ${ART_STYLE_SUFFIX}`;
+  }
+  if (/\b(?:storage|nas|zfs|btrfs|raid|datacenter|data center|server|vm|container|docker|podman|cluster)\b/i.test(t)) {
+    return `Sleek matte-black personal home server rack and glowing modular drive bays on a dark architectural desk, translucent cyan and amber holographic virtual machine cubes floating softly above illuminated fiber patch cables, ${ART_STYLE_SUFFIX}`;
   }
   if (/\b(?:omarchy|linux|hyprland|distro|arch|kernel|terminal|herdr|dotfiles|github)\b/i.test(t)) {
-    return `Sleek minimalist dark-glass developer workstation overlooking a glowing twilight skyline, geometric emerald-mint tiling desktop monitors illuminating a custom mechanical keyboard, studio broadcast microphones, and a compact local GPU rig, ${ART_STYLE_SUFFIX}`;
+    return `Minimalist dark-glass ultrawide tiling desktop workstation overlooking a glowing twilight skyline, crisp geometric emerald-mint window grids illuminating a custom mechanical keyboard and compact local GPU workstation on warm dark walnut, ${ART_STYLE_SUFFIX}`;
   }
-  if (/\b(?:security|firewall|tailscale|zero-trust|encryption|privacy)\b/i.test(t)) {
-    return `Crystalline glowing emerald-mint geometric network shield enclosing a sleek home server rack inside a calm modern glass studio, warm amber status LEDs, zero-trust sovereign tech atmosphere, ${ART_STYLE_SUFFIX}`;
+  if (/\b(?:security|firewall|tailscale|zero-trust|encryption|privacy|vpn|mesh)\b/i.test(t)) {
+    return `Crystalline glowing emerald-mint geometric network shield enclosing a sleek compact home server tower inside a calm modern glass studio, warm amber status LEDs and luminous mesh nodes, ${ART_STYLE_SUFFIX}`;
   }
-  if (/\b(?:gpu|nvidia|dgx|radeon|ollama|benchmark|local ai)\b/i.test(t)) {
-    return `Macro architectural hero shot of a sleek compact desktop AI supercomputer with luminous emerald-mint and warm amber optical heat-pipes on a dark studio desk with broadcast headphones beside it, ${ART_STYLE_SUFFIX}`;
+  if (/\b(?:gpu|nvidia|dgx|radeon|ollama|benchmark|local ai|neural|silicon|chip|arm64|cpu)\b/i.test(t)) {
+    return `Macro architectural hero shot of an exposed precision silicon die and sleek compact desktop AI supercomputer with luminous emerald-mint and warm amber optical heat-pipes resting on dark brushed aluminum, ${ART_STYLE_SUFFIX}`;
   }
-  if (/\b(?:monolith|liam|thomas|daisy|peer ai|children)\b/i.test(t)) {
-    return `Four distinct glowing crystalline AI workstations arranged in a warm circle inside a twilight glass observatory, linked by subtle emerald-mint light arcs to a central calm emerald lizard architect at a radio console, ${ART_STYLE_SUFFIX}`;
+  if (/\b(?:monolith|liam|thomas|daisy|peer ai|children|agent|swarm)\b/i.test(t)) {
+    return `Four distinct glowing crystalline desktop computing nodes arranged in a clean geometric arc inside a twilight glass observatory, linked by subtle emerald-mint light beams converging over a central holographic command console, ${ART_STYLE_SUFFIX}`;
   }
-  if (hasLarry) {
-    return `Editorial scene inside a futuristic glass-walled Atlanta radio studio: ${req.title.slice(0, 90)}, calm emerald monitor lizard wearing studio headphones beside warm amber broadcast microphones and subtle mint holographic data curves, ${ART_STYLE_SUFFIX}`;
-  }
-  return `Futuristic editorial visual representing ${req.title.slice(0, 100)} inside an optimistic near-future local-AI broadcast universe, sleek hardware and glowing geometric light, ${ART_STYLE_SUFFIX}`;
+  return `Bespoke editorial hardware and conceptual still-life visual representing ${req.title.slice(0, 100)}, sleek glowing physical devices, optical light geometry, and atmospheric dark studio lighting, ${ART_STYLE_SUFFIX}`;
 }
 
 async function buildPromptWithOllama(
@@ -127,11 +133,11 @@ async function buildPromptWithOllama(
   if (!ollamaChat) return buildDeterministicPrompt(req);
   try {
     const sys = [
-      'You are an editorial art director for NIX/FM 2.0 (an optimistic near-future local-AI radio station in Atlanta).',
-      'Write ONE single visual image-generation prompt (35 to 60 words max) for FLUX.1-schnell.',
-      'Describe concrete visual subjects, objects, lighting, and atmosphere specific to the exact story topic, person, hardware, or Atlanta landmark.',
-      'If Larry is featured, you may depict him as a calm, sharp emerald monitor lizard in a dark studio hoodie and broadcast headphones.',
-      'Do NOT include paragraphs of text or logos in the scene; focus on rich bespoke visual imagery.',
+      'You are an editorial art director for NIX/FM 2.0 (a modern local-AI technology radio station).',
+      'Write ONE single visual image-generation prompt (35 to 60 words max) that visually illustrates the EXACT topic of this segment.',
+      'STRICT RULE: NEVER include any people, human beings, faces, portraits, developers, engineers, DJs, hosts, hoodies, or silhouettes of people.',
+      'Focus 100% on concrete physical objects, hardware, architecture, light metaphors, landscapes, or studio environments that directly represent the segment topic (for example: glowing audio waveforms and a warm desk lamp for Audio Pulse and Lamplight; silicon wafers and cooling pipes for GPU/AI news; glowing server racks for homelab/data centers; architectural streets for Atlanta landmarks).',
+      'Do NOT include text, letters, logos, or UI labels.',
       'Output ONLY the raw prompt sentence with no quotes or preamble.',
     ].join('\n');
     const user = [
@@ -139,13 +145,15 @@ async function buildPromptWithOllama(
       req.subtitle ? `Subtitle: ${req.subtitle}` : '',
       req.landmarkName ? `Atlanta Landmark: ${req.landmarkName}` : '',
       req.topicSummary ? `Context: ${req.topicSummary.slice(0, 260)}` : '',
-      req.hosts?.length ? `Hosts: ${req.hosts.join(', ')}` : '',
     ]
       .filter(Boolean)
       .join('\n');
     const raw = (await ollamaChat(sys, user, 140)).replace(/^["'\s]+|["'\s]+$/g, '').replace(/\s+/g, ' ').trim();
-    if (raw.length >= 25 && raw.length <= 420) {
+    if (raw.length >= 25 && raw.length <= 420 && !HUMAN_LEAK_RE.test(raw)) {
       return `${raw}, ${ART_STYLE_SUFFIX}`;
+    }
+    if (HUMAN_LEAK_RE.test(raw)) {
+      console.log(`[art] rejected human-containing Ollama art prompt for ${req.segmentId}, using topic-pure fallback`);
     }
   } catch {}
   return buildDeterministicPrompt(req);
