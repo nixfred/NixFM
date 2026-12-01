@@ -11,6 +11,7 @@ import {
   CORE_HUMAN_MALE_CAST,
   StudioLoreJournal,
 } from './cast-lore.ts';
+import { LarryActivityFeed } from './larry-activity.ts';
 import { buildLarryDropInSegment, LarryDropInScheduler, type LarryDropInDeps } from './larry-dropin.ts';
 import { SegmentArtEngine } from './segment-art.ts';
 import { cleanDisplay, mixUpOverusedAdjectives, pickEpisodeAdjectiveHints, prepareForTts } from './pronunciation.ts';
@@ -171,6 +172,7 @@ const EXTRA_VOICES_CAST: CastMember[] = [
 const ALL_CAST: CastMember[] = [...MALE_CAST, ...FEMALE_CAST, ...EXTRA_VOICES_CAST];
 const artEngine = new SegmentArtEngine(STATE_DIR);
 const loreJournal = new StudioLoreJournal(STATE_DIR);
+const larryActivityFeed = new LarryActivityFeed(STATE_DIR);
 
 const SHOUTOUT_STATE_FILE = join(STATE_DIR, 'shoutout-cities.json');
 const shoutedCityLastAt = new Map<string, number>();
@@ -1273,9 +1275,10 @@ FORMAT RULES (STRICT):
     longTermMem,
   );
   const liveHexLine = await buildLiveHexPromptLine();
+  const larryActivityBlock = isLarryGuest ? await larryActivityFeed.buildPromptBlock('talk').catch(() => '') : '';
 
   const convoVibe = nextConvoVibe();
-  const user = `${loreBlock}${liveHexLine ? `\n${liveHexLine}` : ''}
+  const user = `${loreBlock}${liveHexLine ? `\n${liveHexLine}` : ''}${larryActivityBlock ? `\n\n${larryActivityBlock}` : ''}
 
 ESTIMATED ON-AIR ATLANTA TIME (rounded to nearest 5 min): ${atlantaNow} Eastern Time (${timeOfDayGuard}; if mentioning time, refer to it casually like "around ${atlantaNow.split(', ').pop()}" rather than claiming an exact minute)
 TOPIC: ${topic.title}
@@ -2073,6 +2076,7 @@ FORMAT RULES (STRICT):
 - Public name is Nix (or Fred Nix). NEVER imply Nix created or maintains Omarchy (DHH and Basecamp created Omarchy). NEVER mention Daniel Miessler. NEVER mention BlueAlly (former employer). NEVER mention Nutanix. NEVER mention private IPs, ports, or secrets.
 - Always speak nixfred subdomains as "<website> dot nix fred dot com".`;
 
+  const qaLarryActivityBlock = await larryActivityFeed.buildPromptBlock('qa').catch(() => '');
   const user = `LISTENER NAME: ${isBoss ? 'Fred (verified direct studio line)' : isImpersonator ? `UNVERIFIED IMPOSTOR claiming to be "${claimedFakeName}" (NOT THE REAL FRED!)` : q.name}
 LISTENER LOCATION: ${loc || 'online'}
 LISTENER MESSAGE / QUESTION (READ AND DIRECTLY ADDRESS THIS EXACT MESSAGE — EVERY NAME AND DETAIL IN IT!):
@@ -2082,7 +2086,7 @@ HANDOFF DIRECTION:
 ${angle}
 ${qaAvoidBlock}
 VERIFIED PUBLIC FACTS (ONLY USE IF DIRECTLY RELEVANT TO THE MESSAGE ABOVE — IGNORE UNRELATED CHUNKS):
-${(q.facts || []).map((f) => `- ${f}`).join('\n')}
+${(q.facts || []).map((f) => `- ${f}`).join('\n')}${qaLarryActivityBlock ? `\n\n${qaLarryActivityBlock}` : ''}
 
 HARD CONTENT REQUIREMENTS (DO NOT SKIP):
 - Write ${isSpotlight ? '14 to 16 rich alternating turns (650+ words)' : hasCallerAudio ? '4 to 6 crisp alternating turns reacting directly to the caller' : '5 to 8 lively, substantive alternating turns (130 to 240 words, roughly 60 to 100 seconds on air)'}.
@@ -2405,6 +2409,7 @@ async function main() {
   await streetAtlScheduler.load();
   await artEngine.init();
   await loreJournal.load();
+  await larryActivityFeed.load();
   await loadShoutoutState();
 
   const takeoverDeps: TakeoverDeps = {
@@ -2443,6 +2448,7 @@ async function main() {
     fetchLiveHeadline: () => harvester.nextLiveHeadlineForHotTake(),
     generateArt: (req) => artEngine.generateSegmentArt(req, ollamaChat),
     fetchHexAside: () => buildLiveHexPromptLine(),
+    fetchLarryActivity: () => larryActivityFeed.buildPromptBlock('dropin'),
   };
   const streetAtlDeps: StreetAtlDeps = {
     stateDir: STATE_DIR,

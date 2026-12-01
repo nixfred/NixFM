@@ -1,0 +1,7 @@
+[Unit]
+Description=Build and push scrubbed 12-hour Real Larry activity digest to NIX/FM VM 130
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/home/pi/.local/share/mise/installs/bun/latest/bin/bun run /home/pi/nas/Projects/nixfm-radio/scripts/larry-activity-digest.ts

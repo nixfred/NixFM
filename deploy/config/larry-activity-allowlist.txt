@@ -1,0 +1,28 @@
+# Strict public-only project/repo allowlist for NIX/FM Real-Larry 12-hour activity digest.
+# Anything NOT listed here is dropped completely (allowlist, never blocklist).
+# NEVER add jobs, applications, family, finances, health, personal data removal,
+# credentials, or private client repositories.
+nixfm-radio
+nixfred.com
+omarchy.nixfred.com
+subwave
+infomarchy
+infomarchy.2.0
+omadesign
+blip
+shepr
+herdr
+larry.nixfred.com
+how.nixfred.com
+aiwatch
+sigkill
+cogmesh
+nixfred.cloud
+oatlug.org
+burnbar
+lightshow
+pharos
+rift
+remarchy
+sonomarchy
+Omavoice
