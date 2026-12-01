@@ -1003,11 +1003,14 @@
   body.tv-mode .shell { grid-template-rows: auto minmax(0, 1fr); }
   body.tv-mode footer.ask-bar,
   body.tv-mode #zenModeBtn,
+  body.tv-mode #hdrPerfBtn,
+  body.tv-mode #libBtn,
   body.tv-mode #studioLockBtn,
   body.tv-mode #bmNowBtn,
   body.tv-mode #autoplayHint,
   body.tv-mode #playBtn,
   body.tv-mode .vol-wrap,
+  body.tv-mode .vol-box,
   body.tv-mode .action-dock,
   body.tv-mode .react-row { display: none !important; }
   body.tv-mode .tv-cta-pill { display: inline-flex !important; }
@@ -3061,7 +3064,7 @@ function syncTranscriptHighlight() {
   );
   const timeEl = document.getElementById('timeTxt');
   if (timeEl && syncDurationSec > 0) {
-    timeEl.textContent = `${playing ? 'LIVE' : 'READY'} · ${fmtTime(liveElapsed)} / ${fmtTime(syncDurationSec)}`;
+    timeEl.textContent = `${playing ? 'LIVE' : isTvMode ? 'ON AIR' : 'READY'} · ${fmtTime(liveElapsed)} / ${fmtTime(syncDurationSec)}`;
   }
   if (!lastLines.length) return;
 
