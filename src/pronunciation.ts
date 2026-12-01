@@ -394,24 +394,23 @@ export function cleanDisplay(raw: string): string {
 
 // Shuffled non-repeating synonym decks to eliminate overused LLM crutch adjectives
 // ("wild", "terrifying", "unsettling", "insane", "mind-blowing", "game-changer", "crazy") on air.
+// Keep every replacement natural, everyday spoken radio English (no archaic thesaurus words like "unruly", "brazen", "nifty", "wacky").
 const ADJECTIVE_DECKS: Record<string, string[]> = {
   wild: [
-    'unusual', 'bold', 'gnarly', 'unexpected', 'offbeat', 'wicked', 'scrappy',
-    'unruly', 'ambitious', 'surprising', 'striking', 'rowdy', 'inventive', 'gutsy',
-    'clever', 'sharp', 'crafty', 'spiky', 'slick', 'punchy', 'nifty', 'quirky', 'fresh', 'brazen',
+    'bold', 'unexpected', 'ambitious', 'surprising', 'impressive', 'clever', 'sharp',
+    'slick', 'fresh', 'remarkable', 'standout', 'smart', 'legit', 'unusual', 'gutsy', 'creative',
   ],
   terrifying: [
-    'sobering', 'serious', 'heavy', 'tricky', 'high-stakes', 'thorny', 'tough',
-    'dicey', 'gnarly', 'messy', 'stark', 'pointed', 'tense', 'steep', 'weighty',
-    'real', 'sober', 'brutal', 'sharp', 'loaded', 'daunting', 'rough', 'urgent', 'grave',
+    'sobering', 'serious', 'heavy', 'tricky', 'high-stakes', 'tough', 'dicey',
+    'messy', 'stark', 'tense', 'steep', 'real', 'brutal', 'sharp', 'daunting', 'rough', 'urgent',
   ],
   insane: [
-    'absurd', 'extreme', 'bonkers', 'outrageous', 'steep', 'fierce', 'staggering',
-    'relentless', 'massive', 'huge', 'hefty', 'monstrous', 'over-the-top', 'intense',
+    'absurd', 'extreme', 'outrageous', 'steep', 'staggering', 'relentless',
+    'massive', 'huge', 'hefty', 'over-the-top', 'intense', 'ridiculous',
   ],
   insanely: [
     'ridiculously', 'remarkably', 'seriously', 'aggressively', 'strikingly',
-    'genuinely', 'wildly', 'heavily', 'noticeably', 'surprisingly',
+    'genuinely', 'heavily', 'noticeably', 'surprisingly', 'impressively',
   ],
   mindblowing: [
     'eye-opening', 'jaw-dropping', 'remarkable', 'impressive', 'stunning',
@@ -419,13 +418,44 @@ const ADJECTIVE_DECKS: Record<string, string[]> = {
   ],
   gamechanger: [
     'breakthrough', 'big shift', 'turning point', 'serious upgrade',
-    'real milestone', 'major leap', 'step-change', 'big win',
+    'real milestone', 'major leap', 'big win', 'real upgrade',
   ],
   crazy: [
-    'bizarre', 'bonkers', 'unusual', 'ambitious', 'unexpected', 'gutsy',
-    'bold', 'offbeat', 'quirky', 'scrappy', 'inventive', 'surprising', 'wacky', 'bold',
+    'unexpected', 'ambitious', 'bold', 'surprising', 'unusual', 'gutsy',
+    'clever', 'scrappy', 'bizarre', 'impressive', 'remarkable', 'intense',
   ],
 };
+
+const WHAT_EVEN_REWRITES = [
+  'Wait, what is that?',
+  'Hold on, what does that do?',
+  'Wait a second, what is that all about?',
+  'Wait, what are we looking at here?',
+];
+let whatEvenCursor = 0;
+function nextWhatEvenRewrite(): string {
+  const out = WHAT_EVEN_REWRITES[whatEvenCursor % WHAT_EVEN_REWRITES.length]!;
+  whatEvenCursor += 1;
+  return out;
+}
+
+export function cleanWeirdPhrasings(text: string): string {
+  return text
+    .replace(/\bwhat\s+even\s+is\s+(?:that|this)(?:\s+now)?\s*\?/gi, () => nextWhatEvenRewrite())
+    .replace(/\bwhat\s+even\s+are\s+you\s+doing\s*\?/gi, 'What are you doing?')
+    .replace(/\bwhat\s+even\s+is\b/gi, 'what is')
+    .replace(/\bwhat\s+even\s+are\b/gi, 'what are')
+    .replace(/\bis\s+that\s+a\s+thing\s+now\s*\?/gi, 'is that actually a thing?')
+    .replace(/\bthat['’]s\.\.\.\s*actually\s+kind\s+of\b/gi, 'That is surprisingly')
+    .replace(/\bactually\s+kind\s+of\b/gi, 'surprisingly')
+    .replace(/\bthat['’]s\.\.\.\s*actually\s+not\s+terrible\b/gi, 'Honestly, not bad')
+    .replace(/\bthat['’]s\.\.\.\s*actually\b/gi, 'That is actually')
+    .replace(/\byou['’]re\s+not\s+even\s+trying\s+to\s+hide\s+it\b/gi, 'you are not even being subtle about it')
+    .replace(/\bshop-floor\s+teammate\b/gi, 'engineering partner')
+    .replace(/\breal-time\s+sync\b/gi, 'direct studio ping')
+    .replace(/\boperating\s+system\s+of\s+one\b/gi, 'one-person powerhouse')
+    .replace(/\bwho\s+are\s+we\s+to\s+judge\s*\?/gi, 'fair enough.');
+}
 
 const activeAdjDecks = new Map<string, string[]>();
 
@@ -450,7 +480,7 @@ export function pickEpisodeAdjectiveHints(count = 6): string {
   const pool = [
     ...ADJECTIVE_DECKS.wild!,
     ...ADJECTIVE_DECKS.terrifying!,
-    'crisp', 'surgical', 'clean', 'punchy', 'nifty', 'rugged', 'brutal', 'slick', 'solid', 'spiky',
+    'crisp', 'surgical', 'clean', 'punchy', 'rugged', 'brutal', 'slick', 'solid', 'smart', 'sharp',
   ];
   const copy = [...pool];
   for (let i = copy.length - 1; i > 0; i--) {
@@ -461,7 +491,7 @@ export function pickEpisodeAdjectiveHints(count = 6): string {
 }
 
 export function mixUpOverusedAdjectives(text: string): string {
-  return sanitizeStaleVersions(text)
+  return cleanWeirdPhrasings(sanitizeStaleVersions(text))
     // Skip replacing "wild" if inside explicit quotes like "wild" (e.g. a listener asking about the word itself)
     .replace(/(?<!["“'])\bwild\b(?!["”'])/gi, (m) => nextFreshAdjective('wild', m))
     .replace(/(?<!["“'])\b(?:kind\s+of\s+|kinda\s+|low[- ]key\s+|really\s+|pretty\s+)?(?:terrifying|unsettling)\b(?!["”'])/gi, (m) =>
@@ -474,7 +504,7 @@ export function mixUpOverusedAdjectives(text: string): string {
     .replace(/(?<!["“'])\bcrazy\b(?!["”'])/gi, (m) => nextFreshAdjective('crazy', m))
     // Keep "a/an" grammatically smooth whenever a consonant-initial adjective swapped to a vowel-initial one
     .replace(
-      /\b(a)\s+(unusual|unexpected|offbeat|unruly|ambitious|inventive|urgent|intense|absurd|extreme|outrageous|over-the-top|eye-opening|impressive)\b/gi,
+      /\b(a)\s+(unusual|unexpected|ambitious|urgent|intense|absurd|extreme|outrageous|over-the-top|eye-opening|impressive)\b/gi,
       '$1n $2',
     );
 }
