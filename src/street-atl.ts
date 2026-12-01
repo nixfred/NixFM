@@ -14,7 +14,7 @@
 import { copyFile, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { HostInfo, SegmentMeta, SpeakerSlot, TranscriptLine } from './producer.ts';
-import { cleanDisplay } from './pronunciation.ts';
+import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
 import type { SegmentArtRequest, SegmentArtResult } from './segment-art.ts';
 
 export interface AtlLandmark {
@@ -459,17 +459,17 @@ export const BASIC_PERSONAS: BasicUserPersona[] = [
     id: 'teacher-claude',
     role: 'high school history teacher',
     tool: 'Claude',
-    currentHabit: 'uses Claude only to draft multiple-choice quizzes at the last minute on Sunday nights',
+    currentHabit: 'uses Claude only to draft multiple-choice quizzes at the last minute on Sunday nights and sometimes catches confusing trick wording',
     coachAngles: [
+      'Ask Claude to critique its own first draft for trick wording, ambiguity, or giveaway distractors before you print a single quiz',
       'Give Claude your exact grading rubric and ask for tiered reading passages at two reading levels on the same historical primary source',
-      'Ask Claude to critique its own first draft for trick wording or ambiguity before you print a single worksheet',
     ],
   },
   {
     id: 'delta-agent-gemini',
     role: 'Hartsfield-Jackson airline operations coordinator',
     tool: 'Gemini',
-    currentHabit: 'uses Gemini mostly like a fancier Google search bar for quick facts and recipe ideas',
+    currentHabit: 'uses Gemini mostly like a fancier Google search bar and occasionally pastes messy shift handoff notes into it',
     coachAngles: [
       'Use Gemini inside Gmail and Google Docs to turn messy bullet notes from shift handoffs into crisp action tables in one click',
       'Use voice mode while commuting to talk through a messy checklist and have Gemini organize it by priority',
@@ -501,8 +501,8 @@ export const BASIC_PERSONAS: BasicUserPersona[] = [
     tool: 'Gemini',
     currentHabit: 'pastes short email threads into Gemini asking for polite replies when shipments get delayed',
     coachAngles: [
-      'Drop multi-page carrier PDFs or rate sheets straight into Gemini long context to compare detention fees and fuel surcharges side by side',
       'Create a reusable Gem with your company escalation format so every delay notice includes ETA, root cause, and next check-in automatically',
+      'Drop multi-page carrier PDFs or rate sheets straight into Gemini long context to compare detention fees and fuel surcharges side by side',
     ],
   },
   {
@@ -984,6 +984,65 @@ function countWords(turns: RawStreetTurn[]): number {
   return turns.reduce((acc, t) => acc + t.text.split(/\s+/).filter(Boolean).length, 0);
 }
 
+const ACT1_WALKOFF_RE =
+  /\b(?:walk(?:ing)?\s+(?:further|farther|down|a\s+few\s+yards|on)|head(?:ing)?\s+(?:further|farther|down)|find\s+(?:a|another)\s+(?:power\s+user|stranger|person|builder)|see\s+who\s+else|move\s+on\s+down|keep\s+walking)\b/i;
+const ACT2_SIGNOFF_RE =
+  /\b(?:official\s+omarchy\s+radio|radio\.nixfred\.com|signing\s+off|toss(?:ing)?\s+(?:it\s+)?back\s+to|post\s+clip\s+to\s+x)\b/i;
+
+function turnWordSet(text: string): Set<string> {
+  return new Set(
+    text
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length > 2),
+  );
+}
+
+function isNearDuplicateTurn(candidate: string, prior: RawStreetTurn[]): boolean {
+  const cSet = turnWordSet(candidate);
+  if (cSet.size < 6) return false;
+  for (const prev of prior) {
+    const pSet = turnWordSet(prev.text);
+    if (pSet.size < 6) continue;
+    let overlap = 0;
+    for (const w of cSet) {
+      if (pSet.has(w)) overlap++;
+    }
+    const ratio = overlap / Math.min(cSet.size, pSet.size);
+    if (ratio >= 0.72) return true;
+  }
+  return false;
+}
+
+export function sanitizeStreetActTurns(
+  rawTurns: RawStreetTurn[],
+  act: 1 | 2,
+): RawStreetTurn[] {
+  const cleaned: RawStreetTurn[] = [];
+  const endRe = act === 1 ? ACT1_WALKOFF_RE : ACT2_SIGNOFF_RE;
+
+  for (const t of rawTurns) {
+    const text = mixUpOverusedAdjectives(t.text).trim();
+    if (!text || text.length < 4) continue;
+    if (isNearDuplicateTurn(text, cleaned)) continue;
+
+    // Never emit back-to-back turns from the same speaker; merge into previous turn unless previous already ended the act.
+    if (cleaned.length > 0 && cleaned[cleaned.length - 1]!.speaker === t.speaker) {
+      cleaned[cleaned.length - 1]!.text = `${cleaned[cleaned.length - 1]!.text} ${text}`;
+    } else {
+      cleaned.push({ speaker: t.speaker, text });
+    }
+
+    // Hard stop as soon as Larry delivers the act's walk-off (Act 1) or station sign-off (Act 2)
+    // so Larry can NEVER walk away and then come back to the same guest or sign off twice.
+    if (cleaned.length >= 6 && t.speaker === 'LARRY' && endRe.test(text)) {
+      break;
+    }
+  }
+  return cleaned;
+}
+
 function getAtlTimeOfDay(): { label: string; hourStr: string } {
   const now = new Date();
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -1039,6 +1098,9 @@ export async function buildStreetAtlSegment(
       'VOICE & STYLE RULES:',
       '- Larry is direct, warm, witty, occasionally dry-snarky, zero corporate fluff, and genuinely loves helping people get way more out of AI.',
       '- IMPORTANT: Larry does NOT know these strangers ahead of time! He politely flags each person down, introduces himself as Larry from NIX/FM, asks their name and what they do, and lets THEM reveal their job and which AI tool they use.',
+      '- STRICT STORY LOGIC: Larry NEVER pitches a fix for a problem the guest has not brought up yet! Every tip Larry gives MUST directly solve the exact task or pain point the guest JUST mentioned in the immediately preceding turn.',
+      '- Before giving Tip #2, Larry MUST ask a natural bridge question ("What else eats up your time during the day?") so the GUEST brings up that second pain point FIRST, and THEN Larry gives Tip #2 to solve what they actually asked about.',
+      '- ONE CONTINUOUS ENCOUNTER: Once Larry thanks the guest and says he is walking further down the street (or signing off), the script ENDS IMMEDIATELY on that exact turn. NEVER continue talking to the same guest after walking away, NEVER repeat a tip, and NEVER sign off twice.',
       '- Guests sound like real, natural Atlantans stopped on the sidewalk (natural contractions, real curiosity, skeptical questions, vivid concrete examples).',
       `- Match the actual Atlanta time of day (${atlTimeLabel}) and weave in real sights/sounds of the specific Atlanta landmark naturally.`,
       '- Every AI tip Larry gives MUST be 100% technically real, concrete, and immediately usable (walk through an actual example prompt or real workflow step, NO fake features, NO em-dashes, NO buzzword salad).',
@@ -1047,81 +1109,85 @@ export async function buildStreetAtlSegment(
       '- Make each turn rich, substantive spoken radio dialogue (3 to 5 conversational sentences, roughly 40 to 65 words per turn, NOT tiny one-liners!).',
     ].join('\n');
 
-    const MIN_ACT_WORDS = 430;
+    const MIN_ACT_WORDS = 320;
+    const MIN_ACT_TURNS = 8;
+
+    const generateCleanAct = async (
+      actNum: 1 | 2,
+      userPrompt: string,
+      allowedGuest: 'GUEST1' | 'GUEST2',
+      guestName: string,
+    ): Promise<RawStreetTurn[]> => {
+      let best: RawStreetTurn[] = [];
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        const extraNudge =
+          attempt === 1
+            ? ''
+            : '\n\nIMPORTANT RETRY NOTE: Write ONE complete, rich, continuous 12-turn conversation of at least 420 words in a single pass. Every tip MUST directly answer what the guest just brought up, with zero repeated tips and exactly ONE clean ending.';
+        const raw = await deps.ollamaChat(sysPrompt, userPrompt + extraNudge, 2600);
+        const candidate = sanitizeStreetActTurns(parseStreetTurns(raw, allowedGuest, guestName), actNum);
+        if (countWords(candidate) > countWords(best)) {
+          best = candidate;
+        }
+        if (candidate.length >= MIN_ACT_TURNS && countWords(candidate) >= MIN_ACT_WORDS) {
+          return candidate;
+        }
+        console.log(
+          `[street-atl] Act ${actNum} attempt ${attempt} short (${candidate.length}t/${countWords(candidate)}w) — regenerating cleanly (no splicing)`,
+        );
+      }
+      return best;
+    };
 
     // === ACT 1: Everyday / Basic AI User Coaching (ChatGPT / Gemini / Claude) ===
     const act1User = [
       `Write ACT 1 of a 5-minute "Larry on the Streets of ATL" field segment live during the ${atlTimeLabel} from ${landmark.name} in ${landmark.neighborhood} (${landmark.vibe}; listeners hear ${landmark.soundCueDesc} behind your voices).`,
-      `Target length for Act 1: 12 to 14 meaty alternating turns totaling AT LEAST 460 words using ONLY labels LARRY: and GUEST1:.`,
-      'Beat sheet for Act 1 (DO NOT rush — let the sidewalk conversation breathe!):',
+      `Target length for Act 1: 12 to 14 meaty alternating turns totaling AT LEAST 440 words using ONLY labels LARRY: and GUEST1:.`,
+      'Beat sheet for Act 1 (STRICT CAUSAL FLOW — every tip must solve what GUEST1 just brought up!):',
       `1. LARRY opens live on the ${atlTimeLabel} scene at ${landmark.name}, paints the Atlanta landmark vividly, and flags down a random passerby.`,
       `2. LARRY asks their name and what they do. GUEST1 introduces themselves as ${guest1Cast.name}, a ${basic.role}.`,
       `3. LARRY asks if they use AI and specifically which one (ChatGPT, Gemini, or Claude). GUEST1 says ${basic.tool} and explains their real frustration: ${basic.currentHabit}.`,
-      `4. LARRY walks ${guest1Cast.name} step-by-step through Tip #1 with a concrete spoken example they can try tonight: ${basic.coachAngles[0]}.`,
-      '5. GUEST1 asks a practical follow-up question or pushes back ("Wait, does that actually work on the free tier / without taking forever?"). LARRY answers clearly.',
-      `6. LARRY shares Tip #2 with a second concrete example: ${basic.coachAngles[1]}.`,
-      `7. GUEST1 has a genuine lightbulb moment and shares what they are going to try first. LARRY thanks ${guest1Cast.name} and tells listeners he is walking further down ${landmark.name} to find a power user.`,
+      `4. LARRY directly solves THAT EXACT frustration with Tip #1 and walks ${guest1Cast.name} through a concrete spoken example they can try tonight: ${basic.coachAngles[0]}.`,
+      '5. GUEST1 asks a practical follow-up question or pushes back ("Wait, does that actually work on the free tier / without taking forever?"). LARRY answers clearly and asks what ELSE eats up time in their daily workflow.',
+      `6. GUEST1 brings up the second real bottleneck from their job that naturally leads into Tip #2. ONLY THEN does LARRY share Tip #2 with a concrete example directly solving what ${guest1Cast.name} just mentioned: ${basic.coachAngles[1]}.`,
+      `7. GUEST1 has a genuine lightbulb moment and shares what they are going to try first. FINAL TURN (LARRY): thanks ${guest1Cast.name} and tells listeners he is walking further down ${landmark.name} to find a power user. STOP IMMEDIATELY after this line.`,
     ].join('\n');
 
-    let act1Raw = await deps.ollamaChat(sysPrompt, act1User, 2200);
-    let act1Turns = parseStreetTurns(act1Raw, 'GUEST1', guest1Cast.name);
-
-    for (let pass = 0; pass < 2 && countWords(act1Turns) < MIN_ACT_WORDS; pass++) {
-      const needed = MIN_ACT_WORDS - countWords(act1Turns);
-      // Remove premature walk-off line if expanding mid-act so the ending stays clean
-      if (act1Turns.length > 4 && /walking a few yards|find someone|move on|down the/i.test(act1Turns[act1Turns.length - 1]!.text)) {
-        act1Turns.pop();
-      }
-      const cont1 = await deps.ollamaChat(
-        sysPrompt,
-        `Keep this sidewalk interview at ${landmark.name} between LARRY and GUEST1 (${guest1Cast.name}, ${basic.role} using ${basic.tool}) going for 8 MORE substantive turns (~${Math.max(220, needed + 60)} words). Have GUEST1 pull out a real everyday scenario from their job, have LARRY walk through the exact wording of a great ${basic.tool} prompt live on the sidewalk (covering both "${basic.coachAngles[0]}" and "${basic.coachAngles[1]}"), and THEN wrap Act 1 cleanly as LARRY walks down ${landmark.name} to find an AI power user. Do NOT repeat lines already said. Last 3 turns:\n${act1Turns.slice(-3).map((t) => `${t.speaker}: ${t.text}`).join('\n')}`,
-        1600,
-      );
-      const extra = parseStreetTurns(cont1, 'GUEST1', guest1Cast.name);
-      if (extra.length === 0) break;
-      act1Turns = [...act1Turns, ...extra];
-    }
+    const act1Turns = await generateCleanAct(1, act1User, 'GUEST1', guest1Cast.name);
     if (act1Turns.length < 6) {
       throw new Error(`Local Ollama produced too few Act 1 turns (${act1Turns.length})`);
+    }
+    // Ensure Act 1 ends with Larry's walk-off transition if model stopped on Guest 1
+    if (act1Turns[act1Turns.length - 1]!.speaker !== 'LARRY') {
+      act1Turns.push({
+        speaker: 'LARRY',
+        text: `Appreciate you stopping to chat, ${guest1Cast.name}. Let us walk further down ${landmark.name} and see if we can find a power user putting AI to work in production.`,
+      });
     }
 
     // === ACT 2: Expert Power-User Conversation + Extra Expert Tips ===
     const act2User = [
       `Write ACT 2 of the SAME 5-minute "Larry on the Streets of ATL" episode at ${landmark.name} in ${landmark.neighborhood} (${atlTimeLabel}).`,
       `Larry just walked further down ${landmark.name} after coaching ${guest1Cast.name} and flags down a second random stranger.`,
-      `Target length for Act 2: 12 to 14 meaty alternating turns totaling AT LEAST 460 words using ONLY labels LARRY: and GUEST2:.`,
-      'Beat sheet for Act 2 (deep, peer-to-peer technical conversation — NO beginner fluff!):',
+      `Target length for Act 2: 12 to 14 meaty alternating turns totaling AT LEAST 440 words using ONLY labels LARRY: and GUEST2:.`,
+      'Beat sheet for Act 2 (deep, peer-to-peer technical conversation — NO beginner fluff, every tip answers what GUEST2 just raised!):',
       `1. LARRY checks back in from ${landmark.name}, notes the Atlanta surroundings, and politely stops a passerby, asking their name and what they build.`,
       `2. GUEST2 introduces themselves as ${guest2Cast.name}, a ${expert.role}, and explains how they actually use AI in production: ${expert.workflow}.`,
-      '3. LARRY asks what still breaks or slows them down in real production workflows, and GUEST2 shares a sharp, concrete technical pain point.',
-      `4. LARRY shares Expert Tip #1 with concrete implementation detail: ${expert.expertAngles[0]}. GUEST2 digs into the trade-offs and shares what they have seen in practice.`,
-      `5. LARRY shares Expert Tip #2: ${expert.expertAngles[1]}. GUEST2 reacts like a real senior engineer (appreciating the trick and adding a nuance of their own).`,
-      `6. Final turn (LARRY): thanks ${guest2Cast.name}, signs off warmly from ${landmark.name} in Atlanta, reminds listeners to tune in at radio.nixfred.com and hit Post Clip to X to share the street tips, and tosses back to Official Omarchy Radio.`,
+      '3. LARRY asks what still breaks or slows them down in real production workflows, and GUEST2 shares a sharp, concrete technical pain point tied directly to Expert Tip #1.',
+      `4. LARRY directly addresses that pain point with Expert Tip #1 and concrete implementation detail: ${expert.expertAngles[0]}. GUEST2 digs into the trade-offs and raises a second real-world reliability or scaling headache.`,
+      `5. LARRY directly addresses that second headache with Expert Tip #2: ${expert.expertAngles[1]}. GUEST2 reacts like a real senior engineer (appreciating the trick and adding a nuance of their own).`,
+      `6. FINAL TURN (LARRY): thanks ${guest2Cast.name}, signs off warmly from ${landmark.name} in Atlanta, reminds listeners to tune in at radio.nixfred.com and hit Post Clip to X to share the street tips, and tosses back to Official Omarchy Radio. STOP IMMEDIATELY after this line.`,
     ].join('\n');
 
-    let act2Raw = await deps.ollamaChat(sysPrompt, act2User, 2200);
-    let act2Turns = parseStreetTurns(act2Raw, 'GUEST2', guest2Cast.name);
-
-    for (let pass = 0; pass < 2 && countWords(act2Turns) < MIN_ACT_WORDS; pass++) {
-      const needed = MIN_ACT_WORDS - countWords(act2Turns);
-      if (act2Turns.length > 4 && /official omarchy radio|radio\.nixfred\.com|clip to x/i.test(act2Turns[act2Turns.length - 1]!.text)) {
-        act2Turns.pop();
-      }
-      const cont2 = await deps.ollamaChat(
-        sysPrompt,
-        `Keep this expert sidewalk tech conversation at ${landmark.name} between LARRY and GUEST2 (${guest2Cast.name}, ${expert.role}) going for 8 MORE substantive turns (~${Math.max(220, needed + 60)} words). Dig deeper into a real architecture trade-off, latency or cost trap, and concrete tooling pattern around "${expert.expertAngles[0]}" and "${expert.expertAngles[1]}", and THEN finish with LARRY signing off warmly from ${landmark.name} to radio.nixfred.com and Official Omarchy Radio. Do NOT repeat lines already said. Last 3 turns:\n${act2Turns.slice(-3).map((t) => `${t.speaker}: ${t.text}`).join('\n')}`,
-        1600,
-      );
-      const extra = parseStreetTurns(cont2, 'GUEST2', guest2Cast.name);
-      if (extra.length === 0) break;
-      act2Turns = [...act2Turns, ...extra];
-    }
+    const act2Turns = await generateCleanAct(2, act2User, 'GUEST2', guest2Cast.name);
     if (act2Turns.length < 6) {
       throw new Error(`Local Ollama produced too few Act 2 turns (${act2Turns.length})`);
     }
 
-    // Ensure Act 2 finishes with Larry signing off cleanly
-    if (act2Turns[act2Turns.length - 1]!.speaker !== 'LARRY') {
+    // Ensure Act 2 finishes with Larry signing off cleanly (ONLY if Larry hasn't already signed off)
+    const lastAct2 = act2Turns[act2Turns.length - 1]!;
+    const alreadySignedOff = act2Turns.some((t) => t.speaker === 'LARRY' && ACT2_SIGNOFF_RE.test(t.text));
+    if (lastAct2.speaker !== 'LARRY' && !alreadySignedOff) {
       act2Turns.push({
         speaker: 'LARRY',
         text: `Appreciate you stopping to talk shop out here at ${landmark.name}, ${guest2Cast.name}. For everyone listening live at radio.nixfred.com, hit that Post Clip to X button if you picked up a new AI trick today, and let us toss it back to Official Omarchy Radio!`,
