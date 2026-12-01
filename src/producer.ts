@@ -1476,6 +1476,20 @@ class OmarchyBumperPicker {
     const stagedMp3 = join(TMP_DIR, `${id}.mp3`);
     const fadeOutStart = Math.max(1, seconds - 2.2);
 
+    const artPromise = artEngine
+      .generateSegmentArt(
+        {
+          segmentId: id,
+          title: `${track.title} — ${track.artist}`,
+          subtitle: 'Official Omarchy Radio Music Bumper (radio.omarchy.org)',
+          topicSummary: `Editorial futuristic album cover art for an indie electronic synthwave track titled "${track.title}": glowing analog modular synthesizer console, spinning translucent obsidian vinyl record with luminous emerald-mint soundwave rings and warm amber vacuum tube reflections on dark brushed metal`,
+          sourceUrl: 'https://radio.omarchy.org/',
+          kind: 'talk',
+        },
+        ollamaChat,
+      )
+      .catch(() => null);
+
     let durationSec = 0;
     try {
       const { code, stderr } = await runCmd([
@@ -1494,6 +1508,7 @@ class OmarchyBumperPicker {
     } finally {
       await rm(stagedMp3, { force: true }).catch(() => {});
     }
+    const artRes = await artPromise;
     const meta: SegmentMeta = {
       id,
       seq,
@@ -1505,6 +1520,14 @@ class OmarchyBumperPicker {
       durationSec: Number(durationSec.toFixed(1)),
       audioPath: outMp3,
       createdAt: new Date().toISOString(),
+      ...(artRes
+        ? {
+            artUrl: artRes.artUrl,
+            artRenderSec: artRes.renderSec,
+            artModel: artRes.model,
+            artStamp: artRes.stampLabel,
+          }
+        : {}),
       lines: [
         {
           speaker: 'host1',
