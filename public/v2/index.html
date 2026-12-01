@@ -580,6 +580,58 @@
   }
   .callin-btn:disabled { opacity: 0.6; cursor: wait; }
 
+  /* DEV BAIT! DROP YOUR REPO BUTTON + FLOATING LIVE PROGRESS PILL */
+  .devbait-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 8px 12px; border-radius: 7px; cursor: pointer; flex-shrink: 0;
+    border: 1.5px solid rgba(255, 184, 77, 0.72);
+    background: linear-gradient(135deg, rgba(0, 245, 160, 0.16), rgba(255, 184, 77, 0.18));
+    color: #fff; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800;
+    white-space: nowrap; transition: all .15s;
+    box-shadow: 0 0 16px rgba(255, 184, 77, 0.22);
+  }
+  .devbait-btn:hover {
+    border-color: var(--mint); color: var(--mint);
+    box-shadow: 0 0 22px rgba(0, 245, 160, 0.38); transform: translateY(-1px);
+  }
+  .devbait-badge {
+    font-size: 8.5px; font-weight: 900; letter-spacing: 0.5px; padding: 1px 5px;
+    border-radius: 4px; background: var(--amber); color: #160c00;
+  }
+  .db-progress {
+    display: none; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 10px;
+    background: rgba(0, 245, 160, 0.07); border: 1px solid rgba(0, 245, 160, 0.36);
+  }
+  .db-progress.show { display: flex; }
+  .db-steps-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .db-st {
+    font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 800; text-align: center;
+    padding: 4px 5px; border-radius: 6px; border: 1px solid var(--border);
+    background: rgba(7, 11, 16, 0.65); color: var(--muted);
+  }
+  .db-st.active { border-color: var(--amber); color: var(--amber); background: rgba(255, 184, 77, 0.14); }
+  .db-st.done { border-color: var(--mint); color: var(--mint); background: rgba(0, 245, 160, 0.16); }
+  .db-ready-acts { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 2px; }
+  .db-ready-btn {
+    flex: 1; min-width: 120px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    padding: 8px 10px; border-radius: 8px; font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px; font-weight: 800; text-decoration: none; cursor: pointer; border: none;
+  }
+  .db-ready-btn.primary { background: linear-gradient(90deg, var(--mint), var(--teal)); color: #04130d; }
+  .db-ready-btn.xbtn { background: #141d26; color: #fff; border: 1px solid rgba(255, 184, 77, 0.55); }
+  .db-ready-btn.ghost { background: rgba(255, 255, 255, 0.06); color: #dce8f2; border: 1px solid var(--border); }
+  .db-float-pill {
+    position: fixed; right: 16px; bottom: 62px; z-index: 940; display: none;
+    align-items: center; gap: 8px; padding: 8px 13px; border-radius: 999px; cursor: pointer;
+    background: #0a141f; border: 1.5px solid var(--amber); color: #fff;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65), 0 0 18px rgba(255, 184, 77, 0.30);
+  }
+  .db-float-pill.show { display: inline-flex; }
+  .db-float-pill.ready { border-color: var(--mint); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65), 0 0 20px rgba(0, 245, 160, 0.42); }
+  .db-float-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); animation: pulse 1s infinite; }
+  .db-float-pill.ready .db-float-dot { background: var(--mint); animation: none; }
+
   /* SLIDE-OVER DRAWER (HOST DOSSIER & LOCAL AI ENGINE HUD — MOBILE SAFE-AREA PROOF!) */
   .drawer-backdrop {
     position: fixed; inset: 0; z-index: 980; background: rgba(4, 8, 13, 0.78);
@@ -1271,6 +1323,11 @@
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
       <span id="callInLbl" class="callin-lbl">CALL IN LIVE</span>
     </button>
+    <button id="devBaitBtn" type="button" class="devbait-btn" title="DEV BAIT! Paste ONLY your GitHub repo URL -> Larry records a full 4-5 min on-air review, saves to Library, and auto-downloads the X-ready MP4 to your computer!">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+      <span>DROP YOUR REPO!</span>
+      <span class="devbait-badge">DEV BAIT</span>
+    </button>
     <button id="askSendBtn" type="button" class="ask-send">ASK &rarr;</button>
     <span id="askStatus" class="ask-status"></span>
   </footer>
@@ -1519,6 +1576,54 @@
     <div id="ciStatus" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--mint);min-height:16px;text-align:center"></div>
   </div>
 </div>
+
+<!-- DEV BAIT! DROP YOUR REPO MODAL -->
+<div id="devBaitModal" class="studio-modal-bg" role="dialog" aria-modal="true" aria-label="DEV BAIT! Drop Your Repo for a Full Larry Review">
+  <div class="studio-modal" style="max-width:540px;border-color:rgba(255,184,77,0.65)">
+    <div class="sm-hdr">
+      <span class="sm-title" style="color:var(--amber)">&#9889; DEV BAIT! &mdash; DROP YOUR REPO!</span>
+      <button type="button" class="drawer-close" id="devBaitModalClose">&#10005;</button>
+    </div>
+    <div class="coach-box" style="border-color:rgba(255,184,77,0.42);background:linear-gradient(135deg,rgba(0,245,160,0.08),rgba(255,184,77,0.09))">
+      <span class="coach-kicker" style="color:var(--amber)">100% HONEST MUTUAL-BENEFIT DEV BAIT:</span>
+      <div class="dos-txt" style="font-size:12.5px;color:#eaf4fb">
+        Yes, we literally named this <strong>Dev Bait!</strong> You promote your GitHub project and promote NIX/FM at the exact same time. Paste <strong>ONLY your public GitHub repo URL</strong> below and hit the button &mdash; zero login, zero fluff.
+      </div>
+    </div>
+    <div class="sm-steps">
+      <div class="sm-step"><strong>1. PASTE REPO URL</strong>Only your public GitHub URL. One click.</div>
+      <div class="sm-step"><strong>2. 4-5 MIN REVIEW</strong>Larry &amp; co-host review your real README &amp; commits on air!</div>
+      <div class="sm-step"><strong>3. AUTO-MP4 PUSH</strong>Saved to /library &amp; MP4 auto-downloads for your X post!</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <input id="dbRepoInp" class="ask-inp" type="url" maxlength="240" placeholder="https://github.com/yourname/your-awesome-repo" autocomplete="off" spellcheck="false">
+      <button id="dbSubmitBtn" type="button" class="sm-rec-btn" style="background:linear-gradient(90deg,var(--mint),var(--amber));color:#08120c">
+        &#9889; DROP MY REPO ON AIR (4-5 MIN REVIEW + AUTO-MP4) &rarr;
+      </button>
+    </div>
+    <div id="dbStatusMsg" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--amber);min-height:15px;text-align:center"></div>
+    <div id="dbProgressBox" class="db-progress">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <strong id="dbProgRepo" style="color:#fff;font-family:'JetBrains Mono',monospace;font-size:12px"></strong>
+        <span id="dbProgHint" style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--mint)">Keep tab open for auto-MP4 download!</span>
+      </div>
+      <div class="db-steps-bar">
+        <div id="dbSt1" class="db-st">1. QUEUED</div>
+        <div id="dbSt2" class="db-st">2. LARRY REVIEW</div>
+        <div id="dbSt3" class="db-st">3. LIBRARY + MP4</div>
+        <div id="dbSt4" class="db-st">4. AUTO-SAVED</div>
+      </div>
+      <div id="dbProgLabel" class="dos-txt" style="font-size:11.5px;color:#dceaf5"></div>
+      <div id="dbReadyActs" class="db-ready-acts" style="display:none"></div>
+    </div>
+  </div>
+</div>
+
+<!-- FLOATING DEV BAIT TRACKER PILL (stays visible while listening if modal is closed!) -->
+<button id="dbFloatPill" type="button" class="db-float-pill" title="Click to open your Dev Bait repo review progress & MP4 download">
+  <span class="db-float-dot"></span>
+  <span id="dbFloatTxt">DEV BAIT: Prepping...</span>
+</button>
 
 <!-- VERIFIED FRED STUDIO UNLOCK MODAL -->
 <div id="unlockModal" class="studio-modal-bg" role="dialog" aria-modal="true" aria-label="Verified Fred Studio Line Unlock">
@@ -2826,8 +2931,186 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (unlockModal.classList.contains('open')) closeUnlockModal();
     if (callInModal.classList.contains('open') && !(callRecorder && callRecorder.state === 'recording')) closeCallInModal();
+    if (devBaitModal && devBaitModal.classList.contains('open')) closeDevBaitModal();
   }
 });
+
+// === DEV BAIT! DROP YOUR REPO (FULL 4-5 MIN LARRY REVIEW + AUTO-LIBRARY + AUTO-MP4 DOWNLOAD) ===
+const devBaitModal = document.getElementById('devBaitModal');
+const dbRepoInp = document.getElementById('dbRepoInp');
+const dbSubmitBtn = document.getElementById('dbSubmitBtn');
+const dbStatusMsg = document.getElementById('dbStatusMsg');
+const dbProgressBox = document.getElementById('dbProgressBox');
+const dbProgRepo = document.getElementById('dbProgRepo');
+const dbProgHint = document.getElementById('dbProgHint');
+const dbProgLabel = document.getElementById('dbProgLabel');
+const dbReadyActs = document.getElementById('dbReadyActs');
+const dbFloatPill = document.getElementById('dbFloatPill');
+const dbFloatTxt = document.getElementById('dbFloatTxt');
+let dbPollTimer = null;
+let dbActiveJobId = '';
+
+function openDevBaitModal() {
+  dbStatusMsg.textContent = '';
+  devBaitModal.classList.add('open');
+  if (!dbActiveJobId) setTimeout(() => dbRepoInp?.focus(), 60);
+}
+function closeDevBaitModal() {
+  devBaitModal.classList.remove('open');
+}
+document.getElementById('devBaitBtn')?.addEventListener('click', openDevBaitModal);
+document.getElementById('devBaitModalClose')?.addEventListener('click', closeDevBaitModal);
+dbFloatPill?.addEventListener('click', openDevBaitModal);
+devBaitModal?.addEventListener('click', (e) => { if (e.target === devBaitModal) closeDevBaitModal(); });
+
+function renderDevBaitJob(job) {
+  if (!job || !job.id) return;
+  dbProgressBox.classList.add('show');
+  dbProgRepo.textContent = job.repoFullName || 'GitHub Repo';
+  dbProgLabel.textContent = job.stageLabel || '';
+
+  const s1 = document.getElementById('dbSt1');
+  const s2 = document.getElementById('dbSt2');
+  const s3 = document.getElementById('dbSt3');
+  const s4 = document.getElementById('dbSt4');
+  [s1, s2, s3, s4].forEach((el) => { if (el) el.className = 'db-st'; });
+
+  if (job.status === 'queued') {
+    s1?.classList.add('active');
+    dbProgHint.textContent = 'Keep tab open for auto-MP4 download!';
+    dbFloatPill.classList.add('show');
+    dbFloatPill.classList.remove('ready');
+    dbFloatTxt.textContent = `DEV BAIT: ${job.repoFullName} · Queued...`;
+    dbReadyActs.style.display = 'none';
+  } else if (job.status === 'producing') {
+    s1?.classList.add('done');
+    s2?.classList.add('active');
+    dbProgHint.textContent = 'Recording 4-5 min Larry review...';
+    dbFloatPill.classList.add('show');
+    dbFloatPill.classList.remove('ready');
+    dbFloatTxt.textContent = `DEV BAIT: ${job.repoFullName} · Larry recording...`;
+    dbReadyActs.style.display = 'none';
+  } else if (job.status === 'rendering_mp4') {
+    s1?.classList.add('done');
+    s2?.classList.add('done');
+    s3?.classList.add('active');
+    dbProgHint.textContent = 'Saved to /library! Rendering MP4...';
+    dbFloatPill.classList.add('show');
+    dbFloatPill.classList.remove('ready');
+    dbFloatTxt.textContent = `DEV BAIT: ${job.repoFullName} · Rendering MP4...`;
+    dbReadyActs.style.display = 'none';
+  } else if (job.status === 'ready') {
+    s1?.classList.add('done');
+    s2?.classList.add('done');
+    s3?.classList.add('done');
+    s4?.classList.add('done');
+    dbProgHint.textContent = 'SAVED TO LIBRARY & MP4 READY!';
+    dbFloatPill.classList.add('show', 'ready');
+    dbFloatTxt.textContent = `DEV BAIT READY: ${job.repoFullName} · Grab MP4!`;
+
+    const dlUrl = job.downloadUrl || job.mp4Url || '';
+    const dlName = `nixfm-dev-bait-${job.slug || 'repo'}.mp4`;
+    dbReadyActs.style.display = 'flex';
+    dbReadyActs.innerHTML = `
+      <a class="db-ready-btn primary" href="${esc(dlUrl)}" download="${esc(dlName)}">&#11015; DOWNLOAD MP4</a>
+      <a class="db-ready-btn xbtn" href="${esc(job.xShareUrl || 'https://x.com/intent/post')}" target="_blank" rel="noopener">&#120143; POST TO X</a>
+      <a class="db-ready-btn ghost" href="${esc(job.clipUrl || '/library')}" target="_blank" rel="noopener">CLIP PAGE &nearr;</a>
+      <a class="db-ready-btn ghost" href="/library" target="_blank" rel="noopener">LIBRARY &nearr;</a>
+    `;
+
+    // Auto-push the MP4 straight to the developer's Downloads folder ONCE!
+    const doneKey = `nixfm_devbait_dl_${job.id}`;
+    if (dlUrl && !localStorage.getItem(doneKey)) {
+      try { localStorage.setItem(doneKey, '1'); } catch {}
+      triggerDownload(dlUrl, dlName);
+      showToast(
+        `DEV BAIT READY: ${job.repoFullName}!`,
+        `Your full ${job.durationSec ? Math.round(job.durationSec / 60) + '-min ' : ''}Larry review is saved permanently in the <strong>Broadcast Library</strong> and your X-ready MP4 is auto-downloading now!`,
+        `<a class="toast-btn" href="${esc(dlUrl)}" download="${esc(dlName)}">&#11015; Download MP4</a>` +
+          `<a class="toast-btn" href="${esc(job.xShareUrl || 'https://x.com/intent/post')}" target="_blank" rel="noopener">&#120143; Post to X</a>` +
+          `<a class="toast-btn" href="/library" target="_blank" rel="noopener">Library &nearr;</a>`,
+      );
+    }
+    if (dbPollTimer) { clearInterval(dbPollTimer); dbPollTimer = null; }
+  } else if (job.status === 'failed') {
+    dbProgHint.textContent = 'Hit a snag — check /library or retry';
+    dbFloatPill.classList.remove('show');
+    dbReadyActs.style.display = 'none';
+    if (dbPollTimer) { clearInterval(dbPollTimer); dbPollTimer = null; }
+  }
+}
+
+async function pollDevBaitStatus(jobId) {
+  if (!jobId) return;
+  try {
+    const r = await fetch(`/api/dev-bait/status/${encodeURIComponent(jobId)}`, { cache: 'no-store' });
+    if (r.status === 404) {
+      if (dbPollTimer) { clearInterval(dbPollTimer); dbPollTimer = null; }
+      try { localStorage.removeItem('nixfm_devbait_job'); } catch {}
+      return;
+    }
+    if (!r.ok) return;
+    const d = await r.json();
+    if (d?.ok && d.job) renderDevBaitJob(d.job);
+  } catch {}
+}
+
+function startWatchingDevBait(jobId) {
+  dbActiveJobId = jobId;
+  try { localStorage.setItem('nixfm_devbait_job', jobId); } catch {}
+  if (dbPollTimer) clearInterval(dbPollTimer);
+  pollDevBaitStatus(jobId);
+  dbPollTimer = setInterval(() => pollDevBaitStatus(jobId), 3500);
+}
+
+async function submitDevBaitRepo() {
+  const repoUrl = (dbRepoInp?.value || '').trim();
+  if (!repoUrl) {
+    dbStatusMsg.textContent = 'Paste ONLY your public GitHub repo URL first (e.g. https://github.com/owner/repo).';
+    dbRepoInp?.focus();
+    return;
+  }
+  dbSubmitBtn.disabled = true;
+  dbStatusMsg.style.color = 'var(--amber)';
+  dbStatusMsg.textContent = 'Reading GitHub repo metadata, README & commits...';
+  try {
+    const r = await fetch('/api/dev-bait', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ repoUrl }),
+    });
+    const d = await r.json();
+    if (!r.ok || !d.ok) throw new Error(d.error || 'Could not queue repo');
+    dbRepoInp.value = '';
+    dbStatusMsg.style.color = 'var(--mint)';
+    dbStatusMsg.textContent = `LOCKED IN! ${d.repoFullName} jumped to Priority Line — stay on this tab and your MP4 will auto-download!`;
+    renderDevBaitJob({
+      id: d.id,
+      repoFullName: d.repoFullName,
+      slug: d.slug,
+      status: 'queued',
+      stageLabel: `Queued on Priority Line — Larry is grabbing ${d.repoFullName} next!`,
+    });
+    startWatchingDevBait(d.id);
+  } catch (err) {
+    dbStatusMsg.style.color = '#ff7b89';
+    dbStatusMsg.textContent = err?.message || 'Could not submit repo — make sure it is a public GitHub URL.';
+  } finally {
+    dbSubmitBtn.disabled = false;
+  }
+}
+
+dbSubmitBtn?.addEventListener('click', submitDevBaitRepo);
+dbRepoInp?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitDevBaitRepo(); } });
+
+// Resume watching any in-flight Dev Bait job across reloads (skipped in ?tv=1 broadcast kiosk!)
+if (!isTvMode) {
+  try {
+    const savedDbJob = localStorage.getItem('nixfm_devbait_job');
+    if (savedDbJob) startWatchingDevBait(savedDbJob);
+  } catch {}
+}
 
 ciRecBtn?.addEventListener('click', async () => {
   const stEl = document.getElementById('askStatus');

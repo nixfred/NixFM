@@ -6,6 +6,15 @@ import { appendFile, copyFile, mkdir, readdir, readFile, rename, rm, stat, write
 import { join } from 'node:path';
 import { CORE_CAST_PROFILES } from './cast-lore.ts';
 import { buildClipXShare, ClipEngine, renderClipPageHtml, renderLibraryPageHtml } from './clip-engine.ts';
+import {
+  buildDevBaitXShareUrl,
+  fetchGitHubRepoBrief,
+  isValidDevBaitId,
+  parseGitHubRepoUrl,
+  readDevBaitStatus,
+  saveDevBaitStatus,
+  updateDevBaitStatus,
+} from './dev-bait.ts';
 import { isInternalNonListener, ListenerGeoAtlas } from './listener-geo.ts';
 import type { SegmentMeta } from './producer.ts';
 import { PublicRagIndex, screenListenerQuestion } from './rag.ts';
@@ -172,6 +181,12 @@ await geoAtlas.load();
 // Track internal audio relays (e.g. nixfm-youtube FFmpeg Lavf) proxied through /stream.mp3
 // so Icecast's raw listener count doesn't count our own YouTube broadcast relay as a listener.
 let activeInternalStreamRelays = 0;
+
+// Rate limiting for "DEV BAIT! Drop Your Repo!" (5 min per IP, 2h per duplicate repo; bypassed for Verified Fred)
+const devBaitIpMap = new Map<string, number>();
+const devBaitRepoMap = new Map<string, number>();
+const DEV_BAIT_IP_COOLDOWN_MS = 5 * 60_000;
+const DEV_BAIT_REPO_COOLDOWN_MS = 2 * 3600_000;
 
 // Text-only timestamped broadcast archive (/var/lib/nixfm/transcripts/YYYY-MM-DD.jsonl — zero audio)
 const archivedIds = new Set<string>();
@@ -1590,6 +1605,149 @@ Bun.serve({
       }
     }
 
+    // "DEV BAIT!" — Drop Your Repo! Public GitHub URL -> 4-5 min Larry review -> Library bookmark -> Auto-download MP4!
+    if (path === '/api/dev-bait' && req.method === 'POST') {
+      const verifiedFred = isDirectVerifiedFred(req, peerIp);
+      const ip = getTrustedClientIp(req, peerIp);
+      const now = Date.now();
+      if (devBaitIpMap.size > 500) {
+        for (const [k, ts] of devBaitIpMap.entries()) {
+          if (now - ts > DEV_BAIT_IP_COOLDOWN_MS) devBaitIpMap.delete(k);
+        }
+      }
+      if (devBaitRepoMap.size > 500) {
+        for (const [k, ts] of devBaitRepoMap.entries()) {
+          if (now - ts > DEV_BAIT_REPO_COOLDOWN_MS) devBaitRepoMap.delete(k);
+        }
+      }
+      const prevIp = devBaitIpMap.get(ip) || 0;
+      if (!verifiedFred && now - prevIp < DEV_BAIT_IP_COOLDOWN_MS) {
+        const waitMin = Math.max(1, Math.ceil((DEV_BAIT_IP_COOLDOWN_MS - (now - prevIp)) / 60_000));
+        return Response.json(
+          { ok: false, error: `Easy tiger — wait ~${waitMin} minute${waitMin === 1 ? '' : 's'} before dropping another repo.` },
+          { status: 429, headers: CORS_HEADERS },
+        );
+      }
+      try {
+        const pending = await listPendingQuestions();
+        if (!verifiedFred && pending.length >= 15) {
+          return Response.json(
+            { ok: false, error: 'Studio priority line is packed right now — try again in a few minutes!' },
+            { status: 429, headers: CORS_HEADERS },
+          );
+        }
+        const body = (await req.json()) as { repoUrl?: string };
+        const parsed = parseGitHubRepoUrl(String(body?.repoUrl || ''));
+        if (!parsed) {
+          return Response.json(
+            { ok: false, error: 'Paste ONLY a public GitHub repo URL (like https://github.com/owner/repo).' },
+            { status: 400, headers: CORS_HEADERS },
+          );
+        }
+        const repoKey = parsed.fullName.toLowerCase();
+        const prevRepo = devBaitRepoMap.get(repoKey) || 0;
+        if (!verifiedFred && now - prevRepo < DEV_BAIT_REPO_COOLDOWN_MS) {
+          return Response.json(
+            { ok: false, error: `Larry just reviewed ${parsed.fullName} recently — check the Broadcast Library at /library!` },
+            { status: 429, headers: CORS_HEADERS },
+          );
+        }
+
+        const brief = await fetchGitHubRepoBrief(parsed);
+        const id = `devbait-${now}-${Math.random().toString(36).slice(2, 7)}`;
+        const createdIso = new Date(now).toISOString();
+        const publicOrigin = `https://${(req.headers.get('host') || 'radio.nixfred.com').replace(/:\d+$/, '')}`;
+        await saveDevBaitStatus(STATE_DIR, {
+          id,
+          repoFullName: brief.fullName,
+          repoUrl: brief.canonicalUrl,
+          slug: parsed.slug,
+          status: 'queued',
+          stageLabel: `Queued on Priority Line — Larry is grabbing ${brief.fullName} next!`,
+          libraryUrl: `${publicOrigin}/library`,
+          createdAt: createdIso,
+          updatedAt: createdIso,
+        });
+
+        const location = inferVisitorLocation(req, peerIp, '') || (verifiedFred ? 'Atlanta' : '');
+        const qRecord = {
+          id,
+          name: brief.owner,
+          location,
+          question: `DEV BAIT Repo Review: ${brief.fullName} — ${brief.description || brief.canonicalUrl}`,
+          verifiedFred,
+          isDevBait: true,
+          devBaitId: id,
+          devBaitSlug: parsed.slug,
+          repoBrief: brief,
+          facts: [
+            `Repository: ${brief.fullName} (${brief.canonicalUrl})`,
+            ...(brief.description ? [`Description: ${brief.description}`] : []),
+            ...(brief.languages.length ? [`Languages: ${brief.languages.join(', ')}`] : []),
+            `Stats: ${brief.stars} stars, ${brief.forks} forks, license ${brief.license || 'unspecified'}`,
+          ],
+          sources: [brief.canonicalUrl],
+          createdAt: createdIso,
+          askedAt: createdIso,
+        };
+        const qFilename = verifiedFred ? `000000-boss-${id}.json` : `${id}.json`;
+        await writeFileAtomic(join(QUESTIONS_DIR, qFilename), JSON.stringify(qRecord, null, 2));
+        if (!verifiedFred) {
+          devBaitIpMap.set(ip, now);
+          devBaitRepoMap.set(repoKey, now);
+        }
+        console.log(
+          `[dev-bait] queued ${verifiedFred ? 'VERIFIED FRED ' : ''}REPO REVIEW ${id} -> ${brief.fullName} (${brief.stars}★, ${brief.primaryLanguage || 'mixed'}, commits=${brief.recentCommits.length}, readme=${brief.readmeExcerpt.length}c)`,
+        );
+        return Response.json(
+          {
+            ok: true,
+            id,
+            repoFullName: brief.fullName,
+            repoUrl: brief.canonicalUrl,
+            slug: parsed.slug,
+            statusUrl: `/api/dev-bait/status/${id}`,
+            libraryUrl: `${publicOrigin}/library`,
+          },
+          { headers: CORS_HEADERS },
+        );
+      } catch (err) {
+        const msg = (err as Error).message || 'Could not queue Dev Bait repo review.';
+        const isClientErr = /couldn't find|private|public github|rate limit/i.test(msg);
+        return Response.json({ ok: false, error: msg }, { status: isClientErr ? 400 : 500, headers: CORS_HEADERS });
+      }
+    }
+
+    if (path.startsWith('/api/dev-bait/status/') && req.method === 'GET') {
+      const id = path.slice('/api/dev-bait/status/'.length).trim();
+      if (!isValidDevBaitId(id)) {
+        return Response.json({ ok: false, error: 'Invalid Dev Bait job ID.' }, { status: 400, headers: CORS_HEADERS });
+      }
+      const st = await readDevBaitStatus(STATE_DIR, id);
+      if (!st) {
+        return Response.json({ ok: false, error: 'Dev Bait job not found.' }, { status: 404, headers: CORS_HEADERS });
+      }
+      return Response.json({ ok: true, job: st }, { headers: { ...CORS_HEADERS, 'Cache-Control': 'no-store' } });
+    }
+
+    if (path.startsWith('/api/dev-bait/download/') && req.method === 'GET') {
+      const rawClipId = path.slice('/api/dev-bait/download/'.length).trim().replace(/\.mp4$/i, '');
+      const clipId = rawClipId.replace(/[^a-zA-Z0-9_-]/g, '');
+      if (!clipId) return new Response('Invalid clip ID', { status: 400 });
+      const mp4Path = await clipEngine.getClipVideoPath(clipId, '');
+      if (!mp4Path) return new Response('MP4 still rendering — try again in a few seconds.', { status: 404 });
+      const rawSlug = (url.searchParams.get('repo') || clipId).replace(/[^a-zA-Z0-9._-]+/g, '-').slice(0, 64);
+      const filename = `nixfm-dev-bait-${rawSlug}.mp4`;
+      return new Response(Bun.file(mp4Path), {
+        headers: {
+          'Content-Type': 'video/mp4',
+          'Content-Disposition': `attachment; filename="${filename}"`,
+          'Cache-Control': 'public, max-age=3600',
+          ...CORS_HEADERS,
+        },
+      });
+    }
+
     if (path === '/api/questions') {
       const pending = await listPendingQuestions();
       return Response.json({ count: pending.length, questions: pending }, { headers: CORS_HEADERS });
@@ -1978,6 +2136,68 @@ Bun.serve({
         console.error('[on-air] parse error:', (err as Error).message);
       }
       return Response.json({ ok: true });
+    }
+
+    // Loopback-only internal hook called by producer right after finishing a Dev Bait segment:
+    // immediately saves permanently to Broadcast Library (bookmarks) & renders the full X-ready MP4!
+    if (path === '/internal/dev-bait/ready' && req.method === 'POST') {
+      try {
+        const body = (await req.json()) as {
+          devBaitId?: string;
+          segmentId?: string;
+          repoFullName?: string;
+          slug?: string;
+          title?: string;
+          durationSec?: number;
+        };
+        const devBaitId = String(body?.devBaitId || '').trim();
+        const segmentId = String(body?.segmentId || '').trim();
+        if (!isValidDevBaitId(devBaitId) || !segmentId) {
+          return Response.json({ ok: false, error: 'Invalid payload' }, { status: 400 });
+        }
+        const publicOrigin = 'https://radio.nixfred.com';
+        void (async () => {
+          try {
+            await updateDevBaitStatus(STATE_DIR, devBaitId, {
+              status: 'rendering_mp4',
+              stageLabel: 'Saved to Broadcast Library! Rendering your X-ready MP4 video...',
+              segmentId,
+              title: body.title,
+              durationSec: body.durationSec,
+            });
+            const { bookmark } = await clipEngine.addBookmark(segmentId, publicOrigin);
+            const clipId = bookmark.clipId;
+            await clipEngine.createOrGetClipVideo(clipId, 0);
+            const slug = (body.slug || body.repoFullName || clipId).toLowerCase().replace(/[^a-z0-9-]+/g, '-').slice(0, 64);
+            const clipUrl = `${publicOrigin}/clip/${clipId}`;
+            const mp4Url = `${publicOrigin}/clips/${clipId}.mp4`;
+            const downloadUrl = `/api/dev-bait/download/${clipId}?repo=${encodeURIComponent(slug)}`;
+            const xShareUrl = buildDevBaitXShareUrl(body.repoFullName || body.title || 'my repo', clipUrl);
+            await updateDevBaitStatus(STATE_DIR, devBaitId, {
+              status: 'ready',
+              stageLabel: 'READY! Saved to Broadcast Library & MP4 auto-downloading now!',
+              segmentId,
+              clipId,
+              clipUrl,
+              mp4Url,
+              downloadUrl,
+              libraryUrl: `${publicOrigin}/library`,
+              xShareUrl,
+            });
+            console.log(`[dev-bait] READY ${devBaitId} -> Library + MP4 ${clipId} (${body.repoFullName || segmentId})`);
+          } catch (err) {
+            console.error(`[dev-bait] post-render failed for ${devBaitId}:`, (err as Error).message);
+            await updateDevBaitStatus(STATE_DIR, devBaitId, {
+              status: 'failed',
+              stageLabel: 'Broadcast aired, but MP4 packaging hit a snag — check /library!',
+              error: (err as Error).message || 'MP4 packaging failed',
+            });
+          }
+        })();
+        return Response.json({ ok: true });
+      } catch (err) {
+        return Response.json({ ok: false, error: (err as Error).message }, { status: 400 });
+      }
     }
 
     if (path === '/stream.mp3') {
