@@ -15,7 +15,7 @@ import { scrubActivityString, type ScrubbedActivityItem } from './larry-activity
 import type { HostInfo, SegmentMeta, TranscriptLine } from './producer.ts';
 import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
 import type { SegmentArtRequest, SegmentArtResult } from './segment-art.ts';
-import type { SfxKind } from './sfx-library.ts';
+import { pickFallbackSfx, type SfxKind } from './sfx-library.ts';
 
 export interface MirrorTranscriptMoment {
   title: string;
@@ -480,16 +480,20 @@ Write the 10-to-14-turn "Larry Looks in the Mirror" segment between LARRY and ${
 
   const capped = turns.slice(0, 14);
   const larryHost: HostInfo = { slot: 'host2', name: 'Larry', role: 'Special Guest Critic', voice: deps.larryVoice };
-  const stitchItems: MirrorStitchItem[] = [{ kind: 'sfx', sfx: 'RADIO_STINGER' }];
+  const usedSfx = new Set<SfxKind>();
+  const openSfx = pickFallbackSfx('larry', usedSfx, 'open');
+  const midSfx = pickFallbackSfx('larry', usedSfx, 'mid');
+  const closeSfx = pickFallbackSfx('larry', usedSfx, 'close');
+  const stitchItems: MirrorStitchItem[] = [{ kind: 'sfx', sfx: openSfx }];
   for (let i = 0; i < capped.length; i++) {
     const t = capped[i]!;
     const h = t.speaker === 'host1' ? criticHost : larryHost;
     stitchItems.push({ kind: 'turn', speaker: t.speaker, name: h.name, voice: h.voice, text: t.text });
     if (i === Math.floor(capped.length / 2)) {
-      stitchItems.push({ kind: 'sfx', sfx: 'CYBER_CHIME' });
+      stitchItems.push({ kind: 'sfx', sfx: midSfx });
     }
   }
-  stitchItems.push({ kind: 'sfx', sfx: 'VINYL_SWOOSH' });
+  stitchItems.push({ kind: 'sfx', sfx: closeSfx });
 
   const segTitle = `Larry Looks in the Mirror (with ${criticHost.name})`;
   const outMp3 = join(targetDir, `${id}.mp3`);
