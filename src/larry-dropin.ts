@@ -7,6 +7,7 @@ import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promis
 import { join } from 'node:path';
 import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
 import type { SegmentMeta, TranscriptLine } from './producer.ts';
+import type { SegmentArtRequest, SegmentArtResult } from './segment-art.ts';
 import { pickFallbackSfx, renderSfxWav, type SfxKind } from './sfx-library.ts';
 
 export interface LarryDropInDeps {
@@ -19,6 +20,7 @@ export interface LarryDropInDeps {
   probeDuration: (path: string) => Promise<number>;
   runCmd: (cmd: string[]) => Promise<{ code: number; stdout: string; stderr: string }>;
   fetchLiveHeadline?: () => Promise<{ title: string; summary: string; url: string; feed: string } | null>;
+  generateArt?: (req: SegmentArtRequest) => Promise<SegmentArtResult | null>;
 }
 
 interface DropInState {
@@ -282,6 +284,19 @@ Write Larry's 105-to-140-word solo broadcast drop-in now.`;
   await mkdir(workDir, { recursive: true });
 
   try {
+    const artPromise = deps.generateArt
+      ? deps
+          .generateArt({
+            segmentId: id,
+            title: seed.title,
+            subtitle: 'Larry 60-Second Hot Take',
+            topicSummary: seed.title,
+            sourceUrl: seed.sourceUrl,
+            kind: 'larry',
+          })
+          .catch(() => null)
+      : Promise.resolve(null);
+
     const used = new Set<SfxKind>();
     const openSfx = pickFallbackSfx('larry', used, 'open');
     const closeSfx = pickFallbackSfx('larry', used, 'close');
@@ -333,7 +348,7 @@ Write Larry's 105-to-140-word solo broadcast drop-in now.`;
     ]);
     if (code !== 0) throw new Error(`ffmpeg larry-dropin failed: ${stderr.slice(-250)}`);
 
-    const durationSec = await deps.probeDuration(stagedMp3);
+    const [durationSec, artRes] = await Promise.all([deps.probeDuration(stagedMp3), artPromise]);
     if (durationSec <= 0) throw new Error('ffmpeg larry-dropin produced unreadable audio');
     await rename(stagedMp3, outMp3).catch(async (err: any) => {
       if (err?.code === 'EXDEV') {
@@ -366,6 +381,14 @@ Write Larry's 105-to-140-word solo broadcast drop-in now.`;
       durationSec: Number(durationSec.toFixed(1)),
       audioPath: outMp3,
       createdAt: new Date().toISOString(),
+      ...(artRes
+        ? {
+            artUrl: artRes.artUrl,
+            artRenderSec: artRes.renderSec,
+            artModel: artRes.model,
+            artStamp: artRes.stampLabel,
+          }
+        : {}),
       hosts: [{ slot: 'host2', name: 'Larry', role: 'Solo Hot Take', voice: deps.larryVoice }],
       lines: timeline,
     };

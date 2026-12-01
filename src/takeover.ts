@@ -22,6 +22,7 @@ import {
   type VoiceEffect,
 } from './takeover-sfx.ts';
 import type { HostInfo, SegmentMeta, SpeakerSlot, TranscriptLine } from './producer.ts';
+import type { SegmentArtRequest, SegmentArtResult } from './segment-art.ts';
 
 export type TakeoverFormat = 1 | 2 | 3;
 
@@ -173,6 +174,7 @@ export interface TakeoverDeps {
   probeDuration: (path: string) => Promise<number>;
   runCmd: (cmd: string[]) => Promise<{ code: number; stdout: string; stderr: string }>;
   scrubPrices: (text: string) => string;
+  generateArt?: (req: SegmentArtRequest) => Promise<SegmentArtResult | null>;
 }
 
 const FORMAT_LABELS: Record<TakeoverFormat, string> = {
@@ -916,7 +918,22 @@ export async function buildTakeoverSegment(
   const targetDir = opts.outDir || deps.queueDir;
   await mkdir(targetDir, { recursive: true });
   const outMp3 = join(targetDir, `${id}.mp3`);
-  const { durationSec, timeline } = await stitchTakeoverMp3(parsedItems, join(deps.tmpDir, id), outMp3, deps);
+  const artPromise = deps.generateArt
+    ? deps
+        .generateArt({
+          segmentId: id,
+          title: topic.title,
+          subtitle: topic.subtitle,
+          topicSummary: `${topic.title}: ${topic.angle || topic.subtitle}`,
+          sourceUrl: topic.sourceUrl || 'https://nixfred.com',
+          kind: 'talk',
+        })
+        .catch(() => null)
+    : Promise.resolve(null);
+  const [{ durationSec, timeline }, artRes] = await Promise.all([
+    stitchTakeoverMp3(parsedItems, join(deps.tmpDir, id), outMp3, deps),
+    artPromise,
+  ]);
 
   const hosts: HostInfo[] = [
     { slot: 'host1', name: cast.host1.name, role: cast.host1.role, voice: cast.host1.voice },
@@ -944,6 +961,14 @@ export async function buildTakeoverSegment(
     durationSec: Number(durationSec.toFixed(1)),
     audioPath: outMp3,
     createdAt: new Date().toISOString(),
+    ...(artRes
+      ? {
+          artUrl: artRes.artUrl,
+          artRenderSec: artRes.renderSec,
+          artModel: artRes.model,
+          artStamp: artRes.stampLabel,
+        }
+      : {}),
     hosts,
     lines: timeline,
     takeover: {

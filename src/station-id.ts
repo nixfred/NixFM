@@ -7,6 +7,7 @@ import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promis
 import { join } from 'node:path';
 import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
 import type { HostInfo, SegmentMeta, TranscriptLine } from './producer.ts';
+import type { SegmentArtRequest, SegmentArtResult } from './segment-art.ts';
 import { pickFallbackSfx, renderSfxWav, type SfxKind } from './sfx-library.ts';
 
 export interface StationIdDeps {
@@ -18,6 +19,7 @@ export interface StationIdDeps {
   synthesizeTurn: (text: string, voice: string, outWav: string) => Promise<number>;
   probeDuration: (path: string) => Promise<number>;
   runCmd: (cmd: string[]) => Promise<{ code: number; stdout: string; stderr: string }>;
+  generateArt?: (req: SegmentArtRequest) => Promise<SegmentArtResult | null>;
 }
 
 interface StationIdState {
@@ -197,6 +199,27 @@ Write the crisp 12-to-18-second Station ID now.`;
   await mkdir(workDir, { recursive: true });
 
   try {
+    const skyMood =
+      timeInfo.hour24 >= 6 && timeInfo.hour24 < 11
+        ? 'golden morning sunrise over the Atlanta Midtown skyline'
+        : timeInfo.hour24 >= 11 && timeInfo.hour24 < 17
+          ? 'crisp afternoon light over the Atlanta Midtown glass towers'
+          : timeInfo.hour24 >= 17 && timeInfo.hour24 < 20
+            ? 'warm twilight sunset glowing over the Atlanta skyline'
+            : 'deep midnight neon glow over the Atlanta skyline';
+    const artPromise = deps.generateArt
+      ? deps
+          .generateArt({
+            segmentId: id,
+            title: `NIX/FM Station ID (${timeInfo.spokenHour.replace(/ P M/, ' PM').replace(/ A M/, ' AM')})`,
+            subtitle: weather ? `Top of the Hour · ${weather}` : 'Top of the Hour · Atlanta, GA',
+            topicSummary: `Wide architectural glass radio broadcast booth overlooking ${skyMood}${weather ? ` with ${weather}` : ''}, glowing emerald-mint radio transmitter tower beacon and warm illuminated mixing console in foreground`,
+            sourceUrl: 'https://radio.nixfred.com',
+            kind: 'talk',
+          })
+          .catch(() => null)
+      : Promise.resolve(null);
+
     const used = new Set<SfxKind>();
     const openSfx = pickFallbackSfx('commercial', used, 'open');
     const closeSfx = pickFallbackSfx('commercial', used, 'close');
@@ -230,7 +253,7 @@ Write the crisp 12-to-18-second Station ID now.`;
     ]);
     if (code !== 0) throw new Error(`ffmpeg station-id failed: ${stderr.slice(-250)}`);
 
-    const durationSec = await deps.probeDuration(stagedMp3);
+    const [durationSec, artRes] = await Promise.all([deps.probeDuration(stagedMp3), artPromise]);
     if (durationSec <= 0) throw new Error('ffmpeg station-id produced unreadable audio');
     await rename(stagedMp3, outMp3).catch(async (err: any) => {
       if (err?.code === 'EXDEV') {
@@ -263,6 +286,14 @@ Write the crisp 12-to-18-second Station ID now.`;
       durationSec: Number(durationSec.toFixed(1)),
       audioPath: outMp3,
       createdAt: new Date().toISOString(),
+      ...(artRes
+        ? {
+            artUrl: artRes.artUrl,
+            artRenderSec: artRes.renderSec,
+            artModel: artRes.model,
+            artStamp: artRes.stampLabel,
+          }
+        : {}),
       hosts: [{ slot: 'announcer', name: `${voiceHost.name} (Station ID)`, role: 'Top of Hour', voice: voiceHost.voice }],
       lines: timeline,
     };

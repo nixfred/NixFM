@@ -1353,11 +1353,23 @@ Write the 20-to-30-second radio commercial now.`;
     2,
     2,
   );
-  const { durationSec, timeline, sfxCount } = await stitchSpokenMp3(
-    spotItems,
-    join(TMP_DIR, id),
-    outMp3,
-  );
+  const artPromise = artEngine
+    .generateSegmentArt(
+      {
+        segmentId: id,
+        title: spot.title,
+        subtitle: 'NixNet Private AI Infrastructure — nixfred.cloud',
+        topicSummary: `Sleek matte-black private enterprise AI server rack and unified-memory workstation glowing with emerald-mint and warm amber fiber links illustrating ${spot.title}`,
+        sourceUrl: spot.sourceUrl || 'https://nixfred.cloud',
+        kind: 'talk',
+      },
+      ollamaChat,
+    )
+    .catch(() => null);
+  const [{ durationSec, timeline, sfxCount }, artRes] = await Promise.all([
+    stitchSpokenMp3(spotItems, join(TMP_DIR, id), outMp3),
+    artPromise,
+  ]);
 
   const meta: SegmentMeta = {
     id,
@@ -1370,6 +1382,14 @@ Write the 20-to-30-second radio commercial now.`;
     durationSec: Number(durationSec.toFixed(1)),
     audioPath: outMp3,
     createdAt: new Date().toISOString(),
+    ...(artRes
+      ? {
+          artUrl: artRes.artUrl,
+          artRenderSec: artRes.renderSec,
+          artModel: artRes.model,
+          artStamp: artRes.stampLabel,
+        }
+      : {}),
     hosts: [announcer],
     lines: timeline,
   };
@@ -2060,6 +2080,7 @@ async function main() {
     probeDuration,
     runCmd,
     scrubPrices,
+    generateArt: (req) => artEngine.generateSegmentArt(req, ollamaChat),
   };
   const stationIdDeps: StationIdDeps = {
     stateDir: STATE_DIR,
@@ -2070,6 +2091,7 @@ async function main() {
     synthesizeTurn,
     probeDuration,
     runCmd,
+    generateArt: (req) => artEngine.generateSegmentArt(req, ollamaChat),
   };
   const larryDropInDeps: LarryDropInDeps = {
     stateDir: STATE_DIR,
@@ -2081,6 +2103,7 @@ async function main() {
     probeDuration,
     runCmd,
     fetchLiveHeadline: () => harvester.nextLiveHeadlineForHotTake(),
+    generateArt: (req) => artEngine.generateSegmentArt(req, ollamaChat),
   };
   const streetAtlDeps: StreetAtlDeps = {
     stateDir: STATE_DIR,
