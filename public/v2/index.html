@@ -998,6 +998,33 @@
   body.zen-mode .seg-title { font-size: clamp(19px, 2.2vw, 26px); text-align: center; }
   body.zen-mode .seg-sub { text-align: center; }
   body.zen-mode .zen-banner { display: flex; }
+
+  /* Full-website 16:9 YouTube Live / TV Broadcast Mode (?tv=1) */
+  body.tv-mode .shell { grid-template-rows: auto minmax(0, 1fr); }
+  body.tv-mode footer.ask-bar,
+  body.tv-mode #zenModeBtn,
+  body.tv-mode #studioLockBtn,
+  body.tv-mode #bmNowBtn,
+  body.tv-mode #autoplayHint,
+  body.tv-mode #playBtn,
+  body.tv-mode .vol-wrap,
+  body.tv-mode .action-dock,
+  body.tv-mode .react-row { display: none !important; }
+  body.tv-mode .tv-cta-pill { display: inline-flex !important; }
+  .tv-cta-pill {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(0, 245, 160, 0.45);
+    background: rgba(0, 245, 160, 0.14);
+    color: var(--mint);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
 </style>
 </head>
 <body>
@@ -1043,6 +1070,7 @@
       <a class="pill-btn engine" href="https://nixfred.cloud" target="_blank" rel="noopener noreferrer" title="Build your own 100% private local AI stack at nixfred.cloud">
         <span>LOCAL AI<span class="hide-sm"> · $0 CLOUD</span></span>
       </a>
+      <span class="tv-cta-pill">CALL IN LIVE · radio.nixfred.com</span>
       <button id="studioLockBtn" type="button" class="pill-btn studio-key" title="Unlock Verified Fred Studio Line (Boss Priority, Save to Library &amp; 1-Click @handle Spotlights)">
         <svg id="studioLockIcon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         <span id="studioLockLbl" class="hide-sm">STUDIO</span>
@@ -1673,8 +1701,14 @@ window.addEventListener('keydown', (e) => {
     setZenMode(!document.body.classList.contains('zen-mode'));
   }
 });
-// Attempt live autoplay immediately when arriving at the station!
-setTimeout(() => { if (!playing && !userPaused) startLiveStream(true); }, 250);
+const isTvMode = new URLSearchParams(location.search).get('tv') === '1';
+if (isTvMode) {
+  document.body.classList.add('tv-mode');
+}
+// Attempt live autoplay immediately when arriving at the station (skipped in ?tv=1 where FFmpeg muxes Icecast audio directly)!
+if (!isTvMode) {
+  setTimeout(() => { if (!playing && !userPaused) startLiveStream(true); }, 250);
+}
 
 let lastMapTick = 0;
 function drawViz() {
@@ -1688,15 +1722,27 @@ function drawViz() {
   if (playing && analyser && freqData) {
     analyser.getByteFrequencyData(freqData);
   }
+  const tNow = Date.now() / 1000;
   for (let i = 0; i < bars; i++) {
-    const v = playing && freqData ? (freqData[i % freqData.length] || 0) / 255 : (0.08 + 0.05 * Math.sin(Date.now() / 420 + i * 0.4));
+    let v = 0;
+    if (playing && freqData) {
+      v = (freqData[i % freqData.length] || 0) / 255;
+    } else if (isTvMode) {
+      // Smooth dynamic broadcast meter for headless TV capture (real audio muxed from Icecast)
+      const speechGate = 0.55 + 0.45 * Math.sin(tNow * 2.7 + Math.sin(tNow * 1.1));
+      const shape = Math.sin((i / bars) * Math.PI);
+      const wave = 0.48 + 0.32 * Math.sin(tNow * 6.5 + i * 0.55) + 0.2 * Math.cos(tNow * 10.3 - i * 0.9);
+      v = Math.max(0.08, Math.min(0.95, speechGate * (0.35 + 0.65 * shape) * wave));
+    } else {
+      v = 0.08 + 0.05 * Math.sin(Date.now() / 420 + i * 0.4);
+    }
     energySum += v;
     const bh = Math.max(3, v * h);
     vizCtx.fillStyle = i % 3 === 0 ? '#00c4cc' : '#00f5a0';
     vizCtx.fillRect(i * (bw + gap), h - bh, bw, bh);
   }
   // Drive audio-reactive portrait pulse on the active in-booth speaker!
-  const amp = playing ? Math.min(1, (energySum / bars) * 2.1) : 0;
+  const amp = (playing || isTvMode) ? Math.min(1, (energySum / bars) * 1.85) : 0;
   document.documentElement.style.setProperty('--voice-amp', amp.toFixed(3));
   // Smooth 12 fps radar ping pulse on both the main-stage Mini Radar and the Listener Atlas map!
   const now = performance.now();
