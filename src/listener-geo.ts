@@ -71,7 +71,7 @@ export interface ListenerAtlasSnapshot {
 }
 
 const ACTIVE_TTL_MS = 90_000;
-const SESSION_COOLDOWN_MS = 20 * 60_000;
+const SESSION_IDLE_TIMEOUT_MS = 30 * 60_000; // Real visit = new visitor OR returning after >= 30 min idle
 const IP_CACHE_TTL_MS = 6 * 3600_000;
 const IP_FAIL_TTL_MS = 10 * 60_000;
 
@@ -110,9 +110,11 @@ function formatCityLabel(city: string, region: string, country: string): string 
 
 export class ListenerGeoAtlas {
   private readonly filePath: string;
-  private readonly ephemeralSalt = randomBytes(16).toString('hex');
+  private saltDate = new Date().toISOString().slice(0, 10);
+  private ephemeralSalt = randomBytes(16).toString('hex');
   private readonly active = new Map<string, ActiveVisitor>();
-  private readonly lastSessionBump = new Map<string, number>();
+  // Tracks last seen timestamp per salted visitorId (30-min idle gap = new visit; continuous open tab = 1 visit!)
+  private readonly lastActivity = new Map<string, number>();
   private readonly ipGeoCache = new Map<string, { geo: ResolvedGeo | null; expiresAt: number }>();
   private readonly inFlightLookups = new Set<string>();
   private cities = new Map<string, CityRecord>();
@@ -122,9 +124,33 @@ export class ListenerGeoAtlas {
     this.filePath = join(stateDir, 'listener-geo.json');
   }
 
+  private getDailySalt(): string {
+    const today = new Date().toISOString().slice(0, 10);
+    if (today !== this.saltDate) {
+      this.saltDate = today;
+      this.ephemeralSalt = randomBytes(16).toString('hex');
+      this.lastActivity.clear();
+    }
+    return this.ephemeralSalt;
+  }
+
   async load(): Promise<void> {
     try {
       const raw = JSON.parse(await readFile(this.filePath, 'utf8'));
+      const today = new Date().toISOString().slice(0, 10);
+      if (raw?.saltDate === today && typeof raw?.salt === 'string' && raw.salt.length >= 16) {
+        this.saltDate = raw.saltDate;
+        this.ephemeralSalt = raw.salt;
+      }
+      if (raw?.recentVisitors && typeof raw.recentVisitors === 'object') {
+        const nowMs = Date.now();
+        for (const [vid, ts] of Object.entries(raw.recentVisitors)) {
+          const n = Number(ts);
+          if (Number.isFinite(n) && nowMs - n < SESSION_IDLE_TIMEOUT_MS) {
+            this.lastActivity.set(vid, n);
+          }
+        }
+      }
       if (Array.isArray(raw?.cities)) {
         for (const c of raw.cities) {
           if (c?.key && typeof c.lat === 'number' && typeof c.lon === 'number') {
@@ -154,12 +180,34 @@ export class ListenerGeoAtlas {
     if (this.saveTimer) return;
     this.saveTimer = setTimeout(async () => {
       this.saveTimer = null;
+      const nowMs = Date.now();
+      const recentVisitors: Record<string, number> = {};
+      for (const [vid, ts] of this.lastActivity.entries()) {
+        if (nowMs - ts < SESSION_IDLE_TIMEOUT_MS) {
+          recentVisitors[vid] = ts;
+        } else {
+          this.lastActivity.delete(vid);
+        }
+      }
       const list = Array.from(this.cities.values())
         .sort((a, b) => new Date(b.lastSeen).getTime() - new Date(a.lastSeen).getTime())
         .slice(0, 250);
       const tmp = `${this.filePath}.${process.pid}.tmp`;
       try {
-        await writeFile(tmp, JSON.stringify({ updatedAt: new Date().toISOString(), cities: list }, null, 2));
+        await writeFile(
+          tmp,
+          JSON.stringify(
+            {
+              updatedAt: new Date().toISOString(),
+              saltDate: this.saltDate,
+              salt: this.ephemeralSalt,
+              recentVisitors,
+              cities: list,
+            },
+            null,
+            2,
+          ),
+        );
         await rename(tmp, this.filePath);
       } catch {
         await rm(tmp, { force: true }).catch(() => {});
@@ -188,11 +236,11 @@ export class ListenerGeoAtlas {
       lastSeenMs: nowMs,
     });
 
-    const lastBump = this.lastSessionBump.get(`${visitorId}|${cityKey}`) || 0;
-    const isNewSession = nowMs - lastBump > SESSION_COOLDOWN_MS;
-    if (isNewSession) {
-      this.lastSessionBump.set(`${visitorId}|${cityKey}`, nowMs);
-    }
+    // Industry-standard session rule: ONLY count a new visit if this visitor has been
+    // absent/idle for >= 30 minutes. A continuously open browser tab counts as ONE visit!
+    const prevActivity = this.lastActivity.get(visitorId) || 0;
+    const isNewSession = prevActivity === 0 || nowMs - prevActivity >= SESSION_IDLE_TIMEOUT_MS;
+    this.lastActivity.set(visitorId, nowMs);
 
     const existing = this.cities.get(cityKey);
     if (existing) {
@@ -271,8 +319,8 @@ export class ListenerGeoAtlas {
     const xffFirst = (req.headers.get('x-forwarded-for') || '').split(',')[0]?.trim() || '';
     const clientIp = (req.headers.get('cf-connecting-ip') || xffFirst || rawPeerIp || 'lan').replace(/^::ffff:/, '').trim();
     const ua = (req.headers.get('user-agent') || '').slice(0, 60);
-    // Ephemeral salted hash strictly in memory — raw IP never touches disk!
-    const visitorId = createHash('sha256').update(`${this.ephemeralSalt}|${clientIp}|${ua}`).digest('hex').slice(0, 16);
+    // Daily salted hash — raw IP never touches disk, and server restarts never double-count open tabs!
+    const visitorId = createHash('sha256').update(`${this.getDailySalt()}|${clientIp}|${ua}`).digest('hex').slice(0, 16);
 
     // 1. Fast path: Cloudflare managed location headers present
     if (cfCity && Number.isFinite(cfLat) && Number.isFinite(cfLon)) {
