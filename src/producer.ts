@@ -1001,7 +1001,7 @@ async function stitchSpokenMp3Inner(
       }
       await runCmd([
         'ffmpeg', '-y', '-v', 'error', '-i', it.audioPath,
-        '-af', 'aresample=24000,afade=t=in:st=0:d=0.02,pan=stereo|c0=0.50*c0|c1=0.50*c0',
+        '-af', 'aresample=24000,afade=t=in:st=0:d=0.02,pan=stereo|c0=0.92*c0|c1=0.92*c1',
         '-ar', '24000', '-ac', '2', callerStereo,
       ]);
       const dur = await probeDuration(callerStereo);
@@ -1019,9 +1019,9 @@ async function stitchSpokenMp3Inner(
         });
         concatEntries.push(`file '${callerStereo}'`);
         if (i < items.length - 1) {
-          // Ultra-tight 0.09s live radio studio handoff so Larry jumps right in reacting to the caller!
-          concatEntries.push(`file '${gapSnap}'`);
-          cursor += 0.09;
+          // Natural 0.22s studio handoff so Larry never steps on the caller's last syllable
+          concatEntries.push(`file '${gapNormal}'`);
+          cursor += 0.22;
         }
       }
       continue;

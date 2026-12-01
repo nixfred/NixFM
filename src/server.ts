@@ -1076,8 +1076,8 @@ Bun.serve({
   idleTimeout: 0,
   // Without NODE_ENV=production Bun serves its development error page (stack + source) on any throw.
   development: false,
-  // Allow up to 3 MB for 15s browser voice call-in uploads (/api/ask-voice checks <= 2.2 MB).
-  maxRequestBodySize: 3 * 1024 * 1024,
+  // Allow up to 5 MB for 30s browser voice call-in uploads (/api/ask-voice checks <= 4.5 MB).
+  maxRequestBodySize: 5 * 1024 * 1024,
   error(err) {
     console.error('[server] unhandled error:', err?.message || err);
     return new Response('Internal error', { status: 500 });
@@ -1209,9 +1209,9 @@ Bun.serve({
           releaseSlot();
           return Response.json({ ok: false, error: 'Recording was empty — hold the mic button and speak for at least 1 second.' }, { status: 400, headers: CORS_HEADERS });
         }
-        if (audioFile.size > 2.2 * 1024 * 1024) {
+        if (audioFile.size > 4.5 * 1024 * 1024) {
           releaseSlot();
-          return Response.json({ ok: false, error: 'Voice call-in too large (keep call-ins under 15 seconds).' }, { status: 413, headers: CORS_HEADERS });
+          return Response.json({ ok: false, error: 'Voice call-in too large (keep call-ins under 30 seconds).' }, { status: 413, headers: CORS_HEADERS });
         }
         const rawNameInput = String(form.get('name') || '').trim();
         const rawLocInput = String(form.get('location') || '').trim();
@@ -1223,17 +1223,15 @@ Bun.serve({
         await writeFile(inAudio, new Uint8Array(await audioFile.arrayBuffer()));
 
         // Convert browser recording to (1) 16 kHz mono WAV for local Whisper & (2) authentic FM broadcast telephone-hybrid WAV.
-        // IMPORTANT: NEVER use silenceremove stop_periods=1 on forward audio — any 180ms mid-sentence breath truncates the rest
-        // of the caller's voice! Only trim leading silence, then reverse -> trim trailing silence -> reverse, with a duration safety net.
-        const fmBaseAf =
-          'afftdn=nf=-26,highpass=f=280,lowpass=f=3600,equalizer=f=1600:t=q:w=1.2:g=2.8,acompressor=threshold=-20dB:ratio=4:attack=4:release=55';
-        const fmTrimAf =
-          `${fmBaseAf},silenceremove=start_periods=1:start_duration=0.04:start_threshold=-46dB,areverse,silenceremove=start_periods=1:start_duration=0.12:start_threshold=-46dB,areverse,loudnorm=I=-16.0:TP=-1.5:LRA=8`;
+        // CRITICAL: NEVER apply silenceremove to caller audio — callers speak softly at sentence ends and silenceremove
+        // (even reversed) chopped 4+ seconds off real call-ins. Play 100% of the caller's clip intact from 0.00s to end!
+        const fmFullAf =
+          'afftdn=nf=-34,highpass=f=240,lowpass=f=3800,equalizer=f=1600:t=q:w=1.2:g=2.4,acompressor=threshold=-20dB:ratio=3.5:attack=4:release=60,afade=t=in:st=0:d=0.02,loudnorm=I=-16.0:TP=-1.5:LRA=8';
         const [sttConv, fmConv] = await Promise.all([
-          runFfmpegCmd(['ffmpeg', '-y', '-v', 'error', '-i', inAudio, '-t', '20', '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', sttWav]),
+          runFfmpegCmd(['ffmpeg', '-y', '-v', 'error', '-i', inAudio, '-t', '35', '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', sttWav]),
           runFfmpegCmd([
-            'ffmpeg', '-y', '-v', 'error', '-i', inAudio, '-t', '20',
-            '-af', fmTrimAf,
+            'ffmpeg', '-y', '-v', 'error', '-i', inAudio, '-t', '35',
+            '-af', fmFullAf,
             '-ar', '24000', '-ac', '2', '-c:a', 'pcm_s16le', callerBroadcastWav,
           ]),
         ]);
@@ -1243,18 +1241,7 @@ Bun.serve({
           return Response.json({ ok: false, error: 'Could not decode browser audio clip — try recording again.' }, { status: 400, headers: CORS_HEADERS });
         }
         const rawDur = await probeAudioDurationSec(sttWav);
-        let fmDur = await probeAudioDurationSec(callerBroadcastWav);
-        if ((rawDur >= 1.2 && fmDur < rawDur * 0.45) || (rawDur >= 0.8 && fmDur < 0.7)) {
-          console.warn(`[call-in] trim over-clipped caller audio (raw=${rawDur.toFixed(2)}s -> fm=${fmDur.toFixed(2)}s); re-rendering untrimmed`);
-          const fallbackConv = await runFfmpegCmd([
-            'ffmpeg', '-y', '-v', 'error', '-i', inAudio, '-t', '20',
-            '-af', `${fmBaseAf},loudnorm=I=-16.0:TP=-1.5:LRA=8`,
-            '-ar', '24000', '-ac', '2', '-c:a', 'pcm_s16le', callerBroadcastWav,
-          ]);
-          if (fallbackConv.code === 0) {
-            fmDur = await probeAudioDurationSec(callerBroadcastWav);
-          }
-        }
+        const fmDur = await probeAudioDurationSec(callerBroadcastWav);
 
         // Transcribe locally on CT 320 ears (whisper.cpp large-v3-turbo GPU)
         const whisperForm = new FormData();
@@ -1275,7 +1262,7 @@ Bun.serve({
           .replace(/\[[^\]]*\]/g, ' ')
           .replace(/\s+/g, ' ')
           .trim()
-          .slice(0, 280);
+          .slice(0, 480);
         if (transcript.length < 4) {
           await rm(callerBroadcastWav, { force: true }).catch(() => {});
           releaseSlot();

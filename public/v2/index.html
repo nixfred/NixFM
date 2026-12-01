@@ -1505,7 +1505,7 @@
     <div class="coach-box">
       <span class="coach-kicker">How to sound 100% live on air (say it like this):</span>
       <div id="coachQuote" class="coach-quote">"Hey Larry, it's <em>Fred</em> calling from <em>Atlanta</em> &mdash; [ask your question in 1 or 2 punchy sentences]!"</div>
-      <div class="coach-tip">Skip "can you hear me?" &mdash; our host introduces you right before your voice drops in. Keep it natural &amp; under 15 seconds so it blends straight into the show!</div>
+      <div class="coach-tip">Skip "can you hear me?" &mdash; our host introduces you right before your voice drops in. Keep it natural &amp; under 30 seconds so your whole question plays cleanly on air!</div>
     </div>
     <div class="sm-row">
       <input id="ciName" class="ask-inp" type="text" maxlength="32" placeholder="Your name (e.g. Fred)">
@@ -1514,7 +1514,7 @@
     <div class="vu-track"><div id="ciVuFill" class="vu-fill"></div></div>
     <button id="ciRecBtn" type="button" class="sm-rec-btn">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-      <span id="ciRecLbl">START LIVE CALL-IN (UP TO 15s)</span>
+      <span id="ciRecLbl">START LIVE CALL-IN (UP TO 30s)</span>
     </button>
     <div id="ciStatus" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--mint);min-height:16px;text-align:center"></div>
   </div>
@@ -2789,12 +2789,22 @@ function stopCallVu() {
   if (ciVuFill) ciVuFill.style.width = '0%';
 }
 
-function stopCallInRecorder() {
+let callStopping = false;
+function stopCallInRecorder(immediate = false) {
   if (callTimer) { clearInterval(callTimer); callTimer = null; }
-  stopCallVu();
-  if (callRecorder && callRecorder.state === 'recording') {
-    try { callRecorder.stop(); } catch {}
-  }
+  if (!callRecorder || callRecorder.state !== 'recording' || callStopping) return;
+  callStopping = true;
+  const finishStop = () => {
+    stopCallVu();
+    if (callRecorder && callRecorder.state === 'recording') {
+      try { callRecorder.requestData(); } catch {}
+      try { callRecorder.stop(); } catch {}
+    }
+    callStopping = false;
+  };
+  // Brief 300ms tail buffer so clicking Stop never clips the caller's final syllable
+  if (immediate) finishStop();
+  else setTimeout(finishStop, 300);
 }
 
 function openCallInModal() {
@@ -2875,7 +2885,7 @@ ciRecBtn?.addEventListener('click', async () => {
       const blob = new Blob(callChunks, { type: callRecorder?.mimeType || 'audio/webm' });
       callRecorder = null;
       if (blob.size < 1500) {
-        ciRecLbl.textContent = 'START LIVE CALL-IN (UP TO 15s)';
+        ciRecLbl.textContent = 'START LIVE CALL-IN (UP TO 30s)';
         ciStatus.textContent = 'Recording was too short — hold for at least 2 seconds.';
         return;
       }
@@ -2901,18 +2911,18 @@ ciRecBtn?.addEventListener('click', async () => {
         ciStatus.textContent = err?.message || 'Call-in failed — try again.';
       } finally {
         ciRecBtn.disabled = false;
-        ciRecLbl.textContent = 'START LIVE CALL-IN (UP TO 15s)';
+        ciRecLbl.textContent = 'START LIVE CALL-IN (UP TO 30s)';
       }
     };
     callSec = 0;
-    callRecorder.start();
+    callRecorder.start(250);
     ciRecBtn.classList.add('recording');
-    ciRecLbl.textContent = 'STOP & SEND TO LINE 1 (0:00 / 0:15)';
+    ciRecLbl.textContent = 'STOP & SEND TO LINE 1 (0:00 / 0:30)';
     ciStatus.textContent = 'LIVE MIC HOT — speak your intro & question now!';
     callTimer = setInterval(() => {
       callSec += 1;
-      ciRecLbl.textContent = `STOP & SEND TO LINE 1 (0:${String(callSec).padStart(2, '0')} / 0:15)`;
-      if (callSec >= 15) stopCallInRecorder();
+      ciRecLbl.textContent = `STOP & SEND TO LINE 1 (0:${String(callSec).padStart(2, '0')} / 0:30)`;
+      if (callSec >= 30) stopCallInRecorder(true);
     }, 1000);
   } catch (err) {
     ciStatus.textContent = 'Allow microphone access in your browser to call in live.';

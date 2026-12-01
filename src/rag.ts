@@ -468,7 +468,7 @@ export function screenListenerQuestion(rawName: string, rawQuestion: string): Sc
     .replace(/[<>{}[\]`]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, 280);
+    .slice(0, 480);
 
   if (question.length < 8) {
     return { ok: false, reason: 'Please enter a full question (at least 8 characters).', name, question };
