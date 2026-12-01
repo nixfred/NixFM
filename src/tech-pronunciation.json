@@ -1,16 +1,16 @@
 {
   "name": "nixfm-tech-pronunciation-lexicon",
-  "version": "2.0.0",
-  "description": "Comprehensive 600+ term plain-English TTS phonetic respelling lexicon for Linux, Arch/Omarchy, AI/ML, networking, security, cloud, databases, audio, and developer terminology. Tuned for neural TTS engines (Kyutai PocketTTS, Kokoro) with case-sensitive acronym guards.",
+  "version": "2.1.0",
+  "description": "Comprehensive 800+ term smooth plain-English TTS phonetic respelling lexicon for Linux, Arch/Omarchy, AI/ML, networking, security, cloud, databases, audio, and developer terminology. Zero staccato hyphens, tuned for Kyutai PocketTTS and Kokoro.",
   "entries": [
     {
       "term": "PostgreSQL",
-      "spoken": "post-gress Q L",
+      "spoken": "postgress Q L",
       "category": "databases"
     },
     {
       "term": "Postgres",
-      "spoken": "post-gress",
+      "spoken": "postgress",
       "category": "databases"
     },
     {
@@ -85,7 +85,7 @@
     },
     {
       "term": "Kubernetes",
-      "spoken": "koober-net-eez",
+      "spoken": "kooberneteez",
       "category": "infra"
     },
     {
@@ -95,7 +95,7 @@
     },
     {
       "term": "k8s",
-      "spoken": "koober-net-eez",
+      "spoken": "kooberneteez",
       "category": "infra"
     },
     {
@@ -125,7 +125,7 @@
     },
     {
       "term": "Proxmox",
-      "spoken": "Procks-mocks",
+      "spoken": "procksmocks",
       "category": "infra"
     },
     {
@@ -145,32 +145,17 @@
     },
     {
       "term": "Grafana",
-      "spoken": "gruh-fah-nuh",
-      "category": "infra"
-    },
-    {
-      "term": "Prometheus",
-      "spoken": "Pro-me-thee-us",
+      "spoken": "grafahna",
       "category": "infra"
     },
     {
       "term": "Istio",
-      "spoken": "ees-tee-oh",
-      "category": "infra"
-    },
-    {
-      "term": "Terraform",
-      "spoken": "Terra-form",
+      "spoken": "isteeoh",
       "category": "infra"
     },
     {
       "term": "OpenTofu",
       "spoken": "Open Tofu",
-      "category": "infra"
-    },
-    {
-      "term": "Ansible",
-      "spoken": "An-sih-bul",
       "category": "infra"
     },
     {
@@ -240,27 +225,27 @@
     },
     {
       "term": "chmod",
-      "spoken": "ch-mod",
+      "spoken": "C H mod",
       "category": "linux"
     },
     {
       "term": "chown",
-      "spoken": "ch-own",
+      "spoken": "C H own",
       "category": "linux"
     },
     {
       "term": "chgrp",
-      "spoken": "ch-group",
+      "spoken": "C H group",
       "category": "linux"
     },
     {
       "term": "sudo",
-      "spoken": "soo-doo",
+      "spoken": "soodoo",
       "category": "linux"
     },
     {
       "term": "sudoers",
-      "spoken": "soo-doo-ers",
+      "spoken": "soodooers",
       "category": "linux"
     },
     {
@@ -270,7 +255,7 @@
     },
     {
       "term": "tmux",
-      "spoken": "tee-mux",
+      "spoken": "teemux",
       "category": "linux"
     },
     {
@@ -449,18 +434,13 @@
     },
     {
       "term": "ALSA",
-      "spoken": "Al-suh",
+      "spoken": "alsa",
       "caseSensitive": true,
       "category": "linux"
     },
     {
-      "term": "Wayland",
-      "spoken": "Way-land",
-      "category": "linux"
-    },
-    {
       "term": "XWayland",
-      "spoken": "X Way-land",
+      "spoken": "X Wayland",
       "category": "linux"
     },
     {
@@ -475,7 +455,7 @@
     },
     {
       "term": "Hyprland",
-      "spoken": "Hyper-land",
+      "spoken": "hyperland",
       "category": "linux"
     },
     {
@@ -495,12 +475,12 @@
     },
     {
       "term": "Ghostty",
-      "spoken": "Ghost-ee",
+      "spoken": "ghostee",
       "category": "linux"
     },
     {
       "term": "Zellij",
-      "spoken": "Zell-idge",
+      "spoken": "zellidge",
       "category": "linux"
     },
     {
@@ -516,38 +496,28 @@
     },
     {
       "term": "Debian",
-      "spoken": "Deb-ee-an",
+      "spoken": "Debbian",
       "category": "linux"
     },
     {
       "term": "Ubuntu",
-      "spoken": "oo-boon-too",
-      "category": "linux"
-    },
-    {
-      "term": "Fedora",
-      "spoken": "Feh-dor-ah",
-      "category": "linux"
-    },
-    {
-      "term": "Gentoo",
-      "spoken": "Gen-too",
+      "spoken": "ooboontoo",
       "category": "linux"
     },
     {
       "term": "openSUSE",
-      "spoken": "open soo-zuh",
+      "spoken": "open soozuh",
       "category": "linux"
     },
     {
       "term": "SUSE",
-      "spoken": "soo-zuh",
+      "spoken": "soozuh",
       "caseSensitive": true,
       "category": "linux"
     },
     {
       "term": "GNOME",
-      "spoken": "guh-nome",
+      "spoken": "guhnome",
       "caseSensitive": true,
       "category": "linux"
     },
@@ -621,34 +591,34 @@
     },
     {
       "term": "GNU",
-      "spoken": "guh-new",
+      "spoken": "guhnew",
       "caseSensitive": true,
       "category": "linux"
     },
     {
       "term": "POSIX",
-      "spoken": "pah-zix",
+      "spoken": "pahzix",
       "caseSensitive": true,
       "category": "linux"
     },
     {
       "term": "SIGKILL",
-      "spoken": "Sig-kill",
+      "spoken": "sig kill",
       "category": "linux"
     },
     {
       "term": "SIGTERM",
-      "spoken": "Sig-term",
+      "spoken": "sig term",
       "category": "linux"
     },
     {
       "term": "SIGHUP",
-      "spoken": "Sig-hup",
+      "spoken": "sig hup",
       "category": "linux"
     },
     {
       "term": "SIGINT",
-      "spoken": "Sig-int",
+      "spoken": "sig int",
       "category": "linux"
     },
     {
@@ -723,12 +693,12 @@
     },
     {
       "term": "Phoronix",
-      "spoken": "for-on-ix",
+      "spoken": "foronix",
       "category": "linux"
     },
     {
       "term": "Ollama",
-      "spoken": "Oh-lah-mah",
+      "spoken": "ohlama",
       "category": "ai"
     },
     {
@@ -748,13 +718,13 @@
     },
     {
       "term": "LoRA",
-      "spoken": "lore-ah",
+      "spoken": "lora",
       "caseSensitive": true,
       "category": "ai"
     },
     {
       "term": "QLoRA",
-      "spoken": "Q lore-ah",
+      "spoken": "Q lora",
       "category": "ai"
     },
     {
@@ -770,13 +740,13 @@
     },
     {
       "term": "CUDA",
-      "spoken": "koo-dah",
+      "spoken": "koodah",
       "caseSensitive": true,
       "category": "ai"
     },
     {
       "term": "ROCm",
-      "spoken": "rock-em",
+      "spoken": "rockem",
       "category": "ai"
     },
     {
@@ -986,12 +956,12 @@
     },
     {
       "term": "Kyutai",
-      "spoken": "Kyu-tie",
+      "spoken": "kyutie",
       "category": "ai"
     },
     {
       "term": "Kokoro",
-      "spoken": "Ko-ko-ro",
+      "spoken": "kokoro",
       "category": "ai"
     },
     {
@@ -1026,7 +996,7 @@
     },
     {
       "term": "SIMD",
-      "spoken": "sim-dee",
+      "spoken": "simdee",
       "caseSensitive": true,
       "category": "hardware"
     },
@@ -1058,7 +1028,7 @@
     },
     {
       "term": "SATA",
-      "spoken": "say-tah",
+      "spoken": "saytah",
       "caseSensitive": true,
       "category": "hardware"
     },
@@ -1070,7 +1040,7 @@
     },
     {
       "term": "BIOS",
-      "spoken": "bye-oss",
+      "spoken": "byeoss",
       "caseSensitive": true,
       "category": "hardware"
     },
@@ -1136,18 +1106,18 @@
     },
     {
       "term": "ASIC",
-      "spoken": "ay-sick",
+      "spoken": "aysick",
       "caseSensitive": true,
       "category": "hardware"
     },
     {
       "term": "JSONL",
-      "spoken": "jay-sawn L",
+      "spoken": "jayson L",
       "category": "dev"
     },
     {
       "term": "JSON",
-      "spoken": "jay-sawn",
+      "spoken": "jayson",
       "caseSensitive": true,
       "category": "dev"
     },
@@ -1163,7 +1133,7 @@
     },
     {
       "term": "WASM",
-      "spoken": "waz-um",
+      "spoken": "wazum",
       "caseSensitive": true,
       "category": "dev"
     },
@@ -1230,7 +1200,7 @@
     },
     {
       "term": "OAuth",
-      "spoken": "oh-auth",
+      "spoken": "oh auth",
       "category": "dev"
     },
     {
@@ -1273,7 +1243,7 @@
     },
     {
       "term": "ASCII",
-      "spoken": "ass-kee",
+      "spoken": "askee",
       "caseSensitive": true,
       "category": "dev"
     },
@@ -1284,12 +1254,12 @@
     },
     {
       "term": "Regex",
-      "spoken": "rej-ex",
+      "spoken": "rejex",
       "category": "dev"
     },
     {
       "term": "RegExp",
-      "spoken": "rej-ex",
+      "spoken": "rejex",
       "category": "dev"
     },
     {
@@ -1300,7 +1270,7 @@
     },
     {
       "term": "TUI",
-      "spoken": "too-ee",
+      "spoken": "tooee",
       "caseSensitive": true,
       "category": "dev"
     },
@@ -1366,7 +1336,7 @@
     },
     {
       "term": "Clang",
-      "spoken": "see-lang",
+      "spoken": "C lang",
       "caseSensitive": true,
       "category": "dev"
     },
@@ -1778,17 +1748,17 @@
     },
     {
       "term": "Infomarchy",
-      "spoken": "Info-mar-chee",
+      "spoken": "infomarchee",
       "category": "nix"
     },
     {
       "term": "Omarchy",
-      "spoken": "Oh-mar-chee",
+      "spoken": "omarchee",
       "category": "nix"
     },
     {
       "term": "Omarki",
-      "spoken": "Oh-mar-chee",
+      "spoken": "omarchee",
       "category": "nix"
     },
     {
@@ -1803,7 +1773,7 @@
     },
     {
       "term": "OATLUG",
-      "spoken": "Oat-lug",
+      "spoken": "oat lug",
       "category": "nix"
     },
     {
@@ -1828,7 +1798,7 @@
     },
     {
       "term": "aiwatch",
-      "spoken": "A-eye watch",
+      "spoken": "A I watch",
       "category": "nix"
     },
     {
@@ -1904,25 +1874,25 @@
     },
     {
       "term": "OSes",
-      "spoken": "O S-ez",
+      "spoken": "O S ez",
       "caseSensitive": true,
       "category": "linux"
     },
     {
       "term": "README.md",
-      "spoken": "reed-me dot M D",
+      "spoken": "reed me dot M D",
       "caseSensitive": false,
       "category": "dev"
     },
     {
       "term": "README",
-      "spoken": "reed-me",
+      "spoken": "reed me",
       "caseSensitive": false,
       "category": "dev"
     },
     {
       "term": "READMEs",
-      "spoken": "reed-meez",
+      "spoken": "reed meez",
       "caseSensitive": false,
       "category": "dev"
     },
@@ -2027,7 +1997,7 @@
     },
     {
       "term": "NVIDIA",
-      "spoken": "En-vid-ee-uh",
+      "spoken": "Envidia",
       "category": "hardware"
     },
     {
@@ -2498,7 +2468,7 @@
     },
     {
       "term": "Boomux",
-      "spoken": "Boom-ucks",
+      "spoken": "boomucks",
       "category": "nix"
     },
     {
@@ -2518,7 +2488,7 @@
     },
     {
       "term": "LANarchy",
-      "spoken": "Lan-ar-chee",
+      "spoken": "lanarchee",
       "category": "nix"
     },
     {
@@ -2529,11 +2499,6 @@
     {
       "term": "MenuBar",
       "spoken": "Menu Bar",
-      "category": "nix"
-    },
-    {
-      "term": "Mycelium",
-      "spoken": "my-see-lee-um",
       "category": "nix"
     },
     {
@@ -2558,7 +2523,7 @@
     },
     {
       "term": "Omagotchi",
-      "spoken": "Oma-gotchi",
+      "spoken": "omagotchi",
       "category": "nix"
     },
     {
@@ -2588,12 +2553,12 @@
     },
     {
       "term": "Orrery",
-      "spoken": "or-er-ee",
+      "spoken": "oreree",
       "category": "nix"
     },
     {
       "term": "Pastey",
-      "spoken": "Paste-ee",
+      "spoken": "pastee",
       "category": "nix"
     },
     {
@@ -2603,22 +2568,22 @@
     },
     {
       "term": "prOdiMARCHY",
-      "spoken": "prodi-mar-chee",
+      "spoken": "prodimarchee",
       "category": "nix"
     },
     {
       "term": "Shepr",
-      "spoken": "Shep-er",
+      "spoken": "shepper",
       "category": "nix"
     },
     {
       "term": "Herdr",
-      "spoken": "Herd-er",
+      "spoken": "herder",
       "category": "nix"
     },
     {
       "term": "Sonomarchy",
-      "spoken": "Sono-mar-chee",
+      "spoken": "sonomarchee",
       "category": "nix"
     },
     {
@@ -2636,11 +2601,6 @@
       "term": "Subwave",
       "spoken": "Sub wave",
       "category": "nix"
-    },
-    {
-      "term": "Navidrome",
-      "spoken": "Navi-drome",
-      "category": "audio"
     },
     {
       "term": "Icecast2",
@@ -2670,7 +2630,7 @@
     },
     {
       "term": "TELOS",
-      "spoken": "tee-loss",
+      "spoken": "teelos",
       "caseSensitive": true,
       "category": "nix"
     },
@@ -2697,16 +2657,6 @@
     {
       "term": "DeepSeek",
       "spoken": "Deep Seek",
-      "category": "ai"
-    },
-    {
-      "term": "Mixtral",
-      "spoken": "Mix-trull",
-      "category": "ai"
-    },
-    {
-      "term": "Mistral",
-      "spoken": "Miss-trull",
       "category": "ai"
     },
     {
@@ -2798,13 +2748,8 @@
       "category": "databases"
     },
     {
-      "term": "Milvus",
-      "spoken": "mill-vus",
-      "category": "databases"
-    },
-    {
       "term": "Weaviate",
-      "spoken": "wee-vee-ate",
+      "spoken": "weeveeate",
       "category": "databases"
     },
     {
@@ -2818,21 +2763,6 @@
       "category": "databases"
     },
     {
-      "term": "Quantization",
-      "spoken": "kwon-tih-zay-shun",
-      "category": "ai"
-    },
-    {
-      "term": "Quantized",
-      "spoken": "kwon-tized",
-      "category": "ai"
-    },
-    {
-      "term": "Tokenization",
-      "spoken": "toe-ken-ih-zay-shun",
-      "category": "ai"
-    },
-    {
       "term": "rclone",
       "spoken": "R clone",
       "category": "linux"
@@ -2844,7 +2774,7 @@
     },
     {
       "term": "dracut",
-      "spoken": "dray-cut",
+      "spoken": "draycut",
       "category": "linux"
     },
     {
@@ -2894,7 +2824,7 @@
     },
     {
       "term": "Niri",
-      "spoken": "nee-ree",
+      "spoken": "neeree",
       "category": "linux"
     },
     {
@@ -2946,7 +2876,7 @@
     },
     {
       "term": "seccomp",
-      "spoken": "sek-comp",
+      "spoken": "sekcomp",
       "category": "security"
     },
     {
@@ -2956,7 +2886,7 @@
     },
     {
       "term": "paru",
-      "spoken": "pah-roo",
+      "spoken": "paroo",
       "category": "linux"
     },
     {
@@ -2996,12 +2926,12 @@
     },
     {
       "term": "Zoxide",
-      "spoken": "zox-ide",
+      "spoken": "zoxide",
       "category": "linux"
     },
     {
       "term": "eza",
-      "spoken": "ee-zuh",
+      "spoken": "eeza",
       "category": "linux"
     },
     {
@@ -3116,7 +3046,7 @@
     },
     {
       "term": "Libadwaita",
-      "spoken": "lib ad-wy-tuh",
+      "spoken": "lib adwyta",
       "category": "linux"
     },
     {
@@ -3265,7 +3195,7 @@
     },
     {
       "term": "OSINT",
-      "spoken": "oh-sint",
+      "spoken": "ohsint",
       "caseSensitive": true,
       "category": "security"
     },
@@ -3330,7 +3260,7 @@
     },
     {
       "term": "FIDO2",
-      "spoken": "fy-doh two",
+      "spoken": "fydoh two",
       "category": "security"
     },
     {
@@ -3340,7 +3270,7 @@
     },
     {
       "term": "YubiKey",
-      "spoken": "Yoo-bee Key",
+      "spoken": "yoobee key",
       "category": "security"
     },
     {
@@ -3351,32 +3281,27 @@
     },
     {
       "term": "Infisical",
-      "spoken": "In-fizz-ih-kul",
+      "spoken": "infizzikul",
       "category": "security"
     },
     {
       "term": "Forgejo",
-      "spoken": "For-jay-oh",
+      "spoken": "forjayoh",
       "category": "dev"
     },
     {
       "term": "Gitea",
-      "spoken": "Git-tea",
+      "spoken": "git tea",
       "category": "dev"
     },
     {
       "term": "Jujutsu",
-      "spoken": "joo-joot-soo",
+      "spoken": "joojootsoo",
       "category": "dev"
     },
     {
       "term": "Cilium",
-      "spoken": "sill-ee-um",
-      "category": "infra"
-    },
-    {
-      "term": "Envoy",
-      "spoken": "en-voy",
+      "spoken": "sillium",
       "category": "infra"
     },
     {
@@ -3426,13 +3351,8 @@
       "category": "databases"
     },
     {
-      "term": "Turso",
-      "spoken": "tur-so",
-      "category": "databases"
-    },
-    {
       "term": "Supabase",
-      "spoken": "Soopa-base",
+      "spoken": "soopabase",
       "category": "databases"
     },
     {
@@ -3442,7 +3362,7 @@
     },
     {
       "term": "Meilisearch",
-      "spoken": "May-lee search",
+      "spoken": "maylee search",
       "category": "databases"
     },
     {
@@ -3452,13 +3372,13 @@
     },
     {
       "term": "OTel",
-      "spoken": "oh-tell",
+      "spoken": "oh tell",
       "caseSensitive": true,
       "category": "infra"
     },
     {
       "term": "Jaeger",
-      "spoken": "yay-ger",
+      "spoken": "yayger",
       "category": "infra"
     },
     {
@@ -3505,12 +3425,12 @@
     },
     {
       "term": "Pydantic",
-      "spoken": "pie-dan-tik",
+      "spoken": "piedantik",
       "category": "dev"
     },
     {
       "term": "Uvicorn",
-      "spoken": "yoo-vih-corn",
+      "spoken": "yoovicorn",
       "category": "dev"
     },
     {
@@ -3545,7 +3465,7 @@
     },
     {
       "term": "Tauri",
-      "spoken": "tow-ree",
+      "spoken": "towree",
       "category": "dev"
     },
     {
@@ -3575,17 +3495,17 @@
     },
     {
       "term": "Tokio",
-      "spoken": "toe-kee-oh",
+      "spoken": "tokeeoh",
       "category": "dev"
     },
     {
       "term": "Serde",
-      "spoken": "sir-dee",
+      "spoken": "sirdee",
       "category": "dev"
     },
     {
       "term": "WASI",
-      "spoken": "wah-zee",
+      "spoken": "wahzee",
       "caseSensitive": true,
       "category": "dev"
     },
@@ -3607,7 +3527,7 @@
     },
     {
       "term": "Parquet",
-      "spoken": "par-kay",
+      "spoken": "parkay",
       "category": "databases"
     },
     {
@@ -3675,12 +3595,12 @@
     },
     {
       "term": "daemon",
-      "spoken": "dee-mun",
+      "spoken": "deemun",
       "category": "linux"
     },
     {
       "term": "daemons",
-      "spoken": "dee-munz",
+      "spoken": "deemunz",
       "category": "linux"
     },
     {
@@ -3705,12 +3625,12 @@
     },
     {
       "term": "tuple",
-      "spoken": "too-pul",
+      "spoken": "toopul",
       "category": "dev"
     },
     {
       "term": "tuples",
-      "spoken": "too-pulz",
+      "spoken": "toopulz",
       "category": "dev"
     },
     {
@@ -3720,52 +3640,37 @@
     },
     {
       "term": "enum",
-      "spoken": "ee-num",
+      "spoken": "eenum",
       "category": "dev"
     },
     {
       "term": "enums",
-      "spoken": "ee-numz",
+      "spoken": "eenumz",
       "category": "dev"
     },
     {
       "term": "async",
-      "spoken": "ay-sink",
+      "spoken": "aysink",
       "category": "dev"
-    },
-    {
-      "term": "asynchronous",
-      "spoken": "ay-sing-kruh-nus",
-      "category": "dev"
-    },
-    {
-      "term": "distro",
-      "spoken": "diss-tro",
-      "category": "linux"
-    },
-    {
-      "term": "distros",
-      "spoken": "diss-tros",
-      "category": "linux"
     },
     {
       "term": "repo",
-      "spoken": "ree-po",
+      "spoken": "reepo",
       "category": "dev"
     },
     {
       "term": "repos",
-      "spoken": "re-pose",
+      "spoken": "reepoz",
       "category": "dev"
     },
     {
       "term": "monorepo",
-      "spoken": "mono re-poe",
+      "spoken": "mono reepo",
       "category": "dev"
     },
     {
       "term": "monorepos",
-      "spoken": "mono re-pose",
+      "spoken": "mono reepoz",
       "category": "dev"
     },
     {
@@ -3775,88 +3680,33 @@
     },
     {
       "term": "semver",
-      "spoken": "sem-ver",
-      "category": "dev"
-    },
-    {
-      "term": "idempotent",
-      "spoken": "eye-dem-po-tent",
-      "category": "dev"
-    },
-    {
-      "term": "idempotency",
-      "spoken": "eye-dem-po-ten-see",
-      "category": "dev"
-    },
-    {
-      "term": "ephemeral",
-      "spoken": "eh-fem-er-ul",
-      "category": "infra"
-    },
-    {
-      "term": "heuristic",
-      "spoken": "hyoo-riss-tik",
-      "category": "ai"
-    },
-    {
-      "term": "heuristics",
-      "spoken": "hyoo-riss-tiks",
-      "category": "ai"
-    },
-    {
-      "term": "memoization",
-      "spoken": "mem-oh-eye-zay-shun",
-      "category": "dev"
-    },
-    {
-      "term": "mnemonic",
-      "spoken": "neh-mon-ik",
+      "spoken": "sem ver",
       "category": "dev"
     },
     {
       "term": "epoch",
-      "spoken": "ep-uk",
+      "spoken": "eppuk",
       "category": "dev"
     },
     {
       "term": "epochs",
-      "spoken": "ep-uks",
-      "category": "dev"
-    },
-    {
-      "term": "modulo",
-      "spoken": "mod-yoo-lo",
+      "spoken": "eppuks",
       "category": "dev"
     },
     {
       "term": "mutex",
-      "spoken": "myoo-tex",
+      "spoken": "myootex",
       "category": "dev"
     },
     {
       "term": "mutexes",
-      "spoken": "myoo-tex-ez",
-      "category": "dev"
-    },
-    {
-      "term": "coroutine",
-      "spoken": "co-roo-teen",
-      "category": "dev"
-    },
-    {
-      "term": "coroutines",
-      "spoken": "co-roo-teens",
+      "spoken": "myootexez",
       "category": "dev"
     },
     {
       "term": "paxos",
-      "spoken": "packs-ohs",
+      "spoken": "packsohs",
       "category": "infra"
-    },
-    {
-      "term": "merkle",
-      "spoken": "mur-kul",
-      "category": "security"
     },
     {
       "term": "baremetal",
@@ -3925,11 +3775,6 @@
       "category": "hardware"
     },
     {
-      "term": "narrating",
-      "spoken": "nair-ayting",
-      "category": "speech"
-    },
-    {
       "term": "Gemma",
       "spoken": "Jemma",
       "category": "ai-models"
@@ -3966,7 +3811,7 @@
     },
     {
       "term": "Kokoro-82M",
-      "spoken": "Ko-ko-ro eighty two M",
+      "spoken": "kokoro eighty two M",
       "category": "ai-models"
     },
     {
@@ -4010,18 +3855,8 @@
       "category": "ai-models"
     },
     {
-      "term": "Nemotron",
-      "spoken": "Ne-mo-tron",
-      "category": "ai-models"
-    },
-    {
-      "term": "Devstral",
-      "spoken": "Dev-stral",
-      "category": "ai-models"
-    },
-    {
       "term": "Kimi",
-      "spoken": "Kee-mee",
+      "spoken": "keemee",
       "category": "ai-models"
     },
     {
@@ -4036,17 +3871,12 @@
     },
     {
       "term": "sherpa-onnx",
-      "spoken": "sherpa on-nix",
+      "spoken": "sherpa onnix",
       "category": "ai-tools"
     },
     {
       "term": "Strix Halo",
       "spoken": "Strix Halo",
-      "category": "hardware"
-    },
-    {
-      "term": "Ryzen",
-      "spoken": "Rye-zen",
       "category": "hardware"
     },
     {
@@ -4080,11 +3910,6 @@
       "category": "hardware"
     },
     {
-      "term": "Minisforum",
-      "spoken": "Minis-forum",
-      "category": "hardware"
-    },
-    {
       "term": "GTT",
       "spoken": "G T T",
       "category": "hardware"
@@ -4096,7 +3921,7 @@
     },
     {
       "term": "Yazi",
-      "spoken": "Yah-zee",
+      "spoken": "yahzee",
       "category": "cli"
     },
     {
@@ -4131,22 +3956,22 @@
     },
     {
       "term": "Gradio",
-      "spoken": "Gray-dee-oh",
+      "spoken": "graydeeoh",
       "category": "ai-tools"
     },
     {
       "term": "jankeesvw",
-      "spoken": "Yahn-kays V W",
+      "spoken": "yahnkays V W",
       "category": "creators"
     },
     {
       "term": "Jankees",
-      "spoken": "Yahn-kays",
+      "spoken": "yahnkays",
       "category": "creators"
     },
     {
       "term": "Woezik",
-      "spoken": "Voo-zik",
+      "spoken": "voozik",
       "category": "creators"
     },
     {
@@ -4156,12 +3981,12 @@
     },
     {
       "term": "restic",
-      "spoken": "rest-ik",
+      "spoken": "restik",
       "category": "cli"
     },
     {
       "term": "omaci",
-      "spoken": "Oh-ma C I",
+      "spoken": "oma C I",
       "category": "omarchy"
     },
     {
@@ -4171,12 +3996,12 @@
     },
     {
       "term": "MichaelGannotti",
-      "spoken": "Michael Gah-not-ee",
+      "spoken": "Michael Gahnottee",
       "category": "creators"
     },
     {
       "term": "Gannotti",
-      "spoken": "Gah-not-ee",
+      "spoken": "Gahnottee",
       "category": "creators"
     },
     {
@@ -4186,12 +4011,12 @@
     },
     {
       "term": "iOMARCHY",
-      "spoken": "eye Oh-mar-kee",
+      "spoken": "eye omarchee",
       "category": "omarchy"
     },
     {
       "term": "OmaSheets",
-      "spoken": "Oh-ma Sheets",
+      "spoken": "oma sheets",
       "category": "omarchy"
     },
     {
@@ -4231,7 +4056,7 @@
     },
     {
       "term": "marcho78",
-      "spoken": "mar-cho seventy eight",
+      "spoken": "marcho seventy eight",
       "category": "creators"
     },
     {
@@ -4241,12 +4066,12 @@
     },
     {
       "term": "omaputer",
-      "spoken": "Oh-ma-puter",
+      "spoken": "ohmaputer",
       "category": "omarchy"
     },
     {
       "term": "Cardputer",
-      "spoken": "Card-puter",
+      "spoken": "card puter",
       "category": "hardware"
     },
     {
@@ -4256,7 +4081,7 @@
     },
     {
       "term": "CISO",
-      "spoken": "see-so",
+      "spoken": "seeso",
       "caseSensitive": true,
       "category": "security"
     },
@@ -4273,17 +4098,12 @@
     },
     {
       "term": "Remnic",
-      "spoken": "Rem-nik",
+      "spoken": "remnik",
       "category": "ai"
     },
     {
       "term": "Creatuity",
-      "spoken": "Crea-too-ity",
-      "category": "creators"
-    },
-    {
-      "term": "Magento",
-      "spoken": "Ma-jen-toe",
+      "spoken": "creatooity",
       "category": "creators"
     },
     {
@@ -4340,8 +4160,185 @@
     },
     {
       "term": "Bambu",
-      "spoken": "Bam-boo",
+      "spoken": "bamboo",
       "category": "hardware"
+    },
+    {
+      "term": "Remarchy",
+      "spoken": "remarchee",
+      "category": "omarchy"
+    },
+    {
+      "term": "OmaDesign",
+      "spoken": "oma design",
+      "category": "omarchy"
+    },
+    {
+      "term": "ML-KEM",
+      "spoken": "M L kem",
+      "category": "security"
+    },
+    {
+      "term": "ML-DSA",
+      "spoken": "M L D S A",
+      "category": "security"
+    },
+    {
+      "term": "SLH-DSA",
+      "spoken": "S L H D S A",
+      "category": "security"
+    },
+    {
+      "term": "PQC",
+      "spoken": "P Q C",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "HNDL",
+      "spoken": "H N D L",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "xAI",
+      "spoken": "X A I",
+      "category": "ai"
+    },
+    {
+      "term": "OpenWebUI",
+      "spoken": "Open Web U I",
+      "category": "ai-tools"
+    },
+    {
+      "term": "LazyVim",
+      "spoken": "Lazy Vim",
+      "category": "dev"
+    },
+    {
+      "term": "OpenClaw",
+      "spoken": "Open Claw",
+      "category": "ai-tools"
+    },
+    {
+      "term": "nmap",
+      "spoken": "N map",
+      "category": "security"
+    },
+    {
+      "term": "CachyOS",
+      "spoken": "Catchy O S",
+      "category": "linux"
+    },
+    {
+      "term": "FreeBSD",
+      "spoken": "Free B S D",
+      "category": "linux"
+    },
+    {
+      "term": "OpenBSD",
+      "spoken": "Open B S D",
+      "category": "linux"
+    },
+    {
+      "term": "TrueNAS",
+      "spoken": "True Nass",
+      "category": "infra"
+    },
+    {
+      "term": "Ubiquiti",
+      "spoken": "yoobikwitee",
+      "category": "networking"
+    },
+    {
+      "term": "UniFi",
+      "spoken": "Yoonify",
+      "category": "networking"
+    },
+    {
+      "term": "MikroTik",
+      "spoken": "Mykro Teek",
+      "category": "networking"
+    },
+    {
+      "term": "pfSense",
+      "spoken": "P F sense",
+      "category": "networking"
+    },
+    {
+      "term": "OPNsense",
+      "spoken": "Open sense",
+      "category": "networking"
+    },
+    {
+      "term": "Pi-hole",
+      "spoken": "Pie hole",
+      "category": "networking"
+    },
+    {
+      "term": "ESP32",
+      "spoken": "E S P thirty two",
+      "category": "hardware"
+    },
+    {
+      "term": "RoCE",
+      "spoken": "rocky",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "RDMA",
+      "spoken": "R D M A",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "SFP+",
+      "spoken": "S F P plus",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "QSFP",
+      "spoken": "Q S F P",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "10GbE",
+      "spoken": "ten gigabit ethernet",
+      "category": "networking"
+    },
+    {
+      "term": "25GbE",
+      "spoken": "twenty five gigabit ethernet",
+      "category": "networking"
+    },
+    {
+      "term": "100GbE",
+      "spoken": "hundred gigabit ethernet",
+      "category": "networking"
+    },
+    {
+      "term": "400GbE",
+      "spoken": "four hundred gigabit ethernet",
+      "category": "networking"
+    },
+    {
+      "term": "espeak",
+      "spoken": "E speak",
+      "category": "audio"
+    },
+    {
+      "term": "wget",
+      "spoken": "W get",
+      "category": "linux"
+    },
+    {
+      "term": "scp",
+      "spoken": "S C P",
+      "caseSensitive": true,
+      "category": "linux"
     }
   ]
 }

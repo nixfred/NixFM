@@ -51,15 +51,15 @@ const TLD_SET = new Set([
 const LABEL_MAP: Record<string, string> = {
   nixfred: 'nix fred',
   nixnet: 'nix net',
-  omarchy: 'Oh-mar-chee',
-  infomarchy: 'Info-mar-chee',
-  omadesign: 'Oma-design',
-  omarchyspaces: 'Oh-mar-chee spaces',
+  omarchy: 'omarchee',
+  infomarchy: 'infomarchee',
+  omadesign: 'oma design',
+  omarchyspaces: 'omarchee spaces',
   myowndatacenter: 'my own data center',
-  playsigkill: 'play sig-kill',
+  playsigkill: 'play sig kill',
   buildlarry: 'build larry',
   oatlug: 'oat lug',
-  aiwatch: 'A-eye watch',
+  aiwatch: 'A I watch',
   townhop: 'town hop',
   homelab: 'home lab',
   haeb: 'H A E B',
@@ -97,6 +97,14 @@ const KNOWN_ACRONYMS = new Set([
   'VRR', 'HDR', 'SDR', 'OLED', 'LCD', 'DPI', 'HID', 'BT', 'BLE', 'NFC', 'GPS',
   'RTMP', 'HLS', 'DASH', 'WEBRTC', 'SIP', 'SMTP', 'IMAP', 'POP3', 'FTP', 'SFTP',
 ]);
+
+// Protect every ALL-CAPS lexicon entry (ONNX, CUDA, QEMU, WASM, VLAN, DHCP, PQC, HNDL, etc.)
+// from being downcased by normalizeAllCapsForTts() before LEXICON_RULES runs.
+for (const entry of techLexicon.entries as TechLexiconEntry[]) {
+  if (/^[A-Z]{2,}$/.test(entry.term)) {
+    KNOWN_ACRONYMS.add(entry.term);
+  }
+}
 
 export function stripMarkdownLinks(text: string): string {
   // Collapse Markdown links [label](url):
