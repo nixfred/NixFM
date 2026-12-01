@@ -2418,17 +2418,21 @@ function drawWorldMap(geo, canvasId = 'worldMap') {
 function renderGeoPanel(geo, liveListenersCount) {
   lastGeo = geo;
   const liveArr = Array.isArray(geo?.liveCities) ? geo.liveCities : [];
-  const geoLiveSum = liveArr.reduce((s, c) => s + Number(c.listeners || 0), 0);
+  const rows = Array.isArray(geo?.recentCities) ? geo.recentCities : [];
+  const sessionsByKey = new Map(rows.map((r) => [r.key, r.sessions]));
+  const individualLive = [];
+  for (const c of liveArr) {
+    const n = Math.max(1, Number(c.listeners || 1));
+    const sessions = Number(sessionsByKey.get(c.key) || 1);
+    for (let i = 0; i < n; i++) {
+      individualLive.push({ key: c.key, label: c.label, city: c.city, sessions });
+    }
+  }
+  const geoLiveSum = individualLive.length;
   const liveTotal = Math.max(Number(liveListenersCount || 0), Number(geo?.liveCount || 0), geoLiveSum);
   document.getElementById('gsLive').textContent = String(liveTotal);
   const gsLiveLbl = document.getElementById('gsLiveLbl');
-  if (gsLiveLbl) {
-    const liveCityN = liveArr.length;
-    gsLiveLbl.textContent =
-      liveCityN > 0 && liveTotal > liveCityN
-        ? `Listening Now (${liveCityN} ${liveCityN === 1 ? 'City' : 'Cities'})`
-        : 'Listening Now';
-  }
+  if (gsLiveLbl) gsLiveLbl.textContent = 'Listening Now';
   document.getElementById('gsCities').textContent = String(geo?.stats?.uniqueCities || 1);
   document.getElementById('gsCountries').textContent = String(geo?.stats?.uniqueCountries || 1);
   document.getElementById('gsSessions').textContent = String(geo?.stats?.totalSessions || 1);
@@ -2441,49 +2445,56 @@ function renderGeoPanel(geo, liveListenersCount) {
     ? `${liveTotal} live (${liveNames}) · ${cityN} ${cityWord}`
     : `${liveTotal} live · ${cityN} ${cityWord}`;
 
-  // Update main-stage LIVE LISTENERS strip (visible without switching tabs, desktop & mobile!)
+  // Update main-stage LIVE LISTENERS strip (one green chip per live listener!)
   const chipsEl = document.getElementById('liveGeoChips');
   const cntEl = document.getElementById('liveGeoCount');
   if (chipsEl) {
-    const recentArr = (Array.isArray(geo?.recentCities) ? geo.recentCities : []).filter((c) => !c.isLive);
+    const recentArr = rows.filter((c) => !c.isLive);
+    const liveChipItems = individualLive.slice(0, 8);
     const chipHtml = [
-      ...liveArr.slice(0, 6).map((c) => `<span class="lg-chip"><span style="color:#00f5a0">&#9679;</span>${esc(c.label)}${c.listeners > 1 ? ' &times;' + c.listeners : ''}</span>`),
-      ...recentArr.slice(0, Math.max(0, 8 - liveArr.length)).map((c) => `<span class="lg-chip recent">${esc(c.label)}</span>`),
+      ...liveChipItems.map((c) => `<span class="lg-chip"><span style="color:#00f5a0">&#9679;</span>${esc(c.label)}</span>`),
+      ...recentArr.slice(0, Math.max(0, 8 - liveChipItems.length)).map((c) => `<span class="lg-chip recent">${esc(c.label)}</span>`),
     ].join('');
     chipsEl.innerHTML = chipHtml || '<span class="lg-chip">Atlanta, GA</span>';
   }
   if (cntEl) cntEl.textContent = `${cityN} ${cityWord} · ${countryN} countries \u2197`;
 
   const list = document.getElementById('geoList');
-  const rows = (geo?.recentCities || []).slice();
   const unmappedLive = Math.max(0, liveTotal - geoLiveSum);
-  const rowHtml = rows.map((c) => `
-      <div class="geo-row ${c.isLive ? 'live' : ''}">
+  const liveRowHtml = individualLive.map((c) => `
+      <div class="geo-row live">
         <div>
           <strong style="color:#fff">${esc(c.label)}</strong>
-          ${c.isLive ? `<span style="color:var(--mint);font-weight:700;margin-left:8px">${esc(String(c.liveListeners || 1))} live</span>` : ''}
           <span style="color:var(--muted);margin-left:8px">${esc(String(c.sessions))} ${c.sessions === 1 ? 'visit' : 'visits'}</span>
         </div>
-        <span class="geo-tag">${c.isLive ? (c.liveListeners > 1 ? `LIVE NOW &times;${c.liveListeners}` : 'LIVE NOW') : esc(relTime(c.lastSeen))}</span>
+        <span class="geo-tag">LIVE NOW</span>
       </div>
     `);
-  if (unmappedLive > 0) {
-    const firstNonLiveIdx = rows.findIndex((c) => !c.isLive);
-    const unmappedRow = `
+  for (let i = 0; i < unmappedLive; i++) {
+    liveRowHtml.push(`
       <div class="geo-row live">
         <div>
           <strong style="color:#fff">Direct Audio Stream</strong>
-          <span style="color:var(--mint);font-weight:700;margin-left:8px">${esc(String(unmappedLive))} live</span>
-          <span style="color:var(--muted);margin-left:8px">external player / unresolved IP</span>
+          <span style="color:var(--muted);margin-left:8px">external player</span>
         </div>
-        <span class="geo-tag">${unmappedLive > 1 ? `LIVE NOW &times;${unmappedLive}` : 'LIVE NOW'}</span>
+        <span class="geo-tag">LIVE NOW</span>
       </div>
-    `;
-    if (firstNonLiveIdx >= 0) rowHtml.splice(firstNonLiveIdx, 0, unmappedRow);
-    else rowHtml.push(unmappedRow);
+    `);
   }
-  list.innerHTML = rowHtml.length
-    ? rowHtml.join('')
+  const pastRowHtml = rows
+    .filter((c) => !c.isLive)
+    .map((c) => `
+      <div class="geo-row">
+        <div>
+          <strong style="color:#fff">${esc(c.label)}</strong>
+          <span style="color:var(--muted);margin-left:8px">${esc(String(c.sessions))} ${c.sessions === 1 ? 'visit' : 'visits'}</span>
+        </div>
+        <span class="geo-tag">${esc(relTime(c.lastSeen))}</span>
+      </div>
+    `);
+  const allRows = [...liveRowHtml, ...pastRowHtml];
+  list.innerHTML = allRows.length
+    ? allRows.join('')
     : '<div class="dos-txt" style="padding:12px">Waiting for listener check-ins...</div>';
 
   if (!window.matchMedia('(max-width: 920px)').matches) drawWorldMap(geo, 'miniWorldMap');
