@@ -95,7 +95,7 @@ async function writeFileAtomic(path: string, data: string): Promise<void> {
   }
 }
 
-// Strip any accidental leakage of internal infrastructure, env var names, ports, or paths
+// Strip any accidental leakage of internal infrastructure, env var names, ports, paths, or raw code symbols
 const MIRROR_SAFETY_REPLACEMENTS: Array<[RegExp, string]> = [
   [/\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b/g, 'the studio box'],
   [/\b[a-z0-9-]+\.(?:tail[a-z0-9-]*\.)?ts\.net(?::\d+)?\b/gi, 'the private network'],
@@ -103,6 +103,9 @@ const MIRROR_SAFETY_REPLACEMENTS: Array<[RegExp, string]> = [
   [/\b(?:LARRY_FEED|LARRY_MIRROR_ENABLED|NIXFM_[A-Z0-9_]+|XAI_API_KEY|HF_TOKEN|OLLAMA_URL|STUDIO_PIN|STUDIO_SECRET)\b/g, 'the station switch'],
   [/\b(?:localhost|127\.0\.0\.1|for-nixfred)(?::\d+)?\b/gi, 'the studio server'],
   [/:\b(?:7700|8000|8881|8790|8791|8796|11434|7860|8178)\b/g, ''],
+  [/\bStudioLoreJournal\b/g, 'the studio memory system'],
+  [/\b(?:LarryMirrorScheduler|LarryActivityFeed|ListenerGeoAtlas|buildTalkSegment|buildLarryDropInSegment|buildTakeoverSegment|buildListenerQaSegment|buildLarryMirrorSegment|prepareForTts|expandSpokenGeoAbbreviations)\b/g, 'the station pipeline'],
+  [/\b[a-z0-9_-]+\.(?:ts|tsx|js|mjs|cjs|py|json|jsonl|liq|sh)\b/gi, 'the station code'],
   [/\b(?:unscripted|not scripted|real glitch|actually hacked|genuinely live and unscripted)\b/gi, 'planned on the rundown'],
 ];
 
@@ -385,6 +388,28 @@ function parseMirrorDialogue(
   return turns;
 }
 
+export function finalizeMirrorTurns(
+  turns: Array<{ speaker: 'host1' | 'host2'; text: string }>,
+  maxTurns = 14,
+): Array<{ speaker: 'host1' | 'host2'; text: string }> {
+  let capped = turns.slice();
+  if (capped.length > maxTurns) {
+    const tail = capped.slice(-2);
+    let head = capped.slice(0, Math.max(2, maxTurns - 2));
+    if (head.length > 0 && tail.length > 0 && head[head.length - 1]!.speaker === tail[0]!.speaker) {
+      head = head.slice(0, -1);
+    }
+    capped = [...head, ...tail];
+  }
+  if (capped.length > 0 && capped[capped.length - 1]!.speaker !== 'host1') {
+    capped.push({
+      speaker: 'host1',
+      text: `Sure thing, Larry. Nothing says impartial journalism like an AI grading his own pipeline on his own station. Let's roll a track on Official Omarchy Radio.`,
+    });
+  }
+  return capped;
+}
+
 export async function buildLarryMirrorSegment(
   seq: number,
   criticHost: HostInfo,
@@ -439,12 +464,12 @@ THE META HEART OF THE BIT:
 REQUIRED 4-BEAT STRUCTURE (10 to 14 alternating turns, roughly 440 to 580 words total = 2.5 to 3.5 minutes):
 1. META SETUP (1-2 opening turns): Larry announces "Larry Looks in the Mirror" with self-aware wit; ${cLabel} immediately teases him about reviewing his own station.
 2. SHOW REVIEW (4-5 turns): Quote or paraphrase 2 to 4 SPECIFIC real moments from the 24-hour transcripts below (naming the real host), praising what worked AND calling out the real weakness observed below. ${cLabel} defends the cast and needles Larry back.
-3. CODE & SYSTEM UPDATE ("and here's what changed under my feet", 3-4 turns): Explain in plain everyday words ONLY the real commits listed below (e.g. hosts seeing GPU temps, long-term host memory, smoother pronunciation, stream reconnects). May describe the public architecture (local models writing scripts, local voices reading them, Omarchy bumpers and local AI art in between). If the commit list is empty, say it was a quiet stretch for the code.
-4. SELF-GRADE & WINK CLOSE (2 turns): Larry gives himself an honest grade on air and hands back to NIX/FM; FINAL TURN MUST be ${cLabel} delivering a quick, warm, playful wink line to close the segment.
+3. CODE & SYSTEM UPDATE ("and here's what changed under my feet", 3-4 turns): Translate ONLY the real commits listed below into plain everyday spoken radio English (e.g. hosts seeing GPU temps, long-term host memory, smoother pronunciation, stream reconnects). NEVER read raw camelCase/PascalCase code identifiers, class names, function names, or filenames aloud (say "our studio memory system", never "StudioLoreJournal"). May describe the public architecture (local models writing scripts, local voices reading them, Omarchy bumpers and local AI art in between). If the commit list is empty, say it was a quiet stretch for the code.
+4. SELF-GRADE & WINK CLOSE (final 2 turns, MUST fit inside 14 turns total): Larry gives himself an honest letter grade on air and hands back to NIX/FM; FINAL TURN MUST be ${cLabel} delivering a quick, warm, playful wink line to close the segment.
 
 HARD RULES:
 - ZERO INVENTED DETAILS: Never invent commits, stats, quotes, or host incidents not in the data below.
-- ZERO SECRETS OR INTERNAL INFRA: Never mention IPs, hostnames, ports, file paths, env var names, keys, internal URLs, or private info about Fred, his family, or private work.
+- ZERO SECRETS OR INTERNAL INFRA: Never mention IPs, hostnames, ports, file paths, env var names, keys, internal URLs, raw code class/function/file names, or private info about Fred, his family, or private work.
 - NEVER trash listeners or real people — critique only segments, scripts, and the system.
 - EVERY line MUST start with "${cLabel}: " or "LARRY: " (exact prefix, plain spoken radio English, natural contractions, no markdown, no stage directions, no dad jokes, no "wild"/"insane"/"crazy"/"mind-blowing", avoid "live" as an adjective).`;
 
@@ -470,15 +495,7 @@ Write the 10-to-14-turn "Larry Looks in the Mirror" segment between LARRY and ${
     throw new Error(`[mirror] parsed too few dialogue turns (${turns.length})`);
   }
 
-  // Ensure the final closing wink line comes from the regular critic host
-  if (turns[turns.length - 1]!.speaker !== 'host1') {
-    turns.push({
-      speaker: 'host1',
-      text: `Sure thing, Larry. Nothing says impartial journalism like an AI grading his own pipeline on his own station. Let's roll a track on Official Omarchy Radio.`,
-    });
-  }
-
-  const capped = turns.slice(0, 14);
+  const capped = finalizeMirrorTurns(turns);
   const larryHost: HostInfo = { slot: 'host2', name: 'Larry', role: 'Special Guest Critic', voice: deps.larryVoice };
   const usedSfx = new Set<SfxKind>();
   const openSfx = pickFallbackSfx('larry', usedSfx, 'open');

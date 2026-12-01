@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   collectRecentNixfmCommits,
   collectRecentShowMoments,
+  finalizeMirrorTurns,
   isLarryMirrorEnabled,
   LarryMirrorScheduler,
   sanitizeMirrorSpokenLine,
@@ -104,8 +105,28 @@ describe('Geo Shoutout Pronunciation & Larry Looks in the Mirror', () => {
       expect(commits.length).toBe(1);
       expect(commits[0]!.subject).not.toMatch(/10\.0\.0\.46|\/etc\/nixfm|sk-1234/);
 
-      const safeLine = sanitizeMirrorSpokenLine('Check LARRY_FEED at 10.0.0.46:7700 and /var/lib/nixfm/foo.json', (s) => s);
-      expect(safeLine).not.toMatch(/LARRY_FEED|10\.0\.0\.46|7700|\/var\/lib/);
+      const safeLine = sanitizeMirrorSpokenLine(
+        'Check StudioLoreJournal and buildTalkSegment in producer.ts with LARRY_FEED at 10.0.0.46:7700 and /var/lib/nixfm/foo.json',
+        (s) => s,
+      );
+      expect(safeLine).not.toMatch(/StudioLoreJournal|buildTalkSegment|producer\.ts|LARRY_FEED|10\.0\.0\.46|7700|\/var\/lib/);
+      expect(safeLine).toContain('the studio memory system');
+
+      // Ensure 16-turn script keeps final self-grade + critic wink instead of chopping turn 15-16
+      const sixteen = Array.from({ length: 16 }, (_, i) => ({
+        speaker: (i % 2 === 0 ? 'host2' : 'host1') as 'host1' | 'host2',
+        text: i === 14 ? 'I give myself a B plus.' : i === 15 ? 'Nice try Larry, back to the music.' : `Turn ${i}`,
+      }));
+      const fin = finalizeMirrorTurns(sixteen);
+      expect(fin.length).toBeLessThanOrEqual(14);
+      expect(fin[fin.length - 2]!.text).toContain('B plus');
+      expect(fin[fin.length - 1]!.speaker).toBe('host1');
+      expect(fin[fin.length - 1]!.text).toContain('Nice try Larry');
+
+      // If script ends on Larry (host2), finalizeMirrorTurns appends a host1 wink AFTER capping
+      const endsOnLarry = sixteen.slice(0, 15);
+      const fin2 = finalizeMirrorTurns(endsOnLarry);
+      expect(fin2[fin2.length - 1]!.speaker).toBe('host1');
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
