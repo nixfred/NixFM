@@ -25,7 +25,7 @@ const PAYWALLED_HOSTS_RE =
   /\b(nytimes\.com|wsj\.com|bloomberg\.com|ft\.com|theinformation\.com|washingtonpost\.com|economist\.com|wired\.com|businessinsider\.com|forbes\.com|newyorker\.com|theatlantic\.com|barrons\.com|seekingalpha\.com|medium\.com|substack\.com|patreon\.com|x\.com|twitter\.com|youtube\.com|youtu\.be|reddit\.com|tiktok\.com|instagram\.com|facebook\.com|linkedin\.com)\b/i;
 
 const POLITICS_FILTER_RE =
-  /\b(trump|biden|harris|democrat|republican|senate|congress|white house|election|ballot|tariff|abortion|gun control|gaza|israel|hamas|ukraine war|putin|iran military|netanyahu|supreme court|impeach|gop|dnc|rnc)\b/i;
+  /\b(trump|biden|harris|democrat|republican|senate|congress|white house|election|ballot|tariff|abortion|gun control|gaza|israel|hamas|ukraine war|putin|iran military|netanyahu|supreme court|impeach|gop|dnc|rnc|nutanix)\b/i;
 
 const BOILERPLATE_PARA_RE =
   /(phoronix premium|ad-free access|michael larabel is the principal author|subscribe to|sign up for our newsletter|accept cookies|cookie policy|javascript is required|enable javascript|all rights reserved|terms of service|privacy policy|read full article|comments?\s*$)/i;

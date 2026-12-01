@@ -248,7 +248,7 @@ export class PublicRagIndex {
         for (const s of Array.isArray(data.sites) ? data.sites : []) {
           if (!s?.id || !s?.host || EXCLUDED_IDS.has(s.id) || s.section === 'Personal') continue;
           if (String(s.host).includes('nixfredos') || String(s.host).includes('asknix') || String(s.host).includes('/links')) continue;
-          if (/(vibeforge|easi\.?run|xnulinux)/i.test(`${s.id} ${s.host} ${s.url || ''} ${s.title || ''}`)) continue;
+          if (/(vibeforge|easi\.?run|xnulinux|nutanix)/i.test(`${s.id} ${s.host} ${s.url || ''} ${s.title || ''} ${s.desc?.card || ''}`)) continue;
           const desc = [s.desc?.card, s.desc?.long].filter(Boolean).join(' ');
           const text = sanitizePublic(`${s.title} (${s.host}, section: ${s.section}/${s.tag}): ${desc}`);
           if (text.length >= 30) {
@@ -272,7 +272,7 @@ export class PublicRagIndex {
           const hrefM = /href=["'](https?:\/\/[^"']+)["']/i.exec(inner);
           if (!hrefM) continue;
           const url = hrefM[1]!;
-          if (skipRe.test(url) || /(vibeforge|easi\.?run|xnulinux)/i.test(inner)) continue;
+          if (skipRe.test(url) || /(vibeforge|easi\.?run|xnulinux|nutanix)/i.test(`${url} ${inner}`)) continue;
           const host = url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
           const full = sanitizePublic(stripHtml(inner));
           if (full.length >= 30) {
@@ -295,7 +295,7 @@ export class PublicRagIndex {
       });
       if (res.ok) {
         const data = (await res.json()) as { plugins?: any[]; tools?: any[]; themes?: any[] };
-        const blockedRe = /(nixfredos|vibeforge|easi\.run|xnulinux|asknix)/i;
+        const blockedRe = /(nixfredos|vibeforge|easi\.run|xnulinux|asknix|nutanix)/i;
         for (const [kind, arr] of [
           ['plugin', data.plugins],
           ['tool', data.tools],
@@ -347,7 +347,7 @@ export class PublicRagIndex {
         let readmeCount = 0;
         for (const r of Array.isArray(repos) ? repos : []) {
           if (r.fork || r.archived || !r.description) continue;
-          if (/(nixfredos|vibeforge|easi\.run|xnulinux|asknix)/i.test(String(r.name || ''))) continue;
+          if (/(nixfredos|vibeforge|easi\.run|xnulinux|asknix|nutanix)/i.test(`${r.name || ''} ${r.description || ''}`)) continue;
           const text = sanitizePublic(
             `Open-source app ${r.name} (github.com/nixfred/${r.name}, language: ${r.language || 'multi'}, ${r.stargazers_count || 0} stars): ${r.description}${r.homepage ? ` Homepage: ${r.homepage}` : ''}`,
           );

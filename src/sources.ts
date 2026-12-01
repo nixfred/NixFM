@@ -37,9 +37,9 @@ function scrubPriceFacts(text: string): string {
     .trim();
 }
 
-// Never on air (Fred): VibeForge, easi.run, xnulinux, plus the nixfredos/asknix pages. The omarchy catalog
+// Never on air (Fred): VibeForge, easi.run, xnulinux, Nutanix, plus the nixfredos/asknix pages. The omarchy catalog
 // and GitHub paths already filtered these; the portal registry and v8 B-Sides did not.
-const BLOCKED_BRAND_RE = /(nixfredos|vibeforge|easi\.?run|xnulinux|asknix)/i;
+const BLOCKED_BRAND_RE = /(nixfredos|vibeforge|easi\.?run|xnulinux|asknix|nutanix)/i;
 
 const STATE_DIR = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
 const COOLDOWN_FILE = join(STATE_DIR, 'topic-cooldowns.json');
@@ -1168,7 +1168,7 @@ export class UniverseHarvester {
       if (!res.ok) return this.omarchyCatalog;
       const data = (await res.json()) as { plugins?: any[]; tools?: any[]; themes?: any[] };
       const items: OmarchyCatalogItem[] = [];
-      const blockedRe = /(nixfredos|vibeforge|easi\.run|xnulinux|asknix)/i;
+      const blockedRe = /(nixfredos|vibeforge|easi\.run|xnulinux|asknix|nutanix)/i;
       const seen = new Set<string>();
 
       const ingest = (arr: any[] | undefined, kind: 'plugin' | 'tool' | 'theme') => {
@@ -1470,7 +1470,7 @@ export class UniverseHarvester {
           && !s.host.includes('aiwatch')
           && !s.host.includes('cognition-mesh')
           && !String(s.url).includes('nixfred.com/links')
-          && !BLOCKED_BRAND_RE.test(`${s.id} ${s.host} ${s.url} ${s.title}`)
+          && !BLOCKED_BRAND_RE.test(`${s.id} ${s.host} ${s.url} ${s.title} ${s.desc?.card || ''} ${s.desc?.long || ''}`)
           && s.section !== 'Personal',
       );
       if (usable.length) {
@@ -1543,7 +1543,7 @@ export class UniverseHarvester {
         const hrefM = /href=["'](https?:\/\/[^"']+)["']/i.exec(inner);
         if (!hrefM) continue;
         const url = hrefM[1]!;
-        if (B_SIDE_EXCLUDE_RE.test(url) || BLOCKED_BRAND_RE.test(inner) || seen.has(url)) continue;
+        if (B_SIDE_EXCLUDE_RE.test(url) || BLOCKED_BRAND_RE.test(url) || BLOCKED_BRAND_RE.test(inner) || seen.has(url)) continue;
         const host = url.replace(/^https?:\/\//i, '').replace(/\/$/, '');
         // Extract link label as title, remaining text as description
         const aTextM = /<a[^>]*>([\s\S]*?)<\/a>/i.exec(inner);
@@ -1612,7 +1612,7 @@ export class UniverseHarvester {
         'User-Agent': 'NIX-FM/1.0',
       };
       const items: TopicBrief[] = [];
-      const blockedRe = /(nixfredos|vibeforge|easi\.run|xnulinux|asknix)/i;
+      const blockedRe = /(nixfredos|vibeforge|easi\.run|xnulinux|asknix|nutanix)/i;
       try {
         const [evRes, repoRes] = await Promise.all([
           fetch('https://api.github.com/users/nixfred/events/public?per_page=20', { headers, signal: AbortSignal.timeout(6000) }),
