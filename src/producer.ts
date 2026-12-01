@@ -19,6 +19,7 @@ import {
 import { LarryActivityFeed } from './larry-activity.ts';
 import { buildLarryDropInSegment, LarryDropInScheduler, type LarryDropInDeps } from './larry-dropin.ts';
 import { buildLarryMirrorSegment, LarryMirrorScheduler, type LarryMirrorDeps } from './larry-mirror.ts';
+import { buildPublicListenerIdentityBlock, detectMisaddressedAsFred } from './qa-identity.ts';
 import { SegmentArtEngine } from './segment-art.ts';
 import { cleanDisplay, expandSpokenGeoAbbreviations, mixUpOverusedAdjectives, pickEpisodeAdjectiveHints, prepareForTts } from './pronunciation.ts';
 import {
@@ -2307,11 +2308,14 @@ async function buildListenerQaSegment(
         ];
   const angle = handoffAngles[Math.floor(Math.random() * handoffAngles.length)]!;
   const larryFreshAngle = nextLarryCustomAngle();
+  // IMPORTANT: NEVER inject verbatim prior `larrySample` quotes into the prompt — 30B local models
+  // treat verbatim "avoid" examples as few-shot templates and parrot Fred's Boss Hotline phrases
+  // ("Fred, that's a direct studio ping...") onto unrelated public callers! Pass topic titles only.
   const recentQa = await loadQaHistory();
   const qaAvoidBlock = recentQa.length
-    ? `\nPREVIOUS LARRY Q&A ANSWERS (HARD ANTI-REPEAT RULE — NEVER REUSE THESE JOKES, OPENINGS, ANGLES, OR PHRASES; INVENT A 100% FRESH CUSTOM ANSWER EVERY SINGLE TIME!):\n${recentQa
-        .slice(-8)
-        .map((e) => `- Q: "${e.question}" -> Larry already said: "${e.larrySample}"`)
+    ? `\nRECENT Q&A TOPICS ALREADY COVERED (KEEP THIS ANSWER 100% FRESH — DO NOT REUSE PRIOR JOKES OR PHRASING):\n${recentQa
+        .slice(-5)
+        .map((e) => `- "${e.question.slice(0, 80)}"`)
         .join('\n')}\n`
     : '';
 
@@ -2327,7 +2331,7 @@ async function buildListenerQaSegment(
 - BOTH ${h1} AND LARRY MUST IMMEDIATELY CALL THEM OUT AND MAKE FUN OF THEM! Hit them with classic dry "Nice try!" radio banter!
 - Point out that the real Fred lights up the verified studio console — he does not sneak in through the unverified public line wearing a fake mustache.
 - HARD FORBIDDEN: NEVER believe they are Fred, NEVER thank them as Fred, NEVER say "we're in the trenches together" or act like they're your real collaborator! Playfully roast the fake Fred disguise, keep it funny and light-hearted (not mean), and optionally riff on whatever they asked while making 100% clear they got busted!\n`
-      : '';
+      : buildPublicListenerIdentityBlock(q.name || 'Listener', loc);
 
   const system = `You are writing a tight, honest, laser-focused live audience Q&A drop-in for NIX/FM (radio.nixfred.com) that slides seamlessly into the 24/7 broadcast.
 
@@ -2373,7 +2377,7 @@ ${(q.facts || []).map((f) => `- ${f}`).join('\n')}${qaLarryActivityBlock ? `\n\n
 HARD CONTENT REQUIREMENTS (DO NOT SKIP):
 - Write ${isSpotlight ? '14 to 16 rich alternating turns (650+ words)' : hasCallerAudio ? '4 to 6 crisp alternating turns reacting directly to the caller' : '5 to 8 lively, substantive alternating turns (130 to 240 words, roughly 60 to 100 seconds on air)'}.
 - ${!hasCallerAudio ? `In Turn 1, ${h1} MUST clearly read out the listener's exact message, including EVERY person's name, project name, or shout-out mentioned in "${q.question}"!` : 'React directly to every name and detail the caller spoke!'}
-- BOTH ${h1} and LARRY MUST stay 100% focused on "${q.question}" (e.g., if Fred is giving a shout-out to someone, warmly celebrate that person by name and what they run/build!).
+- BOTH ${h1} and LARRY MUST stay 100% focused on "${q.question}"${isBoss ? ' (e.g., if Fred is giving a shout-out to someone, warmly celebrate that person by name and what they run/build!)' : ` and address ONLY ${hasRealName ? q.name : 'this listener'} — NEVER call them Fred!`}
 - NEVER drift into generic Fred-and-Larry "shop-floor teammate" meta-banter that ignores the message!`;
 
   // Extract key names/content anchors from q.question so we mechanically verify the LLM actually addressed it!
@@ -2406,7 +2410,10 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
     const missingAnchors = uniqueAnchors.filter((a) => !combinedLower.includes(a.toLowerCase()));
     const requiredMatches = uniqueAnchors.length > 0 ? Math.max(1, Math.ceil(uniqueAnchors.length * 0.6)) : 0;
     const matchedAnchors = uniqueAnchors.length - missingAnchors.length;
-    const score = matchedAnchors * 100 + Math.min(turnObjs.length, 8) * 15 + Math.min(wordCount, 240) * 0.2;
+    const misaddressedReason = !isBoss && !isImpersonator ? detectMisaddressedAsFred(turnObjs.map((t) => t.text).join('\n')) : null;
+    const identityOk = !misaddressedReason;
+    const score =
+      (identityOk ? 500 : -1000) + matchedAnchors * 100 + Math.min(turnObjs.length, 8) * 15 + Math.min(wordCount, 240) * 0.2;
     if (score > bestScore && turnObjs.length >= 2) {
       bestScore = score;
       bestParsed = candidate;
@@ -2415,15 +2422,16 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
     const turnsOk = turnObjs.length >= minRequiredTurns;
     const wordsOk = wordCount >= minRequiredWords;
     const anchorsOk = uniqueAnchors.length === 0 || matchedAnchors >= requiredMatches;
-    if (turnsOk && wordsOk && anchorsOk) {
+    if (turnsOk && wordsOk && anchorsOk && identityOk) {
       parsed = candidate;
       break;
     }
     const reasons: string[] = [];
+    if (!identityOk) reasons.push(`${misaddressedReason} (THIS CALLER IS ${hasRealName ? q.name : 'A PUBLIC LISTENER'}, NOT FRED!)`);
     if (!turnsOk) reasons.push(`wrote only ${turnObjs.length} turns (need at least ${minRequiredTurns} alternating ${h1}: and LARRY: turns)`);
     if (!wordsOk) reasons.push(`too short (${wordCount} words; need at least ${minRequiredWords} words)`);
     if (!anchorsOk) reasons.push(`completely missed these exact words/names from the message: ${missingAnchors.join(', ')}`);
-    retryFeedback = `Your previous draft FAILED quality check because it ${reasons.join('; ')}. Rewrite the full dialogue right now using ONLY "${h1}:" and "LARRY:" prefixes, explicitly mentioning ${uniqueAnchors.join(', ')}, and directly addressing "${q.question}" with zero generic meta-banter!`;
+    retryFeedback = `Your previous draft FAILED quality check because it ${reasons.join('; ')}. Rewrite the full dialogue right now using ONLY "${h1}:" and "LARRY:" prefixes, addressing ONLY ${isBoss ? 'Fred' : (hasRealName ? q.name : 'our listener')} (NEVER call a public listener Fred!), explicitly mentioning ${uniqueAnchors.join(', ') || 'their message'}, and directly addressing "${q.question}" with zero generic meta-banter!`;
     console.warn(`[qa-retry] attempt ${attempt}/3 rejected (${reasons.join('; ')})`);
   }
 

@@ -248,8 +248,7 @@ async function forwardReplyToNixfm(
   const alphaCount = (cleanText.match(/[a-zA-Z0-9]/g) || []).length;
   if (alphaCount < 6) return false;
 
-  const isQuestion = /\?/.test(cleanText) || /\b(?:larry|why|how|what|when|where|can you|do you|tell us|review)\b/i.test(cleanText);
-  const formatted = isQuestion ? cleanText : `Live X viewer comment: "${cleanText}"`;
+  const formatted = cleanText;
 
   try {
     const res = await fetch(NIXFM_ASK_URL, {
