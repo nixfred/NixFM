@@ -47,4 +47,12 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
       }
     }
   });
+
+  test('pronounces repos and monorepos as "reepoes" (never "reepoz" / "repause")', () => {
+    for (const voice of ['am_eric', 'anna', 'jean']) {
+      expect(prepareForTts('Fred maintains 200 public repos and two monorepos on GitHub', voice)).toBe(
+        'Fred maintains 200 public reepoes and two mono reepoes on GitHub.',
+      );
+    }
+  });
 });

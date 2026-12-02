@@ -3625,7 +3625,7 @@
     },
     {
       "term": "repos",
-      "spoken": "reepoz",
+      "spoken": "reepoes",
       "category": "dev"
     },
     {
@@ -3635,7 +3635,7 @@
     },
     {
       "term": "monorepos",
-      "spoken": "mono reepoz",
+      "spoken": "mono reepoes",
       "category": "dev"
     },
     {
