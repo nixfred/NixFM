@@ -2437,11 +2437,12 @@
   </div>
 </div>
 
-<!-- FLOATING DEV BAIT TRACKER PILL (stays visible while listening if modal is closed!) -->
-<button id="dbFloatPill" type="button" class="db-float-pill" title="Click to open your Dev Bait repo review progress & MP4 download">
+<!-- FLOATING DEV BAIT TRACKER PILL (stays visible while in progress, auto-clears after ready!) -->
+<div id="dbFloatPill" role="button" tabindex="0" class="db-float-pill" title="Click to open your Dev Bait repo review progress &amp; MP4 download">
   <span class="db-float-dot"></span>
   <span id="dbFloatTxt">DEV BAIT: Prepping...</span>
-</button>
+  <button id="dbFloatDismiss" type="button" aria-label="Dismiss Dev Bait notification" title="Dismiss" style="background:none;border:none;color:inherit;opacity:0.72;cursor:pointer;font-size:13px;line-height:1;padding:0 2px 0 6px;margin-left:2px">&#10005;</button>
+</div>
 
 <!-- VERIFIED FRED STUDIO UNLOCK MODAL -->
 <div id="unlockModal" class="studio-modal-bg" role="dialog" aria-modal="true" aria-label="Verified Fred Studio Line Unlock">
@@ -3827,8 +3828,20 @@ const dbProgLabel = document.getElementById('dbProgLabel');
 const dbReadyActs = document.getElementById('dbReadyActs');
 const dbFloatPill = document.getElementById('dbFloatPill');
 const dbFloatTxt = document.getElementById('dbFloatTxt');
+const dbFloatDismiss = document.getElementById('dbFloatDismiss');
 let dbPollTimer = null;
+let dbAutoClearTimer = null;
 let dbActiveJobId = '';
+let dbActiveJobReady = false;
+
+function clearDevBaitNotification(jobId) {
+  if (dbAutoClearTimer) { clearTimeout(dbAutoClearTimer); dbAutoClearTimer = null; }
+  dbFloatPill?.classList.remove('show', 'ready');
+  try {
+    localStorage.removeItem('nixfm_devbait_job');
+    if (jobId) localStorage.setItem(`nixfm_devbait_dismissed_${jobId}`, '1');
+  } catch {}
+}
 
 function openDevBaitModal() {
   dbStatusMsg.textContent = '';
@@ -3837,9 +3850,14 @@ function openDevBaitModal() {
 }
 function closeDevBaitModal() {
   devBaitModal.classList.remove('open');
+  if (dbActiveJobReady) clearDevBaitNotification(dbActiveJobId);
 }
 document.getElementById('devBaitBtn')?.addEventListener('click', openDevBaitModal);
 document.getElementById('devBaitModalClose')?.addEventListener('click', closeDevBaitModal);
+dbFloatDismiss?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  clearDevBaitNotification(dbActiveJobId);
+});
 dbFloatPill?.addEventListener('click', openDevBaitModal);
 devBaitModal?.addEventListener('click', (e) => { if (e.target === devBaitModal) closeDevBaitModal(); });
 
@@ -3880,13 +3898,12 @@ function renderDevBaitJob(job) {
     dbFloatTxt.textContent = `DEV BAIT: ${job.repoFullName} · Rendering MP4...`;
     dbReadyActs.style.display = 'none';
   } else if (job.status === 'ready') {
+    dbActiveJobReady = true;
     s1?.classList.add('done');
     s2?.classList.add('done');
     s3?.classList.add('done');
     s4?.classList.add('done');
     dbProgHint.textContent = 'SAVED TO LIBRARY & MP4 READY!';
-    dbFloatPill.classList.add('show', 'ready');
-    dbFloatTxt.textContent = `DEV BAIT READY: ${job.repoFullName} · Grab MP4!`;
 
     const dlUrl = job.downloadUrl || job.mp4Url || '';
     const dlName = `nixfm-dev-bait-${job.slug || 'repo'}.mp4`;
@@ -3898,23 +3915,44 @@ function renderDevBaitJob(job) {
       <a class="db-ready-btn ghost" href="/library" target="_blank" rel="noopener">LIBRARY &nearr;</a>
     `;
 
-    // Auto-push the MP4 straight to the developer's Downloads folder ONCE!
+    // Clear saved in-flight tracker immediately once ready so old completed jobs NEVER stick on reload!
+    try { localStorage.removeItem('nixfm_devbait_job'); } catch {}
+
     const doneKey = `nixfm_devbait_dl_${job.id}`;
-    if (dlUrl && !localStorage.getItem(doneKey)) {
-      try { localStorage.setItem(doneKey, '1'); } catch {}
-      triggerDownload(dlUrl, dlName);
-      showToast(
-        `DEV BAIT READY: ${job.repoFullName}!`,
-        `Your full ${job.durationSec ? Math.round(job.durationSec / 60) + '-min ' : ''}Larry review is saved permanently in the <strong>Broadcast Library</strong> and your X-ready MP4 is auto-downloading now!`,
-        `<a class="toast-btn" href="${esc(dlUrl)}" download="${esc(dlName)}">&#11015; Download MP4</a>` +
-          `<a class="toast-btn" href="${esc(job.xShareUrl || 'https://x.com/intent/post')}" target="_blank" rel="noopener">&#120143; Post to X</a>` +
-          `<a class="toast-btn" href="/library" target="_blank" rel="noopener">Library &nearr;</a>`,
-      );
+    const dismissedKey = `nixfm_devbait_dismissed_${job.id}`;
+    let alreadyDone = false;
+    let alreadyDismissed = false;
+    try {
+      alreadyDone = Boolean(localStorage.getItem(doneKey));
+      alreadyDismissed = Boolean(localStorage.getItem(dismissedKey));
+    } catch {}
+
+    if (alreadyDone || alreadyDismissed) {
+      // Already finished & delivered earlier — keep floating pill hidden!
+      dbFloatPill.classList.remove('show', 'ready');
+    } else {
+      dbFloatPill.classList.add('show', 'ready');
+      dbFloatTxt.textContent = `DEV BAIT READY: ${job.repoFullName} · Grab MP4!`;
+      if (dlUrl) {
+        try { localStorage.setItem(doneKey, '1'); } catch {}
+        triggerDownload(dlUrl, dlName);
+        showToast(
+          `DEV BAIT READY: ${job.repoFullName}!`,
+          `Your full ${job.durationSec ? Math.round(job.durationSec / 60) + '-min ' : ''}Larry review is saved permanently in the <strong>Broadcast Library</strong> and your X-ready MP4 is auto-downloading now!`,
+          `<a class="toast-btn" href="${esc(dlUrl)}" download="${esc(dlName)}">&#11015; Download MP4</a>` +
+            `<a class="toast-btn" href="${esc(job.xShareUrl || 'https://x.com/intent/post')}" target="_blank" rel="noopener">&#120143; Post to X</a>` +
+            `<a class="toast-btn" href="/library" target="_blank" rel="noopener">Library &nearr;</a>`,
+        );
+      }
+      // Auto-clear the floating notification pill cleanly after 12 seconds!
+      if (dbAutoClearTimer) clearTimeout(dbAutoClearTimer);
+      dbAutoClearTimer = setTimeout(() => clearDevBaitNotification(job.id), 12_000);
     }
     if (dbPollTimer) { clearInterval(dbPollTimer); dbPollTimer = null; }
   } else if (job.status === 'failed') {
+    dbActiveJobReady = false;
     dbProgHint.textContent = 'Hit a snag — check /library or retry';
-    dbFloatPill.classList.remove('show');
+    clearDevBaitNotification(job.id);
     dbReadyActs.style.display = 'none';
     if (dbPollTimer) { clearInterval(dbPollTimer); dbPollTimer = null; }
   }
@@ -3937,6 +3975,8 @@ async function pollDevBaitStatus(jobId) {
 
 function startWatchingDevBait(jobId) {
   dbActiveJobId = jobId;
+  dbActiveJobReady = false;
+  if (dbAutoClearTimer) { clearTimeout(dbAutoClearTimer); dbAutoClearTimer = null; }
   try { localStorage.setItem('nixfm_devbait_job', jobId); } catch {}
   if (dbPollTimer) clearInterval(dbPollTimer);
   pollDevBaitStatus(jobId);
