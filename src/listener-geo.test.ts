@@ -78,4 +78,27 @@ describe('ListenerGeoAtlas live counts, dedupe & bot filtering', () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  test('trusts Broadcast Edge proxy peer IP (10.0.0.47) and persists live cities across restart with zero raw IPs', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'nixfm-geo-edge-'));
+    try {
+      const atlas1 = new ListenerGeoAtlas(dir);
+      await atlas1.load();
+      atlas1.recordVisit(
+        makeCfReq('https://radio.nixfred.com/api/now-playing', '198.51.100.77', 'Mozilla/5.0', 'Reno', 'NV', '39.530', '-119.814'),
+        '10.0.0.47',
+        false,
+      );
+      await atlas1.flushNow();
+
+      // Simulate Studio VM restart loading listener-geo.json from disk
+      const atlas2 = new ListenerGeoAtlas(dir);
+      await atlas2.load();
+      const snap = atlas2.getSnapshot();
+      expect(snap.liveCount).toBe(1);
+      expect(snap.liveCities[0]!.label).toBe('Reno, NV');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });

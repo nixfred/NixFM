@@ -1,0 +1,10 @@
+[Unit]
+Description=Run NIX/FM Studio RAM & Swap Watchdog every 5 minutes
+
+[Timer]
+OnBootSec=1m
+OnUnitActiveSec=5m
+Unit=nixfm-mem-watchdog.service
+
+[Install]
+WantedBy=timers.target

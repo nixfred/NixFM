@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh live NIX/FM listener cities on Edge every 20s
+
+[Timer]
+OnBootSec=5s
+OnUnitActiveSec=20s
+Unit=nixfm-edge-cities.service
+
+[Install]
+WantedBy=timers.target

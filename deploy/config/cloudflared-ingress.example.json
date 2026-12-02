@@ -2,13 +2,13 @@
   "config": {
     "ingress": [
       {
-        "hostname": "radio.nixfred.com",
+        "hostname": "radio.example.com",
         "path": "^/stream\\.mp3$",
-        "service": "http://10.0.0.46:8000"
+        "service": "http://<EDGE_HOST_IP>:8000"
       },
       {
-        "hostname": "radio.nixfred.com",
-        "service": "http://10.0.0.46:7700"
+        "hostname": "radio.example.com",
+        "service": "http://<EDGE_HOST_IP>:7700"
       },
       {
         "service": "http_status:404"

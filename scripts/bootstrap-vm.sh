@@ -53,8 +53,18 @@ install -d -o "${RUN_USER}" -g "${RUN_USER}" -m 0755 \
   /opt/nixfm "${MODELS_DIR}" \
   "${STATE_DIR}" "${STATE_DIR}/airing" "${STATE_DIR}/queue" \
   "${STATE_DIR}/priority" "${STATE_DIR}/questions" "${STATE_DIR}/tmp" \
+  "${STATE_DIR}/art" "${STATE_DIR}/clips" \
   "${STATE_DIR}/transcripts" "${STATE_DIR}/omarchy-music"
+if [[ -d "${APP_DIR}/assets/bumper-covers" ]]; then
+  cp -n "${APP_DIR}/assets/bumper-covers/"*.jpg "${STATE_DIR}/art/" 2>/dev/null || true
+  chown -R "${RUN_USER}:${RUN_USER}" "${STATE_DIR}/art"
+fi
 install -d -m 0755 /etc/nixfm
+
+# Auto-online hot-plugged Proxmox RAM DIMMs (requires numa=1 + hotplug=memory on hypervisor)
+echo 'SUBSYSTEM=="memory", ACTION=="add", ATTR{state}=="offline", ATTR{state}="online"' \
+  > /etc/udev/rules.d/80-hotplug-mem.rules
+udevadm control --reload-rules 2>/dev/null || true
 
 echo "==> [5/7] Setting up Python TTS venv (CPU-only PyTorch + PocketTTS + Kokoro-82M ONNX)"
 if [[ ! -x "${VENV_DIR}/bin/python" ]]; then
@@ -89,6 +99,10 @@ NIXFM_MUSIC_DIR=${STATE_DIR}/omarchy-music
 NIXFM_PORT=7700
 BUMPER_SEC=12
 TARGET_QUEUED_TALKS=6
+# Uncomment and set when running Broadcast Edge (scripts/bootstrap-edge.sh):
+# EDGE_ICECAST_HOST=10.0.0.47
+# ICECAST_URL=http://10.0.0.47:8000
+# NIXFM_TUNNEL_IPS=10.0.0.203,10.0.0.47
 EOF
   chown root:"${RUN_USER}" "${ENV_FILE}"
   chmod 0640 "${ENV_FILE}"
@@ -110,6 +124,9 @@ chmod 0640 /etc/icecast2/icecast.xml
 
 echo "==> [7/7] Installing systemd units & watchdogs"
 chmod +x "${APP_DIR}/scripts/nixfm-watchdog.sh" "${APP_DIR}/scripts/nixfm-external-watchdog.sh"
+if [[ -f "${APP_DIR}/deploy/edge/nixfm-mem-watchdog.sh" ]]; then
+  install -m 0755 "${APP_DIR}/deploy/edge/nixfm-mem-watchdog.sh" /usr/local/bin/nixfm-mem-watchdog.sh
+fi
 install -d -m 0755 /etc/systemd/system/icecast2.service.d
 cp "${APP_DIR}/deploy/systemd/icecast2.service.d/restart.conf" /etc/systemd/system/icecast2.service.d/restart.conf
 for unit in \
@@ -119,7 +136,9 @@ for unit in \
   nixfm-producer.service \
   nixfm-tunnel.service \
   nixfm-watchdog.service \
-  nixfm-watchdog.timer; do
+  nixfm-watchdog.timer \
+  nixfm-mem-watchdog.service \
+  nixfm-mem-watchdog.timer; do
   cp "${APP_DIR}/deploy/systemd/${unit}" "/etc/systemd/system/${unit}"
 done
 
@@ -127,7 +146,7 @@ done
 su - "${RUN_USER}" -c "set -a && source ${ENV_FILE} && set +a && liquidsoap --check ${APP_DIR}/radio.liq"
 
 systemctl daemon-reload
-systemctl enable --now icecast2 nixfm-tts nixfm-web nixfm-radio nixfm-producer nixfm-watchdog.timer
+systemctl enable --now icecast2 nixfm-tts nixfm-web nixfm-radio nixfm-producer nixfm-watchdog.timer nixfm-mem-watchdog.timer
 
 if [[ -f "${TUNNEL_ENV}" ]]; then
   systemctl enable --now nixfm-tunnel

@@ -1,0 +1,56 @@
+<icecast>
+    <location>Atlanta, GA</location>
+    <admin>radio@example.com</admin>
+    <limits>
+        <clients>500</clients>
+        <sources>8</sources>
+        <queue-size>524288</queue-size>
+        <client-timeout>30</client-timeout>
+        <header-timeout>15</header-timeout>
+        <source-timeout>10</source-timeout>
+        <burst-on-connect>1</burst-on-connect>
+        <burst-size>65535</burst-size>
+    </limits>
+    <authentication>
+        <source-password>__ICECAST_SOURCE_PASSWORD__</source-password>
+        <relay-password>__ICECAST_SOURCE_PASSWORD__</relay-password>
+        <admin-user>admin</admin-user>
+        <admin-password>__ICECAST_ADMIN_PASSWORD__</admin-password>
+    </authentication>
+    <hostname>__EDGE_HOSTNAME__</hostname>
+    <listen-socket>
+        <port>8000</port>
+        <bind-address>0.0.0.0</bind-address>
+    </listen-socket>
+    <mount type="normal">
+        <mount-name>/stream.mp3</mount-name>
+        <fallback-mount>/standby.mp3</fallback-mount>
+        <fallback-override>1</fallback-override>
+        <fallback-when-full>1</fallback-when-full>
+    </mount>
+    <mount type="normal">
+        <mount-name>/standby.mp3</mount-name>
+        <hidden>0</hidden>
+    </mount>
+    <fileserve>1</fileserve>
+    <paths>
+        <basedir>/usr/share/icecast2</basedir>
+        <logdir>/var/log/icecast2</logdir>
+        <webroot>/usr/share/icecast2/web</webroot>
+        <adminroot>/usr/share/icecast2/admin</adminroot>
+        <alias source="/" destination="/status.xsl"/>
+    </paths>
+    <logging>
+        <accesslog>access.log</accesslog>
+        <errorlog>error.log</errorlog>
+        <loglevel>2</loglevel>
+        <logsize>10000</logsize>
+    </logging>
+    <security>
+        <chroot>0</chroot>
+        <changeowner>
+            <user>icecast2</user>
+            <group>icecast</group>
+        </changeowner>
+    </security>
+</icecast>

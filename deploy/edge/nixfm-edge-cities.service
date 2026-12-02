@@ -1,0 +1,8 @@
+[Unit]
+Description=Sync live NIX/FM listener cities to Edge status.json
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/nixfm-edge/env
+ExecStart=/usr/local/bin/edge-cities-sync.sh

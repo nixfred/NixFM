@@ -70,12 +70,12 @@ export interface ListenerAtlasSnapshot {
   };
 }
 
-const ACTIVE_TTL_MS = 90_000;
+const ACTIVE_TTL_MS = 150_000; // 2.5 min so cold Studio VM reboots (~45-60s) preserve active city check-ins cleanly
 const SESSION_IDLE_TIMEOUT_MS = 30 * 60_000; // Real visit = new visitor OR returning after >= 30 min idle
 const IP_CACHE_TTL_MS = 6 * 3600_000;
 const IP_FAIL_TTL_MS = 10 * 60_000;
 const TUNNEL_CONNECTOR_IPS = new Set(
-  (process.env.NIXFM_TUNNEL_IPS || '10.0.0.203')
+  (process.env.NIXFM_TUNNEL_IPS || '10.0.0.203,10.0.0.47')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean),
@@ -184,6 +184,30 @@ export class ListenerGeoAtlas {
           }
         }
       }
+      if (raw?.activeVisitors && typeof raw.activeVisitors === 'object') {
+        const nowMs = Date.now();
+        for (const [vid, v] of Object.entries(raw.activeVisitors)) {
+          const rec = v as Partial<ActiveVisitor>;
+          if (
+            rec?.key &&
+            rec?.city &&
+            typeof rec.lat === 'number' &&
+            typeof rec.lon === 'number' &&
+            typeof rec.lastSeenMs === 'number' &&
+            nowMs - rec.lastSeenMs < ACTIVE_TTL_MS
+          ) {
+            this.active.set(vid, {
+              key: String(rec.key),
+              city: String(rec.city),
+              region: String(rec.region || ''),
+              country: String(rec.country || ''),
+              lat: rec.lat,
+              lon: rec.lon,
+              lastSeenMs: rec.lastSeenMs,
+            });
+          }
+        }
+      }
       if (Array.isArray(raw?.cities)) {
         for (const c of raw.cities) {
           if (c?.key && typeof c.lat === 'number' && typeof c.lon === 'number') {
@@ -209,51 +233,63 @@ export class ListenerGeoAtlas {
     }
   }
 
+  async flushNow(): Promise<void> {
+    if (this.saveTimer) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+    }
+    const nowMs = Date.now();
+    const recentVisitors: Record<string, number> = {};
+    for (const [vid, ts] of this.lastActivity.entries()) {
+      if (nowMs - ts < SESSION_IDLE_TIMEOUT_MS) {
+        recentVisitors[vid] = ts;
+      } else {
+        this.lastActivity.delete(vid);
+      }
+    }
+    const activeVisitors: Record<string, ActiveVisitor> = {};
+    for (const [vid, v] of this.active.entries()) {
+      if (nowMs - v.lastSeenMs <= ACTIVE_TTL_MS) {
+        activeVisitors[vid] = v;
+      } else {
+        this.active.delete(vid);
+      }
+    }
+    const list = Array.from(this.cities.values())
+      .sort((a, b) => new Date(b.lastSeen).getTime() - new Date(a.lastSeen).getTime())
+      .slice(0, 250);
+    // Keep RAM map bounded to the same 250-city cap saved to disk
+    if (this.cities.size > 250) {
+      this.cities = new Map(list.map((c) => [c.key, c]));
+    }
+    const tmp = `${this.filePath}.${process.pid}.tmp`;
+    try {
+      await writeFile(
+        tmp,
+        JSON.stringify(
+          {
+            updatedAt: new Date().toISOString(),
+            saltDate: this.saltDate,
+            salt: this.ephemeralSalt,
+            recentVisitors,
+            activeVisitors,
+            cities: list,
+          },
+          null,
+          2,
+        ),
+      );
+      await rename(tmp, this.filePath);
+    } catch {
+      await rm(tmp, { force: true }).catch(() => {});
+    }
+  }
+
   private scheduleSave(): void {
     if (this.saveTimer) return;
-    this.saveTimer = setTimeout(async () => {
+    this.saveTimer = setTimeout(() => {
       this.saveTimer = null;
-      const nowMs = Date.now();
-      const recentVisitors: Record<string, number> = {};
-      for (const [vid, ts] of this.lastActivity.entries()) {
-        if (nowMs - ts < SESSION_IDLE_TIMEOUT_MS) {
-          recentVisitors[vid] = ts;
-        } else {
-          this.lastActivity.delete(vid);
-        }
-      }
-      for (const [vid, v] of this.active.entries()) {
-        if (nowMs - v.lastSeenMs > ACTIVE_TTL_MS) {
-          this.active.delete(vid);
-        }
-      }
-      const list = Array.from(this.cities.values())
-        .sort((a, b) => new Date(b.lastSeen).getTime() - new Date(a.lastSeen).getTime())
-        .slice(0, 250);
-      // Keep RAM map bounded to the same 250-city cap saved to disk
-      if (this.cities.size > 250) {
-        this.cities = new Map(list.map((c) => [c.key, c]));
-      }
-      const tmp = `${this.filePath}.${process.pid}.tmp`;
-      try {
-        await writeFile(
-          tmp,
-          JSON.stringify(
-            {
-              updatedAt: new Date().toISOString(),
-              saltDate: this.saltDate,
-              salt: this.ephemeralSalt,
-              recentVisitors,
-              cities: list,
-            },
-            null,
-            2,
-          ),
-        );
-        await rename(tmp, this.filePath);
-      } catch {
-        await rm(tmp, { force: true }).catch(() => {});
-      }
+      void this.flushNow();
     }, 3000);
   }
 

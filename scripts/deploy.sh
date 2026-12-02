@@ -20,8 +20,11 @@ rm -rf /tmp/nixfm-deploy-check
 
 SSH_OPTS=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null)
 
-BEFORE_START="$(ssh "${SSH_OPTS[@]}" "${VM_HOST}" \
-  'curl -s http://127.0.0.1:8000/status-json.xsl | jq -r ".icestats.source.stream_start // \"none\""')"
+BEFORE_START="$(ssh "${SSH_OPTS[@]}" "${VM_HOST}" '
+  set -a && source /etc/nixfm/env 2>/dev/null || true && set +a
+  IC_URL="${ICECAST_URL:-http://127.0.0.1:8000}"
+  curl -s "${IC_URL}/status-json.xsl" | jq -r "(.icestats.source | if type==\"array\" then (map(select(.listenurl | endswith(\"/stream.mp3\")))[0] // .[0]) else . end).stream_start // \"none\""
+')"
 echo "==> Icecast stream_start BEFORE: ${BEFORE_START}"
 
 echo "==> Syncing src/, public/, scripts/, radio.liq -> ${VM_HOST}:${APP_DIR}/"
@@ -70,7 +73,9 @@ ssh "${SSH_OPTS[@]}" "${VM_HOST}" '
   echo "==> Services (VM 130; tunnel runs on CT 140 at 10.0.0.203):"
   systemctl is-active icecast2 nixfm-tts nixfm-web nixfm-radio nixfm-producer
   echo "==> Icecast stream_start AFTER:"
-  curl -s http://127.0.0.1:8000/status-json.xsl | jq -r "\"stream_start=\" + (.icestats.source.stream_start // \"none\") + \" listeners=\" + ((.icestats.source.listeners // 0)|tostring)"
+  set -a && source /etc/nixfm/env 2>/dev/null || true && set +a
+  IC_URL="${ICECAST_URL:-http://127.0.0.1:8000}"
+  curl -s "${IC_URL}/status-json.xsl" | jq -r "(.icestats.source | if type==\"array\" then (map(select(.listenurl | endswith(\"/stream.mp3\")))[0] // .[0]) else . end) | \"stream_start=\" + (.stream_start // \"none\") + \" listeners=\" + ((.listeners // 0)|tostring)"
   echo "==> Triggering RAG refresh:"
   curl -s -X POST http://127.0.0.1:7700/internal/rag/refresh
   echo ""

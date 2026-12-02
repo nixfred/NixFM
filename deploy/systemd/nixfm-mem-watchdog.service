@@ -1,0 +1,6 @@
+[Unit]
+Description=NIX/FM Studio VM RAM & Swap Watchdog
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/nixfm-mem-watchdog.sh

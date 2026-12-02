@@ -298,7 +298,8 @@ deploy/
   config/                  Icecast template, env example, ingress example, TTS requirements, Larry-feed allowlist
   multistream/             Optional YouTube and X Live relay and chat bridge
 scripts/
-  bootstrap-vm.sh          Rebuilds the station VM from a fresh Debian 13
+  bootstrap-vm.sh          Rebuilds the Studio VM from a fresh Debian 13 (packages, TTS, hot-RAM udev, watchdogs, album covers)
+  bootstrap-edge.sh        Rebuilds the Broadcast Edge LXC from a fresh Debian 13 (Icecast2 standby failover, nginx countdown, city sync)
   deploy.sh                Zero-drop deploy
   nixfm-watchdog.sh        Local liveness watchdog
   nixfm-external-watchdog.sh   Public stream watchdog
@@ -357,11 +358,12 @@ Unit tests run with `bun test`.
 This repo is tuned for one station and one set of machines, so expect to edit it. Hostnames, the cast, the topic deck and several default URLs are specific to this deployment.
 
 1. Create a Debian 13 VM and a GPU or CPU host that can run Ollama. Pull the primary model, a fallback and `nomic-embed-text`.
-2. Copy the repo to the VM and run `scripts/bootstrap-vm.sh` as root. It installs Icecast, Liquidsoap, FFmpeg, cloudflared, Bun and the Python voice stack, downloads the Kokoro model files, generates Icecast passwords, and installs the units.
-3. Set `OLLAMA_URL` and the other variables in `/etc/nixfm/env`. The in-code default for `OLLAMA_URL` points at the author's own network, so this one must be set.
-4. Replace the cast in `src/cast-lore.ts`, the topic sources in `src/sources.ts`, and the public pages indexed in `src/rag.ts`.
-5. Put your own music in `NIXFM_MUSIC_DIR` for bumpers and the buffer lane.
-6. Start the units, then check `/api/health` and `/stream.mp3`.
+2. Copy or clone the repo onto the Studio VM and run `sudo bash scripts/bootstrap-vm.sh`. It installs Icecast, Liquidsoap, FFmpeg, cloudflared, Bun, the Python voice stack, Kokoro model files, the 33 album covers, the hot-RAM udev rule, systemd units, and both liveness and RAM watchdogs.
+3. Optional (recommended for zero-drop reboots): clone the repo onto a small Debian 13 LXC and run `STUDIO_HOST=<studio-ip> EDGE_HOST=<edge-ip> sudo -E bash scripts/bootstrap-edge.sh` (matching `ICECAST_SOURCE_PASSWORD` / `ICECAST_ADMIN_PASSWORD` from the Studio VM, and setting `EDGE_ICECAST_HOST`, `ICECAST_URL`, and `NIXFM_TUNNEL_IPS` in `/etc/nixfm/env`).
+4. Set `OLLAMA_URL` and the other variables in `/etc/nixfm/env`. The in-code default for `OLLAMA_URL` points at the author's own network, so this one must be set.
+5. Replace the cast in `src/cast-lore.ts`, the topic sources in `src/sources.ts`, and the public pages indexed in `src/rag.ts`.
+6. Put your own music in `NIXFM_MUSIC_DIR` for bumpers and the buffer lane (and pass `STANDBY_SRC_DIR` to `bootstrap-edge.sh`, or let it synthesize a clean ambient standby loop automatically).
+7. Start the units, then check `/api/health` and `/stream.mp3`.
 
 Artwork needs an image model server and call-ins need a speech-to-text server. Without them the station still runs, with fewer features.
 
