@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NIX/FM · Studio Upgrading · Music Stays Live</title>
+<style>
+  :root {
+    --bg: #050a0f;
+    --panel: rgba(9, 18, 28, 0.92);
+    --mint: #00f5a0;
+    --teal: #00c4cc;
+    --amber: #ffb84d;
+    --text: #eaf6ff;
+    --muted: #8fb1c8;
+    --line: rgba(0, 245, 160, 0.28);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%; width: 100%; overflow: hidden;
+    background: radial-gradient(circle at 20% 20%, rgba(0, 245, 160, 0.14), transparent 45%),
+                radial-gradient(circle at 82% 78%, rgba(0, 196, 204, 0.16), transparent 48%),
+                var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    display: flex; align-items: center; justify-content: center;
+    padding: 18px;
+  }
+  .card {
+    width: min(860px, 100%);
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 26px 30px;
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.65), 0 0 40px rgba(0, 245, 160, 0.10);
+    display: flex; flex-direction: column; gap: 18px;
+  }
+  .top-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .brand {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 900; letter-spacing: 1.5px; font-size: 16px; color: var(--mint);
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 5px 12px; border-radius: 999px;
+    background: rgba(255, 184, 77, 0.14); border: 1px solid rgba(255, 184, 77, 0.45);
+    color: var(--amber); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase;
+  }
+  .dot {
+    width: 9px; height: 9px; border-radius: 50%; background: var(--mint);
+    box-shadow: 0 0 12px var(--mint); animation: pulse 1.4s infinite;
+  }
+  .pill .dot { background: var(--amber); box-shadow: 0 0 12px var(--amber); }
+  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.82); } }
+  .hero {
+    display: grid; grid-template-columns: 1fr auto; gap: 22px; align-items: center;
+  }
+  @media (max-width: 680px) { .hero { grid-template-columns: 1fr; } }
+  h1 {
+    font-size: clamp(24px, 3.4vw, 34px); line-height: 1.15; font-weight: 900; letter-spacing: -0.4px;
+  }
+  h1 .accent { color: var(--mint); }
+  .sub {
+    margin-top: 8px; color: var(--muted); font-size: 15px; line-height: 1.45;
+  }
+  .timer-box {
+    min-width: 175px; text-align: center; padding: 14px 20px; border-radius: 14px;
+    background: rgba(0, 245, 160, 0.08); border: 1px solid rgba(0, 245, 160, 0.36);
+  }
+  .timer-label {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px; font-weight: 800; letter-spacing: 1px; color: var(--teal); text-transform: uppercase;
+  }
+  .timer-val {
+    margin-top: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 42px; font-weight: 900; color: var(--mint); letter-spacing: 1px; line-height: 1;
+  }
+  .cities-wrap {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 10px 14px; border-radius: 12px;
+    background: rgba(0, 196, 204, 0.07); border: 1px solid rgba(0, 196, 204, 0.28);
+  }
+  .cities-kicker {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px; font-weight: 800; color: var(--teal); letter-spacing: 0.7px; text-transform: uppercase;
+    margin-right: 4px;
+  }
+  .city-chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+    background: rgba(0, 245, 160, 0.14); border: 1px solid rgba(0, 245, 160, 0.42);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; font-weight: 700; color: #fff;
+  }
+  .player {
+    display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 14px;
+    background: rgba(4, 10, 16, 0.85); border: 1px solid rgba(255, 255, 255, 0.10);
+  }
+  .play-btn {
+    width: 48px; height: 48px; border-radius: 50%; border: none; cursor: pointer; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--mint), var(--teal)); color: #04130f;
+    font-size: 19px; font-weight: 900; display: grid; place-items: center;
+    box-shadow: 0 0 22px rgba(0, 245, 160, 0.45);
+  }
+  .player-info { flex: 1; min-width: 0; }
+  .player-title {
+    font-weight: 800; font-size: 14px; color: #fff;
+  }
+  .player-sub {
+    margin-top: 2px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px; color: var(--muted);
+  }
+  .status-line {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: var(--muted);
+  }
+  .status-ok { color: var(--mint); font-weight: 800; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="top-row">
+      <div class="brand"><span class="dot"></span>NIX/FM · 24/7 LIVE AI RADIO</div>
+      <div class="pill" id="statusPill"><span class="dot"></span><span id="statusPillTxt">STUDIO CONSOLE REBOOTING</span></div>
+    </div>
+
+    <div class="hero">
+      <div>
+        <h1 id="shoutoutTitle">I see you <span class="accent" id="featuredCity">Reno, NV</span>, we will be back for every city.</h1>
+        <p class="sub" id="reasonSub">Upgrading the NIX/FM studio console right now. Your Official Omarchy Radio music feed stays live on the broadcast edge while we reboot, and this page will jump straight back to the show automatically.</p>
+      </div>
+      <div class="timer-box">
+        <div class="timer-label">BACK LIVE IN</div>
+        <div class="timer-val" id="countdownTxt">00:55</div>
+      </div>
+    </div>
+
+    <div class="cities-wrap" id="citiesWrap">
+      <span class="cities-kicker">TUNED IN RIGHT NOW:</span>
+      <span class="city-chip">Reno, NV</span>
+      <span class="city-chip">Atlanta, GA</span>
+    </div>
+
+    <div class="player">
+      <button class="play-btn" id="playBtn" aria-label="Play standby music stream">&#9654;</button>
+      <div class="player-info">
+        <div class="player-title">Official Omarchy Radio · Live Standby Broadcast</div>
+        <div class="player-sub" id="audioStateTxt">192K STEREO EDGE STREAM · TAP PLAY TO KEEP JAMMING THROUGH THE REBOOT</div>
+      </div>
+    </div>
+
+    <div class="status-line">
+      <span id="pollState">Checking studio console health every 2s...</span>
+      <span>YouTube Live &amp; X Live remain on air</span>
+    </div>
+  </div>
+
+  <audio id="standbyAudio" preload="none" crossorigin="anonymous"></audio>
+
+<script>
+(function () {
+  const countdownEl = document.getElementById('countdownTxt');
+  const featuredCityEl = document.getElementById('featuredCity');
+  const citiesWrap = document.getElementById('citiesWrap');
+  const reasonSub = document.getElementById('reasonSub');
+  const pollState = document.getElementById('pollState');
+  const statusPillTxt = document.getElementById('statusPillTxt');
+  const playBtn = document.getElementById('playBtn');
+  const audioStateTxt = document.getElementById('audioStateTxt');
+  const audio = document.getElementById('standbyAudio');
+
+  let targetEpoch = Math.floor(Date.now() / 1000) + 55;
+  let cities = ['Reno, NV', 'Atlanta, GA'];
+  let cityIdx = 0;
+  let isPlaying = false;
+  let recovered = false;
+
+  function renderCities() {
+    if (!cities.length) return;
+    featuredCityEl.textContent = cities[cityIdx % cities.length];
+    citiesWrap.innerHTML = '<span class="cities-kicker">TUNED IN RIGHT NOW:</span>' +
+      cities.map((c) => '<span class="city-chip">' + c.replace(/[<>&"]/g, '') + '</span>').join('');
+  }
+
+  function tickCountdown() {
+    if (recovered) return;
+    const rem = Math.max(0, targetEpoch - Math.floor(Date.now() / 1000));
+    const mm = String(Math.floor(rem / 60)).padStart(2, '0');
+    const ss = String(rem % 60).padStart(2, '0');
+    countdownEl.textContent = rem > 0 ? (mm + ':' + ss) : 'SOON';
+  }
+
+  async function toggleAudio() {
+    if (isPlaying) {
+      audio.pause();
+      audio.src = '';
+      isPlaying = false;
+      playBtn.innerHTML = '&#9654;';
+      audioStateTxt.textContent = 'PAUSED · TAP PLAY FOR OFFICIAL OMARCHY RADIO EDGE STREAM';
+      return;
+    }
+    try {
+      audio.src = '/stream.mp3?edge=' + Date.now();
+      await audio.play();
+      isPlaying = true;
+      playBtn.innerHTML = '&#9646;&#9646;';
+      audioStateTxt.textContent = 'LIVE ON AIR · OFFICIAL OMARCHY RADIO (EDGE STREAM NEVER DROPS)';
+    } catch {
+      audioStateTxt.textContent = 'TAP PLAY TO UNMUTE LIVE OMARCHY RADIO STREAM';
+    }
+  }
+
+  playBtn.addEventListener('click', toggleAudio);
+  toggleAudio();
+
+  async function refreshEdgeStatus() {
+    try {
+      const r = await fetch('/edge/status.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) return null;
+      const d = await r.json();
+      if (Array.isArray(d.cities) && d.cities.length) {
+        cities = d.cities.slice(0, 12);
+        renderCities();
+      }
+      if (typeof d.etaEpoch === 'number' && d.etaEpoch > 0) {
+        targetEpoch = d.etaEpoch;
+      }
+      if (d.message) {
+        reasonSub.textContent = d.message;
+      }
+      return d;
+    } catch {
+      return null;
+    }
+  }
+
+  async function checkStudioHealth() {
+    const st = await refreshEdgeStatus();
+    try {
+      const hr = await fetch('/api/health?t=' + Date.now(), { cache: 'no-store' });
+      if (hr.ok && (!st || !st.maintenance)) {
+        recovered = true;
+        statusPillTxt.textContent = 'STUDIO BACK ONLINE';
+        countdownEl.textContent = 'LIVE';
+        pollState.innerHTML = '<span class="status-ok">Studio console is back online! Reconnecting you to the live show...</span>';
+        setTimeout(() => { window.location.replace('/'); }, 1200);
+        return;
+      }
+      pollState.textContent = hr.ok
+        ? 'Studio console online, finishing cutover check...'
+        : 'Studio console rebooting... music stays live on the broadcast edge.';
+    } catch {
+      pollState.textContent = 'Studio console rebooting... music stays live on the broadcast edge.';
+    }
+  }
+
+  renderCities();
+  tickCountdown();
+  setInterval(tickCountdown, 1000);
+  setInterval(() => {
+    if (cities.length > 1) {
+      cityIdx = (cityIdx + 1) % cities.length;
+      featuredCityEl.textContent = cities[cityIdx];
+    }
+  }, 4000);
+  checkStudioHealth();
+  setInterval(checkStudioHealth, 2500);
+})();
+</script>
+</body>
+</html>

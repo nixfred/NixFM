@@ -175,6 +175,49 @@
   }
   .hero-art-link:hover .hero-art-img { transform: scale(1.02); }
   .hero-art-wrap:hover { border-color: rgba(0, 245, 160, 0.65); }
+
+  /* EDGE REBOOT / STUDIO UPGRADE LIVE COUNTDOWN BANNER (shows on web AND ?tv=1 YT/X during studio reboots) */
+  .edge-maint-banner {
+    position: fixed; top: 58px; left: 50%; transform: translateX(-50%); z-index: 95;
+    width: min(920px, calc(100vw - 24px));
+    display: none; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 12px 18px; border-radius: 14px;
+    background: linear-gradient(135deg, rgba(6, 17, 26, 0.97), rgba(7, 26, 22, 0.97));
+    border: 1.5px solid rgba(0, 245, 160, 0.72);
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.72), 0 0 28px rgba(0, 245, 160, 0.22);
+    backdrop-filter: blur(10px);
+  }
+  .edge-maint-banner.show { display: flex; }
+  .emb-left { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .emb-kicker {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 800;
+    color: #ffb84d; letter-spacing: 0.8px; text-transform: uppercase;
+  }
+  .emb-kicker .dot {
+    width: 8px; height: 8px; border-radius: 50%; background: #ffb84d;
+    box-shadow: 0 0 10px #ffb84d; animation: pulse 1.3s infinite;
+  }
+  .emb-headline {
+    font-size: 16px; font-weight: 900; color: #fff; line-height: 1.2;
+  }
+  .emb-headline .city { color: var(--mint); }
+  .emb-sub {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #a7c7da;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .emb-timer {
+    flex-shrink: 0; text-align: center; padding: 8px 14px; border-radius: 10px;
+    background: rgba(0, 245, 160, 0.12); border: 1px solid rgba(0, 245, 160, 0.45);
+  }
+  .emb-timer-lbl {
+    font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 800;
+    color: var(--teal); letter-spacing: 0.8px;
+  }
+  .emb-timer-val {
+    font-family: 'JetBrains Mono', monospace; font-size: 26px; font-weight: 900;
+    color: var(--mint); line-height: 1.05;
+  }
   .hero-art-scrim {
     position: absolute; inset: 0; pointer-events: none;
     background: linear-gradient(180deg, rgba(7,11,16,0.22) 0%, transparent 38%, rgba(7,11,16,0.92) 100%);
@@ -1138,6 +1181,18 @@
       </button>
     </div>
   </header>
+
+  <div id="edgeMaintBanner" class="edge-maint-banner" role="status" aria-live="polite">
+    <div class="emb-left">
+      <div class="emb-kicker"><span class="dot"></span>STUDIO CONSOLE REBOOTING · MUSIC STAYS LIVE</div>
+      <div class="emb-headline">I see you <span id="embCity" class="city">Reno, NV</span>, we will be back for every city.</div>
+      <div id="embSub" class="emb-sub">Official Omarchy Radio stays live on the broadcast edge while we upgrade. Stay tuned!</div>
+    </div>
+    <div class="emb-timer">
+      <div class="emb-timer-lbl">BACK LIVE IN</div>
+      <div id="embCountdown" class="emb-timer-val">00:55</div>
+    </div>
+  </div>
 
   <main>
     <!-- LEFT HERO STAGE -->
@@ -3532,6 +3587,62 @@ loadCast().then(() => {
   if (wantCast) openCastDossier(wantCast);
   if (qp.get('hud') === '1' || location.pathname.replace(/\/+$/, '') === '/performance') openPerfCockpit();
 });
+
+// Edge Maintenance & Live Reboot Countdown Poller (keeps existing web + ?tv=1 YT/X viewers informed while Edge audio stays live!)
+(function () {
+  const banner = document.getElementById('edgeMaintBanner');
+  const cityEl = document.getElementById('embCity');
+  const subEl = document.getElementById('embSub');
+  const cdEl = document.getElementById('embCountdown');
+  if (!banner || !cityEl || !cdEl) return;
+
+  let active = false;
+  let etaEpoch = 0;
+  let cities = ['Reno, NV', 'Atlanta, GA'];
+  let idx = 0;
+
+  function renderCountdown() {
+    if (!active) return;
+    const rem = etaEpoch > 0 ? Math.max(0, etaEpoch - Math.floor(Date.now() / 1000)) : 0;
+    const mm = String(Math.floor(rem / 60)).padStart(2, '0');
+    const ss = String(rem % 60).padStart(2, '0');
+    cdEl.textContent = rem > 0 ? (mm + ':' + ss) : 'SOON';
+  }
+
+  async function pollEdge() {
+    try {
+      const r = await fetch('/edge/status.json?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) return;
+      const d = await r.json();
+      if (Array.isArray(d.cities) && d.cities.length) {
+        cities = d.cities.slice(0, 12);
+        cityEl.textContent = cities[idx % cities.length];
+      }
+      const wantShow = Boolean(d.maintenance);
+      if (wantShow && !active) {
+        etaEpoch = typeof d.etaEpoch === 'number' && d.etaEpoch > 0 ? d.etaEpoch : Math.floor(Date.now() / 1000) + 55;
+      } else if (wantShow && typeof d.etaEpoch === 'number' && d.etaEpoch > 0) {
+        etaEpoch = d.etaEpoch;
+      }
+      if (d.message && subEl) {
+        subEl.textContent = d.message;
+      }
+      active = wantShow;
+      banner.classList.toggle('show', active);
+      renderCountdown();
+    } catch {}
+  }
+
+  setInterval(renderCountdown, 1000);
+  setInterval(() => {
+    if (active && cities.length > 1) {
+      idx = (idx + 1) % cities.length;
+      cityEl.textContent = cities[idx];
+    }
+  }, 4000);
+  pollEdge();
+  setInterval(pollEdge, 2500);
+})();
 </script>
 </body>
 </html>

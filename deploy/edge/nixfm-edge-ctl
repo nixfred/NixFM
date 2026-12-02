@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Operator control CLI for NIX/FM Broadcast Edge (CT 131, 10.0.0.47)
+set -euo pipefail
+
+STATUS_FILE="/var/lib/nixfm-edge/status.json"
+CMD="${1:-status}"
+
+ensure_status() {
+  mkdir -p /var/lib/nixfm-edge
+  if [[ ! -f "$STATUS_FILE" ]]; then
+    printf '{"maintenance":false,"etaEpoch":0,"message":"","cities":["Reno, NV","Atlanta, GA"],"updatedAt":""}\n' > "$STATUS_FILE"
+  fi
+}
+
+case "$CMD" in
+  maintenance)
+    SUB="${2:-status}"
+    ensure_status
+    if [[ "$SUB" == "on" ]]; then
+      /usr/local/bin/edge-cities-sync.sh || true
+      SECS="${3:-60}"
+      MSG="${4:-Upgrading the NIX/FM studio console right now. Official Omarchy Radio music stays live on the broadcast edge while we reboot, and the show returns automatically!}"
+      ETA="$(( $(date +%s) + SECS ))"
+      TMP="${STATUS_FILE}.tmp.$$"
+      jq --argjson eta "$ETA" --arg msg "$MSG" \
+        '.maintenance = true | .etaEpoch = $eta | .message = $msg' "$STATUS_FILE" > "$TMP" && mv "$TMP" "$STATUS_FILE"
+      echo "Maintenance ON (countdown=${SECS}s, etaEpoch=${ETA})"
+      cat "$STATUS_FILE"
+    elif [[ "$SUB" == "off" ]]; then
+      TMP="${STATUS_FILE}.tmp.$$"
+      jq '.maintenance = false | .etaEpoch = 0' "$STATUS_FILE" > "$TMP" && mv "$TMP" "$STATUS_FILE"
+      echo "Maintenance OFF"
+      cat "$STATUS_FILE"
+    else
+      cat "$STATUS_FILE"
+    fi
+    ;;
+  status)
+    echo "=== EDGE SERVICES ==="
+    systemctl is-active icecast2 nixfm-edge-standby nginx nixfm-edge-cities.timer || true
+    echo "=== EDGE ICECAST MOUNTS ==="
+    curl -fsS http://127.0.0.1:8000/status-json.xsl 2>/dev/null | jq '.icestats.source' || echo "icecast unreachable"
+    echo "=== EDGE STATUS JSON ==="
+    cat "$STATUS_FILE" 2>/dev/null || echo "{}"
+    echo "=== STUDIO HEALTH ==="
+    curl -fsS --max-time 2 http://10.0.0.46:7700/api/health 2>/dev/null || echo "studio unreachable"
+    echo ""
+    ;;
+  *)
+    echo "Usage: nixfm-edge-ctl {status|maintenance on [secs] [msg]|maintenance off}" >&2
+    exit 1
+    ;;
+esac

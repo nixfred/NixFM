@@ -8,8 +8,8 @@ set -euo pipefail
 
 : "${YOUTUBE_RTMP_URL:?missing YOUTUBE_RTMP_URL}"
 : "${YOUTUBE_STREAM_KEY:?missing YOUTUBE_STREAM_KEY}"
-: "${NIXFM_TV_URL:=http://10.0.0.46:7700/?tv=1}"
-: "${NIXFM_AUDIO_URL:=http://10.0.0.46:7700/stream.mp3}"
+: "${NIXFM_TV_URL:=http://10.0.0.47:7700/?tv=1}"
+: "${NIXFM_AUDIO_URL:=http://10.0.0.47:8000/stream.mp3}"
 : "${X_LOCAL_UDP_PORT:=19351}"
 : "${TWITCH_LOCAL_UDP_PORT:=19352}"
 

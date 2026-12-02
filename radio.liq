@@ -103,3 +103,25 @@ output.icecast(
   genre="Tech Talk",
   radio
 )
+
+# Optional Broadcast Edge Icecast push (CT 131, e.g. EDGE_ICECAST_HOST=10.0.0.47):
+# keeps /stream.mp3 fed on the always-on Edge box with seamless /standby.mp3 fallback during Studio reboots!
+edge_host = environment.get("EDGE_ICECAST_HOST", default="")
+if edge_host != "" then
+  output.icecast(
+    %mp3(bitrate=192, samplerate=44100, stereo=true),
+    host=edge_host,
+    port=8000,
+    password=icecast_pass,
+    mount="/stream.mp3",
+    name="NIX/FM - 100% Local AI 24/7 Tech Talk Radio",
+    description="Larry & the NIX/FM Studio Cast live 24/7 covering Omarchy, local AI, nixfred.com, nixnet.dev, and Official Omarchy Radio bumpers",
+    url="https://radio.nixfred.com",
+    genre="Tech Talk",
+    on_error=fun (err) -> begin
+      log("edge icecast error (retrying in 2s): #{err}")
+      2.0
+    end,
+    radio
+  )
+end
