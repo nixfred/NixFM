@@ -20,7 +20,7 @@ import { LarryActivityFeed } from './larry-activity.ts';
 import { buildLarryDropInSegment, LarryDropInScheduler, type LarryDropInDeps } from './larry-dropin.ts';
 import { buildLarryMirrorSegment, LarryMirrorScheduler, type LarryMirrorDeps } from './larry-mirror.ts';
 import { buildPublicListenerIdentityBlock, detectMisaddressedAsFred } from './qa-identity.ts';
-import { SegmentArtEngine } from './segment-art.ts';
+import { bumperCoverId, SegmentArtEngine } from './segment-art.ts';
 import { cleanDisplay, expandSpokenGeoAbbreviations, mixUpOverusedAdjectives, pickEpisodeAdjectiveHints, prepareForTts } from './pronunciation.ts';
 import {
   formatPromptSfxPalette,
@@ -1702,6 +1702,7 @@ interface OmarchyTrack {
   artist: string;
   file: string;
   fullPath: string;
+  order: number;
 }
 
 class OmarchyBumperPicker {
@@ -1775,19 +1776,28 @@ class OmarchyBumperPicker {
     const stagedMp3 = join(TMP_DIR, `${id}.mp3`);
     const fadeOutStart = Math.max(1, seconds - 2.2);
 
-    const artPromise = artEngine
-      .generateSegmentArt(
-        {
-          segmentId: id,
-          title: `${track.title} — ${track.artist}`,
-          subtitle: 'Official Omarchy Radio Music Bumper (radio.omarchy.org)',
-          topicSummary: `Editorial futuristic album cover art for an indie electronic synthwave track titled "${track.title}": glowing analog modular synthesizer console, spinning translucent obsidian vinyl record with luminous emerald-mint soundwave rings and warm amber vacuum tube reflections on dark brushed metal`,
-          sourceUrl: 'https://radio.omarchy.org/',
-          kind: 'talk',
-        },
-        ollamaChat,
-      )
-      .catch(() => null);
+    const trackNum = track.order >= 1 && track.order <= 999 ? track.order : idx + 1;
+    const coverId = bumperCoverId(trackNum);
+    const stampLabel = `${track.title} — ${track.artist}`;
+    const cachedCover = await artEngine.getCachedBumperCover(coverId, stampLabel);
+    if (cachedCover) {
+      console.log(`[bumpers] cached album cover hit ${coverId} (0s GPU) for "${track.title}" by ${track.artist}`);
+    }
+    const artPromise = cachedCover
+      ? Promise.resolve(cachedCover)
+      : artEngine
+          .generateSegmentArt(
+            {
+              segmentId: coverId,
+              title: stampLabel,
+              subtitle: 'Official Omarchy Radio Music Bumper (radio.omarchy.org)',
+              topicSummary: `Editorial album cover art tied to the song "${track.title}" by ${track.artist}: bold vinyl record sleeve aesthetic, atmospheric studio objects and glowing analog audio hardware`,
+              sourceUrl: 'https://radio.omarchy.org/',
+              kind: 'talk',
+            },
+            ollamaChat,
+          )
+          .catch(() => null);
 
     let durationSec = 0;
     try {

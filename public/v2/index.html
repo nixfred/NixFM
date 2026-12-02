@@ -3311,7 +3311,9 @@ async function pollNowPlaying() {
         img.src = desiredArt;
       }
       document.getElementById('artBadge').textContent = np.artUrl
-        ? `LOCAL GPU ART${np.artRenderSec ? ' · ' + np.artRenderSec + 's' : ''}`
+        ? (np.artModel === 'ALBUM COVER' || (np.type === 'bumper' && !np.artRenderSec))
+          ? 'ALBUM COVER · OMARCHY RADIO'
+          : `LOCAL GPU ART${np.artRenderSec ? ' · ' + np.artRenderSec + 's' : ''}`
         : 'ATLANTA GLASS STUDIO';
 
       const curSaved = bookmarkedIds.has(np.id);

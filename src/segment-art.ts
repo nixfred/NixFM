@@ -9,6 +9,15 @@
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+export function bumperCoverId(order: number): string {
+  const n = Number.isFinite(order) && order >= 1 ? Math.floor(order) : 1;
+  return `bumper-cover-${String(n).padStart(2, '0')}`;
+}
+
+export function isPermanentArtId(id: string): boolean {
+  return id.startsWith('bumper-cover-');
+}
+
 export interface SegmentArtRequest {
   segmentId: string;
   title: string;
@@ -201,6 +210,27 @@ export class SegmentArtEngine {
     return st && st.size > 4096 ? p : null;
   }
 
+  /**
+   * Instant zero-GPU lookup for permanent song-tied album covers (e.g. bumper-cover-01.jpg).
+   * Returns null if no permanent cover file (>4 KB) is slotted on disk yet.
+   */
+  async getCachedBumperCover(coverId: string, stampLabel: string): Promise<SegmentArtResult | null> {
+    const safeId = coverId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 96);
+    if (!safeId) return null;
+    const p = join(this.artDir, `${safeId}.jpg`);
+    const st = await stat(p).catch(() => null);
+    if (!st || st.size <= 4096) return null;
+    const ver = Math.floor(st.mtimeMs / 1000);
+    return {
+      artUrl: `/art/${encodeURIComponent(safeId)}.jpg?v=${ver}`,
+      artPath: p,
+      artPrompt: 'permanent-album-cover',
+      stampLabel,
+      renderSec: 0,
+      model: 'ALBUM COVER',
+    };
+  }
+
   async generateSegmentArt(
     req: SegmentArtRequest,
     ollamaChat?: (system: string, user: string, maxTokens?: number) => Promise<string>,
@@ -352,7 +382,7 @@ export class SegmentArtEngine {
     }
   }
 
-  private async pruneOldArt(): Promise<void> {
+  async pruneOldArt(): Promise<void> {
     const files = (await readdir(this.artDir)).filter((f) => f.endsWith('.jpg'));
     if (files.length <= 200) return;
     let pinned = new Set<string>();
@@ -362,7 +392,9 @@ export class SegmentArtEngine {
         pinned = new Set(bms.map((b: any) => String(b.segmentId || '')).filter(Boolean));
       }
     } catch {}
-    const removable = files.map((f) => f.replace(/\.jpg$/, '')).filter((id) => !pinned.has(id));
+    const removable = files
+      .map((f) => f.replace(/\.jpg$/, ''))
+      .filter((id) => !pinned.has(id) && !isPermanentArtId(id));
     if (removable.length <= 200) return;
     const ages = await Promise.all(
       removable.map(async (id) => ({
