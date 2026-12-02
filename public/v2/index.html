@@ -165,16 +165,22 @@
     font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 800;
     color: var(--teal); flex-shrink: 0; white-space: nowrap;
   }
+  .hero-art-link {
+    position: absolute; inset: 0; display: block; z-index: 1;
+    cursor: pointer; text-decoration: none; color: inherit;
+  }
   .hero-art-img {
     width: 100%; height: 100%; object-fit: cover; display: block;
-    transition: opacity .35s ease;
+    transition: opacity .35s ease, transform .28s ease;
   }
+  .hero-art-link:hover .hero-art-img { transform: scale(1.02); }
+  .hero-art-wrap:hover { border-color: rgba(0, 245, 160, 0.65); }
   .hero-art-scrim {
     position: absolute; inset: 0; pointer-events: none;
     background: linear-gradient(180deg, rgba(7,11,16,0.22) 0%, transparent 38%, rgba(7,11,16,0.92) 100%);
   }
   .art-chip {
-    position: absolute; top: 9px; right: 9px;
+    position: absolute; top: 9px; right: 9px; z-index: 2; pointer-events: none;
     font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 800;
     padding: 3px 8px; border-radius: 999px; letter-spacing: 0.4px;
     background: rgba(7, 11, 16, 0.78); border: 1px solid rgba(0, 245, 160, 0.42); color: var(--mint);
@@ -182,7 +188,7 @@
   }
   .hero-controls {
     position: absolute; left: 10px; right: 10px; bottom: 9px;
-    display: flex; align-items: center; gap: 10px; z-index: 2;
+    display: flex; align-items: center; gap: 10px; z-index: 3;
   }
   .play-orb {
     width: 48px; height: 48px; border-radius: 50%; border: none; cursor: pointer; flex-shrink: 0;
@@ -1137,8 +1143,10 @@
     <!-- LEFT HERO STAGE -->
     <section class="stage-left">
       <div class="hero-art-wrap">
-        <img id="heroArtImg" class="hero-art-img" src="/v2/studio-hero-default.jpg" alt="NIX/FM Live Segment Artwork">
-        <div class="hero-art-scrim"></div>
+        <a id="heroArtLink" class="hero-art-link" href="https://nixfred.com" target="_blank" rel="noopener noreferrer" title="Click graphic to open source article or repository">
+          <img id="heroArtImg" class="hero-art-img" src="/v2/studio-hero-default.jpg" alt="NIX/FM Live Segment Artwork">
+          <div class="hero-art-scrim"></div>
+        </a>
         <span id="autoplayHint" class="autoplay-hint" role="button" tabindex="0">
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
           <span>TAP <span class="hide-sm">ANYWHERE </span>FOR LIVE AUDIO</span>
@@ -3299,10 +3307,20 @@ async function pollNowPlaying() {
 
       const srcHref = np.sourceUrl && /^https?:\/\//i.test(np.sourceUrl) ? np.sourceUrl : 'https://nixfred.com';
       document.getElementById('sourceLink').href = srcHref;
+      const artLinkEl = document.getElementById('heroArtLink');
+      if (artLinkEl) {
+        artLinkEl.href = srcHref;
+        const isGh = /^https?:\/\/(?:www\.)?github\.com\/[^/]+\/[^/]+/i.test(srcHref);
+        artLinkEl.title = isGh
+          ? `Open GitHub repo: ${srcHref}`
+          : np.type === 'bumper'
+            ? `Open Official Omarchy Radio: ${srcHref}`
+            : `Open article: ${srcHref}`;
+      }
       document.getElementById('srcUrl').textContent = srcHref.replace(/^https?:\/\/(?:www\.)?/i, '').slice(0, 56);
       document.getElementById('srcKicker').textContent = np.sourceLabel ? `${np.sourceLabel} · Opens in New Tab` : 'Now Talking About · New Tab';
 
-      // Bespoke Local FLUX Artwork (with graceful fallback to twilight Atlanta studio hero!)
+      // Source-first artwork (article sharesheet / repo README hero) or permanent album cover or local MOSS-Image
       const desiredArt = np.artUrl ? np.artUrl : '/v2/studio-hero-default.jpg';
       if (desiredArt !== lastArtSrc) {
         lastArtSrc = desiredArt;
@@ -3312,9 +3330,15 @@ async function pollNowPlaying() {
       }
       document.getElementById('artBadge').textContent = np.artUrl
         ? (np.artModel === 'ALBUM COVER' || (np.type === 'bumper' && !np.artRenderSec))
-          ? 'ALBUM COVER · OMARCHY RADIO'
-          : `LOCAL GPU ART${np.artRenderSec ? ' · ' + np.artRenderSec + 's' : ''}`
-        : 'ATLANTA GLASS STUDIO';
+          ? 'ALBUM COVER · OMARCHY RADIO ↗'
+          : np.artModel === 'REPO README HERO'
+            ? 'REPO README HERO · OPEN ↗'
+            : np.artModel === 'REPO SOCIAL CARD'
+              ? 'GITHUB PREVIEW · OPEN ↗'
+              : np.artModel === 'ARTICLE SHARESHEET'
+                ? 'ARTICLE PHOTO · OPEN ↗'
+                : `LOCAL GPU ART${np.artRenderSec ? ' · ' + np.artRenderSec + 's' : ''} · OPEN ↗`
+        : 'ATLANTA GLASS STUDIO ↗';
 
       const curSaved = bookmarkedIds.has(np.id);
       bmBtn.classList.toggle('saved', curSaved);

@@ -8,6 +8,7 @@
 
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { fetchSourceGraphic } from './source-art.ts';
 
 export function bumperCoverId(order: number): string {
   const n = Number.isFinite(order) && order >= 1 ? Math.floor(order) : 1;
@@ -254,8 +255,61 @@ export class SegmentArtEngine {
     const workDir = join(this.tmpDir, `art-${safeId}-${Date.now()}`);
     await mkdir(workDir, { recursive: true });
     try {
-      const prompt = await buildPromptWithOllama(req, ollamaChat);
       const stampLabel = extractStampLabel(req);
+
+      // Source-first artwork: pull real article sharesheet (og:image) or GitHub README hero graphic
+      // before falling back to local MOSS-Image generation on hex GPU.
+      if (req.sourceUrl) {
+        const srcArt = await fetchSourceGraphic(req.sourceUrl, req.kind, workDir).catch(() => null);
+        if (srcArt) {
+          const stagedSrcJpg = join(workDir, `${safeId}-src.jpg`);
+          const finalJpg = join(this.artDir, `${safeId}.jpg`);
+          const aspect = srcArt.width / srcArt.height;
+          const ffArgs =
+            aspect >= 1.45 && aspect <= 2.15
+              ? [
+                  'ffmpeg', '-y', '-v', 'error',
+                  '-i', srcArt.rawPath,
+                  '-vf', 'scale=1024:576:force_original_aspect_ratio=increase:flags=lanczos,crop=1024:576',
+                  '-frames:v', '1', '-q:v', '2',
+                  stagedSrcJpg,
+                ]
+              : [
+                  'ffmpeg', '-y', '-v', 'error',
+                  '-i', srcArt.rawPath,
+                  '-filter_complex',
+                  'split[bg][fg];[bg]scale=1024:576:force_original_aspect_ratio=increase,crop=1024:576,boxblur=18:2,eq=brightness=-0.22:saturation=0.85[bg2];[fg]scale=1024:576:force_original_aspect_ratio=decrease:flags=lanczos[fg2];[bg2][fg2]overlay=(W-w)/2:(H-h)/2',
+                  '-frames:v', '1', '-q:v', '2',
+                  stagedSrcJpg,
+                ];
+          const { code } = await runCmd(ffArgs);
+          if (code === 0) {
+            await rename(stagedSrcJpg, finalJpg).catch(async () => {
+              const bytes = await readFile(stagedSrcJpg);
+              await writeFile(finalJpg, bytes);
+            });
+            const renderSec = Number(((Date.now() - t0) / 1000).toFixed(1));
+            await this.pruneOldArt().catch(() => {});
+            let srcHost = 'source';
+            try {
+              srcHost = new URL(srcArt.imageUrl).hostname;
+            } catch {}
+            console.log(
+              `[art] grabbed ${srcArt.sourceModel} for ${safeId} in ${renderSec}s (${srcArt.width}x${srcArt.height} from ${srcHost}, 0s GPU)`,
+            );
+            return {
+              artUrl: `/art/${encodeURIComponent(safeId)}.jpg`,
+              artPath: finalJpg,
+              artPrompt: srcArt.imageUrl,
+              stampLabel,
+              renderSec,
+              model: srcArt.sourceModel,
+            };
+          }
+        }
+      }
+
+      const prompt = await buildPromptWithOllama(req, ollamaChat);
       const seed = Math.floor(Math.random() * 2_000_000_000) + 1;
 
       const payload = {
