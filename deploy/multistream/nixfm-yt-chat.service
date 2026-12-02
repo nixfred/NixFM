@@ -1,0 +1,18 @@
+[Unit]
+Description=NIX/FM 2.0 YouTube Live Chat to On-Air Q&A Bridge
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+Nice=10
+Environment=YOUTUBE_CHANNEL_LIVE_URL=https://www.youtube.com/@nixfred/live
+Environment=NIXFM_ASK_URL=http://10.0.0.46:7700/api/ask
+ExecStart=/home/pi/.local/share/mise/installs/bun/latest/bin/bun run /opt/nixfm-youtube/youtube-chat-bridge.ts
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

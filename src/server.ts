@@ -18,6 +18,7 @@ import {
 import { isInternalNonListener, ListenerGeoAtlas } from './listener-geo.ts';
 import {
   computeLiveCh2State,
+  computeRangeSlice,
   safeTrackNumber,
   trackSlug,
   type Ch2ClockState,
@@ -93,23 +94,26 @@ async function serveRangeMediaFile(
   if (downloadFilename) {
     baseHeaders['Content-Disposition'] = `attachment; filename="${downloadFilename}"`;
   }
-  const rangeHeader = req.headers.get('range');
-  if (rangeHeader && !downloadFilename) {
-    const m = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
-    if (m) {
-      const start = m[1] ? Number.parseInt(m[1], 10) : 0;
-      const end = m[2] ? Math.min(size - 1, Number.parseInt(m[2], 10)) : size - 1;
-      if (Number.isFinite(start) && Number.isFinite(end) && start >= 0 && start <= end && start < size) {
-        return new Response(Bun.file(filePath).slice(start, end + 1), {
-          status: 206,
-          headers: {
-            ...baseHeaders,
-            'Content-Range': `bytes ${start}-${end}/${size}`,
-            'Content-Length': String(end - start + 1),
-          },
-        });
-      }
-    }
+  const rangeResult = computeRangeSlice(req.headers.get('range'), size);
+  if (rangeResult.status === 416) {
+    return new Response('Range Not Satisfiable', {
+      status: 416,
+      headers: {
+        ...baseHeaders,
+        'Content-Range': `bytes */${size}`,
+      },
+    });
+  }
+  if (rangeResult.status === 206) {
+    const { start, end } = rangeResult;
+    return new Response(Bun.file(filePath).slice(start, end + 1), {
+      status: 206,
+      headers: {
+        ...baseHeaders,
+        'Content-Range': `bytes ${start}-${end}/${size}`,
+        'Content-Length': String(end - start + 1),
+      },
+    });
   }
   return new Response(Bun.file(filePath), {
     status: 200,
@@ -842,17 +846,24 @@ async function popBufferSongForLiquidsoap(): Promise<{ path: string; meta: Segme
     standbyBufferTrack = drawNextStandbyTrack();
     if (!track.durationSec) track.durationSec = await probeTrackDuration(track.fullPath);
     const id = `buffer-song-${Date.now()}`;
+    const trackNumMatch = /(?:^|\/)(\d{1,2})\s+/.exec(track.fullPath);
+    const coverNum = trackNumMatch ? Number.parseInt(trackNumMatch[1]!, 10) : 0;
+    const coverArtUrl =
+      coverNum >= 1 && coverNum <= 33
+        ? `/art/bumper-cover-${String(coverNum).padStart(2, '0')}.jpg`
+        : undefined;
     const meta: SegmentMeta = {
       id,
       seq: 0,
       type: 'bumper',
       title: `${track.title} — ${track.artist}`,
       subtitle: 'Full Official Omarchy Radio Track (radio.omarchy.org)',
-      sourceUrl: 'https://radio.omarchy.org/',
+      sourceUrl: coverNum >= 1 && coverNum <= 33 ? `https://radio.nixfred.com/?ch=2&track=${coverNum}` : 'https://radio.omarchy.org/',
       sourceLabel: 'Official Omarchy Radio · radio.omarchy.org',
       durationSec: track.durationSec,
       audioPath: track.fullPath,
       createdAt: new Date().toISOString(),
+      ...(coverArtUrl ? { artUrl: coverArtUrl, artModel: 'Official Omarchy Album Art', artStamp: 'ALBUM ART · 0s' } : {}),
       lines: [
         {
           speaker: 'announcer',
@@ -2419,7 +2430,7 @@ Bun.serve({
             hostX: '@nixfred',
             streamUrl: '/omarchy.mp3',
             totalTracks: lore.length,
-            tracks: lore,
+            tracks: lore.map((t) => ({ ...t, hasMp4: false, downloadMp4Url: null, videoUrl: null, audioUrl: null })),
           },
           { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
         );
@@ -2961,13 +2972,16 @@ Bun.serve({
             ogImage = `${v2Origin}/art/bumper-cover-01.jpg`;
           }
         }
+        const ogUrl = wantsCh2
+          ? (requestedTrackNum ? `${v2Origin}/?ch=2&track=${requestedTrackNum}` : `${v2Origin}/?ch=2`)
+          : v2Origin;
         const ogTags = [
           `<meta name="description" content="${escMeta(ogDesc)}">`,
           `<meta name="robots" content="index, follow">`,
           `<link rel="alternate" type="text/markdown" href="/llms.txt" title="NIX/FM AI Station Guide">`,
           `<meta property="og:type" content="website">`,
           `<meta property="og:site_name" content="NIX/FM 2.0">`,
-          `<meta property="og:url" content="${escMeta(v2Origin)}">`,
+          `<meta property="og:url" content="${escMeta(ogUrl)}">`,
           `<meta property="og:title" content="${escMeta(ogTitle)}">`,
           `<meta property="og:description" content="${escMeta(ogDesc)}">`,
           `<meta property="og:image" content="${escMeta(ogImage)}">`,

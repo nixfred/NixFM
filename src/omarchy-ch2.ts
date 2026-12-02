@@ -353,6 +353,52 @@ export function computeLiveCh2State(
   };
 }
 
+export function computeRangeSlice(
+  rangeHeader: string | null,
+  size: number,
+): { status: 200 } | { status: 206; start: number; end: number } | { status: 416 } {
+  if (!rangeHeader || size <= 0) return { status: 200 };
+  const m = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+  if (!m) return { status: 200 };
+  const rawStart = m[1] || '';
+  const rawEnd = m[2] || '';
+  if (!rawStart && !rawEnd) return { status: 416 };
+  let start: number;
+  let end: number;
+  if (!rawStart && rawEnd) {
+    // Suffix byte range: bytes=-500 -> last 500 bytes of file
+    const suffix = Number.parseInt(rawEnd, 10);
+    if (!Number.isFinite(suffix) || suffix <= 0) return { status: 416 };
+    start = Math.max(0, size - suffix);
+    end = size - 1;
+  } else {
+    start = Number.parseInt(rawStart, 10);
+    end = rawEnd ? Math.min(size - 1, Number.parseInt(rawEnd, 10)) : size - 1;
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= size || start > end) {
+      return { status: 416 };
+    }
+  }
+  return { status: 206, start, end };
+}
+
+export function pickResumeStartIndex(
+  items: Ch2ScheduleItem[],
+  lastOutTimeSec: number,
+  totalDurationSec: number,
+): { startIndex: number; baseOffsetSec: number } {
+  if (items.length === 0 || totalDurationSec <= 0 || !Number.isFinite(lastOutTimeSec) || lastOutTimeSec <= 0) {
+    return { startIndex: 0, baseOffsetSec: 0 };
+  }
+  const pos = lastOutTimeSec % totalDurationSec;
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i]!;
+    if (pos >= it.startSec && pos < it.endSec) {
+      return { startIndex: i, baseOffsetSec: it.startSec };
+    }
+  }
+  return { startIndex: 0, baseOffsetSec: 0 };
+}
+
 async function writeAtomic(filePath: string, content: string): Promise<void> {
   const tmp = `${filePath}.${process.pid}.tmp`;
   await writeFile(tmp, content, 'utf8');
@@ -363,12 +409,17 @@ async function writeAtomic(filePath: string, content: string): Promise<void> {
  * 24/7 Broadcaster Daemon:
  * Streams the 40-item countdown loop directly to Icecast /omarchy.mp3 via FFmpeg `-c:a copy`
  * (0% GPU, <0.5% CPU, zero listener drops across loop wraps) and updates ch2-clock.json every 1s.
+ * - Uses `-f tee` with `onfail=ignore` so a hiccup on one Icecast target never drops the other.
+ * - Resumes from the last saved track position across restarts instead of resetting to #33.
  */
 async function runBroadcasterDaemon(): Promise<void> {
   const stateDir = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
   const ch2Dir = process.env.NIXFM_CH2_DIR || join(stateDir, 'omarchy-ch2');
   const clockFile = join(stateDir, 'ch2-clock.json');
-  const icecastPass = process.env.ICECAST_SOURCE_PASSWORD || 'nixfm-source-pass';
+  const icecastPass = (process.env.ICECAST_SOURCE_PASSWORD || '').trim();
+  if (!icecastPass) {
+    throw new Error('ICECAST_SOURCE_PASSWORD must be set in environment (refusing insecure default)');
+  }
   const edgeHost = (process.env.EDGE_ICECAST_HOST || '').trim();
   const localHost = (process.env.LOCAL_ICECAST_HOST || '127.0.0.1').trim();
   const port = Number(process.env.ICECAST_PORT || 8000);
@@ -388,10 +439,25 @@ async function runBroadcasterDaemon(): Promise<void> {
     const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as Ch2Manifest;
     const { items, totalDurationSec } = buildCountdownSchedule(manifest);
 
-    // Build ffconcat playlist with absolute paths
+    // Resume smoothly from last saved countdown position instead of resetting to #33!
+    let prevClock: Ch2ClockState | null = null;
+    try {
+      prevClock = JSON.parse(await readFile(clockFile, 'utf8')) as Ch2ClockState;
+    } catch {}
+    const { startIndex, baseOffsetSec } = pickResumeStartIndex(
+      items,
+      prevClock?.outTimeSec || 0,
+      totalDurationSec,
+    );
+    const prevRotationsBase = prevClock && totalDurationSec > 0
+      ? Math.floor(Math.max(0, prevClock.outTimeSec) / totalDurationSec) * totalDurationSec
+      : 0;
+    const rotated = [...items.slice(startIndex), ...items.slice(0, startIndex)];
+
+    // Build ffconcat playlist with absolute paths starting from resume position
     const concatPath = join(ch2Dir, 'cycle.ffconcat');
     const concatLines = ['ffconcat version 1.0'];
-    for (const item of items) {
+    for (const item of rotated) {
       const abs = resolve(ch2Dir, item.file).replace(/'/g, "'\\''");
       concatLines.push(`file '${abs}'`);
     }
@@ -400,22 +466,35 @@ async function runBroadcasterDaemon(): Promise<void> {
     const localUrl = `icecast://source:${icecastPass}@${localHost}:${port}${mount}`;
     const edgeUrl = edgeHost ? `icecast://source:${icecastPass}@${edgeHost}:${port}${mount}` : '';
 
-    const iceOutputFlags = (targetUrl: string): string[] => [
-      '-map', '0:a',
-      '-c:a', 'copy',
-      '-content_type', 'audio/mpeg',
-      '-ice_name', 'NIX/FM CH 2 - Official Omarchy Radio (Behind the Music)',
-      '-ice_description', '33 to 1 Official Omarchy Radio Countdown hosted by DJ nixfred (@nixfred)',
-      '-ice_genre', 'Omarchy Radio',
-      '-ice_url', 'https://radio.nixfred.com/?ch=2',
-      '-f', 'mp3',
-      targetUrl,
-    ];
+    // NOTE: Omit colon-containing URLs inside tee option strings (FFmpeg uses ':' as tee separator);
+    // keep onfail=ignore on each slave so a glitch on local Icecast never drops public Edge listeners!
+    const teeSlaveOpts = [
+      'f=mp3',
+      'onfail=ignore',
+      'content_type=audio/mpeg',
+      'ice_name=NIX/FM CH 2 - Official Omarchy Radio (Behind the Music)',
+      'ice_description=33 to 1 Official Omarchy Radio Countdown hosted by DJ nixfred (@nixfred)',
+      'ice_genre=Omarchy Radio',
+    ].join(':');
 
-    // Push zero-transcode to Broadcast Edge Icecast (primary public mount) + local VM Icecast mirror
     const outputArgs = edgeUrl
-      ? [...iceOutputFlags(edgeUrl), ...iceOutputFlags(localUrl)]
-      : iceOutputFlags(localUrl);
+      ? [
+          '-map', '0:a',
+          '-c:a', 'copy',
+          '-f', 'tee',
+          `[${teeSlaveOpts}]${edgeUrl}|[${teeSlaveOpts}]${localUrl}`,
+        ]
+      : [
+          '-map', '0:a',
+          '-c:a', 'copy',
+          '-content_type', 'audio/mpeg',
+          '-ice_name', 'NIX/FM CH 2 - Official Omarchy Radio (Behind the Music)',
+          '-ice_description', '33 to 1 Official Omarchy Radio Countdown hosted by DJ nixfred (@nixfred)',
+          '-ice_genre', 'Omarchy Radio',
+          '-ice_url', 'https://radio.nixfred.com/?ch=2',
+          '-f', 'mp3',
+          localUrl,
+        ];
 
     const args = [
       'ffmpeg', '-hide_banner', '-loglevel', 'warning',
@@ -425,10 +504,11 @@ async function runBroadcasterDaemon(): Promise<void> {
       ...outputArgs,
     ];
 
-    console.log(`[ch2] Launching zero-transcode Icecast pusher (${items.length} items, cycle=${totalDurationSec.toFixed(1)}s)`);
+    console.log(`[ch2] Launching resilient zero-transcode Icecast pusher (${items.length} items, resumeIdx=${startIndex}, baseOffset=${baseOffsetSec.toFixed(1)}s, cycle=${totalDurationSec.toFixed(1)}s)`);
     const proc = Bun.spawn(args, { stdout: 'pipe', stderr: 'inherit' });
 
     let lastWriteMs = 0;
+    let lastKnownTotalSec = prevRotationsBase + baseOffsetSec;
     const reader = proc.stdout.getReader();
     const decoder = new TextDecoder();
     let buf = '';
@@ -446,13 +526,13 @@ async function runBroadcasterDaemon(): Promise<void> {
             const now = Date.now();
             if (Number.isFinite(us) && us >= 0 && now - lastWriteMs >= 1000) {
               lastWriteMs = now;
-              const outTimeSec = us / 1_000_000;
+              lastKnownTotalSec = prevRotationsBase + baseOffsetSec + us / 1_000_000;
               const clock: Ch2ClockState = {
                 running: true,
                 updatedAtMs: now,
-                outTimeSec: Number(outTimeSec.toFixed(2)),
+                outTimeSec: Number(lastKnownTotalSec.toFixed(2)),
                 cycleDurationSec: totalDurationSec,
-                rotationCount: Math.floor(outTimeSec / Math.max(1, totalDurationSec)) + 1,
+                rotationCount: Math.floor(lastKnownTotalSec / Math.max(1, totalDurationSec)) + 1,
               };
               await writeAtomic(clockFile, JSON.stringify(clock) + '\n').catch(() => {});
             }
@@ -465,13 +545,13 @@ async function runBroadcasterDaemon(): Promise<void> {
     }
 
     const code = await proc.exited;
-    console.warn(`[ch2] FFmpeg exited with code ${code}; restarting in 2s...`);
+    console.warn(`[ch2] FFmpeg exited with code ${code}; preserving position ${lastKnownTotalSec.toFixed(1)}s and restarting in 2s...`);
     await writeAtomic(clockFile, JSON.stringify({
       running: false,
       updatedAtMs: Date.now(),
-      outTimeSec: 0,
+      outTimeSec: Number(lastKnownTotalSec.toFixed(2)),
       cycleDurationSec: totalDurationSec,
-      rotationCount: 0,
+      rotationCount: Math.floor(lastKnownTotalSec / Math.max(1, totalDurationSec)) + 1,
     }) + '\n').catch(() => {});
     await Bun.sleep(2000);
   }

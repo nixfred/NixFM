@@ -3,6 +3,8 @@ import {
   buildCh2TrackXShareUrl,
   buildCountdownSchedule,
   computeLiveCh2State,
+  computeRangeSlice,
+  pickResumeStartIndex,
   safeTrackNumber,
   trackSlug,
   type Ch2LoreTrack,
@@ -145,5 +147,25 @@ describe('NIX/FM Channel 2 Countdown Engine', () => {
     expect(url).toContain('x.com/intent/tweet');
     expect(url).toContain(encodeURIComponent('@nixfred'));
     expect(url).toContain(encodeURIComponent('https://radio.nixfred.com/?ch=2&track=2'));
+  });
+
+  test('computeRangeSlice handles prefix, suffix (bytes=-500), open-ended, and 416 out-of-bounds cleanly', () => {
+    expect(computeRangeSlice(null, 1000)).toEqual({ status: 200 });
+    expect(computeRangeSlice('bytes=0-99', 1000)).toEqual({ status: 206, start: 0, end: 99 });
+    expect(computeRangeSlice('bytes=500-', 1000)).toEqual({ status: 206, start: 500, end: 999 });
+    expect(computeRangeSlice('bytes=-500', 1000)).toEqual({ status: 206, start: 500, end: 999 });
+    expect(computeRangeSlice('bytes=-5000', 1000)).toEqual({ status: 206, start: 0, end: 999 });
+    expect(computeRangeSlice('bytes=1000-1200', 1000)).toEqual({ status: 416 });
+    expect(computeRangeSlice('bytes=600-500', 1000)).toEqual({ status: 416 });
+    expect(computeRangeSlice('bytes=-0', 1000)).toEqual({ status: 416 });
+  });
+
+  test('pickResumeStartIndex resumes from the saved countdown track across restarts', () => {
+    const { items, totalDurationSec } = buildCountdownSchedule(sampleManifest);
+    expect(pickResumeStartIndex(items, 0, totalDurationSec)).toEqual({ startIndex: 0, baseOffsetSec: 0 });
+    // t=500s falls inside track-02 (440..780s, index 4)
+    expect(pickResumeStartIndex(items, 500, totalDurationSec)).toEqual({ startIndex: 4, baseOffsetSec: 440 });
+    // t=1150s wraps into rotation 2 -> track-33 (40..220s, index 1)
+    expect(pickResumeStartIndex(items, 1150, totalDurationSec)).toEqual({ startIndex: 1, baseOffsetSec: 40 });
   });
 });
