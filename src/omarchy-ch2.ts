@@ -397,39 +397,30 @@ async function runBroadcasterDaemon(): Promise<void> {
     }
     await writeAtomic(concatPath, concatLines.join('\n') + '\n');
 
-    const iceMeta = [
-      'ice_name=NIX/FM CH 2 - Official Omarchy Radio (Behind the Music)',
-      'ice_description=33 to 1 Official Omarchy Radio Countdown hosted by DJ nixfred (@nixfred)',
-      'ice_genre=Omarchy Radio',
-      'ice_url=https://radio.nixfred.com/?ch=2',
-      'content_type=audio/mpeg',
-    ].join(':');
-
     const localUrl = `icecast://source:${icecastPass}@${localHost}:${port}${mount}`;
     const edgeUrl = edgeHost ? `icecast://source:${icecastPass}@${edgeHost}:${port}${mount}` : '';
 
-    // Push to BOTH Edge Icecast (primary public listener mount) AND local VM Icecast using tee muxer
-    // with onfail=ignore so a brief glitch on one never drops the other!
+    const iceOutputFlags = (targetUrl: string): string[] => [
+      '-map', '0:a',
+      '-c:a', 'copy',
+      '-content_type', 'audio/mpeg',
+      '-ice_name', 'NIX/FM CH 2 - Official Omarchy Radio (Behind the Music)',
+      '-ice_description', '33 to 1 Official Omarchy Radio Countdown hosted by DJ nixfred (@nixfred)',
+      '-ice_genre', 'Omarchy Radio',
+      '-ice_url', 'https://radio.nixfred.com/?ch=2',
+      '-f', 'mp3',
+      targetUrl,
+    ];
+
+    // Push zero-transcode to Broadcast Edge Icecast (primary public mount) + local VM Icecast mirror
     const outputArgs = edgeUrl
-      ? [
-          '-f', 'tee', '-map', '0:a',
-          `[f=mp3:onfail=ignore:${iceMeta}]${edgeUrl}|[f=mp3:onfail=ignore:${iceMeta}]${localUrl}`,
-        ]
-      : [
-          '-content_type', 'audio/mpeg',
-          '-ice_name', 'NIX/FM CH 2 - Official Omarchy Radio (Behind the Music)',
-          '-ice_description', '33 to 1 Official Omarchy Radio Countdown hosted by DJ nixfred (@nixfred)',
-          '-ice_genre', 'Omarchy Radio',
-          '-ice_url', 'https://radio.nixfred.com/?ch=2',
-          '-f', 'mp3',
-          localUrl,
-        ];
+      ? [...iceOutputFlags(edgeUrl), ...iceOutputFlags(localUrl)]
+      : iceOutputFlags(localUrl);
 
     const args = [
       'ffmpeg', '-hide_banner', '-loglevel', 'warning',
       '-re', '-stream_loop', '-1',
       '-f', 'concat', '-safe', '0', '-i', concatPath,
-      '-c:a', 'copy',
       '-progress', 'pipe:1', '-nostats',
       ...outputArgs,
     ];

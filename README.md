@@ -2,7 +2,7 @@
 
 A 24/7 talk radio station where the hosts, the scripts, the voices, the artwork and the call-in screening all run on local hardware. Nothing in the on-air pipeline calls a paid cloud LLM, TTS or image API.
 
-Listen live at **https://radio.nixfred.com** (stream: https://radio.nixfred.com/stream.mp3).
+Listen live at **https://radio.nixfred.com** (Channel 1 Talk: https://radio.nixfred.com/stream.mp3 | Channel 2 Official Omarchy Radio Behind the Music: https://radio.nixfred.com/?ch=2 & https://radio.nixfred.com/omarchy.mp3).
 
 <p align="center">
   <img src="docs/screenshots/studio-desktop.png" alt="NIX/FM studio view on desktop: now playing, live listener map, hex performance strip, transcript and the ask dock" width="100%">
@@ -371,8 +371,12 @@ Artwork needs an image model server and call-ins need a speech-to-text server. W
 
 | Path | What it returns |
 | :-- | :-- |
-| `/` | Studio UI |
-| `/stream.mp3` | Live MP3 stream |
+| `/` | Studio UI (Channel 1 Talk + Channel 2 Omarchy Radio hardware tuner) |
+| `/omarchy` | Direct link to Channel 2: 24/7 Official Omarchy Radio Behind the Music (33 to 1 countdown) |
+| `/stream.mp3` | Live Channel 1 MP3 stream |
+| `/omarchy.mp3` | Live Channel 2 MP3 stream (zero-transcode 24/7 countdown) |
+| `/api/ch2/state` | Live Channel 2 countdown state + full 33-track lore & MP4 vault |
+| `/api/ch2/track/:num/download.mp4` | Instant download for any of the 33 pre-rendered 1280x720 Behind the Music MP4s |
 | `/performance` | Performance cockpit |
 | `/library` | Saved segments and clips |
 | `/widget` | Embeddable player and ask box |
