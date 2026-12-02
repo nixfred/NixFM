@@ -33,6 +33,10 @@ rsync -az --checksum \
   "${ROOT_DIR}/scripts/" "${VM_HOST}:${APP_DIR}/scripts/" -e "ssh ${SSH_OPTS[*]}"
 rsync -az --checksum \
   "${ROOT_DIR}/radio.liq" "${VM_HOST}:${APP_DIR}/radio.liq" -e "ssh ${SSH_OPTS[*]}"
+if [[ -d "${ROOT_DIR}/assets/bumper-covers" ]]; then
+  rsync -az --checksum \
+    "${ROOT_DIR}/assets/bumper-covers/" "${VM_HOST}:/var/lib/nixfm/art/" -e "ssh ${SSH_OPTS[*]}"
+fi
 
 echo "==> Pushing scrubbed 72h commit subjects -> ${VM_HOST}:/var/lib/nixfm/recent-commits.json"
 (cd "${ROOT_DIR}" && bun -e '
