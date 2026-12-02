@@ -1129,6 +1129,344 @@
     font-weight: 700;
     letter-spacing: 0.04em;
   }
+
+  /* ===== HARDWARE 2-CHANNEL TUNER (CH 1 TALK <-> CH 2 OMARCHY RADIO) ===== */
+  .ch-tuner {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 999px;
+    background: rgba(6, 11, 18, 0.92);
+    border: 1px solid rgba(0, 245, 160, 0.28);
+    box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.55);
+  }
+  .ch-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: none;
+    background: transparent;
+    color: #9cb2c8;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    padding: 5px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    white-space: nowrap;
+  }
+  .ch-btn:hover { color: #eef6ff; background: rgba(255, 255, 255, 0.06); }
+  .ch-btn .ch-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: #486075;
+    transition: all 0.16s ease;
+  }
+  .ch-btn.active {
+    background: linear-gradient(135deg, rgba(0, 245, 160, 0.24), rgba(0, 184, 212, 0.22));
+    color: #00f5a0;
+    box-shadow: 0 0 14px rgba(0, 245, 160, 0.22), inset 0 0 0 1px rgba(0, 245, 160, 0.55);
+  }
+  .ch-btn.active .ch-dot {
+    background: #00f5a0;
+    box-shadow: 0 0 8px #00f5a0;
+  }
+  .ch-btn.ch2.active {
+    background: linear-gradient(135deg, rgba(255, 184, 77, 0.22), rgba(0, 245, 160, 0.24));
+    color: #ffe28a;
+    box-shadow: 0 0 16px rgba(255, 184, 77, 0.24), inset 0 0 0 1px rgba(255, 184, 77, 0.6);
+  }
+  .ch-btn.ch2.active .ch-dot {
+    background: #ffb84d;
+    box-shadow: 0 0 8px #ffb84d;
+  }
+
+  /* Toggle CH 1 vs CH 2 cleanly with zero page scroll (Law 17) */
+  #ch2Stage, #ch2Footer { display: none; }
+  body.ch2-mode main#ch1Stage,
+  body.ch2-mode footer#askBar { display: none !important; }
+  body.ch2-mode #ch2Stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(360px, 0.88fr);
+    gap: 12px;
+    min-height: 0;
+    overflow: hidden;
+  }
+  body.ch2-mode #ch2Footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 14px;
+    border-radius: 12px;
+    background: rgba(9, 15, 24, 0.92);
+    border: 1px solid rgba(0, 245, 160, 0.22);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: #b4c7da;
+    flex-wrap: wrap;
+  }
+  @media (max-width: 980px) {
+    body.ch2-mode #ch2Stage { grid-template-columns: 1fr; }
+  }
+
+  .ch2-left, .ch2-right {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow: hidden;
+  }
+  .ch2-hero {
+    position: relative;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1px solid rgba(0, 245, 160, 0.34);
+    background: #060a10;
+    aspect-ratio: 16 / 9;
+    max-height: 46vh;
+    flex-shrink: 0;
+  }
+  .ch2-hero img {
+    width: 100%; height: 100%; object-fit: cover; display: block;
+    transition: opacity 0.25s ease;
+  }
+  .ch2-hero-scrim {
+    position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(6,10,16,0.58) 0%, rgba(6,10,16,0.08) 38%, rgba(6,10,16,0.88) 100%);
+    pointer-events: none;
+  }
+  .ch2-top-badges {
+    position: absolute; top: 12px; left: 12px; right: 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    pointer-events: none;
+  }
+  .ch2-phase-pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 11px; border-radius: 999px;
+    background: rgba(7, 12, 18, 0.86);
+    border: 1px solid rgba(0, 245, 160, 0.55);
+    color: #00f5a0;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; font-weight: 800; letter-spacing: 0.04em;
+  }
+  .ch2-phase-pill.mic {
+    border-color: rgba(255, 184, 77, 0.8);
+    color: #ffd57a;
+    background: rgba(26, 17, 6, 0.88);
+  }
+  .ch2-phase-pill .dot {
+    width: 7px; height: 7px; border-radius: 50%; background: currentColor;
+    animation: pulseDot 1.3s ease-in-out infinite;
+  }
+  .ch2-count-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 11px; border-radius: 8px;
+    background: #00f5a0; color: #05110d;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; font-weight: 900; letter-spacing: 0.04em;
+    box-shadow: 0 4px 16px rgba(0, 245, 160, 0.3);
+  }
+  .ch2-exp-pill {
+    display: none; align-items: center;
+    padding: 5px 9px; border-radius: 8px;
+    background: #ff4b5c; color: #fff;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; font-weight: 900; letter-spacing: 0.06em;
+  }
+  .ch2-exp-pill.show { display: inline-flex; }
+  .ch2-hero-ctl {
+    position: absolute; left: 12px; right: 12px; bottom: 10px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .ch2-prog-wrap { flex: 1; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .ch2-prog-bar {
+    position: relative; height: 7px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16); overflow: hidden;
+  }
+  .ch2-prog-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #ffb84d 0%, #00f5a0 100%);
+    border-radius: 999px;
+    transition: width 0.5s linear;
+  }
+  .ch2-prog-split {
+    position: absolute; top: 0; bottom: 0; width: 2px;
+    background: #fff; opacity: 0.75; pointer-events: none;
+  }
+  .ch2-prog-meta {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #d8e7f4;
+  }
+
+  .ch2-card {
+    background: rgba(11, 18, 28, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 13px;
+    padding: 12px 14px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .ch2-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .ch2-track-title {
+    font-size: 20px; font-weight: 800; color: #fff; line-height: 1.15;
+    margin: 0;
+  }
+  .ch2-track-artist {
+    font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #00f5a0;
+    margin-top: 3px;
+  }
+  .ch2-actions {
+    display: flex; flex-wrap: wrap; gap: 7px; align-items: center;
+  }
+  .ch2-act {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 12px; border-radius: 9px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.05);
+    color: #e6f2ff; text-decoration: none;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;
+    cursor: pointer; transition: all 0.15s ease;
+  }
+  .ch2-act:hover { border-color: rgba(0, 245, 160, 0.6); background: rgba(0, 245, 160, 0.12); color: #fff; }
+  .ch2-act.primary {
+    background: linear-gradient(135deg, #00f5a0, #00c9b7);
+    color: #05120e; border-color: transparent; font-weight: 800;
+  }
+  .ch2-act.primary:hover { filter: brightness(1.08); color: #05120e; }
+  .ch2-act.xbtn { border-color: rgba(120, 195, 255, 0.4); color: #bfe2ff; }
+  .ch2-act.back { border-color: rgba(255, 184, 77, 0.45); color: #ffd98a; }
+
+  .ch2-next-strip {
+    margin-top: auto;
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 12px; border-radius: 11px;
+    background: rgba(8, 13, 21, 0.92);
+    border: 1px solid rgba(0, 245, 160, 0.2);
+  }
+  .ch2-next-strip img {
+    width: 64px; height: 36px; object-fit: cover; border-radius: 6px;
+    border: 1px solid rgba(0, 245, 160, 0.35); flex-shrink: 0;
+  }
+  .ch2-next-meta { min-width: 0; flex: 1; }
+  .ch2-next-k { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #ffb84d; font-weight: 700; letter-spacing: 0.05em; }
+  .ch2-next-t { font-size: 13px; font-weight: 700; color: #edf6ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .ch2-right {
+    background: rgba(11, 18, 28, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 14px;
+    padding: 12px;
+  }
+  .ch2-tabs {
+    display: flex; gap: 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding-bottom: 8px; flex-shrink: 0;
+  }
+  .ch2-tab {
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.04);
+    color: #9cb2c8;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;
+    padding: 6px 12px; border-radius: 8px; cursor: pointer;
+  }
+  .ch2-tab.active {
+    background: rgba(0, 245, 160, 0.16);
+    border-color: rgba(0, 245, 160, 0.55);
+    color: #00f5a0;
+  }
+  .ch2-panel { display: none; flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
+  .ch2-panel.active { display: flex; flex-direction: column; gap: 10px; }
+  .ch2-lore-box {
+    background: rgba(7, 11, 18, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px; padding: 11px 13px;
+  }
+  .ch2-lore-k {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 800;
+    color: #00f5a0; letter-spacing: 0.06em; margin-bottom: 5px;
+  }
+  .ch2-lore-p { font-size: 13px; line-height: 1.5; color: #dbe7f3; margin: 0; }
+  .ch2-quote {
+    border-left: 3px solid #ffb84d;
+    padding-left: 11px; font-style: italic; color: #ffebc2;
+    font-size: 13px; line-height: 1.5; margin: 0;
+  }
+  .ch2-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .ch2-links a {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    padding: 4px 8px; border-radius: 6px;
+    background: rgba(0, 245, 160, 0.1); border: 1px solid rgba(0, 245, 160, 0.3);
+    color: #9bf7d3; text-decoration: none;
+  }
+  .ch2-links a:hover { background: rgba(0, 245, 160, 0.22); color: #fff; }
+
+  .ch2-vault-tools {
+    display: flex; gap: 8px; align-items: center; flex-shrink: 0;
+  }
+  .ch2-vault-search {
+    flex: 1; background: rgba(6, 10, 16, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 8px;
+    color: #eef6ff; padding: 7px 10px; font-size: 12px;
+    font-family: 'JetBrains Mono', monospace; outline: none;
+  }
+  .ch2-vault-search:focus { border-color: #00f5a0; }
+  .ch2-vault-list {
+    flex: 1; min-height: 0; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 6px; padding-right: 4px;
+  }
+  .ch2-vrow {
+    display: grid; grid-template-columns: 34px 54px minmax(0, 1fr) auto;
+    gap: 8px; align-items: center;
+    padding: 7px 9px; border-radius: 10px;
+    background: rgba(7, 11, 18, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    cursor: pointer; transition: all 0.14s ease;
+  }
+  .ch2-vrow:hover { border-color: rgba(0, 245, 160, 0.45); background: rgba(13, 23, 35, 0.95); }
+  .ch2-vrow.selected { border-color: rgba(255, 184, 77, 0.65); background: rgba(26, 20, 10, 0.85); }
+  .ch2-vrow.airing { border-color: #00f5a0; box-shadow: 0 0 12px rgba(0, 245, 160, 0.18); }
+  .ch2-vnum {
+    font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 900;
+    color: #00f5a0; text-align: center;
+  }
+  .ch2-vrow img { width: 54px; height: 31px; object-fit: cover; border-radius: 5px; }
+  .ch2-vinfo { min-width: 0; }
+  .ch2-vt { font-size: 12.5px; font-weight: 700; color: #f2f8ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ch2-va { font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: #95abc0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ch2-vbtns { display: flex; gap: 4px; align-items: center; }
+  .ch2-vbtn {
+    padding: 4px 8px; border-radius: 6px;
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 800;
+    border: 1px solid rgba(0, 245, 160, 0.4);
+    background: rgba(0, 245, 160, 0.12); color: #00f5a0;
+    text-decoration: none; cursor: pointer;
+  }
+  .ch2-vbtn:hover { background: #00f5a0; color: #04110c; }
+  .ch2-vbtn.play { border-color: rgba(255, 184, 77, 0.45); background: rgba(255, 184, 77, 0.12); color: #ffd98a; }
+  .ch2-vbtn.play:hover { background: #ffb84d; color: #120c02; }
+
+  /* Inline MP4 Preview Modal */
+  .ch2-modal-bg {
+    position: fixed; inset: 0; z-index: 950;
+    background: rgba(4, 8, 14, 0.88); backdrop-filter: blur(8px);
+    display: none; align-items: center; justify-content: center; padding: 18px;
+  }
+  .ch2-modal-bg.open { display: flex; }
+  .ch2-modal {
+    width: min(960px, 96vw);
+    background: #0b121c; border: 1px solid rgba(0, 245, 160, 0.4);
+    border-radius: 16px; padding: 14px;
+    display: flex; flex-direction: column; gap: 10px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+  }
+  .ch2-modal-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .ch2-modal-title { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 800; color: #00f5a0; }
+  .ch2-modal video {
+    width: 100%; max-height: 68vh; border-radius: 10px; background: #000;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .ch2-modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 </style>
 </head>
 <body>
@@ -1153,6 +1491,14 @@
     </a>
 
     <div class="hdr-center">
+      <div class="ch-tuner" role="group" aria-label="Switch NIX/FM Channel">
+        <button id="ch1SwitchBtn" type="button" class="ch-btn ch1 active" title="Channel 1: 24/7 NIX/FM AI Tech Talk Radio with Larry &amp; crew (Key: 1)">
+          <span class="ch-dot"></span><span>CH 1 · TALK</span>
+        </button>
+        <button id="ch2SwitchBtn" type="button" class="ch-btn ch2" title="Channel 2: 24/7 Official Omarchy Radio Behind the Music 33 to 1 Countdown hosted by DJ nixfred (Key: 2)">
+          <span class="ch-dot"></span><span>CH 2 · OMARCHY</span>
+        </button>
+      </div>
       <span id="statusPill" class="status-pill"><span class="dot"></span><span id="statusText">ON AIR</span></span>
       <button id="geoSummaryPill" type="button" class="pill-btn" title="Open live &amp; previous listener world map">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
@@ -1194,7 +1540,7 @@
     </div>
   </div>
 
-  <main>
+  <main id="ch1Stage">
     <!-- LEFT HERO STAGE -->
     <section class="stage-left">
       <div class="hero-art-wrap">
@@ -1394,6 +1740,128 @@
     <button id="askSendBtn" type="button" class="ask-send">ASK &rarr;</button>
     <span id="askStatus" class="ask-status"></span>
   </footer>
+
+  <!-- CHANNEL 2: OFFICIAL OMARCHY RADIO - BEHIND THE MUSIC (33 -> 1 COUNTDOWN HOSTED BY DJ nixfred) -->
+  <main id="ch2Stage" aria-label="Channel 2 Official Omarchy Radio Behind the Music">
+    <section class="ch2-left">
+      <div class="ch2-hero">
+        <img id="ch2CoverImg" src="/art/bumper-cover-01.jpg" alt="Official Omarchy Radio Album Cover">
+        <div class="ch2-hero-scrim"></div>
+        <div class="ch2-top-badges">
+          <span id="ch2PhasePill" class="ch2-phase-pill mic"><span class="dot"></span><span id="ch2PhaseTxt">ON THE MIC · DJ nixfred</span></span>
+          <div style="display:flex;gap:6px;align-items:center">
+            <span id="ch2ExpPill" class="ch2-exp-pill">EXPLICIT</span>
+            <span id="ch2CountBadge" class="ch2-count-pill">COUNTDOWN #33 / 33</span>
+          </div>
+        </div>
+        <div class="ch2-hero-ctl">
+          <button id="ch2PlayBtn" type="button" class="play-orb" title="Listen live to Channel 2" aria-label="Play or pause Channel 2">&#9654;</button>
+          <div class="ch2-prog-wrap">
+            <div class="ch2-prog-bar">
+              <div id="ch2ProgFill" class="ch2-prog-fill"></div>
+              <div id="ch2ProgSplit" class="ch2-prog-split" style="left:18%" title="DJ intro ends / Song begins"></div>
+            </div>
+            <div class="ch2-prog-meta">
+              <span id="ch2TimeMeta">24/7 COUNTDOWN · 192K STEREO</span>
+              <div class="vol-box">
+                <span>VOL</span>
+                <input id="ch2VolSlider" type="range" min="0" max="1" step="0.02" value="0.9">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ch2-card">
+        <div class="ch2-title-row">
+          <div style="min-width:0">
+            <h1 id="ch2TrackTitle" class="ch2-track-title">Official Omarchy Radio: Behind the Music</h1>
+            <div id="ch2TrackArtist" class="ch2-track-artist">Hosted by DJ nixfred · 33 to 1 Countdown</div>
+          </div>
+          <button id="ch2FollowLiveBtn" type="button" class="ch2-act" style="display:none;flex-shrink:0">SYNC TO LIVE</button>
+        </div>
+        <div class="ch2-actions">
+          <a id="ch2DlMp4Btn" class="ch2-act primary" href="/api/ch2/track/1/download.mp4">&#8681; DOWNLOAD MP4</a>
+          <button id="ch2WatchMp4Btn" type="button" class="ch2-act">&#9654; WATCH MP4</button>
+          <a id="ch2ShareXBtn" class="ch2-act xbtn" href="https://x.com/nixfred" target="_blank" rel="noopener noreferrer">SHARE ON X</a>
+          <a class="ch2-act xbtn" href="https://x.com/nixfred" target="_blank" rel="noopener noreferrer">FOLLOW @nixfred</a>
+          <button id="ch2BackCh1Btn" type="button" class="ch2-act back">&larr; FLIP TO CH 1 TALK</button>
+        </div>
+      </div>
+
+      <div id="ch2NextStrip" class="ch2-next-strip">
+        <img id="ch2NextImg" src="/art/bumper-cover-32.jpg" alt="Up next cover">
+        <div class="ch2-next-meta">
+          <div id="ch2NextKicker" class="ch2-next-k">UP NEXT ON THE COUNTDOWN</div>
+          <div id="ch2NextTitle" class="ch2-next-t">Loading 33 to 1 countdown...</div>
+        </div>
+        <span id="ch2RotBadge" style="font-family:'JetBrains Mono',monospace;font-size:10px;color:#8ba4bc">ROTATION #1</span>
+      </div>
+    </section>
+
+    <section class="ch2-right">
+      <div class="ch2-tabs">
+        <button id="ch2TabStoryBtn" type="button" class="ch2-tab active">BEHIND THE MUSIC</button>
+        <button id="ch2TabVaultBtn" type="button" class="ch2-tab">33-TRACK VAULT (MP4s)</button>
+      </div>
+
+      <div id="ch2PanelStory" class="ch2-panel active">
+        <div class="ch2-lore-box">
+          <div class="ch2-lore-k">THE REAL BACKSTORY</div>
+          <p id="ch2BackstoryTxt" class="ch2-lore-p">Loading primary-source song backstory...</p>
+        </div>
+        <div class="ch2-lore-box" id="ch2LyricBox">
+          <div class="ch2-lore-k">LYRIC HIGHLIGHT</div>
+          <p id="ch2LyricTxt" class="ch2-quote"></p>
+        </div>
+        <div class="ch2-lore-box">
+          <div class="ch2-lore-k">DJ nixfred ON THE MIC</div>
+          <p id="ch2DjScriptTxt" class="ch2-lore-p"></p>
+        </div>
+        <div class="ch2-lore-box">
+          <div class="ch2-lore-k">CREATOR &amp; ORIGIN</div>
+          <p id="ch2CreatorTxt" class="ch2-lore-p"></p>
+          <p id="ch2OriginTxt" class="ch2-lore-p" style="margin-top:6px;color:#93abbf;font-size:12px"></p>
+          <div id="ch2LinksRow" class="ch2-links"></div>
+        </div>
+      </div>
+
+      <div id="ch2PanelVault" class="ch2-panel">
+        <div class="ch2-vault-tools">
+          <input id="ch2VaultSearch" class="ch2-vault-search" type="search" placeholder="Filter 33 songs by title, artist, or theme...">
+          <span id="ch2VaultCount" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#8ba4bc">33 TRACKS</span>
+        </div>
+        <div id="ch2VaultList" class="ch2-vault-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="ch2Footer">
+    <div><strong style="color:#00f5a0">NIX/FM CH 2</strong> · Official Omarchy Radio Behind the Music (33 &rarr; 1) · Hosted by <strong style="color:#ffd57a">DJ nixfred</strong></div>
+    <div style="display:flex;gap:12px;align-items:center">
+      <a href="https://x.com/nixfred" target="_blank" rel="noopener noreferrer" style="color:#9ad2ff;text-decoration:none;font-weight:700">Follow @nixfred on X &nearr;</a>
+      <a href="https://radio.omarchy.org" target="_blank" rel="noopener noreferrer" style="color:#8fd9be;text-decoration:none">radio.omarchy.org &nearr;</a>
+      <button id="ch2FooterBackBtn" type="button" class="ch2-vbtn play">SWITCH TO CH 1 TALK</button>
+    </div>
+  </footer>
+</div>
+
+<!-- CHANNEL 2 INLINE MP4 PLAYER MODAL -->
+<div id="ch2VideoModal" class="ch2-modal-bg" role="dialog" aria-modal="true" aria-label="Watch Behind the Music MP4">
+  <div class="ch2-modal">
+    <div class="ch2-modal-top">
+      <span id="ch2ModalTitle" class="ch2-modal-title">NIX/FM CH 2 · Behind the Music Video</span>
+      <button id="ch2ModalCloseBtn" type="button" class="ch2-act">CLOSE (ESC)</button>
+    </div>
+    <video id="ch2ModalVideo" controls playsinline preload="metadata"></video>
+    <div class="ch2-modal-foot">
+      <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#93abbf">DJ nixfred Intro + Full Track · 1280x720 H.264/AAC · Follow @nixfred on X</span>
+      <div style="display:flex;gap:8px">
+        <a id="ch2ModalDlBtn" class="ch2-act primary" href="#">&#8681; DOWNLOAD MP4</a>
+        <a id="ch2ModalShareBtn" class="ch2-act xbtn" href="https://x.com/nixfred" target="_blank" rel="noopener noreferrer">SHARE ON X</a>
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- FLOATING HOVER BIO CARD -->
@@ -1784,19 +2252,31 @@ function armFirstGestureUnlock() {
 
 let reconnectTimer = null;
 let reconnectAttempt = 0;
+let activeChannel = (location.pathname.startsWith('/omarchy') || new URLSearchParams(location.search).get('ch') === '2') ? 2 : 1;
+
+function getActiveStreamPath() {
+  return activeChannel === 2 ? '/omarchy.mp3' : '/stream.mp3';
+}
+
+function syncPlayButtons() {
+  const glyph = playing ? '&#9646;&#9646;' : '&#9654;';
+  if (playBtn) playBtn.innerHTML = glyph;
+  const ch2Btn = document.getElementById('ch2PlayBtn');
+  if (ch2Btn) ch2Btn.innerHTML = glyph;
+}
 
 function scheduleStreamReconnect() {
   if (userPaused || isTvMode || reconnectTimer) return;
   const delayMs = Math.min(8000, 1000 * Math.pow(2, reconnectAttempt));
   reconnectAttempt = Math.min(4, reconnectAttempt + 1);
   playing = false;
-  playBtn.innerHTML = '&#9654;';
+  syncPlayButtons();
   const tt = document.getElementById('timeTxt');
   if (tt) tt.textContent = 'RECONNECTING LIVE STREAM...';
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null;
     if (userPaused || isTvMode) return;
-    audio.src = '/stream.mp3?ts=' + Date.now();
+    audio.src = getActiveStreamPath() + '?ts=' + Date.now();
     startLiveStream(false);
   }, delayMs);
 }
@@ -1822,18 +2302,19 @@ function startLiveStream(isAuto = false) {
   if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
   if (!isAuto) userPaused = false;
   ensureAudioContext();
-  if (!audio.src || !audio.src.includes('/stream.mp3') || audio.ended || audio.error) {
-    audio.src = '/stream.mp3?ts=' + Date.now();
+  const wantPath = getActiveStreamPath();
+  if (!audio.src || !audio.src.includes(wantPath) || audio.ended || audio.error) {
+    audio.src = wantPath + '?ts=' + Date.now();
   }
   audio.play().then(() => {
     playing = true;
     reconnectAttempt = 0;
-    playBtn.innerHTML = '&#9646;&#9646;';
+    syncPlayButtons();
     autoplayHint?.classList.remove('show');
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
   }).catch(() => {
     playing = false;
-    playBtn.innerHTML = '&#9654;';
+    syncPlayButtons();
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
     if (isAuto) {
       autoplayHint?.classList.add('show');
@@ -1851,7 +2332,7 @@ function togglePlay() {
     audio.pause();
     audio.src = '';
     playing = false;
-    playBtn.innerHTML = '&#9654;';
+    syncPlayButtons();
     autoplayHint?.classList.remove('show');
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
     document.getElementById('timeTxt').textContent = 'PAUSED · TAP PLAY';
@@ -3642,6 +4123,389 @@ loadCast().then(() => {
   }, 4000);
   pollEdge();
   setInterval(pollEdge, 2500);
+})();
+
+// ===== NIX/FM CHANNEL 2 CONTROLLER (33 -> 1 OMARCHY RADIO BEHIND THE MUSIC w/ DJ nixfred) =====
+(() => {
+  const ch1Btn = document.getElementById('ch1SwitchBtn');
+  const ch2Btn = document.getElementById('ch2SwitchBtn');
+  const ch2PlayBtn = document.getElementById('ch2PlayBtn');
+  const ch2VolSlider = document.getElementById('ch2VolSlider');
+  const ch2BackBtn = document.getElementById('ch2BackCh1Btn');
+  const ch2FooterBackBtn = document.getElementById('ch2FooterBackBtn');
+  const ch2FollowLiveBtn = document.getElementById('ch2FollowLiveBtn');
+  const ch2TabStoryBtn = document.getElementById('ch2TabStoryBtn');
+  const ch2TabVaultBtn = document.getElementById('ch2TabVaultBtn');
+  const ch2PanelStory = document.getElementById('ch2PanelStory');
+  const ch2PanelVault = document.getElementById('ch2PanelVault');
+  const ch2VaultSearch = document.getElementById('ch2VaultSearch');
+  const ch2VaultList = document.getElementById('ch2VaultList');
+  const ch2VaultCount = document.getElementById('ch2VaultCount');
+  const ch2WatchMp4Btn = document.getElementById('ch2WatchMp4Btn');
+  const ch2Modal = document.getElementById('ch2VideoModal');
+  const ch2ModalVideo = document.getElementById('ch2ModalVideo');
+  const ch2ModalTitle = document.getElementById('ch2ModalTitle');
+  const ch2ModalDlBtn = document.getElementById('ch2ModalDlBtn');
+  const ch2ModalShareBtn = document.getElementById('ch2ModalShareBtn');
+  const ch2ModalCloseBtn = document.getElementById('ch2ModalCloseBtn');
+
+  let ch2State = null;
+  let inspectedTrackNum = null;
+  let ch2LastFetchAt = 0;
+  let wasPlayingBeforeModal = false;
+
+  const qs = new URLSearchParams(location.search);
+  const pathTrackMatch = /^\/omarchy\/(\d{1,2})\/?$/.exec(location.pathname);
+  const initialTrackParam = Number(pathTrackMatch?.[1] || qs.get('track') || 0);
+  if (initialTrackParam >= 1 && initialTrackParam <= 33) {
+    inspectedTrackNum = initialTrackParam;
+  }
+
+  function fmtSec(s) {
+    const n = Math.max(0, Math.floor(Number(s) || 0));
+    const m = Math.floor(n / 60);
+    const r = n % 60;
+    return m + ':' + String(r).padStart(2, '0');
+  }
+
+  function escHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function switchChannel(ch, opts = {}) {
+    const nextCh = ch === 2 ? 2 : 1;
+    const changed = activeChannel !== nextCh;
+    activeChannel = nextCh;
+    document.body.classList.toggle('ch2-mode', activeChannel === 2);
+    if (ch1Btn) ch1Btn.classList.toggle('active', activeChannel === 1);
+    if (ch2Btn) ch2Btn.classList.toggle('active', activeChannel === 2);
+    if (ch2VolSlider && volSlider) ch2VolSlider.value = volSlider.value;
+
+    if (!opts.skipUrl) {
+      const targetUrl = activeChannel === 2
+        ? (inspectedTrackNum ? '/?ch=2&track=' + inspectedTrackNum : '/?ch=2')
+        : '/';
+      try { history.replaceState(null, '', targetUrl); } catch {}
+    }
+
+    if (changed && playing) {
+      if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+      audio.pause();
+      audio.src = getActiveStreamPath() + '?ts=' + Date.now();
+      audio.play().then(() => {
+        playing = true;
+        syncPlayButtons();
+      }).catch(() => {
+        playing = false;
+        syncPlayButtons();
+      });
+    } else if (changed && !playing) {
+      audio.src = '';
+    }
+
+    if (activeChannel === 2) {
+      fetchCh2State();
+    }
+  }
+
+  function setCh2Tab(tab) {
+    const isVault = tab === 'vault';
+    ch2TabStoryBtn?.classList.toggle('active', !isVault);
+    ch2TabVaultBtn?.classList.toggle('active', isVault);
+    ch2PanelStory?.classList.toggle('active', !isVault);
+    ch2PanelVault?.classList.toggle('active', isVault);
+  }
+
+  function openVideoModal(trackObj) {
+    if (!trackObj || !trackObj.videoUrl || !ch2Modal || !ch2ModalVideo) return;
+    wasPlayingBeforeModal = playing;
+    if (playing) togglePlay();
+    const pad = String(trackObj.track).padStart(2, '0');
+    ch2ModalTitle.textContent = '#' + pad + ' ' + trackObj.title + ' - ' + trackObj.artist + ' (Hosted by DJ nixfred)';
+    ch2ModalDlBtn.href = trackObj.downloadMp4Url;
+    ch2ModalShareBtn.href = trackObj.xShareUrl || 'https://x.com/nixfred';
+    ch2ModalVideo.src = trackObj.videoUrl;
+    ch2Modal.classList.add('open');
+    ch2ModalVideo.play().catch(() => {});
+  }
+
+  function closeVideoModal() {
+    if (!ch2Modal || !ch2Modal.classList.contains('open')) return;
+    ch2Modal.classList.remove('open');
+    if (ch2ModalVideo) {
+      ch2ModalVideo.pause();
+      ch2ModalVideo.removeAttribute('src');
+      ch2ModalVideo.load();
+    }
+    if (wasPlayingBeforeModal && !playing) {
+      wasPlayingBeforeModal = false;
+      startLiveStream(false);
+    }
+  }
+
+  function getDisplayedTrack() {
+    if (!ch2State) return null;
+    if (inspectedTrackNum != null && Array.isArray(ch2State.tracks)) {
+      const found = ch2State.tracks.find((t) => t.track === inspectedTrackNum);
+      if (found) return { mode: 'inspected', item: found };
+    }
+    return { mode: 'live', item: ch2State.now };
+  }
+
+  function renderCh2HeroAndStory() {
+    if (!ch2State || !ch2State.now) return;
+    const disp = getDisplayedTrack();
+    if (!disp || !disp.item) return;
+    const isInspected = disp.mode === 'inspected';
+    const d = disp.item;
+    const liveNow = ch2State.now;
+
+    const coverEl = document.getElementById('ch2CoverImg');
+    if (coverEl && d.coverUrl && !coverEl.src.endsWith(d.coverUrl)) {
+      coverEl.src = d.coverUrl;
+    }
+
+    const phasePill = document.getElementById('ch2PhasePill');
+    const phaseTxt = document.getElementById('ch2PhaseTxt');
+    if (phasePill && phaseTxt) {
+      if (isInspected) {
+        phasePill.classList.remove('mic');
+        phaseTxt.textContent = 'VAULT PREVIEW · LIVE CH 2 STILL ROLLING';
+      } else if (liveNow.phase === 'opener') {
+        phasePill.classList.add('mic');
+        phaseTxt.textContent = 'COUNTDOWN OPENER · DJ nixfred ON THE MIC';
+      } else if (liveNow.phase === 'sweeper') {
+        phasePill.classList.add('mic');
+        phaseTxt.textContent = 'STATION ID · DJ nixfred ON THE MIC';
+      } else if (liveNow.phase === 'intro') {
+        phasePill.classList.add('mic');
+        phaseTxt.textContent = 'BEHIND THE MUSIC · DJ nixfred ON THE MIC';
+      } else {
+        phasePill.classList.remove('mic');
+        phaseTxt.textContent = 'NOW SPINNING · OFFICIAL OMARCHY RADIO';
+      }
+    }
+
+    const badge = document.getElementById('ch2CountBadge');
+    if (badge) {
+      if (d.track != null) {
+        const pad = String(d.track).padStart(2, '0');
+        badge.textContent = d.milestone ? d.milestone : ('COUNTDOWN #' + pad + ' / 33');
+      } else {
+        badge.textContent = d.milestone || '33 TO 1 COUNTDOWN';
+      }
+    }
+
+    const expPill = document.getElementById('ch2ExpPill');
+    if (expPill) expPill.classList.toggle('show', Boolean(d.explicit));
+
+    const titleEl = document.getElementById('ch2TrackTitle');
+    const artistEl = document.getElementById('ch2TrackArtist');
+    if (titleEl) titleEl.textContent = d.title || 'Official Omarchy Radio';
+    if (artistEl) {
+      const stylePart = d.style ? (' · ' + d.style) : '';
+      artistEl.textContent = (d.artist || 'DJ nixfred') + stylePart;
+    }
+
+    if (ch2FollowLiveBtn) {
+      ch2FollowLiveBtn.style.display = isInspected ? 'inline-flex' : 'none';
+    }
+
+    const dlBtn = document.getElementById('ch2DlMp4Btn');
+    const shareBtn = document.getElementById('ch2ShareXBtn');
+    const dlTrack = d.track != null ? d : (ch2State.next || ch2State.tracks?.[0]);
+    if (dlBtn && dlTrack?.downloadMp4Url) {
+      dlBtn.href = dlTrack.downloadMp4Url;
+      dlBtn.style.display = 'inline-flex';
+      const mb = dlTrack.mp4Bytes ? (' (' + (dlTrack.mp4Bytes / 1024 / 1024).toFixed(0) + ' MB)') : '';
+      dlBtn.innerHTML = '&#8681; DOWNLOAD MP4' + mb;
+    } else if (dlBtn) {
+      dlBtn.style.display = 'none';
+    }
+    if (ch2WatchMp4Btn) {
+      ch2WatchMp4Btn.style.display = (dlTrack && dlTrack.videoUrl) ? 'inline-flex' : 'none';
+      ch2WatchMp4Btn.onclick = () => openVideoModal(dlTrack);
+    }
+    if (shareBtn && d.xShareUrl) {
+      shareBtn.href = d.xShareUrl;
+    }
+
+    // Story panel
+    const bs = document.getElementById('ch2BackstoryTxt');
+    const lyrBox = document.getElementById('ch2LyricBox');
+    const lyrTxt = document.getElementById('ch2LyricTxt');
+    const djTxt = document.getElementById('ch2DjScriptTxt');
+    const crTxt = document.getElementById('ch2CreatorTxt');
+    const orTxt = document.getElementById('ch2OriginTxt');
+    const linksRow = document.getElementById('ch2LinksRow');
+
+    if (bs) bs.textContent = d.backstory || d.captionText || '';
+    if (lyrBox && lyrTxt) {
+      const hasLyr = Boolean(d.lyricHighlight && d.lyricHighlight.trim());
+      lyrBox.style.display = hasLyr ? 'block' : 'none';
+      if (hasLyr) lyrTxt.textContent = '"' + d.lyricHighlight + '"';
+    }
+    if (djTxt) djTxt.textContent = d.captionText || '';
+    if (crTxt) crTxt.textContent = d.creatorBio || 'Hosted by Fred "nixfred" Nix (@nixfred)';
+    if (orTxt) orTxt.textContent = d.origin || '';
+    if (linksRow) {
+      const links = Array.isArray(d.creatorLinks) ? d.creatorLinks : [];
+      linksRow.innerHTML = links.map((u) => {
+        const label = u.includes('github.com') ? 'GitHub' : u.includes('suno.com') ? 'Suno Source' : u.includes('omachee.org') ? 'omachee.org' : u.includes('omarchy.org') ? 'Omarchy' : 'Link';
+        return '<a href="' + escHtml(u) + '" target="_blank" rel="noopener noreferrer">' + escHtml(label) + ' &nearr;</a>';
+      }).join('');
+    }
+
+    // Up next strip
+    if (ch2State.next) {
+      const ni = document.getElementById('ch2NextImg');
+      const nk = document.getElementById('ch2NextKicker');
+      const nt = document.getElementById('ch2NextTitle');
+      const rb = document.getElementById('ch2RotBadge');
+      if (ni && ch2State.next.coverUrl) ni.src = ch2State.next.coverUrl;
+      if (nk) {
+        const np = String(ch2State.next.track || '').padStart(2, '0');
+        nk.textContent = 'UP NEXT · #' + np + (ch2State.next.milestone ? (' · ' + ch2State.next.milestone) : '');
+      }
+      if (nt) nt.textContent = ch2State.next.title + ' - ' + ch2State.next.artist;
+      if (rb) rb.textContent = 'ROTATION #' + (ch2State.rotationCount || 1);
+    }
+
+    updateCh2ProgressBar();
+  }
+
+  function updateCh2ProgressBar() {
+    if (!ch2State || !ch2State.now) return;
+    const now = ch2State.now;
+    const delta = ch2State.live ? Math.max(0, (Date.now() - ch2LastFetchAt) / 1000) : 0;
+    const cur = Math.min(now.durationSec || 1, (now.elapsedSec || 0) + delta);
+    const total = Math.max(1, now.durationSec || 1);
+    const pct = Math.min(100, (cur / total) * 100);
+    const fill = document.getElementById('ch2ProgFill');
+    const split = document.getElementById('ch2ProgSplit');
+    const meta = document.getElementById('ch2TimeMeta');
+    if (fill) fill.style.width = pct.toFixed(1) + '%';
+    if (split) {
+      const introPct = now.kind === 'track' ? Math.min(95, ((now.introDurationSec || 0) / total) * 100) : 0;
+      split.style.display = introPct > 2 ? 'block' : 'none';
+      split.style.left = introPct.toFixed(1) + '%';
+    }
+    if (meta) {
+      const tag = now.kind === 'track' && cur < (now.introDurationSec || 0) ? 'DJ nixfred INTRO' : 'ON AIR';
+      meta.textContent = tag + ' · ' + fmtSec(cur) + ' / ' + fmtSec(total) + ' · 192K STEREO';
+    }
+  }
+
+  function renderCh2Vault() {
+    if (!ch2VaultList || !ch2State || !Array.isArray(ch2State.tracks)) return;
+    const q = (ch2VaultSearch?.value || '').trim().toLowerCase();
+    const liveTrackNum = ch2State.now?.track;
+    const filtered = ch2State.tracks.filter((t) => {
+      if (!q) return true;
+      return (
+        String(t.track).includes(q) ||
+        (t.title || '').toLowerCase().includes(q) ||
+        (t.artist || '').toLowerCase().includes(q) ||
+        (t.theme || '').toLowerCase().includes(q)
+      );
+    });
+    if (ch2VaultCount) ch2VaultCount.textContent = filtered.length + ' TRACKS';
+    ch2VaultList.innerHTML = filtered.map((t) => {
+      const pad = String(t.track).padStart(2, '0');
+      const isAiring = t.track === liveTrackNum;
+      const isSel = t.track === inspectedTrackNum;
+      const cls = 'ch2-vrow' + (isAiring ? ' airing' : '') + (isSel ? ' selected' : '');
+      const liveBadge = isAiring ? ' · <span style="color:#00f5a0;font-weight:800">LIVE</span>' : '';
+      const expBadge = t.explicit ? ' · <span style="color:#ff6b7a;font-weight:800">EXPLICIT</span>' : '';
+      return (
+        '<div class="' + cls + '" data-track="' + t.track + '">' +
+          '<div class="ch2-vnum">#' + pad + '</div>' +
+          '<img src="' + escHtml(t.coverUrl) + '" alt="" loading="lazy">' +
+          '<div class="ch2-vinfo">' +
+            '<div class="ch2-vt">' + escHtml(t.title) + liveBadge + expBadge + '</div>' +
+            '<div class="ch2-va">' + escHtml(t.artist) + ' · ' + escHtml(t.theme) + '</div>' +
+          '</div>' +
+          '<div class="ch2-vbtns">' +
+            '<button type="button" class="ch2-vbtn play" data-watch="' + t.track + '" title="Watch MP4 video">&#9654;</button>' +
+            '<a class="ch2-vbtn" href="' + escHtml(t.downloadMp4Url) + '" title="Download full 1280x720 MP4">MP4</a>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join('');
+  }
+
+  async function fetchCh2State() {
+    try {
+      const r = await fetch('/api/ch2/state?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) return;
+      ch2State = await r.json();
+      ch2LastFetchAt = Date.now();
+      renderCh2HeroAndStory();
+      renderCh2Vault();
+    } catch {}
+  }
+
+  ch1Btn?.addEventListener('click', () => switchChannel(1));
+  ch2Btn?.addEventListener('click', () => switchChannel(2));
+  ch2BackBtn?.addEventListener('click', () => switchChannel(1));
+  ch2FooterBackBtn?.addEventListener('click', () => switchChannel(1));
+  ch2PlayBtn?.addEventListener('click', () => togglePlay());
+  ch2VolSlider?.addEventListener('input', () => {
+    audio.volume = Number(ch2VolSlider.value);
+    if (volSlider) volSlider.value = ch2VolSlider.value;
+  });
+  volSlider?.addEventListener('input', () => {
+    if (ch2VolSlider) ch2VolSlider.value = volSlider.value;
+  });
+  ch2FollowLiveBtn?.addEventListener('click', () => {
+    inspectedTrackNum = null;
+    try { history.replaceState(null, '', '/?ch=2'); } catch {}
+    renderCh2HeroAndStory();
+    renderCh2Vault();
+  });
+  ch2TabStoryBtn?.addEventListener('click', () => setCh2Tab('story'));
+  ch2TabVaultBtn?.addEventListener('click', () => setCh2Tab('vault'));
+  ch2VaultSearch?.addEventListener('input', () => renderCh2Vault());
+  ch2VaultList?.addEventListener('click', (ev) => {
+    const watchBtn = ev.target.closest('[data-watch]');
+    if (watchBtn) {
+      ev.stopPropagation();
+      const num = Number(watchBtn.getAttribute('data-watch'));
+      const tr = ch2State?.tracks?.find((t) => t.track === num);
+      if (tr) openVideoModal(tr);
+      return;
+    }
+    if (ev.target.closest('a')) return;
+    const row = ev.target.closest('[data-track]');
+    if (!row) return;
+    const num = Number(row.getAttribute('data-track'));
+    inspectedTrackNum = num;
+    try { history.replaceState(null, '', '/?ch=2&track=' + num); } catch {}
+    renderCh2HeroAndStory();
+    renderCh2Vault();
+    setCh2Tab('story');
+  });
+  ch2ModalCloseBtn?.addEventListener('click', closeVideoModal);
+  ch2Modal?.addEventListener('click', (ev) => {
+    if (ev.target === ch2Modal) closeVideoModal();
+  });
+
+  window.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') { closeVideoModal(); return; }
+    const tag = (ev.target?.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (ev.key === '1') switchChannel(1);
+    else if (ev.key === '2') switchChannel(2);
+  });
+
+  // Boot into active channel (supports /?ch=2, /omarchy, /omarchy/02 directly!)
+  switchChannel(activeChannel, { skipUrl: true });
+  setInterval(() => {
+    if (activeChannel === 2) fetchCh2State();
+  }, 3000);
+  setInterval(() => {
+    if (activeChannel === 2) updateCh2ProgressBar();
+  }, 1000);
 })();
 </script>
 </body>

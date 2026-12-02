@@ -1,0 +1,17 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "nixfm-radio",
+      "dependencies": {
+        "@elevenlabs/elevenlabs-js": "^2.81.0",
+      },
+    },
+  },
+  "packages": {
+    "@elevenlabs/elevenlabs-js": ["@elevenlabs/elevenlabs-js@2.81.0", "", { "dependencies": { "ws": "^8.18.3" } }, "sha512-s05MckR/W0Vis7W565V3f5e/1e7CcNSndApAKij3hhDe6bTE7ns0Ka74/Q/LLgLY2cPULUfrXuYI7QgELQ6RTQ=="],
+
+    "ws": ["ws@8.23.1", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": ">=5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA=="],
+  }
+}

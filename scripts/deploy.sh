@@ -27,11 +27,15 @@ BEFORE_START="$(ssh "${SSH_OPTS[@]}" "${VM_HOST}" '
 ')"
 echo "==> Icecast stream_start BEFORE: ${BEFORE_START}"
 
-echo "==> Syncing src/, public/, scripts/, radio.liq -> ${VM_HOST}:${APP_DIR}/"
+echo "==> Syncing src/, public/, data/, scripts/, radio.liq -> ${VM_HOST}:${APP_DIR}/"
 rsync -az --checksum --exclude '__pycache__' \
   "${ROOT_DIR}/src/" "${VM_HOST}:${APP_DIR}/src/" -e "ssh ${SSH_OPTS[*]}"
 rsync -az --checksum \
   "${ROOT_DIR}/public/" "${VM_HOST}:${APP_DIR}/public/" -e "ssh ${SSH_OPTS[*]}"
+if [[ -d "${ROOT_DIR}/data" ]]; then
+  rsync -az --checksum \
+    "${ROOT_DIR}/data/" "${VM_HOST}:${APP_DIR}/data/" -e "ssh ${SSH_OPTS[*]}"
+fi
 rsync -az --checksum \
   "${ROOT_DIR}/scripts/" "${VM_HOST}:${APP_DIR}/scripts/" -e "ssh ${SSH_OPTS[*]}"
 rsync -az --checksum \

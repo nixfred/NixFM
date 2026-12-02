@@ -29,6 +29,12 @@
         <fallback-when-full>1</fallback-when-full>
     </mount>
     <mount type="normal">
+        <mount-name>/omarchy.mp3</mount-name>
+        <fallback-mount>/standby.mp3</fallback-mount>
+        <fallback-override>1</fallback-override>
+        <fallback-when-full>1</fallback-when-full>
+    </mount>
+    <mount type="normal">
         <mount-name>/standby.mp3</mount-name>
         <hidden>0</hidden>
     </mount>
