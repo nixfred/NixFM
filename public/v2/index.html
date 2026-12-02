@@ -1173,10 +1173,58 @@
     background: #00f5a0;
     box-shadow: 0 0 8px #00f5a0;
   }
+  @keyframes ch2BeaconGlow {
+    0%, 100% {
+      box-shadow: 0 0 10px rgba(255, 184, 77, 0.48), 0 0 22px rgba(0, 245, 160, 0.28), inset 0 0 0 1px rgba(255, 206, 107, 0.82);
+    }
+    50% {
+      box-shadow: 0 0 18px rgba(255, 184, 77, 0.88), 0 0 34px rgba(0, 245, 160, 0.52), inset 0 0 0 1px rgba(255, 232, 165, 1);
+    }
+  }
+  @keyframes ch2Shimmer {
+    0% { transform: translateX(-140%) skewX(-22deg); }
+    45%, 100% { transform: translateX(260%) skewX(-22deg); }
+  }
+  .ch-btn.ch2 {
+    position: relative;
+    overflow: hidden;
+  }
+  .ch-btn.ch2:not(.active) {
+    background: linear-gradient(135deg, rgba(255, 184, 77, 0.24), rgba(0, 245, 160, 0.2));
+    color: #fff0b8;
+    animation: ch2BeaconGlow 2.1s ease-in-out infinite;
+  }
+  .ch-btn.ch2:not(.active)::after {
+    content: "";
+    position: absolute; top: 0; bottom: 0; left: 0; width: 42%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.36), transparent);
+    pointer-events: none;
+    animation: ch2Shimmer 3.6s ease-in-out infinite;
+  }
+  .ch-btn.ch2:not(.active) .ch-dot {
+    background: #ffb84d;
+    box-shadow: 0 0 10px #ffb84d, 0 0 16px #00f5a0;
+    animation: pulseDot 1.2s ease-in-out infinite;
+  }
+  .ch-btn.ch2:hover:not(.active) {
+    background: linear-gradient(135deg, rgba(255, 184, 77, 0.36), rgba(0, 245, 160, 0.3));
+    color: #ffffff;
+    transform: translateY(-1px);
+  }
+  .ch2-new-tag {
+    display: inline-flex; align-items: center;
+    padding: 1px 5px; border-radius: 999px;
+    background: linear-gradient(135deg, #ffb84d, #ff7b47);
+    color: #140a02;
+    font-size: 8.5px; font-weight: 900; letter-spacing: 0.06em;
+    line-height: 1.3;
+    box-shadow: 0 0 8px rgba(255, 184, 77, 0.7);
+  }
+  .ch-btn.ch2.active .ch2-new-tag { display: none; }
   .ch-btn.ch2.active {
-    background: linear-gradient(135deg, rgba(255, 184, 77, 0.22), rgba(0, 245, 160, 0.24));
+    background: linear-gradient(135deg, rgba(255, 184, 77, 0.26), rgba(0, 245, 160, 0.26));
     color: #ffe28a;
-    box-shadow: 0 0 16px rgba(255, 184, 77, 0.24), inset 0 0 0 1px rgba(255, 184, 77, 0.6);
+    box-shadow: 0 0 18px rgba(255, 184, 77, 0.34), inset 0 0 0 1px rgba(255, 184, 77, 0.7);
   }
   .ch-btn.ch2.active .ch-dot {
     background: #ffb84d;
@@ -1648,7 +1696,7 @@
           <span class="ch-dot"></span><span>CH 1 · TALK</span>
         </button>
         <button id="ch2SwitchBtn" type="button" class="ch-btn ch2" title="Channel 2: 24/7 Official Omarchy Radio Behind the Music 33 to 1 Countdown hosted by DJ nixfred (Key: 2)">
-          <span class="ch-dot"></span><span>CH 2 · OMARCHY</span>
+          <span class="ch-dot"></span><span>CH 2 · OMARCHY</span><span class="ch2-new-tag">NEW</span>
         </button>
       </div>
       <span id="statusPill" class="status-pill"><span class="dot"></span><span id="statusText">ON AIR</span></span>
