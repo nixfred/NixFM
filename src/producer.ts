@@ -47,6 +47,7 @@ import { checkUrlLive, verifyAndSanitizeTextUrls, verifyDialogueTurns } from './
 const STATE_DIR = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
 const QUEUE_DIR = join(STATE_DIR, 'queue');
 const PRIORITY_DIR = join(STATE_DIR, 'priority');
+const AIRING_DIR = join(STATE_DIR, 'airing');
 const TMP_DIR = join(STATE_DIR, 'tmp');
 const QUESTIONS_DIR = join(STATE_DIR, 'questions');
 const WEB_INTERNAL_URL = process.env.NIXFM_WEB_URL || 'http://127.0.0.1:7700';
@@ -1590,7 +1591,7 @@ Write the 20-to-30-second radio commercial now.`;
 async function buildDevBaitPromoSegment(seq: number, promoIdx: number, cast: VoiceCastRotator): Promise<SegmentMeta> {
   const id = `${String(seq).padStart(6, '0')}-devbait-promo-${Date.now()}`;
   const angle = DEV_BAIT_PROMO_ANGLES[promoIdx % DEV_BAIT_PROMO_ANGLES.length]!;
-  const pair = await cast.nextPair(true); // host1 = rotating human anchor, host2 = Larry (am_eric)!
+  const pair = await cast.nextTalkPair(true); // host1 = rotating human anchor, host2 = Larry (am_eric)!
   const h1 = pair.host1.name.toUpperCase();
   const h2 = 'LARRY';
   const system = `You are writing a punchy, hilarious 40-to-55-second 2-host FM radio promo segment on NIX/FM (radio.nixfred.com) between ${h1} and Special Guest ${h2} promoting the station's brand-new "DEV BAIT! Drop Your Repo!" button.
@@ -1609,22 +1610,28 @@ CORE MESSAGE (GO FULL HAM, 100% OPEN & FUNNY ABOUT WHAT IT IS):
 
 Write the 6-to-8-turn "${angle.title}" promo between ${h1} and ${h2} now.`;
 
-  let turns = parseDialogue(await ollamaChat(system, user, 550), pair.host1.name, 'Larry');
+  let turns = parseDialogue(await ollamaChat(system, user, 550), pair.host1.name, 'Larry').filter(
+    (x): x is { kind: 'turn'; speaker: 'host1' | 'host2'; text: string } => x.kind === 'turn',
+  );
   if (turns.length < 4) {
     turns = [
       {
+        kind: 'turn',
         speaker: 'host1',
         text: `Alright developers, full honesty hour on NIX/FM: we just wired up a shiny new button at the bottom of radio.nixfred.com called Drop Your Repo, and yes, we are openly calling it Dev Bait.`,
       },
       {
+        kind: 'turn',
         speaker: 'host2',
         text: `Zero shame here. It is a mutual-benefit bribe. You paste only your public GitHub repo URL into the form, press the button, and I read your actual README, languages, and recent commits for a full four-to-five-minute on-air review.`,
       },
       {
+        kind: 'turn',
         speaker: 'host1',
         text: `And here is the hook: we save your full segment permanently in the Broadcast Library AND automatically download a ready-to-post MP4 video straight to your computer the second it finishes rendering.`,
       },
       {
+        kind: 'turn',
         speaker: 'host2',
         text: `Drop that MP4 straight onto your X timeline. You get killer video content promoting your project, NIX/FM gets in front of your dev friends, and everybody wins. Click Drop Your Repo at radio.nixfred.com right now.`,
       },
@@ -2071,18 +2078,23 @@ async function buildDevBaitSegment(seq: number, q: ListenerQuestionRecord, cast:
     stageLabel: `Larry & Co-Host are recording your 4-5 min review of ${brief.fullName} + local GPU art...`,
   }).catch(() => {});
 
-  const pair = await cast.nextPair(true); // host1 = rotating human anchor, host2 = Larry (am_eric)!
+  const pair = await cast.nextTalkPair(true); // host1 = rotating human anchor, host2 = Larry (am_eric)!
   const h1 = pair.host1.name.toUpperCase();
   const h2 = 'LARRY';
-  const loreBlock = await buildHostLorePromptBlock(
-    loreJournal,
-    pair.host1.name,
-    'Larry',
-    `${brief.fullName} ${brief.description} ${brief.primaryLanguage}`,
-    join(STATE_DIR, 'transcripts'),
-    OLLAMA_URL,
+  const longTermMem = await loreJournal
+    .retrieveForPair([pair.host1.name, 'Larry'], `${brief.fullName} ${brief.description} ${brief.primaryLanguage}`, {
+      ollamaUrl: OLLAMA_URL,
+      embedModel: process.env.OLLAMA_EMBED_MODEL || 'nomic-embed-text',
+    })
+    .catch(() => null);
+  const loreBlock = buildHostLorePromptBlock(
+    [pair.host1.name, 'Larry'],
+    loreJournal.recent(3),
+    [],
+    '',
+    longTermMem,
   );
-  const liveHexLine = await buildLiveHexPromptLine(loreJournal);
+  const liveHexLine = await buildLiveHexPromptLine();
 
   const commitsText =
     brief.recentCommits.length > 0
@@ -2131,10 +2143,12 @@ ${brief.readmeExcerpt || '(No README text found — focus on the repository meta
 
 Write the FULL 18-to-22-turn (780-960 word, 4-to-5-minute) "DEV BAIT! Drop Your Repo!" review of ${brief.fullName} between ${h1} and ${h2} now.`;
 
-  let bestTurns: Array<{ speaker: 'host1' | 'host2'; text: string }> = [];
+  let bestTurns: Array<{ kind: 'turn'; speaker: 'host1' | 'host2'; text: string }> = [];
   for (let attempt = 0; attempt < 2; attempt++) {
     const raw = await ollamaChat(system, user, 2900);
-    const parsed = parseDialogue(raw, pair.host1.name, 'Larry');
+    const parsed = parseDialogue(raw, pair.host1.name, 'Larry').filter(
+      (x): x is { kind: 'turn'; speaker: 'host1' | 'host2'; text: string } => x.kind === 'turn',
+    );
     if (parsed.length > bestTurns.length) bestTurns = parsed;
     if (parsed.length >= 16) break;
   }
