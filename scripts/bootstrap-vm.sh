@@ -133,6 +133,7 @@ for unit in \
   nixfm-tts.service \
   nixfm-web.service \
   nixfm-radio.service \
+  nixfm-ch2.service \
   nixfm-producer.service \
   nixfm-tunnel.service \
   nixfm-watchdog.service \
