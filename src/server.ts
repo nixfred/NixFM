@@ -621,6 +621,9 @@ const CORS_HEADERS = {
   'Access-Control-Allow-Headers': 'Content-Type',
 };
 
+const ICECAST_ADMIN_PASSWORD = (process.env.ICECAST_ADMIN_PASSWORD || '').trim();
+const ICECAST_RELAY_UA_RE = /Lavf\/|ffmpeg|liquidsoap/i;
+
 setInterval(async () => {
   try {
     const res = await fetch(`${ICECAST_URL}/status-json.xsl`, { signal: AbortSignal.timeout(2000) });
@@ -628,7 +631,24 @@ setInterval(async () => {
     const data = (await res.json()) as any;
     const src = data?.icestats?.source;
     const list = Array.isArray(src) ? src : src ? [src] : [];
-    current.listeners = list.reduce((sum: number, s: any) => sum + Number(s?.listeners || 0), 0);
+    let total = list.reduce((sum: number, s: any) => sum + Number(s?.listeners || 0), 0);
+    // Subtract internal direct-to-Icecast encoders (e.g. nixfm-youtube FFmpeg Lavf pulling from Edge :8000)
+    if (total > 0 && ICECAST_ADMIN_PASSWORD) {
+      try {
+        const auth = Buffer.from(`admin:${ICECAST_ADMIN_PASSWORD}`).toString('base64');
+        const cRes = await fetch(`${ICECAST_URL}/admin/listclients?mount=/stream.mp3`, {
+          headers: { Authorization: `Basic ${auth}` },
+          signal: AbortSignal.timeout(1500),
+        });
+        if (cRes.ok) {
+          const xml = await cRes.text();
+          const uas = [...xml.matchAll(/<UserAgent>([^<]*)<\/UserAgent>/g)].map((m) => m[1] || '');
+          const internalDirect = uas.filter((ua) => ICECAST_RELAY_UA_RE.test(ua)).length;
+          total = Math.max(0, total - internalDirect);
+        }
+      } catch {}
+    }
+    current.listeners = total;
   } catch {}
 }, 5000);
 

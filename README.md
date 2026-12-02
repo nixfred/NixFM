@@ -75,7 +75,7 @@ Features marked **off by default** are gated by an environment variable. Cadence
 | Larry Looks in the Mirror | Larry reviews the show, the hosts and recent code changes, with a rotating host as critic. Built from 24 hours of transcripts and 72 hours of scrubbed commit subjects. **Off by default** (`LARRY_MIRROR_ENABLED`) | every 12 to 15 talks, never next to a takeover, drop-in or Inside NIX/FM |
 | Dev Bait | A visitor pastes a public GitHub repo URL and Larry plus a co-host review it for 4 to 5 minutes, grounded in the real README and recent commits. The result is saved to the library and rendered as an MP4 | on request |
 | Top-of-hour station ID | Station ID with live weather and a Sunday countdown | once per Eastern hour |
-| Bumpers | Music bumpers (12 seconds by default) between talks, each with its own artwork | between talks |
+| Bumpers | Music bumpers (12 seconds by default) rotating sequentially through 33 Official Omarchy Radio tracks (cursor persisted in `bumper-index.json`), each with a permanent song-tied album cover | between talks |
 
 ### Listener interaction
 
@@ -94,11 +94,15 @@ Features marked **off by default** are gated by an environment variable. Cadence
 - **Broadcast mastering.** Every segment goes through an FFmpeg chain targeting -16 LUFS with a -1.5 dBTP ceiling.
 - **100+ procedural sound effects** (`src/sfx-library.ts`), rendered once with FFmpeg and cached on disk. No audio assets are bundled.
 - **Pronunciation engine.** An 800+ entry lexicon of developer, Linux, AI and hardware terms, plus homograph, acronym and URL rules, so TTS says them correctly (`src/pronunciation.ts`, `src/tech-pronunciation.json`).
-- **Per-segment artwork.** Each spoken segment and music bumper gets its own 16:9 image generated locally (MOSS-Image on the GPU box), stamped with a spell-checked caption. Art renders in parallel with voice synthesis so it adds no latency.
+- **Source-first segment artwork (`src/source-art.ts`).** For GitHub repository segments (including Dev Bait and Omarchy community repos) and external news stories, the artwork engine pulls the repo's real `README.md` hero banner or screenshot (filtering out badges, SVGs, tiny icons, and fenced code blocks, with fallback to custom uploaded GitHub social previews) or the article's sharesheet image (`og:image` / `twitter:image`). Strict SSRF checks and a `>= 480x240` quality floor reject broken or tiny logos, and non-widescreen screenshots are framed uncropped over a subtle blurred backdrop.
+- **33 permanent song-tied bumper album covers (`assets/bumper-covers/`).** Each Official Omarchy Radio track (`bumper-cover-01.jpg` through `bumper-cover-33.jpg`) maps 1-to-1 to a permanent custom 1280x720 album cover showing the song title and creator name. Bumper covers are protected from `pruneOldArt()` eviction, synced by `scripts/deploy.sh`, and served at **0s GPU cost**, cutting local MOSS-Image GPU load roughly in half.
+- **Local MOSS-Image fallback (`src/segment-art.ts`).** Whenever a segment has no qualifying source graphic (or for station specials, takeovers, street segments, and Larry drop-ins), MOSS-Image-SFT paints a bespoke 16:9 cover on the GPU box in parallel with voice synthesis so it adds no latency.
+- **Clickable hero artwork.** Clicking the player's hero graphic opens the featured article, GitHub repository, or Official Omarchy Radio directly in a new tab (layered cleanly below the playback controls), with a source-aware top-right badge (`REPO README HERO`, `ARTICLE PHOTO`, `ALBUM COVER`, or `LOCAL GPU ART`).
 - **Writing guards.** Banned phrases, overused-adjective rotation, a time-of-day guard on scripts, and a rule against spoken dollar prices.
 
 ### Web app
 
+- **Zero-drop reboot countdown.** During Studio VM maintenance or reboots, the Broadcast Edge serves a live-cities countdown screen (`/edge/maintenance.html`) and an in-page floating countdown banner (across desktop, mobile, and `?tv=1` YouTube/X Live) that shouts out active listener cities while keeping Official Omarchy Radio music playing uninterrupted on `/stream.mp3`.
 - **Player.** Desktop and mobile layouts, tap to unlock audio on iOS, Media Session controls, a PWA manifest, Zen mode and a volume control.
 - **Transcript sync.** The live transcript and the highlighted speaker follow the real Icecast playout delay, not the render time.
 - **Tabs.** On Air, Listeners, The Crew and Up Next (queue with aired history).
@@ -121,7 +125,7 @@ Features marked **off by default** are gated by an environment variable. Cadence
 
 ### Multistream (optional)
 
-`deploy/multistream/` renders TV mode in headless Chromium under Xvfb, encodes once with FFmpeg, and fans out through a tee to YouTube Live and a loopback relay for X Live, with a watchdog timer. These units need stream keys and are not required to run the station.
+`deploy/multistream/` renders TV mode in headless Chromium under Xvfb from the Broadcast Edge (`/?tv=1` + Edge Icecast `/stream.mp3`), encodes once with FFmpeg, and fans out through a zero-copy UDP tee to YouTube Live and X Live (`nixfm-x-live.service`), with a 2-minute TCP `bytes_acked` watchdog timer (`nixfm-multistream-watchdog.timer`). Because it feeds from the Broadcast Edge, YouTube Live and X Live stay uninterrupted across Studio VM reboots. These units need stream keys and are not required to run the station.
 
 ## Architecture
 
@@ -141,40 +145,57 @@ flowchart LR
         HEX[Hex metrics endpoint]
     end
 
-    subgraph SVM["Station VM: Debian"]
+    subgraph SVM["Studio VM 130: Debian 13, 8 GB hot-RAM"]
         PROD[Producer<br/>src/producer.ts]
+        SRCART[Source-first art +<br/>33 album covers]
         TTS[Voice server<br/>PocketTTS + Kokoro]
         FF[FFmpeg master<br/>-16 LUFS]
         WEB[Web app and API<br/>Bun :7700]
         LS[Liquidsoap 2.3.2]
-        IC[Icecast :8000<br/>MP3 192k + ICY]
     end
 
-    subgraph Edge
-        TUN[cloudflared tunnel]
+    subgraph BEDGE["Broadcast Edge CT 131: Debian 13 LXC, 512 MB"]
+        EIC[Edge Icecast :8000<br/>/stream.mp3 + /standby.mp3]
+        STBY[Zero-CPU standby loop<br/>6 Omarchy tracks]
+        NGX[nginx :7700<br/>502 -> countdown page]
+        CSYNC[Live-cities sync<br/>/edge/status.json]
+    end
+
+    subgraph Edge["Tunnel & Multistream"]
+        TUN[CT 140 cloudflared]
         CF[Cloudflare]
+        MS[Multistream encoder<br/>YT Live + X Live]
     end
 
     NEWS --> PROD
     UNI --> PROD
     GH --> PROD
-    ASKIN --> WEB
+    ASKIN --> NGX --> WEB
     WEB -->|priority queue| PROD
     PROD <--> LLM
-    PROD --> ART
+    PROD --> SRCART
+    SRCART -->|fallback| ART
     WEB --> WH
     PROD --> TTS --> FF
-    ART --> FF
+    SRCART --> FF
     FF -->|queue dir| WEB
     LS -->|polls /internal/next| WEB
-    LS --> IC
+    LS -->|EDGE_ICECAST_HOST| EIC
+    STBY -->|fallback-mount| EIC
     HEX --> WEB
-    IC -->|/stream.mp3| TUN
-    WEB -->|everything else| TUN
+    WEB --> CSYNC
+    EIC -->|/stream.mp3| TUN
+    NGX -->|web + countdown| TUN
+    EIC --> MS
+    NGX -->|/?tv=1| MS
     TUN --> CF --> L[Listeners]
 ```
 
-Two paths leave the station through the tunnel. `/stream.mp3` goes straight to Icecast, so restarting the web app or the producer does not drop listeners. Everything else goes to the Bun web app.
+Separating the **Broadcast Edge (`CT 131`)** from the **Studio VM (`VM 130`)** eliminates single-box downtime:
+
+- **Audio never drops on Studio reboots.** Liquidsoap on VM 130 pushes `/stream.mp3` natively to Edge Icecast (`CT 131:8000`, configured with `<fallback-mount>/standby.mp3</fallback-mount>` and `<fallback-override>1</fallback-override>`). If VM 130 shuts down or restarts, Edge Icecast seamlessly crossfades every web listener, YouTube Live, and X Live onto the zero-CPU `/standby.mp3` Official Omarchy Radio loop with zero TCP disconnect, then switches everyone automatically back to live hosts when Liquidsoap reconnects.
+- **Website never shows a Cloudflare 502.** Edge `nginx` (`CT 131:7700`) proxies `/`, `/api/*`, and `/art/*` to VM 130 while keeping `/stream.mp3` local to Edge Icecast. On `502/503/504` (or when `nixfm-edge-ctl maintenance on` is flipped before a reboot), Edge serves a live-cities countdown screen (`deploy/edge/maintenance.html`) backed by `/edge/status.json` (synced every 20 seconds from live listeners) plus an embedded standby music player that auto-reloads when `/api/health` returns `200`.
+- **Two tunnel paths.** Cloudflare Tunnel (`CT 140`) routes `^/stream\.mp3$` straight to `CT 131:8000` and all other traffic to `CT 131:7700` for both `radio.nixfred.com` and `nixfm.nixfred.com`.
 
 ### Playout graph
 
@@ -183,26 +204,27 @@ Two paths leave the station through the tunnel. `/stream.mp3` goes straight to I
 1. **Show lane** (`track_sensitive=true`). A priority queue (listener Q&A) sits in front of the normal queue. Liquidsoap polls `/internal/next-priority` and `/internal/next` on the web app, so a question slides in at the end of the current clip and no host is cut off mid-sentence.
 2. **Outer lane** (`track_sensitive=false`). If the show lane runs dry, for example while the GPU is busy, Liquidsoap plays full-length music from a buffer folder and then falls back to bumper files and silence. When a new talk is ready it fades the song out over 2 seconds and returns to the hosts without waiting for the song to end.
 
-Every track start calls `/internal/on-air`, which is how the web app knows what is playing. The output is `%mp3(bitrate=192, samplerate=44100, stereo=true)` into Icecast. The `/internal/*` routes only answer on loopback.
+Every track start calls `/internal/on-air`, which is how the web app knows what is playing. The output is `%mp3(bitrate=192, samplerate=44100, stereo=true)` pushed to local Icecast and, when `EDGE_ICECAST_HOST` is set, directly to the Broadcast Edge Icecast (`10.0.0.47:8000`). The `/internal/*` routes only answer on loopback.
 
 ## What it runs on
 
 | Layer | Technology | Role |
 | :-- | :-- | :-- |
-| Hypervisor | Proxmox VE | Hosts the station VM and the GPU and tunnel containers |
-| GPU host | Mini PC with AMD Ryzen AI Max+ 395, Radeon 8060S, 128 GB unified memory | Local LLM, artwork and transcription. Around 80 GB is available as GPU memory |
-| Station VM | Debian 13, 4 vCPU, 4 GB RAM, 24 GB disk | Runs everything except the model servers and the tunnel |
+| Hypervisor | Proxmox VE | Hosts the Studio VM, Broadcast Edge LXC, GPU container, and tunnel container |
+| GPU host | Mini PC with AMD Ryzen AI Max+ 395, Radeon 8060S, 128 GB unified memory | Local LLM, fallback artwork, and transcription. Around 80 GB is available as GPU memory |
+| Studio VM (VM 130) | Debian 13, 4 vCPU, 8 GB hot-plug RAM (4 GB balloon floor, NUMA + udev auto-online), 24 GB disk | Runs Producer, Web/API, PocketTTS/Kokoro voice server, FFmpeg mastering, and Liquidsoap |
+| Broadcast Edge (CT 131) | Debian 13 unprivileged LXC, 1 vCPU, 512 MB RAM (~47 MB used), 4 GB disk | Always-on Icecast2 (`/stream.mp3` + `/standby.mp3` zero-CPU loop), nginx `:7700` reverse proxy, live-cities countdown screen |
 | LLM server | Ollama in a container. Primary `qwen3-coder:30b`, fallbacks `gemma3:27b` and `gpt-oss:20b`, embeddings `nomic-embed-text` | Scripts, Q&A answers, memory extraction, call screening |
-| Artwork | MOSS-Image-SFT on ROCm | One cover image per segment |
+| Artwork | Source-first README/sharesheet fetcher + 33 cached album covers + MOSS-Image-SFT on ROCm | Real repo/article graphics and 0s-GPU album covers first, local MOSS-Image fallback |
 | Speech to text | whisper.cpp on the GPU | Voice call-in transcription |
 | Text to speech | Kyutai PocketTTS (21 voices) with Kokoro-82M ONNX fallback, on CPU, served by a small Python HTTP server on loopback | All voices |
-| Audio | FFmpeg | Mastering, SFX synthesis, clip and MP4 rendering |
-| Playout | Liquidsoap 2.3.2 | Queue management, fades, Icecast source |
-| Streaming | Icecast 2, mount `/stream.mp3`, MP3 192 kbps 44.1 kHz stereo with ICY metadata | Listener stream, up to 200 clients |
+| Audio | FFmpeg | Mastering, SFX synthesis, clip and MP4 rendering, zero-CPU Edge standby loop |
+| Playout | Liquidsoap 2.3.2 | Queue management, fades, native push to Broadcast Edge Icecast |
+| Streaming | Icecast 2 on Broadcast Edge (`CT 131:8000`), mount `/stream.mp3` with `/standby.mp3` fallback, MP3 192 kbps 44.1 kHz stereo with ICY metadata | Zero-drop listener stream, up to 500 clients |
 | App runtime | Bun (TypeScript) | `src/server.ts` on port 7700 and `src/producer.ts` |
 | Voice server runtime | Python with CPU PyTorch, FastAPI deps, `pocket-tts`, `kokoro-onnx`, `onnxruntime` | `src/tts.py` |
-| Edge | Cloudflare Tunnel (`cloudflared` in its own container) | Public HTTPS with no inbound ports opened |
-| Process manager | systemd | Station units on the VM, plus user timers on a second machine |
+| Tunnel | Cloudflare Tunnel (`cloudflared` in CT 140) | Public HTTPS routed to Broadcast Edge (`10.0.0.47`), no inbound ports opened |
+| Process manager | systemd | Station units on VM 130, Edge units on CT 131, plus multistream and watchdog timers |
 | Storage | Plain files under `/var/lib/nixfm` (queue, priority, clips, art, transcripts, state JSON) | No database |
 
 There is no database. All state is JSON or JSONL on disk, written atomically so a restart mid-write cannot truncate it.
@@ -211,13 +233,17 @@ There is no database. All state is JSON or JSONL on disk, written atomically so 
 
 | Unit | What it runs |
 | :-- | :-- |
-| `icecast2` | Icecast, with a restart drop-in |
+| `icecast2` | Icecast (primary public mount on Broadcast Edge CT 131 with `/standby.mp3` fallback) |
+| `nixfm-edge-standby` | Zero-CPU `-c:a copy` Official Omarchy Radio standby loop on CT 131 |
+| `nixfm-edge-cities.timer` | Syncs live listener cities to `/edge/status.json` every 20 seconds on CT 131 |
+| `nginx` (CT 131) | Broadcast Edge reverse proxy on `:7700` with `502/503/504 -> maintenance.html` |
 | `nixfm-tts` | Voice server on loopback |
 | `nixfm-web` | Web app and API |
 | `nixfm-producer` | The show producer |
 | `nixfm-radio` | Liquidsoap |
-| `nixfm-tunnel` | cloudflared (installed on the tunnel container in the live setup) |
+| `nixfm-tunnel` | cloudflared (installed on CT 140 in the live setup) |
 | `nixfm-watchdog.timer` | Local liveness check every 60 seconds |
+| `nixfm-mem-watchdog.timer` | VM 130 RAM and swap check every 5 minutes (alerts if available RAM < 700 MB or swap > 256 MB) |
 | `nixfm-external-watchdog.timer` | Public check every 2 minutes from another machine |
 | `nixfm-sync-transcripts.timer` | Hourly transcript backup |
 | `nixfm-larry-activity.timer` | Builds the scrubbed activity digest every 30 minutes |
@@ -256,14 +282,18 @@ src/
   qa-identity.ts           Caller identity guardrail
   urlguard.ts              Live URL verification before speech
   pronunciation.ts, tech-pronunciation.json      TTS text normalization
-  segment-art.ts           Per-segment artwork engine
+  segment-art.ts           Per-segment artwork engine and permanent bumper cover cache
+  source-art.ts            Source-first GitHub README hero and article og:image fetcher
   sfx-library.ts, takeover-sfx.ts                Procedural sound effects
   clip-engine.ts           Clips, audiograms and teaser MP4s
   listener-geo.ts          Privacy-first listener map
   youtube-chat-bridge.ts   YouTube live chat to Q&A
   tts.py                   PocketTTS and Kokoro voice server
-public/                    Web UI (v2 studio, widget, voices page, manifest)
+assets/
+  bumper-covers/           33 permanent custom 1280x720 album covers for Official Omarchy Radio
+public/                    Web UI (v2 studio, clickable artwork, countdown banner, widget, manifest)
 deploy/
+  edge/                    Broadcast Edge (CT 131): nginx config, maintenance.html, standby loop, nixfm-edge-ctl, VM 130 RAM watchdog
   systemd/                 Station units and user timers
   config/                  Icecast template, env example, ingress example, TTS requirements, Larry-feed allowlist
   multistream/             Optional YouTube and X Live relay and chat bridge
@@ -283,7 +313,7 @@ Settings are read from environment variables. Real values live in `/etc/nixfm/en
 
 | Area | Variables |
 | :-- | :-- |
-| Core | `NIXFM_PORT`, `NIXFM_STATE_DIR`, `NIXFM_MUSIC_DIR`, `NIXFM_PUBLIC_URL`, `NIXFM_WEB_URL`, `BIND_HOST`, `ICECAST_URL` |
+| Core | `NIXFM_PORT`, `NIXFM_STATE_DIR`, `NIXFM_MUSIC_DIR`, `NIXFM_PUBLIC_URL`, `NIXFM_WEB_URL`, `BIND_HOST`, `ICECAST_URL`, `EDGE_ICECAST_HOST` |
 | Icecast | `ICECAST_SOURCE_PASSWORD`, `ICECAST_ADMIN_PASSWORD` |
 | Models | `OLLAMA_URL`, `OLLAMA_MODEL`, `OLLAMA_FALLBACK_MODEL`, `OLLAMA_EMBED_MODEL`, `MEMORY_EXTRACT_MODEL`, `KOKORO_URL`, `LARRY_VOICE`, `MOSS_URL`, `MOSS_MODEL`, `COMFY_URL`, `EARS_WHISPER_URL` |
 | Telemetry | `HEX_METRICS_URL` |
@@ -312,6 +342,8 @@ Unit tests run with `bun test`.
 
 ## Reliability and monitoring
 
+- **Broadcast Edge failover (CT 131).** Studio VM reboots and RAM upgrades run with zero dropped listeners: `nixfm-edge-ctl maintenance on <sec>` displays the live-cities countdown banner across web and TV mode while Edge Icecast crossfades `/stream.mp3` to `/standby.mp3` music and automatically restores live hosts on reconnect.
+- **RAM and swap watchdog** (`nixfm-mem-watchdog.timer`, every 5 minutes on VM 130). Logs a warning if available RAM falls below 700 MB or swap exceeds 256 MB. Hot-plug memory (`numa=1`, `hotplug=memory`, udev auto-online) lets RAM expand live without rebooting.
 - **Local watchdog** (`nixfm-watchdog.timer`, every 60 seconds). Requires consecutive failures before restarting a service and enforces a 5-minute restart cooldown per service.
 - **External watchdog** (every 2 minutes, from a different machine). Checks that `/api/health` reports `on-air` and that `/stream.mp3` returns at least 16 KB in 3 seconds. After three failures in a row it triggers the local watchdog over SSH, or starts the VM if it is stopped.
 - **Systemd restarts.** Units use `Restart=always`.
@@ -348,6 +380,8 @@ Artwork needs an image model server and call-ins need a speech-to-text server. W
 | `/api/now-playing` | Now playing, queue, listeners, geo, odometer, hex metrics |
 | `/api/v2/status` | Compact station status for agents |
 | `/api/v2/telemetry` | Hex metrics, history and spend estimate |
+| `/edge/status.json` | Broadcast Edge maintenance state, countdown epoch, and cached live cities |
+| `/edge/maintenance.html` | Broadcast Edge reboot countdown screen with embedded standby music player |
 | `/api/v2/cast` | Cast story bible |
 | `/api/v2/geo` | Listener geo summary |
 | `/llms.txt` | Machine-readable station guide |
