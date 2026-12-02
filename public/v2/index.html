@@ -1357,6 +1357,8 @@
     }
     body.ch2-mode .ch2-milestones::-webkit-scrollbar { display: none; }
     body.ch2-mode .ch2-ms-btn { flex-shrink: 0; font-size: 10px; padding: 3px 7px; }
+    body.ch2-mode .ch2-geo-mini { padding: 4px 8px; gap: 6px; min-height: 28px; }
+    body.ch2-mode .ch2-geo-mini-cta { display: none; }
     body.ch2-mode .ch2-next-strip { display: none; }
     body.ch2-mode .ch2-right {
       flex: 1 1 0;
@@ -1419,6 +1421,58 @@
   }
   .ch2-ms-btn:hover { background: rgba(0, 245, 160, 0.24); color: #fff; }
   .ch2-ms-btn.hit { background: #ffb84d; color: #120c02; border-color: #ffb84d; }
+
+  /* Per-channel listener badges (CH 1 emerald / CH 2 gold) + compact CH 2 mini listener strip */
+  .lg-ch-split { display: inline-flex; align-items: center; gap: 5px; margin-left: 6px; }
+  .ch-cnt-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 1px 6px; border-radius: 999px;
+    font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 800;
+    letter-spacing: 0.03em; white-space: nowrap;
+  }
+  .ch-cnt-pill.c1 {
+    background: rgba(0, 245, 160, 0.14); border: 1px solid rgba(0, 245, 160, 0.48); color: #00f5a0;
+  }
+  .ch-cnt-pill.c2 {
+    background: rgba(255, 184, 77, 0.16); border: 1px solid rgba(255, 184, 77, 0.55); color: #ffd57a;
+  }
+  .lg-ch-tag {
+    font-family: 'JetBrains Mono', monospace; font-size: 8.5px; font-weight: 900;
+    padding: 0 4px; border-radius: 4px; margin-left: 3px; letter-spacing: 0.03em;
+  }
+  .lg-ch-tag.c1 { background: rgba(0, 245, 160, 0.18); color: #00f5a0; }
+  .lg-ch-tag.c2 { background: rgba(255, 184, 77, 0.22); color: #ffd57a; }
+  .geo-tag.c2 {
+    background: rgba(255, 184, 77, 0.18) !important;
+    border-color: rgba(255, 184, 77, 0.55) !important;
+    color: #ffd57a !important;
+  }
+  .ch2-geo-mini {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 10px; border-radius: 10px;
+    background: rgba(8, 14, 22, 0.9);
+    border: 1px solid rgba(0, 245, 160, 0.22);
+    cursor: pointer; transition: border-color 0.15s ease;
+    min-height: 32px; overflow: hidden;
+  }
+  .ch2-geo-mini:hover { border-color: rgba(0, 245, 160, 0.58); }
+  .ch2-geo-mini-chips {
+    display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0;
+    overflow-x: auto; scrollbar-width: none; white-space: nowrap;
+  }
+  .ch2-geo-mini-chips::-webkit-scrollbar { display: none; }
+  .ch2-mini-chip {
+    display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
+    padding: 2px 6px; border-radius: 999px;
+    background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1);
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #dbe9f5;
+  }
+  .ch2-mini-chip.c2 { border-color: rgba(255, 184, 77, 0.45); background: rgba(255, 184, 77, 0.09); }
+  .ch2-mini-chip.c1 { border-color: rgba(0, 245, 160, 0.35); background: rgba(0, 245, 160, 0.07); }
+  .ch2-geo-mini-cta {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700;
+    color: #8ba4bc; white-space: nowrap; flex-shrink: 0;
+  }
   .ch2-hero img {
     width: 100%; height: 100%; object-fit: cover; display: block;
     transition: opacity 0.25s ease;
@@ -1770,7 +1824,7 @@
 
       <div id="liveGeoStrip" class="live-geo-strip" role="button" tabindex="0" title="Click to open full Global Listener World Map">
         <div class="lg-top">
-          <span class="lg-kicker"><span class="dot"></span>WHERE PEOPLE ARE LISTENING LIVE</span>
+          <span class="lg-kicker"><span class="dot"></span>WHERE PEOPLE ARE LISTENING LIVE<span id="lgChSplit" class="lg-ch-split"></span></span>
           <span id="liveGeoCount" class="lg-cta">WORLD MAP &nearr;</span>
         </div>
         <div class="lg-map-wrap">
@@ -2003,6 +2057,17 @@
         <button type="button" class="ch2-ms-btn" data-ms="3">#03</button>
         <button type="button" class="ch2-ms-btn" data-ms="2">#02</button>
         <button type="button" class="ch2-ms-btn" data-ms="1">#01 &#9733;</button>
+      </div>
+
+      <div id="ch2GeoMini" class="ch2-geo-mini" role="button" tabindex="0" title="Live listeners across Channel 1 and Channel 2 (click for Global World Map)">
+        <span id="ch2GeoSplit" class="lg-ch-split" style="margin-left:0">
+          <span class="ch-cnt-pill c1">CH1 · 0</span>
+          <span class="ch-cnt-pill c2">CH2 · 0</span>
+        </span>
+        <div id="ch2GeoMiniChips" class="ch2-geo-mini-chips">
+          <span class="ch2-mini-chip c2">Atlanta, GA</span>
+        </div>
+        <span id="ch2GeoMiniCta" class="ch2-geo-mini-cta">MAP &nearr;</span>
       </div>
 
       <div id="ch2NextStrip" class="ch2-next-strip">
@@ -3289,69 +3354,115 @@ function drawWorldMap(geo, canvasId = 'worldMap') {
   ctx.restore();
 }
 
-function renderGeoPanel(geo, liveListenersCount) {
+function renderGeoPanel(geo, liveListenersCount, channelListeners) {
   lastGeo = geo;
   const liveArr = Array.isArray(geo?.liveCities) ? geo.liveCities : [];
   const rows = Array.isArray(geo?.recentCities) ? geo.recentCities : [];
   const sessionsByKey = new Map(rows.map((r) => [r.key, r.sessions]));
   const individualLive = [];
   for (const c of liveArr) {
-    const n = Math.max(1, Number(c.listeners || 1));
     const sessions = Number(sessionsByKey.get(c.key) || 1);
-    for (let i = 0; i < n; i++) {
-      individualLive.push({ key: c.key, label: c.label, city: c.city, sessions });
+    const hasSplit = typeof c.ch1Listeners === 'number' || typeof c.ch2Listeners === 'number';
+    if (hasSplit) {
+      const n2 = Math.max(0, Number(c.ch2Listeners || 0));
+      const n1 = Math.max(0, Number(c.ch1Listeners || 0));
+      for (let i = 0; i < n2; i++) individualLive.push({ key: c.key, label: c.label, city: c.city, sessions, ch: 2 });
+      for (let i = 0; i < n1; i++) individualLive.push({ key: c.key, label: c.label, city: c.city, sessions, ch: 1 });
+      if (n1 + n2 === 0) individualLive.push({ key: c.key, label: c.label, city: c.city, sessions, ch: 1 });
+    } else {
+      const n = Math.max(1, Number(c.listeners || 1));
+      for (let i = 0; i < n; i++) {
+        individualLive.push({ key: c.key, label: c.label, city: c.city, sessions, ch: 1 });
+      }
     }
   }
   const geoLiveSum = individualLive.length;
-  const liveTotal = Math.max(Number(liveListenersCount || 0), Number(geo?.liveCount || 0), geoLiveSum);
+  const ch1Live = Math.max(Number(channelListeners?.ch1 || 0), Number(geo?.ch1Count || 0));
+  const ch2Live = Math.max(Number(channelListeners?.ch2 || 0), Number(geo?.ch2Count || 0));
+  const liveTotal = Math.max(Number(liveListenersCount || 0), Number(geo?.liveCount || 0), ch1Live + ch2Live, geoLiveSum);
+
   document.getElementById('gsLive').textContent = String(liveTotal);
   const gsLiveLbl = document.getElementById('gsLiveLbl');
-  if (gsLiveLbl) gsLiveLbl.textContent = 'Listening Now';
+  if (gsLiveLbl) gsLiveLbl.textContent = `CH1: ${ch1Live} · CH2: ${ch2Live}`;
   document.getElementById('gsCities').textContent = String(geo?.stats?.uniqueCities || 1);
   document.getElementById('gsCountries').textContent = String(geo?.stats?.uniqueCountries || 1);
   document.getElementById('gsSessions').textContent = String(geo?.stats?.totalSessions || 1);
 
-  const liveNames = liveArr.slice(0, 2).map((c) => c.city).join(', ');
   const cityN = Number(geo?.stats?.uniqueCities || 1);
   const countryN = Number(geo?.stats?.uniqueCountries || 1);
   const cityWord = cityN === 1 ? 'city' : 'cities';
-  document.getElementById('geoSummaryTxt').textContent = liveNames
-    ? `${liveTotal} live (${liveNames}) · ${cityN} ${cityWord}`
-    : `${liveTotal} live · ${cityN} ${cityWord}`;
+  document.getElementById('geoSummaryTxt').textContent =
+    `${liveTotal} live (CH1: ${ch1Live} · CH2: ${ch2Live}) · ${cityN} ${cityWord}`;
 
-  // Update main-stage LIVE LISTENERS strip (one green chip per live listener!)
+  const splitHtml = `<span class="ch-cnt-pill c1">CH1 · ${ch1Live}</span><span class="ch-cnt-pill c2">CH2 · ${ch2Live}</span>`;
+  const lgChSplit = document.getElementById('lgChSplit');
+  if (lgChSplit) lgChSplit.innerHTML = splitHtml;
+
+  // Update main-stage LIVE LISTENERS strip (per-listener city + CH 1 / CH 2 badge!)
   const chipsEl = document.getElementById('liveGeoChips');
   const cntEl = document.getElementById('liveGeoCount');
   if (chipsEl) {
     const recentArr = rows.filter((c) => !c.isLive);
     const liveChipItems = individualLive.slice(0, 8);
     const chipHtml = [
-      ...liveChipItems.map((c) => `<span class="lg-chip"><span style="color:#00f5a0">&#9679;</span>${esc(c.label)}</span>`),
+      ...liveChipItems.map((c) => {
+        const isC2 = c.ch === 2;
+        const dotCol = isC2 ? '#ffb84d' : '#00f5a0';
+        const tagCls = isC2 ? 'c2' : 'c1';
+        return `<span class="lg-chip"><span style="color:${dotCol}">&#9679;</span>${esc(c.label)}<span class="lg-ch-tag ${tagCls}">CH${c.ch}</span></span>`;
+      }),
       ...recentArr.slice(0, Math.max(0, 8 - liveChipItems.length)).map((c) => `<span class="lg-chip recent">${esc(c.label)}</span>`),
     ].join('');
     chipsEl.innerHTML = chipHtml || '<span class="lg-chip">Atlanta, GA</span>';
   }
   if (cntEl) cntEl.textContent = `${cityN} ${cityWord} · ${countryN} countries \u2197`;
 
+  // Update compact Channel 2 mini listener strip
+  const ch2Split = document.getElementById('ch2GeoSplit');
+  const ch2Chips = document.getElementById('ch2GeoMiniChips');
+  const ch2Cta = document.getElementById('ch2GeoMiniCta');
+  if (ch2Split) ch2Split.innerHTML = splitHtml;
+  if (ch2Chips) {
+    const recentArr = rows.filter((c) => !c.isLive);
+    const liveItems = individualLive.slice(0, 6);
+    const miniHtml = [
+      ...liveItems.map((c) => {
+        const isC2 = c.ch === 2;
+        const dotCol = isC2 ? '#ffb84d' : '#00f5a0';
+        return `<span class="ch2-mini-chip ${isC2 ? 'c2' : 'c1'}"><span style="color:${dotCol}">&#9679;</span>${esc(c.city || c.label)}<span class="lg-ch-tag ${isC2 ? 'c2' : 'c1'}">CH${c.ch}</span></span>`;
+      }),
+      ...recentArr.slice(0, Math.max(0, 5 - liveItems.length)).map((c) => `<span class="ch2-mini-chip">${esc(c.city || c.label)}</span>`),
+    ].join('');
+    ch2Chips.innerHTML = miniHtml || '<span class="ch2-mini-chip c2">Atlanta</span>';
+  }
+  if (ch2Cta) ch2Cta.textContent = `${cityN} ${cityWord} \u2197`;
+
   const list = document.getElementById('geoList');
   const unmappedLive = Math.max(0, liveTotal - geoLiveSum);
-  const liveRowHtml = individualLive.map((c) => `
+  const mappedCh2 = individualLive.filter((x) => x.ch === 2).length;
+  let unmappedCh2Left = Math.max(0, ch2Live - mappedCh2);
+  const liveRowHtml = individualLive.map((c) => {
+    const isC2 = c.ch === 2;
+    return `
       <div class="geo-row live">
         <div>
           <strong style="color:#fff">${esc(c.label)}</strong>
           <span style="color:var(--muted);margin-left:8px">${esc(String(c.sessions))} ${c.sessions === 1 ? 'visit' : 'visits'}</span>
         </div>
-        <span class="geo-tag">LIVE NOW</span>
+        <span class="geo-tag${isC2 ? ' c2' : ''}">${isC2 ? 'LIVE · CH 2 OMARCHY' : 'LIVE · CH 1 TALK'}</span>
       </div>
-    `);
+    `;
+  });
   for (let i = 0; i < unmappedLive; i++) {
+    const isC2 = unmappedCh2Left > 0;
+    if (isC2) unmappedCh2Left--;
     liveRowHtml.push(`
       <div class="geo-row live">
         <div>
           <strong style="color:#fff">Direct Audio Stream</strong>
           <span style="color:var(--muted);margin-left:8px">external player</span>
         </div>
-        <span class="geo-tag">LIVE NOW</span>
+        <span class="geo-tag${isC2 ? ' c2' : ''}">${isC2 ? 'LIVE · CH 2 OMARCHY' : 'LIVE · CH 1 TALK'}</span>
       </div>
     `);
   }
@@ -3988,7 +4099,10 @@ function linkify(txt) {
 
 async function pollNowPlaying() {
   try {
-    const r = await fetch(isTvMode ? '/api/now-playing?tv=1' : '/api/now-playing', { cache: 'no-store' });
+    const npUrl = isTvMode
+      ? '/api/now-playing?tv=1'
+      : ('/api/now-playing?ch=' + (activeChannel === 2 ? '2' : '1'));
+    const r = await fetch(npUrl, { cache: 'no-store' });
     if (!r.ok) return;
     const d = await r.json();
 
@@ -4014,7 +4128,7 @@ async function pollNowPlaying() {
     if (lockBtn) lockBtn.classList.toggle('unlocked', isBossViewer);
     if (lockLbl) lockLbl.textContent = isBossViewer ? 'FRED' : 'STUDIO';
 
-    if (d.geo) renderGeoPanel(d.geo, d.listeners);
+    if (d.geo) renderGeoPanel(d.geo, d.listeners, d.channelListeners);
 
     // Update live hex CPU/GPU/VRAM/RAM bars (ZERO disk!) + live Studio Factory pipeline ticker
     if (d.hexMetrics) {
@@ -4752,6 +4866,9 @@ loadCast().then(() => {
       if (!r.ok) return;
       ch2State = await r.json();
       ch2LastFetchAt = Date.now();
+      if (ch2State?.geo) {
+        renderGeoPanel(ch2State.geo, ch2State.channelListeners?.total, ch2State.channelListeners);
+      }
       renderCh2HeroAndStory();
       renderCh2Vault();
     } catch {}
@@ -4761,6 +4878,14 @@ loadCast().then(() => {
   ch2Btn?.addEventListener('click', () => switchChannel(2));
   ch2BackBtn?.addEventListener('click', () => switchChannel(1));
   ch2FooterBackBtn?.addEventListener('click', () => switchChannel(1));
+  const openMapFromCh2 = () => {
+    switchChannel(1);
+    document.querySelector('.tab-btn[data-tab="listeners"]')?.click();
+  };
+  document.getElementById('ch2GeoMini')?.addEventListener('click', openMapFromCh2);
+  document.getElementById('geoSummaryPill')?.addEventListener('click', () => {
+    if (activeChannel === 2) openMapFromCh2();
+  });
   ch2PlayBtn?.addEventListener('click', () => togglePlay());
   ch2VolSlider?.addEventListener('input', () => {
     audio.volume = Number(ch2VolSlider.value);

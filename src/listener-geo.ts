@@ -28,6 +28,7 @@ interface ActiveVisitor {
   lat: number;
   lon: number;
   lastSeenMs: number;
+  channel: 1 | 2;
 }
 
 interface ResolvedGeo {
@@ -40,6 +41,8 @@ interface ResolvedGeo {
 
 export interface ListenerAtlasSnapshot {
   liveCount: number;
+  ch1Count: number;
+  ch2Count: number;
   liveCities: Array<{
     key: string;
     label: string;
@@ -49,6 +52,8 @@ export interface ListenerAtlasSnapshot {
     lat: number;
     lon: number;
     listeners: number;
+    ch1Listeners: number;
+    ch2Listeners: number;
   }>;
   recentCities: Array<{
     key: string;
@@ -62,6 +67,8 @@ export interface ListenerAtlasSnapshot {
     lastSeen: string;
     isLive: boolean;
     liveListeners: number;
+    ch1Listeners: number;
+    ch2Listeners: number;
   }>;
   stats: {
     uniqueCities: number;
@@ -204,6 +211,7 @@ export class ListenerGeoAtlas {
               lat: rec.lat,
               lon: rec.lon,
               lastSeenMs: rec.lastSeenMs,
+              channel: rec.channel === 2 ? 2 : 1,
             });
           }
         }
@@ -293,7 +301,7 @@ export class ListenerGeoAtlas {
     }, 3000);
   }
 
-  private applyResolvedVisit(visitorId: string, geo: ResolvedGeo): void {
+  private applyResolvedVisit(visitorId: string, geo: ResolvedGeo, channel: 1 | 2 = 1): void {
     const city = geo.city.trim();
     const region = geo.region.trim();
     const country = geo.country.trim().toUpperCase();
@@ -312,6 +320,7 @@ export class ListenerGeoAtlas {
       lat: Number(geo.lat.toFixed(3)),
       lon: Number(geo.lon.toFixed(3)),
       lastSeenMs: nowMs,
+      channel,
     });
 
     // Industry-standard session rule: ONLY count a new visit if this visitor has been
@@ -382,7 +391,7 @@ export class ListenerGeoAtlas {
     return null;
   }
 
-  recordVisit(req: Request, rawPeerIp: string, isVerifiedLan: boolean): void {
+  recordVisit(req: Request, rawPeerIp: string, isVerifiedLan: boolean, channel: 1 | 2 = 1): void {
     if (isInternalNonListener(req, rawPeerIp)) return;
 
     const peer = rawPeerIp.replace(/^::ffff:/, '').trim();
@@ -401,7 +410,7 @@ export class ListenerGeoAtlas {
 
     // 1. Fast path: Cloudflare managed location headers present
     if (cfCity && Number.isFinite(cfLat) && Number.isFinite(cfLon)) {
-      this.applyResolvedVisit(visitorId, { city: cfCity, region: cfRegion, country: cfCountry, lat: cfLat, lon: cfLon });
+      this.applyResolvedVisit(visitorId, { city: cfCity, region: cfRegion, country: cfCountry, lat: cfLat, lon: cfLon }, channel);
       return;
     }
 
@@ -410,7 +419,7 @@ export class ListenerGeoAtlas {
       const nowMs = Date.now();
       const cached = this.ipGeoCache.get(clientIp);
       if (cached && cached.expiresAt > nowMs) {
-        if (cached.geo) this.applyResolvedVisit(visitorId, cached.geo);
+        if (cached.geo) this.applyResolvedVisit(visitorId, cached.geo, channel);
         return;
       }
       if (!this.inFlightLookups.has(clientIp)) {
@@ -426,7 +435,7 @@ export class ListenerGeoAtlas {
               expiresAt: Date.now() + (geo ? IP_CACHE_TTL_MS : IP_FAIL_TTL_MS),
             });
             if (geo) {
-              this.applyResolvedVisit(visitorId, geo);
+              this.applyResolvedVisit(visitorId, geo, channel);
             }
           })
           .finally(() => {
@@ -438,28 +447,54 @@ export class ListenerGeoAtlas {
 
     // 3. Direct LAN / Tailnet verified Fred browser -> Atlanta Studio HQ
     if (isVerifiedLan) {
-      this.applyResolvedVisit(visitorId, {
-        city: 'Atlanta',
-        region: 'GA',
-        country: 'US',
-        lat: 33.749,
-        lon: -84.388,
-      });
+      this.applyResolvedVisit(
+        visitorId,
+        {
+          city: 'Atlanta',
+          region: 'GA',
+          country: 'US',
+          lat: 33.749,
+          lon: -84.388,
+        },
+        channel,
+      );
     }
   }
 
   getSnapshot(): ListenerAtlasSnapshot {
     const nowMs = Date.now();
-    const liveMap = new Map<string, { city: string; region: string; country: string; lat: number; lon: number; listeners: number }>();
+    const liveMap = new Map<
+      string,
+      { city: string; region: string; country: string; lat: number; lon: number; listeners: number; ch1Listeners: number; ch2Listeners: number }
+    >();
 
+    let ch1Count = 0;
+    let ch2Count = 0;
     for (const [vid, v] of this.active.entries()) {
       if (nowMs - v.lastSeenMs > ACTIVE_TTL_MS) {
         this.active.delete(vid);
         continue;
       }
+      const isCh2 = v.channel === 2;
+      if (isCh2) ch2Count += 1;
+      else ch1Count += 1;
       const cur = liveMap.get(v.key);
-      if (cur) cur.listeners += 1;
-      else liveMap.set(v.key, { city: v.city, region: v.region, country: v.country, lat: v.lat, lon: v.lon, listeners: 1 });
+      if (cur) {
+        cur.listeners += 1;
+        if (isCh2) cur.ch2Listeners += 1;
+        else cur.ch1Listeners += 1;
+      } else {
+        liveMap.set(v.key, {
+          city: v.city,
+          region: v.region,
+          country: v.country,
+          lat: v.lat,
+          lon: v.lon,
+          listeners: 1,
+          ch1Listeners: isCh2 ? 0 : 1,
+          ch2Listeners: isCh2 ? 1 : 0,
+        });
+      }
     }
 
     const liveCities = Array.from(liveMap.entries())
@@ -490,6 +525,8 @@ export class ListenerGeoAtlas {
         lastSeen: c.lastSeen,
         isLive: liveMap.has(c.key),
         liveListeners: liveMap.get(c.key)?.listeners || 0,
+        ch1Listeners: liveMap.get(c.key)?.ch1Listeners || 0,
+        ch2Listeners: liveMap.get(c.key)?.ch2Listeners || 0,
       }));
 
     const countries = new Set<string>();
@@ -501,6 +538,8 @@ export class ListenerGeoAtlas {
 
     return {
       liveCount: liveCities.reduce((a, b) => a + b.listeners, 0),
+      ch1Count,
+      ch2Count,
       liveCities,
       recentCities,
       stats: {

@@ -101,4 +101,28 @@ describe('ListenerGeoAtlas live counts, dedupe & bot filtering', () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  test('tracks per-channel live counts (CH 1 vs CH 2) across cities and restarts', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'nixfm-geo-ch-'));
+    try {
+      const atlas = new ListenerGeoAtlas(dir);
+      await atlas.load();
+      atlas.recordVisit(makeCfReq('https://radio.nixfred.com/api/now-playing?ch=1', '198.51.100.11', 'Mozilla/5.0', 'Atlanta', 'GA', '33.749', '-84.388'), '10.0.0.47', false, 1);
+      atlas.recordVisit(makeCfReq('https://radio.nixfred.com/api/ch2/state', '198.51.100.12', 'Mozilla/5.0', 'Atlanta', 'GA', '33.749', '-84.388'), '10.0.0.47', false, 2);
+      atlas.recordVisit(makeCfReq('https://radio.nixfred.com/omarchy.mp3', '198.51.100.13', 'Mozilla/5.0', 'Zurich', 'ZH', '47.376', '8.541'), '10.0.0.47', false, 2);
+
+      const snap = atlas.getSnapshot();
+      expect(snap.liveCount).toBe(3);
+      expect(snap.ch1Count).toBe(1);
+      expect(snap.ch2Count).toBe(2);
+      const atl = snap.liveCities.find((c) => c.city === 'Atlanta');
+      expect(atl?.ch1Listeners).toBe(1);
+      expect(atl?.ch2Listeners).toBe(1);
+      const zur = snap.liveCities.find((c) => c.city === 'Zurich');
+      expect(zur?.ch2Listeners).toBe(1);
+      expect(zur?.ch1Listeners).toBe(0);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });

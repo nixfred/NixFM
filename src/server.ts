@@ -375,12 +375,16 @@ interface NowPlayingState {
   segment: SegmentMeta | null;
   startedAtMs: number;
   listeners: number;
+  ch1Listeners: number;
+  ch2Listeners: number;
 }
 
 let current: NowPlayingState = {
   segment: null,
   startedAtMs: Date.now(),
   listeners: 0,
+  ch1Listeners: 0,
+  ch2Listeners: 0,
 };
 
 // Audio pipeline latency compensation: Icecast2 burst-size=131072 bytes @ 192 kbps (24 KB/s) = 5.46s
@@ -517,7 +521,13 @@ const NOW_AIRING_FILE = join(STATE_DIR, 'now-airing.json');
 try {
   const saved = JSON.parse(await readFile(NOW_AIRING_FILE, 'utf8')) as { segment?: SegmentMeta; startedAtMs?: number };
   if (saved?.segment) {
-    current = { segment: saved.segment, startedAtMs: Number(saved.startedAtMs || Date.now()), listeners: 0 };
+    current = {
+      segment: saved.segment,
+      startedAtMs: Number(saved.startedAtMs || Date.now()),
+      listeners: 0,
+      ch1Listeners: 0,
+      ch2Listeners: 0,
+    };
     recordAiringTimeline(saved.segment, current.startedAtMs);
     console.log(`[server] restored airing segment: ${saved.segment.id} (${saved.segment.title})`);
   }
@@ -718,9 +728,18 @@ setInterval(async () => {
     const data = (await res.json()) as any;
     const src = data?.icestats?.source;
     const list = Array.isArray(src) ? src : src ? [src] : [];
-    let total = list.reduce((sum: number, s: any) => sum + Number(s?.listeners || 0), 0);
+    let ch1 = 0;
+    let ch2 = 0;
+    let other = 0;
+    for (const s of list) {
+      const mount = String(s?.listenurl || '');
+      const n = Number(s?.listeners || 0);
+      if (mount.endsWith('/omarchy.mp3')) ch2 += n;
+      else if (mount.endsWith('/stream.mp3')) ch1 += n;
+      else other += n;
+    }
     // Subtract internal direct-to-Icecast encoders (e.g. nixfm-youtube FFmpeg Lavf pulling from Edge :8000)
-    if (total > 0 && ICECAST_ADMIN_PASSWORD) {
+    if (ch1 > 0 && ICECAST_ADMIN_PASSWORD) {
       try {
         const auth = Buffer.from(`admin:${ICECAST_ADMIN_PASSWORD}`).toString('base64');
         const cRes = await fetch(`${ICECAST_URL}/admin/listclients?mount=/stream.mp3`, {
@@ -731,11 +750,13 @@ setInterval(async () => {
           const xml = await cRes.text();
           const uas = [...xml.matchAll(/<UserAgent>([^<]*)<\/UserAgent>/g)].map((m) => m[1] || '');
           const internalDirect = uas.filter((ua) => ICECAST_RELAY_UA_RE.test(ua)).length;
-          total = Math.max(0, total - internalDirect);
+          ch1 = Math.max(0, ch1 - internalDirect);
         }
       } catch {}
     }
-    current.listeners = total;
+    current.ch1Listeners = ch1;
+    current.ch2Listeners = ch2;
+    current.listeners = ch1 + ch2 + other;
   } catch {}
 }, 5000);
 
@@ -1921,16 +1942,20 @@ Bun.serve({
         votes: pollState.votes[id] || 0,
       }));
       const verifiedFred = isDirectVerifiedFred(req, peerIp);
-      geoAtlas.recordVisit(req, peerIp, verifiedFred);
+      const reqChannel: 1 | 2 = url.searchParams.get('ch') === '2' ? 2 : 1;
+      geoAtlas.recordVisit(req, peerIp, verifiedFred, reqChannel);
       const [bmSummary, pipeOdo] = await Promise.all([
         clipEngine.getBookmarkSummary(),
         readPipelineAndOdometer(),
       ]);
+      const ch1Now = Math.max(0, current.ch1Listeners - activeInternalStreamRelays);
+      const ch2Now = Math.max(0, current.ch2Listeners);
       return Response.json(
         {
           station: 'NIX/FM',
           tagline: '24/7 Talk Radio from the Nix Universe',
-          listeners: Math.max(0, current.listeners - activeInternalStreamRelays),
+          listeners: ch1Now + ch2Now,
+          channelListeners: { ch1: ch1Now, ch2: ch2Now, total: ch1Now + ch2Now },
           verifiedFredViewer: verifiedFred,
           bookmarkCount: bmSummary ? bmSummary.count : 0,
           bookmarkedSegmentIds: verifiedFred && bmSummary ? bmSummary.segmentIds : [],
@@ -2378,9 +2403,9 @@ Bun.serve({
       try {
         const verifiedFred = isDirectVerifiedFred(req, peerIp);
         if (!isInternalRelay) {
-          geoAtlas.recordVisit(req, peerIp, verifiedFred);
+          geoAtlas.recordVisit(req, peerIp, verifiedFred, 2);
           keepAlive = setInterval(() => {
-            geoAtlas.recordVisit(req, peerIp, verifiedFred);
+            geoAtlas.recordVisit(req, peerIp, verifiedFred, 2);
           }, 30_000);
         }
         const timerRef = keepAlive;
@@ -2419,6 +2444,12 @@ Bun.serve({
     if (path === '/api/ch2/state' && req.method === 'GET') {
       const host = (req.headers.get('host') || '').toLowerCase();
       const publicOrigin = host.startsWith('nixfm.') ? 'https://nixfm.nixfred.com' : 'https://radio.nixfred.com';
+      const verifiedFred = isDirectVerifiedFred(req, peerIp);
+      geoAtlas.recordVisit(req, peerIp, verifiedFred, 2);
+      const ch1Now = Math.max(0, current.ch1Listeners - activeInternalStreamRelays);
+      const ch2Now = Math.max(0, current.ch2Listeners);
+      const geoSnap = geoAtlas.getSnapshot();
+      const channelListeners = { ch1: ch1Now, ch2: ch2Now, total: ch1Now + ch2Now };
       const { lore, manifest, clock } = await getCh2Assets();
       if (!manifest) {
         return Response.json(
@@ -2429,6 +2460,8 @@ Bun.serve({
             host: 'DJ nixfred',
             hostX: '@nixfred',
             streamUrl: '/omarchy.mp3',
+            channelListeners,
+            geo: geoSnap,
             totalTracks: lore.length,
             tracks: lore.map((t) => ({ ...t, hasMp4: false, downloadMp4Url: null, videoUrl: null, audioUrl: null })),
           },
@@ -2436,7 +2469,10 @@ Bun.serve({
         );
       }
       const state = computeLiveCh2State(manifest, lore, clock, publicOrigin, Date.now());
-      return Response.json(state, { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } });
+      return Response.json(
+        { ...state, channelListeners, geo: geoSnap },
+        { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
+      );
     }
 
     // Channel 2 per-track downloadable MP4, inline MP4 player, and mastered MP3 episode
