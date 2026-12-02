@@ -11,6 +11,7 @@
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { lookupCastProfile } from './cast-lore.ts';
+import { buildCanonicalFactAnchor, factCheckScriptTurns, type FactCheckLlmFn } from './fact-check.ts';
 import { scrubActivityString, type ScrubbedActivityItem } from './larry-activity.ts';
 import type { HostInfo, SegmentMeta, TranscriptLine } from './producer.ts';
 import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
@@ -54,7 +55,7 @@ export interface LarryMirrorDeps {
   queueDir: string;
   repoDir: string;
   larryVoice: string;
-  ollamaChat: (system: string, user: string, maxTokens?: number) => Promise<string>;
+  ollamaChat: FactCheckLlmFn;
   stitchSpokenMp3: (
     items: MirrorStitchItem[],
     workDir: string,
@@ -473,7 +474,9 @@ HARD RULES:
 - NEVER trash listeners or real people — critique only segments, scripts, and the system.
 - EVERY line MUST start with "${cLabel}: " or "LARRY: " (exact prefix, plain spoken radio English, natural contractions, no markdown, no stage directions, no dad jokes, no "wild"/"insane"/"crazy"/"mind-blowing", avoid "live" as an adjective).`;
 
-  const user = `REAL SHOW MOMENTS FROM THE LAST 24 HOURS:
+  const user = `${buildCanonicalFactAnchor()}
+
+REAL SHOW MOMENTS FROM THE LAST 24 HOURS:
 ${momentsBlock}
 
 OBSERVED REAL WEAKNESS TO POKE AT:
@@ -495,7 +498,19 @@ Write the 10-to-14-turn "Larry Looks in the Mirror" segment between LARRY and ${
     throw new Error(`[mirror] parsed too few dialogue turns (${turns.length})`);
   }
 
-  const capped = finalizeMirrorTurns(turns);
+  const cappedRaw = finalizeMirrorTurns(turns);
+  const mirrorFc = await factCheckScriptTurns({
+    turns: cappedRaw.map((t) => ({
+      ...t,
+      name: t.speaker === 'host1' ? criticHost.name : 'Larry',
+    })),
+    segmentType: 'larry-mirror',
+    title: `Larry Looks in the Mirror (with ${criticHost.name})`,
+    groundingContext: `MOMENTS:\n${momentsBlock}\nCOMMITS:\n${commitsBlock}`,
+    ollamaChat: deps.ollamaChat,
+    stateDir: deps.stateDir,
+  });
+  const capped = mirrorFc.turns.map((t) => ({ speaker: t.speaker, text: t.text }));
   const larryHost: HostInfo = { slot: 'host2', name: 'Larry', role: 'Special Guest Critic', voice: deps.larryVoice };
   const usedSfx = new Set<SfxKind>();
   const openSfx = pickFallbackSfx('larry', usedSfx, 'open');

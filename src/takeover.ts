@@ -10,6 +10,7 @@
 
 import { copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { buildCanonicalFactAnchor, factCheckScriptTurns, type FactCheckLlmFn } from './fact-check.ts';
 import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
 import type { TopicBrief } from './sources.ts';
 import {
@@ -169,7 +170,7 @@ export interface TakeoverDeps {
   tmpDir: string;
   queueDir: string;
   timeOffsetMin: number;
-  ollamaChat: (system: string, user: string, maxTokens?: number) => Promise<string>;
+  ollamaChat: FactCheckLlmFn;
   synthesizeTurn: (text: string, voice: string, outWav: string) => Promise<number>;
   probeDuration: (path: string) => Promise<number>;
   runCmd: (cmd: string[]) => Promise<{ code: number; stdout: string; stderr: string }>;
@@ -869,7 +870,7 @@ export async function buildTakeoverSegment(
   const avoidList = await scheduler.recentAvoidList();
   const { system, user: baseUser } = buildTakeoverPrompts(effectiveFormat, effectiveScenario, topic, h1, h2, atlantaNow, avoidList);
   const liveHexLine = deps.fetchHexAside ? await deps.fetchHexAside().catch(() => '') : '';
-  const user = liveHexLine ? `${baseUser}\n${liveHexLine}` : baseUser;
+  const user = `${buildCanonicalFactAnchor()}\n\n${liveHexLine ? `${baseUser}\n${liveHexLine}` : baseUser}`;
 
   const pirateVoice = PIRATE_VOICES[Math.floor(Math.random() * PIRATE_VOICES.length)]!;
   const extraSpeaker =
@@ -917,6 +918,23 @@ export async function buildTakeoverSegment(
 
   // Guarantee EVERY takeover has crisp, grounded studio/glitch SFX (6 to 9 cues, ZERO Star Wars lasers)
   parsedItems = ensureTakeoverSfx(parsedItems, 6, 9);
+
+  // Run station-wide self-fact-check on takeover dialogue turns before TTS
+  const takeoverTurnList = parsedItems
+    .filter((i): i is Extract<ScriptItem, { kind: 'turn' }> => i.kind === 'turn')
+    .map((t) => ({ speaker: t.speaker, name: t.name, text: t.text }));
+  const takeoverFc = await factCheckScriptTurns({
+    turns: takeoverTurnList,
+    segmentType: `takeover-f${effectiveFormat}`,
+    title: `${effectiveScenario.title}: ${topic.title}`,
+    groundingContext: `TOPIC: ${topic.title}\nSCENARIO: ${effectiveScenario.title}\nFACTS:\n${(topic.facts || []).join('\n')}`,
+    ollamaChat: deps.ollamaChat,
+    stateDir: deps.stateDir,
+  });
+  let ti = 0;
+  parsedItems = parsedItems.map((item) =>
+    item.kind === 'turn' ? { ...item, text: takeoverFc.turns[ti++]!.text } : item,
+  );
 
   const targetDir = opts.outDir || deps.queueDir;
   await mkdir(targetDir, { recursive: true });

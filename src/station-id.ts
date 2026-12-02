@@ -5,6 +5,7 @@
 
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { buildCanonicalFactAnchor, factCheckScriptTurns, type FactCheckLlmFn } from './fact-check.ts';
 import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
 import type { HostInfo, SegmentMeta, TranscriptLine } from './producer.ts';
 import type { SegmentArtRequest, SegmentArtResult } from './segment-art.ts';
@@ -15,7 +16,7 @@ export interface StationIdDeps {
   tmpDir: string;
   queueDir: string;
   timeOffsetMin: number;
-  ollamaChat: (system: string, user: string, maxTokens?: number) => Promise<string>;
+  ollamaChat: FactCheckLlmFn;
   synthesizeTurn: (text: string, voice: string, outWav: string) => Promise<number>;
   probeDuration: (path: string) => Promise<number>;
   runCmd: (cmd: string[]) => Promise<{ code: number; stdout: string; stderr: string }>;
@@ -177,7 +178,9 @@ MUST include:
 4. Keep it sleek, modern cyberpunk FM radio — zero cheesy radio clichés, zero "wild"/"terrifying"/"insane", never use "live" as an adjective (say "on the air").
 Output plain spoken text only. No markdown, no labels, no stage directions, no quotes.`;
 
-  const user = `TIME: ${timeInfo.weekday}, ${timeInfo.spokenHour}
+  const user = `${buildCanonicalFactAnchor()}
+
+TIME: ${timeInfo.weekday}, ${timeInfo.spokenHour}
 ATLANTA WEATHER: ${weather || 'unavailable (skip weather smoothly)'}
 UPCOMING EVENT NOTE: ${timeInfo.sundaySpaceNote || 'none'}
 
@@ -192,6 +195,15 @@ Write the crisp 12-to-18-second Station ID now.`;
   if (script.length < 30) {
     script = `You are locked into NIX/FM at radio.nixfred.com. It is ${timeInfo.spokenHour}${weather ? ` with ${weather}` : ''}. ${timeInfo.sundaySpaceNote || 'Nonstop Linux, Omarchy, and AI talk keeps rolling right now.'}`;
   }
+  const sidFc = await factCheckScriptTurns({
+    turns: [{ speaker: 'announcer', name: voiceHost.name, text: script }],
+    segmentType: 'station-id',
+    title: `Station ID (${timeInfo.spokenHour})`,
+    groundingContext: `TIME: ${timeInfo.weekday}, ${timeInfo.spokenHour}\nWEATHER: ${weather || 'none'}\nEVENT: ${timeInfo.sundaySpaceNote || 'none'}`,
+    ollamaChat: deps.ollamaChat,
+    stateDir: deps.stateDir,
+  });
+  script = sidFc.turns[0]?.text || script;
 
   const targetDir = opts.outDir || deps.queueDir;
   await mkdir(targetDir, { recursive: true });

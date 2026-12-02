@@ -13,6 +13,7 @@
 
 import { copyFile, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { buildCanonicalFactAnchor, factCheckScriptTurns, type FactCheckLlmFn } from './fact-check.ts';
 import type { HostInfo, SegmentMeta, SpeakerSlot, TranscriptLine } from './producer.ts';
 import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
 import type { SegmentArtRequest, SegmentArtResult } from './segment-art.ts';
@@ -674,7 +675,7 @@ export interface StreetAtlDeps {
   queueDir: string;
   priorityDir: string;
   larryVoice: string;
-  ollamaChat: (system: string, user: string, maxTokens?: number) => Promise<string>;
+  ollamaChat: FactCheckLlmFn;
   synthesizeTurn: (text: string, voice: string, outWav: string) => Promise<number>;
   probeDuration: (filePath: string) => Promise<number>;
   runCmd: (args: string[]) => Promise<{ code: number; stdout: string; stderr: string }>;
@@ -1124,7 +1125,7 @@ export async function buildStreetAtlSegment(
           attempt === 1
             ? ''
             : '\n\nIMPORTANT RETRY NOTE: Write ONE complete, rich, continuous 12-turn conversation of at least 420 words in a single pass. Every tip MUST directly answer what the guest just brought up, with zero repeated tips and exactly ONE clean ending.';
-        const raw = await deps.ollamaChat(sysPrompt, userPrompt + extraNudge, 2600);
+        const raw = await deps.ollamaChat(sysPrompt, `${buildCanonicalFactAnchor()}\n\n${userPrompt}${extraNudge}`, 2600);
         const candidate = sanitizeStreetActTurns(parseStreetTurns(raw, allowedGuest, guestName), actNum);
         if (countWords(candidate) > countWords(best)) {
           best = candidate;
@@ -1193,6 +1194,26 @@ export async function buildStreetAtlSegment(
         text: `Appreciate you stopping to talk shop out here at ${landmark.name}, ${guest2Cast.name}. For everyone listening live at radio.nixfred.com, hit that Post Clip to X button if you picked up a new AI trick today, and let us toss it back to Official Omarchy Radio!`,
       });
     }
+    // Run station-wide self-fact-check across both Atlanta field acts before TTS
+    const combinedStreet = [
+      ...act1Turns.map((t) => ({ ...t, name: t.speaker === 'LARRY' ? 'Larry' : guest1Cast.name })),
+      ...act2Turns.map((t) => ({ ...t, name: t.speaker === 'LARRY' ? 'Larry' : guest2Cast.name })),
+    ];
+    const streetFc = await factCheckScriptTurns({
+      turns: combinedStreet,
+      segmentType: 'street-atl',
+      title: `Larry on the Streets of ATL: ${landmark.name}`,
+      groundingContext: `LANDMARK: ${landmark.name} (${landmark.neighborhood})\nACT 1 GUEST: ${guest1Cast.name} (${basic.role}, ${basic.tool})\nACT 2 GUEST: ${guest2Cast.name} (${expert.role})`,
+      ollamaChat: deps.ollamaChat,
+      stateDir: deps.stateDir,
+    });
+    for (let i = 0; i < act1Turns.length; i++) {
+      act1Turns[i]!.text = streetFc.turns[i]!.text;
+    }
+    for (let i = 0; i < act2Turns.length; i++) {
+      act2Turns[i]!.text = streetFc.turns[act1Turns.length + i]!.text;
+    }
+
     console.log(
       `[street-atl] Local Ollama script ready: act1=${act1Turns.length}t/${countWords(act1Turns)}w, act2=${act2Turns.length}t/${countWords(act2Turns)}w (total=${countWords(act1Turns) + countWords(act2Turns)} words)`,
     );

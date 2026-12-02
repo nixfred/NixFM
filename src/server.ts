@@ -15,6 +15,7 @@ import {
   saveDevBaitStatus,
   updateDevBaitStatus,
 } from './dev-bait.ts';
+import { readFactCheckStatsFromDisk } from './fact-check.ts';
 import { isInternalNonListener, ListenerGeoAtlas } from './listener-geo.ts';
 import {
   computeLiveCh2State,
@@ -1249,6 +1250,7 @@ Bun.serve({
     }
 
     if (path === '/api/health') {
+      const fcStats = await readFactCheckStatsFromDisk(STATE_DIR);
       return Response.json(
         {
           status: 'on-air',
@@ -1257,6 +1259,16 @@ Bun.serve({
           currentType: current.segment?.type || 'warming-up',
           ragChunks: rag.count(),
           standbyBufferTrack: standbyBufferTrack ? `${standbyBufferTrack.title} — ${standbyBufferTrack.artist}` : null,
+          factCheck: fcStats
+            ? {
+                totalChecked: fcStats.totalChecked,
+                totalPassedClean: fcStats.totalPassedClean,
+                totalFixedByLlm: fcStats.totalFixedByLlm,
+                totalFixedByFallback: fcStats.totalFixedByFallback,
+                totalIssuesCaught: fcStats.totalIssuesCaught,
+                lastCheckedAt: fcStats.lastCheckedAt,
+              }
+            : null,
         },
         { headers: CORS_HEADERS },
       );

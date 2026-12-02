@@ -5,6 +5,7 @@
 
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { buildCanonicalFactAnchor, factCheckScriptTurns, type FactCheckLlmFn } from './fact-check.ts';
 import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
 import type { SegmentMeta, TranscriptLine } from './producer.ts';
 import type { SegmentArtRequest, SegmentArtResult } from './segment-art.ts';
@@ -15,7 +16,7 @@ export interface LarryDropInDeps {
   tmpDir: string;
   queueDir: string;
   larryVoice: string;
-  ollamaChat: (system: string, user: string, maxTokens?: number) => Promise<string>;
+  ollamaChat: FactCheckLlmFn;
   synthesizeTurn: (text: string, voice: string, outWav: string) => Promise<number>;
   probeDuration: (path: string) => Promise<number>;
   runCmd: (cmd: string[]) => Promise<{ code: number; stdout: string; stderr: string }>;
@@ -269,7 +270,9 @@ VOICE & STYLE:
 
   const liveHexLine = deps.fetchHexAside ? await deps.fetchHexAside().catch(() => '') : '';
   const larryActivityBlock = deps.fetchLarryActivity ? await deps.fetchLarryActivity().catch(() => '') : '';
-  const user = `TOPIC: ${seed.title}
+  const user = `${buildCanonicalFactAnchor()}
+
+TOPIC: ${seed.title}
 DIRECTION: ${seed.prompt}
 CLICKABLE BROWSER URL: ${seed.sourceUrl}${liveHexLine ? `\n${liveHexLine}` : ''}${larryActivityBlock ? `\n\n${larryActivityBlock}` : ''}
 
@@ -278,6 +281,15 @@ Write Larry's 105-to-140-word solo broadcast drop-in now.`;
   const raw = await deps.ollamaChat(system, user, 420);
   let script = mixUpOverusedAdjectives(cleanDisplay(raw.replace(/^["']|["']$/g, '').replace(/^LARRY\s*:\s*/i, '')));
   if (script.length < 80) throw new Error('Larry solo drop-in script too short');
+  const fc = await factCheckScriptTurns({
+    turns: [{ speaker: 'host1', name: 'Larry', text: script }],
+    segmentType: 'larry-dropin',
+    title: seed.title,
+    groundingContext: `TOPIC: ${seed.title}\nDIRECTION: ${seed.prompt}\nURL: ${seed.sourceUrl}`,
+    ollamaChat: deps.ollamaChat,
+    stateDir: deps.stateDir,
+  });
+  script = fc.turns[0]?.text || script;
   if (!/\bclick\b/i.test(script)) {
     script = `${script.replace(/\s+$/, '')} You can click the link right there in your browser to check out the page while NIX/FM rolls on.`;
   }

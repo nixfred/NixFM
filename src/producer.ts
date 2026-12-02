@@ -42,6 +42,13 @@ import {
 import { buildStationIdSegment, StationIdScheduler, type StationIdDeps } from './station-id.ts';
 import { buildStreetAtlSegment, StreetAtlScheduler, type StreetAtlDeps } from './street-atl.ts';
 import { buildTakeoverSegment, TakeoverScheduler, type TakeoverDeps, type TakeoverFormat } from './takeover.ts';
+import {
+  applyDeterministicFactFallback,
+  buildCanonicalFactAnchor,
+  cleanStrayQuotes,
+  detectDeterministicFactErrors,
+  factCheckScriptTurns,
+} from './fact-check.ts';
 import { checkUrlLive, verifyAndSanitizeTextUrls, verifyDialogueTurns } from './urlguard.ts';
 
 const STATE_DIR = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
@@ -638,7 +645,12 @@ async function setPipelineStage(
   await writeFileAtomic(PIPELINE_FILE, JSON.stringify(payload)).catch(() => {});
 }
 
-async function ollamaChat(system: string, user: string, maxTokens = 1800): Promise<string> {
+async function ollamaChat(
+  system: string,
+  user: string,
+  maxTokens = 1800,
+  opts?: { temperature?: number; stageLabel?: string },
+): Promise<string> {
   const baseModels = [PRIMARY_MODEL, FALLBACK_MODEL, 'gpt-oss:20b'].filter((m, i, a) => Boolean(m) && a.indexOf(m) === i);
   // Check which model is ALREADY warm in VRAM on hex so we avoid slow 30-40GB VRAM swaps when hex is busy!
   let models = [...baseModels];
@@ -653,38 +665,42 @@ async function ollamaChat(system: string, user: string, maxTokens = 1800): Promi
     }
   } catch {}
 
+  const temperature = opts?.temperature ?? 0.72;
+  const isStrictAudit = temperature <= 0.25;
+  const minReplyChars = isStrictAudit ? 12 : 80;
+
   let lastErr: unknown = null;
   for (const model of models) {
     try {
       const t0 = Date.now();
-      void setPipelineStage('scripting', `Writing next script on ${model}...`, { model });
+      void setPipelineStage('scripting', opts?.stageLabel || `Writing next script on ${model}...`, { model });
       const res = await fetch(`${OLLAMA_URL}/v1/chat/completions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ollama' },
         body: JSON.stringify({
           model,
-          temperature: 0.72,
-          presence_penalty: 0.35,
-          frequency_penalty: 0.35,
+          temperature,
+          presence_penalty: isStrictAudit ? 0 : 0.35,
+          frequency_penalty: isStrictAudit ? 0 : 0.35,
           max_tokens: maxTokens,
           messages: [
             { role: 'system', content: system },
             { role: 'user', content: user },
           ],
         }),
-        signal: AbortSignal.timeout(75_000),
+        signal: AbortSignal.timeout(isStrictAudit ? 45_000 : 75_000),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
       const data = (await res.json()) as any;
       const content = String(data?.choices?.[0]?.message?.content || '').trim();
-      if (content.length > 80) {
+      if (content.length >= minReplyChars) {
         const elapsedSec = Math.max(0.2, (Date.now() - t0) / 1000);
         const compTokens = Number(data?.usage?.completion_tokens) || Math.round(content.length / 4);
         const totalTokens = Number(data?.usage?.total_tokens) || Math.round((system.length + user.length + content.length) / 4);
         const tokPerSec = Number((compTokens / elapsedSec).toFixed(1));
         void bumpOdometer({ totalTokens, lastTokPerSec: tokPerSec });
         void setPipelineStage('scripting', `Script ready (${compTokens} tok @ ${tokPerSec} tok/s)`, { model, tokPerSec });
-        console.log(`[llm] ok model=${model} chars=${content.length} tok=${compTokens} rate=${tokPerSec}tok/s`);
+        console.log(`[llm] ok model=${model} temp=${temperature} chars=${content.length} tok=${compTokens} rate=${tokPerSec}tok/s`);
         return content;
       }
       throw new Error(`empty/short reply from ${model}`);
@@ -717,8 +733,16 @@ function pickProsodyTemp(text: string): number {
 }
 
 async function synthesizeTurn(text: string, voice: string, outWav: string): Promise<number> {
-  const spoken = prepareForTts(text, voice);
-  const temp = pickProsodyTemp(text);
+  // Last-line-of-defense deterministic canonical fact guard before ANY line ever hits TTS!
+  const safeTurn = applyDeterministicFactFallback([
+    { speaker: voice === LARRY_GUEST_VOICE ? 'Larry' : 'host', name: voice === LARRY_GUEST_VOICE ? 'Larry' : 'Host', text },
+  ]);
+  const safeText = safeTurn.turns[0]?.text || cleanStrayQuotes(text);
+  if (safeTurn.patchedCount > 0) {
+    console.warn(`[fact-check-tts-guard] patched last-line canonical error (${safeTurn.patchedCodes.join(', ')})`);
+  }
+  const spoken = prepareForTts(safeText, voice);
+  const temp = pickProsodyTemp(safeText);
   // Slower, warmer, natural conversational pace for Larry (0.92x instead of rushed 1.06x)
   const speed = voice === LARRY_GUEST_VOICE ? 0.92 : 1.0;
   const res = await fetch(`${KOKORO_URL}/speak`, {
@@ -970,6 +994,20 @@ async function stitchSpokenMp3Inner(
   let sfxIdx = 0;
 
   const totalTurns = items.filter((x) => x.kind === 'turn' || x.kind === 'rawAudio').length;
+  // Last-line-of-defense deterministic canonical fact guard across ALL stitched turns (covers every segment type!)
+  const stitchTurnItems = items.filter((x): x is Extract<StitchItem, { kind: 'turn' }> => x.kind === 'turn');
+  if (stitchTurnItems.length > 0) {
+    const guarded = applyDeterministicFactFallback(stitchTurnItems);
+    if (guarded.patchedCount > 0) {
+      console.warn(`[fact-check-stitch-guard] patched ${guarded.patchedCount} turn(s) before TTS (${guarded.patchedCodes.join(', ')})`);
+    }
+    let gi = 0;
+    for (const it of items) {
+      if (it.kind === 'turn') {
+        it.text = guarded.turns[gi++]!.text;
+      }
+    }
+  }
   void setPipelineStage('voicing', `Synthesizing ${totalTurns} voice turns + painting local GPU art...`);
 
   for (let i = 0; i < items.length; i++) {
@@ -1288,7 +1326,10 @@ FORMAT RULES (STRICT):
   const larryActivityBlock = isLarryGuest ? await larryActivityFeed.buildPromptBlock('talk').catch(() => '') : '';
 
   const convoVibe = nextConvoVibe();
-  const user = `${loreBlock}${liveHexLine ? `\n${liveHexLine}` : ''}${larryActivityBlock ? `\n\n${larryActivityBlock}` : ''}
+  const canonicalFactAnchor = buildCanonicalFactAnchor();
+  const user = `${canonicalFactAnchor}
+
+${loreBlock}${liveHexLine ? `\n${liveHexLine}` : ''}${larryActivityBlock ? `\n\n${larryActivityBlock}` : ''}
 
 ESTIMATED ON-AIR ATLANTA TIME (rounded to nearest 5 min): ${atlantaNow} Eastern Time (${timeOfDayGuard}; if mentioning time, refer to it casually like "around ${atlantaNow.split(', ').pop()}" rather than claiming an exact minute)
 TOPIC: ${topic.title}
@@ -1331,7 +1372,16 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
       const h = t.speaker === 'host1' ? host1 : host2;
       return { speaker: h.slot, name: h.name, voice: h.voice, text: t.text };
     });
-  const verifiedTurns = await verifyDialogueTurns(rawTurns, verifiedSourceUrl);
+  const urlCheckedTurns = await verifyDialogueTurns(rawTurns, verifiedSourceUrl);
+  const talkFactChecked = await factCheckScriptTurns({
+    turns: urlCheckedTurns,
+    segmentType: 'talk',
+    title: topic.title,
+    groundingContext: `TOPIC: ${topic.title} (${topic.subtitle})\nSOURCE: ${topic.sourceLabel} (${verifiedSourceUrl})\nVERIFIED FACTS:\n${topic.facts.map((f) => `- ${f}`).join('\n')}`,
+    ollamaChat,
+    stateDir: STATE_DIR,
+  });
+  const verifiedTurns = talkFactChecked.turns;
 
   // Guarantee EVERY single talk/news segment explicitly tells listeners to click the link in their browser to get to the page in this story
   const hasUrlCallout = verifiedTurns.some((t) =>
@@ -1523,7 +1573,9 @@ Must clearly state:
 4. NEVER mention any prices or dollar amounts! Deliver this smoothly and naturally: if you're in the Omarchy community wanting to build it for yourself personally, it's completely free — and if you're a business ready for your own private AI system, click nix fred dot cloud right there on the station site and let's talk.
 Output plain spoken text only. No markdown, no labels, no stage directions, no quotes.`;
 
-  const user = `ANGLE: ${spot.angle}
+  const user = `${buildCanonicalFactAnchor()}
+
+ANGLE: ${spot.angle}
 VERIFIED SERVICES:
 ${spot.services.map((s) => `- ${s}`).join('\n')}
 CALL TO ACTION:
@@ -1532,10 +1584,19 @@ ${spot.cta}
 Write the 20-to-30-second radio commercial now.`;
 
   const rawScript = mixUpOverusedAdjectives(scrubPrices(cleanDisplay(await ollamaChat(system, user, 350))));
-  const { text: script, blocked: spotBlocked } = await verifyAndSanitizeTextUrls(rawScript, spot.sourceUrl || 'https://nixfred.cloud');
+  const { text: urlScript, blocked: spotBlocked } = await verifyAndSanitizeTextUrls(rawScript, spot.sourceUrl || 'https://nixfred.cloud');
   for (const b of spotBlocked) {
     console.warn(`[url-guard] BLOCKED dead spot URL "${b.raw}" (${b.url} -> HTTP ${b.status || 'ERR'}) -> "${b.replacement}"`);
   }
+  const spotFc = await factCheckScriptTurns({
+    turns: [{ speaker: 'announcer', name: announcer.name, text: urlScript }],
+    segmentType: 'commercial',
+    title: spot.title,
+    groundingContext: `SERVICES:\n${spot.services.join('\n')}\nCTA: ${spot.cta}`,
+    ollamaChat,
+    stateDir: STATE_DIR,
+  });
+  const script = spotFc.turns[0]?.text || urlScript;
   const outMp3 = join(QUEUE_DIR, `${id}.mp3`);
   const spotItems = ensureSegmentSfx(
     [{ kind: 'turn', speaker: 'announcer', name: announcer.name, voice: announcer.voice, text: script }],
@@ -1606,7 +1667,9 @@ CORE MESSAGE (GO FULL HAM, 100% OPEN & FUNNY ABOUT WHAT IT IS):
 - FORMAT: 6 to 8 snappy alternating turns (125 to 165 words total).
 - EVERY line MUST start with "${h1}: " or "${h2}: " (plain spoken radio English, natural contractions, zero markdown, zero stage directions, zero dad jokes, avoid "wild"/"insane"/"crazy"/"mind-blowing", avoid "live" as an adjective).`;
 
-  const user = `PROMO ANGLE: ${angle.angle}
+  const user = `${buildCanonicalFactAnchor()}
+
+PROMO ANGLE: ${angle.angle}
 
 Write the 6-to-8-turn "${angle.title}" promo between ${h1} and ${h2} now.`;
 
@@ -1638,15 +1701,19 @@ Write the 6-to-8-turn "${angle.title}" promo between ${h1} and ${h2} now.`;
     ];
   }
   const capped = turns.slice(0, 8);
-  const items: StitchItem[] = ensureSegmentSfx(
-    capped.map((t) => {
-      const h = t.speaker === 'host1' ? pair.host1 : pair.host2;
-      return { kind: 'turn', speaker: h.slot, name: h.name, voice: h.voice, text: t.text };
-    }),
-    'talk',
-    2,
-    3,
-  );
+  const rawPromoTurns = capped.map((t) => {
+    const h = t.speaker === 'host1' ? pair.host1 : pair.host2;
+    return { kind: 'turn' as const, speaker: h.slot, name: h.name, voice: h.voice, text: t.text };
+  });
+  const promoFc = await factCheckScriptTurns({
+    turns: rawPromoTurns,
+    segmentType: 'devbait-promo',
+    title: angle.title,
+    groundingContext: `DEV BAIT PROMO: Paste only your public GitHub repo URL into "Drop Your Repo!" on radio.nixfred.com for a 4-5 minute Larry review saved to the Broadcast Library with auto-downloading X-ready MP4.`,
+    ollamaChat,
+    stateDir: STATE_DIR,
+  });
+  const items: StitchItem[] = ensureSegmentSfx(promoFc.turns, 'talk', 2, 3);
   const outMp3 = join(QUEUE_DIR, `${id}.mp3`);
   const artPromise = artEngine
     .generateSegmentArt(
@@ -2134,7 +2201,9 @@ HARD RULES & SECURITY:
 - EVERY line MUST start with "${h1}: " or "${h2}: " (exact prefix, plain spoken radio English, natural contractions, zero markdown, zero stage directions, zero dad jokes, avoid "wild"/"insane"/"crazy"/"mind-blowing", avoid "live" as an adjective).
 - ${loreBlock ? `\n${loreBlock}` : ''}${liveHexLine ? `\n${liveHexLine}` : ''}`;
 
-  const user = `GITHUB REPOSITORY SUBMITTED TO "DEV BAIT!":
+  const user = `${buildCanonicalFactAnchor()}
+
+GITHUB REPOSITORY SUBMITTED TO "DEV BAIT!":
 - Repository: ${brief.fullName}
 - URL: ${brief.canonicalUrl}
 - Author / Owner: ${brief.owner}
@@ -2166,15 +2235,19 @@ Write the FULL 18-to-22-turn (780-960 word, 4-to-5-minute) "DEV BAIT! Drop Your 
     throw new Error(`[dev-bait] parsed too few turns (${bestTurns.length}) for ${brief.fullName}`);
   }
   const capped = bestTurns.slice(0, 22);
-  const items: StitchItem[] = ensureSegmentSfx(
-    capped.map((t) => {
-      const h = t.speaker === 'host1' ? pair.host1 : pair.host2;
-      return { kind: 'turn', speaker: h.slot, name: h.name, voice: h.voice, text: t.text };
-    }),
-    'talk',
-    3,
-    4,
-  );
+  const rawDevBaitTurns = capped.map((t) => {
+    const h = t.speaker === 'host1' ? pair.host1 : pair.host2;
+    return { kind: 'turn' as const, speaker: h.slot, name: h.name, voice: h.voice, text: t.text };
+  });
+  const devBaitFc = await factCheckScriptTurns({
+    turns: rawDevBaitTurns,
+    segmentType: 'dev-bait',
+    title: `DEV BAIT! ${brief.fullName}`,
+    groundingContext: `REPO: ${brief.fullName} (${brief.canonicalUrl})\nOWNER: ${brief.owner}\nDESCRIPTION: ${brief.description || 'none'}\nLANGUAGES: ${langsText}\nSTATS: ${brief.stars} stars, ${brief.forks} forks, ${brief.openIssues} open issues, license=${brief.license || 'unspecified'}\nCOMMITS:\n${commitsText}\nREADME:\n${(brief.readmeExcerpt || '').slice(0, 1400)}`,
+    ollamaChat,
+    stateDir: STATE_DIR,
+  });
+  const items: StitchItem[] = ensureSegmentSfx(devBaitFc.turns, 'talk', 3, 4);
 
   const segTitle = `DEV BAIT! ${brief.fullName} (Drop Your Repo Review)`;
   const segSub = `${brief.primaryLanguage || 'Open Source'} · ${brief.stars}★ · Full Larry Review + Auto-MP4 · ${brief.canonicalUrl}`;
@@ -2387,7 +2460,9 @@ FORMAT RULES (STRICT):
 - Always speak nixfred subdomains as "<website> dot nix fred dot com".`;
 
   const qaLarryActivityBlock = await larryActivityFeed.buildPromptBlock('qa').catch(() => '');
-  const user = `LISTENER NAME: ${isBoss ? 'Fred (verified direct studio line)' : isImpersonator ? `UNVERIFIED IMPOSTOR claiming to be "${claimedFakeName}" (NOT THE REAL FRED!)` : q.name}
+  const user = `${buildCanonicalFactAnchor()}
+
+LISTENER NAME: ${isBoss ? 'Fred (verified direct studio line)' : isImpersonator ? `UNVERIFIED IMPOSTOR claiming to be "${claimedFakeName}" (NOT THE REAL FRED!)` : q.name}
 LISTENER LOCATION: ${loc || 'online'}
 LISTENER MESSAGE / QUESTION (READ AND DIRECTLY ADDRESS THIS EXACT MESSAGE — EVERY NAME AND DETAIL IN IT!):
 "${q.question}"
@@ -2436,8 +2511,20 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
     const matchedAnchors = uniqueAnchors.length - missingAnchors.length;
     const misaddressedReason = !isBoss && !isImpersonator ? detectMisaddressedAsFred(turnObjs.map((t) => t.text).join('\n')) : null;
     const identityOk = !misaddressedReason;
+    const detFactIssues = detectDeterministicFactErrors(
+      turnObjs.map((t) => ({
+        speaker: t.speaker,
+        name: t.speaker === 'host1' ? host1.name : host2.name,
+        text: t.text,
+      })),
+    );
+    const factsOk = detFactIssues.length === 0;
     const score =
-      (identityOk ? 500 : -1000) + matchedAnchors * 100 + Math.min(turnObjs.length, 8) * 15 + Math.min(wordCount, 240) * 0.2;
+      (identityOk ? 500 : -1000) +
+      (factsOk ? 500 : -1200) +
+      matchedAnchors * 100 +
+      Math.min(turnObjs.length, 8) * 15 +
+      Math.min(wordCount, 240) * 0.2;
     if (score > bestScore && turnObjs.length >= 2) {
       bestScore = score;
       bestParsed = candidate;
@@ -2446,16 +2533,17 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
     const turnsOk = turnObjs.length >= minRequiredTurns;
     const wordsOk = wordCount >= minRequiredWords;
     const anchorsOk = uniqueAnchors.length === 0 || matchedAnchors >= requiredMatches;
-    if (turnsOk && wordsOk && anchorsOk && identityOk) {
+    if (turnsOk && wordsOk && anchorsOk && identityOk && factsOk) {
       parsed = candidate;
       break;
     }
     const reasons: string[] = [];
     if (!identityOk) reasons.push(`${misaddressedReason} (THIS CALLER IS ${hasRealName ? q.name : 'A PUBLIC LISTENER'}, NOT FRED!)`);
+    if (!factsOk) reasons.push(`FACTUAL CONTRADICTION: ${detFactIssues.map((x) => x.detail).join('; ')}`);
     if (!turnsOk) reasons.push(`wrote only ${turnObjs.length} turns (need at least ${minRequiredTurns} alternating ${h1}: and LARRY: turns)`);
     if (!wordsOk) reasons.push(`too short (${wordCount} words; need at least ${minRequiredWords} words)`);
     if (!anchorsOk) reasons.push(`completely missed these exact words/names from the message: ${missingAnchors.join(', ')}`);
-    retryFeedback = `Your previous draft FAILED quality check because it ${reasons.join('; ')}. Rewrite the full dialogue right now using ONLY "${h1}:" and "LARRY:" prefixes, addressing ONLY ${isBoss ? 'Fred' : (hasRealName ? q.name : 'our listener')} (NEVER call a public listener Fred!), explicitly mentioning ${uniqueAnchors.join(', ') || 'their message'}, and directly addressing "${q.question}" with zero generic meta-banter!`;
+    retryFeedback = `Your previous draft FAILED quality & fact check because it ${reasons.join('; ')}. Rewrite the full dialogue right now using ONLY "${h1}:" and "LARRY:" prefixes, following the CANONICAL STATION FACT SHEET strictly, addressing ONLY ${isBoss ? 'Fred' : (hasRealName ? q.name : 'our listener')} (NEVER call a public listener Fred!), explicitly mentioning ${uniqueAnchors.join(', ') || 'their message'}, and directly addressing "${q.question}" with zero generic meta-banter!`;
     console.warn(`[qa-retry] attempt ${attempt}/3 rejected (${reasons.join('; ')})`);
   }
 
@@ -2478,7 +2566,12 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
     }
   }
 
-  const qaFallbackUrl = q.sources?.[0] || 'https://nixfred.com';
+  const isLarryBioQuestion = /\blarry\b/i.test(q.question) && /\b(?:old|age|born|birthday|origin|story|who|laws?|memory|lgms|gecko|v6)\b/i.test(q.question);
+  const firstSource = q.sources?.[0] || '';
+  const qaFallbackUrl =
+    isLarryBioQuestion && !/larry\.nixfred\.com/i.test(firstSource)
+      ? 'https://larry.nixfred.com/story'
+      : firstSource || 'https://nixfred.com';
   const verifiedQaSourceUrl = (await checkUrlLive(qaFallbackUrl)).ok ? qaFallbackUrl : 'https://nixfred.com';
   const rawQaTurns = cappedQa
     .filter((x): x is { kind: 'turn'; speaker: 'host1' | 'host2'; text: string } => x.kind === 'turn')
@@ -2486,7 +2579,16 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
       const h = t.speaker === 'host1' ? host1 : host2;
       return { speaker: h.slot, name: h.name, voice: h.voice, text: t.text };
     });
-  const verifiedQaTurns = await verifyDialogueTurns(rawQaTurns, verifiedQaSourceUrl);
+  const urlCheckedQaTurns = await verifyDialogueTurns(rawQaTurns, verifiedQaSourceUrl);
+  const qaFactChecked = await factCheckScriptTurns({
+    turns: urlCheckedQaTurns,
+    segmentType: 'qa',
+    title: q.question,
+    groundingContext: `LISTENER QUESTION: "${q.question}"\nVERIFIED PUBLIC FACTS:\n${(q.facts || []).map((f) => `- ${f}`).join('\n')}`,
+    ollamaChat,
+    stateDir: STATE_DIR,
+  });
+  const verifiedQaTurns = qaFactChecked.turns;
   const questionMentionsUrl = /\b(?:https?:\/\/|github\.com\/|[a-z0-9-]+\.(?:com|org|net|io|dev|cloud|app|tech|ai|builders))\b/i.test(q.question);
   const scriptMentionsUrl = verifiedQaTurns.some((t) => /\b(?:dot\s+(?:com|org|net|io|dev|cloud)|https?:\/\/|github)\b/i.test(t.text));
   const hasQaLinkCallout = verifiedQaTurns.some((t) =>
