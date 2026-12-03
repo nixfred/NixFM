@@ -37,6 +37,159 @@ export interface AtlLandmark {
     | 'emory_village';
 }
 
+export interface StreetTopic {
+  id: string;
+  title: string;
+  questionHook: string;
+  act1Angle: string;
+  act2Angle: string;
+  sourceUrl?: string;
+}
+
+export const STREET_TOPICS: StreetTopic[] = [
+  {
+    id: 'subscription-rage',
+    title: 'Subscription Rage Confession',
+    questionHook: 'What monthly subscription or streaming bill finally made you snap and cancel everything?',
+    act1Angle: 'Everyday Atlantan venting hilariously about sneaky SaaS/streaming price hikes, forgotten free trials, and switching back to owning stuff outright. Larry riffs on subscription fatigue and swaps one real free open-source alternative.',
+    act2Angle: 'Atlanta developer/homelabber who went full self-hosted on a tiny box under their desk to cancel half their monthly bills, arguing over where self-hosting pays off vs. where it turns into a second unpaid job.',
+  },
+  {
+    id: 'atl-airport-radar',
+    title: 'ATL Airport Chaos & Live KATL Radar',
+    questionHook: 'What is your wildest Hartsfield-Jackson ATL airport story — and did you know you can watch every plane over Atlanta in live 3D at air.nixfred.com?',
+    act1Angle: 'Traveler sharing a funny Plane Train / concourse sprint / storm delay story at Hartsfield-Jackson, amazed when Larry tells them about the live 3D KATL radar & Tower view at air.nixfred.com.',
+    act2Angle: 'Aviation nerd or engineer geeking out about ADS-B feeds, parallel runway flow at the world’s busiest airport, and real-time browser WebGL flight tracking.',
+    sourceUrl: 'https://air.nixfred.com',
+  },
+  {
+    id: 'sidewalk-os-cage-match',
+    title: 'Sidewalk OS Cage Match (Mac vs Windows vs Linux)',
+    questionHook: 'Be honest: what operating system is on your laptop right now, and what drives you absolutely crazy about it?',
+    act1Angle: 'Frustrated Windows or Mac user roasting forced reboots, bloated updates, or dongles, while Larry playfully pitches why Linux desktops like Omarchy actually feel fast again.',
+    act2Angle: 'Hardcore Linux or skeptical Mac power user debating keyboard-driven tiling windows, terminal workflows, and whether regular humans would ever ditch macOS.',
+  },
+  {
+    id: 'worst-tech-disaster',
+    title: 'Tech Disaster Confession Booth',
+    questionHook: 'Confess right now on Atlanta radio: what is the worst file you ever deleted, server you ever broke, or reply-all email you ever sent?',
+    act1Angle: 'Hilarious everyday tech disaster (lost thesis, accidental reply-all, phone dropped in water before backup), trading laughs and one practical backup sanity habit with Larry.',
+    act2Angle: 'Senior engineer confessing a real production outage or bad deploy at 2 AM and debating backups, snapshots, and why nobody respects recovery tests until disaster strikes.',
+  },
+  {
+    id: 'smart-home-nightmares',
+    title: 'Smart Home Gadgets Gone Rogue',
+    questionHook: 'Has a "smart" home gadget ever betrayed you — locked you out, talked back at 3 AM, or needed Wi-Fi just to make toast?',
+    act1Angle: 'Homeowner with a hilarious story of smart bulbs, voice speakers, or Wi-Fi appliances failing the moment the internet hiccuped.',
+    act2Angle: 'Local-first tinkerer arguing why every smart device should work 100% offline on LAN without phoning home to a cloud server that gets shut down two years later.',
+  },
+  {
+    id: 'ai-never-touch',
+    title: 'Jobs AI Should Never Touch',
+    questionHook: 'Name ONE job or human experience AI should NEVER be allowed to replace — and one miserable chore you would hand to a robot tomorrow morning.',
+    act1Angle: 'Passionate everyday Atlantan drawing a sharp line around human craft, live music, cooking, or teaching, while happily handing off taxes, DMV forms, and scheduling to AI.',
+    act2Angle: 'Tech builder giving a surprisingly grounded, contrarian take on where AI actually stalls out in the real world versus the hype.',
+  },
+  {
+    id: 'old-tech-you-miss',
+    title: 'Old-School Tech You Still Miss',
+    questionHook: 'What piece of old-school technology was honestly BETTER than what we have today?',
+    act1Angle: 'Nostalgic Atlantan defending physical knobs in cars, headphone jacks, flip phones, dedicated MP3 players, or buying software once on a disc.',
+    act2Angle: 'Hardware tinkerer or designer arguing about tactile UX, repairability, and why modern touchscreens inside dashboards are an ergonomic crime.',
+  },
+  {
+    id: 'waymo-peachtree',
+    title: 'Self-Driving Cars on Atlanta Streets',
+    questionHook: 'Would you actually get into a driverless car on Peachtree Street or I-285 at rush hour — or are you keeping both hands on the wheel?',
+    act1Angle: 'Candid Atlanta commuter reacting to autonomous cars navigating Atlanta’s chaotic merges, potholes, and Peachtree intersections.',
+    act2Angle: 'Robotics/software engineer breaking down sensor fusion, edge cases in heavy Georgia rain, and trust vs. human Atlanta drivers.',
+  },
+  {
+    id: 'creepy-targeted-ad',
+    title: 'Creepiest Targeted Ad & Privacy Check',
+    questionHook: 'What is the creepiest targeted ad you ever saw that made you swear your phone was listening to your private conversation?',
+    act1Angle: 'Mind-blown shopper telling a specific uncanny targeted-ad story and asking Larry how ad trackers actually pull that off.',
+    act2Angle: 'Security/privacy pro explaining real cross-device tracking, browser fingerprinting, and simple steps people take to lock down their digital footprint.',
+  },
+  {
+    id: 'ai-slop-detector',
+    title: 'The Great AI Slop Test',
+    questionHook: 'Can you still tell immediately when a song, email, LinkedIn post, or video was cranked out by AI — and what is the dead giveaway?',
+    act1Angle: 'Creative Atlantan roasting corporate AI buzzwords, uncanny thumbnails, and soulless filler emails, sharing their funniest giveaway.',
+    act2Angle: 'Builder or content creator debating the difference between lazy one-click AI slop versus genuine human-directed craft with local tools.',
+  },
+  {
+    id: 'tab-hoarding-intervention',
+    title: 'Browser Tab Hoarding Intervention',
+    questionHook: 'Pull out your phone or laptop and confess honestly: how many open browser tabs do you have right this second?',
+    act1Angle: 'Guilty 90-tab hoarder defending their "emotional support tabs" from three months ago while Larry stages a dry-witted sidewalk intervention.',
+    act2Angle: 'Organized power user (or even worse 400-tab developer!) trading real habits for bookmarks, keyboard launchers, and memory-hogging browsers.',
+  },
+  {
+    id: 'phone-free-week',
+    title: 'Could You Ditch Your Smartphone for a Week?',
+    questionHook: 'If someone offered you a totally phone-free week in Atlanta — just a dumb flip phone for calls — would you survive 48 hours or lose your mind?',
+    act1Angle: 'Honest Atlantan admitting what would break first (GPS on Atlanta streets, QR menus, group chats, music) and what peace of mind they secretly crave.',
+    act2Angle: 'Tech worker who actually tried a digital detox or e-ink phone, talking about notification burnout and reclaiming attention.',
+  },
+  {
+    id: 'weird-weekend-builds',
+    title: 'Weird Weekend Side Projects of Atlanta',
+    questionHook: 'What is the weirdest, nerdiest, or most oddly useful side project you have ever built or tinkered with on a weekend?',
+    act1Angle: 'Everyday maker sharing a fun DIY, garden sensor, retro gaming rig, music loop, or spreadsheet obsession built purely for the joy of it.',
+    act2Angle: 'Software or hardware hacker talking about a scrappy weekend repo that accidentally turned into something people use every day.',
+  },
+  {
+    id: 'unpopular-tech-opinion',
+    title: 'Unpopular Tech Opinions on the Sidewalk',
+    questionHook: 'Give me your spiciest unpopular tech opinion that would get you booed out of a Midtown coffee shop!',
+    act1Angle: 'Bold passerby dropping a hilarious, relatable hot take (smartwatches are ankle monitors, dark mode is overrated, voice memos should be illegal, etc.).',
+    act2Angle: 'Opinionated engineer dropping a spicy software hot take (most microservices should be a single SQLite file, 90% of AI startups are wrappers, etc.) and defending it against Larry.',
+  },
+  {
+    id: 'first-computer-memory',
+    title: 'First Computer That Hooked You',
+    questionHook: 'What was the very first computer, game console, or dial-up moment that made you fall in love with technology?',
+    act1Angle: 'Warm, funny throwback story (dial-up modem screech, family beige PC, LimeWire, early console nights) comparing that magic to modern sterile devices.',
+    act2Angle: 'Veteran builder tracing how hacking on an old machine or breaking their first Linux install led directly to what they build today.',
+  },
+  {
+    id: 'local-pc-vs-big-cloud',
+    title: 'Mini-PC Under Your Desk vs. Big Tech Cloud',
+    questionHook: 'If a quiet little box sitting on your own desk could run your private AI, photos, and notes with zero cloud fees, would you ditch Big Tech?',
+    act1Angle: 'Curious non-techie asking honest questions about electricity, backups, and whether regular folks can actually own their own data without being a sysadmin.',
+    act2Angle: 'Homelab / local-AI builder talking real hardware, unified memory, Tailscale privacy, and why owning your compute changes the game.',
+  },
+  {
+    id: 'atlanta-traffic-hack',
+    title: 'Fix Atlanta Traffic in 60 Seconds',
+    questionHook: 'You are made dictator of Atlanta transit for 24 hours: what is the ONE change you make to fix traffic, MARTA, or the BeltLine?',
+    act1Angle: 'Passionate local commuter with a bold, funny, hyper-specific Atlanta transit fix (BeltLine rail, I-285 sanity, timed lights on Ponce).',
+    act2Angle: 'Urban-tech / data nerd proposing real sensors, open transit APIs, or live dashboards to actually solve bottlenecks instead of adding one more lane.',
+  },
+  {
+    id: 'best-free-open-source',
+    title: 'Best Free Tool Nobody Knows About',
+    questionHook: 'Put Atlanta onto game right now: what is one totally free app or open-source tool you swear by that most people have never heard of?',
+    act1Angle: 'Savvy everyday user sharing a genuinely helpful free tool (Obsidian, VLC, Audacity, Blender, Signal, etc.) that saved them hours.',
+    act2Angle: 'Linux / developer power user shouting out an underappreciated CLI or self-hosted gem and explaining why open-source software punches above billion-dollar suites.',
+  },
+  {
+    id: 'late-night-builder-rituals',
+    title: 'Coffee, Music & Late-Night Focus Rituals',
+    questionHook: 'When you actually have to lock in and get real work done, what is your exact setup — synthwave, silence, weird coffee order, or 2 AM chaos?',
+    act1Angle: 'Atlanta creative or student breaking down their exact focus playlist, favorite neighborhood coffee spot, and worst procrastination trap.',
+    act2Angle: 'Night-owl developer talking about deep-work flow state, mechanical keyboards, terminal music streams, and why open-office pings destroy productivity.',
+  },
+  {
+    id: 'ai-workflow-clinic',
+    title: 'Sidewalk AI Workflow Clinic',
+    questionHook: 'What is ONE annoying task you keep trying to use AI for that still comes back mediocre — let us fix it right here on the sidewalk!',
+    act1Angle: 'Everyday ChatGPT/Gemini/Claude user sharing one real frustration and getting 2 sharp, concrete, immediately usable prompting tips from Larry.',
+    act2Angle: 'Production AI engineer talking about real-world evaluation, local models, or structured tool workflows with Larry.',
+  },
+];
+
 export interface BasicUserPersona {
   id: string;
   role: string;
@@ -689,6 +842,9 @@ interface StreetDeckState {
   landmarkDeck: string[];
   recentLandmarks: string[];
   catalogSize?: number;
+  topicDeck: string[];
+  recentTopics: string[];
+  topicCatalogSize?: number;
   basicDeck: string[];
   expertDeck: string[];
 }
@@ -722,6 +878,9 @@ export class StreetAtlScheduler {
     landmarkDeck: [],
     recentLandmarks: [],
     catalogSize: ATL_LANDMARKS.length,
+    topicDeck: [],
+    recentTopics: [],
+    topicCatalogSize: STREET_TOPICS.length,
     basicDeck: [],
     expertDeck: [],
   };
@@ -737,12 +896,16 @@ export class StreetAtlScheduler {
       const raw = JSON.parse(await readFile(this.statePath, 'utf8'));
       if (raw && typeof raw === 'object') {
         const validIds = new Set(ATL_LANDMARKS.map((l) => l.id));
+        const validTopicIds = new Set(STREET_TOPICS.map((t) => t.id));
         this.state = {
           talksSinceLast: Number(raw.talksSinceLast) || 0,
           totalProduced: Number(raw.totalProduced) || 0,
           landmarkDeck: Array.isArray(raw.landmarkDeck) ? raw.landmarkDeck.filter((id: string) => validIds.has(id)) : [],
           recentLandmarks: Array.isArray(raw.recentLandmarks) ? raw.recentLandmarks.filter((id: string) => validIds.has(id)).slice(-15) : [],
           catalogSize: Number(raw.catalogSize) || 0,
+          topicDeck: Array.isArray(raw.topicDeck) ? raw.topicDeck.filter((id: string) => validTopicIds.has(id)) : [],
+          recentTopics: Array.isArray(raw.recentTopics) ? raw.recentTopics.filter((id: string) => validTopicIds.has(id)).slice(-12) : [],
+          topicCatalogSize: Number(raw.topicCatalogSize) || 0,
           basicDeck: Array.isArray(raw.basicDeck) ? raw.basicDeck : [],
           expertDeck: Array.isArray(raw.expertDeck) ? raw.expertDeck : [],
         };
@@ -751,9 +914,12 @@ export class StreetAtlScheduler {
     } catch {}
     const prevCount = this.state.catalogSize || 0;
     const prevDeckLen = this.state.landmarkDeck.length;
+    const prevTopicCount = this.state.topicCatalogSize || 0;
+    const prevTopicLen = this.state.topicDeck.length;
     this.refillDecksIfEmpty();
-    // If new ATL landmarks were added to the catalog, immediately mix them into the active random deck
-    // instead of waiting days for the old smaller deck to drain!
+    // If new ATL landmarks or new Street topics were added to the catalog, immediately mix them
+    // into the active random deck so listeners get fresh material on the VERY NEXT episode!
+    let mutated = false;
     if (prevCount < ATL_LANDMARKS.length) {
       const inDeck = new Set(this.state.landmarkDeck);
       const recentSet = new Set(this.state.recentLandmarks.slice(-10));
@@ -762,9 +928,24 @@ export class StreetAtlScheduler {
         this.state.landmarkDeck = shuffle([...this.state.landmarkDeck.filter((id) => !recentSet.has(id)), ...added]);
       }
       this.state.catalogSize = ATL_LANDMARKS.length;
-      if (loaded || prevDeckLen !== this.state.landmarkDeck.length) {
-        await this.save().catch(() => {});
+      mutated = true;
+    }
+    if (prevTopicCount < STREET_TOPICS.length) {
+      const inTopicDeck = new Set(this.state.topicDeck);
+      const recentTopicsSet = new Set(this.state.recentTopics.slice(-8));
+      const addedTopics = STREET_TOPICS.map((t) => t.id).filter((id) => !inTopicDeck.has(id) && !recentTopicsSet.has(id));
+      if (addedTopics.length > 0) {
+        // Put brand-new non-clinic topics right at the front so we never repeat the old AI clinic immediately
+        const nonClinic = shuffle(addedTopics.filter((id) => id !== 'ai-workflow-clinic'));
+        const rest = shuffle([...this.state.topicDeck.filter((id) => !recentTopicsSet.has(id) && id !== 'ai-workflow-clinic')]);
+        const clinic = addedTopics.includes('ai-workflow-clinic') || inTopicDeck.has('ai-workflow-clinic') ? ['ai-workflow-clinic'] : [];
+        this.state.topicDeck = [...new Set([...nonClinic, ...rest, ...clinic])];
       }
+      this.state.topicCatalogSize = STREET_TOPICS.length;
+      mutated = true;
+    }
+    if (mutated && (loaded || prevDeckLen !== this.state.landmarkDeck.length || prevTopicLen !== this.state.topicDeck.length)) {
+      await this.save().catch(() => {});
     }
   }
 
@@ -776,6 +957,13 @@ export class StreetAtlScheduler {
       // Fresh unvisited Atlanta locations ALWAYS deal first; recently visited ones sit at the very back.
       this.state.landmarkDeck = [...fresh, ...cooled];
       this.state.catalogSize = ATL_LANDMARKS.length;
+    }
+    if (this.state.topicDeck.length === 0) {
+      const recentSet = new Set(this.state.recentTopics.slice(-10));
+      const fresh = shuffle(STREET_TOPICS.map((t) => t.id).filter((id) => !recentSet.has(id) && id !== 'ai-workflow-clinic'));
+      const cooled = shuffle(STREET_TOPICS.map((t) => t.id).filter((id) => recentSet.has(id) || id === 'ai-workflow-clinic'));
+      this.state.topicDeck = [...fresh, ...cooled];
+      this.state.topicCatalogSize = STREET_TOPICS.length;
     }
     if (this.state.basicDeck.length === 0) {
       this.state.basicDeck = shuffle(BASIC_PERSONAS.map((b) => b.id));
@@ -798,21 +986,27 @@ export class StreetAtlScheduler {
     await this.save();
   }
 
-  nextCombo(): { landmark: AtlLandmark; basic: BasicUserPersona; expert: ExpertUserPersona; episodeNum: number } {
+  nextCombo(): { landmark: AtlLandmark; topic: StreetTopic; basic: BasicUserPersona; expert: ExpertUserPersona; episodeNum: number } {
     this.refillDecksIfEmpty();
     const lId = this.state.landmarkDeck[0]!;
+    const tId = this.state.topicDeck[0]!;
     const bId = this.state.basicDeck[0]!;
     const eId = this.state.expertDeck[0]!;
     const landmark = ATL_LANDMARKS.find((l) => l.id === lId) || ATL_LANDMARKS[0]!;
+    const topic = STREET_TOPICS.find((t) => t.id === tId) || STREET_TOPICS[0]!;
     const basic = BASIC_PERSONAS.find((b) => b.id === bId) || BASIC_PERSONAS[0]!;
     const expert = EXPERT_PERSONAS.find((e) => e.id === eId) || EXPERT_PERSONAS[0]!;
-    return { landmark, basic, expert, episodeNum: this.state.totalProduced + 1 };
+    return { landmark, topic, basic, expert, episodeNum: this.state.totalProduced + 1 };
   }
 
   async recordCompleted(): Promise<void> {
     const doneLandmark = this.state.landmarkDeck.shift();
     if (doneLandmark) {
       this.state.recentLandmarks = [...this.state.recentLandmarks.filter((id) => id !== doneLandmark), doneLandmark].slice(-15);
+    }
+    const doneTopic = this.state.topicDeck.shift();
+    if (doneTopic) {
+      this.state.recentTopics = [...this.state.recentTopics.filter((id) => id !== doneTopic), doneTopic].slice(-12);
     }
     this.state.basicDeck.shift();
     this.state.expertDeck.shift();
@@ -1079,7 +1273,7 @@ export async function buildStreetAtlSegment(
   deps: StreetAtlDeps,
   opts: { outDir?: string; recordState?: boolean; priorityPrefix?: string } = {},
 ): Promise<SegmentMeta> {
-  const { landmark, basic, expert, episodeNum } = scheduler.nextCombo();
+  const { landmark, topic, basic, expert, episodeNum } = scheduler.nextCombo();
   const { label: atlTimeLabel } = getAtlTimeOfDay();
   const ts = Date.now();
   const idPrefix = opts.priorityPrefix || String(seq).padStart(6, '0');
@@ -1087,26 +1281,27 @@ export async function buildStreetAtlSegment(
   const outDir = opts.outDir || deps.queueDir;
   const workDir = join(deps.tmpDir, `street-atl-${ts}`);
   await mkdir(workDir, { recursive: true });
+  const isClassicAiClinic = topic.id === 'ai-workflow-clinic';
 
   console.log(
-    `[street-atl] Generating Ep #${episodeNum} via LOCAL Ollama (${atlTimeLabel}): ${landmark.name} | Guest1=${guest1Cast.name} (${basic.role}, ${basic.tool}) | Guest2=${guest2Cast.name} (${expert.role})`,
+    `[street-atl] Generating Ep #${episodeNum} via LOCAL Ollama (${atlTimeLabel}): [${topic.title}] @ ${landmark.name} | Guest1=${guest1Cast.name} (${basic.role}) | Guest2=${guest2Cast.name} (${expert.role})`,
   );
 
   try {
     const sysPrompt = [
-      'You are writing a lively, realistic, technically accurate NIX/FM Man-on-the-Street radio field segment.',
+      'You are writing a lively, funny, unpredictable, realistic NIX/FM Man-on-the-Street radio field segment.',
       'Larry is out walking in Atlanta, Georgia with a handheld broadcast mic, stopping RANDOM STRANGERS on the sidewalk.',
+      `TODAY'S UNIQUE STREET TOPIC: "${topic.title}" — Question Larry is asking strangers: "${topic.questionHook}"`,
       'VOICE & STYLE RULES:',
-      '- Larry is direct, warm, witty, occasionally dry-snarky, zero corporate fluff, and genuinely loves helping people get way more out of AI.',
-      '- IMPORTANT: Larry does NOT know these strangers ahead of time! He politely flags each person down, introduces himself as Larry from NIX/FM, asks their name and what they do, and lets THEM reveal their job and which AI tool they use.',
-      '- STRICT STORY LOGIC: Larry NEVER pitches a fix for a problem the guest has not brought up yet! Every tip Larry gives MUST directly solve the exact task or pain point the guest JUST mentioned in the immediately preceding turn.',
-      '- Before giving Tip #2, Larry MUST ask a natural bridge question ("What else eats up your time during the day?") so the GUEST brings up that second pain point FIRST, and THEN Larry gives Tip #2 to solve what they actually asked about.',
-      '- ONE CONTINUOUS ENCOUNTER: Once Larry thanks the guest and says he is walking further down the street (or signing off), the script ENDS IMMEDIATELY on that exact turn. NEVER continue talking to the same guest after walking away, NEVER repeat a tip, and NEVER sign off twice.',
-      '- Guests sound like real, natural Atlantans stopped on the sidewalk (natural contractions, real curiosity, skeptical questions, vivid concrete examples).',
+      '- Larry is direct, warm, witty, dry-snarky, zero corporate fluff, and genuinely curious about real Atlantans’ unfiltered takes.',
+      '- IMPORTANT: Larry does NOT know these strangers ahead of time! He flags each person down, introduces himself as Larry from NIX/FM, asks their name and what they do, and hits them with TODAY\'S STREET QUESTION.',
+      '- FRESHNESS LAW: STAY 100% ON TODAY\'S UNIQUE STREET TOPIC! Do NOT default back to generic "ChatGPT/Gemini/Claude prompting tips" unless today\'s assigned topic is literally the AI Workflow Clinic!',
+      '- ONE CONTINUOUS ENCOUNTER: Once Larry thanks the guest and says he is walking further down the street (or signing off), the script ENDS IMMEDIATELY on that exact turn. NEVER continue talking to the same guest after walking away, NEVER repeat a beat, and NEVER sign off twice.',
+      '- Guests sound like real, colorful, opinionated Atlantans stopped on the sidewalk (natural contractions, funny stories, real disagreement, vivid concrete examples).',
       `- Match the actual Atlanta time of day (${atlTimeLabel}) and weave in real sights/sounds of the specific Atlanta landmark naturally.`,
-      '- Every AI tip Larry gives MUST be 100% technically real, concrete, and immediately usable (walk through an actual example prompt or real workflow step, NO fake features, NO em-dashes, NO buzzword salad).',
+      '- Keep every technical or cultural reference 100% real, concrete, and accurate (NO fake products, NO em-dashes, NO buzzword salad).',
       '- Output ONLY dialogue lines in strict format: `LARRY: ...` or `GUEST1: ...` / `GUEST2: ...`.',
-      '- NEVER include stage directions, brackets like [laughs], asterisks, markdown headings, or speaker descriptions.',
+      '- NEVER include stage directions, brackets like [laughs], (giggles), (excitedly), asterisks, markdown headings, or speaker descriptions.',
       '- Make each turn rich, substantive spoken radio dialogue (3 to 5 conversational sentences, roughly 40 to 65 words per turn, NOT tiny one-liners!).',
     ].join('\n');
 
@@ -1140,19 +1335,32 @@ export async function buildStreetAtlSegment(
       return best;
     };
 
-    // === ACT 1: Everyday / Basic AI User Coaching (ChatGPT / Gemini / Claude) ===
-    const act1User = [
-      `Write ACT 1 of a 5-minute "Larry on the Streets of ATL" field segment live during the ${atlTimeLabel} from ${landmark.name} in ${landmark.neighborhood} (${landmark.vibe}; listeners hear ${landmark.soundCueDesc} behind your voices).`,
-      `Target length for Act 1: 12 to 14 meaty alternating turns totaling AT LEAST 440 words using ONLY labels LARRY: and GUEST1:.`,
-      'Beat sheet for Act 1 (STRICT CAUSAL FLOW — every tip must solve what GUEST1 just brought up!):',
-      `1. LARRY opens live on the ${atlTimeLabel} scene at ${landmark.name}, paints the Atlanta landmark vividly, and flags down a random passerby.`,
-      `2. LARRY asks their name and what they do. GUEST1 introduces themselves as ${guest1Cast.name}, a ${basic.role}.`,
-      `3. LARRY asks if they use AI and specifically which one (ChatGPT, Gemini, or Claude). GUEST1 says ${basic.tool} and explains their real frustration: ${basic.currentHabit}.`,
-      `4. LARRY directly solves THAT EXACT frustration with Tip #1 and walks ${guest1Cast.name} through a concrete spoken example they can try tonight: ${basic.coachAngles[0]}.`,
-      '5. GUEST1 asks a practical follow-up question or pushes back ("Wait, does that actually work on the free tier / without taking forever?"). LARRY answers clearly and asks what ELSE eats up time in their daily workflow.',
-      `6. GUEST1 brings up the second real bottleneck from their job that naturally leads into Tip #2. ONLY THEN does LARRY share Tip #2 with a concrete example directly solving what ${guest1Cast.name} just mentioned: ${basic.coachAngles[1]}.`,
-      `7. GUEST1 has a genuine lightbulb moment and shares what they are going to try first. FINAL TURN (LARRY): thanks ${guest1Cast.name} and tells listeners he is walking further down ${landmark.name} to find a power user. STOP IMMEDIATELY after this line.`,
-    ].join('\n');
+    // === ACT 1: First Sidewalk Encounter on Today's Unique Street Topic ===
+    const act1User = isClassicAiClinic
+      ? [
+          `Write ACT 1 of a 5-minute "Larry on the Streets of ATL" field segment live during the ${atlTimeLabel} from ${landmark.name} in ${landmark.neighborhood} (${landmark.vibe}; listeners hear ${landmark.soundCueDesc} behind your voices).`,
+          `Target length for Act 1: 12 to 14 meaty alternating turns totaling AT LEAST 440 words using ONLY labels LARRY: and GUEST1:.`,
+          'Beat sheet for Act 1:',
+          `1. LARRY opens live on the ${atlTimeLabel} scene at ${landmark.name}, paints the Atlanta landmark vividly, and flags down a random passerby.`,
+          `2. LARRY asks their name and what they do. GUEST1 introduces themselves as ${guest1Cast.name}, a ${basic.role}.`,
+          `3. LARRY asks their biggest AI annoyance. GUEST1 uses ${basic.tool} and explains their real frustration: ${basic.currentHabit}.`,
+          `4. LARRY directly solves THAT frustration with Tip #1: ${basic.coachAngles[0]}.`,
+          '5. GUEST1 pushes back or asks a practical follow-up. LARRY answers clearly and asks what else eats up their time.',
+          `6. GUEST1 raises a second bottleneck and LARRY gives Tip #2: ${basic.coachAngles[1]}.`,
+          `7. FINAL TURN (LARRY): thanks ${guest1Cast.name} and tells listeners he is walking further down ${landmark.name} to catch another Atlantan. STOP IMMEDIATELY after this line.`,
+        ].join('\n')
+      : [
+          `Write ACT 1 of a 5-minute "Larry on the Streets of ATL" field segment live during the ${atlTimeLabel} from ${landmark.name} in ${landmark.neighborhood} (${landmark.vibe}; listeners hear ${landmark.soundCueDesc} behind your voices).`,
+          `TODAY'S FRESH TOPIC: "${topic.title}"`,
+          `LARRY'S SIDEWALK QUESTION: "${topic.questionHook}"`,
+          `ACT 1 GUEST ANGLE: ${topic.act1Angle}`,
+          `Target length for Act 1: 10 to 12 lively, hilarious alternating turns totaling AT LEAST 380 words using ONLY labels LARRY: and GUEST1:.`,
+          'Beat sheet for Act 1:',
+          `1. LARRY opens live on the ${atlTimeLabel} scene at ${landmark.name}, introduces today's fresh sidewalk question ("${topic.questionHook}"), and flags down a random passerby.`,
+          `2. GUEST1 introduces themselves as ${guest1Cast.name}, a ${basic.role}, and jumps straight into a vivid, funny, real-world story answering Larry's question.`,
+          '3. Larry and GUEST1 riff back and forth with genuine Atlanta banter, dry Larry pushback, concrete stories, and unexpected laughs (STAY 100% ON THIS TOPIC — do NOT turn it into a generic ChatGPT tutorial!).',
+          `4. FINAL TURN (LARRY): thanks ${guest1Cast.name} warmly and tells listeners he is walking further down ${landmark.name} to see if the next stranger completely disagrees. STOP IMMEDIATELY after this line.`,
+        ].join('\n');
 
     const act1Turns = await generateCleanAct(1, act1User, 'GUEST1', guest1Cast.name);
     if (act1Turns.length < 6) {
@@ -1162,23 +1370,34 @@ export async function buildStreetAtlSegment(
     if (act1Turns[act1Turns.length - 1]!.speaker !== 'LARRY') {
       act1Turns.push({
         speaker: 'LARRY',
-        text: `Appreciate you stopping to chat, ${guest1Cast.name}. Let us walk further down ${landmark.name} and see if we can find a power user putting AI to work in production.`,
+        text: `Appreciate you stopping to chat, ${guest1Cast.name}. Let us walk further down ${landmark.name} and see what the next Atlantan has to say about this.`,
       });
     }
 
-    // === ACT 2: Expert Power-User Conversation + Extra Expert Tips ===
-    const act2User = [
-      `Write ACT 2 of the SAME 5-minute "Larry on the Streets of ATL" episode at ${landmark.name} in ${landmark.neighborhood} (${atlTimeLabel}).`,
-      `Larry just walked further down ${landmark.name} after coaching ${guest1Cast.name} and flags down a second random stranger.`,
-      `Target length for Act 2: 12 to 14 meaty alternating turns totaling AT LEAST 440 words using ONLY labels LARRY: and GUEST2:.`,
-      'Beat sheet for Act 2 (deep, peer-to-peer technical conversation — NO beginner fluff, every tip answers what GUEST2 just raised!):',
-      `1. LARRY checks back in from ${landmark.name}, notes the Atlanta surroundings, and politely stops a passerby, asking their name and what they build.`,
-      `2. GUEST2 introduces themselves as ${guest2Cast.name}, a ${expert.role}, and explains how they actually use AI in production: ${expert.workflow}.`,
-      '3. LARRY asks what still breaks or slows them down in real production workflows, and GUEST2 shares a sharp, concrete technical pain point tied directly to Expert Tip #1.',
-      `4. LARRY directly addresses that pain point with Expert Tip #1 and concrete implementation detail: ${expert.expertAngles[0]}. GUEST2 digs into the trade-offs and raises a second real-world reliability or scaling headache.`,
-      `5. LARRY directly addresses that second headache with Expert Tip #2: ${expert.expertAngles[1]}. GUEST2 reacts like a real senior engineer (appreciating the trick and adding a nuance of their own).`,
-      `6. FINAL TURN (LARRY): thanks ${guest2Cast.name}, signs off warmly from ${landmark.name} in Atlanta, reminds listeners to tune in at radio.nixfred.com and hit Post Clip to X to share the street tips, and tosses back to Official Omarchy Radio. STOP IMMEDIATELY after this line.`,
-    ].join('\n');
+    // === ACT 2: Second Contrasting Sidewalk Encounter on Today's Topic ===
+    const act2User = isClassicAiClinic
+      ? [
+          `Write ACT 2 of the SAME 5-minute "Larry on the Streets of ATL" episode at ${landmark.name} in ${landmark.neighborhood} (${atlTimeLabel}).`,
+          `Larry just walked further down ${landmark.name} after chatting with ${guest1Cast.name} and flags down a second random stranger.`,
+          `Target length for Act 2: 12 to 14 meaty alternating turns totaling AT LEAST 440 words using ONLY labels LARRY: and GUEST2:.`,
+          'Beat sheet for Act 2:',
+          `1. LARRY checks back in from ${landmark.name} and flags down a passerby, asking their name and what they build.`,
+          `2. GUEST2 introduces themselves as ${guest2Cast.name}, a ${expert.role}, and explains their workflow: ${expert.workflow}.`,
+          `3. LARRY and GUEST2 trade two sharp production engineering tips: ${expert.expertAngles[0]} and ${expert.expertAngles[1]}.`,
+          `4. FINAL TURN (LARRY): thanks ${guest2Cast.name}, signs off warmly from ${landmark.name} in Atlanta, reminds listeners to tune in at radio.nixfred.com, and tosses back to Official Omarchy Radio. STOP IMMEDIATELY after this line.`,
+        ].join('\n')
+      : [
+          `Write ACT 2 of the SAME 5-minute "Larry on the Streets of ATL" episode at ${landmark.name} in ${landmark.neighborhood} (${atlTimeLabel}).`,
+          `TODAY'S FRESH TOPIC: "${topic.title}" — Question: "${topic.questionHook}"`,
+          `ACT 2 CONTRASTING GUEST ANGLE: ${topic.act2Angle}`,
+          `Larry just walked further down ${landmark.name} after talking to ${guest1Cast.name} and flags down a second stranger who brings a TOTALLY DIFFERENT, sharper or funnier perspective!`,
+          `Target length for Act 2: 10 to 12 lively alternating turns totaling AT LEAST 380 words using ONLY labels LARRY: and GUEST2:.`,
+          'Beat sheet for Act 2:',
+          `1. LARRY checks back in from ${landmark.name}, briefly mentions what ${guest1Cast.name} just argued, and stops a second passerby.`,
+          `2. GUEST2 introduces themselves as ${guest2Cast.name}, a ${expert.role}, and immediately pushes back or takes today's topic in a sharper, unexpected direction.`,
+          '3. Larry and GUEST2 go back and forth with real Atlanta energy, dry wit, and concrete real-world receipts (zero generic AI-prompting boilerplate!).',
+          `4. FINAL TURN (LARRY): thanks ${guest2Cast.name}, signs off warmly from ${landmark.name} in Atlanta, reminds listeners to tune in at radio.nixfred.com${topic.sourceUrl ? ` and click the link to check out ${topic.sourceUrl.replace(/^https?:\/\//, '')}` : ''}, and tosses back to Official Omarchy Radio. STOP IMMEDIATELY after this line.`,
+        ].join('\n');
 
     const act2Turns = await generateCleanAct(2, act2User, 'GUEST2', guest2Cast.name);
     if (act2Turns.length < 6) {
@@ -1283,12 +1502,13 @@ export async function buildStreetAtlSegment(
     };
 
     const shortLandmark = landmark.name.replace(/^the\s+/i, '');
-    const segTitle = `Larry on the Streets of ATL: ${shortLandmark}`;
+    const segTitle = `Streets of ATL (${topic.title}): ${shortLandmark}`;
     const artPromise = deps.generateArt
       ? deps.generateArt({
           segmentId: id,
           title: segTitle,
-          subtitle: `${landmark.neighborhood} · ${basic.tool} + ${expert.role}`,
+          subtitle: `${landmark.neighborhood} · ${topic.title}`,
+          topicSummary: `${topic.title}: ${topic.questionHook} — live street interviews at ${shortLandmark} in ${landmark.neighborhood}, Atlanta`,
           landmarkName: shortLandmark,
           hosts: ['Larry', guest1Cast.name, guest2Cast.name],
           kind: 'street',
@@ -1353,8 +1573,8 @@ export async function buildStreetAtlSegment(
 
     const hosts: HostInfo[] = [
       { slot: 'larry', name: 'Larry', role: 'ATL Field Reporter · am_eric', voice: deps.larryVoice },
-      { slot: 'host1', name: guest1Cast.name, role: `${basic.role} (${basic.tool})`, voice: guest1Cast.voice },
-      { slot: 'host2', name: guest2Cast.name, role: `${expert.role}`, voice: guest2Cast.voice },
+      { slot: 'host1', name: guest1Cast.name, role: basic.role, voice: guest1Cast.voice },
+      { slot: 'host2', name: guest2Cast.name, role: expert.role, voice: guest2Cast.voice },
     ];
 
     const artRes = await artPromise.catch(() => null);
@@ -1363,8 +1583,8 @@ export async function buildStreetAtlSegment(
       seq,
       type: 'talk',
       title: segTitle,
-      subtitle: `Larry with ${guest1Cast.name} (${basic.tool}) & ${guest2Cast.name} (${expert.role}) · Live ${landmark.neighborhood} field audio`,
-      sourceUrl: 'https://radio.nixfred.com',
+      subtitle: `${topic.title} · Larry with ${guest1Cast.name} & ${guest2Cast.name} · ${landmark.neighborhood}`,
+      sourceUrl: topic.sourceUrl || 'https://radio.nixfred.com',
       sourceLabel: `ATL Field · ${landmark.neighborhood}`,
       durationSec: finalDur,
       audioPath: finalMp3,

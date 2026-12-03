@@ -18,6 +18,7 @@ export interface StudioDirectives {
   isHeatedBeef: boolean;
   allowRatedR: boolean;
   wantLonger: boolean;
+  wantExtended: boolean;
   wantShorter: boolean;
 }
 
@@ -42,8 +43,11 @@ const HEATED_BEEF_RE =
 const RATED_R_RE =
   /\b(?:rated[\s-]*r|curse|cursing|swear|cuss(?:ing)?|uncensored|no\s+filter|gloves?\s+off|get\s+angry|go\s+nuclear|raw\s+heat|don'?t\s+hold\s+back|no\s+holding\s+back|f[\s-]?bomb)\b/i;
 
+const EXTENDED_RE =
+  /\b(?:extended|in[\s-]?depth|full\s+deep\s+dive|5[\s-]?min(?:ute)?|long(?:er)?\s+segment|go\s+deep\s+on)\b/i;
+
 const LONGER_RE =
-  /\b(?:deep\s+dive|long(?:er)?\s+segment|full\s+segment|battle\s+it\s+out|fight\s+it\s+out|let\s+them\s+cook|go\s+all\s+out|full\s+showdown|really\s+go\s+at\s+it)\b/i;
+  /\b(?:deep\s+dive|long(?:er)?\s+segment|full\s+segment|battle\s+it\s+out|fight\s+it\s+out|let\s+them\s+cook|go\s+all\s+out|full\s+showdown|really\s+go\s+at\s+it|extended)\b/i;
 
 const SHORTER_RE = /\b(?:quick\s+(?:take|hit|answer|one)|keep\s+it\s+(?:short|brief)|short\s+answer|one[\s-]?liner)\b/i;
 
@@ -70,13 +74,15 @@ export function extractStudioDirectives(question: string, isBoss: boolean): Stud
   const mentionedHosts = detectMentionedCast(question);
   const isHeatedBeef = HEATED_BEEF_RE.test(question);
   const allowRatedR = isBoss && (RATED_R_RE.test(question) || isHeatedBeef);
-  const wantLonger = LONGER_RE.test(question);
+  const wantExtended = EXTENDED_RE.test(question);
+  const wantLonger = wantExtended || LONGER_RE.test(question);
   const wantShorter = !wantLonger && SHORTER_RE.test(question);
   return {
     mentionedHosts,
     isHeatedBeef,
     allowRatedR,
     wantLonger,
+    wantExtended,
     wantShorter,
   };
 }

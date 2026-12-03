@@ -204,6 +204,21 @@ const COGMESH_TOPICS: TopicBrief[] = [
 
 const APP_SPOTLIGHTS: TopicBrief[] = [
   {
+    id: 'app-air-katl',
+    kind: 'app-spotlight',
+    title: 'ATL Live Air Traffic 3D & Radar (air.nixfred.com)',
+    subtitle: 'Real-time 3D WebGL airport & north-up radar scope over Hartsfield-Jackson Atlanta (KATL)',
+    sourceUrl: 'https://air.nixfred.com',
+    sourceLabel: 'air.nixfred.com',
+    facts: [
+      'air.nixfred.com (ATL Live Air Traffic | nixfred air) tracks live aircraft in real time over Hartsfield-Jackson Atlanta International Airport (KATL, elevation 1,026 feet) — the world’s busiest airport.',
+      'Powered by live ADS-B traffic data from adsb.fi (polled every 5 seconds with smooth dead-reckoning interpolation and 70-point flight trails so planes glide continuously instead of jumping) plus live NOAA Aviation Weather Center METAR and TAF reports (wind, visibility, VFR/IFR flight category, altimeter QNH, and automatic parallel runway flow detection).',
+      'Features two full interactive modes: a Three.js 3D WebGL airport scene with OpenStreetMap-extruded terminals and concourses, illuminated runways and taxiways, procedural aircraft models, real-time day/night sky lighting driven by actual sun elevation, and THREE cameras (Explore free orbit, Follow chase cam locked onto any live plane, and Tower cab POV from ATL air traffic control) — plus a 2D north-up HTML5 Canvas approach radar scope with wake-category aircraft icons, decluttered data tags, adaptive range rings, and a live ping ring on every traffic heartbeat.',
+      'Built with disciplined browser craft: zero innerHTML on untrusted feed strings (pure DOM textContent for XSS safety), clickable Arrivals/Departures/Ground/Nearby flight board, and a 15-minute idle auto-pause so background tabs never hammer the edge worker.',
+    ],
+    angle: 'Walk listeners vividly through opening air.nixfred.com in their browser right now — jumping into the KATL Tower cab view, clicking a live Delta or Southwest jet on final approach, switching to the 2D radar scope, and breaking down the clean Three.js + Canvas + dead-reckoning engineering under the hood.',
+  },
+  {
     id: 'app-blip-infomarchy',
     kind: 'app-spotlight',
     title: 'Apps Fred Builds: Blip & Infomarchy for the Omarchy Desktop',
@@ -1093,8 +1108,9 @@ export class UniverseHarvester {
     if (isNewsSlot) {
       this.newsMixTurn += 1;
       await this.saveDecksState();
-      // Alternate 50% Omarchy News / 50% 7-Feed General Tech, Linux & AI Wire (spilling cleanly to general wire)
-      const isOmarchyNews = this.newsMixTurn % 2 === 1;
+      // 1 of every 3 news slots = Omarchy Ecosystem News; 2 of every 3 = 7-Feed General Tech, Linux & AI Wire
+      // so "Who Shipped Today" never crowds back-to-back segments while the infinite news wire keeps every show brand new!
+      const isOmarchyNews = this.newsMixTurn % 3 === 1;
       if (isOmarchyNews) {
         const omTopic = await this.omarchyNewsHarvester.nextOmarchyNewsTopic().catch(() => null);
         if (omTopic) {

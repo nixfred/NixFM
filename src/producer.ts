@@ -70,7 +70,7 @@ const KOKORO_URL = process.env.KOKORO_URL || 'http://127.0.0.1:8881';
 const TARGET_QUEUED_TALKS = Number(process.env.TARGET_QUEUED_TALKS || '3');
 const BUMPER_SEC = Number(process.env.BUMPER_SEC || '12');
 const TIME_OFFSET_MIN = Number(process.env.TIME_OFFSET_MIN || '8');
-const COMMERCIAL_EVERY_N_TALKS = Number(process.env.COMMERCIAL_EVERY_N_TALKS || '4');
+const COMMERCIAL_EVERY_N_TALKS = Number(process.env.COMMERCIAL_EVERY_N_TALKS || '8');
 
 // Dynamically calculate exact minutes until a newly rendered segment actually hits listeners' speakers
 // (remaining currently airing audio + Liquidsoap prefetched track + priority/normal queue + 4s Icecast buffer).
@@ -331,7 +331,7 @@ async function writeFileAtomic(path: string, data: string | Uint8Array): Promise
   }
 }
 
-// Shuffled host banter dynamics so episodes never fall into the same reaction cadence
+// Shuffled host banter dynamics (14 distinct formats) so consecutive episodes NEVER share the same rhythm or angle
 const CONVO_VIBE_SEEDS: string[] = [
   'Crisp, skeptical investigative tone: anchor presses for real proof and co-host answers with understated builder candor.',
   'Playful peer rivalry: co-host gently teases the anchor for sounding too polished while nerd-sniping them on the coolest technical detail.',
@@ -339,6 +339,14 @@ const CONVO_VIBE_SEEDS: string[] = [
   'Fast, punchy ping-pong: short sharp reactions, zero filler words, surprising angles and quick pivots.',
   'Dry deadpan amusement: both hosts treat absurdly ambitious side-projects with total straight-faced seriousness.',
   'Curious teardown: anchor plays the sharp outsider asking "wait, why build it this way?" and co-host nails the honest engineering tradeoff.',
+  'Myth-busting clinic: open immediately by naming the biggest misconception people have about this topic, then dismantle it step by step with concrete receipts.',
+  'Contrarian wager: co-host makes a bold, falsifiable prediction about where this tech lands in 12 months and anchor cross-examines every flaw in the bet.',
+  'Devil\'s advocate courtroom: anchor puts the project or headline on trial with tough practical objections while co-host defends what actually survives real-world use.',
+  'Zero-hype benchmark audit: skip all marketing fluff and zoom straight into latency, failure modes, memory footprint, and edge cases real builders hit on day two.',
+  'Listener\'s advocate walkthrough: anchor asks "if I open this link in my browser right now, what do I actually see and click first?" and co-host paints the live experience vividly.',
+  'Origin-story deep cut: trace WHY this problem was annoying enough for someone to build or break it in the first place before unpacking the architecture.',
+  'Morning-after postmortem energy: talk candidly about what breaks when real users hammer this in production versus how clean it looks in a demo.',
+  'Rapid-fire three-takeaways breakdown: frame the conversation around three concrete, non-obvious takeaways listeners can steal for their own stack today.',
 ];
 
 let vibeDeck: string[] = [];
@@ -1358,7 +1366,7 @@ FORMAT RULES (STRICT):
   );
   const liveHexLine = await buildLiveHexPromptLine();
   const larryActivityBlock = isLarryGuest ? await larryActivityFeed.buildPromptBlock('talk').catch(() => '') : '';
-  const [fredMemBlock, rgmsBeefBlock, rgmsRecallBlock] = await Promise.all([
+  const [fredMemBlock, rgmsBeefBlock, rgmsRecallBlock, rgmsRecent24h] = await Promise.all([
     fredMemory
       .buildPromptBlock(`${topic.title} ${topic.subtitle} ${topic.angle}`, {
         ollamaUrl: OLLAMA_URL,
@@ -1367,13 +1375,20 @@ FORMAT RULES (STRICT):
       .catch(() => ''),
     rgms.getBeefPrompt([host1.name, host2.name]).catch(() => ''),
     rgms.buildRecallPromptBlock(`${topic.title} ${topic.subtitle}`, { limit: 3 }).catch(() => ''),
+    rgms.searchSegments({ days: 1, limit: 10 }).catch(() => []),
   ]);
+  const recentAiredBlock = rgmsRecent24h.length
+    ? `\nRECENTLY AIRED ON NIX/FM (DO NOT RECYCLE THESE OPENINGS, JOKES, OR FRAMINGS — MAKE THIS SEGMENT FEEL 100% BRAND NEW!):\n${rgmsRecent24h
+        .slice(0, 8)
+        .map((s) => `- ${s.title}`)
+        .join('\n')}`
+    : '';
 
   const convoVibe = nextConvoVibe();
   const canonicalFactAnchor = buildCanonicalFactAnchor();
   const user = `${canonicalFactAnchor}
 
-${loreBlock}${liveHexLine ? `\n${liveHexLine}` : ''}${larryActivityBlock ? `\n\n${larryActivityBlock}` : ''}${rgmsBeefBlock ? `\n\n${rgmsBeefBlock}` : ''}${rgmsRecallBlock ? `\n\n${rgmsRecallBlock}` : ''}${fredMemBlock ? `\n\n${fredMemBlock}` : ''}
+${loreBlock}${liveHexLine ? `\n${liveHexLine}` : ''}${larryActivityBlock ? `\n\n${larryActivityBlock}` : ''}${rgmsBeefBlock ? `\n\n${rgmsBeefBlock}` : ''}${rgmsRecallBlock ? `\n\n${rgmsRecallBlock}` : ''}${fredMemBlock ? `\n\n${fredMemBlock}` : ''}${recentAiredBlock}
 
 ESTIMATED ON-AIR ATLANTA TIME (rounded to nearest 5 min): ${atlantaNow} Eastern Time (${timeOfDayGuard}; if mentioning time, refer to it casually like "around ${atlantaNow.split(', ').pop()}" rather than claiming an exact minute)
 TOPIC: ${topic.title}
@@ -2417,8 +2432,9 @@ async function buildListenerQaSegment(
   const h2 = host2.name.toUpperCase();
   const isLarryInBooth = resolvedCast.isLarryInBooth;
   const isHeatedShowdown = resolvedCast.directives.isHeatedBeef && !isSpotlight && !isImpersonator;
+  const isExtendedDeepDive = resolvedCast.directives.wantExtended && !isSpotlight && !isImpersonator && !hasCallerAudio;
   const allowRatedR = resolvedCast.directives.allowRatedR;
-  const wantLongerSegment = isHeatedShowdown || resolvedCast.directives.wantLonger;
+  const wantLongerSegment = isHeatedShowdown || isExtendedDeepDive || resolvedCast.directives.wantLonger;
   const host1Profile = CORE_CAST_PROFILES.find((p) => p.name.toLowerCase() === host1.name.toLowerCase());
   const host2Profile = CORE_CAST_PROFILES.find((p) => p.name.toLowerCase() === host2.name.toLowerCase());
   if (resolvedCast.isExplicitCast) {
@@ -2525,11 +2541,13 @@ async function buildListenerQaSegment(
 
   const turnBudgetRule = isSpotlight
     ? '14 to 16 rich, thorough alternating speaker turns (650 to 850 total words, roughly 4.5 to 5.5 minutes of engaging creator spotlight banter!)'
-    : isHeatedShowdown
-      ? '10 to 14 explosive, rapid-fire alternating speaker turns (320 to 520 total words, roughly 2 to 3.5 minutes of fiery on-air studio battle!)'
-      : wantLongerSegment
-        ? '8 to 12 rich alternating speaker turns (260 to 420 total words)'
-        : '4 to 8 alternating speaker turns matching the depth of the question (4-6 turns for casual/simple questions, 6-8 turns for deep webpage or technical questions)';
+    : isExtendedDeepDive
+      ? '14 to 16 deep, rich, zero-fluff alternating speaker turns (600 to 800 total words, roughly 4.5 to 5.5 minutes of extended on-air breakdown covering EVERY real feature, camera mode, live data feed, and architecture detail!)'
+      : isHeatedShowdown
+        ? '10 to 14 explosive, rapid-fire alternating speaker turns (320 to 520 total words, roughly 2 to 3.5 minutes of fiery on-air studio battle!)'
+        : wantLongerSegment
+          ? '8 to 12 rich alternating speaker turns (260 to 420 total words)'
+          : '4 to 8 alternating speaker turns matching the depth of the question (4-6 turns for casual/simple questions, 6-8 turns for deep webpage or technical questions)';
 
   const system = `You are writing a ${isHeatedShowdown ? 'fiery, unfiltered, high-heat live studio showdown' : 'tight, honest, laser-focused live audience Q&A drop-in'} for NIX/FM (radio.nixfred.com) that slides seamlessly into the 24/7 broadcast.
 
@@ -2588,7 +2606,7 @@ VERIFIED PUBLIC FACTS (ONLY USE IF DIRECTLY RELEVANT TO THE MESSAGE ABOVE — IG
 ${(q.facts || []).map((f) => `- ${f}`).join('\n')}${qaLarryActivityBlock ? `\n\n${qaLarryActivityBlock}` : ''}
 
 HARD CONTENT REQUIREMENTS (DO NOT SKIP):
-- Write ${isSpotlight ? '14 to 16 rich alternating turns (650+ words)' : isHeatedShowdown ? '10 to 14 fiery, escalating alternating turns (320 to 520 words) where both hosts really go at it' : hasCallerAudio ? '4 to 6 crisp alternating turns reacting directly to the caller' : '5 to 8 lively, substantive alternating turns (130 to 240 words, roughly 60 to 100 seconds on air)'}.
+- Write ${isSpotlight ? '14 to 16 rich alternating turns (650+ words)' : isExtendedDeepDive ? '14 to 16 rich, thorough alternating turns (600 to 800 words, ~4.5 to 5.5 minutes!)' : isHeatedShowdown ? '10 to 14 fiery, escalating alternating turns (320 to 520 words) where both hosts really go at it' : hasCallerAudio ? '4 to 6 crisp alternating turns reacting directly to the caller' : '5 to 8 lively, substantive alternating turns (130 to 240 words, roughly 60 to 100 seconds on air)'}.
 - ${!hasCallerAudio ? (isHeatedShowdown ? `In Turn 1, ${h1} immediately lights the fuse on Fred's challenge and goes right at ${h2} — zero filler, pure studio heat!` : `In Turn 1, ${h1} MUST clearly read out the listener's exact message, including EVERY person's name, project name, or shout-out mentioned in "${q.question}"!`) : 'React directly to every name and detail the caller spoke!'}
 - BOTH ${h1} and ${h2} MUST stay 100% focused on "${q.question}"${isBoss ? ' (e.g., if Fred is giving a shout-out to someone, warmly celebrate that person by name; if Fred told you to battle it out, tear into each other with real heat!)' : ` and address ONLY ${hasRealName ? q.name : 'this listener'} — NEVER call them Fred!`}
 - NEVER drift into generic meta-banter that ignores the message!`;
@@ -2608,8 +2626,8 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
   const uniqueAnchors = isHeatedShowdown
     ? []
     : Array.from(new Map(rawTokens.map((t) => [t.toLowerCase(), t])).values()).slice(0, 8);
-  const minRequiredTurns = isSpotlight ? 10 : isHeatedShowdown ? 8 : hasCallerAudio ? 4 : 5;
-  const minRequiredWords = isSpotlight ? 420 : isHeatedShowdown ? 240 : hasCallerAudio ? 75 : 100;
+  const minRequiredTurns = isSpotlight || isExtendedDeepDive ? 10 : isHeatedShowdown ? 8 : hasCallerAudio ? 4 : 5;
+  const minRequiredWords = isSpotlight ? 420 : isExtendedDeepDive ? 400 : isHeatedShowdown ? 240 : hasCallerAudio ? 75 : 100;
 
   let parsed: ParsedDialogueItem[] = [];
   let bestParsed: ParsedDialogueItem[] = [];
@@ -2618,7 +2636,7 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
 
   for (let attempt = 1; attempt <= 3; attempt++) {
     const promptUser = retryFeedback ? `${user}\n\nCORRECTION FOR RETRY #${attempt}: ${retryFeedback}` : user;
-    const raw = await ollamaChat(system, promptUser, isSpotlight ? 2400 : isHeatedShowdown ? 1900 : 1200);
+    const raw = await ollamaChat(system, promptUser, isSpotlight || isExtendedDeepDive ? 2500 : isHeatedShowdown ? 1900 : 1200);
     const candidate = parseDialogue(raw, host1.name, host2.name);
     const turnObjs = candidate.filter((x): x is { kind: 'turn'; speaker: 'host1' | 'host2'; text: string } => x.kind === 'turn');
     const combinedLower = turnObjs.map((t) => t.text).join(' ').toLowerCase();
@@ -2670,7 +2688,7 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
     throw new Error(`Parsed only ${parsedQaTurns} Q&A turns`);
   }
 
-  const maxQaTurns = isSpotlight ? 18 : isHeatedShowdown ? 16 : 10;
+  const maxQaTurns = isSpotlight || isExtendedDeepDive ? 18 : isHeatedShowdown ? 16 : 10;
   const cappedQa: ParsedDialogueItem[] = [];
   let keptQa = 0;
   for (const item of parsed) {
