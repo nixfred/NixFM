@@ -1314,7 +1314,7 @@ Bun.serve({
       }
       const ch: 1 | 2 = url.searchParams.get('ch') === '2' ? 2 : 1;
       const verifiedFred = isDirectVerifiedFred(req, peerIp);
-      geoAtlas.recordVisit(req, peerIp, verifiedFred, ch, 25 * 60_000);
+      geoAtlas.recordVisit(req, peerIp, verifiedFred, ch, 90 * 60_000);
       return new Response(null, { status: 204 });
     }
     if (path.startsWith('/internal/') && (isFromPublicEdge(req) || !isLoopbackPeer)) {
@@ -3302,7 +3302,7 @@ Bun.serve({
           {
             headers: {
               'Content-Type': 'text/html; charset=utf-8',
-              'Cache-Control': 'no-cache',
+              'Cache-Control': 'no-cache, no-store, must-revalidate',
               'X-Robots-Tag': 'all',
             },
           },

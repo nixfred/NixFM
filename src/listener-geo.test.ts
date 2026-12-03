@@ -150,4 +150,28 @@ describe('ListenerGeoAtlas live counts, dedupe & bot filtering', () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  test('maps public Cloudflare curl/terminal audio listeners to real cities while still blocking LAN relays and web scrapers', () => {
+    // Public listener streaming /omarchy.mp3 via curl | mpv through Cloudflare -> allowed!
+    expect(
+      isInternalNonListener(
+        makeCfReq('http://10.0.0.46:7700/internal/edge-geo?ch=2', '198.51.100.42', 'curl/8.14.1', 'Denver', 'CO', '39.739', '-104.990'),
+        '10.0.0.47',
+      ),
+    ).toBe(false);
+    // Public curl scraping homepage -> blocked
+    expect(
+      isInternalNonListener(
+        makeCfReq('https://radio.nixfred.com/', '198.51.100.42', 'curl/8.14.1', 'Denver', 'CO', '39.739', '-104.990'),
+        '10.0.0.47',
+      ),
+    ).toBe(true);
+    // Internal LAN YouTube FFmpeg relay -> blocked
+    expect(
+      isInternalNonListener(
+        new Request('http://10.0.0.46:7700/stream.mp3', { headers: { 'user-agent': 'Lavf/61.7.103' } }),
+        '10.0.0.128',
+      ),
+    ).toBe(true);
+  });
 });

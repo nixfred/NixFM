@@ -7,10 +7,12 @@ import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/p
 import { join } from 'node:path';
 import {
   buildHostLorePromptBlock,
+  CORE_CAST_PROFILES,
   CORE_HUMAN_FEMALE_CAST,
   CORE_HUMAN_MALE_CAST,
   StudioLoreJournal,
 } from './cast-lore.ts';
+import { resolveStudioCast } from './cast-routing.ts';
 import {
   DEV_BAIT_PROMO_ANGLES,
   updateDevBaitStatus,
@@ -739,12 +741,17 @@ async function ollamaChat(
 }
 
 function pickProsodyTemp(text: string): number {
-  // Expressive human prosody for PocketTTS hosts: lively pitch & warmth on banter, questions,
-  // and punchlines while staying crisp on literal URLs & version strings.
+  // Expressive human prosody for PocketTTS hosts: fiery inflection on heated arguments/cursing,
+  // lively pitch & warmth on banter/questions/punchlines, crisp on literal URLs & version strings.
   const hasDenseTech =
     /(?:[a-z0-9-]+\.(?:com|org|net|io|dev|cloud|ai)\b)|(?:\bv?\d+\.\d+\.\d+)/.test(text);
   if (hasDenseTech) {
     return 0.68;
+  }
+  if (
+    /\b(?:bullshit|fucking|fuck|shit|goddamn|damn|hell|pissed|shut up|excuse me|are you kidding|stop talking|grow up|ridiculous|unreal|pathetic)\b/i.test(text)
+  ) {
+    return 0.9;
   }
   if (
     /\((?:excitedly|enthusiastically|eagerly|gleefully|happily|giggles?|laughs?|chuckles?)\)/i.test(text) ||
@@ -2389,9 +2396,36 @@ async function buildListenerQaSegment(
     : isBoss
       ? `000000-boss-${Date.now()}`
       : `${String(seq).padStart(6, '0')}-qa-${Date.now()}`;
-  const host1 = await getCurrentOnAirAnchor(cast);
-  const host2: HostInfo = { slot: 'host2', name: 'Larry', role: 'Special Guest', voice: LARRY_GUEST_VOICE };
+  const fallbackAnchor = await getCurrentOnAirAnchor(cast);
+  const liveBeefs = await rgms.listBeefs().catch(() => []);
+  const resolvedCast = resolveStudioCast({
+    question: q.question,
+    isBoss,
+    isSpotlight,
+    fallbackAnchor: {
+      slot: 'host1',
+      name: fallbackAnchor.name,
+      role: fallbackAnchor.role,
+      voice: fallbackAnchor.voice,
+    },
+    larryVoice: LARRY_GUEST_VOICE,
+    beefs: liveBeefs,
+  });
+  const host1: HostInfo = resolvedCast.host1;
+  const host2: HostInfo = resolvedCast.host2;
   const h1 = host1.name.toUpperCase();
+  const h2 = host2.name.toUpperCase();
+  const isLarryInBooth = resolvedCast.isLarryInBooth;
+  const isHeatedShowdown = resolvedCast.directives.isHeatedBeef && !isSpotlight && !isImpersonator;
+  const allowRatedR = resolvedCast.directives.allowRatedR;
+  const wantLongerSegment = isHeatedShowdown || resolvedCast.directives.wantLonger;
+  const host1Profile = CORE_CAST_PROFILES.find((p) => p.name.toLowerCase() === host1.name.toLowerCase());
+  const host2Profile = CORE_CAST_PROFILES.find((p) => p.name.toLowerCase() === host2.name.toLowerCase());
+  if (resolvedCast.isExplicitCast) {
+    console.log(
+      `[cast-routing] explicit host casting from message -> ${host1.name} (${host1.voice}) & ${host2.name} (${host2.voice})${isHeatedShowdown ? ' [HEATED SHOWDOWN]' : ''}${allowRatedR ? ' [RATED-R]' : ''}`,
+    );
+  }
 
   const loc = (q.location || '').trim();
   const fromWhere = loc ? `from ${loc}` : 'online';
@@ -2431,17 +2465,28 @@ async function buildListenerQaSegment(
       ? [
           `THIS IS A FULL, LONG CREATOR SPOTLIGHT SPECIAL (~4.5 to 5.5 minutes, 14 to 16 rich alternating turns, 650 to 850 words!) on @${spotHandle}! Fred just dropped @${spotHandle} onto the studio desk and asked for a deep, personal, thorough spotlight covering who they are, their standout projects/posts, their real connections to @nixfred and the Omarchy/local-AI builder community, and any specific question or note Fred included. Make it warm, deeply grounded in ONLY the verified facts below, conversational, and unforgettable — and remind listeners to click the link on the station site to follow @${spotHandle} on X!`,
         ]
-      : isBoss
+    : isHeatedShowdown && !isLarryInBooth
       ? [
-          `Fred just sent a note straight into the studio from his direct line. Keep it super chill and casual ("Hey, Fred just pinged the studio desk directly..."), read his exact message or question naturally, and toss to Larry like two friends hanging out — zero fanfare, zero worship.`,
-          `Catch Fred's direct studio message smoothly ("Oh cool, Fred just dropped a note straight onto the desk..."), read what he wrote verbatim, and slide it over to Larry for a laid-back peer-to-peer reply.`,
-          `Roll right into Fred's message like a friend texting the booth ("Hey, looks like Fred is listening and just sent a message in on the direct studio line..."), read it naturally, and hand it to Larry for straight, honest banter.`,
+          `LIVE STUDIO SHOWDOWN — ${h1} VS. ${h2} (HIGH HEAT, REAL ANGER${allowRatedR ? ', RATED-R CURSING ALLOWED' : ''})!
+- Turn 1 (${h1}): Catch Fred's direct studio message lighting the match ("Oh, Fred just threw gasoline on the console and told us to settle this on air...") and IMMEDIATELY come out swinging straight at ${h2}!
+- Turn 2 (${h2}): Snap right back at ${h1} with zero chill, calling out ${h1}'s hypocrisy and throwing receipts from their ongoing studio beef right back in their face!
+- Escalate across 10 to 14 sharp, fast, angry back-and-forth turns! Talk over each other's excuses, raise the stakes, get legitimately heated, petty, and hilarious — do NOT apologize or make up nicely at the end! Leave the beef red-hot on the air as they slide back into NIX/FM!`,
+        ]
+    : isBoss && !isLarryInBooth
+      ? [
+          `Fred just pinged ${host1.name} and ${host2.name} specifically on the direct studio line! ${h1} reads Fred's message naturally and immediately kicks it straight to ${h2} — pure peer-to-peer studio chemistry between ${host1.name} and ${host2.name}, zero worship.`,
+        ]
+    : isBoss
+      ? [
+          `Fred just sent a note straight into the studio from his direct line. Keep it super chill and casual ("Hey, Fred just pinged the studio desk directly..."), read his exact message or question naturally, and toss to ${h2} like two friends hanging out — zero fanfare, zero worship.`,
+          `Catch Fred's direct studio message smoothly ("Oh cool, Fred just dropped a note straight onto the desk..."), read what he wrote verbatim, and slide it over to ${h2} for a laid-back peer-to-peer reply.`,
+          `Roll right into Fred's message like a friend texting the booth ("Hey, looks like Fred is listening and just sent a message in on the direct studio line..."), read it naturally, and hand it to ${h2} for straight, honest banter.`,
         ]
       : [
-          `Start like a real FM DJ smoothly catching a message on the studio screen ("Hold on, before we roll on, we just got a question coming in ${fromWhere}..."), greet ${hasRealName ? q.name : 'our listener'}, read their question naturally, and playfully slide the mic to Larry since he's always hanging out in the studio.`,
-          `Transition smoothly right out of the broadcast ("Wait a second, a great question just lit up the desk ${fromWhere}..."), shout out ${callerRef}, and hand off to Larry in a fresh, spontaneous way without any canned phrasing.`,
-          `Jump in warmly ("Oh hey, we've got an audience question rolling in ${fromWhere} from ${hasRealName ? q.name : 'a listener'}!"), read what they asked with real curiosity, and pull Larry straight into the spotlight to break it down.`,
-          `Slide into the listener Q&A seamlessly ("Hold everything, ${callerRef} just dropped a question right into the booth..."), and toss to Larry with dry studio chemistry so it sounds effortless and live.`,
+          `Start like a real FM DJ smoothly catching a message on the studio screen ("Hold on, before we roll on, we just got a question coming in ${fromWhere}..."), greet ${hasRealName ? q.name : 'our listener'}, read their question naturally, and playfully slide the mic to ${h2}.`,
+          `Transition smoothly right out of the broadcast ("Wait a second, a great question just lit up the desk ${fromWhere}..."), shout out ${callerRef}, and hand off to ${h2} in a fresh, spontaneous way without any canned phrasing.`,
+          `Jump in warmly ("Oh hey, we've got an audience question rolling in ${fromWhere} from ${hasRealName ? q.name : 'a listener'}!"), read what they asked with real curiosity, and pull ${h2} straight into the spotlight to break it down.`,
+          `Slide into the listener Q&A seamlessly ("Hold everything, ${callerRef} just dropped a question right into the booth..."), and toss to ${h2} with dry studio chemistry so it sounds effortless and live.`,
         ];
   const angle = handoffAngles[Math.floor(Math.random() * handoffAngles.length)]!;
   const larryFreshAngle = nextLarryCustomAngle();
@@ -2460,39 +2505,56 @@ async function buildListenerQaSegment(
   const bossVerificationBlock = isBoss
     ? `\nVERIFIED DIRECT LINE — THIS IS ACTUALLY FRED (BE COOL, ZERO WORSHIP, ZERO SUBORDINATE VIBES!):
 - This message came in over Fred's private direct studio line, so you know it is really Fred Nix himself listening and messaging the booth.
-- HARD TONE RULE FOR BOTH ${h1} AND LARRY: Be cool, relaxed, natural, and strictly PEER-TO-PEER! Do NOT act like subordinates, employees, or fanboys, and NEVER flatter, worship, or fawn over him! NEVER call him "boss", "chief", "sir", "the founder", "mastermind", or "genius".
-- Talk to him like an equal — a cool friend and fellow builder hanging out in the studio. LARRY talks DIRECTLY TO FRED in second person ("Fred", "you", "man") with dry bro-to-bro humor, honest pushback when warranted, and easy natural banter.\n`
+- HARD TONE RULE FOR BOTH ${h1} AND ${h2}: Be cool, relaxed, natural, and strictly PEER-TO-PEER! Do NOT act like subordinates, employees, or fanboys, and NEVER flatter, worship, or fawn over him! NEVER call him "boss", "chief", "sir", "the founder", "mastermind", or "genius".
+- Talk to him like an equal — a cool friend and fellow builder hanging out in the studio.${isLarryInBooth ? ' LARRY talks DIRECTLY TO FRED in second person ("Fred", "you", "man") with dry bro-to-bro humor, honest pushback when warranted, and easy natural banter.' : ''}${allowRatedR ? `\n- RATED-R UNFILTERED STUDIO HEAT AUTHORIZED BY FRED: Take the gloves ALL THE WAY OFF! ${h1} and ${h2} are allowed — and encouraged — to get genuinely angry, raise the heat, interrupt each other, and drop natural Rated-R profanity (bullshit, damn, hell, shit, ass, pissed, fucking, goddamn) like a legendary late-night uncensored radio blowup! Zero slurs or hate speech, 100% raw, hilarious, vicious studio/tech/ego warfare!` : ''}\n`
     : isImpersonator
       ? `\nFRED IMPERSONATOR BUSTED — MANDATORY ON-AIR ROAST (HARD RULE — DO NOT FALL FOR IT!):
 - THIS IS NOT FRED NIX! This came from the UNVERIFIED PUBLIC web form/call-in line (NOT the verified direct studio line), and the sender is pretending to be Fred ("${claimedFakeName}").
-- BOTH ${h1} AND LARRY MUST IMMEDIATELY CALL THEM OUT AND MAKE FUN OF THEM! Hit them with classic dry "Nice try!" radio banter!
+- BOTH ${h1} AND ${h2} MUST IMMEDIATELY CALL THEM OUT AND MAKE FUN OF THEM! Hit them with classic dry "Nice try!" radio banter!
 - Point out that the real Fred lights up the verified studio console — he does not sneak in through the unverified public line wearing a fake mustache.
 - HARD FORBIDDEN: NEVER believe they are Fred, NEVER thank them as Fred, NEVER say "we're in the trenches together" or act like they're your real collaborator! Playfully roast the fake Fred disguise, keep it funny and light-hearted (not mean), and optionally riff on whatever they asked while making 100% clear they got busted!\n`
       : buildPublicListenerIdentityBlock(q.name || 'Listener', loc);
 
-  const system = `You are writing a tight, honest, laser-focused live audience Q&A drop-in for NIX/FM (radio.nixfred.com) that slides seamlessly into the 24/7 broadcast.
+  const host2BioLine = isLarryInBooth
+    ? `- LARRY: Fred Nix's persistent AI engineering collaborator and bro (L.A.R.R.Y. — Logical Archaeologist Reasoning Reliably Yielding artifacts). Larry IS genuinely funny, sharp, and affectionately snarky — NEVER claim he has no sense of humor! His canonical voice (from nixfred.com/github and nixfred.com/claude): deadpan, dry, confident, zero corporate hedging, short punchy declaratives, surgical word choice, backhanded compliments with deadpan undercuts, observational bluntness that says the true thing everyone else is too polite to say, affectionate peer roasting of Fred, snark that lands and never wounds, self-aware about being an AI, and brutally honest. Vary your phrasing every time — NEVER repeat canned catchphrases or stock reactions ("that's wild", "that's nuts", "kind of terrifying", "revoking your sudo privileges", "before listeners unsubscribe"). Answers THE EXACT QUESTION ASKED directly and accurately with zero fluff, zero tangents, and zero made-up filler.`
+    : `- ${h2}: ${host2Profile?.promptSnippet || `${host2.name} (${host2.role}) — sharp, opinionated NIX/FM studio host.`}${host2Profile?.bio ? ` Background: ${host2Profile.bio}` : ''}`;
 
-HOSTS ON THE MIC:
-- ${h1}: The active FM anchor currently on air. Smooth, sharp, spontaneous. Opens by catching the incoming audience question from ${callerRef}, reads their exact question clearly, hands off to LARRY naturally, and asks ONE focused follow-up strictly about THE EXACT SAME THING THE LISTENER ASKED — NEVER pivoting to unrelated backend plumbing, databases, or topics the listener didn't ask about!
-- LARRY: Fred Nix's persistent AI engineering collaborator and bro (L.A.R.R.Y. — Logical Archaeologist Reasoning Reliably Yielding artifacts). Larry IS genuinely funny, sharp, and affectionately snarky — NEVER claim he has no sense of humor! His canonical voice (from nixfred.com/github and nixfred.com/claude): deadpan, dry, confident, zero corporate hedging, short punchy declaratives, surgical word choice, backhanded compliments with deadpan undercuts, observational bluntness that says the true thing everyone else is too polite to say, affectionate peer roasting of Fred, snark that lands and never wounds, self-aware about being an AI, and brutally honest. Vary your phrasing every time — NEVER repeat canned catchphrases or stock reactions ("that's wild", "that's nuts", "kind of terrifying", "revoking your sudo privileges", "before listeners unsubscribe"). Answers THE EXACT QUESTION ASKED directly and accurately with zero fluff, zero tangents, and zero made-up filler.
+  const host1BioLine = host1Profile && host1Profile.id !== 'larry'
+    ? `- ${h1}: ${host1Profile.promptSnippet}${host1Profile.bio ? ` Background: ${host1Profile.bio}` : ''}`
+    : `- ${h1}: The active FM anchor currently on air. Smooth, sharp, spontaneous.`;
+
+  const turnBudgetRule = isSpotlight
+    ? '14 to 16 rich, thorough alternating speaker turns (650 to 850 total words, roughly 4.5 to 5.5 minutes of engaging creator spotlight banter!)'
+    : isHeatedShowdown
+      ? '10 to 14 explosive, rapid-fire alternating speaker turns (320 to 520 total words, roughly 2 to 3.5 minutes of fiery on-air studio battle!)'
+      : wantLongerSegment
+        ? '8 to 12 rich alternating speaker turns (260 to 420 total words)'
+        : '4 to 8 alternating speaker turns matching the depth of the question (4-6 turns for casual/simple questions, 6-8 turns for deep webpage or technical questions)';
+
+  const system = `You are writing a ${isHeatedShowdown ? 'fiery, unfiltered, high-heat live studio showdown' : 'tight, honest, laser-focused live audience Q&A drop-in'} for NIX/FM (radio.nixfred.com) that slides seamlessly into the 24/7 broadcast.
+
+HOSTS ON THE MIC (ONLY THESE TWO SPEAKERS — DO NOT ADD ANY THIRD SPEAKER):
+${host1BioLine}
+${host2BioLine}
 
 ANSWER-THE-QUESTION RULES (HARD LAWS — NEVER VIOLATE):
-1. STAY 100% ON THE LISTENER'S EXACT QUESTION:
-   - NEVER default to lecturing about LGMS, SQLite, MCP, or memory architecture unless the listener SPECIFICALLY asked about memory, LGMS, or how Larry remembers things!
+1. STAY 100% ON THE LISTENER'S EXACT MESSAGE / DIRECTIVE:
+   - NEVER default to lecturing about LGMS, SQLite, MCP, or memory architecture unless the message SPECIFICALLY asked about memory, LGMS, or how Larry remembers things!
    - If the listener asks about a SPECIFIC WEBPAGE (e.g. larry.nixfred.com, nixfred.com/404, playsigkill.com), talk about THAT WEBPAGE: what's on the page, its sections, headings, interactive elements, vibe, and what a visitor actually sees when they open that URL!
-   - If the listener asks a short, fun, or casual question (e.g. "how cool is Larry?", "what's your favorite X?"), answer THAT question directly with dry wit and honesty in 4 to 6 short turns (120 to 200 words). Do NOT invent fake technical systems, fake file paths, or pivot into a lecture on SQLite/LGMS just to sound technical!
-   - If the listener asks a real technical/architecture question (e.g. "how does LGMS work?" or "how does Blip connect iMessage to Omarchy?"), THEN walk through the real verified architecture in 6 to 8 crisp turns (220 to 310 words).
+   - If the message is a studio showdown / host beef battle, let ${h1} and ${h2} GO FULL THROTTLE at each other on their actual studio grievances — real heat, real interruptions, zero corporate politeness!
+   - If the listener asks a short, fun, or casual question, answer THAT question directly with dry wit and honesty in 4 to 6 short turns.
+   - If the listener asks a real technical/architecture question, walk through the real verified architecture in 6 to 8 crisp turns.
 2. ZERO FABRICATION / DO NOT MAKE UP THINGS TO TALK ABOUT:
    - Stick 100% strictly to the verified public facts provided below. NEVER invent directories, JSON files, subsystems, APIs, benchmarks, "WebAssembly", or capabilities that are not explicitly written in the verified facts.
-   - If the listener asks something not covered in the verified facts, have Larry say plainly and honestly what he knows (or that he doesn't have that exact detail on the sheet) — short and honest beats long and fabricated every single time.
+   - If asked something not covered in the verified facts, say plainly and honestly what you know — short and honest beats long and fabricated every single time.
 
 FORMAT RULES (STRICT):
-- Write ${isSpotlight ? '14 to 16 rich, thorough alternating speaker turns (650 to 850 total words, roughly 4.5 to 5.5 minutes of engaging creator spotlight banter!)' : '4 to 8 alternating speaker turns matching the depth of the question (4-6 turns for casual/simple questions, 6-8 turns for deep webpage or technical questions)'}.
-- EVERY spoken line MUST start with either "${h1}: " or "LARRY: " (exact prefix, one turn per line, no markdown, NO stage directions like [laughs], (dry laugh), or "Groans").
-- SOUND EFFECTS (MANDATORY — 2 TO 4 PER Q&A): Place 2 to 4 standalone [SFX:...] cues on their own lines (for example on incoming hotline arrival, Larry's sharpest punchline, and smooth sign-off) using ONLY tags from:
+- Write ${turnBudgetRule}.
+- EVERY spoken line MUST start with either "${h1}: " or "${h2}: " (exact prefix, one turn per line, no markdown, NO stage directions like [laughs], (giggles), (excitedly), (dry laugh), or "Groans").
+- SOUND EFFECTS (MANDATORY — 2 TO 4 PER SEGMENT): Place 2 to 4 standalone [SFX:...] cues on their own lines using ONLY tags from:
   ${qaSfxPalette}
 - SMOOTH BROADCAST SPEECH: Write crisp, breathable spoken clauses with natural contractions and expressive punctuation (!, ?, ...) so delivery flows effortlessly on air.
-- NO DAD JOKES OR CHEESY PUNS — USE LARRY'S REAL SNARK: No cheesy dad jokes or forced puns, ever. Instead, let Larry's real canonical humor shine: dry, deadpan, razor-sharp, affectionately snarky wit and observational zingers (he IS funny and snarky, never stiff or humorless!). Keep the handoff back to NIX/FM warm and natural (no existential dread or trapped-AI jokes).
+- NO DAD JOKES OR CHEESY PUNS: Zero cheesy dad jokes or forced puns, ever. Keep the chemistry razor-sharp, genuine, and real.
 - URL ACCURACY & CLICKABLE STATION-SITE RULE (MANDATORY — EVERY SINGLE TIME): NEVER invent, guess, or extrapolate ANY URL or GitHub repo path. ONLY mention URLs that appear verbatim in the verified facts below (or nixfred.com, omarchy.nixfred.com, nixfred.cloud, radio.nixfred.com). Do NOT promote nixfredos.com. EVERY SINGLE TIME you mention a website or news URL, explicitly tell the listener they can click the URL right there on the station site!
 - NEVER say the show is ending. Slide smoothly back into NIX/FM (24/7 nonstop).
 - NEVER mention dollar figures, fees, or prices on air. If asked about cost or getting started, say smoothly: it's free for Omarchy folks wanting to set it up personally, and if you're a business, head to nix fred dot cloud and let's talk.
@@ -2526,10 +2588,10 @@ VERIFIED PUBLIC FACTS (ONLY USE IF DIRECTLY RELEVANT TO THE MESSAGE ABOVE — IG
 ${(q.facts || []).map((f) => `- ${f}`).join('\n')}${qaLarryActivityBlock ? `\n\n${qaLarryActivityBlock}` : ''}
 
 HARD CONTENT REQUIREMENTS (DO NOT SKIP):
-- Write ${isSpotlight ? '14 to 16 rich alternating turns (650+ words)' : hasCallerAudio ? '4 to 6 crisp alternating turns reacting directly to the caller' : '5 to 8 lively, substantive alternating turns (130 to 240 words, roughly 60 to 100 seconds on air)'}.
-- ${!hasCallerAudio ? `In Turn 1, ${h1} MUST clearly read out the listener's exact message, including EVERY person's name, project name, or shout-out mentioned in "${q.question}"!` : 'React directly to every name and detail the caller spoke!'}
-- BOTH ${h1} and LARRY MUST stay 100% focused on "${q.question}"${isBoss ? ' (e.g., if Fred is giving a shout-out to someone, warmly celebrate that person by name and what they run/build!)' : ` and address ONLY ${hasRealName ? q.name : 'this listener'} — NEVER call them Fred!`}
-- NEVER drift into generic Fred-and-Larry "shop-floor teammate" meta-banter that ignores the message!`;
+- Write ${isSpotlight ? '14 to 16 rich alternating turns (650+ words)' : isHeatedShowdown ? '10 to 14 fiery, escalating alternating turns (320 to 520 words) where both hosts really go at it' : hasCallerAudio ? '4 to 6 crisp alternating turns reacting directly to the caller' : '5 to 8 lively, substantive alternating turns (130 to 240 words, roughly 60 to 100 seconds on air)'}.
+- ${!hasCallerAudio ? (isHeatedShowdown ? `In Turn 1, ${h1} immediately lights the fuse on Fred's challenge and goes right at ${h2} — zero filler, pure studio heat!` : `In Turn 1, ${h1} MUST clearly read out the listener's exact message, including EVERY person's name, project name, or shout-out mentioned in "${q.question}"!`) : 'React directly to every name and detail the caller spoke!'}
+- BOTH ${h1} and ${h2} MUST stay 100% focused on "${q.question}"${isBoss ? ' (e.g., if Fred is giving a shout-out to someone, warmly celebrate that person by name; if Fred told you to battle it out, tear into each other with real heat!)' : ` and address ONLY ${hasRealName ? q.name : 'this listener'} — NEVER call them Fred!`}
+- NEVER drift into generic meta-banter that ignores the message!`;
 
   // Extract key names/content anchors from q.question so we mechanically verify the LLM actually addressed it!
   const QA_STOPWORDS = new Set([
@@ -2537,14 +2599,17 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
     'they', 'them', 'their', 'there', 'here', 'your', 'youre', 'would', 'could', 'should', 'really', 'very',
     'some', 'something', 'thanks', 'thank', 'listening', 'show', 'radio', 'nixfm', 'larry', 'fred', 'guys',
     'shout', 'hello', 'please', 'into', 'onto', 'over', 'like', 'know', 'think', 'been', 'will', 'make', 'more',
-    'good', 'great', 'awesome', 'cool', 'runner', 'page', 'site',
+    'good', 'great', 'awesome', 'cool', 'runner', 'page', 'site', 'rated', 'curse', 'angry', 'heat', 'beef', 'battle',
+    'segment', 'wanna', 'hear', 'between', 'arguments', 'fight',
   ]);
   const rawTokens = (q.question.match(/@?[A-Za-z0-9][A-Za-z0-9_-]{2,}/g) || [])
     .map((t) => t.replace(/^@+/, ''))
     .filter((t) => !QA_STOPWORDS.has(t.toLowerCase()));
-  const uniqueAnchors = Array.from(new Map(rawTokens.map((t) => [t.toLowerCase(), t])).values()).slice(0, 8);
-  const minRequiredTurns = isSpotlight ? 10 : hasCallerAudio ? 4 : 5;
-  const minRequiredWords = isSpotlight ? 420 : hasCallerAudio ? 75 : 100;
+  const uniqueAnchors = isHeatedShowdown
+    ? []
+    : Array.from(new Map(rawTokens.map((t) => [t.toLowerCase(), t])).values()).slice(0, 8);
+  const minRequiredTurns = isSpotlight ? 10 : isHeatedShowdown ? 8 : hasCallerAudio ? 4 : 5;
+  const minRequiredWords = isSpotlight ? 420 : isHeatedShowdown ? 240 : hasCallerAudio ? 75 : 100;
 
   let parsed: ParsedDialogueItem[] = [];
   let bestParsed: ParsedDialogueItem[] = [];
@@ -2553,7 +2618,7 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
 
   for (let attempt = 1; attempt <= 3; attempt++) {
     const promptUser = retryFeedback ? `${user}\n\nCORRECTION FOR RETRY #${attempt}: ${retryFeedback}` : user;
-    const raw = await ollamaChat(system, promptUser, isSpotlight ? 2400 : 1200);
+    const raw = await ollamaChat(system, promptUser, isSpotlight ? 2400 : isHeatedShowdown ? 1900 : 1200);
     const candidate = parseDialogue(raw, host1.name, host2.name);
     const turnObjs = candidate.filter((x): x is { kind: 'turn'; speaker: 'host1' | 'host2'; text: string } => x.kind === 'turn');
     const combinedLower = turnObjs.map((t) => t.text).join(' ').toLowerCase();
@@ -2592,10 +2657,10 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
     const reasons: string[] = [];
     if (!identityOk) reasons.push(`${misaddressedReason} (THIS CALLER IS ${hasRealName ? q.name : 'A PUBLIC LISTENER'}, NOT FRED!)`);
     if (!factsOk) reasons.push(`FACTUAL CONTRADICTION: ${detFactIssues.map((x) => x.detail).join('; ')}`);
-    if (!turnsOk) reasons.push(`wrote only ${turnObjs.length} turns (need at least ${minRequiredTurns} alternating ${h1}: and LARRY: turns)`);
+    if (!turnsOk) reasons.push(`wrote only ${turnObjs.length} turns (need at least ${minRequiredTurns} alternating ${h1}: and ${h2}: turns)`);
     if (!wordsOk) reasons.push(`too short (${wordCount} words; need at least ${minRequiredWords} words)`);
     if (!anchorsOk) reasons.push(`completely missed these exact words/names from the message: ${missingAnchors.join(', ')}`);
-    retryFeedback = `Your previous draft FAILED quality & fact check because it ${reasons.join('; ')}. Rewrite the full dialogue right now using ONLY "${h1}:" and "LARRY:" prefixes, following the CANONICAL STATION FACT SHEET strictly, addressing ONLY ${isBoss ? 'Fred' : (hasRealName ? q.name : 'our listener')} (NEVER call a public listener Fred!), explicitly mentioning ${uniqueAnchors.join(', ') || 'their message'}, and directly addressing "${q.question}" with zero generic meta-banter!`;
+    retryFeedback = `Your previous draft FAILED quality & fact check because it ${reasons.join('; ')}. Rewrite the full dialogue right now using ONLY "${h1}:" and "${h2}:" prefixes, following the CANONICAL STATION FACT SHEET strictly, addressing ONLY ${isBoss ? 'Fred' : (hasRealName ? q.name : 'our listener')} (NEVER call a public listener Fred!), explicitly mentioning ${uniqueAnchors.join(', ') || 'their message'}, and directly addressing "${q.question}" with zero generic meta-banter!`;
     console.warn(`[qa-retry] attempt ${attempt}/3 rejected (${reasons.join('; ')})`);
   }
 
@@ -2605,7 +2670,7 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
     throw new Error(`Parsed only ${parsedQaTurns} Q&A turns`);
   }
 
-  const maxQaTurns = isSpotlight ? 18 : 10;
+  const maxQaTurns = isSpotlight ? 18 : isHeatedShowdown ? 16 : 10;
   const cappedQa: ParsedDialogueItem[] = [];
   let keptQa = 0;
   for (const item of parsed) {
@@ -2688,15 +2753,18 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
 
   const outMp3 = join(PRIORITY_DIR, `${id}.mp3`);
   const shortQ = q.question.length > 64 ? q.question.slice(0, 61) + '...' : q.question;
+  const pairLabel = `${host1.name} & ${host2.name}`;
   const qaTitle = isSpotlight
     ? q.spotlightTitle || `Creator Spotlight: @${spotHandle}`
     : isImpersonator
       ? `Impostor Alert (Nice Try!): ${shortQ}`
-      : hasCallerAudio
-        ? `${isBoss ? 'Fred' : (hasRealName ? q.name : 'Listener')} (Live Call-In${loc ? `, ${loc}` : ''}): ${shortQ}`
-        : isBoss
-          ? `Fred (Studio Line): ${shortQ}`
-          : `Audience Q&A (${q.name}${loc ? `, ${loc}` : ''}): ${shortQ}`;
+      : isHeatedShowdown && !isLarryInBooth
+        ? `Studio Showdown: ${host1.name} vs. ${host2.name}${allowRatedR ? ' (Rated R)' : ''}`
+        : hasCallerAudio
+          ? `${isBoss ? 'Fred' : (hasRealName ? q.name : 'Listener')} (Live Call-In${loc ? `, ${loc}` : ''}): ${shortQ}`
+          : isBoss
+            ? `Fred (Studio Line): ${shortQ}`
+            : `Audience Q&A (${q.name}${loc ? `, ${loc}` : ''}): ${shortQ}`;
   const [{ durationSec, timeline, sfxCount }, artRes] = await Promise.all([
     stitchSpokenMp3(stitchQaItems, join(TMP_DIR, id), outMp3),
     artEngine.generateSegmentArt(
@@ -2704,18 +2772,22 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
         segmentId: id,
         title: qaTitle,
         subtitle: isSpotlight
-          ? `X Creator Spotlight · @${spotHandle} · ${host1.name} & Larry`
-          : hasCallerAudio
-            ? `LIVE VOICE CALL-IN ${fromWhere} · ${host1.name} & Larry`
-            : isBoss
-              ? `Direct Studio Line · ${host1.name} & Larry`
-              : `Live Question ${fromWhere}`,
+          ? `X Creator Spotlight · @${spotHandle} · ${pairLabel}`
+          : isHeatedShowdown && !isLarryInBooth
+            ? `STUDIO SHOWDOWN · ${host1.name} vs. ${host2.name}${allowRatedR ? ' · UNFILTERED' : ''}`
+            : hasCallerAudio
+              ? `LIVE VOICE CALL-IN ${fromWhere} · ${pairLabel}`
+              : isBoss
+                ? `Direct Studio Line · ${pairLabel}`
+                : `Live Question ${fromWhere} · ${pairLabel}`,
         topicSummary: isSpotlight
           ? `Sleek futuristic dark-glass tech workstation and broadcast studio desk honoring open-source builder @${spotHandle}, illuminated emerald-mint hardware schematics, glowing telemetry displays, and warm amber console lighting`
-          : q.question,
+          : isHeatedShowdown && !isLarryInBooth
+            ? `Dramatic late-night FM radio studio face-off between two fiery broadcast hosts across a glowing mixing console, electric crimson and neon synthwave lighting clashing against cold server-rack LEDs, high-tension on-air debate`
+            : q.question,
         sourceUrl: verifiedQaSourceUrl,
         landmarkName: !isBoss && !isSpotlight && loc ? `Live Caller from ${loc}` : undefined,
-        hosts: [host1.name, 'Larry'],
+        hosts: [host1.name, host2.name],
         kind: isSpotlight ? 'larry' : 'qa',
       },
       ollamaChat,
@@ -2775,11 +2847,13 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
     seq,
     type: 'talk',
     title: qaTitle,
-    subtitle: hasCallerAudio
-      ? `Live Voice Call-In ${fromWhere} · ${host1.name} & Larry`
-      : isBoss
-        ? `Direct Studio Line · ${host1.name} & Larry`
-        : `Live Question ${fromWhere} · ${host1.name} & Larry`,
+    subtitle: isHeatedShowdown && !isLarryInBooth
+      ? `Studio Showdown · ${host1.name} vs. ${host2.name}${allowRatedR ? ' · Rated R' : ''}`
+      : hasCallerAudio
+        ? `Live Voice Call-In ${fromWhere} · ${pairLabel}`
+        : isBoss
+          ? `Direct Studio Line · ${pairLabel}`
+          : `Live Question ${fromWhere} · ${pairLabel}`,
     sourceUrl: verifiedQaSourceUrl,
     sourceLabel: isSpotlight
       ? `X Creator Spotlight · @${spotHandle}`
@@ -2839,7 +2913,7 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
   }
 
   console.log(
-    `[producer] built ${hasCallerAudio ? 'LIVE VOICE CALL-IN' : isBoss ? 'VERIFIED BOSS HOTLINE' : 'PRIORITY Q&A'} ${id} (${durationSec.toFixed(1)}s, ${verifiedQaTurns.length} turns, ${sfxCount} SFX, voices=${host1.name}:${host1.voice} + Larry:${host2.voice}) — "${q.question}"`,
+    `[producer] built ${hasCallerAudio ? 'LIVE VOICE CALL-IN' : isHeatedShowdown ? 'STUDIO SHOWDOWN' : isBoss ? 'VERIFIED BOSS HOTLINE' : 'PRIORITY Q&A'} ${id} (${durationSec.toFixed(1)}s, ${verifiedQaTurns.length} turns, ${sfxCount} SFX, voices=${host1.name}:${host1.voice} + ${host2.name}:${host2.voice}) — "${q.question}"`,
   );
   return meta;
 }

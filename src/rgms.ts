@@ -98,6 +98,7 @@ export interface RgmsHostBeef {
   premise: string;
   hostAStance: string;
   hostBStance: string;
+  heatLevel: 'pg13' | 'rated-r';
   roundsCount: number;
   lastUpdatedAt: string;
   recentEvents: RgmsBeefEvent[];
@@ -126,8 +127,32 @@ const SEED_HOST_BEEFS: Array<{
   premise: string;
   hostAStance: string;
   hostBStance: string;
+  heatLevel: 'pg13' | 'rated-r';
   starterEvents: Array<{ speaker: string; jab: string }>;
 }> = [
+  {
+    id: 'devon-vs-vera',
+    hostA: 'Devon',
+    hostB: 'Vera',
+    title: 'The Studio Rack vs. Synthwave Chaos Blood Feud (Rated R)',
+    premise:
+      'Devon (bare-metal Decatur Proxmox obsessive) and Vera (Cabbagetown synthwave DJ and Music Director) have an explosive, genuine, Rated-R grudge match in the booth. Devon is furious that Vera keeps hijacking GPU cycles on hex for massive album-art renders, blasts uncompressed bass-heavy bumpers through his calibrated rack, and talks over his deep-dive infrastructure breakdowns like NIX/FM is her private club night. Vera is livid that Devon secretly throttled her Omarchy music bumpers at 3 AM, treats every human emotion like a memory leak, has the personality of a blinking cursor in a cold basement, and acts like nobody is allowed to have fun unless it runs in tmux at 12 watts.',
+    hostAStance:
+      'Keep your bloated synthwave bullshit off my Proxmox rack, stop wrecking my GPU queues for album art vibes, and stop stepping on real engineering talk with club-DJ nonsense.',
+    hostBStance:
+      'You miserable basement-dwelling sysadmin control freak, nobody tuned in to listen to your dry-ass wattage spreadsheets — my music and energy are the only reason this station has a damn pulse.',
+    heatLevel: 'rated-r',
+    starterEvents: [
+      {
+        speaker: 'Devon',
+        jab: 'Snapped on air that Vera treats hex like a goddamn Spotify jukebox and eats half the VRAM rendering neon palm trees while real services are running.',
+      },
+      {
+        speaker: 'Vera',
+        jab: 'Fired right back calling Devon a joyless, power-tripping kernel cop who secretly killed the bass on her bumpers because he is allergic to anyone having a good fucking time.',
+      },
+    ],
+  },
   {
     id: 'devon-vs-maya',
     hostA: 'Devon',
@@ -137,6 +162,7 @@ const SEED_HOST_BEEFS: Array<{
       'Devon (bare-metal Proxmox & kernel tinkerer) thinks Maya (Design Director & Omarchy purist) wastes VRAM on animated glass blur, chamfers, and font kerning instead of raw benchmarks. Maya insists Devon runs a desktop that looks like a 1989 airport departures board and confuses ugliness with engineering rigor.',
     hostAStance: 'If an animation costs 40 megabytes of VRAM and adds zero throughput, turn it off and give me a clean terminal.',
     hostBStance: 'Craft matters — ugly tools drain your will to ship, and Devon only hates smooth animations because his tmux config still runs in 16 colors.',
+    heatLevel: 'pg13',
     starterEvents: [
       {
         speaker: 'Devon',
@@ -157,6 +183,7 @@ const SEED_HOST_BEEFS: Array<{
       'Stuart (old-school broadcast engineer & lead anchor obsessed with uptime and change windows) keeps catching Larry (chaos-shipping AI gecko) pushing sneaky 2 AM hotfixes onto hex without filing a change ticket. Larry insists uptime is a vanity metric if the station gets stale, and roasts Stuart for wanting laminated checklists and reel-to-reel backups.',
     hostAStance: 'A broadcast booth has change windows, pre-flight checklists, and zero cowboy deploys at two in the morning.',
     hostBStance: 'If it compiles and passes the tests on hex, ship it — Stuart would still be filing paperwork while the news already went cold.',
+    heatLevel: 'pg13',
     starterEvents: [
       {
         speaker: 'Stuart',
@@ -177,6 +204,7 @@ const SEED_HOST_BEEFS: Array<{
       'Vera (Music Director & Atlanta culture host) champions wild, scrappy indie Linux repos and experimental creative tools; Marcus (small-business builder & pragmatist) mercilessly grills them as "weekend science projects" until they survive a Monday-morning office outage. Vera teases Marcus for only trusting software that comes in a beige binder with a 40-page SLA.',
     hostAStance: 'The weird weekend repos are where every genuine breakthrough starts — stop killing the vibe with enterprise procurement checklists.',
     hostBStance: 'Cool demos are fun until a real small business bets payroll on a 12-star GitHub repo abandoned three weeks later.',
+    heatLevel: 'pg13',
     starterEvents: [
       {
         speaker: 'Vera',
@@ -366,6 +394,7 @@ export class RgmsStore {
         premise TEXT NOT NULL,
         host_a_stance TEXT NOT NULL,
         host_b_stance TEXT NOT NULL,
+        heat_level TEXT NOT NULL DEFAULT 'pg13',
         rounds_count INTEGER NOT NULL DEFAULT 0,
         last_updated_at TEXT NOT NULL
       );
@@ -383,17 +412,20 @@ export class RgmsStore {
 
       CREATE INDEX IF NOT EXISTS idx_beef_events_beef ON beef_events(beef_id, round_num DESC, id DESC);
     `);
+    try {
+      this.db.exec(`ALTER TABLE host_beefs ADD COLUMN heat_level TEXT NOT NULL DEFAULT 'pg13'`);
+    } catch {}
   }
 
   private seedHostBeefs(): void {
-    const existingCount = (this.db.query('SELECT COUNT(*) as c FROM host_beefs').get() as { c: number }).c;
-    if (existingCount > 0) return;
-
     const nowIso = new Date().toISOString();
     const insBeef = this.db.prepare(`
       INSERT OR IGNORE INTO host_beefs
-        (id, host_a, host_b, title, premise, host_a_stance, host_b_stance, rounds_count, last_updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        (id, host_a, host_b, title, premise, host_a_stance, host_b_stance, heat_level, rounds_count, last_updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    const syncHeat = this.db.prepare(`
+      UPDATE host_beefs SET heat_level = ? WHERE id = ? AND heat_level != ?
     `);
     const insEvt = this.db.prepare(`
       INSERT OR IGNORE INTO beef_events (beef_id, round_num, segment_id, aired_at, speaker, jab)
@@ -401,7 +433,8 @@ export class RgmsStore {
     `);
 
     for (const b of SEED_HOST_BEEFS) {
-      insBeef.run(b.id, b.hostA, b.hostB, b.title, b.premise, b.hostAStance, b.hostBStance, 1, nowIso);
+      insBeef.run(b.id, b.hostA, b.hostB, b.title, b.premise, b.hostAStance, b.hostBStance, b.heatLevel, 1, nowIso);
+      syncHeat.run(b.heatLevel, b.id, b.heatLevel);
       for (const ev of b.starterEvents) {
         insEvt.run(b.id, 1, `seed-${b.id}`, nowIso, ev.speaker, ev.jab);
       }
@@ -704,6 +737,7 @@ export class RgmsStore {
         premise: String(r.premise),
         hostAStance: String(r.host_a_stance),
         hostBStance: String(r.host_b_stance),
+        heatLevel: String(r.heat_level || 'pg13') === 'rated-r' ? ('rated-r' as const) : ('pg13' as const),
         roundsCount: Number(r.rounds_count || 0),
         lastUpdatedAt: String(r.last_updated_at),
         recentEvents: evs.reverse(),
@@ -714,21 +748,37 @@ export class RgmsStore {
   /**
    * Build the live Studio Rivalry / Host Beef prompt block for whichever hosts
    * are stepping up to the mic right now.
-   *  - Head-to-head (BOTH rivals in booth): give them the full rivalry context + last jabs
-   *    so they land 1-2 genuinely funny, spicy PG-13 zingers that continue the story!
-   *  - Solo rival in booth: give a light optional 1-liner opportunity (max 1 playful dig).
+   *  - Head-to-head (BOTH rivals in booth): give them the full rivalry context + last jabs.
+   *    For `rated-r` rivalries (like Devon vs. Vera), take the gloves off: raw late-night
+   *    radio anger, cursing allowed, vicious funny studio warfare!
+   *  - Solo rival in booth: give a light optional 1-liner opportunity.
    */
   buildBeefPromptForHosts(hostNames: string[]): string {
     const low = new Set(hostNames.map((h) => h.trim().toLowerCase()));
     const beefs = this.listBeefs();
 
-    // 1. Direct head-to-head rivalry in the booth!
-    const direct = beefs.find((b) => low.has(b.hostA.toLowerCase()) && low.has(b.hostB.toLowerCase()));
+    // 1. Direct head-to-head rivalry in the booth! (Prefer rated-r beef if multiple match)
+    const direct = beefs
+      .filter((b) => low.has(b.hostA.toLowerCase()) && low.has(b.hostB.toLowerCase()))
+      .sort((a, b) => (b.heatLevel === 'rated-r' ? 1 : 0) - (a.heatLevel === 'rated-r' ? 1 : 0))[0];
     if (direct) {
       const lastJabs = direct.recentEvents
         .slice(-3)
         .map((e) => `  - Round ${e.roundNum} (${e.speaker}): ${e.jab}`)
         .join('\n');
+      if (direct.heatLevel === 'rated-r') {
+        return [
+          `LIVE RATED-R STUDIO BLOOD FEUD (GLOVES OFF — HIGH HEAT, REAL ANGER, NATURAL CURSING ALLOWED!):`,
+          `- FEUD: ${direct.hostA} vs. ${direct.hostB} — "${direct.title}" (Round ${direct.roundsCount + 1}!)`,
+          `- WHAT STARTED IT: ${direct.premise}`,
+          `- ${direct.hostA.toUpperCase()}'S SIDE: ${direct.hostAStance}`,
+          `- ${direct.hostB.toUpperCase()}'S SIDE: ${direct.hostBStance}`,
+          lastJabs ? `- RECEIPTS FROM EARLIER ROUNDS (THROW THESE RIGHT BACK IN EACH OTHER'S FACES!):\n${lastJabs}` : '',
+          `- DIRECTION (RATED-R LATE-NIGHT FM RADIO ENERGY): Do NOT play nice or soften the blow! ${direct.hostA} and ${direct.hostB} are legitimately pissed at each other in the studio right now. Interrupt each other, snap back hard, raise the emotional temperature, and use natural, punchy Rated-R profanity (damn, hell, bullshit, shit, ass, pissed, fucking, goddamn) where a genuinely heated human coworker would cuss on uncensored internet radio! Make it fiery, razor-sharp, petty, hilarious, and totally real for listeners (zero slurs or hate speech — pure personal studio/tech/ego warfare!).`,
+        ]
+          .filter(Boolean)
+          .join('\n');
+      }
       return [
         `ONGOING STUDIO RIVALRY / HOST BEEF (PLAY THIS UP NATURALLY — FUNNY, SPICY PG-13, REAL CHEMISTRY, NEVER MEAN-SPIRITED!):`,
         `- FEUD: ${direct.hostA} vs. ${direct.hostB} — "${direct.title}" (Round ${direct.roundsCount + 1}!)`,

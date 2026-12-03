@@ -121,14 +121,24 @@ export function isInternalNonListener(req: Request, rawPeerIp: string): boolean 
   const referer = (req.headers.get('referer') || '').trim();
   const url = new URL(req.url);
 
-  // Skip internal loopback probes, producer checks, curl, FFmpeg YouTube relay, headless ?tv=1 capture, and crawlers/link-unfurlers
+  // Skip internal loopback probes, producer checks, internal LAN FFmpeg/curl probes, headless ?tv=1 capture, and crawlers/link-unfurlers.
+  // Allow real external listeners streaming audio via terminal/media players (curl, mpv, vlc, ffmpeg) when routed through Cloudflare!
   if (!cfIp && (ip.startsWith('127.') || ip === '::1')) return true;
   if (
-    /\b(?:curl|wget|lavf|ffmpeg|bun\/|nix-fm-|python-urllib|python-requests|go-http-client|okhttp|uptimerobot|pingdom|headlesschrome|lighthouse|twitterbot|facebookexternalhit|meta-externalagent|discordbot|slackbot|whatsapp|telegrambot|applebot|googlebot|bingbot|bingpreview|duckduckbot|yandex|bytespider|gptbot|claudebot|anthropic|oai-searchbot|perplexitybot|semrush|ahrefs|mj12bot|dotbot|petalbot|slurp|spider|crawler|unfurl)\b/i.test(
+    /\b(?:bun\/|nix-fm-|python-urllib|python-requests|go-http-client|okhttp|uptimerobot|pingdom|headlesschrome|lighthouse|twitterbot|facebookexternalhit|meta-externalagent|discordbot|slackbot|whatsapp|telegrambot|applebot|googlebot|bingbot|bingpreview|duckduckbot|yandex|bytespider|gptbot|claudebot|anthropic|oai-searchbot|perplexitybot|semrush|ahrefs|mj12bot|dotbot|petalbot|slurp|spider|crawler|unfurl)\b/i.test(
       ua,
     )
   ) {
     return true;
+  }
+  const isAudioStreamReq =
+    url.pathname === '/stream.mp3' ||
+    url.pathname === '/omarchy.mp3' ||
+    url.pathname === '/internal/edge-geo';
+  if (/\b(?:curl|wget|lavf|ffmpeg)\b/i.test(ua)) {
+    // Block internal LAN relays (e.g. YouTube FFmpeg on 10.0.0.128) and non-audio scrapers,
+    // but count real public Cloudflare listeners streaming audio from terminal players!
+    if (!cfIp || !isAudioStreamReq) return true;
   }
   if (!cfIp && (url.searchParams.get('tv') === '1' || /[?&]tv=1\b/.test(referer))) return true;
   return false;

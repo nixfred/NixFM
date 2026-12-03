@@ -69,11 +69,18 @@ describe('RGMS — Radio Global Memory System (SQLite FTS5 + vectors + Host Beef
     }
   });
 
-  test('seeds 3 ongoing host beefs, evolves rounds automatically on feuding broadcasts, and builds booth prompts', () => {
+  test('seeds 4 ongoing host beefs (including Rated-R Devon vs Vera), evolves rounds automatically, and builds booth prompts', () => {
     const store = new RgmsStore(':memory:');
     try {
       const initial = store.listBeefs();
-      expect(initial.length).toBe(3);
+      expect(initial.length).toBe(4);
+      const dv = initial.find((b) => b.id === 'devon-vs-vera')!;
+      expect(dv.heatLevel).toBe('rated-r');
+      const dvPrompt = store.buildBeefPromptForHosts(['Devon', 'Vera']);
+      expect(dvPrompt).toContain('RATED-R STUDIO BLOOD FEUD');
+      expect(dvPrompt).toContain('Devon');
+      expect(dvPrompt).toContain('Vera');
+
       const dmBefore = initial.find((b) => b.id === 'devon-vs-maya')!;
       expect(dmBefore.roundsCount).toBe(1);
 

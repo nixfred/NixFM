@@ -1,4 +1,4 @@
-import { formatShortEtDate, type RgmsFredCommentInput, type RgmsRecallResult, type RgmsSegmentInput, type RgmsSegmentRecord } from './rgms.ts';
+import { formatShortEtDate, type RgmsFredCommentInput, type RgmsHostBeef, type RgmsRecallResult, type RgmsSegmentInput, type RgmsSegmentRecord } from './rgms.ts';
 
 /**
  * Thin, fail-open HTTP client for RGMS (nixfm-rgms.service on 127.0.0.1:7710).
@@ -100,6 +100,17 @@ export class RgmsClient {
       return (await res.json()) as RgmsRecallResult;
     } catch {
       return null;
+    }
+  }
+
+  async listBeefs(): Promise<RgmsHostBeef[]> {
+    try {
+      const res = await fetch(`${this.baseUrl}/v1/beefs`, { signal: AbortSignal.timeout(2000) });
+      if (!res.ok) return [];
+      const data = (await res.json()) as { beefs?: RgmsHostBeef[] };
+      return Array.isArray(data?.beefs) ? data.beefs : [];
+    } catch {
+      return [];
     }
   }
 
