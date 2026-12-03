@@ -205,6 +205,20 @@ const COGMESH_TOPICS: TopicBrief[] = [
 
 const APP_SPOTLIGHTS: TopicBrief[] = [
   {
+    id: 'app-omarchy-builders',
+    kind: 'app-spotlight',
+    title: 'omarchy.builders — 29 Builders Across 11 Countries',
+    subtitle: 'Fred Nix’s Omarchy Outreach interviews, interactive 3D globe, Data Lab & shared themes',
+    sourceUrl: 'https://omarchy.builders/',
+    sourceLabel: 'omarchy.builders',
+    facts: [
+      'omarchy.builders is Fred Nix’s Omarchy Outreach community directory featuring 29 one-on-one interviews across 11 countries, 32 shared themes, an interactive spinning 3D globe mapping origin to home, Data Lab, Atlas, Arc, and searchable builder profiles.',
+      'Standout builders include Caleb Hataj (Wisconsin CNC machinist who replaced a 30-year-old gear-shop ERP with an agent-first Elixir/QML system), Michael Hurley (25-year graphic designer building omadesign, a native Rust Linux creative suite), David in Monterrey (Type 1 diabetic who built his own Rails + Kotlin Android glucose app on Omarchy), Tunde in London (Zeroramp co-founder and Omarchy London host who switched 30 minutes before a work call), Katherine W. Prawl (PDP-8 and 1988 Boeing space-station AI pioneer publishing the Omarchy For The Rest Of Us newsletter), Parker Brown in Kelowna (creator of Terminal Delight and Burn Bar: "attention is the corrective for slop"), and Allan Dehn in Denmark (creator of OmaEar podcast player and Shady screensavers).',
+      'Every builder page is approved by the builder in their own words, with video shorts, full transcripts, tools/languages, and Omarchy theme switchers (Tokyo Night, Catppuccin, and more).',
+    ],
+    angle: 'Warmly celebrate the real humans behind omarchy.builders and highlight 2 or 3 of the standout builder stories so listeners click over to spin the globe and meet the community.',
+  },
+  {
     id: 'app-air-katl',
     kind: 'app-spotlight',
     title: 'ATL Live Air Traffic 3D & Radar (air.nixfred.com)',
