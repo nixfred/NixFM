@@ -69,11 +69,11 @@ describe('RGMS — Radio Global Memory System (SQLite FTS5 + vectors + Host Beef
     }
   });
 
-  test('seeds 5 ongoing host beefs (4 Rated-R), captures moments/traits, filters boring intros, and builds hours-later continuity briefs', () => {
+  test('seeds 6 ongoing host beefs (5 Rated-R), captures moments/traits (incl. Nora always-right conspiracies), filters boring intros, and builds hours-later continuity briefs', () => {
     const store = new RgmsStore(':memory:');
     try {
       const initial = store.listBeefs();
-      expect(initial.length).toBe(5);
+      expect(initial.length).toBe(6);
       const dv = initial.find((b) => b.id === 'devon-vs-vera')!;
       expect(dv.heatLevel).toBe('rated-r');
       const dvPrompt = store.buildBeefPromptForHosts(['Devon', 'Vera']);
@@ -85,6 +85,7 @@ describe('RGMS — Radio Global Memory System (SQLite FTS5 + vectors + Host Beef
       expect(traits.length).toBe(9);
       expect(traits.find((t) => t.host === 'Stuart')?.archetype).toContain('Existential Dread');
       expect(traits.find((t) => t.host === 'Anna')?.archetype).toContain('Bubbly');
+      expect(traits.find((t) => t.host === 'Nora')?.archetype).toContain('Conspiracy Theorist Who Is ALWAYS Right');
 
       const dmBefore = initial.find((b) => b.id === 'devon-vs-maya')!;
       expect(dmBefore.roundsCount).toBe(1);
@@ -147,15 +148,39 @@ describe('RGMS — Radio Global Memory System (SQLite FTS5 + vectors + Host Beef
       expect(solo).toContain('ACTIVE STUDIO BEEF BLEED-THROUGH');
       expect(solo).toContain('Larry');
 
-      // Hours-later continuity brief for COMPLETELY DIFFERENT hosts (Nora + Marcus) pulls Devon/Maya's Rated-R beef AND Stuart's dread!
+      // Ingest a Nora + Marcus show -> captures Nora's always-right conspiracy drop AND feeds hours-later vindication to other hosts!
+      const oneHourAgo = new Date(Date.now() - 1 * 3_600_000).toISOString();
+      store.ingestSegment({
+        id: '005202-talk-nora-conspiracy',
+        type: 'talk',
+        title: 'Cloud Printer Telemetry & Lock-In',
+        airedAt: oneHourAgo,
+        hosts: ['Nora', 'Marcus'],
+        lines: [
+          { name: 'Nora', text: 'Go ahead, hand me the tinfoil hat Marcus, but look at this Wireshark packet capture: that cloud firmware update is phoning home telemetry every thirty seconds for lock-in!' },
+          { name: 'Marcus', text: 'Oh crap... I was about to tell you to put the red yarn away, and you actually brought the damn packet capture.' },
+        ],
+      });
+      const conspiracyMoments = store.listMoments({ kind: 'conspiracy' });
+      expect(conspiracyMoments.length).toBeGreaterThanOrEqual(1);
+      expect(conspiracyMoments[0]!.speaker).toBe('Nora');
+      expect(conspiracyMoments[0]!.quote).toContain('packet capture');
+
+      // Hours-later continuity brief for Nora + Marcus includes Nora's payoff rule, Rated-R beef, Devon/Maya beef, AND Stuart's dread!
       const continuity = store.buildContinuityBrief({ hosts: ['Nora', 'Marcus'], topic: 'Omarchy Desktop Tools' });
       expect(continuity).toContain('RGMS LIVING HOST PERSONALITIES');
       expect(continuity).toContain('NORA');
+      expect(continuity).toContain('NORA CONSPIRACY PAYOFF RULE');
       expect(continuity).toContain('MARCUS');
       expect(continuity).toContain('RGMS LIVE STUDIO RECEIPTS & HOURS-LATER GOSSIP');
       expect(continuity).toContain('heat death');
       expect(continuity).toContain('about 3 hours ago');
       expect(continuity).toContain('RGMS EARLIER BROADCASTS TO TIE THE STATION TOGETHER');
+
+      // Completely different hosts hours later (Devon + Vera) hear about Nora's vindicated conspiracy!
+      const otherHostsBrief = store.buildContinuityBrief({ hosts: ['Devon', 'Vera'], topic: 'Local-First Tools' });
+      expect(otherHostsBrief).toContain('Nora dropped a red-string conspiracy theory');
+      expect(otherHostsBrief).toContain('AND TURNED OUT RIGHT');
 
       // Stuart + Anna continuity brief triggers the special comedy collision cue!
       const stuartAnnaBrief = store.buildContinuityBrief({ hosts: ['Stuart', 'Anna'], topic: 'Linux Kernels' });

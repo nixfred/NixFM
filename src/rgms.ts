@@ -110,7 +110,7 @@ export interface RgmsRecallHit {
   snippet: string;
 }
 
-export type StationMomentKind = 'beef' | 'dread' | 'bubbly' | 'hottake' | 'story';
+export type StationMomentKind = 'beef' | 'dread' | 'bubbly' | 'conspiracy' | 'hottake' | 'story';
 
 export interface RgmsStationMoment {
   id: number;
@@ -207,11 +207,11 @@ const SEED_HOST_TRAITS: Array<{
   },
   {
     host: 'Nora',
-    archetype: 'Sleep-Deprived 2 AM Cold-Espresso Systems Skeptic & Photographic Receipt-Keeper',
+    archetype: 'Red-String-Corkboard Conspiracy Theorist Who Is ALWAYS Right',
     voiceStyle:
-      'Wicked comic timing, running on cold espresso, remembers verbatim what every host claimed hours ago and drops awkward receipts at the exact funniest moment.',
+      'Intense 2 AM cold-espresso whisper-to-triumph cadence; sounds like a wild red-string conspiracy board for three seconds ("call it a coincidence, fine, hand me the tinfoil hat!") right before slamming down irrefutable real-world receipts that prove every word.',
     signatureBits:
-      'Quotes hosts back to their faces ("Hold on, didn\'t Devon swear three hours ago he\'d never touch a web UI?"), shreds big-tech vendor hype, and stays genuinely warm toward indie listeners.',
+      'Connects real documented dots (silent telemetry beacons, planned obsolescence, shadow Terms of Service edits, cloud lock-in traps, Larry\'s 3 AM Proxmox cron jobs, and verbatim quotes from hours earlier), leaves co-hosts stunned that she batted 1.000 again, and fiercely champions local-first indie listeners.',
   },
   {
     host: 'Larry',
@@ -338,6 +338,29 @@ const SEED_HOST_BEEFS: Array<{
       {
         speaker: 'Marcus',
         jab: 'Asked Vera if her favorite late-night terminal synth also runs backups or just drops sick beats while losing payroll.',
+      },
+    ],
+  },
+  {
+    id: 'nora-vs-marcus',
+    hostA: 'Nora',
+    hostB: 'Marcus',
+    title: 'The Red-String Corkboard vs. The MBA — "Stop Calling Me Paranoid When I\'m Always Right" (Rated R)',
+    premise:
+      'Nora (red-string-corkboard tech & studio conspiracy theorist with a 1.000 vindication rate) and Marcus (Inman Park MBA founder who wants to believe vendors act in good faith) go at it Rated-R every time a Big Tech company pulls a shady move or a weird glitch hits the studio. Marcus begs Nora to stop acting like every firmware update is a shadowy cover-up; Nora loses her damn mind because she warned him about silent telemetry, subscription lock-in, and Larry\'s 3 AM cron jobs weeks ago and brought packet captures proving every single word.',
+    hostAStance:
+      'Every time you roll your eyes and tell me to take off the tinfoil hat, Marcus, I pull out the goddamn packet capture and Terms of Service diff and prove I was right six months early!',
+    hostBStance:
+      'Nora, not every fucking button color change is a shadow-government plot — let me drink one cup of coffee without you pinning red yarn across my business spreadsheet!',
+    heatLevel: 'rated-r',
+    starterEvents: [
+      {
+        speaker: 'Marcus',
+        jab: 'Told Nora on air to put the goddamn red yarn away because not every cloud vendor update is a secret cartel plot.',
+      },
+      {
+        speaker: 'Nora',
+        jab: 'Slammed a Wireshark trace onto the console and snapped back that Marcus laughed at her telemetry warning last week too — right until the silent billing tier hit.',
       },
     ],
   },
@@ -469,6 +492,9 @@ const DREAD_SIGNAL_RE =
 
 const BUBBLY_SIGNAL_RE =
   /\b(oh my gosh|literally adorable|so fun|love this|i love|matcha|obsessed|yay|so excited|stoked|amazing|cutest|delightful|sparkl|cheering|high five|so cool|adore)\b/i;
+
+const CONSPIRACY_SIGNAL_RE =
+  /\b(tinfoil|corkboard|red string|red yarn|coincidence|follow the|telemetry|planned obsolescence|wake up|told you|receipts|cover-up|lock-in|phoning home|terms of service|conspiracy|called it|packet capture|wireshark|shadow|cartel|trojan horse|connect the dots|not an accident)\b/i;
 
 const HOTTAKE_SIGNAL_RE =
   /\b(bet you|mark my words|i guarantee|hot take|unpopular opinion|calling it now|i swear|never going to|overrated|underrated|fight me|die on this hill|hill i will die on|ten years|nobody actually|every single time|truth is)\b/i;
@@ -828,6 +854,14 @@ export class RgmsStore {
       .sort((a, b) => (BUBBLY_SIGNAL_RE.test(b.text) ? 5 : 0) - (BUBBLY_SIGNAL_RE.test(a.text) ? 5 : 0))[0];
     if (annaBubbly) {
       this.recordMoment(segmentId, airedAt, 'bubbly', 'Anna', '', title, annaBubbly.text, 2);
+    }
+
+    // 2b. Capture Nora's Always-Right Conspiracy Theories (with receipts!)
+    const noraConspiracy = lines
+      .filter((l) => l.name.toLowerCase() === 'nora' && !INTRO_OUTRO_NOISE_RE.test(l.text) && CONSPIRACY_SIGNAL_RE.test(l.text))
+      .sort((a, b) => b.text.length - a.text.length)[0];
+    if (noraConspiracy) {
+      this.recordMoment(segmentId, airedAt, 'conspiracy', 'Nora', '', title, noraConspiracy.text, 3);
     }
 
     // 3. Capture spicy Beef shots (both direct AND trash-talk about an absent host!)
@@ -1249,6 +1283,11 @@ export class RgmsStore {
           '- COMEDY COLLISION IN THIS BOOTH: Stuart is spiraling into deadpan existential dread while Anna is unstoppably bubbly on triple iced matcha — play off this absurd contrast!',
         );
       }
+      if (hostLow.has('nora')) {
+        tLines.push(
+          '- NORA CONSPIRACY PAYOFF RULE: Let Nora connect the dots like a red-string conspiracy theorist ("call it a coincidence, fine!"), have her co-host scoff for ONE beat, and then let Nora drop real documented receipts (telemetry, lock-in incentives, or real studio history) so her co-host has to admit "oh crap, she\'s actually right!" (NEVER aim paranoia at listeners — only Big Tech, cloud monopolies, and fellow studio hosts!).',
+        );
+      }
       sections.push(tLines.join('\n'));
     }
 
@@ -1263,6 +1302,9 @@ export class RgmsStore {
       (m) => m.segmentId !== opts.excludeSegmentId,
     );
     const recentDread = this.listMoments({ kind: 'dread', hours: 36, limit: 3 }).filter(
+      (m) => m.segmentId !== opts.excludeSegmentId,
+    );
+    const recentConspiracy = this.listMoments({ kind: 'conspiracy', hours: 36, limit: 3 }).filter(
       (m) => m.segmentId !== opts.excludeSegmentId,
     );
     const recentHotTakes = this.listMoments({ kind: 'hottake', hours: 24, limit: 5 }).filter(
@@ -1286,6 +1328,17 @@ export class RgmsStore {
       const d = recentDread[0]!;
       gossipLines.push(
         `- [STUART'S OWN EARLIER SPIRAL ${formatRelativeAge(d.airedAt, nowMs)}]: "${d.quote.slice(0, 190)}" (build on or call back your ongoing existential dread!)`,
+      );
+    }
+    if (!hostLow.has('nora') && recentConspiracy.length > 0) {
+      const c = recentConspiracy[0]!;
+      gossipLines.push(
+        `- [${formatRelativeAge(c.airedAt, nowMs)}] Nora dropped a red-string conspiracy theory (on "${c.segmentTitle}") — AND TURNED OUT RIGHT: "${c.quote.slice(0, 190)}"`,
+      );
+    } else if (hostLow.has('nora') && recentConspiracy.length > 0) {
+      const c = recentConspiracy[0]!;
+      gossipLines.push(
+        `- [NORA'S OWN VINDICATED CONSPIRACY ${formatRelativeAge(c.airedAt, nowMs)}]: "${c.quote.slice(0, 190)}" (gloat gently that your corkboard batted 1.000 again!)`,
       );
     }
     if (recentHotTakes.length > 0) {
@@ -1343,7 +1396,7 @@ export class RgmsStore {
       );
     }
 
-    return sections.join('\n\n').slice(0, 4400);
+    return sections.join('\n\n').slice(0, 5200);
   }
 
   recall(opts: {
