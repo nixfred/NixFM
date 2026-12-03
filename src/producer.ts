@@ -19,6 +19,7 @@ import {
   type DevBaitRepoBrief,
 } from './dev-bait.ts';
 import { LarryActivityFeed } from './larry-activity.ts';
+import { AUDIT_LIMITS, LlmBusyError, SCRIPT_LIMITS, streamChatCompletion } from './llm-stream.ts';
 import { buildLarryDropInSegment, LarryDropInScheduler, type LarryDropInDeps } from './larry-dropin.ts';
 import { buildLarryMirrorSegment, LarryMirrorScheduler, type LarryMirrorDeps } from './larry-mirror.ts';
 import {
@@ -723,10 +724,11 @@ async function ollamaChat(
     try {
       const t0 = Date.now();
       void setPipelineStage('scripting', opts?.stageLabel || `Writing next script on ${model}...`, { model });
-      const res = await fetch(`${OLLAMA_URL}/v1/chat/completions`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ollama' },
-        body: JSON.stringify({
+      // Streamed with progress-based limits (src/llm-stream.ts): a slow-but-alive model finishes, and an abort really
+      // frees hex's single Ollama slot instead of leaving an abandoned request running for minutes.
+      const streamed = await streamChatCompletion(
+        OLLAMA_URL,
+        {
           model,
           temperature,
           presence_penalty: isStrictAudit ? 0 : 0.35,
@@ -736,16 +738,14 @@ async function ollamaChat(
             { role: 'system', content: system },
             { role: 'user', content: user },
           ],
-        }),
-        signal: AbortSignal.timeout(isStrictAudit ? 45_000 : 75_000),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
-      const data = (await res.json()) as any;
-      const content = String(data?.choices?.[0]?.message?.content || '').trim();
+        },
+        isStrictAudit ? AUDIT_LIMITS : SCRIPT_LIMITS,
+      );
+      const content = streamed.content;
       if (content.length >= minReplyChars) {
         const elapsedSec = Math.max(0.2, (Date.now() - t0) / 1000);
-        const compTokens = Number(data?.usage?.completion_tokens) || Math.round(content.length / 4);
-        const totalTokens = Number(data?.usage?.total_tokens) || Math.round((system.length + user.length + content.length) / 4);
+        const compTokens = Number(streamed.completionTokens) || Math.round(content.length / 4);
+        const totalTokens = Number(streamed.totalTokens) || Math.round((system.length + user.length + content.length) / 4);
         const tokPerSec = Number((compTokens / elapsedSec).toFixed(1));
         void bumpOdometer({ totalTokens, lastTokPerSec: tokPerSec });
         void setPipelineStage('scripting', `Script ready (${compTokens} tok @ ${tokPerSec} tok/s)`, { model, tokPerSec });
@@ -756,6 +756,9 @@ async function ollamaChat(
     } catch (err) {
       lastErr = err;
       console.error(`[llm] ${model} failed: ${(err as Error).message}`);
+      // A busy/jammed hex is not a model fault. Another model cannot jump hex's single slot (it would only queue
+      // a second job and force a 17-30 GB model swap behind the jam), so stop here and let the caller wait and retry.
+      if (err instanceof LlmBusyError) break;
     }
   }
   throw lastErr instanceof Error ? lastErr : new Error('All Ollama models failed');
@@ -3566,7 +3569,8 @@ async function main() {
               pendingTopic = null;
               pendingTopicAttempts = 0;
             } else {
-              pendingTopicAttempts += 1;
+              // A busy hex is infrastructure, not the topic's fault: never burn a topic off the deck for it.
+              if (!(err instanceof LlmBusyError)) pendingTopicAttempts += 1;
               if (pendingTopicAttempts >= 3) {
                 console.error(`[producer] dropping topic "${topic.title}" after ${pendingTopicAttempts} failed renders`);
                 pendingTopic = null;
