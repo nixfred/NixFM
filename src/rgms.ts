@@ -1240,9 +1240,9 @@ export class RgmsStore {
       const tLines = ['RGMS LIVING HOST PERSONALITIES (STAY UNMISTAKABLY IN CHARACTER ON EVERY TURN!):'];
       for (const t of traits) {
         const recentNote = t.lastMoment
-          ? ` | Latest logged on-air moment (${formatRelativeAge(t.lastMomentAt, nowMs)}): "${t.lastMoment.slice(0, 150)}"`
+          ? ` | Recent receipt (${formatRelativeAge(t.lastMomentAt, nowMs)}): "${t.lastMoment.slice(0, 120)}"`
           : '';
-        tLines.push(`- ${t.host.toUpperCase()} — ${t.archetype}: ${t.voiceStyle} Signature bit: ${t.signatureBits}${recentNote}`);
+        tLines.push(`- ${t.host.toUpperCase()} (${t.archetype}): ${t.voiceStyle.slice(0, 170)} ${t.signatureBits.slice(0, 165)}${recentNote}`);
       }
       if (hostLow.has('stuart') && hostLow.has('anna')) {
         tLines.push(
@@ -1343,7 +1343,7 @@ export class RgmsStore {
       );
     }
 
-    return sections.join('\n\n').slice(0, 3400);
+    return sections.join('\n\n').slice(0, 4400);
   }
 
   recall(opts: {
