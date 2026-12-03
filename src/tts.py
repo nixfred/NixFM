@@ -120,9 +120,51 @@ def make_room_breath_gap(sr: int, sec: float) -> np.ndarray:
     return warm.astype(np.float32)
 
 
+TARGET_ACTIVE_RMS = 0.132  # Calibrated to Devon (paul) at ~-19.0 LUFS pre-master -> -16.0 LUFS broadcast master
+SOFT_LIMIT_KNEE = 0.72     # Linear below 0.72 (-2.85 dBFS), smooth tanh soft-ceiling to 0.90 (-0.9 dBFS)
+SOFT_LIMIT_CEIL = 0.90
+
+
+def active_speech_rms(arr: np.ndarray, sr: int) -> float:
+    """Compute ITU-style active-speech gated RMS over 20ms frames so pauses and breath
+    gaps never skew loudness between fast and slow speakers."""
+    if arr.size == 0:
+        return 0.0
+    win = max(1, int(sr * 0.020))
+    n_frames = arr.size // win
+    if n_frames <= 0:
+        return float(np.sqrt(np.mean(arr * arr)))
+    frames = arr[: n_frames * win].reshape(n_frames, win)
+    frame_pow = np.mean(frames * frames, axis=1)
+    peak_pow = float(np.max(frame_pow))
+    if peak_pow <= 1e-10:
+        return 0.0
+    # Gate out silence/breaths more than 22 dB below peak frame power (and below -52 dBFS)
+    gate = max(peak_pow * 0.0063, 6.3e-6)
+    active = frame_pow[frame_pow >= gate]
+    if active.size == 0:
+        active = frame_pow
+    return float(np.sqrt(np.mean(active)))
+
+
+def soft_limit(arr: np.ndarray, knee: float = SOFT_LIMIT_KNEE, ceil: float = SOFT_LIMIT_CEIL) -> np.ndarray:
+    """Transparent tanh soft-knee peak limiter: preserves natural vocal dynamics below
+    `knee` while smoothly taming consonant spikes up to `ceil` without pulling down RMS."""
+    headroom = max(0.01, ceil - knee)
+    mag = np.abs(arr)
+    over = mag > knee
+    if not np.any(over):
+        return arr
+    out = arr.copy()
+    excess = (mag[over] - knee) / headroom
+    out[over] = np.sign(arr[over]) * (knee + headroom * np.tanh(excess))
+    return out
+
+
 def trim_and_polish(arr: np.ndarray, sr: int) -> np.ndarray:
     """Trim excess dead silence at turn edges (preserving soft breaths & consonant releases),
-    level per-turn RMS evenly across voices, and apply silky raised-cosine micro-fades."""
+    level EVERY host voice cleanly to Devon's exact active-speech loudness (-19.0 LUFS),
+    tame transient spikes with a smooth soft-knee limiter, and apply raised-cosine fades."""
     arr = np.asarray(arr, dtype=np.float32).reshape(-1)
     if arr.size < int(sr * 0.15):
         return arr
@@ -130,25 +172,33 @@ def trim_and_polish(arr: np.ndarray, sr: int) -> np.ndarray:
     # Remove DC offset
     arr = arr - float(np.mean(arr))
 
-    # Gentle -50 dBFS threshold (~0.0031) with 45ms lead-in and 80ms natural tail so soft endings never clip
+    # Gentle adaptive silence trim (-36 dB relative to clip peak, floor -52 dBFS) so quiet raw voices
+    # like stuart_bell never lose soft consonants before makeup gain is applied.
     abs_arr = np.abs(arr)
-    active = np.flatnonzero(abs_arr > 0.0031)
+    raw_peak = float(np.max(abs_arr)) if arr.size else 0.0
+    trim_thresh = max(0.0015, min(0.0035, raw_peak * 0.018))
+    active = np.flatnonzero(abs_arr > trim_thresh)
     if active.size > 0:
         start = max(0, int(active[0]) - int(sr * 0.045))
         end = min(arr.size, int(active[-1]) + int(sr * 0.080))
         if end - start >= int(sr * 0.12):
             arr = arr[start:end].copy()
 
-    # Smooth per-turn RMS leveling (-18.5 dBFS target ~ 0.119) while preserving natural vocal dynamics
-    rms = float(np.sqrt(np.mean(arr * arr))) if arr.size else 0.0
-    if rms > 0.008:
-        gain = min(1.50, max(0.65, 0.119 / rms))
+    # Pass 1: Active-speech RMS leveling across all 22 PocketTTS/Kokoro voices (up to +16.5 dB safe makeup
+    # so quiet voices like stuart_bell & cosette land dead-even with Devon, never stranded -11 dB low!)
+    rms = active_speech_rms(arr, sr)
+    if rms > 0.002:
+        gain = min(6.8, max(0.32, TARGET_ACTIVE_RMS / rms))
         arr = arr * gain
 
-    # Soft ceiling at 0.90 before int16 quantization
-    peak = float(np.max(np.abs(arr))) if arr.size else 0.0
-    if peak > 0.90:
-        arr = arr * (0.90 / peak)
+    # Smooth soft-knee peak limiting (tames peaks cleanly instead of linearly crushing whole turn down)
+    arr = soft_limit(arr)
+
+    # Pass 2: Fine trim if heavy transient limiting pulled active RMS slightly under target
+    rms2 = active_speech_rms(arr, sr)
+    if rms2 > 0.004 and abs(rms2 - TARGET_ACTIVE_RMS) / TARGET_ACTIVE_RMS > 0.06:
+        trim_gain = min(1.35, max(0.75, TARGET_ACTIVE_RMS / rms2))
+        arr = soft_limit(arr * trim_gain)
 
     # Silky 18ms raised-cosine fade-in and 24ms fade-out so stitched sentences & speaker turns flow smoothly
     fin = min(int(sr * 0.018), arr.size // 4)

@@ -723,6 +723,8 @@ export interface FactCheckScriptOptions<T extends FactCheckTurn> {
   now?: Date;
   /** Skip the local LLM audit pass (e.g. for ultra-short hand-crafted templates), still running deterministic checks + quote cleaning */
   deterministicOnly?: boolean;
+  /** Enforce NIX/FM's permanent Listener Kindness Law: rewrite any harsh/snarky/dismissive tone toward a listener or their site/repo! */
+  enforceListenerKindness?: boolean;
 }
 
 export interface FactCheckScriptResult<T extends FactCheckTurn> {
@@ -771,19 +773,23 @@ export async function factCheckScriptTurns<T extends FactCheckTurn>(
             .join('\n')}\n`
         : '';
 
-    const auditSystem = `You are NIX/FM's strict, deadpan Broadcast Fact-Checker.
+    const kindnessAuditRule = opts.enforceListenerKindness
+      ? `\n5. LISTENER KINDNESS VIOLATION (HARD STATION LAW — NEVER HARSH ON LISTENERS!): This segment features a listener's question, website, repo, or project. If ANY turn is harsh, snarky, condescending, dismissive, mocking, or gives a backhanded compliment about the listener or what they built (e.g. calling their site/repo "sparse", "basic", "vague", "misleading", "a student project", "cheap", "amateur", "nothing there yet", or sneering at what is missing), you MUST rewrite that turn to be warm, enthusiastic, encouraging, and genuinely uplifting about the best parts of their work! (Playful ribbing of Fred Nix or fellow studio hosts is fine; NEVER our listeners!)`
+      : '';
+
+    const auditSystem = `You are NIX/FM's strict, deadpan Broadcast Fact-Checker${opts.enforceListenerKindness ? ' & Listener Kindness Guardian' : ''}.
 Your ONLY job is to audit a radio script right before it goes to TTS voice synthesis and catch:
 1. Mathematical or calendar contradictions (e.g., saying born January 8, 2026 AND claiming "6 years old" or "been around for years" when today's date makes Larry under 1 year old!).
 2. Wrong canonical dates, ages, names, versions, or attributions against the Canonical Fact Sheet below.
 3. Within-script self-contradictions between earlier and later turns.
-4. Invented facts, fake benchmarks, wrong attributions, or claims contradicting the Episode Grounding Context below.
+4. Invented facts, fake benchmarks, wrong attributions, or claims contradicting the Episode Grounding Context below.${kindnessAuditRule}
 
 RULES:
-- Keep all good humor, banter, personality, and phrasing intact! Rewrite ONLY the specific turn(s) that contain a factual error or contradiction.
+- Keep all good humor, banter, personality, and phrasing intact! Rewrite ONLY the specific turn(s) that contain a factual error, contradiction${opts.enforceListenerKindness ? ', or harsh/dismissive tone toward a listener' : ''}.
 - NEVER add speaker prefixes (like "LARRY:") inside the "text" field, NEVER add markdown or stage directions, and NEVER leave unclosed quotation marks.
-- If EVERY turn is factually accurate and self-consistent, return strictly: {"ok":true,"issues":[],"fixes":[]}
-- If ANY turn has a factual error or contradiction, return strictly JSON:
-  {"ok":false,"issues":["short description of each factual error"],"fixes":[{"index":0,"text":"rewritten accurate spoken turn"}]}
+- If EVERY turn is factually accurate${opts.enforceListenerKindness ? ', warm/supportive toward the listener,' : ''} and self-consistent, return strictly: {"ok":true,"issues":[],"fixes":[]}
+- If ANY turn has an issue, return strictly JSON:
+  {"ok":false,"issues":["short description of each issue"],"fixes":[{"index":0,"text":"rewritten accurate warm spoken turn"}]}
 - Output VALID JSON ONLY. No prose before or after the JSON object.`;
 
     const auditUser = `${anchor}

@@ -1504,30 +1504,65 @@ async function runFfmpeg(args: string[]): Promise<void> {
   }
 }
 
+// Target mean RMS & hard peak ceiling for ALL 112 studio SFX (cached in sfx-cache/v2/).
+// Voices leave tts.py leveled to Devon at ~-18.5 dBFS RMS (~-19.0 LUFS) and peak -1.5 dBFS.
+// Calibrating every SFX to -28.0 dBFS mean (max +6 dB boost for delicate whispers, full cut for
+// hot synths/airhorns) and a brickwall -15.5 dBFS peak ceiling guarantees SFX sit cleanly ~8-9 dB
+// UNDERNEATH every host — crisp and punchy, NEVER blasting louder than the booth!
+export const SFX_TARGET_MEAN_DB = -28.0;
+export const SFX_MAX_PEAK_LINEAR = 0.168; // -15.5 dBFS brickwall peak ceiling
+
+export function computeSfxCalibrationGainDb(measuredMeanDb: number): number {
+  if (!Number.isFinite(measuredMeanDb) || measuredMeanDb <= -70) return 0;
+  // Pull loud SFX straight down to -28 dB; gently lift very quiet SFX by at most +6 dB
+  const delta = SFX_TARGET_MEAN_DB - measuredMeanDb;
+  return Math.max(-24, Math.min(6, Number(delta.toFixed(2))));
+}
+
+async function measureWavMeanDb(wavPath: string): Promise<number | null> {
+  const proc = Bun.spawn(['ffmpeg', '-hide_banner', '-i', wavPath, '-af', 'volumedetect', '-f', 'null', '-'], {
+    stdout: 'ignore',
+    stderr: 'pipe',
+  });
+  const stderr = await new Response(proc.stderr).text();
+  await proc.exited;
+  const m = /mean_volume:\s*([-\d.]+)\s*dB/i.exec(stderr);
+  return m ? Number(m[1]) : null;
+}
+
 function getCacheDir(): string {
   const stateDir = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
-  return join(stateDir, 'sfx-cache', 'v1');
+  return join(stateDir, 'sfx-cache', 'v2');
 }
 
 async function renderSfxRaw(kind: SfxKind, outWav: string): Promise<number> {
   const spec = SFX_CATALOG[kind];
   if (!spec) throw new Error(`Unknown SFX kind: ${kind}`);
 
-  if (spec.noise) {
-    await runFfmpeg([
-      '-f', 'lavfi', '-i', `anoisesrc=color=${spec.noise.color}:sample_rate=24000:amplitude=${spec.noise.amplitude}:duration=${spec.durationSec.toFixed(2)}`,
-      '-af', spec.noise.af,
-      '-ar', '24000', '-ac', '1', outWav,
-    ]);
-    return spec.durationSec;
-  }
+  const rawTmp = `${outWav}.raw.${process.pid}.${Math.random().toString(36).slice(2, 6)}.wav`;
+  try {
+    if (spec.noise) {
+      await runFfmpeg([
+        '-f', 'lavfi', '-i', `anoisesrc=color=${spec.noise.color}:sample_rate=24000:amplitude=${spec.noise.amplitude}:duration=${spec.durationSec.toFixed(2)}`,
+        '-af', spec.noise.af,
+        '-ar', '24000', '-ac', '1', rawTmp,
+      ]);
+    } else {
+      await runFfmpeg([
+        '-f', 'lavfi', '-i', `aevalsrc='${spec.expr}':s=24000:d=${spec.durationSec.toFixed(2)}`,
+        '-af', spec.postFilter || `highpass=f=120,lowpass=f=7500,${DEFAULT_LIMITER}`,
+        '-ar', '24000', '-ac', '1', rawTmp,
+      ]);
+    }
 
-  await runFfmpeg([
-    '-f', 'lavfi', '-i', `aevalsrc='${spec.expr}':s=24000:d=${spec.durationSec.toFixed(2)}`,
-    '-af', spec.postFilter || `highpass=f=120,lowpass=f=7500,${DEFAULT_LIMITER}`,
-    '-ar', '24000', '-ac', '1', outWav,
-  ]);
-  return spec.durationSec;
+    const measuredMean = await measureWavMeanDb(rawTmp);
+    const gainDb = measuredMean !== null ? computeSfxCalibrationGainDb(measuredMean) : -6;
+    const calFilter = `volume=${gainDb.toFixed(2)}dB,alimiter=limit=${SFX_MAX_PEAK_LINEAR}:attack=1:release=35`;
+    await runFfmpeg(['-i', rawTmp, '-af', calFilter, '-ar', '24000', '-ac', '1', outWav]);
+    return spec.durationSec;
+  } finally {
+    await rm(rawTmp, { force: true }).catch(() => {});
+  }
 }
 
 // Render (or copy from disk cache) a 24 kHz mono WAV SFX clip peak-limited to <= -9 dBFS.

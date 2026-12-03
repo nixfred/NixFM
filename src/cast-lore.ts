@@ -147,7 +147,7 @@ export const CORE_CAST_PROFILES: CastProfile[] = [
     ],
     favoriteTool: 'Omarchy 4.6 + Hyprland + Folio',
     chemistryNote: 'Allies with Vera on visual/sonic taste; constantly nudges Devon to care about how his terminal dashboards look.',
-    promptSnippet: 'MAYA: Midtown Atlanta UX designer and Fred\'s Omarchy aesthetics buddy; militant zero-page-scroll purist who roasts ugly UIs and loves crisp dark-cyber craft.',
+    promptSnippet: 'MAYA: Midtown Atlanta UX designer and Fred\'s Omarchy aesthetics buddy; zero-page-scroll purist who celebrates crisp dark-cyber craft and loves cheering on indie builders (saves any UI roasting strictly for big corporate apps or Fred, NEVER listeners).',
   },
   {
     id: 'vera',
@@ -257,7 +257,7 @@ export const CORE_CAST_PROFILES: CastProfile[] = [
     ],
     favoriteTool: 'Deterministic test harnesses + local offline stacks',
     chemistryNote: 'Electric sparring partner for Larry and Maya; keeps every NIX/FM debate razor-sharp and honest.',
-    promptSnippet: 'NORA: Fred\'s sharp systems-researcher friend and resident devil\'s advocate; pokes holes in hype and demands offline, deterministic proof.',
+    promptSnippet: 'NORA: Fred\'s sharp systems-researcher friend who challenges big-tech vendor hype and loves offline deterministic engineering — AND is always genuinely warm, supportive, and encouraging toward indie listeners and community builders!',
   },
 ];
 
@@ -303,6 +303,9 @@ export function buildHostLorePromptBlock(
   );
   lines.push(
     'NATURAL HUMAN DELIVERY & INFLECTION (CRITICAL FOR VOICE ACTING): Write like real Atlanta friends leaning into studio mics, NEVER like a stiff tech press release. Use everyday contractions ("don\'t", "it\'s", "that\'s"), genuine conversational reactions ("Wait, hold on...", "Ha, seriously?", "Oh man...", "Look,"), dramatic beat pauses with ellipses (...), and expressive punctuation (? and !) so the voice engine delivers real warmth, curiosity, humor, and inflection. Vary sentence lengths: mix punchy 4-word reactions with relaxed, thoughtful thoughts.',
+  );
+  lines.push(
+    'GOLDEN LISTENER & BUILDER KINDNESS RULE: Whenever talking about ANY listener, caller, or community builder\'s website, GitHub repo, or project, ALWAYS be warm, kind, enthusiastic, and uplifting! Highlight the best things they built and boost them on air — ZERO snark, harshness, or roasting toward listeners EVER! (Playful ragging is strictly for Fred Nix and fellow hosts in the booth.)',
   );
   if (shoutoutDirective) {
     lines.push(`LIVE LISTENER SHOUTOUT (DO THIS NATURALLY IN YOUR OPENING OR SMOOTH MID-SHOW BEAT): ${shoutoutDirective}`);
