@@ -89,4 +89,11 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
       'Check out NixFM (nixfred.cloud) for Omarchy Radio (Part 1 of 12).',
     );
   });
+
+  test('pronounces host name Devon as "Devin" (quick dev-in, never "Dee-von") while display stays Devon', () => {
+    expect(cleanDisplay("Devon and Devon's Proxmox rack")).toBe("Devon and Devon's Proxmox rack");
+    for (const voice of ['am_eric', 'vera', 'paul']) {
+      expect(prepareForTts("Devon and Devon's Proxmox rack", voice)).toBe("Devin and Devin's Proxmox rack.");
+    }
+  });
 });

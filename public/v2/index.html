@@ -193,10 +193,9 @@
     width: min(980px, calc(100vw - 24px)); height: 38px;
     display: none; align-items: center; justify-content: space-between; gap: 12px;
     padding: 0 12px; border-radius: 11px;
-    background: linear-gradient(135deg, rgba(24, 16, 4, 0.96), rgba(9, 24, 22, 0.96));
+    background: linear-gradient(135deg, rgba(24, 16, 4, 0.98), rgba(9, 24, 22, 0.98));
     border: 1.5px solid rgba(255, 184, 77, 0.78);
     box-shadow: 0 12px 34px rgba(0, 0, 0, 0.65), 0 0 22px rgba(255, 184, 77, 0.24);
-    backdrop-filter: blur(10px);
   }
   .fred-bulletin-bar.show { display: flex; }
   .fb-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; overflow: hidden; }
@@ -212,24 +211,16 @@
     box-shadow: 0 0 8px #ffb84d; animation: pulse 1.3s infinite;
   }
   .fb-ticker-wrap {
-    flex: 1; min-width: 0; overflow: hidden; position: relative;
-    mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent);
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent);
+    flex: 1; min-width: 0; height: 26px; overflow: hidden; position: relative;
+    display: flex; align-items: center;
   }
   .fb-msg {
-    display: inline-flex; align-items: center; white-space: nowrap;
-    font-size: 13.5px; font-weight: 700; color: #ffffff; line-height: 1;
-    will-change: transform;
-    animation: fbMarquee var(--fb-dur, 22s) linear infinite;
+    display: flex; align-items: center; flex-shrink: 0; width: max-content; white-space: nowrap;
+    font-size: 13.5px; font-weight: 700; color: #ffffff; line-height: 1.2;
   }
-  .fb-msg-copy { display: inline-flex; align-items: center; padding-right: 44px; }
-  .fb-ticker-wrap:hover .fb-msg { animation-play-state: paused; }
-  .fb-msg-sep { color: #ffb84d; opacity: 0.78; margin-left: 44px; }
+  .fb-msg-copy { display: inline-flex; align-items: center; flex-shrink: 0; padding-right: 48px; }
+  .fb-msg-sep { color: #ffb84d; opacity: 0.85; margin-left: 48px; }
   .fb-msg a { color: var(--mint); text-decoration: underline; }
-  @keyframes fbMarquee {
-    0% { transform: translateX(0); }
-    100% { transform: translateX(-50%); }
-  }
   .fb-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
   .fb-meta {
     font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: #c7d9e6;
@@ -1879,7 +1870,7 @@
   <div id="fredBulletinBar" class="fred-bulletin-bar" role="status" aria-live="polite">
     <div class="fb-left">
       <span class="fb-badge"><span class="dot"></span>FRED LIVE NOTE</span>
-      <div class="fb-ticker-wrap"><span id="fbMsg" class="fb-msg"></span></div>
+      <div id="fbTickerWrap" class="fb-ticker-wrap"><div id="fbMsg" class="fb-msg"></div></div>
     </div>
     <div class="fb-right">
       <span id="fbMeta" class="fb-meta"></span>
@@ -3870,7 +3861,41 @@ let lastRenderedBannerKey = '';
 let dismissedBannerId = null;
 let selectedBannerTtlMin = 30;
 const fredBulletinBar = document.getElementById('fredBulletinBar');
+const fbTickerWrap = document.getElementById('fbTickerWrap');
 const fbMsgEl = document.getElementById('fbMsg');
+let fbTickerRaf = null;
+let fbTickerLastTs = 0;
+let fbTickerPos = 0;
+let fbTickerHovered = false;
+fbTickerWrap?.addEventListener('mouseenter', () => { fbTickerHovered = true; });
+fbTickerWrap?.addEventListener('mouseleave', () => { fbTickerHovered = false; });
+
+function startFbTickerLoop() {
+  if (fbTickerRaf) return;
+  fbTickerLastTs = performance.now();
+  const step = (now) => {
+    fbTickerRaf = null;
+    if (!fredBulletinBar || !fredBulletinBar.classList.contains('show') || !fbTickerWrap || !fbMsgEl) return;
+    const dt = Math.min(0.1, Math.max(0, (now - fbTickerLastTs) / 1000));
+    fbTickerLastTs = now;
+    if (!fbTickerHovered) {
+      const firstCopy = fbMsgEl.querySelector('.fb-msg-copy');
+      const copyW = firstCopy ? firstCopy.getBoundingClientRect().width : 0;
+      if (copyW > 20) {
+        fbTickerPos += dt * 58;
+        if (fbTickerPos >= copyW) fbTickerPos -= copyW;
+        fbTickerWrap.scrollLeft = fbTickerPos;
+      }
+    }
+    fbTickerRaf = requestAnimationFrame(step);
+  };
+  fbTickerRaf = requestAnimationFrame(step);
+}
+function stopFbTickerLoop() {
+  if (fbTickerRaf) { cancelAnimationFrame(fbTickerRaf); fbTickerRaf = null; }
+  fbTickerPos = 0;
+  if (fbTickerWrap) fbTickerWrap.scrollLeft = 0;
+}
 const fbMetaEl = document.getElementById('fbMeta');
 const fbClearBtn = document.getElementById('fbClearBtn');
 const fbHideBtn = document.getElementById('fbHideBtn');
@@ -3910,12 +3935,14 @@ function renderStudioBanner(banner) {
   if (!activeStudioBanner || dismissedBannerId === activeStudioBanner.id) {
     if (!activeStudioBanner) lastRenderedBannerKey = '';
     fredBulletinBar.classList.remove('show');
+    stopFbTickerLoop();
     return;
   }
   const remSec = Math.max(0, Math.ceil((Date.parse(activeStudioBanner.expiresAt) - Date.now()) / 1000));
   if (remSec <= 0) {
     activeStudioBanner = null;
     fredBulletinBar.classList.remove('show');
+    stopFbTickerLoop();
     return;
   }
   const remLabel = remSec >= 60 ? `${Math.ceil(remSec / 60)}m left` : `${remSec}s left`;
@@ -3923,13 +3950,15 @@ function renderStudioBanner(banner) {
   if (fbMsgEl && bKey !== lastRenderedBannerKey) {
     lastRenderedBannerKey = bKey;
     const htmlChunk = linkifyBannerText(activeStudioBanner.text);
-    const durSec = Math.max(14, Math.min(48, Math.round(activeStudioBanner.text.length * 0.15)));
-    fbMsgEl.style.setProperty('--fb-dur', `${durSec}s`);
-    fbMsgEl.innerHTML = `<span class="fb-msg-copy">${htmlChunk}<span class="fb-msg-sep">&#9733;</span></span><span class="fb-msg-copy" aria-hidden="true">${htmlChunk}<span class="fb-msg-sep">&#9733;</span></span>`;
+    const copyHtml = `<span class="fb-msg-copy">${htmlChunk}<span class="fb-msg-sep">&#9733;</span></span>`;
+    fbMsgEl.innerHTML = copyHtml + copyHtml.replace('<span class="fb-msg-copy">', '<span class="fb-msg-copy" aria-hidden="true">').repeat(3);
+    fbTickerPos = 0;
+    if (fbTickerWrap) fbTickerWrap.scrollLeft = 0;
   }
   if (fbMetaEl) fbMetaEl.textContent = `Posted ${fmtClockTime(activeStudioBanner.postedAt)} · ${remLabel}`;
   if (fbClearBtn) fbClearBtn.style.display = isBossViewer ? '' : 'none';
   fredBulletinBar.classList.add('show');
+  startFbTickerLoop();
 }
 setInterval(() => {
   if (activeStudioBanner) renderStudioBanner(activeStudioBanner);

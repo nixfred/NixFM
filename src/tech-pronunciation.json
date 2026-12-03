@@ -4446,6 +4446,11 @@
       "spoken": "D A S",
       "caseSensitive": true,
       "category": "hardware"
+    },
+    {
+      "term": "Devon",
+      "spoken": "Devin",
+      "category": "cast-names"
     }
   ]
 }
