@@ -45,6 +45,10 @@ if [[ -d "${ROOT_DIR}/assets/bumper-covers" ]]; then
   rsync -az --checksum \
     "${ROOT_DIR}/assets/bumper-covers/" "${VM_HOST}:/var/lib/nixfm/art/" -e "ssh ${SSH_OPTS[*]}"
 fi
+if [[ -d "${ROOT_DIR}/public/art" ]]; then
+  rsync -az --checksum \
+    "${ROOT_DIR}/public/art/" "${VM_HOST}:/var/lib/nixfm/art/" -e "ssh ${SSH_OPTS[*]}"
+fi
 
 echo "==> Pushing scrubbed 72h commit subjects -> ${VM_HOST}:/var/lib/nixfm/recent-commits.json"
 (cd "${ROOT_DIR}" && bun -e '

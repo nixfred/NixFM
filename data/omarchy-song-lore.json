@@ -81,6 +81,7 @@
       "artist": "Kevin Koontz",
       "creatorBio": "Developer & prolific Omarchy Radio songwriter (GitHub @kkoontz / @kevinkoontz_dev). Author of the homepage anthem on omarchy.org plus follow-up PRs #46 and #72.",
       "creatorLinks": [
+        "https://x.com/kevinkoontz_dev",
         "https://github.com/kkoontz",
         "https://radio.omarchy.org/playlist/public-code-private-yacht"
       ],
@@ -96,7 +97,8 @@
       "coverPath": "assets/bumper-covers/bumper-cover-03.jpg",
       "coverUrl": "https://radio.nixfred.com/art/bumper-cover-03.jpg",
       "lyricsSource": "whisper",
-      "sunoComment": ""
+      "sunoComment": "",
+      "xHandle": "kevinkoontz_dev"
     },
     {
       "track": 4,
@@ -104,6 +106,7 @@
       "artist": "Kevin Koontz",
       "creatorBio": "Developer & songwriter (GitHub @kkoontz / @kevinkoontz_dev). Wrote lyrics and produced with Suno (created 2026-09-05).",
       "creatorLinks": [
+        "https://x.com/kevinkoontz_dev",
         "https://github.com/kkoontz",
         "https://github.com/omacom/radio.omarchy.org/pull/29",
         "https://omarchy.org/"
@@ -120,7 +123,8 @@
       "coverPath": "assets/bumper-covers/bumper-cover-04.jpg",
       "coverUrl": "https://radio.nixfred.com/art/bumper-cover-04.jpg",
       "lyricsSource": "id3_lyrics",
-      "sunoComment": "made with suno; created=2026-09-05T03:38:10Z; id=6911afdd-4571-4b39-a4f1-6c4cca32f4de"
+      "sunoComment": "made with suno; created=2026-09-05T03:38:10Z; id=6911afdd-4571-4b39-a4f1-6c4cca32f4de",
+      "xHandle": "kevinkoontz_dev"
     },
     {
       "track": 5,
@@ -335,6 +339,7 @@
       "artist": "rav3ndust",
       "creatorBio": "Open-source builder & Linux enthusiast from Arkansas (GitHub/X @rav3ndust, rav3ndust.xyz).",
       "creatorLinks": [
+        "https://x.com/rav3ndust",
         "https://github.com/rav3ndust",
         "https://rav3ndust.xyz",
         "https://radio.omarchy.org/playlist/quattro"
@@ -351,7 +356,8 @@
       "coverPath": "assets/bumper-covers/bumper-cover-14.jpg",
       "coverUrl": "https://radio.nixfred.com/art/bumper-cover-14.jpg",
       "lyricsSource": "whisper",
-      "sunoComment": ""
+      "sunoComment": "",
+      "xHandle": "rav3ndust"
     },
     {
       "track": 15,
@@ -426,8 +432,9 @@
       "track": 18,
       "title": "Omarchee, c'est la vie",
       "artist": "Aurélien",
-      "creatorBio": "French Omarchy community member (Aurélien).",
+      "creatorBio": "French Omarchy community member Aurélien (X @aurelienb42).",
       "creatorLinks": [
+        "https://x.com/aurelienb42",
         "https://radio.omarchy.org/playlist/omarchee-cest-la-vie",
         "https://omachee.org"
       ],
@@ -443,7 +450,8 @@
       "coverPath": "assets/bumper-covers/bumper-cover-18.jpg",
       "coverUrl": "https://radio.nixfred.com/art/bumper-cover-18.jpg",
       "lyricsSource": "whisper",
-      "sunoComment": ""
+      "sunoComment": "",
+      "xHandle": "aurelienb42"
     },
     {
       "track": 19,

@@ -59,6 +59,10 @@ if [[ -d "${APP_DIR}/assets/bumper-covers" ]]; then
   cp -n "${APP_DIR}/assets/bumper-covers/"*.jpg "${STATE_DIR}/art/" 2>/dev/null || true
   chown -R "${RUN_USER}:${RUN_USER}" "${STATE_DIR}/art"
 fi
+if [[ -d "${APP_DIR}/public/art" ]]; then
+  cp -n "${APP_DIR}/public/art/"*.jpg "${STATE_DIR}/art/" 2>/dev/null || true
+  chown -R "${RUN_USER}:${RUN_USER}" "${STATE_DIR}/art"
+fi
 install -d -m 0755 /etc/nixfm
 
 # Auto-online hot-plugged Proxmox RAM DIMMs (requires numa=1 + hotplug=memory on hypervisor)

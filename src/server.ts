@@ -5,7 +5,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { appendFile, copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CORE_CAST_PROFILES } from './cast-lore.ts';
-import { buildClipXShare, ClipEngine, renderClipPageHtml, renderLibraryPageHtml } from './clip-engine.ts';
+import { buildClipXShare, ClipEngine, extractStoryXHandle, renderClipPageHtml, renderLibraryPageHtml } from './clip-engine.ts';
 import {
   buildDevBaitXShareUrl,
   fetchGitHubRepoBrief,
@@ -24,10 +24,15 @@ import { RgmsClient } from './rgms-client.ts';
 import { formatShortEtDate } from './rgms.ts';
 import { isSafePublicHttpUrl, safePublicFetch } from './source-art.ts';
 import {
+  bsideSlug,
   computeLiveCh2State,
   computeRangeSlice,
+  extractTrackXHandle,
+  safeBsideNumber,
   safeTrackNumber,
   trackSlug,
+  type Ch2BsideLoreTrack,
+  type Ch2BsidesManifest,
   type Ch2ClockState,
   type Ch2LoreTrack,
   type Ch2Manifest,
@@ -111,14 +116,30 @@ const OLLAMA_URL = (process.env.OLLAMA_URL || 'http://10.0.0.201:11434').replace
 
 let cachedCh2Lore: Ch2LoreTrack[] | null = null;
 let cachedCh2Manifest: { mtimeMs: number; data: Ch2Manifest } | null = null;
+let cachedBsidesLore: Ch2BsideLoreTrack[] | null = null;
+let cachedBsidesManifest: { mtimeMs: number; data: Ch2BsidesManifest } | null = null;
 
-async function getCh2Assets(): Promise<{ lore: Ch2LoreTrack[]; manifest: Ch2Manifest | null; clock: Ch2ClockState | null }> {
+async function getCh2Assets(): Promise<{
+  lore: Ch2LoreTrack[];
+  manifest: Ch2Manifest | null;
+  bsidesLore: Ch2BsideLoreTrack[];
+  bsidesManifest: Ch2BsidesManifest | null;
+  clock: Ch2ClockState | null;
+}> {
   if (!cachedCh2Lore) {
     try {
       const raw = JSON.parse(await readFile(join(DATA_DIR, 'omarchy-song-lore.json'), 'utf8'));
       cachedCh2Lore = Array.isArray(raw?.tracks) ? (raw.tracks as Ch2LoreTrack[]) : [];
     } catch {
       cachedCh2Lore = [];
+    }
+  }
+  if (!cachedBsidesLore) {
+    try {
+      const raw = JSON.parse(await readFile(join(DATA_DIR, 'omarchy-ch2-bsides-lore.json'), 'utf8'));
+      cachedBsidesLore = Array.isArray(raw?.tracks) ? (raw.tracks as Ch2BsideLoreTrack[]) : [];
+    } catch {
+      cachedBsidesLore = [];
     }
   }
   let manifest: Ch2Manifest | null = cachedCh2Manifest?.data || null;
@@ -132,11 +153,22 @@ async function getCh2Assets(): Promise<{ lore: Ch2LoreTrack[]; manifest: Ch2Mani
   } catch {
     manifest = null;
   }
+  let bsidesManifest: Ch2BsidesManifest | null = cachedBsidesManifest?.data || null;
+  try {
+    const bp = join(CH2_DIR, 'bsides-manifest.json');
+    const st = await stat(bp);
+    if (!cachedBsidesManifest || st.mtimeMs !== cachedBsidesManifest.mtimeMs) {
+      bsidesManifest = JSON.parse(await readFile(bp, 'utf8')) as Ch2BsidesManifest;
+      cachedBsidesManifest = { mtimeMs: st.mtimeMs, data: bsidesManifest };
+    }
+  } catch {
+    bsidesManifest = null;
+  }
   let clock: Ch2ClockState | null = null;
   try {
     clock = JSON.parse(await readFile(CH2_CLOCK_FILE, 'utf8')) as Ch2ClockState;
   } catch {}
-  return { lore: cachedCh2Lore, manifest, clock };
+  return { lore: cachedCh2Lore, manifest, bsidesLore: cachedBsidesLore, bsidesManifest, clock };
 }
 
 async function serveRangeMediaFile(
@@ -907,23 +939,35 @@ async function moveNextSegmentToAiring(srcDir: string): Promise<{ path: string; 
   return { path: dstMp3, meta: next };
 }
 
+// Serialize queue pops so overlapping Liquidsoap /internal/next polls never race on the same segment.
+let queuePopChain: Promise<unknown> = Promise.resolve();
+function withQueuePopLock<T>(fn: () => Promise<T>): Promise<T> {
+  const next = queuePopChain.then(fn, fn);
+  queuePopChain = next.catch(() => {});
+  return next;
+}
+
 // Strictly pop ONLY from PRIORITY_DIR for Liquidsoap's dedicated priority_queue (plays VERY NEXT slot!)
 async function popPriorityForLiquidsoap(): Promise<{ path: string; meta: SegmentMeta | null }> {
-  const res = await moveNextSegmentToAiring(PRIORITY_DIR);
-  if (res.meta) prefetchedPriority = res.meta;
-  return res;
+  return withQueuePopLock(async () => {
+    const res = await moveNextSegmentToAiring(PRIORITY_DIR);
+    if (res.meta) prefetchedPriority = res.meta;
+    return res;
+  });
 }
 
 // Pop next normal segment strictly from QUEUE_DIR (returns empty when dry so Liquidsoap's
 // outer track_sensitive=false fallback drops cleanly into buffer_music and fades right back
 // the instant a new talk or Q&A lands!).
 async function popNextForLiquidsoap(): Promise<{ path: string; meta: SegmentMeta | null }> {
-  const res = await moveNextSegmentToAiring(QUEUE_DIR);
-  if (res.meta) {
-    prefetchedNormal = res.meta;
-    return res;
-  }
-  return { path: '', meta: null };
+  return withQueuePopLock(async () => {
+    const res = await moveNextSegmentToAiring(QUEUE_DIR);
+    if (res.meta) {
+      prefetchedNormal = res.meta;
+      return res;
+    }
+    return { path: '', meta: null };
+  });
 }
 
 // Pop the pre-queued full-length Official Omarchy Radio song for Liquidsoap's dedicated buffer_music lane.
@@ -1236,7 +1280,7 @@ async function researchXHandleForSpotlight(
             try {
               const r = await fetch(shortUrl, { method: 'HEAD', redirect: 'manual', signal: AbortSignal.timeout(3000) });
               const loc = r.headers.get('location') || '';
-              if (loc && /^https?:\/\//i.test(loc)) {
+              if (loc && isSafePublicHttpUrl(loc)) {
                 expandedLinks.push(loc);
                 bio = bio.replace(shortUrl, loc);
               }
@@ -1623,8 +1667,8 @@ Bun.serve({
       activeVoiceJobs += 1;
       const callId = `${now}-${Math.random().toString(36).slice(2, 7)}`;
       const workDir = join(STATE_DIR, 'tmp', `callin-${callId}`);
-      await mkdir(workDir, { recursive: true });
       try {
+        await mkdir(workDir, { recursive: true });
         const form = await req.formData();
         const audioFile = form.get('audio');
         if (!(audioFile instanceof Blob) || audioFile.size < 1500) {
@@ -1751,8 +1795,9 @@ Bun.serve({
         );
       } catch (err) {
         releaseSlot();
+        console.error('[call-in] voice call-in failed:', (err as Error)?.message || err);
         return Response.json(
-          { ok: false, error: (err as Error).message || 'Voice call-in failed.' },
+          { ok: false, error: 'Voice call-in failed — please try recording again.' },
           { status: 500, headers: CORS_HEADERS },
         );
       } finally {
@@ -2385,6 +2430,12 @@ Bun.serve({
                 questionId: heardSeg.questionId || null,
                 verifiedFred: Boolean(heardSeg.verifiedFred),
                 hosts: heardSeg.hosts || [],
+                xHandle: extractStoryXHandle({
+                  title: heardSeg.title,
+                  subtitle: heardSeg.subtitle,
+                  sourceUrl: heardSeg.sourceUrl,
+                  lines: heardSeg.lines,
+                }),
                 lines: heardSeg.lines,
               }
             : null,
@@ -2547,7 +2598,12 @@ Bun.serve({
           return Response.json({ ok: true, reactions: getReactionsFor(segId), throttled: true }, { headers: CORS_HEADERS });
         }
         reactRateMap.set(rk, now);
-        if (reactRateMap.size > 2000) reactRateMap.clear();
+        if (reactRateMap.size > 2000) {
+          for (const [k, ts] of reactRateMap) {
+            if (now - ts >= 60_000 || reactRateMap.size > 1500) reactRateMap.delete(k);
+            if (reactRateMap.size <= 1500) break;
+          }
+        }
         const cur = segmentReactions.get(segId) || { fire: 0, hottake: 0, factcheck: 0 };
         cur[kind] += 1;
         segmentReactions.set(segId, cur);
@@ -2711,7 +2767,13 @@ Bun.serve({
             });
             if (history.length > 30) history.pop();
           }
-          current = { segment: meta, startedAtMs: nowMs, listeners: current.listeners };
+          current = {
+            segment: meta,
+            startedAtMs: nowMs,
+            listeners: current.listeners,
+            ch1Listeners: current.ch1Listeners,
+            ch2Listeners: current.ch2Listeners,
+          };
           recordAiringTimeline(meta, nowMs);
           await writeFileAtomic(NOW_AIRING_FILE, JSON.stringify({ segment: meta, startedAtMs: current.startedAtMs })).catch(() => {});
           await archiveTranscript(meta, current.startedAtMs).catch((e) =>
@@ -2904,32 +2966,35 @@ Bun.serve({
       const ch2Now = Math.max(0, current.ch2Listeners);
       const geoSnap = geoAtlas.getSnapshot();
       const channelListeners = { ch1: ch1Now, ch2: ch2Now, total: ch1Now + ch2Now };
-      const { lore, manifest, clock } = await getCh2Assets();
+      const { lore, manifest, bsidesLore, bsidesManifest, clock } = await getCh2Assets();
       if (!manifest) {
         return Response.json(
           {
             available: false,
             live: false,
-            channelName: 'NIX/FM CH 2 · Official Omarchy Radio (Behind the Music)',
+            channelName: 'NIX/FM CH 2 · Official Omarchy Radio + B-Sides',
             host: 'DJ nixfred',
             hostX: '@nixfred',
             streamUrl: '/omarchy.mp3',
             channelListeners,
             geo: geoSnap,
             totalTracks: lore.length,
+            totalBsides: bsidesLore.length,
+            hasBsides: false,
             tracks: lore.map((t) => ({ ...t, hasMp4: false, downloadMp4Url: null, videoUrl: null, audioUrl: null })),
+            bsides: bsidesLore.map((t) => ({ ...t, hasMp4: false, downloadMp4Url: null, videoUrl: null, audioUrl: null })),
           },
           { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
         );
       }
-      const state = computeLiveCh2State(manifest, lore, clock, publicOrigin, Date.now());
+      const state = computeLiveCh2State(manifest, lore, clock, publicOrigin, Date.now(), bsidesManifest, bsidesLore);
       return Response.json(
         { ...state, channelListeners, geo: geoSnap, studioBanner: getActiveStudioBanner() },
         { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
       );
     }
 
-    // Channel 2 per-track downloadable MP4, inline MP4 player, and mastered MP3 episode
+    // Channel 2 Rotation 1 per-track downloadable MP4, inline MP4 player, and mastered MP3 episode
     const ch2MediaMatch = /^\/api\/ch2\/track\/(\d{1,2})\/(download\.mp4|video\.mp4|audio\.mp3)$/.exec(path);
     if (ch2MediaMatch && (req.method === 'GET' || req.method === 'HEAD')) {
       const num = safeTrackNumber(ch2MediaMatch[1]);
@@ -2947,6 +3012,26 @@ Bun.serve({
       }
       const dl = url.searchParams.get('download') === '1' ? `${slug}.mp3` : undefined;
       return serveRangeMediaFile(req, join(CH2_DIR, 'episodes', `episode-${pad}.mp3`), 'audio/mpeg', dl);
+    }
+
+    // Channel 2 Rotation 2 (NIX/FM B-SIDES) per-track downloadable MP4, inline MP4 player, and mastered MP3 episode
+    const ch2BsideMediaMatch = /^\/api\/ch2\/bside\/(\d{1,2})\/(download\.mp4|video\.mp4|audio\.mp3)$/.exec(path);
+    if (ch2BsideMediaMatch && (req.method === 'GET' || req.method === 'HEAD')) {
+      const num = safeBsideNumber(ch2BsideMediaMatch[1]);
+      if (!num) return new Response('Invalid B-Side number', { status: 400 });
+      const kind = ch2BsideMediaMatch[2]!;
+      const pad = String(num).padStart(2, '0');
+      const { bsidesLore } = await getCh2Assets();
+      const bt = bsidesLore.find((t) => t.bside === num);
+      const slug = bsideSlug(num, bt?.title || `bside-${pad}`);
+      if (kind === 'download.mp4') {
+        return serveRangeMediaFile(req, join(CH2_DIR, 'videos', `bside-${pad}.mp4`), 'video/mp4', `${slug}.mp4`);
+      }
+      if (kind === 'video.mp4') {
+        return serveRangeMediaFile(req, join(CH2_DIR, 'videos', `bside-${pad}.mp4`), 'video/mp4');
+      }
+      const dl = url.searchParams.get('download') === '1' ? `${slug}.mp3` : undefined;
+      return serveRangeMediaFile(req, join(CH2_DIR, 'episodes', `bside-${pad}.mp3`), 'audio/mpeg', dl);
     }
 
     // Instant "Clip That" API: package ENTIRE segment with Omarchy intro + outro bumper music on both sides!
@@ -3188,20 +3273,16 @@ Bun.serve({
       const clipId = decodeURIComponent(path.slice('/clips/'.length, -4));
       const clip = await clipEngine.getClip(clipId);
       if (!clip) return new Response('Clip audio not found', { status: 404 });
-      const headers: Record<string, string> = {
-        'Content-Type': 'audio/mpeg',
-        'Cache-Control': 'public, max-age=86400',
-        'Access-Control-Allow-Origin': '*',
-      };
+      let dlName: string | undefined;
       if (url.searchParams.get('download') === '1') {
         const slug = String(clip.title || clip.clipId)
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/^-|-$/g, '')
           .slice(0, 64) || clip.clipId;
-        headers['Content-Disposition'] = `attachment; filename="nixfm-${slug}.mp3"`;
+        dlName = `nixfm-${slug}.mp3`;
       }
-      return new Response(Bun.file(clip.mp3Path), { headers });
+      return serveRangeMediaFile(req, clip.mp3Path, 'audio/mpeg', dlName);
     }
 
     if (path.startsWith('/clips/') && path.endsWith('.mp4')) {
@@ -3212,20 +3293,16 @@ Bun.serve({
       const clip = await clipEngine.getClip(baseClipId);
       const mp4Path = await clipEngine.getClipVideoPath(baseClipId, suffix);
       if (!clip || !mp4Path) return new Response('Clip video not found', { status: 404 });
-      const headers: Record<string, string> = {
-        'Content-Type': 'video/mp4',
-        'Cache-Control': 'public, max-age=86400',
-        'Access-Control-Allow-Origin': '*',
-      };
+      let dlName: string | undefined;
       if (url.searchParams.get('download') === '1') {
         const slug = String(clip.title || clip.clipId)
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/^-|-$/g, '')
           .slice(0, 64) || clip.clipId;
-        headers['Content-Disposition'] = `attachment; filename="nixfm-${slug}${suffix ? suffix + '-teaser' : '-x-video'}.mp4"`;
+        dlName = `nixfm-${slug}${suffix ? suffix + '-teaser' : '-x-video'}.mp4`;
       }
-      return new Response(Bun.file(mp4Path), { headers });
+      return serveRangeMediaFile(req, mp4Path, 'video/mp4', dlName);
     }
 
     if (path === '/favicon.svg' || path === '/favicon.ico') {
@@ -3287,12 +3364,15 @@ Bun.serve({
       });
     }
 
-    // Serve bespoke per-segment local FLUX artwork (/art/:id.jpg), falling back cleanly to 2.0 Studio Hero
+    // Serve bespoke per-segment local FLUX artwork + B-Sides/bumper album covers (/art/:id.jpg), falling back to 2.0 Studio Hero
     if (path.startsWith('/art/') && path.endsWith('.jpg')) {
       const segId = decodeURIComponent(path.slice('/art/'.length, -4)).replace(/[^a-zA-Z0-9_-]/g, '');
-      const artPath = segId ? join(ART_DIR, `${segId}.jpg`) : '';
-      const exists = artPath ? await stat(artPath).then((s) => s.size > 4096).catch(() => false) : false;
-      const target = exists ? artPath : join(PUBLIC_DIR, 'v2', 'studio-hero-default.jpg');
+      const stateArtPath = segId ? join(ART_DIR, `${segId}.jpg`) : '';
+      const publicArtPath = segId ? join(PUBLIC_DIR, 'art', `${segId}.jpg`) : '';
+      const inState = stateArtPath ? await stat(stateArtPath).then((s) => s.size > 4096).catch(() => false) : false;
+      const inPublic = !inState && publicArtPath ? await stat(publicArtPath).then((s) => s.size > 4096).catch(() => false) : false;
+      const exists = inState || inPublic;
+      const target = inState ? stateArtPath : inPublic ? publicArtPath : join(PUBLIC_DIR, 'v2', 'studio-hero-default.jpg');
       return new Response(Bun.file(target), {
         headers: {
           'Content-Type': 'image/jpeg',
@@ -3437,7 +3517,11 @@ Bun.serve({
     const hostHeader = (req.headers.get('host') || '').toLowerCase();
     // NIX/FM 2.0 is now the live default on both radio.nixfred.com and nixfm.nixfred.com!
     // Legacy v1 remains preserved at /v1 for reference.
-    const isOmarchyPath = path === '/omarchy' || path === '/omarchy/' || /^\/omarchy\/\d{1,2}\/?$/.test(path);
+    const isOmarchyPath =
+      path === '/omarchy' ||
+      path === '/omarchy/' ||
+      /^\/omarchy\/\d{1,2}\/?$/.test(path) ||
+      /^\/omarchy\/bside\/\d{1,2}\/?$/.test(path);
     const isV2Route =
       path === '/' ||
       path === '/index.html' ||
@@ -3459,30 +3543,60 @@ Bun.serve({
           String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
         const wantsCh2 = isOmarchyPath || url.searchParams.get('ch') === '2';
         const pathTrackMatch = /^\/omarchy\/(\d{1,2})\/?$/.exec(path);
+        const pathBsideMatch = /^\/omarchy\/bside\/(\d{1,2})\/?$/.exec(path);
         const requestedTrackNum = safeTrackNumber(pathTrackMatch?.[1] || url.searchParams.get('track'));
+        const requestedBsideNum = safeBsideNumber(pathBsideMatch?.[1] || url.searchParams.get('bside'));
         let ogTitle = seg?.title
           ? `ON AIR: ${seg.title} | NIX/FM 2.0`
           : 'NIX/FM 2.0 | 100% Local-AI Broadcast Studio by Fred Nix & Larry';
         let ogDesc = seg?.subtitle
           ? `${seg.subtitle} · 100% Local AI on a Minisforum MS-S1 MAX in Atlanta. Live local GPU art, 9 studio friends, synced transcripts & X video clips.`
           : '100% self-hosted local-AI broadcast studio running in Atlanta. Meet Larry the Lizard and Fred\'s 8 studio friends, watch live local GPU artwork, and ask Larry on air.';
-        let ogImage = seg?.artUrl ? `${v2Origin}${seg.artUrl}` : `${v2Origin}/v2/studio-hero-default.jpg`;
+        let ogImage = seg?.artUrl
+          ? (/^https?:\/\//i.test(seg.artUrl) ? seg.artUrl : `${v2Origin}${seg.artUrl}`)
+          : `${v2Origin}/v2/studio-hero-default.jpg`;
+        let twitterCreator = '@nixfred';
         if (wantsCh2) {
-          const { lore } = await getCh2Assets();
-          const tr = requestedTrackNum ? lore.find((t) => t.track === requestedTrackNum) : null;
-          if (tr) {
+          const { lore, bsidesLore } = await getCh2Assets();
+          const bt = requestedBsideNum ? bsidesLore.find((t) => t.bside === requestedBsideNum) : null;
+          const tr = !bt && requestedTrackNum ? lore.find((t) => t.track === requestedTrackNum) : null;
+          const totalTr = lore.length || 33;
+          const totalBs = bsidesLore.length || 69;
+          if (bt) {
+            const pad = String(bt.bside).padStart(2, '0');
+            const btX = extractTrackXHandle(bt);
+            if (btX) twitterCreator = `@${btX}`;
+            const artistMeta = btX ? `${bt.artist} (@${btX})` : bt.artist;
+            ogTitle = `B-SIDE #${pad} ${bt.title} by ${artistMeta} | NIX/FM B-SIDES (Beyond the 33)`;
+            ogDesc = `${bt.djHook || bt.backstory} Hosted by DJ nixfred (@nixfred). Stream all ${totalBs} B-Sides + the Official ${totalTr} countdown & download free MP4s on radio.nixfred.com.`;
+            ogImage = /^https?:\/\//i.test(bt.coverUrl)
+              ? bt.coverUrl
+              : `${v2Origin}${bt.coverUrl.startsWith('/') ? '' : '/'}${bt.coverUrl}`;
+          } else if (tr) {
             const pad = String(tr.track).padStart(2, '0');
-            ogTitle = `#${pad} ${tr.title} by ${tr.artist} | NIX/FM CH 2: Omarchy Radio Behind the Music`;
+            const trX = extractTrackXHandle(tr);
+            if (trX) twitterCreator = `@${trX}`;
+            const artistMeta = trX ? `${tr.artist} (@${trX})` : tr.artist;
+            ogTitle = `#${pad} ${tr.title} by ${artistMeta} | NIX/FM CH 2: Omarchy Radio Behind the Music`;
             ogDesc = `${tr.djHook} Hosted by DJ nixfred (@nixfred). Stream 24/7 or download the full MP4 right on radio.nixfred.com.`;
-            ogImage = `${v2Origin}${tr.coverUrl}`;
+            ogImage = /^https?:\/\//i.test(tr.coverUrl)
+              ? tr.coverUrl
+              : `${v2Origin}${tr.coverUrl.startsWith('/') ? '' : '/'}${tr.coverUrl}`;
           } else {
-            ogTitle = 'NIX/FM CH 2: Official Omarchy Radio Behind the Music (33 to 1 Countdown) | Hosted by DJ nixfred';
-            ogDesc = 'All 33 Official Omarchy Radio community hits counted down 33 to 1 with real backstories, custom album art, and free downloadable MP4s. Hosted by @nixfred.';
+            ogTitle = `NIX/FM CH 2: Official Omarchy Radio (${totalTr} to 1) + ${totalBs} B-Sides | Hosted by DJ nixfred`;
+            ogDesc = `All ${totalTr} Official Omarchy Radio countdown hits PLUS ${totalBs} NIX/FM B-Sides community songs with DJ intros, custom cover art, and free downloadable MP4s. Hosted by @nixfred.`;
             ogImage = `${v2Origin}/art/bumper-cover-01.jpg`;
           }
+        } else if (seg) {
+          const segX = extractStoryXHandle({ title: seg.title, subtitle: seg.subtitle, sourceUrl: seg.sourceUrl, lines: seg.lines });
+          if (segX) twitterCreator = `@${segX}`;
         }
         const ogUrl = wantsCh2
-          ? (requestedTrackNum ? `${v2Origin}/?ch=2&track=${requestedTrackNum}` : `${v2Origin}/?ch=2`)
+          ? (requestedBsideNum
+              ? `${v2Origin}/?ch=2&bside=${requestedBsideNum}`
+              : requestedTrackNum
+                ? `${v2Origin}/?ch=2&track=${requestedTrackNum}`
+                : `${v2Origin}/?ch=2`)
           : v2Origin;
         const ogTags = [
           `<meta name="description" content="${escMeta(ogDesc)}">`,
@@ -3495,6 +3609,8 @@ Bun.serve({
           `<meta property="og:description" content="${escMeta(ogDesc)}">`,
           `<meta property="og:image" content="${escMeta(ogImage)}">`,
           `<meta name="twitter:card" content="summary_large_image">`,
+          `<meta name="twitter:site" content="@nixfred">`,
+          `<meta name="twitter:creator" content="${escMeta(twitterCreator)}">`,
           `<meta name="twitter:title" content="${escMeta(ogTitle)}">`,
           `<meta name="twitter:description" content="${escMeta(ogDesc)}">`,
           `<meta name="twitter:image" content="${escMeta(ogImage)}">`,

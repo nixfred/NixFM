@@ -1,0 +1,481 @@
+{
+  "version": 1,
+  "rotation": "bsides",
+  "voiceId": "CAvC57A6YbMpZt5CiTIl",
+  "voiceName": "Fred W. Nix (nixfred)",
+  "modelId": "eleven_v4",
+  "voiceSettings": {
+    "stability": 0.42,
+    "similarityBoost": 0.78
+  },
+  "bsidesOrder": [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+    11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+    21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
+    31, 32, 33, 34, 35, 36, 37, 38, 39, 40,
+    41, 42, 43, 44, 45, 46, 47, 48, 49, 50,
+    51, 52, 53, 54, 55, 56, 57, 58, 59, 60,
+    61, 62, 63, 64, 65, 66, 67, 68, 69
+  ],
+  "sweeperAfterBsides": {
+    "12": "bsides-sweeper-1",
+    "24": "bsides-sweeper-2",
+    "36": "bsides-sweeper-3",
+    "48": "bsides-sweeper-4",
+    "60": "bsides-sweeper-5"
+  },
+  "opener": {
+    "id": "bsides-opener",
+    "title": "Rotation 2 Kickoff: NIX/FM B-SIDES (Beyond the 33)",
+    "captionText": "Hold on, do not touch that dial! The Official 33 countdown just wrapped at number one, and now I am cracking open the vault for Rotation Two: NIX/FM B-SIDES, Beyond the 33! Sixty-nine more incredible community Omarchy songs that never stopped pouring into GitHub PRs and X feeds from builders around the planet. Every single track comes with custom cover art, clickable creator links, and a free downloadable MP4 right in the B-Sides tab on radio.nixfred.com. Follow @nixfred on X, and let's dive into B-Side number one!",
+    "ttsText": "[excited] Hold on, do not touch that dial! The Official thirty-three countdown just wrapped at number one, and now I am cracking open the vault for Rotation Two: NIX F M B-Sides, Beyond the Thirty-Three! Sixty-nine more incredible community Omachee songs that kept pouring into GitHub pull requests and X feeds from builders all over the planet. Every single track has custom cover art, clickable creator links, and a free downloadable M P 4 right in the B-Sides tab on radio dot nixfred dot com. Follow at nixfred on X, and let's drop the needle on B-Side number one!"
+  },
+  "sweepers": [
+    {
+      "id": "bsides-sweeper-1",
+      "title": "B-Sides Station ID: Vault Treasures",
+      "captionText": "You are tuned into NIX/FM Channel 2, Rotation Two: NIX/FM B-SIDES, Beyond the 33, hosted by @nixfred! Sixty-nine unmerged pull-request gems and fresh X drops from Omarchy builders worldwide, all with free downloadable MP4s right in the B-Sides Vault tab. Follow @nixfred on X or flip to Channel One anytime for live AI tech talk!",
+      "ttsText": "You are locked into NIX F M Channel Two, Rotation Two: NIX F M B-Sides, Beyond the Thirty-Three, hosted by nixfred! Sixty-nine unmerged pull-request gems and fresh X drops from Omachee builders worldwide, all with free downloadable M P 4s right in the B-Sides Vault tab. Follow at nixfred on X, or flip up top to Channel One anytime for live A I tech talk!"
+    },
+    {
+      "id": "bsides-sweeper-2",
+      "title": "B-Sides Station ID: Promoting Builders Globally",
+      "captionText": "This is @nixfred spinning NIX/FM B-SIDES on Channel Two! Every builder who took the time to write lyrics, push an MP3, or drop a music video on X deserves the spotlight. Click any highlighted @handle on radio.nixfred.com to follow these creators directly, grab your favorite MP4, and keep the B-Sides rolling!",
+      "ttsText": "This is nixfred spinning NIX F M B-Sides on Channel Two! Every single builder who took the time to write lyrics, open a pull request, or drop a music video on X deserves the spotlight. Click any highlighted handle on radio dot nixfred dot com to follow these creators directly, grab your favorite M P 4, and let's keep the B-Sides rolling!"
+    },
+    {
+      "id": "bsides-sweeper-3",
+      "title": "B-Sides Station ID: Halfway Through the 69",
+      "captionText": "Halfway through all sixty-nine NIX/FM B-SIDES on Channel Two! From Gregorian monastery choirs to Commodore 64 nostalgia to Bun runtime parodies, this community has zero chill and infinite talent. Grab any track's MP4 from the Vault tab on radio.nixfred.com, follow @nixfred on X, and let's crank up the back half!",
+      "ttsText": "[excited] Halfway through all sixty-nine NIX F M B-Sides on Channel Two! From Gregorian monastery choirs to Commodore sixty-four nostalgia to Bun runtime parodies, this community has zero chill and infinite talent. [laughs] Grab any track's M P 4 right from the Vault tab on radio dot nixfred dot com, follow at nixfred on X, and let's crank up the back half!"
+    },
+    {
+      "id": "bsides-sweeper-4",
+      "title": "B-Sides Station ID: Deep Cut Territory",
+      "captionText": "You are deep inside the NIX/FM B-SIDES vault with @nixfred, celebrating the wildest deep cuts from the Omarchy community! Remember, the full thirty-three-to-one Official Countdown stays completely intact and kicks back off right after B-Side sixty-nine. Follow @nixfred on X and flip to Channel One anytime for Larry and the crew!",
+      "ttsText": "You are deep inside the NIX F M B-Sides vault with nixfred, celebrating the wildest deep cuts from the Omachee community! Remember, the full thirty-three to one Official Countdown stays completely intact and kicks right back off after B-Side sixty-nine. Follow at nixfred on X, and flip to Channel One anytime to catch Larry and the crew!"
+    },
+    {
+      "id": "bsides-sweeper-5",
+      "title": "B-Sides Station ID: Home Stretch to PR #2",
+      "captionText": "Final stretch of NIX/FM B-SIDES on Channel Two! We are rolling back in time through the very earliest pull requests ever opened on radio.omarchy.org, all the way to launch-day PR #2 before cycling right back to Countdown #33. Download any MP4 in the B-Sides tab, follow @nixfred on X, and enjoy the final run!",
+      "ttsText": "Final stretch of NIX F M B-Sides on Channel Two! We are rolling back in time through the very earliest pull requests ever opened on radio dot Omachee dot org, all the way to launch-day P R number two before cycling right back to Countdown thirty-three. Download any M P 4 in the B-Sides tab, follow at nixfred on X, and enjoy the final run!"
+    }
+  ],
+  "tracks": [
+    {
+      "bside": 1,
+      "milestone": "B-SIDES HEADLINER #01",
+      "captionText": "Kicking off NIX/FM B-SIDES at number one is an instant classic straight from PR #78 and X: 'Oh, David' by @latentleak! @anabology's AI pop star Claudia moves straight into Omarchy and sings @dhh a breathy electropop love letter stitched right out of his playbook: optimize for happiness, convention over configuration, chef's choice, and 'No dual boot, no one new, chef's choice, it's up to you.' Massive love to @latentleak! Here is B-Side #01: Latent Leak with 'Oh, David!'",
+      "ttsText": "[excited] Kicking off NIX F M B-Sides at number one is an instant classic straight from P R seventy-eight and X: Oh, David by Latent Leak! Claudia, the A I pop star, moves right into Omachee and sings D H H a breathy electropop love letter stitched right out of his own playbook: optimize for happiness, convention over configuration, and the killer hook: No dual boot, no one new, chef's choice, it's up to you. Massive love to at latentleak! Here is B-Side number one: Latent Leak with Oh, David!"
+    },
+    {
+      "bside": 2,
+      "milestone": "ADVENT OF THEMES #02",
+      "captionText": "At B-Side number two, huge shoutout to the Minister of Taste himself, @OldJobobo! For Day One of his Advent of Themes, dropping a brand-new Omarchy theme every single day through December 24, he built a gorgeous midnight-roadside palette and gave it this full VHS dreamcore music video processed through his own Chromoth tool. Go follow @OldJobobo on X! Here is 'Last Stop to Nowhere.'",
+      "ttsText": "At B-Side number two, huge shoutout to the Minister of Taste himself, at OldJobobo! For Day One of his Advent of Themes, dropping a brand-new Omachee theme every single day through December twenty-fourth, he built a gorgeous midnight-roadside palette and gave it this full V H S dreamcore soundtrack through his own Chromoth tool. Go follow at OldJobobo on X! Here is Last Stop to Nowhere."
+    },
+    {
+      "bside": 3,
+      "milestone": "FRESH X DROP #03",
+      "captionText": "Fresh off X today at B-Side number three, give it up for Italian hospital sysadmin and OmarchyTV creator @MarcoPorro! He put @anabology's Claudia front and center in a blazing electronic-rock anthem cheering @dhh and declaring 2026 the year of Linux from the terminal straight to the living-room TV. Follow @MarcoPorro on X! Crank up 'O-MAR-CHY! We Can Fix Everything!'",
+      "ttsText": "[excited] Fresh off X today at B-Side number three, give it up for Italian hospital sysadmin and Omachee T V creator at MarcoPorro! He put Claudia front and center in a blazing electronic rock anthem cheering D H H and declaring twenty twenty-six the year of Linux from the terminal straight to the living room T V! Follow at MarcoPorro on X! Crank up Oh Mar Chee, We Can Fix Everything!"
+    },
+    {
+      "bside": 4,
+      "milestone": "PR #77 DEEP CUT",
+      "captionText": "Rolling into PR #77 at B-Side number four, we have a real-life club and festival DJ, producer, and theme designer: @signaldirective, recording as Dead Hardware Heretics! He passed 1,255 automated checks to drop this widescreen five-minute electronic epic celebrating old iron and unthrottled local dreams. Follow @signaldirective! Here is 'Unlimited Tokens, Unlimited Dreams.'",
+      "ttsText": "Rolling into P R seventy-seven at B-Side number four, we have a real-life club and festival D J, producer, and theme designer: at signaldirective, recording as Dead Hardware Heretics! He passed over twelve hundred test checks to drop this widescreen electronic epic celebrating old iron and unthrottled local dreams. Follow at signaldirective! Here is Unlimited Tokens, Unlimited Dreams."
+    },
+    {
+      "bside": 5,
+      "milestone": "PR #76",
+      "captionText": "At B-Side number five from PR #76, Canadian builder and essayist Reverb256 bottles the single best feeling in computing: wiping a bloated vendor OS off your rented drive and flashing bare metal from scratch. 'Drop the legacy permissions, wipe the rental floor!' Shoutout to Reverb256 in Canada with 'Epoch Reset!'",
+      "ttsText": "At B-Side number five from P R seventy-six, Canadian builder and essayist Reverb two fifty-six bottles the single best feeling in computing: wiping a bloated vendor O S off your drive and flashing bare metal from scratch. Drop the legacy permissions, wipe the rental floor! Shoutout to Reverb two fifty-six in Canada with Epoch Reset!"
+    },
+    {
+      "bside": 6,
+      "milestone": "PR #75",
+      "captionText": "Coming straight out of Vienna at B-Side number six is computer scientist Maximilian Maag with PR #75! He wrote an upbeat answer song to Mr. Groove's 'Night & Day' from our Official 33, flipping the late-night grind into a 3 AM victory lap where pacman mirrors fly and the build stays green. Here is Maximilian Maag with 'Omarchy, Night & Day!'",
+      "ttsText": "Coming straight out of Vienna at B-Side number six is computer scientist Maximilian Maag with P R seventy-five! He wrote an upbeat answer song to Mister Groove's Night and Day from our Official thirty-three, flipping the late-night grind into a three A M victory lap where pacman mirrors fly and the build stays green. Here is Maximilian Maag with Omachee, Night and Day!"
+    },
+    {
+      "bside": 7,
+      "milestone": "PR #74 [EXPLICIT]",
+      "captionText": "Heads up, explicit badge on the board at B-Side number seven! Straight out of Amsterdam, builder Carles aka SrPayo dropped PR #74: seventy seconds of zero-filler, maximum-voltage hardcore punk attitude. Blink and you will miss it, so turn the volume up for SrPayo with 'Fight the System!'",
+      "ttsText": "[excited] Heads up, explicit badge on the board at B-Side number seven! Straight out of Amsterdam, builder Carles, aka Senior Payo, dropped P R seventy-four: seventy seconds of zero-filler, maximum-voltage hardcore punk attitude. Blink and you will miss it, so crank it up for Senior Payo with Fight the System!"
+    },
+    {
+      "bside": 8,
+      "milestone": "PR #73",
+      "captionText": "Oh, I love this one! At B-Side number eight from PR #73, Mike Glisson settles the single greatest pronunciation argument on the internet with a rapid-fire oom-pah novelty song straight out of omachee.org! From Omakub to Arch and Hyprland, the R is silent, baby: Oh-MAH-chee, never Omar-KEE! Give it up for Mike Glisson with 'The R Is Silent!'",
+      "ttsText": "[laughs] Oh, I love this one! At B-Side number eight from P R seventy-three, Mike Glisson settles the single greatest pronunciation argument on the internet with a rapid-fire oom-pah novelty song straight out of omachee dot org! From Omakub to Arch and Hyprland, the R is silent, baby: Oh-MAH-chee, never Omar-KEE! Give it up for Mike Glisson with The R Is Silent!"
+    },
+    {
+      "bside": 9,
+      "milestone": "PR #72 [EXPLICIT]",
+      "captionText": "Explicit warning and absolute fire at B-Side number nine! Our Official 33 hitmaker @kevinkoontz_dev returns in PR #72 with an anthem for every PS5, smart TV, and closet laptop running Omarchy, plus the clapback of the decade to 'it's just Arch': 'Cool. And Rome was just rocks.' Go follow @kevinkoontz_dev! Here is 'If It Has a CPU!'",
+      "ttsText": "[excited] Explicit warning and absolute fire at B-Side number nine! Our Official thirty-three hitmaker at kevinkoontz_dev returns in P R seventy-two with an anthem for every P S five, smart T V, and dusty laptop running Omachee, plus the greatest clapback to it's just Arch: Cool. And Rome was just rocks. [laughs] Go follow at kevinkoontz_dev! Here is If It Has a C P U!"
+    },
+    {
+      "bside": 10,
+      "milestone": "PR #71",
+      "captionText": "Mike Glisson goes right from oom-pah comedy to a seven-minute cosmic stoner-rock odyssey at B-Side number ten! In PR #71, a gravelly space prophet preaches the entire Omarchy 4.5 changelog: one-second Limine boot timers, Starship rockets, and automatic snapshots. Float into orbit with Mike Glisson and 'Super Spacegrass!'",
+      "ttsText": "Mike Glisson jumps straight from oom-pah comedy to a seven-minute cosmic stoner-rock odyssey at B-Side number ten! In P R seventy-one, a gravelly space prophet preaches the entire Omachee four point five changelog: one-second Limine boot timers, Starship rockets, and automatic snapshots. Float into orbit with Mike Glisson and Super Spacegrass!"
+    },
+    {
+      "bside": 11,
+      "milestone": "PR #70",
+      "captionText": "At B-Side number eleven from PR #70, Ernest Chuang's Init Society turns every Linux veteran's grub-rescue nightmare into an 80s electro freestyle party! A bad driver upgrade blacks out the screen, and before you can even sacrifice your weekend, the AI agent forks it, branches it, and fixes the boot. Dance it out with Init Society and 'Kernel Panic, Don't Panic!'",
+      "ttsText": "At B-Side number eleven from P R seventy, Ernest Chuang's Init Society turns every Linux veteran's grub-rescue nightmare into an eighties electro freestyle party! A bad driver upgrade blacks out the screen, and before you can even lose your weekend, the A I agent forks it, branches it, and rescues the boot. Dance it out with Init Society and Kernel Panic, Don't Panic!"
+    },
+    {
+      "bside": 12,
+      "milestone": "PR #69",
+      "captionText": "Ernest Chuang strikes twice in a row at B-Side number twelve with PR #69, and this might be the funniest boy-band parody ever committed to git! Catching a friend scrolling the Apple Store at midnight, the Backslash Boys hit synchronized harmonies singing 'Girl, I tiled your windows side by side!' Give it up for the Backslash Boys with 'Don't Go Back to Mac!'",
+      "ttsText": "[laughs] Ernest Chuang strikes twice in a row at B-Side number twelve with P R sixty-nine, and this might be the funniest boy-band parody ever committed to git! Catching a friend scrolling the Apple Store at midnight, the Backslash Boys hit full nineties harmonies singing Girl, I tiled your windows side by side! Give it up for the Backslash Boys with Don't Go Back to Mac!"
+    },
+    {
+      "bside": 13,
+      "milestone": "DANEXPO EP 1/6",
+      "captionText": "Welcome to a massive six-song PR #68 showcase from @danexpo, Daniel Brynych! Opening track one at B-Side thirteen is 'Close the Gaps,' where he somehow turns switching from messy floating windows to zero-gap Hyprland tiling into a candlelit slow-jam R&B seduction. Follow @danexpo on X and get cozy with 'Close the Gaps!'",
+      "ttsText": "Welcome to a massive six-song P R sixty-eight showcase from at danexpo, Daniel Brynych! Opening track one at B-Side thirteen is Close the Gaps, where he somehow turns switching from messy floating windows to zero-gap Hyprland tiling into a candlelit slow-jam R and B ballad. [laughs] Follow at danexpo on X and get cozy with Close the Gaps!"
+    },
+    {
+      "bside": 14,
+      "milestone": "DANEXPO EP 2/6",
+      "captionText": "Track two of @danexpo's PR #68 suite hits B-Side fourteen with a punchy shout of 'Super! Return!' Every Linux builder knows this quiet immortality: you can completely wreck your desktop at midnight and git clone your entire life back by five in the morning. Shoutout to @danexpo with 'Dotfiles Never Die!'",
+      "ttsText": "Track two of at danexpo's P R sixty-eight suite hits B-Side fourteen with a shout of Super Return! Every Linux builder knows this superpower: you can completely break your desktop at midnight and git clone your whole life back by five in the morning. Shoutout to at danexpo with Dotfiles Never Die!"
+    },
+    {
+      "bside": 15,
+      "milestone": "DANEXPO EP 3/6",
+      "captionText": "At B-Side fifteen, track three of @danexpo's PR #68 EP slows down into pure bedroom-lamp nostalgia. A borrowed USB stick, a glowing terminal in the dark, typing your username into a fresh OS for the very first time when every key feels like a spark. Here is Daniel Brynych, @danexpo, with 'First Boot.'",
+      "ttsText": "At B-Side fifteen, track three of at danexpo's P R sixty-eight E P slows down into pure bedroom-lamp nostalgia. A borrowed U S B stick, a glowing terminal in the dark, typing your name into a fresh O S for the very first time when every key feels like a spark. Here is Daniel Brynych, at danexpo, with First Boot."
+    },
+    {
+      "bside": 16,
+      "milestone": "DANEXPO EP 4/6",
+      "captionText": "B-Side sixteen brings track four of @danexpo's PR #68 run, and honestly it hits right in the feels! Sung directly to a once locked-down laptop freed from corporate telemetry and nagging popups: 'I gave you back your colors, you gave me back my spark.' Follow @danexpo on X for 'Machine Heart.'",
+      "ttsText": "B-Side sixteen brings track four of at danexpo's P R sixty-eight run, and honestly it hits right in the feels! Sung directly to a once locked-down laptop freed from corporate telemetry and nagging popups: I gave you back your colors, you gave me back my spark. Follow at danexpo on X for Machine Heart."
+    },
+    {
+      "bside": 17,
+      "milestone": "DANEXPO EP 5/6",
+      "captionText": "Okay, if you have ever told your family 'just five more minutes on this Waybar border,' B-Side seventeen is calling you out! Track five of @danexpo's PR #68 EP captures mom yelling that the sun is out while the window borders are still two pixels off. Laugh along with @danexpo and 'Touch Grass, When the Config's Done!'",
+      "ttsText": "[laughs] Okay, if you have ever told your family just five more minutes on this Waybar border, B-Side seventeen is calling you right out! Track five of at danexpo's P R sixty-eight E P captures mom yelling that the sun is out while the borders are still two pixels off. Laugh along with at danexpo and Touch Grass, When the Config's Done!"
+    },
+    {
+      "bside": 18,
+      "milestone": "DANEXPO EP 6/6",
+      "captionText": "Closing out @danexpo's heroic six-song PR #68 concept EP at B-Side eighteen with operatic dark-mode drama! Raise your glowing OLED terminals like candles in the night for every developer who recoils from blinding white light mode. Huge applause for @danexpo closing strong with 'We Who Live in Dark Mode!'",
+      "ttsText": "Closing out at danexpo's heroic six-song P R sixty-eight concept E P at B-Side eighteen with full operatic dark-mode drama! Raise your glowing O L E D terminals like candles in the night for every coder who refuses to touch blinding light mode. Huge applause for at danexpo closing strong with We Who Live in Dark Mode!"
+    },
+    {
+      "bside": 19,
+      "milestone": "PR #66",
+      "captionText": "Straight out of Switzerland at B-Side nineteen, Neovim and tmux devotee @ramsleprince opens PR #66 like a summer blockbuster movie trailer and explodes into an uplifting Euro-synth celebration of Arch power, dancing Hyprland windows, and Quickshell magic! Follow @ramsleprince on X! Here is 'Only Omarchy makes it possible!'",
+      "ttsText": "[excited] Straight out of Switzerland at B-Side nineteen, Neovim and tmux devotee at ramsleprince opens P R sixty-six like a summer blockbuster movie trailer and explodes into a huge Euro-synth celebration of Arch power, dancing Hyprland windows, and Quickshell magic! Follow at ramsleprince on X! Here is Only Omachee makes it possible!"
+    },
+    {
+      "bside": 20,
+      "milestone": "PR #63",
+      "captionText": "Welcome back an Official 33 legend at B-Side twenty! Thomas AKB already brought the house down with 'Omarchy Party' at number thirty-two of the main countdown, and in PR #63 he returned with a crisp 320kbps follow-up full of warm everyday joy. Turn it up for Thomas AKB with 'Omarchy In My Life!'",
+      "ttsText": "Welcome back an Official thirty-three legend at B-Side twenty! Thomas A K B already brought the house down with Omachee Party at number thirty-two of the main countdown, and in P R sixty-three he came right back with a crisp three twenty kilobit sequel full of warm everyday joy. Turn it up for Thomas A K B with Omachee In My Life!"
+    },
+    {
+      "bside": 21,
+      "milestone": "PR #62",
+      "captionText": "At B-Side twenty-one from PR #62, SweetChaosMusic nails the eternal 2 AM developer triangle: forced updates right before deploy, missing USB-C dongles, and dotfiles that double as personality! 'XP was the last one that let us log in!' Huge shoutout to orsa86 and SweetChaosMusic with 'Reboot, Dongle, Config File!'",
+      "ttsText": "At B-Side twenty-one from P R sixty-two, Sweet Chaos Music nails the eternal two A M developer triangle: forced updates right before deploy, missing U S B C dongles, and dotfiles that double as personality! X P was the last one that let us log in! Huge shoutout to Sweet Chaos Music with Reboot, Dongle, Config File!"
+    },
+    {
+      "bside": 22,
+      "milestone": "PR #61",
+      "captionText": "From Denmark at B-Side twenty-two, senior software engineer @iampoul dropped PR #61 and put an entire electric gospel choir right inside the terminal wires! 'Chef's choice on the menu, but the keys stay yours, choir in the wires say amen!' Go follow @iampoul on X! Here is 'Glory in the Config!'",
+      "ttsText": "Straight from Denmark at B-Side twenty-two, senior software engineer at iampoul dropped P R sixty-one and put an entire electric gospel choir right inside the terminal wires! Chef's choice on the menu, but the keys stay yours, choir in the wires say amen! Go follow at iampoul on X! Here is Glory in the Config!"
+    },
+    {
+      "bside": 23,
+      "milestone": "PR #60",
+      "captionText": "Stop everything for B-Side twenty-three! From PR #60, stbeck11 aka Vibraslap Overflow brought dry palm-muted guitar, walking bass, and a vibraslap on the downbeat for a Cake-style lounge-ska masterpiece about Waybar sitting up top like a tasteful eyebrow and dotfiles 'committed, pushed, and beautiful, but not pure.' Here is 'Dark Theme, Bright Prompt!'",
+      "ttsText": "[laughs] Stop everything for B-Side twenty-three! From P R sixty, Vibraslap Overflow brought walking bass, palm-muted guitar, and a vibraslap on the downbeat for a dry lounge-ska masterpiece about Waybar sitting up top like a tasteful eyebrow and dotfiles committed, pushed, and beautiful, but not pure. Here is Dark Theme, Bright Prompt!"
+    },
+    {
+      "bside": 24,
+      "milestone": "PR #59",
+      "captionText": "Cruising into B-Side twenty-four from PR #59, Michael Hayes (GitHub henksys, whose bio proudly reads 'I like turtles!') brings glossy 80s analog dance-pop about why great software still needs human whimsy and zero paper cuts. Roll the windows down for Michael Hayes with 'You are somebody now!'",
+      "ttsText": "Cruising into B-Side twenty-four from P R fifty-nine, Michael Hayes brings glossy eighties analog dance-pop about why serious engineering still needs human whimsy and zero paper cuts. Roll the windows down for Michael Hayes with You are somebody now!"
+    },
+    {
+      "bside": 25,
+      "milestone": "PR #58",
+      "captionText": "Back for his second B-Side spotlight at number twenty-five, Denmark's @iampoul hits PR #58 with a tight, high-energy banger charting the journey from a pocket folder of dotfiles to a whole movement: 'If it breaks, we build, if it drifts, we bring it back!' Follow @iampoul on X! Here is 'Dot Files to Distro!'",
+      "ttsText": "Back for his second B-Side spotlight at number twenty-five, Denmark's at iampoul hits P R fifty-eight with a tight, high-energy banger charting the leap from a pocket folder of dotfiles to a full community distro: If it breaks, we build, if it drifts, we bring it back! Follow at iampoul on X! Here is Dot Files to Distro!"
+    },
+    {
+      "bside": 26,
+      "milestone": "PR #57",
+      "captionText": "At B-Side twenty-six from PR #57, Robby Saffern shuts down grumpy forum gatekeepers with a joyous 'oh-oh-oh, oh-mah-chee' chant! No twelve-step install and no forum hazing test required: just open the lid on a Tuesday night and watch every window snap into place. Give it up for Robby Saffern with 'Can Not Kill the Fun!'",
+      "ttsText": "At B-Side twenty-six from P R fifty-seven, Robby Saffern laughs off grumpy forum gatekeepers with a joyous oh-mah-chee chant! No twelve-step install and no forum hazing test required: just open the lid on a Tuesday night and watch every window snap into place. Give it up for Robby Saffern with Can Not Kill the Fun!"
+    },
+    {
+      "bside": 27,
+      "milestone": "PR #56",
+      "captionText": "Neon synthwave alert at B-Side twenty-seven! From PR #56, @theSiliconSiren takes us straight back to glowing CRT nights when computer fans hummed under bedroom lights and every single boot felt like opening a brand-new door. Go follow @theSiliconSiren on X! Here is Silicon Siren with 'Turn It On Again!'",
+      "ttsText": "Neon synthwave alert at B-Side twenty-seven! From P R fifty-six, at theSiliconSiren takes us straight back to glowing C R T nights when computer fans hummed under bedroom lights and every boot felt like opening a brand-new door. Go follow at theSiliconSiren on X! Here is Silicon Siren with Turn It On Again!"
+    },
+    {
+      "bside": 28,
+      "milestone": "SIMOZ SUITE 1/7 [EXPLICIT]",
+      "captionText": "Buckle up for a legendary seven-track B-Sides run from Italian coder Simone Merli, aka simoz! Opening with explicit PR #55, 'Step two' stages creeping organ comedy between paranoid internet conspiracy theorists and a deadpan baritone answering: 'The names are public, the code is too, and yes, the gnomes are coming for you.' Here is simoz with 'Step two!'",
+      "ttsText": "[laughs] Buckle up for a legendary seven-track B-Sides run from Italian coder Simone Merli, aka simoz! Opening with explicit P R fifty-five, Step two stages creeping organ comedy between internet conspiracy theorists and a deadpan baritone answering: The names are public, the code is too, and yes, the gnomes are coming for you. Here is simoz with Step two!"
+    },
+    {
+      "bside": 29,
+      "milestone": "SIMOZ SUITE 2/7",
+      "captionText": "Chapter two of simoz's seven-song marathon hits B-Side twenty-nine with PR #54, and every single builder in 2026 is going to nod along: Omarchy Quattro, four AI agents, four git worktrees tiled on one screen, and one more coffee. One builds, two tests, three reviews, four checks. Here is simoz with 'O4!'",
+      "ttsText": "Chapter two of simoz's seven-song marathon hits B-Side twenty-nine with P R fifty-four, and every single builder in twenty twenty-six is going to nod right along: Omachee Quattro, four A I agents, four git worktrees tiled on one screen, and one more coffee. One builds, two tests, three reviews, four checks. Here is simoz with Oh Four!"
+    },
+    {
+      "bside": 30,
+      "milestone": "SIMOZ SUITE 3/7",
+      "captionText": "At B-Side thirty, simoz drops PR #53: a funk-soul story about a tired sysadmin coming home after someone called a printer jam the worst outage in years. He installs Omarchy before dinner, promises just five more minutes of theming, and by midnight even Caroline is hooked! Groove out with simoz and 'Five More Minutes!'",
+      "ttsText": "At B-Side thirty, simoz drops P R fifty-three: a warm funk-soul story about a tired sysadmin coming home after someone called a printer jam the worst outage in years. He installs Omachee before dinner, promises just five more minutes of theming, and by midnight even Caroline is hooked! Groove out with simoz and Five More Minutes!"
+    },
+    {
+      "bside": 31,
+      "milestone": "SIMOZ SUITE 4/7",
+      "captionText": "B-Side thirty-one brings PR #52, a thoughtful midnight rock track from Italian craftsperson simoz. Watching ten years of hand-built skills meet an AI that drops a full week of work onto your screen in minutes, he asks the defining question of our time: 'Who Holds The Keys?'",
+      "ttsText": "B-Side thirty-one brings P R fifty-two, a thoughtful midnight rock track from Italian craftsperson simoz. Watching ten years of hand-built skills meet an A I that puts a full week of work right onto your screen, he asks the defining question of our era: Who Holds The Keys?"
+    },
+    {
+      "bside": 32,
+      "milestone": "SIMOZ SUITE 5/7",
+      "captionText": "Halfway through simoz's epic residency at B-Side thirty-two, PR #51 is pure Daft-style magic: a warm human voice trading lines with a crisp vocoder answering 'Copy complete. Check the space.' A love song to local backups and a tiny pocket SSD sitting right next to your keys. Here is simoz with 'One Small Drive.'",
+      "ttsText": "Deep into simoz's epic residency at B-Side thirty-two, P R fifty-one is pure vocoder magic: a warm human voice trading lines with a crisp robot answering Copy complete, check the space. A love song to local backups and a tiny pocket S S D sitting right next to your keys. Here is simoz with One Small Drive."
+    },
+    {
+      "bside": 33,
+      "milestone": "SIMOZ SUITE 6/7",
+      "captionText": "B-Side thirty-three brings PR #50, a cozy rainy-day gem from simoz. Moving into a brand-new place with cardboard boxes still stacked by the door, you clone your dotfiles repo before you even find the coffee cups, Tokyo Night lights up against the rain, and your fingers instantly know they are home. Here is simoz with 'Dotfiles.'",
+      "ttsText": "B-Side thirty-three brings P R fifty, a cozy rainy-day gem from simoz. Moving into a brand-new place with cardboard boxes still stacked by the door, you clone your dotfiles repo before you even unpack the coffee cups, Tokyo Night lights up against the rain, and your fingers know they are home. Here is simoz with Dotfiles."
+    },
+    {
+      "bside": 34,
+      "milestone": "SIMOZ SUITE 7/7",
+      "captionText": "Wrapping up simoz's awesome seven-track B-Sides marathon at number thirty-four with PR #49! Floating over silky Fender Rhodes keys, he celebrates the moment a shiny laptop stops feeling like somebody else's appliance and truly becomes yours from sunset straight to sunrise. Huge applause for Simone Merli with 'Make Myself at Home!'",
+      "ttsText": "Wrapping up simoz's awesome seven-track B-Sides marathon at number thirty-four with P R forty-nine! Floating over silky Fender Rhodes keys, he celebrates the moment a shiny laptop stops feeling like somebody else's appliance and truly becomes yours from sunset straight to sunrise. Huge applause for Simone Merli with Make Myself at Home!"
+    },
+    {
+      "bside": 35,
+      "milestone": "PR #47 COMEDY CLASSIC",
+      "captionText": "Oh man, get ready to laugh out loud at B-Side thirty-five! Straight out of Salt Lake City, Austin Peterson aka LoudSongbird1090 opened PR #47 with 'Oh. My. God. Becky, look at his stack, it's so fast!' And full disclosure: NIX/FM's own server literally runs on Bun! Crank up LoudSongbird1090 with 'Coder Got Bun!'",
+      "ttsText": "[laughs] Oh man, get ready to laugh out loud at B-Side thirty-five! Straight out of Salt Lake City, Austin Peterson, aka Loud Songbird ten ninety, opened P R forty-seven with Oh my God Becky, look at his stack, it's so fast! And full disclosure: NIX F M's own server literally runs on Bun! Crank up Loud Songbird ten ninety with Coder Got Bun!"
+    },
+    {
+      "bside": 36,
+      "milestone": "PR #46",
+      "captionText": "At B-Side thirty-six, @kevinkoontz_dev returns for his fourth overall Omarchy Radio track! In PR #46, he opens with mythic spoken word about a thousand Linux comment-thread kingdoms and calls a truce for cracked kids and midnight beards alike to make the desktop win. Follow @kevinkoontz_dev! Here is 'Unite the Nerds!'",
+      "ttsText": "At B-Side thirty-six, at kevinkoontz_dev returns for his fourth overall Omachee Radio track! In P R forty-six, he opens with mythic spoken word about a thousand Linux comment-thread kingdoms and calls a truce for cracked kids and midnight beards alike to make the desktop win. Follow at kevinkoontz_dev! Here is Unite the Nerds!"
+    },
+    {
+      "bside": 37,
+      "milestone": "PR #44 PART 1",
+      "captionText": "Flying across the Atlantic to the UK at B-Side thirty-seven! Developer Jonathan Buckland, aka Funcoder, ran every single Astro build and passed all 1,137 automated route tests to drop a sleek two-track suite in PR #44. Let's lift off with part one: Funcoder and 'Ascent!'",
+      "ttsText": "Flying across the Atlantic to the U K at B-Side thirty-seven! Developer Jonathan Buckland, aka Funcoder, passed all eleven hundred thirty-seven automated route tests to drop a sleek two-track suite in P R forty-four. Let's lift off with part one: Funcoder and Ascent!"
+    },
+    {
+      "bside": 38,
+      "milestone": "PR #44 PART 2",
+      "captionText": "Right behind 'Ascent' at B-Side thirty-eight comes chapter two of UK builder Jonathan Buckland's PR #44 double feature! Where part one climbed into orbit, this sweeping sequel brings builders around the world together around open source. Keep rolling with Funcoder and 'The Architects Gather!'",
+      "ttsText": "Right behind Ascent at B-Side thirty-eight comes chapter two of U K builder Jonathan Buckland's P R forty-four double feature! Where part one climbed into orbit, this sweeping sequel brings builders around the world together around open source. Keep rolling with Funcoder and The Architects Gather!"
+    },
+    {
+      "bside": 39,
+      "milestone": "PR #43 EPIC",
+      "captionText": "Dim the studio lights for B-Side thirty-nine! From PR #43, @ocdjeremy, Jeremy Dixon, painstakingly mastered a lush seven-minute-ten R&B odyssey for the launch of Omega Omarchy, preserving every single one of its eighteen-point-nine million audio samples per channel! Follow @ocdjeremy on X for 'Super Key Love!'",
+      "ttsText": "Dim the studio lights for B-Side thirty-nine! From P R forty-three, at ocdjeremy, Jeremy Dixon, painstakingly mastered a lush seven-minute-ten R and B odyssey for the launch of Omega Omachee, preserving every single audio sample right under the ten megabyte limit! Follow at ocdjeremy on X for Super Key Love!"
+    },
+    {
+      "bside": 40,
+      "milestone": "PR #42 COMEDY",
+      "captionText": "Oh yes! Zurich comedy legend Michel Krapf, the genius behind Official 33 hit 'Still Licensed,' is back at B-Side forty with PR #42! Setting a revival tent where the strip mall died with the organ running hot and a long-haired Dane working miracles, the skeptic folds his arms and asks: 'Where's the Catch?'",
+      "ttsText": "[excited] Oh yes! Zurich comedy legend Michel Krapf, the genius behind Official thirty-three hit Still Licensed, is back at B-Side forty with P R forty-two! Setting a revival tent where the strip mall died with the organ running hot and a long-haired Dane working miracles, the skeptic folds his arms and asks: Where's the Catch?"
+    },
+    {
+      "bside": 41,
+      "milestone": "PR #41",
+      "captionText": "Late-night vibes straight out of Malaga, Spain at B-Side forty-one! @americos, Americo Savinon, locked PR #41 to a smoky 82.7 BPM groove tipping its hat to Unixporn, Vaxry's Hyprland, and Arch after midnight: 'Chef's choice, you don't pick the scene!' Go follow @americos on X for 'Omarchy after dark.'",
+      "ttsText": "Late-night vibes straight out of Malaga, Spain at B-Side forty-one! At americos, Americo Savinon, locked P R forty-one to a smoky midnight groove tipping its hat to Unixporn, Vaxry's Hyprland, and Arch after midnight: Chef's choice, you don't pick the scene! Go follow at americos on X for Omachee after dark."
+    },
+    {
+      "bside": 42,
+      "milestone": "PR #39",
+      "captionText": "Welcome back Stavanger, Norway's 20-year developer veteran Jon Håvard Gundersen at B-Side forty-two! In PR #39, he plays a basement Arch purist with thirty Arch Wiki tabs open, losing his mind because @dhh made Hyprland clean enough for humans to enjoy! Laugh it up with Jon Håvard Gundersen and 'Not Like That!'",
+      "ttsText": "[laughs] Welcome back Stavanger, Norway's twenty-year developer veteran Jon Havard Gundersen at B-Side forty-two! In P R thirty-nine, he plays a basement Arch purist with thirty Arch Wiki tabs open, losing his mind because D H H made Hyprland clean enough for humans to enjoy! Laugh it up with Jon Havard Gundersen and Not Like That!"
+    },
+    {
+      "bside": 43,
+      "milestone": "PR #38 YODEL!",
+      "captionText": "Wait until you hear B-Side forty-three! Jon Håvard Gundersen stays right on the turntable with PR #38: a heartfelt soul ballad about falling in love with Tux the Linux penguin, ending your distro-hopping days forever, and breaking into a genuine alpine yodel on the chorus! Here is 'When a Man Loves a Penguin!'",
+      "ttsText": "[laughs] Wait until you hear B-Side forty-three! Jon Havard Gundersen stays right on the turntable with P R thirty-eight: a heartfelt soul ballad about falling in love with Tux the Linux penguin, ending your distro-hopping days forever, and breaking into a real alpine yodel on the chorus! Here is When a Man Loves a Penguin!"
+    },
+    {
+      "bside": 44,
+      "milestone": "PR #36 JAZZ CLUB",
+      "captionText": "Pour a nightcap for B-Side forty-four! Munich founder and CEO @danielbartl brought finger snaps, walking upright bass, and a full brass section counting 'Uno, due, tre, QUATTRO!' to PR #36, turning Omarchy 4.0 into a smokin' speakeasy jazz showstopper! Follow @danielbartl on X for 'Fire in the Machine, The Club Cut!'",
+      "ttsText": "Pour a nightcap for B-Side forty-four! Munich founder and C E O at danielbartl brought finger snaps, walking upright bass, and a full brass section counting Uno, due, tre, QUATTRO to P R thirty-six, turning Omachee four point oh into a smokin' speakeasy jazz showstopper! Follow at danielbartl on X for Fire in the Machine, The Club Cut!"
+    },
+    {
+      "bside": 45,
+      "milestone": "PR #35",
+      "captionText": "First of all, give PR #35 a lifetime achievement award just for the song title! At B-Side forty-five, security and OSINT hacker the4rchangel locks the mouse in a drawer, burns the old dock, and drops the instant classic line: 'The chef chose the system, I cleaned off the plate!' Crank up the4rchangel with 'I Use Arch, By the Wayland!'",
+      "ttsText": "[laughs] First of all, give P R thirty-five a lifetime achievement award just for the song title! At B-Side forty-five, security hacker the4rchangel locks the mouse in a drawer, burns the old dock, and drops the instant classic line: The chef chose the system, I cleaned off the plate! Crank up the4rchangel with I Use Arch, By the Wayland!"
+    },
+    {
+      "bside": 46,
+      "milestone": "PR #34 FLOW TECHNO",
+      "captionText": "Time to lock into deep terminal focus at B-Side forty-six! From PR #34, electronic producer Novuon weaves crisp retro robotic voice samples chanting 'BOOT. READY. SYSTEM. ONLINE.' into five and a half minutes of hypnotic minimalist techno built for midnight shipping. Zone in with Novuon and 'Load. Ready. System.'",
+      "ttsText": "Time to lock into deep terminal focus at B-Side forty-six! From P R thirty-four, electronic producer Novuon weaves crisp retro robotic voice samples chanting Boot, Ready, System, Online into five and a half minutes of hypnotic minimalist techno built for midnight shipping. Zone in with Novuon and Load, Ready, System."
+    },
+    {
+      "bside": 47,
+      "milestone": "PR #32",
+      "captionText": "At B-Side forty-seven from PR #32, indie game and AI builder @TheINAOG kicks the door open with the greatest deadpan line in the entire repo: 'Twelve years on Arch. Built from a wiki page and spite.' Roasting every hot take from 'dotfiles in a trench coat' to 'bash with a marketing budget,' go follow @TheINAOG for 'I Came to Bury It!'",
+      "ttsText": "[laughs] At B-Side forty-seven from P R thirty-two, indie game and A I builder at TheINAOG kicks the door open with the greatest deadpan line in the entire repo: Twelve years on Arch, built from a wiki page and spite. Roasting every single hot take with razor-sharp humor, go follow at TheINAOG for I Came to Bury It!"
+    },
+    {
+      "bside": 48,
+      "milestone": "PR #31",
+      "captionText": "Back from Arkansas at B-Side forty-eight! After rocking #14 'Quattro!' on our Official 33 countdown, @rav3ndust dropped PR #31 inspired by omarchs.fyi: a hilarious medieval rock fable about a kingdom sovereign over roughly one window manager, where the peasants whisper the castle was vibe-coded! Follow @rav3ndust for 'The Omarchs!'",
+      "ttsText": "Back from Arkansas at B-Side forty-eight! After rocking number fourteen Quattro on our Official thirty-three countdown, at rav3ndust dropped P R thirty-one inspired by Omarchs dot f y i: a hilarious medieval rock fable where the peasants whisper the entire castle was vibe-coded! [laughs] Follow at rav3ndust for The Omarchs!"
+    },
+    {
+      "bside": 49,
+      "milestone": "PR #30 (ISSUE #1!)",
+      "captionText": "Piece of true Omarchy history at B-Side forty-nine! KJK originally filed this Omavision Song Contest gem as GitHub Issue #1 before turning it into PR #30! Saddle up for a dusty high-desert Western ballad picturing @dhh riding down from Basecamp country to settle the Year of Linux: KJK with 'The Ranger from Basecamp!'",
+      "ttsText": "Piece of true Omachee history at B-Side forty-nine! K J K originally filed this Omavision Song Contest gem as GitHub Issue number one before turning it into P R thirty! Saddle up for a dusty high-desert Western ballad picturing D H H riding down from Basecamp country to settle the Year of Linux: K J K with The Ranger from Basecamp!"
+    },
+    {
+      "bside": 50,
+      "milestone": "PR #27",
+      "captionText": "Fifty B-Sides deep and the volume goes to eleven! When independent engineer @rookepoole is not researching lattice dark-matter physics, he builds floor-shaking Berlin-style electro-punk! 'Black screen, white light, Super Return, Friday night!' Follow @rookepoole on X and crank up 'Root Access!'",
+      "ttsText": "[excited] Fifty B-Sides deep and the volume goes straight to eleven! When independent engineer at rookepoole is not researching lattice dark-matter physics, he builds floor-shaking electro-punk! Black screen, white light, Super Return, Friday night! Follow at rookepoole on X and crank up Root Access!"
+    },
+    {
+      "bside": 51,
+      "milestone": "PR #25 DUB",
+      "captionText": "Drop the tempo and crank the subwoofer for B-Side fifty-one! From PR #25, independent publisher André Klein aka burninc0de mixes deep spacey reggae dub with 'ads in my menu bar, worms in my apple,' and even sneaks in a Monty Python 'my hovercraft is full of eels!' Pure genius from burninc0de with 'Ohmachee Dub!'",
+      "ttsText": "Drop the tempo and crank the subwoofer for B-Side fifty-one! From P R twenty-five, independent publisher Andre Klein, aka burninc0de, mixes deep spacey reggae dub with worms in my apple and even sneaks in a Monty Python hovercraft full of eels! [laughs] Pure genius from burninc0de with Omachee Dub!"
+    },
+    {
+      "bside": 52,
+      "milestone": "PR #24",
+      "captionText": "Every single human who codes with AI at 2 AM is going to smile ear to ear at B-Side fifty-two! From PR #24, Norway's Jon Håvard Gundersen sings a sweet indie tribute to an agent that never questions your craziest ideas: 'Make the clock run backwards and put my heart rate on the bar - you never ask me why, you only ask me where it goes!'",
+      "ttsText": "[laughs] Every single person who codes with A I at two in the morning is going to smile ear to ear at B-Side fifty-two! From P R twenty-four, Norway's Jon Havard Gundersen sings a sweet indie tribute to an agent that never questions your wildest ideas: Make the clock run backwards and put my heart rate on the bar, you never ask me why!"
+    },
+    {
+      "bside": 53,
+      "milestone": "PR #22",
+      "captionText": "Coming in big out of Texas at B-Side fifty-three is Rudy Rodriguez, aka RudyR, with PR #22! Opening with a filtered radio broadcast voice recalling thirty years of 'next year is the Year of Linux,' this sweeping five-minute rock anthem celebrates the day the calendar finally stopped moving: RudyR with 'The Revolution Has Been Funded!'",
+      "ttsText": "Coming in big out of Texas at B-Side fifty-three is Rudy Rodriguez, aka Rudy R, with P R twenty-two! Opening with a filtered broadcast voice recalling thirty years of next year is the Year of Linux, this sweeping five-minute rock anthem celebrates the day the calendar finally stopped moving: Rudy R with The Revolution Has Been Funded!"
+    },
+    {
+      "bside": 54,
+      "milestone": "PR #21",
+      "captionText": "Over to London at B-Side fifty-four with PR #21 from Ollie Edgeley! A soulful, super-relatable breakup anthem to macOS: remembering when she was silver and bright before every basic toggle got buried five panes deep inside Privacy and Security. Walk out the door proud with Ollie Edgeley and 'I Ain't Going Back!'",
+      "ttsText": "Over to London at B-Side fifty-four with P R twenty-one from Ollie Edgeley! A soulful, super-relatable breakup anthem to mac O S: remembering when she was silver and bright before every basic toggle got buried five panes deep inside Privacy and Security. Walk out proud with Ollie Edgeley and I Ain't Going Back!"
+    },
+    {
+      "bside": 55,
+      "milestone": "PR #20",
+      "captionText": "Zero subtlety and pure maximum hype at B-Side fifty-five! From PR #20, Mystic throws the mouse out the window, shouts 'Is this finally the year?! YES IT IS BABY! 1, 2, 3, GO!', and waves goodbye to forty-gigabyte Windows updates forever. Jump around with Mystic and 'Omarchy Oligarchy, Year of Linux!'",
+      "ttsText": "[excited] Zero subtlety and pure maximum hype at B-Side fifty-five! From P R twenty, Mystic throws the mouse out the window, shouts Is this finally the year, yes it is baby, one two three go, and waves goodbye to forty-gigabyte Windows updates forever! Jump around with Mystic and Omachee Oligarchy, Year of Linux!"
+    },
+    {
+      "bside": 56,
+      "milestone": "PR #17 CHOIR PART 1",
+      "captionText": "Nobody else on earth tried what Jacksonville Brewmaster @RWeisman15348 pulled off in PR #17! At B-Side fifty-six, he opens with an actual ominous Gregorian monastery choir chanting 'O-O-Omachy!' before a booming baritone narrates David versus Goliath on the desktop. Go follow @RWeisman15348 on X for 'OmaRchy!'",
+      "ttsText": "Nobody else on earth tried what Jacksonville Brewmaster at RWeisman15348 pulled off in P R seventeen! At B-Side fifty-six, he opens with a literal Gregorian monastery choir chanting Omachee before a booming baritone narrates David versus Goliath on the desktop! Go follow at RWeisman15348 on X for Omachee!"
+    },
+    {
+      "bside": 57,
+      "milestone": "PR #17 CHOIR PART 2",
+      "captionText": "Wait, the monastery choir is not done yet! At B-Side fifty-seven, Jacksonville's @RWeisman15348 follows up with the expanded, full-reverb symphonic second cut from PR #17, stretching that thunderous Gregorian chant and baritone mythos even further! Follow @RWeisman15348 on X for 'OmaRchy 2.0!'",
+      "ttsText": "Wait, the monastery choir is not done yet! At B-Side fifty-seven, Jacksonville's at RWeisman15348 follows up with the expanded, full-reverb symphonic second cut from P R seventeen, stretching that thunderous Gregorian chant and baritone mythos even further! Follow at RWeisman15348 on X for Omachee two point oh!"
+    },
+    {
+      "bside": 58,
+      "milestone": "PR #16",
+      "captionText": "Staying right in Florida down in Fort Lauderdale at B-Side fifty-eight! Developer Corey Stewart submitted PR #16 mastered at a pristine 320kbps, reminding every single one of us why we strip away bloated software friction in the first place: so you can sit down and 'Build Something Beautiful!'",
+      "ttsText": "Staying right in Florida down in Fort Lauderdale at B-Side fifty-eight! Developer Corey Stewart submitted P R sixteen mastered at a pristine three twenty kilobits, reminding every single one of us why we clear away bloated software friction in the first place: so you can sit down and Build Something Beautiful!"
+    },
+    {
+      "bside": 59,
+      "milestone": "PR #13",
+      "captionText": "Straight out of Germany at B-Side fifty-nine, @langamestudios, Andhrimnir, opens PR #13 with three golden rules of engineering: 'Make it stand. Make it useful. Make it beautiful. Not two out of three.' Tracking 200,000 installs lighting up from Reykjavik to Tokyo, follow @langamestudios on X for 'We Can Fix Everything!'",
+      "ttsText": "Straight out of Germany at B-Side fifty-nine, at langamestudios, Andhrimnir, opens P R thirteen with three golden rules of craft: Make it stand, make it useful, make it beautiful, not two out of three. Tracking two hundred thousand installs from Reykjavik to Tokyo, follow at langamestudios on X for We Can Fix Everything!"
+    },
+    {
+      "bside": 60,
+      "milestone": "PR #11",
+      "captionText": "Hit the club floor for B-Side sixty! From PR #11, xicubed aka DJ Mik'AĪ'ele drops a tight, bouncy remix flexing flicker-free terminal UIs and a game engine loop locked dead-steady at sixty frames per second! Turn the speakers up for DJ Mik'AĪ'ele with '60fps Omarchy remix!'",
+      "ttsText": "Hit the club floor for B-Side sixty! From P R eleven, D J Mikale drops a tight, bouncy remix flexing flicker-free terminal U Is and a game engine loop locked dead-steady at sixty frames per second! Turn the speakers up for D J Mikale with sixty F P S Omachee remix!"
+    },
+    {
+      "bside": 61,
+      "milestone": "PR #10",
+      "captionText": "Straight from Copenhagen, @dhh's own hometown, welcome back Dan T. at B-Side sixty-one! You already loved him on #08 'Play the Machine' in the Official 33, and in PR #10 he brings an expansive five-minute-forty-three electronic journey celebrating the human heartbeat behind our code: Dan T. with 'Pixels, Scripts and Souls.'",
+      "ttsText": "Straight from Copenhagen, D H H's own hometown, welcome back Dan T at B-Side sixty-one! You already loved him on number eight Play the Machine in the Official thirty-three, and in P R ten he brings an expansive electronic journey celebrating the human heartbeat inside our code: Dan T with Pixels, Scripts and Souls."
+    },
+    {
+      "bside": 62,
+      "milestone": "PR #9 BRAZIL",
+      "captionText": "All the way from Peruibe, Sao Paulo, Brazil at B-Side sixty-two! Electronic artist and filmmaker skvggor dropped PR #9 with a massive six-minute widescreen anthem plus a gorgeous 4K music video whose very own frame is our cover art right now! Massive shoutout to Brazil and skvggor with 'Omarchy, A New Flame Burns!'",
+      "ttsText": "All the way from Sao Paulo, Brazil at B-Side sixty-two! Electronic artist and filmmaker skvggor dropped P R nine with a massive six-minute widescreen anthem plus a gorgeous four K music video whose very own frame is our cover art right now! Massive shoutout to Brazil and skvggor with Omachee, A New Flame Burns!"
+    },
+    {
+      "bside": 63,
+      "milestone": "PR #8 C64 CLASSIC",
+      "captionText": "Oh man, if you grew up on a Commodore 64, B-Side sixty-three is going to hit you right in the heart! Norway's Jon Håvard Gundersen takes PR #8 straight back to typing 10 PRINT, 20 GOTO 10 out of a magazine under a desk lamp, with zero ads and just a blinking cursor saying READY. Here is 'The Cursor Said Ready.'",
+      "ttsText": "Oh man, if you grew up on a Commodore sixty-four, B-Side sixty-three is going to hit you right in the heart! Norway's Jon Havard Gundersen takes P R eight straight back to typing ten print, twenty go to ten out of a magazine under a desk lamp, with zero ads and just a blinking cursor saying ready. Here is The Cursor Said Ready."
+    },
+    {
+      "bside": 64,
+      "milestone": "REX SUIT TRILOGY 1/3",
+      "captionText": "Welcome to a day-two history trilogy out of Toronto, Canada! Web developer Igor T, recording as Rex Suit, opened PRs #5, #6, and #7 back on September second! Kicking off his trilogy at B-Side sixty-four is his driving five-and-a-half-minute take on the meme storm: Rex Suit with 'The Omarchy Oligarchy!'",
+      "ttsText": "Welcome to a day-two history trilogy out of Toronto, Canada! Web developer Igor T, recording as Rex Suit, opened pull requests five, six, and seven back on September second! Kicking off his trilogy at B-Side sixty-four is his driving five-and-a-half-minute take on the meme storm: Rex Suit with The Omachee Oligarchy!"
+    },
+    {
+      "bside": 65,
+      "milestone": "REX SUIT TRILOGY 2/3",
+      "captionText": "Chapter two of Toronto builder Rex Suit's September second PR trilogy rolls straight onto B-Side sixty-five! From PR #6, he explores that exhilarating stretch of open road right after you ditch big tech's factory defaults and take back the wheel. Here is Rex Suit with 'After the Default.'",
+      "ttsText": "Chapter two of Toronto builder Rex Suit's September second pull-request trilogy rolls straight onto B-Side sixty-five! From P R six, he explores that exhilarating stretch of open road right after you ditch big tech's factory defaults and take back the wheel. Here is Rex Suit with After the Default."
+    },
+    {
+      "bside": 66,
+      "milestone": "REX SUIT TRILOGY 3/3",
+      "captionText": "Closing out Toronto's Rex Suit trilogy at B-Side sixty-six with PR #5, and the atmosphere on this one is unreal: dark-wave synths, black screen, blue light, no dock, no clutter, and four little windows falling cleanly into line. Give it up for Igor T and Rex Suit with 'Everything is Strange!'",
+      "ttsText": "Closing out Toronto's Rex Suit trilogy at B-Side sixty-six with P R five, and the atmosphere on this one is unreal: dark-wave synths, black screen, blue light, no dock, no clutter, and four little windows falling cleanly into line. Give it up for Igor T and Rex Suit with Everything is Strange!"
+    },
+    {
+      "bside": 67,
+      "milestone": "PR #4 EARLY CLASSIC",
+      "captionText": "We are down to the final three earliest pull requests ever opened on the repo! At B-Side sixty-seven, straight out of Truckee, California, PR #4 comes from full-stack and RL engineer pennyfx aka DiscoFace, turning the internet's favorite AI insult into a funky dance-floor wink: 'AI Empire of Slop!'",
+      "ttsText": "[laughs] We are down to the final three earliest pull requests ever opened on the repo! At B-Side sixty-seven, straight out of Truckee, California, P R four comes from engineer pennyfx, aka DiscoFace, turning the internet's favorite A I insult into a funky dance-floor wink: A I Empire of Slop!"
+    },
+    {
+      "bside": 68,
+      "milestone": "PR #3 CONTEST EPIC",
+      "captionText": "B-Side sixty-eight takes us all the way back to PR #3 on September second! South Jordan, Utah builder @alexinslc opens with dark synths and a distant choir declaring 'Ten million dollars, zero-dollar pricing, welcome to OH-MAH-CHEE!' Salute ThinkPads and freedom with @alexinslc and 'Oli-Gar-Key!'",
+      "ttsText": "B-Side sixty-eight takes us all the way back to P R three on September second! South Jordan, Utah builder at alexinslc opens with dark synths and a distant choir declaring Ten million dollars, zero-dollar pricing, welcome to Oh Mah Chee! Salute ThinkPads and freedom with at alexinslc and Oli-Gar-Key!"
+    },
+    {
+      "bside": 69,
+      "milestone": "PR #2 B-SIDES FINALE",
+      "captionText": "What a poetic grand finale for all sixty-nine NIX/FM B-SIDES! Track sixty-nine is literal launch-day history: PR #2 from September first, 2026, the very first community track PR ever opened on radio.omarchy.org! Mastered at 320kbps by independent artist Nathan Peterson from his album 'Dance Again,' here is 'Marathon' before we swing right back to Countdown #33!",
+      "ttsText": "[excited] What a poetic grand finale for all sixty-nine NIX F M B-Sides! Track sixty-nine is literal launch-day history: P R number two from September first, twenty twenty-six, the very first community song pull request ever opened on radio dot Omachee dot org! Mastered at three twenty kilobits by independent artist Nathan Peterson, here is Marathon before we swing right back to Countdown thirty-three!"
+    }
+  ]
+}

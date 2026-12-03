@@ -8,7 +8,7 @@ import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 
 import { join } from 'node:path';
 import { lookupGitHubOwnerXHandle } from './dev-bait.ts';
 import type { HostInfo, SegmentMeta, TranscriptLine } from './producer.ts';
-import { parseGitHubRepoUrl } from './source-art.ts';
+import { isSafePublicHttpUrl, parseGitHubRepoUrl } from './source-art.ts';
 
 export interface ClipRecord {
   clipId: string;
@@ -913,6 +913,24 @@ export function buildClipXShare(
   return { xHandle, xStatusId, xShareText, xShareUrl, xReplyUrl, xStandaloneUrl };
 }
 
+export function linkifyXHandlesHtml(raw: string): string {
+  return String(raw || '')
+    .split(/(https?:\/\/[^\s"'<>]+)/gi)
+    .map((part) => {
+      if (/^https?:\/\//i.test(part)) {
+        const cleanUrl = part.replace(/[.,!?;:)\]]+$/, '');
+        const trail = part.slice(cleanUrl.length);
+        return `<a class="x-url-link" href="${escHtml(cleanUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">${escHtml(cleanUrl.replace(/^https?:\/\/(?:www\.)?/i, '').slice(0, 48))}</a>${escHtml(trail)}`;
+      }
+      return escHtml(part).replace(
+        /(^|[^a-zA-Z0-9_./])@([A-Za-z0-9_]{1,15})(?=$|[^a-zA-Z0-9_.])/g,
+        (_m, pre: string, handle: string) =>
+          `${pre}<a class="x-handle-pill" href="https://x.com/${encodeURIComponent(handle)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="View @${escHtml(handle)} on X"><span class="x-ico" aria-hidden="true">&#120143;</span>@${escHtml(handle)}</a>`,
+      );
+    })
+    .join('');
+}
+
 export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): string {
   const origin = publicOrigin.replace(/\/+$/, '');
   const shareUrl = `${origin}/clip/${encodeURIComponent(clip.clipId)}`;
@@ -926,7 +944,7 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
     .replace(/^-|-$/g, '')
     .slice(0, 56) || clip.clipId;
   const { xShareUrl: xShareHref, xStatusId, xHandle, xStandaloneUrl } = buildClipXShare(clip, shareUrl);
-  const hasSafeSourceUrl = /^https?:\/\//i.test(String(clip.sourceUrl || '').trim());
+  const hasSafeSourceUrl = isSafePublicHttpUrl(String(clip.sourceUrl || '').trim());
   const xPrimaryLabel = xStatusId
     ? `&#8617; REPLY TO ${xHandle ? '@' + escHtml(xHandle) + ' ' : ''}POST ON &#120143; &nearr;`
     : 'POST CLIP TO &#120143; &nearr;';
@@ -948,6 +966,8 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
 <meta property="og:url" content="${escHtml(shareUrl)}">
 <meta property="og:image" content="${escHtml(ogImageUrl)}">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@nixfred">
+<meta name="twitter:creator" content="${xHandle ? '@' + escHtml(xHandle) : '@nixfred'}">
 <meta name="twitter:title" content="${escHtml(clip.title)} — NIX/FM">
 <meta name="twitter:description" content="${escHtml(desc)}">
 <meta name="twitter:image" content="${escHtml(ogImageUrl)}">
@@ -1042,6 +1062,26 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
   .btn.primary { background: linear-gradient(90deg, var(--teal), var(--mint)); color: #04120e; border: none; }
   .btn.primary:hover { filter: brightness(1.08); color: #04120e; }
   .copied { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--mint); word-break: break-word; }
+  .x-handle-pill {
+    display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; margin: 0 1px;
+    border-radius: 999px; background: linear-gradient(135deg, rgba(0, 245, 160, 0.2), rgba(0, 196, 204, 0.26));
+    border: 1px solid rgba(0, 245, 160, 0.65); color: #8dffdf !important;
+    font-family: 'JetBrains Mono', monospace; font-size: 0.88em; font-weight: 800;
+    text-decoration: none !important; line-height: 1.32; box-shadow: 0 0 10px rgba(0, 245, 160, 0.16);
+    transition: transform .12s, background .12s, border-color .12s;
+  }
+  .x-handle-pill:hover {
+    background: linear-gradient(135deg, #00f5a0, #18e0e6); color: #04120e !important;
+    border-color: #ffffff; transform: translateY(-1px);
+  }
+  .x-handle-pill.hero {
+    background: linear-gradient(135deg, rgba(255, 184, 77, 0.22), rgba(0, 245, 160, 0.22));
+    border-color: rgba(255, 184, 77, 0.78); color: #ffe3a3 !important; padding: 3px 10px; font-size: 11.5px;
+  }
+  .x-handle-pill.hero:hover { background: linear-gradient(135deg, #ffb84d, #00f5a0); color: #04120e !important; }
+  .x-url-link { color: #70e8ff; text-decoration: underline; text-underline-offset: 2px; }
+  .feat-creator-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
+  .feat-kicker { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 800; color: var(--amber); letter-spacing: 0.6px; }
 
   .t-card {
     background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px;
@@ -1136,15 +1176,17 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
     <div class="clip-head">
       <img class="clip-thumb" src="${escHtml(clip.artUrl || '/v2/studio-hero-default.jpg')}" alt="${escHtml(clip.title)}" onerror="this.style.display='none'">
       <div class="clip-meta">
-        <div class="clip-title">${escHtml(clip.title)}</div>
-        <div class="clip-sub">${escHtml(clip.subtitle)} &middot; ${Math.round(clip.durationSec)}s total (${Math.round(clip.segmentSec)}s segment + ${Math.round(clip.outroSec)}s outro)</div>
+        <div class="clip-title">${linkifyXHandlesHtml(clip.title)}</div>
+        ${xHandle ? `<div class="feat-creator-row"><span class="feat-kicker">FEATURING</span><a class="x-handle-pill hero" href="https://x.com/${encodeURIComponent(xHandle)}" target="_blank" rel="noopener noreferrer">&#120143; @${escHtml(xHandle)} &nearr;</a></div>` : ''}
+        <div class="clip-sub">${linkifyXHandlesHtml(clip.subtitle)} &middot; ${Math.round(clip.durationSec)}s total (${Math.round(clip.segmentSec)}s segment + ${Math.round(clip.outroSec)}s outro)</div>
       </div>
     </div>
-    ${clip.outroBumperTitle ? `<div class="bumpers"><span class="b-pill"><strong>OUTRO:</strong> ${escHtml(clip.outroBumperTitle)}</span></div>` : ''}
+    ${clip.outroBumperTitle ? `<div class="bumpers"><span class="b-pill"><strong>OUTRO:</strong> ${linkifyXHandlesHtml(clip.outroBumperTitle)}</span></div>` : ''}
     <audio id="clipAudio" controls playsinline preload="metadata" src="${mp3Url}"></audio>
     <div class="actions">
       <a class="btn primary" href="${escHtml(xShareHref)}" target="_blank" rel="noopener noreferrer">${xPrimaryLabel}</a>
       ${xStatusId ? `<a class="btn" href="${escHtml(xStandaloneUrl)}" target="_blank" rel="noopener noreferrer" title="Open as a standalone X post instead of a reply">NEW POST &#120143;</a>` : ''}
+      <button type="button" class="btn" id="nativeShareBtn" style="display:none">SHARE &nearr;</button>
       <button type="button" class="btn" id="dlMp4Btn">MP4 VIDEO &darr;</button>
       <button type="button" class="btn" id="copyBtn">COPY LINK</button>
       ${hasSafeSourceUrl ? `<a class="btn" href="${escHtml(clip.sourceUrl)}" target="_blank" rel="noopener noreferrer">SOURCE &nearr;</a>` : ''}
@@ -1165,12 +1207,29 @@ const lines = ${linesJson};
 const audio = document.getElementById('clipAudio');
 const tList = document.getElementById('tList');
 const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const linkifyX = (raw) => String(raw || '').split(/(https?:\\/\\/[^\\s"'<>]+)/gi).map((part) => {
+  if (/^https?:\\/\\//i.test(part)) {
+    const u = part.replace(/[.,!?;:)\\]]+$/, '');
+    const tr = part.slice(u.length);
+    return '<a class="x-url-link" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">' + esc(u.replace(/^https?:\\/\\/(?:www\\.)?/i, '').slice(0, 48)) + '</a>' + esc(tr);
+  }
+  return esc(part).replace(/(^|[^a-zA-Z0-9_./])@([A-Za-z0-9_]{1,15})(?=$|[^a-zA-Z0-9_.])/g,
+    (_, pre, h) => pre + '<a class="x-handle-pill" href="https://x.com/' + encodeURIComponent(h) + '" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="View @' + esc(h) + ' on X"><span class="x-ico" aria-hidden="true">&#120143;</span>@' + esc(h) + '</a>');
+}).join('');
+const xHandlePill = (h) => h ? '<a class="x-handle-pill" href="https://x.com/' + encodeURIComponent(String(h).replace(/^@+/, '')) + '" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="View @' + esc(String(h).replace(/^@+/, '')) + ' on X"><span class="x-ico" aria-hidden="true">&#120143;</span>@' + esc(String(h).replace(/^@+/, '')) + '</a>' : '';
 tList.innerHTML = lines.map((l, i) => \`
   <div class="t-line" id="cl-\${i}" data-start="\${l.startSec}">
     <div class="t-spk \${esc(l.speaker)}">\${esc(l.name)}</div>
-    <div>\${esc(l.text)}</div>
+    <div>\${linkifyX(l.text)}</div>
   </div>
 \`).join('');
+const nativeShareBtn = document.getElementById('nativeShareBtn');
+if (nativeShareBtn && typeof navigator.share === 'function') {
+  nativeShareBtn.style.display = 'inline-flex';
+  nativeShareBtn.addEventListener('click', () => {
+    navigator.share({ title: ${JSON.stringify(clip.title)}, url: ${JSON.stringify(shareUrl)} }).catch(() => {});
+  });
+}
 tList.querySelectorAll('.t-line').forEach((el) => {
   el.addEventListener('click', () => {
     audio.currentTime = Number(el.getAttribute('data-start') || 0);
@@ -1255,7 +1314,7 @@ async function pollLiveBanner() {
     if (el && d?.nowPlaying?.title) {
       const listeners = Number(d.listeners || 0);
       const lSuffix = listeners > 0 ? \` (\${listeners} listening)\` : '';
-      el.textContent = \`\${d.nowPlaying.title}\${lSuffix}\`;
+      el.innerHTML = linkifyX(\`\${d.nowPlaying.title}\${lSuffix}\`);
     }
   } catch {}
 }
@@ -1367,6 +1426,19 @@ export function renderLibraryPageHtml(): string {
     font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: var(--muted);
   }
   .tag-handle { color: var(--teal); font-weight: 700; }
+  .x-handle-pill {
+    display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; margin: 0 1px;
+    border-radius: 999px; background: linear-gradient(135deg, rgba(0, 245, 160, 0.2), rgba(0, 196, 204, 0.26));
+    border: 1px solid rgba(0, 245, 160, 0.65); color: #8dffdf !important;
+    font-family: 'JetBrains Mono', monospace; font-size: 0.92em; font-weight: 800;
+    text-decoration: none !important; line-height: 1.32; box-shadow: 0 0 10px rgba(0, 245, 160, 0.16);
+    transition: transform .12s, background .12s, border-color .12s;
+  }
+  .x-handle-pill:hover {
+    background: linear-gradient(135deg, #00f5a0, #18e0e6); color: #04120e !important;
+    border-color: #ffffff; transform: translateY(-1px);
+  }
+  .x-url-link { color: #70e8ff; text-decoration: underline; text-underline-offset: 2px; }
   .tag-mp4 {
     padding: 1px 6px; border-radius: 4px; font-size: 9.5px; font-weight: 800;
     background: rgba(0, 245, 160, 0.14); border: 1px solid rgba(0, 245, 160, 0.45); color: var(--mint);
@@ -1526,6 +1598,16 @@ export function renderLibraryPageHtml(): string {
 </div>
 <script>
 const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const linkifyX = (raw) => String(raw || '').split(/(https?:\\/\\/[^\\s"'<>]+)/gi).map((part) => {
+  if (/^https?:\\/\\//i.test(part)) {
+    const u = part.replace(/[.,!?;:)\\]]+$/, '');
+    const tr = part.slice(u.length);
+    return '<a class="x-url-link" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">' + esc(u.replace(/^https?:\\/\\/(?:www\\.)?/i, '').slice(0, 48)) + '</a>' + esc(tr);
+  }
+  return esc(part).replace(/(^|[^a-zA-Z0-9_./])@([A-Za-z0-9_]{1,15})(?=$|[^a-zA-Z0-9_.])/g,
+    (_, pre, h) => pre + '<a class="x-handle-pill" href="https://x.com/' + encodeURIComponent(h) + '" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="View @' + esc(h) + ' on X"><span class="x-ico" aria-hidden="true">&#120143;</span>@' + esc(h) + '</a>');
+}).join('');
+const xHandlePill = (h) => h ? '<a class="x-handle-pill" href="https://x.com/' + encodeURIComponent(String(h).replace(/^@+/, '')) + '" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" title="View @' + esc(String(h).replace(/^@+/, '')) + ' on X"><span class="x-ico" aria-hidden="true">&#120143;</span>@' + esc(String(h).replace(/^@+/, '')) + '</a>' : '';
 const fmtDur = (s) => {
   const n = Math.max(0, Math.round(Number(s) || 0));
   return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
@@ -1624,10 +1706,10 @@ function renderList() {
     return \`
       <div class="bm-card\${active}" data-select="\${esc(b.clipId)}">
         <div class="bm-top">
-          <div class="bm-title">\${esc(b.title)}</div>
+          <div class="bm-title">\${linkifyX(b.title)}</div>
         </div>
         <div class="bm-meta">
-          \${b.xHandle ? \`<span class="tag-handle">(@\${esc(b.xHandle)})</span>\` : ''}
+          \${b.xHandle ? xHandlePill(b.xHandle) : ''}
           <span>\${fmtDur(b.durationSec)}</span>
           <span>Saved \${esc(dt)}</span>
           <span class="\${b.hasMp4 ? 'tag-mp4' : 'tag-ondemand'}">\${b.hasMp4 ? 'MP4 READY' : 'MP4 ON CLICK'}</span>
@@ -1674,8 +1756,8 @@ function renderPreview(b, switchOnMobile = true) {
       <span>Preview &amp; MP4</span>
       <span id="prevDur">\${fmtDur(b.durationSec)} (\${b.lines.length}t)</span>
     </div>
-    <div class="prev-title">\${esc(b.title)}</div>
-    <div class="prev-sub">\${b.xHandle ? '(@' + esc(b.xHandle) + ') &middot; ' : ''}\${esc(b.subtitle)}</div>
+    <div class="prev-title">\${linkifyX(b.title)}</div>
+    <div class="prev-sub">\${b.xHandle ? xHandlePill(b.xHandle) + ' &middot; ' : ''}\${linkifyX(b.subtitle)}</div>
     <audio id="prevAudio" controls preload="metadata" src="\${esc(b.mp3Url)}"></audio>
     <div class="bm-actions">
       <button type="button" class="btn x-primary" id="prevPostX">\${b.xStatusId ? '&#8617; REPLY TO POST ON &#120143; + MP4 &nearr;' : '&#9986; POST TO &#120143; + MP4 &nearr;'}</button>
@@ -1686,7 +1768,7 @@ function renderPreview(b, switchOnMobile = true) {
       \${b.sourceUrl ? \`<a class="btn" href="\${esc(b.sourceUrl)}" target="_blank" rel="noopener">STORY &nearr;</a>\` : ''}
     </div>
     <div id="prevStatus" class="status-line"></div>
-    <div class="x-preview">\${esc(b.xShareText)}</div>
+    <div class="x-preview">\${linkifyX(b.xShareText)}</div>
     <div id="prevTranscript" class="scroll-box"></div>
   \`;
   document.getElementById('mobBackBtn')?.addEventListener('click', () => setMobTab('list'));
@@ -1698,7 +1780,7 @@ function renderPreview(b, switchOnMobile = true) {
     const div = document.createElement('div');
     div.className = 't-line';
     div.id = 'pt-' + i;
-    div.innerHTML = \`<div class="t-spk \${name.includes('LARRY') ? '' : 'h2'}">\${esc(name)}</div><div>\${esc(l.text)}</div>\`;
+    div.innerHTML = \`<div class="t-spk \${name.includes('LARRY') ? '' : 'h2'}">\${esc(name)}</div><div>\${linkifyX(l.text)}</div>\`;
     div.addEventListener('click', () => { audio.currentTime = l.startSec || 0; audio.play().catch(() => {}); });
     tBox.appendChild(div);
   });

@@ -149,5 +149,16 @@ describe('Global Segment X Share Links (buildClipXShare + /clip/:id)', () => {
     const libHtml = renderLibraryPageHtml();
     expect(libHtml.indexOf('id="libCommentModal"')).toBeGreaterThan(0);
     expect(libHtml.indexOf('id="libCommentModal"')).toBeLessThan(libHtml.indexOf("getElementById('libCommentClose')"));
+
+    // Highlighted clickable X handles & valid rendered inline <script> JS (no broken regex escaping)
+    expect(html).toContain('x-handle-pill');
+    expect(html).toContain('href="https://x.com/ArunVPP"');
+    expect(html).toContain('<meta name="twitter:creator" content="@ArunVPP">');
+    expect((html.match(/const linkifyX\s*=/g) || []).length).toBe(1);
+    for (const rendered of [html, libHtml]) {
+      for (const m of rendered.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)) {
+        if (m[1]?.trim()) expect(() => new Function(m[1]!)).not.toThrow();
+      }
+    }
   });
 });

@@ -1,12 +1,17 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  bsideSlug,
+  buildCh2BsideXShareUrl,
   buildCh2TrackXShareUrl,
   buildCountdownSchedule,
   computeLiveCh2State,
   computeRangeSlice,
   pickResumeStartIndex,
+  safeBsideNumber,
   safeTrackNumber,
   trackSlug,
+  type Ch2BsideLoreTrack,
+  type Ch2BsidesManifest,
   type Ch2LoreTrack,
   type Ch2Manifest,
 } from './omarchy-ch2.ts';
@@ -167,5 +172,110 @@ describe('NIX/FM Channel 2 Countdown Engine', () => {
     expect(pickResumeStartIndex(items, 500, totalDurationSec)).toEqual({ startIndex: 4, baseOffsetSec: 440 });
     // t=1150s wraps into rotation 2 -> track-33 (40..220s, index 1)
     expect(pickResumeStartIndex(items, 1150, totalDurationSec)).toEqual({ startIndex: 1, baseOffsetSec: 40 });
+  });
+
+  test('Rotation 2 (NIX/FM B-SIDES) appends cleanly after #1 without breaking the 33 countdown', () => {
+    const sampleBsides: Ch2BsidesManifest = {
+      version: 1,
+      rotation: 'bsides',
+      builtAt: '2026-12-03T12:30:00Z',
+      voiceName: 'Fred W. Nix (nixfred)',
+      modelId: 'eleven_v4',
+      bsidesOrder: [1, 2],
+      sweeperAfterBsides: { '1': 'bsides-sweeper-1' },
+      opener: {
+        id: 'bsides-opener',
+        title: 'Rotation 2 Kickoff',
+        file: 'episodes/bsides-opener.mp3',
+        durationSec: 30,
+        mp3Bytes: 720000,
+        captionText: 'Welcome to B-Sides!',
+      },
+      sweepers: [
+        {
+          id: 'bsides-sweeper-1',
+          title: 'B-Sides ID',
+          file: 'episodes/bsides-sweeper-1.mp3',
+          durationSec: 15,
+          captionText: 'Spinning B-Sides!',
+        },
+      ],
+      tracks: [
+        {
+          bside: 1, milestone: 'B-SIDES HEADLINER #01', title: 'Oh, David', artist: 'Latent Leak',
+          xHandle: 'latentleak', xStatusId: '2127788345128595659', pr: 78,
+          theme: 'Claudia', style: 'Electropop', explicit: false, spokenStart: true,
+          coverUrl: '/art/bside-cover-01.jpg',
+          episodeFile: 'episodes/bside-01.mp3', videoFile: 'videos/bside-01.mp4',
+          introDurationSec: 20, songDurationSec: 214, overlapSec: 0, totalDurationSec: 234,
+          mp3Bytes: 5600000, mp4Bytes: 15000000, captionText: 'Intro B01',
+        },
+        {
+          bside: 2, milestone: 'ADVENT OF THEMES #02', title: 'Last Stop to Nowhere', artist: 'OldJobobo',
+          xHandle: 'OldJobobo', xStatusId: '2127778989532201281', pr: null,
+          theme: 'Dreamcore', style: 'Synth', explicit: false, spokenStart: false,
+          coverUrl: '/art/bside-cover-02.jpg',
+          episodeFile: 'episodes/bside-02.mp3', videoFile: 'videos/bside-02.mp4',
+          introDurationSec: 22, songDurationSec: 269, overlapSec: 3.8, totalDurationSec: 287,
+          mp3Bytes: 6800000, mp4Bytes: 18000000, captionText: 'Intro B02',
+        },
+      ],
+    };
+    const sampleBsidesLore: Ch2BsideLoreTrack[] = sampleBsides.tracks.map((b) => ({
+      bside: b.bside,
+      title: b.title,
+      artist: b.artist,
+      xHandle: b.xHandle,
+      xStatusId: b.xStatusId,
+      pr: b.pr,
+      spokenStart: b.spokenStart,
+      creatorBio: `@${b.xHandle} bio`,
+      creatorLinks: [`https://x.com/${b.xHandle}/status/${b.xStatusId}`],
+      theme: b.theme,
+      style: b.style,
+      origin: 'B-Sides Origin',
+      backstory: `${b.title} backstory`,
+      lyricHighlight: `${b.title} lyric`,
+      djHook: `${b.title} hook`,
+      explicit: b.explicit,
+      coverUrl: b.coverUrl,
+    }));
+
+    expect(safeBsideNumber('1')).toBe(1);
+    expect(safeBsideNumber('69')).toBe(69);
+    expect(safeBsideNumber('0')).toBeNull();
+    expect(safeBsideNumber('../1')).toBeNull();
+    expect(bsideSlug(1, 'Oh, David')).toBe('nixfm-omarchy-bside-01-oh-david');
+
+    const replyUrl = buildCh2BsideXShareUrl(
+      { bside: 1, title: 'Oh, David', artist: 'Latent Leak', xHandle: 'latentleak', xStatusId: '2127788345128595659' },
+      'https://radio.nixfred.com',
+      69,
+    );
+    expect(replyUrl).toContain('in_reply_to=2127788345128595659');
+    expect(replyUrl).toContain(encodeURIComponent('https://radio.nixfred.com/?ch=2&bside=1'));
+
+    const sched = buildCountdownSchedule(sampleManifest, sampleBsides);
+    expect(sched.items.map((i) => i.id)).toEqual([
+      'opener', 'track-33', 'track-32', 'sweeper-1', 'track-02', 'track-01',
+      'bsides-opener', 'bside-01', 'bsides-sweeper-1', 'bside-02',
+    ]);
+    expect(sched.countdownDurationSec).toBe(1100);
+    expect(sched.bsidesDurationSec).toBe(30 + 234 + 15 + 287);
+
+    const nowMs = 1_700_000_000_000;
+    // t=1150s -> inside bside-01 song/intro (1130..1364s)!
+    const sB1 = computeLiveCh2State(sampleManifest, sampleLore, {
+      running: true, updatedAtMs: nowMs, outTimeSec: 1150, cycleDurationSec: sched.totalDurationSec, rotationCount: 1,
+    }, 'https://radio.nixfred.com', nowMs, sampleBsides, sampleBsidesLore);
+    expect(sB1.now.rotation).toBe('bsides');
+    expect(sB1.now.bside).toBe(1);
+    expect(sB1.now.track).toBeNull();
+    expect(sB1.now.xHandle).toBe('latentleak');
+    expect(sB1.now.isXReply).toBe(true);
+    expect(sB1.now.downloadMp4Url).toBe('/api/ch2/bside/1/download.mp4');
+    expect(sB1.tracks.length).toBe(4);
+    expect(sB1.bsides.length).toBe(2);
+    expect(sB1.bsides[1]?.xShareUrl).toContain('in_reply_to=2127778989532201281');
   });
 });
