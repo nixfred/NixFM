@@ -1468,6 +1468,7 @@ function renderList() {
           \${b.xReplyUrl ? \`<button type="button" class="btn mp4" data-replyx="\${esc(b.clipId)}" title="Reply directly to author on X + download MP4">&#8617; REPLY \${b.xHandle ? '@' + esc(b.xHandle) : ''}</button>\` : ''}
           <button type="button" class="btn mp4" data-mp4="\${esc(b.clipId)}">&darr; MP4</button>
           <a class="btn" href="\${esc(b.shareUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">CLIP &nearr;</a>
+          \${canManageBookmarks ? \`<button type="button" class="btn mp4" data-comment="\${esc(b.clipId)}" title="Comment on this past segment live on air (Studio Mode)">&#128172; COMMENT ON AIR</button>\` : ''}
           \${canManageBookmarks ? \`<button type="button" class="btn del" data-del="\${esc(b.clipId)}" title="Remove from Library">&#10005;</button>\` : ''}
         </div>
       </div>
@@ -1514,6 +1515,7 @@ function renderPreview(b, switchOnMobile = true) {
       <button type="button" class="btn mp4" id="prevDlMp4">&darr; FULL MP4</button>
       \${b.durationSec > 68 ? '<button type="button" class="btn" id="prevTeaserMp4" title="Download punchy 60-second X autoplay teaser MP4">&#9889; 60s TEASER</button>' : ''}
       <button type="button" class="btn" id="prevCopyX">COPY X TEXT</button>
+      \${canManageBookmarks ? '<button type="button" class="btn mp4" id="prevCommentOnAir" title="Have Larry &amp; crew react to your comment on this past segment live on air!">&#128172; COMMENT ON AIR</button>' : ''}
       \${b.sourceUrl ? \`<a class="btn" href="\${esc(b.sourceUrl)}" target="_blank" rel="noopener">STORY &nearr;</a>\` : ''}
     </div>
     <div id="prevStatus" class="status-line"></div>
@@ -1557,6 +1559,7 @@ function renderPreview(b, switchOnMobile = true) {
     btn.textContent = ok ? 'COPIED!' : 'COPY FAILED';
     setTimeout(() => { btn.textContent = 'COPY X TEXT'; }, 1800);
   });
+  document.getElementById('prevCommentOnAir')?.addEventListener('click', () => openLibCommentModal(b));
   if (switchOnMobile && window.matchMedia('(max-width: 900px)').matches) {
     setMobTab('preview');
   }
@@ -1621,6 +1624,13 @@ document.getElementById('bmList').addEventListener('click', async (e) => {
     if (b) { renderPreview(b, false); downloadMp4(b, mp4Btn); }
     return;
   }
+  const cmtBtn = e.target.closest?.('[data-comment]');
+  if (cmtBtn) {
+    e.stopPropagation();
+    const b = allBookmarks.find((x) => x.clipId === cmtBtn.getAttribute('data-comment'));
+    if (b) openLibCommentModal(b);
+    return;
+  }
   const delBtn = e.target.closest?.('[data-del]');
   if (delBtn) {
     e.stopPropagation();
@@ -1645,8 +1655,64 @@ document.getElementById('bmList').addEventListener('click', async (e) => {
 });
 
 document.getElementById('searchInp').addEventListener('input', renderList);
+
+// Studio Mode: Comment on any past Library segment live on air via RGMS!
+let commentTargetClip = null;
+function openLibCommentModal(b) {
+  if (!canManageBookmarks || !b) return;
+  commentTargetClip = b;
+  const m = document.getElementById('libCommentModal');
+  document.getElementById('libCommentTarget').textContent = b.title || b.clipId;
+  document.getElementById('libCommentInp').value = '';
+  document.getElementById('libCommentStatus').textContent = '';
+  m.style.display = 'flex';
+  setTimeout(() => document.getElementById('libCommentInp').focus(), 40);
+}
+function closeLibCommentModal() {
+  document.getElementById('libCommentModal').style.display = 'none';
+  commentTargetClip = null;
+}
+async function submitLibComment() {
+  if (!commentTargetClip) return;
+  const inp = document.getElementById('libCommentInp');
+  const st = document.getElementById('libCommentStatus');
+  const text = (inp.value || '').trim();
+  if (text.length < 3) { st.textContent = 'Type a quick comment first.'; return; }
+  st.textContent = 'Queueing your comment via RGMS for Larry & crew...';
+  try {
+    const r = await fetch('/api/comment-segment', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clipId: commentTargetClip.clipId, comment: text }),
+    });
+    const d = await r.json();
+    if (!r.ok || !d.ok) throw new Error(d.error || 'Failed to queue comment');
+    st.textContent = d.message || 'Queued! Larry & crew will react to this past segment next.';
+    setTimeout(closeLibCommentModal, 1500);
+  } catch (err) {
+    st.textContent = err?.message || 'Could not send comment';
+  }
+}
+document.getElementById('libCommentClose')?.addEventListener('click', closeLibCommentModal);
+document.getElementById('libCommentSubmit')?.addEventListener('click', submitLibComment);
+document.getElementById('libCommentInp')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitLibComment(); });
+document.getElementById('libCommentModal')?.addEventListener('click', (e) => { if (e.target.id === 'libCommentModal') closeLibCommentModal(); });
+
 loadBookmarks();
 </script>
+<div id="libCommentModal" style="display:none;position:fixed;inset:0;z-index:999;background:rgba(2,7,12,0.82);backdrop-filter:blur(8px);align-items:center;justify-content:center;padding:16px">
+  <div style="width:min(520px,100%);background:#0b141e;border:1.5px solid rgba(255,184,77,0.72);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;box-shadow:0 22px 60px rgba(0,0,0,0.8)">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;font-weight:800;color:#ffb84d">&#128172; COMMENT ON PAST SEGMENT (RGMS STUDIO LINE)</span>
+      <button type="button" id="libCommentClose" class="btn" style="padding:4px 9px">&#10005;</button>
+    </div>
+    <div id="libCommentTarget" style="font-size:13px;font-weight:800;color:#ffffff"></div>
+    <div style="font-size:11.5px;color:#9eb5c7">RGMS pulls the exact transcript &amp; date from this past broadcast and puts Larry + the active anchor on air reacting directly to your comment next.</div>
+    <input id="libCommentInp" type="text" maxlength="400" placeholder="Hey guys, following up on what you said in this segment..." style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid #2b4459;background:#060c13;color:#fff;font-size:13.5px;outline:none">
+    <button type="button" id="libCommentSubmit" class="btn x-primary" style="justify-content:center;padding:10px;background:linear-gradient(90deg,#ff9900,#ffb84d);color:#170d00">SEND COMMENT TO STUDIO &rarr;</button>
+    <div id="libCommentStatus" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#00f5a0;min-height:16px;text-align:center"></div>
+  </div>
+</div>
 </body>
 </html>`;
 }

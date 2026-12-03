@@ -50,6 +50,7 @@ import {
   factCheckScriptTurns,
 } from './fact-check.ts';
 import { FredLongTermMemory } from './fred-memory.ts';
+import { RgmsClient } from './rgms-client.ts';
 import { checkUrlLive, verifyAndSanitizeTextUrls, verifyDialogueTurns } from './urlguard.ts';
 
 const STATE_DIR = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
@@ -189,6 +190,29 @@ const ALL_CAST: CastMember[] = [...MALE_CAST, ...FEMALE_CAST, ...EXTRA_VOICES_CA
 const artEngine = new SegmentArtEngine(STATE_DIR);
 const loreJournal = new StudioLoreJournal(STATE_DIR);
 const fredMemory = new FredLongTermMemory(STATE_DIR);
+const rgms = new RgmsClient();
+
+function ingestSegmentToRgms(meta: SegmentMeta): void {
+  if (!meta || meta.type === 'bumper') return;
+  void rgms.ingestSegment({
+    id: meta.id,
+    type: meta.type,
+    title: meta.title,
+    subtitle: meta.subtitle,
+    sourceUrl: meta.sourceUrl,
+    sourceLabel: meta.sourceLabel,
+    airedAt: meta.createdAt || new Date().toISOString(),
+    durationSec: meta.durationSec,
+    hosts: (meta.hosts || []).map((h) => h.name),
+    lines: (meta.lines || []).map((l) => ({
+      speaker: l.speaker,
+      name: l.name,
+      text: l.text,
+      startSec: l.startSec,
+      endSec: l.endSec,
+    })),
+  });
+}
 const larryActivityFeed = new LarryActivityFeed(STATE_DIR);
 
 const SHOUTOUT_STATE_FILE = join(STATE_DIR, 'shoutout-cities.json');
@@ -1326,18 +1350,22 @@ FORMAT RULES (STRICT):
   );
   const liveHexLine = await buildLiveHexPromptLine();
   const larryActivityBlock = isLarryGuest ? await larryActivityFeed.buildPromptBlock('talk').catch(() => '') : '';
-  const fredMemBlock = await fredMemory
-    .buildPromptBlock(`${topic.title} ${topic.subtitle} ${topic.angle}`, {
-      ollamaUrl: OLLAMA_URL,
-      embedModel: process.env.OLLAMA_EMBED_MODEL || 'nomic-embed-text',
-    })
-    .catch(() => '');
+  const [fredMemBlock, rgmsBeefBlock, rgmsRecallBlock] = await Promise.all([
+    fredMemory
+      .buildPromptBlock(`${topic.title} ${topic.subtitle} ${topic.angle}`, {
+        ollamaUrl: OLLAMA_URL,
+        embedModel: process.env.OLLAMA_EMBED_MODEL || 'nomic-embed-text',
+      })
+      .catch(() => ''),
+    rgms.getBeefPrompt([host1.name, host2.name]).catch(() => ''),
+    rgms.buildRecallPromptBlock(`${topic.title} ${topic.subtitle}`, { limit: 3 }).catch(() => ''),
+  ]);
 
   const convoVibe = nextConvoVibe();
   const canonicalFactAnchor = buildCanonicalFactAnchor();
   const user = `${canonicalFactAnchor}
 
-${loreBlock}${liveHexLine ? `\n${liveHexLine}` : ''}${larryActivityBlock ? `\n\n${larryActivityBlock}` : ''}${fredMemBlock ? `\n\n${fredMemBlock}` : ''}
+${loreBlock}${liveHexLine ? `\n${liveHexLine}` : ''}${larryActivityBlock ? `\n\n${larryActivityBlock}` : ''}${rgmsBeefBlock ? `\n\n${rgmsBeefBlock}` : ''}${rgmsRecallBlock ? `\n\n${rgmsRecallBlock}` : ''}${fredMemBlock ? `\n\n${fredMemBlock}` : ''}
 
 ESTIMATED ON-AIR ATLANTA TIME (rounded to nearest 5 min): ${atlantaNow} Eastern Time (${timeOfDayGuard}; if mentioning time, refer to it casually like "around ${atlantaNow.split(', ').pop()}" rather than claiming an exact minute)
 TOPIC: ${topic.title}
@@ -1480,6 +1508,7 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
     lines: timeline,
   };
   await writeFileAtomic(join(targetDir, `${id}.json`), JSON.stringify(meta, null, 2));
+  ingestSegmentToRgms(meta);
   await loreJournal
     .record([host1.name, host2.name], `${host1.name} and ${host2.name} riffed on "${topic.title.slice(0, 72)}" on air.`)
     .catch(() => {});
@@ -1563,6 +1592,7 @@ async function buildStationDeepDiveSegment(
     lines: timeline,
   };
   await writeFileAtomic(join(targetDir, `${id}.json`), JSON.stringify(meta, null, 2));
+  ingestSegmentToRgms(meta);
   console.log(
     `[producer] built HAND-CRAFTED DEEP DIVE (${episode.partNumber}/${episode.totalParts}) ${id} (${durationSec.toFixed(1)}s, ${turnCount} turns, ${sfxCount} SFX, voices=${host1.name}:${host1.voice} + ${host2.name}:${host2.voice}) — ${episode.title}`,
   );
@@ -2304,6 +2334,7 @@ Write the FULL 18-to-22-turn (780-960 word, 4-to-5-minute) "DEV BAIT! Drop Your 
     lines: timeline,
   };
   await writeFileAtomic(join(PRIORITY_DIR, `${id}.json`), JSON.stringify(meta, null, 2));
+  ingestSegmentToRgms(meta);
   console.log(
     `[producer] built DEV BAIT REPO REVIEW ${id} (${durationSec.toFixed(1)}s, ${capped.length} turns, ${sfxCount} SFX, voices=${pair.host1.name}:${pair.host1.voice} + Larry:${pair.host2.voice}) — ${brief.fullName}`,
   );
@@ -2468,16 +2499,20 @@ FORMAT RULES (STRICT):
 - Always speak nixfred subdomains as "<website> dot nix fred dot com".`;
 
   const qaLarryActivityBlock = await larryActivityFeed.buildPromptBlock('qa').catch(() => '');
-  const qaFredMemBlock = await fredMemory
-    .buildPromptBlock(q.question, {
-      ollamaUrl: OLLAMA_URL,
-      embedModel: process.env.OLLAMA_EMBED_MODEL || 'nomic-embed-text',
-      recentLimit: isBoss ? 4 : 2,
-      relatedLimit: isBoss ? 3 : 2,
-    })
-    .catch(() => '');
+  const [qaFredMemBlock, qaRgmsBlock, qaBeefBlock] = await Promise.all([
+    fredMemory
+      .buildPromptBlock(q.question, {
+        ollamaUrl: OLLAMA_URL,
+        embedModel: process.env.OLLAMA_EMBED_MODEL || 'nomic-embed-text',
+        recentLimit: isBoss ? 4 : 2,
+        relatedLimit: isBoss ? 3 : 2,
+      })
+      .catch(() => ''),
+    rgms.buildRecallPromptBlock(q.question, { limit: 4 }).catch(() => ''),
+    rgms.getBeefPrompt([host1.name, host2.name]).catch(() => ''),
+  ]);
   const user = `${buildCanonicalFactAnchor()}
-${qaFredMemBlock ? `\n${qaFredMemBlock}\n` : ''}
+${qaRgmsBlock ? `\n${qaRgmsBlock}\n` : ''}${qaFredMemBlock ? `\n${qaFredMemBlock}\n` : ''}${qaBeefBlock ? `\n${qaBeefBlock}\n` : ''}
 LISTENER NAME: ${isBoss ? 'Fred (verified direct studio line)' : isImpersonator ? `UNVERIFIED IMPOSTOR claiming to be "${claimedFakeName}" (NOT THE REAL FRED!)` : q.name}
 LISTENER LOCATION: ${loc || 'online'}
 LISTENER MESSAGE / QUESTION (READ AND DIRECTLY ADDRESS THIS EXACT MESSAGE — EVERY NAME AND DETAIL IN IT!):
@@ -2712,6 +2747,13 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
         { ollamaUrl: OLLAMA_URL, embedModel: process.env.OLLAMA_EMBED_MODEL || 'nomic-embed-text' },
       )
       .catch(() => {});
+    void rgms.recordFredComment({
+      source: hasCallerAudio ? 'voice-call' : /youtube/i.test(loc) ? 'youtube-verified' : 'studio-line',
+      comment: q.question,
+      urls: q.sources || [],
+      hosts: [host1.name, host2.name],
+      replySummary,
+    });
   }
 
   const hostsList: HostInfo[] = hasCallerAudio
@@ -2755,6 +2797,7 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
     lines: timeline,
   };
   await writeFileAtomic(join(PRIORITY_DIR, `${id}.json`), JSON.stringify(meta, null, 2));
+  ingestSegmentToRgms(meta);
   await recordQaHistory(q.question, timeline);
 
   // Standing Fred Rule (2026-11-30): ALWAYS auto-bookmark EVERY Verified Fred special / X spotlight

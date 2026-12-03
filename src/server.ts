@@ -18,6 +18,8 @@ import {
 import { readFactCheckStatsFromDisk } from './fact-check.ts';
 import { FredLongTermMemory } from './fred-memory.ts';
 import { isInternalNonListener, ListenerGeoAtlas } from './listener-geo.ts';
+import { RgmsClient } from './rgms-client.ts';
+import { formatShortEtDate } from './rgms.ts';
 import {
   computeLiveCh2State,
   computeRangeSlice,
@@ -42,6 +44,7 @@ const QUESTIONS_DIR = join(STATE_DIR, 'questions');
 const TRANSCRIPTS_DIR = join(STATE_DIR, 'transcripts');
 const STUDIO_BANNER_FILE = join(STATE_DIR, 'studio-banner.json');
 const serverFredMemory = new FredLongTermMemory(STATE_DIR);
+const rgms = new RgmsClient();
 
 interface StudioBannerRecord {
   id: string;
@@ -1305,7 +1308,10 @@ Bun.serve({
     }
 
     if (path === '/api/health') {
-      const fcStats = await readFactCheckStatsFromDisk(STATE_DIR);
+      const [fcStats, rgmsHealth] = await Promise.all([
+        readFactCheckStatsFromDisk(STATE_DIR),
+        rgms.health(),
+      ]);
       return Response.json(
         {
           status: 'on-air',
@@ -1324,6 +1330,7 @@ Bun.serve({
                 lastCheckedAt: fcStats.lastCheckedAt,
               }
             : null,
+          rgms: rgmsHealth,
         },
         { headers: CORS_HEADERS },
       );
@@ -1398,8 +1405,9 @@ Bun.serve({
         durationMin,
       };
       await saveStudioBanner(rec);
-      // Persist into Fred's long-term host memory so hosts on air also remember what Fred posted!
+      // Persist into Fred's long-term host memory + RGMS so hosts on air also remember what Fred posted!
       void serverFredMemory.record({ source: 'studio-banner', comment: cleanText }).catch(() => {});
+      void rgms.recordFredComment({ source: 'studio-banner', comment: cleanText });
       console.log(`[studio-banner] Fred posted (${durationMin}m): "${cleanText}"`);
       return Response.json(
         { ok: true, banner: getActiveStudioBanner(nowMs) },
@@ -1417,6 +1425,132 @@ Bun.serve({
       await saveStudioBanner(null);
       console.log('[studio-banner] cleared by Fred');
       return Response.json({ ok: true, banner: null }, { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } });
+    }
+
+    // RGMS Public Read-Only Archive Search (search past broadcasts from days ago!)
+    if (path === '/api/rgms/search' && req.method === 'GET') {
+      const q = (url.searchParams.get('q') || '').trim();
+      const host = (url.searchParams.get('host') || '').trim() || undefined;
+      const days = Number(url.searchParams.get('days') || '0') || undefined;
+      const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit') || '20')));
+      const segments = await rgms.searchSegments({ q: q || undefined, host, days, limit });
+      return Response.json(
+        { ok: true, count: segments.length, segments },
+        { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
+      );
+    }
+
+    // Studio-Mode-Only "Comment on Any Past Segment" (from minutes or days ago via RGMS!)
+    if (path === '/api/comment-segment' && req.method === 'POST') {
+      if (!isDirectVerifiedFred(req, peerIp)) {
+        return Response.json(
+          { ok: false, error: 'Studio Mode required. Unlock Fred Studio Line first.' },
+          { status: 403, headers: CORS_HEADERS },
+        );
+      }
+      const body = (await req.json().catch(() => ({}))) as { segmentId?: string; clipId?: string; comment?: string };
+      const rawId = String(body?.segmentId || body?.clipId || '').trim();
+      const comment = String(body?.comment || '').replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim().slice(0, 420);
+      if (!rawId || comment.length < 3) {
+        return Response.json(
+          { ok: false, error: 'Provide both a segment ID and a comment (at least 3 characters).' },
+          { status: 400, headers: CORS_HEADERS },
+        );
+      }
+
+      // Resolve full archived segment from RGMS first, falling back to saved clips/airing JSON on disk
+      let seg = await rgms.getSegmentById(rawId);
+      if (!seg) {
+        const cleanId = rawId.replace(/^clip-/, '').replace(/[^a-zA-Z0-9._-]/g, '');
+        for (const candidatePath of [
+          join(STATE_DIR, 'clips', `clip-${cleanId}.json`),
+          join(AIRING_DIR, `${cleanId}.json`),
+        ]) {
+          try {
+            const raw = JSON.parse(await readFile(candidatePath, 'utf8')) as any;
+            if (raw && raw.title) {
+              seg = {
+                id: cleanId,
+                type: raw.type || 'talk',
+                title: String(raw.title),
+                subtitle: String(raw.subtitle || ''),
+                sourceUrl: String(raw.sourceUrl || ''),
+                sourceLabel: String(raw.sourceLabel || ''),
+                airedAt: String(raw.createdAt || new Date().toISOString()),
+                durationSec: Number(raw.durationSec || 0),
+                hosts: Array.isArray(raw.hosts)
+                  ? raw.hosts.map((h: any) => (typeof h === 'string' ? h : h?.name)).filter(Boolean)
+                  : [],
+                summary: '',
+                transcript: '',
+                lines: Array.isArray(raw.lines) ? raw.lines : [],
+              };
+              break;
+            }
+          } catch {}
+        }
+      }
+
+      if (!seg) {
+        return Response.json(
+          { ok: false, error: 'Could not find that past segment in RGMS or the Broadcast Library.' },
+          { status: 404, headers: CORS_HEADERS },
+        );
+      }
+
+      const whenEt = formatShortEtDate(seg.airedAt);
+      const hostsStr = seg.hosts.length ? seg.hosts.join(' and ') : 'the studio crew';
+      const sampleQuotes = (seg.lines || [])
+        .slice(0, 6)
+        .map((l) => `${l.name || l.speaker || 'Host'}: "${String(l.text || '').slice(0, 180)}"`)
+        .join(' | ');
+
+      const qId = `q-${Date.now()}-segcomment`;
+      const qRecord = {
+        id: qId,
+        name: 'Fred',
+        location: 'Atlanta, GA (Studio Direct Line)',
+        verifiedFred: true,
+        question: `Fred is commenting on our earlier segment "${seg.title}" (aired ${whenEt} with ${hostsStr}): "${comment}"`,
+        sources: seg.sourceUrl ? [seg.sourceUrl] : ['https://radio.nixfred.com/library'],
+        facts: [
+          `PAST SEGMENT BEING REFERENCED (FROM RGMS ARCHIVE): Title="${seg.title}" | Aired=${whenEt} | Hosts=${hostsStr}${seg.sourceUrl ? ` | URL=${seg.sourceUrl}` : ''}`,
+          sampleQuotes ? `EXACT QUOTES FROM THAT PAST SEGMENT: ${sampleQuotes}` : `SUMMARY OF THAT PAST SEGMENT: ${seg.summary || seg.subtitle}`,
+          `FRED'S DIRECT COMMENT ON THIS PAST SEGMENT: "${comment}" — Acknowledge the exact past segment by name and date (${whenEt}), quote or callback to what ${hostsStr} said in it, and have Larry + the co-host respond directly to Fred's reaction!`,
+        ],
+        createdAt: new Date().toISOString(),
+        askedAt: new Date().toISOString(),
+      };
+
+      await writeFileAtomic(join(QUESTIONS_DIR, `000000-boss-${qId}.json`), JSON.stringify(qRecord, null, 2));
+      void rgms.recordFredComment({
+        source: 'segment-comment',
+        comment,
+        segmentId: seg.id,
+        segmentTitle: seg.title,
+        urls: seg.sourceUrl ? [seg.sourceUrl] : [],
+        hosts: seg.hosts,
+      });
+      void serverFredMemory
+        .record({
+          source: 'studio-line',
+          comment: `[Re: "${seg.title}" (${whenEt})] ${comment}`,
+          urls: seg.sourceUrl ? [seg.sourceUrl] : [],
+          hosts: seg.hosts,
+        })
+        .catch(() => {});
+
+      console.log(`[rgms-comment] Fred commented on past segment ${seg.id} ("${seg.title}"): "${comment}"`);
+      return Response.json(
+        {
+          ok: true,
+          id: qId,
+          segmentTitle: seg.title,
+          airedAt: seg.airedAt,
+          message: `Queued on-air reaction to "${seg.title}"! Larry & crew will address your comment next.`,
+        },
+        { headers: CORS_HEADERS },
+      );
     }
 
     if (path === '/internal/rag/refresh' && req.method === 'POST') {

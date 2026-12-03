@@ -16,6 +16,7 @@ bun build --no-bundle "${ROOT_DIR}/src/producer.ts" --outdir /tmp/nixfm-deploy-c
 bun build --no-bundle "${ROOT_DIR}/src/news.ts" --outdir /tmp/nixfm-deploy-check >/dev/null
 bun build --no-bundle "${ROOT_DIR}/src/sources.ts" --outdir /tmp/nixfm-deploy-check >/dev/null
 bun build --no-bundle "${ROOT_DIR}/src/rag.ts" --outdir /tmp/nixfm-deploy-check >/dev/null
+bun build --no-bundle "${ROOT_DIR}/src/rgms-server.ts" --outdir /tmp/nixfm-deploy-check >/dev/null
 rm -rf /tmp/nixfm-deploy-check
 
 SSH_OPTS=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null)
@@ -68,8 +69,8 @@ if [[ "${WITH_RADIO}" -eq 1 ]]; then
     sudo systemctl restart nixfm-producer nixfm-web nixfm-radio
   '
 else
-  echo "==> Zero-drop restart: nixfm-producer + nixfm-web (Icecast2 & Liquidsoap untouched)"
-  ssh "${SSH_OPTS[@]}" "${VM_HOST}" 'sudo systemctl restart nixfm-producer nixfm-web'
+  echo "==> Zero-drop restart: nixfm-rgms + nixfm-producer + nixfm-web (Icecast2 & Liquidsoap untouched)"
+  ssh "${SSH_OPTS[@]}" "${VM_HOST}" 'if systemctl list-unit-files nixfm-rgms.service | grep -q nixfm-rgms; then sudo systemctl restart nixfm-rgms; fi && sudo systemctl restart nixfm-producer nixfm-web'
 fi
 
 sleep 2

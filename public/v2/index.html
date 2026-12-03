@@ -2573,6 +2573,20 @@
   </div>
 </div>
 
+<div id="segCommentModal" class="studio-modal-bg" role="dialog" aria-modal="true" aria-label="Comment on Past Segment via RGMS">
+  <div class="studio-modal amber">
+    <div class="sm-hdr">
+      <span class="sm-title">&#128172; COMMENT ON PAST SEGMENT (RGMS)</span>
+      <button type="button" class="drawer-close" id="segCommentClose">&#10005;</button>
+    </div>
+    <div id="segCommentTitle" style="font-size:13px;font-weight:800;color:#fff"></div>
+    <div class="dos-txt">RGMS pulls the exact past transcript &amp; quotes and queues Larry + the booth to react directly to your comment next!</div>
+    <input id="segCommentInp" class="ask-inp" type="text" maxlength="400" placeholder="Hey guys, following up on what you said here...">
+    <button id="segCommentSubmit" type="button" class="sm-rec-btn" style="background:linear-gradient(90deg,#ff9900,var(--amber));color:#170d00">SEND COMMENT TO STUDIO &rarr;</button>
+    <div id="segCommentStatus" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--amber);min-height:16px;text-align:center"></div>
+  </div>
+</div>
+
 <audio id="radioAudio" crossorigin="anonymous" preload="none"></audio>
 
 <script>
@@ -4586,6 +4600,7 @@ async function pollNowPlaying() {
         ${!r.isNext && r.type !== 'bumper' ? `
           <button type="button" class="q-mini" data-qx="${esc(r.id)}">&#9986; &#120143;</button>
           <button type="button" class="q-mini mp4" data-qmp4="${esc(r.id)}">&darr; MP4</button>
+          ${isBossViewer ? `<button type="button" class="q-mini mp4" data-qcomment="${esc(r.id)}" data-qtitle="${esc(r.title)}" title="Comment on this aired segment live on air via RGMS">&#128172;</button>` : ''}
           ${isBossViewer ? `<button type="button" class="q-mini bm ${bookmarkedIds.has(r.id) ? 'saved' : ''}" data-qbm="${esc(r.id)}">${bookmarkedIds.has(r.id) ? '&#9733;' : '&#9734;'}</button>` : ''}
         ` : ''}
         <span class="q-dur">${fmtTime(r.durationSec)}</span>
@@ -4599,9 +4614,52 @@ document.getElementById('queueList').addEventListener('click', (e) => {
   if (xBtn) { runPostToX(xBtn.getAttribute('data-qx'), xBtn); return; }
   const mBtn = e.target.closest?.('[data-qmp4]');
   if (mBtn) { runDownloadMp4(mBtn.getAttribute('data-qmp4'), mBtn); return; }
+  const cBtn = e.target.closest?.('[data-qcomment]');
+  if (cBtn) { openSegCommentModal(cBtn.getAttribute('data-qcomment'), cBtn.getAttribute('data-qtitle') || ''); return; }
   const bBtn = e.target.closest?.('[data-qbm]');
   if (bBtn) runBookmark(bBtn.getAttribute('data-qbm'), bBtn);
 });
+
+let segCommentTargetId = null;
+const segCommentModal = document.getElementById('segCommentModal');
+const segCommentInp = document.getElementById('segCommentInp');
+const segCommentStatus = document.getElementById('segCommentStatus');
+function openSegCommentModal(segId, title) {
+  if (!isBossViewer || !segId) return;
+  segCommentTargetId = segId;
+  document.getElementById('segCommentTitle').textContent = title || segId;
+  segCommentInp.value = '';
+  segCommentStatus.textContent = '';
+  segCommentModal.classList.add('open');
+  setTimeout(() => segCommentInp.focus(), 50);
+}
+function closeSegCommentModal() {
+  segCommentModal.classList.remove('open');
+  segCommentTargetId = null;
+}
+async function submitSegComment() {
+  if (!segCommentTargetId) return;
+  const comment = segCommentInp.value.trim();
+  if (comment.length < 3) { segCommentStatus.textContent = 'Type a quick comment first.'; return; }
+  segCommentStatus.textContent = 'Sending comment to studio via RGMS...';
+  try {
+    const r = await fetch('/api/comment-segment', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ segmentId: segCommentTargetId, comment }),
+    });
+    const d = await r.json();
+    if (!r.ok || !d.ok) throw new Error(d.error || 'Failed to queue comment');
+    closeSegCommentModal();
+    showToast('RGMS Segment Comment Queued!', d.message || 'Larry & crew will address your comment next.');
+  } catch (err) {
+    segCommentStatus.textContent = err?.message || 'Failed to send';
+  }
+}
+document.getElementById('segCommentClose')?.addEventListener('click', closeSegCommentModal);
+document.getElementById('segCommentSubmit')?.addEventListener('click', submitSegComment);
+segCommentInp?.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitSegComment(); });
+segCommentModal?.addEventListener('click', (e) => { if (e.target === segCommentModal) closeSegCommentModal(); });
 
 let syncAnchorElapsed = 0;
 let syncAnchorPerfMs = 0;
