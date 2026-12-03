@@ -92,6 +92,15 @@ describe('DEV BAIT! Drop Your Repo URL parsing, security & status store', () => 
       expect(share).toContain('https://x.com/intent/post?text=');
       expect(decodeURIComponent(share)).toContain('Dev Bait');
       expect(decodeURIComponent(share)).toContain('nixfred/NixFM');
+
+      const shareWithUser = buildDevBaitXShareUrl(
+        'Cherie05/Kavrune',
+        'https://radio.nixfred.com/clip/clip-kavrune',
+        null,
+        'arunvpp05',
+      );
+      expect(decodeURIComponent(shareWithUser)).toContain('by @arunvpp05');
+      expect(decodeURIComponent(shareWithUser)).toContain('https://radio.nixfred.com/clip/clip-kavrune');
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

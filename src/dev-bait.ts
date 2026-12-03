@@ -17,6 +17,7 @@ export interface ParsedGitHubRepo {
 
 export interface DevBaitRepoBrief {
   owner: string;
+  ownerXHandle?: string | null;
   repo: string;
   fullName: string;
   canonicalUrl: string;
@@ -175,6 +176,45 @@ export function sanitizeUntrustedRepoText(raw: string, maxLen = 2200): string {
     .slice(0, maxLen);
 }
 
+const ownerXHandleCache = new Map<string, { handle: string | null; at: number }>();
+
+/**
+ * Look up a GitHub owner's verified X/Twitter username from their public GitHub profile
+ * (`twitter_username` field). Cached 6h in memory; never guesses a GitHub login as an X handle.
+ */
+export async function lookupGitHubOwnerXHandle(owner: string): Promise<string | null> {
+  const cleanOwner = String(owner || '').trim();
+  if (!/^[A-Za-z0-9_.-]{1,40}$/.test(cleanOwner)) return null;
+  const key = cleanOwner.toLowerCase();
+  if (key === 'nixfred') return null;
+  const cached = ownerXHandleCache.get(key);
+  if (cached && Date.now() - cached.at < 6 * 3600_000) return cached.handle;
+
+  const ghHeaders: Record<string, string> = {
+    Accept: 'application/vnd.github+json',
+    'User-Agent': 'NIX-FM-DevBait/2.0 (https://radio.nixfred.com)',
+  };
+  const ghToken = (process.env.GITHUB_TOKEN || '').trim();
+  if (ghToken) ghHeaders.Authorization = `Bearer ${ghToken}`;
+
+  let handle: string | null = null;
+  try {
+    const res = await fetch(`https://api.github.com/users/${encodeURIComponent(cleanOwner)}`, {
+      headers: ghHeaders,
+      signal: AbortSignal.timeout(4500),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { twitter_username?: unknown };
+      const raw = String(data?.twitter_username || '').trim().replace(/^@+/, '');
+      if (/^[A-Za-z0-9_]{1,25}$/.test(raw) && raw.toLowerCase() !== 'nixfred') {
+        handle = raw;
+      }
+    }
+  } catch {}
+  ownerXHandleCache.set(key, { handle, at: Date.now() });
+  return handle;
+}
+
 export async function fetchGitHubRepoBrief(parsed: ParsedGitHubRepo): Promise<DevBaitRepoBrief> {
   const ghHeaders: Record<string, string> = {
     Accept: 'application/vnd.github+json',
@@ -199,10 +239,11 @@ export async function fetchGitHubRepoBrief(parsed: ParsedGitHubRepo): Promise<De
     throw new Error(`"${parsed.fullName}" is private — Dev Bait only reviews public GitHub repos.`);
   }
 
-  const [readmeRes, commitsRes, langsRes] = await Promise.all([
+  const [readmeRes, commitsRes, langsRes, ownerXHandle] = await Promise.all([
     fetch(`${base}/readme`, { headers: ghHeaders, signal: AbortSignal.timeout(6000) }).catch(() => null),
     fetch(`${base}/commits?per_page=5`, { headers: ghHeaders, signal: AbortSignal.timeout(6000) }).catch(() => null),
     fetch(`${base}/languages`, { headers: ghHeaders, signal: AbortSignal.timeout(5000) }).catch(() => null),
+    lookupGitHubOwnerXHandle(String(meta?.owner?.login || parsed.owner)).catch(() => null),
   ]);
 
   let readmeExcerpt = '';
@@ -258,6 +299,7 @@ export async function fetchGitHubRepoBrief(parsed: ParsedGitHubRepo): Promise<De
 
   return {
     owner: realOwner,
+    ownerXHandle,
     repo: realRepo,
     fullName,
     canonicalUrl: `https://github.com/${realOwner}/${realRepo}`,
@@ -326,8 +368,17 @@ export async function updateDevBaitStatus(
   return next;
 }
 
-export function buildDevBaitXShareUrl(repoFullName: string, clipUrl: string, inReplyToStatusId?: string | null): string {
-  const text = `I took the Dev Bait on NIX/FM and Larry just did a full 4-minute on-air review of my repo ${repoFullName}! Drop your own GitHub repo at radio.nixfred.com to get yours + an auto-downloaded MP4.\n\nListen: ${clipUrl}`;
+export function buildDevBaitXShareUrl(
+  repoFullName: string,
+  clipUrl: string,
+  inReplyToStatusId?: string | null,
+  xHandle?: string | null,
+): string {
+  const cleanHandle = String(xHandle || '').trim().replace(/^@+/, '');
+  const handleTag = /^[A-Za-z0-9_]{1,25}$/.test(cleanHandle) && cleanHandle.toLowerCase() !== 'nixfred'
+    ? ` by @${cleanHandle}`
+    : '';
+  const text = `I took the Dev Bait on NIX/FM and Larry just did a full 4-minute on-air review of ${repoFullName}${handleTag}! Drop your own GitHub repo at radio.nixfred.com to get yours + an auto-downloaded MP4.\n\nListen: ${clipUrl}`;
   const replyParam = inReplyToStatusId ? `in_reply_to=${encodeURIComponent(inReplyToStatusId)}&` : '';
   return `https://x.com/intent/post?${replyParam}text=${encodeURIComponent(text)}`;
 }

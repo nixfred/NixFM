@@ -2341,7 +2341,8 @@ Write the FULL 18-to-22-turn (780-960 word, 4-to-5-minute) glowing, upbeat "DEV 
   const items: StitchItem[] = ensureSegmentSfx(devBaitFc.turns, 'talk', 3, 4);
 
   const segTitle = `DEV BAIT! ${brief.fullName} (Drop Your Repo Review)`;
-  const segSub = `${brief.primaryLanguage || 'Open Source'} · ${brief.stars}★ · Full Larry Review + Auto-MP4 · ${brief.canonicalUrl}`;
+  const xTag = brief.ownerXHandle ? ` (@${brief.ownerXHandle})` : '';
+  const segSub = `${brief.primaryLanguage || 'Open Source'} · ${brief.stars}★${xTag} · Full Larry Review + Auto-MP4 · ${brief.canonicalUrl}`;
   const artPromise = artEngine
     .generateSegmentArt(
       {

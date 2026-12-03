@@ -2759,7 +2759,12 @@ Bun.serve({
             const clipUrl = `${publicOrigin}/clip/${clipId}`;
             const mp4Url = `${publicOrigin}/clips/${clipId}.mp4`;
             const downloadUrl = `/api/dev-bait/download/${clipId}?repo=${encodeURIComponent(slug)}`;
-            const xShareUrl = buildDevBaitXShareUrl(body.repoFullName || body.title || 'my repo', clipUrl);
+            const xShareUrl = buildDevBaitXShareUrl(
+              body.repoFullName || body.title || 'my repo',
+              clipUrl,
+              bookmark.xStatusId,
+              bookmark.xHandle,
+            );
             await updateDevBaitStatus(STATE_DIR, devBaitId, {
               status: 'ready',
               stageLabel: 'READY! Saved to Broadcast Library & MP4 auto-downloading now!',

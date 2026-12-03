@@ -119,13 +119,32 @@ export function trackSlug(track: number, title: string): string {
   return `nixfm-omarchy-${pad}-${clean || 'track'}`;
 }
 
+function extractTrackXHandle(track: { xHandle?: string | null; creatorBio?: string; creatorLinks?: string[] }): string | null {
+  const explicit = String(track.xHandle || '').trim().replace(/^@+/, '');
+  if (/^[A-Za-z0-9_]{1,25}$/.test(explicit) && explicit.toLowerCase() !== 'nixfred') return explicit;
+  for (const link of track.creatorLinks || []) {
+    const lm = /^https?:\/\/(?:(?:www|mobile)\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,25})(?:\/|$|\?)/i.exec(String(link || '').trim());
+    if (lm?.[1] && !['nixfred', 'i', 'intent', 'share', 'home'].includes(lm[1].toLowerCase())) return lm[1];
+  }
+  const bio = String(track.creatorBio || '');
+  // Match explicit X handles ("GitHub/X @handle", "X @handle", "x.com/handle", or secondary "/ @handle")
+  const m =
+    /(?:GitHub\/X|X(?:\s+handle)?|Twitter)\s*@([A-Za-z0-9_]{2,25})\b/i.exec(bio) ||
+    /x\.com\/([A-Za-z0-9_]{2,25})\b/i.exec(bio) ||
+    /GitHub\s+@[A-Za-z0-9_-]+\s*\/\s*@([A-Za-z0-9_]{2,25})\b/i.exec(bio);
+  if (m?.[1] && m[1].toLowerCase() !== 'nixfred') return m[1];
+  return null;
+}
+
 export function buildCh2TrackXShareUrl(
-  track: { track: number; title: string; artist: string },
+  track: { track: number; title: string; artist: string; xHandle?: string | null; creatorBio?: string; creatorLinks?: string[] },
   publicOrigin: string,
 ): string {
   const pad = String(track.track).padStart(2, '0');
   const shareLink = `${publicOrigin.replace(/\/$/, '')}/?ch=2&track=${track.track}`;
-  const text = `Listening to #${pad} "${track.title}" by ${track.artist} on NIX/FM Channel 2: Official Omarchy Radio Behind the Music (hosted by @nixfred)! Full 33 to 1 countdown + free MP4 downloads:\n\n${shareLink}`;
+  const xHandle = extractTrackXHandle(track);
+  const artistCredit = xHandle ? `${track.artist} (@${xHandle})` : track.artist;
+  const text = `Listening to #${pad} "${track.title}" by ${artistCredit} on NIX/FM Channel 2: Official Omarchy Radio Behind the Music (hosted by @nixfred)! Full 33 to 1 countdown + free MP4 downloads:\n\n${shareLink}`;
   return `https://x.com/intent/tweet?text=${encodeURIComponent(text)}`;
 }
 
@@ -294,7 +313,7 @@ export function computeLiveCh2State(
         downloadMp4Url: `/api/ch2/track/${num}/download.mp4`,
         videoUrl: `/api/ch2/track/${num}/video.mp4`,
         audioUrl: `/api/ch2/track/${num}/audio.mp3`,
-        xShareUrl: buildCh2TrackXShareUrl({ track: num, title: l.title, artist: l.artist }, publicOrigin),
+        xShareUrl: buildCh2TrackXShareUrl({ track: num, title: l.title, artist: l.artist, creatorBio: l.creatorBio, creatorLinks: l.creatorLinks }, publicOrigin),
       };
     })
     .filter((x): x is NonNullable<typeof x> => x !== null);
@@ -337,7 +356,7 @@ export function computeLiveCh2State(
       audioUrl: active.track != null ? `/api/ch2/track/${active.track}/audio.mp3` : null,
       mp4Bytes: activeManifest?.mp4Bytes || 0,
       xShareUrl: active.track != null
-        ? buildCh2TrackXShareUrl({ track: active.track, title: active.title, artist: active.artist }, publicOrigin)
+        ? buildCh2TrackXShareUrl({ track: active.track, title: active.title, artist: active.artist, creatorBio: activeLore?.creatorBio, creatorLinks: activeLore?.creatorLinks }, publicOrigin)
         : `https://x.com/intent/tweet?text=${encodeURIComponent(`Tuning into NIX/FM Channel 2: Official Omarchy Radio Behind the Music (33 to 1 countdown hosted by @nixfred)!\n\n${publicOrigin.replace(/\/$/, '')}/?ch=2`)}`,
     },
     next: nextTrackItem

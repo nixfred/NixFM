@@ -42,6 +42,22 @@ describe('Global Segment X Share Links (buildClipXShare + /clip/:id)', () => {
     expect(profRes.xHandle).toBe('OldJobobo');
     expect(profRes.xStatusId).toBeNull();
     expect(profRes.xShareUrl).not.toContain('in_reply_to=');
+    expect(profRes.xShareText).toContain('(@OldJobobo)');
+
+    // Explicit clip.xHandle (e.g. discovered from GitHub twitter_username) is ALWAYS included in X post text!
+    const ghHandleRes = buildClipXShare(
+      {
+        clipId: 'clip-000000-boss-kavrune-1796306504194',
+        title: "Kavrune v0.1.0 Preview: Arun VPP's Anti-Electron C++20 USB Creator",
+        subtitle: 'Claire, Devon & Larry code review',
+        sourceUrl: 'https://github.com/Cherie05/Kavrune',
+        xHandle: 'arunvpp05',
+      },
+      'https://radio.nixfred.com/clip/clip-000000-boss-kavrune-1796306504194',
+    );
+    expect(ghHandleRes.xHandle).toBe('arunvpp05');
+    expect(ghHandleRes.xShareText).toContain('(@arunvpp05)');
+    expect(decodeURIComponent(ghHandleRes.xShareUrl)).toContain('(@arunvpp05)');
   });
 
   test('extracts X status IDs across mobile, twitter, fxtwitter, vxtwitter, fixupx, and i/web variants + caps at 280 chars', () => {

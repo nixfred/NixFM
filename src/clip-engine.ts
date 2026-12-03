@@ -6,7 +6,9 @@
 
 import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { lookupGitHubOwnerXHandle } from './dev-bait.ts';
 import type { HostInfo, SegmentMeta, TranscriptLine } from './producer.ts';
+import { parseGitHubRepoUrl } from './source-art.ts';
 
 export interface ClipRecord {
   clipId: string;
@@ -15,6 +17,7 @@ export interface ClipRecord {
   subtitle: string;
   sourceUrl: string;
   sourceLabel: string;
+  xHandle?: string | null;
   introBumperTitle: string;
   outroBumperTitle: string;
   introSec: number;
@@ -336,13 +339,28 @@ export class ClipEngine {
         endSec: Number((l.endSec || 0).toFixed(2)),
       }));
 
+      const safeSourceUrl = /^https?:\/\//i.test(meta.sourceUrl || '') ? meta.sourceUrl : 'https://radio.nixfred.com';
+      let resolvedXHandle = extractStoryXHandle({
+        sourceUrl: safeSourceUrl,
+        sourceLabel: meta.sourceLabel || '',
+        title: meta.title || '',
+        subtitle: meta.subtitle || '',
+      });
+      if (!resolvedXHandle) {
+        const gh = parseGitHubRepoUrl(safeSourceUrl);
+        if (gh) {
+          resolvedXHandle = await lookupGitHubOwnerXHandle(gh.owner).catch(() => null);
+        }
+      }
+
       const rec: ClipRecord = {
         clipId,
         segmentId,
         title: meta.title || 'NIX/FM Studio Clip',
         subtitle: meta.subtitle || 'NIX/FM · radio.nixfred.com',
-        sourceUrl: /^https?:\/\//i.test(meta.sourceUrl || '') ? meta.sourceUrl : 'https://radio.nixfred.com',
+        sourceUrl: safeSourceUrl,
         sourceLabel: meta.sourceLabel || 'NIX/FM Studio',
+        ...(resolvedXHandle ? { xHandle: resolvedXHandle } : {}),
         introBumperTitle: '',
         outroBumperTitle: outroRes.title,
         introSec: 0,
@@ -803,15 +821,21 @@ function escHtml(s: string): string {
 
 const X_HOST_PATTERN = '(?:(?:www|mobile)\\.)?(?:x|twitter|fxtwitter|vxtwitter|fixupx)\\.com';
 
-export function extractStoryXHandle(clip: Pick<ClipRecord, 'sourceUrl' | 'title' | 'subtitle'>): string | null {
+export function extractStoryXHandle(
+  clip: Pick<ClipRecord, 'sourceUrl' | 'title' | 'subtitle'> & { xHandle?: string | null; sourceLabel?: string | null },
+): string | null {
   const skip = new Set(['nixfred', 'bot', 'i', 'intent', 'share', 'home', 'explore', 'search', 'hashtag']);
+  const explicit = String(clip.xHandle || '').trim().replace(/^@+/, '');
+  if (/^[A-Za-z0-9_]{1,25}$/.test(explicit) && !skip.has(explicit.toLowerCase())) {
+    return explicit;
+  }
   const src = String(clip.sourceUrl || '').trim();
   const urlMatch = new RegExp(`^https?:\\/\\/${X_HOST_PATTERN}\\/([A-Za-z0-9_]{1,25})(?:\\/status(?:es)?\\/\\d+|\\/?(?:\\?.*)?$)`, 'i').exec(src);
   if (urlMatch?.[1] && !skip.has(urlMatch[1].toLowerCase())) {
     return urlMatch[1];
   }
-  for (const field of [clip.title || '', clip.subtitle || '']) {
-    const matches = String(field).matchAll(/@([A-Za-z0-9_]{2,25})\b/g);
+  for (const field of [clip.title || '', clip.subtitle || '', clip.sourceLabel || '']) {
+    const matches = String(field).matchAll(/(?:^|[^A-Za-z0-9._%+-])@([A-Za-z0-9_]{2,25})\b/g);
     for (const m of matches) {
       if (m[1] && !skip.has(m[1].toLowerCase())) {
         return m[1];
@@ -851,7 +875,7 @@ function measureXLength(text: string): number {
 }
 
 export function buildClipXShare(
-  clip: Pick<ClipRecord, 'title' | 'subtitle' | 'sourceUrl'> & { clipId?: string },
+  clip: Pick<ClipRecord, 'title' | 'subtitle' | 'sourceUrl'> & { clipId?: string; xHandle?: string | null; sourceLabel?: string | null },
   shareUrl?: string,
 ): { xHandle: string | null; xStatusId: string | null; xShareText: string; xShareUrl: string; xReplyUrl: string | null; xStandaloneUrl: string } {
   const xHandle = extractStoryXHandle(clip);
