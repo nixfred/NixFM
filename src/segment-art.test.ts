@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { bumperCoverId, isPermanentArtId, SegmentArtEngine } from './segment-art.ts';
+import { analyzeArtPixelsRgb24, bumperCoverId, isPermanentArtId, SegmentArtEngine } from './segment-art.ts';
 
 describe('permanent bumper album cover cache', () => {
   test('bumperCoverId formats deterministic zero-padded track IDs', () => {
@@ -67,5 +67,45 @@ describe('permanent bumper album cover cache', () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+
+  test('analyzeArtPixelsRgb24 catches vertical stripe GPU glitches and blank frames while passing real imagery', () => {
+    const w = 64;
+    const h = 36;
+
+    // 1. Corrupted repeating vertical green/blue/gray stripes (exact ROCm failure pattern)
+    const striped = new Uint8Array(w * h * 3);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 3;
+        const band = x % 6;
+        striped[i] = band === 0 ? 20 : band === 3 ? 130 : 40;
+        striped[i + 1] = band === 2 ? 240 : band === 3 ? 130 : 30;
+        striped[i + 2] = band === 0 ? 245 : band === 3 ? 130 : 40;
+      }
+    }
+    const badStripe = analyzeArtPixelsRgb24(striped, w, h);
+    expect(badStripe.ok).toBe(false);
+    expect(badStripe.reason).toContain('vertical stripe');
+
+    // 2. Solid/blank collapsed frame
+    const blank = new Uint8Array(w * h * 3).fill(12);
+    const badBlank = analyzeArtPixelsRgb24(blank, w, h);
+    expect(badBlank.ok).toBe(false);
+    expect(badBlank.reason).toContain('blank/flat');
+
+    // 3. Normal 2D editorial scene (smoothly varying horizontally & vertically with rich contrast)
+    const clean = new Uint8Array(w * h * 3);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 3;
+        clean[i] = Math.min(255, Math.floor((x / w) * 140 + (y / h) * 80));
+        clean[i + 1] = Math.min(255, Math.floor(40 + Math.sin(x * 0.25) * 35 + (y / h) * 150));
+        clean[i + 2] = Math.min(255, Math.floor(200 - (y / h) * 130 + Math.cos(y * 0.3) * 30));
+      }
+    }
+    const good = analyzeArtPixelsRgb24(clean, w, h);
+    expect(good.ok).toBe(true);
+    expect(good.reason).toBeNull();
   });
 });

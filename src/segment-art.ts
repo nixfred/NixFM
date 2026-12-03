@@ -59,6 +59,101 @@ async function runCmd(args: string[]): Promise<{ code: number; stdout: string; s
   return { code, stdout, stderr };
 }
 
+async function runCmdBytes(args: string[]): Promise<{ code: number; stdout: Uint8Array; stderr: string }> {
+  const p = Bun.spawn(args, { stdout: 'pipe', stderr: 'pipe' });
+  const [stdoutBuf, stderr, code] = await Promise.all([
+    new Response(p.stdout).arrayBuffer(),
+    new Response(p.stderr).text(),
+    p.exited,
+  ]);
+  return { code, stdout: new Uint8Array(stdoutBuf), stderr };
+}
+
+export interface ArtHealthReport {
+  ok: boolean;
+  reason: string | null;
+  std: number;
+  rowDiff: number;
+  colDiff: number;
+  stripeRatio: number;
+}
+
+/**
+ * Pure pixel-level corruption detector for local ROCm/GPU diffusion renders.
+ * Catches repeating vertical/horizontal stripe collapses (ROCm VAE/attention glitches
+ * where colDiff >> rowDiff, e.g. C/R = 6..70 vs 0.4..1.5 on clean art) and solid/blank frames.
+ */
+export function analyzeArtPixelsRgb24(rgb: Uint8Array, w: number, h: number): ArtHealthReport {
+  const expected = w * h * 3;
+  if (w < 8 || h < 8 || rgb.length < expected) {
+    return { ok: false, reason: 'truncated or unreadable image buffer', std: 0, rowDiff: 0, colDiff: 0, stripeRatio: 0 };
+  }
+  let sum = 0;
+  let sq = 0;
+  for (let i = 0; i < expected; i++) {
+    const v = rgb[i]!;
+    sum += v;
+    sq += v * v;
+  }
+  const mean = sum / expected;
+  const std = Math.sqrt(Math.max(0, sq / expected - mean * mean));
+
+  let colSum = 0;
+  for (let y = 0; y < h; y++) {
+    const rowOff = y * w * 3;
+    for (let x = 0; x < w - 1; x++) {
+      const a = rowOff + x * 3;
+      colSum +=
+        Math.abs(rgb[a]! - rgb[a + 3]!) +
+        Math.abs(rgb[a + 1]! - rgb[a + 4]!) +
+        Math.abs(rgb[a + 2]! - rgb[a + 5]!);
+    }
+  }
+  let rowSum = 0;
+  for (let y = 0; y < h - 1; y++) {
+    const r1 = y * w * 3;
+    const r2 = (y + 1) * w * 3;
+    for (let i = 0; i < w * 3; i++) {
+      rowSum += Math.abs(rgb[r1 + i]! - rgb[r2 + i]!);
+    }
+  }
+  const colDiff = colSum / (h * (w - 1) * 3);
+  const rowDiff = rowSum / ((h - 1) * w * 3);
+  const vRatio = colDiff / Math.max(rowDiff, 0.05);
+  const hRatio = rowDiff / Math.max(colDiff, 0.05);
+  const stripeRatio = Number(Math.max(vRatio, hRatio).toFixed(2));
+  const out = {
+    std: Number(std.toFixed(1)),
+    rowDiff: Number(rowDiff.toFixed(2)),
+    colDiff: Number(colDiff.toFixed(2)),
+    stripeRatio,
+  };
+
+  if (std < 8) {
+    return { ok: false, reason: `blank/flat render (std=${out.std})`, ...out };
+  }
+  if (vRatio >= 4.2 && colDiff >= 6) {
+    return { ok: false, reason: `vertical stripe GPU corruption (C/R=${vRatio.toFixed(2)}, colDiff=${out.colDiff})`, ...out };
+  }
+  if (hRatio >= 5.5 && rowDiff >= 6) {
+    return { ok: false, reason: `horizontal stripe GPU corruption (R/C=${hRatio.toFixed(2)}, rowDiff=${out.rowDiff})`, ...out };
+  }
+  return { ok: true, reason: null, ...out };
+}
+
+export async function validateRenderedArtFile(imagePath: string): Promise<ArtHealthReport> {
+  const w = 64;
+  const h = 36;
+  const { code, stdout } = await runCmdBytes([
+    'ffmpeg', '-v', 'error', '-i', imagePath,
+    '-vf', `scale=${w}:${h}`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-',
+  ]);
+  if (code !== 0 || stdout.length < w * h * 3) {
+    return { ok: false, reason: 'ffmpeg could not decode rendered artwork', std: 0, rowDiff: 0, colDiff: 0, stripeRatio: 0 };
+  }
+  return analyzeArtPixelsRgb24(stdout, w, h);
+}
+
 function trimWordBoundary(s: string, maxLen: number): string {
   const clean = s.replace(/\s+/g, ' ').trim();
   if (clean.length <= maxLen) return clean;
@@ -310,81 +405,97 @@ export class SegmentArtEngine {
       }
 
       const prompt = await buildPromptWithOllama(req, ollamaChat);
-      const seed = Math.floor(Math.random() * 2_000_000_000) + 1;
+      const rawPng = join(workDir, 'raw.png');
+      let lastRejectReason = '';
 
-      const payload = {
-        data: [
-          MOSS_MODEL,
-          prompt,
-          NEGATIVE_PROMPT,
-          368, // height (16:9)
-          640, // width (16:9)
-          8, // steps (~42s warm on Radeon 8060S hybrid GTT)
-          3.0, // CFG
-          5.0, // shift
-          seed,
-          1, // batch images
-          '22', // skip layers
-          '', // SLG layers
-          0.0, // SLG scale
-          0.0, // SLG start
-          1.0, // SLG end
-          'hybrid', // keeps DiT in GPU GTT, streams text encoder from disk (~1.2GB CT RAM, zero OOM!)
-          false,
-        ],
-      };
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        const seed = Math.floor(Math.random() * 2_000_000_000) + 1;
+        // On retry after a corrupted frame, vary negative prompt slightly to bypass any stale embed cache entry
+        const negPrompt = attempt === 1 ? NEGATIVE_PROMPT : `${NEGATIVE_PROMPT}, vertical stripes, color bars, glitch bars`;
+        const payload = {
+          data: [
+            MOSS_MODEL,
+            prompt,
+            negPrompt,
+            368, // height (16:9)
+            640, // width (16:9)
+            8, // steps (~22-42s warm on Radeon 8060S hybrid GTT)
+            3.0, // CFG
+            5.0, // shift
+            seed,
+            1, // batch images
+            '22', // skip layers
+            '', // SLG layers
+            0.0, // SLG scale
+            0.0, // SLG start
+            1.0, // SLG end
+            'hybrid', // keeps DiT in GPU GTT, streams text encoder from disk (~1.2GB CT RAM, zero OOM!)
+            false,
+          ],
+        };
 
-      const submitRes = await fetch(`${MOSS_URL}/gradio_api/call/generate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(15_000),
-      });
-      if (!submitRes.ok) {
-        throw new Error(`MOSS-Image submit HTTP ${submitRes.status}`);
-      }
-      const submitData = (await submitRes.json()) as { event_id?: string };
-      const eventId = submitData.event_id;
-      if (!eventId) throw new Error('MOSS-Image returned no event_id');
+        const submitRes = await fetch(`${MOSS_URL}/gradio_api/call/generate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(15_000),
+        });
+        if (!submitRes.ok) {
+          throw new Error(`MOSS-Image submit HTTP ${submitRes.status}`);
+        }
+        const submitData = (await submitRes.json()) as { event_id?: string };
+        const eventId = submitData.event_id;
+        if (!eventId) throw new Error('MOSS-Image returned no event_id');
 
-      // Wait for Gradio SSE stream completion (cold load ~83s, warm render ~42s)
-      const sseRes = await fetch(`${MOSS_URL}/gradio_api/call/generate/${encodeURIComponent(eventId)}`, {
-        signal: AbortSignal.timeout(150_000),
-      });
-      if (!sseRes.ok) {
-        throw new Error(`MOSS-Image stream HTTP ${sseRes.status}`);
-      }
-      const sseBody = await sseRes.text();
-      if (sseBody.includes('event: error')) {
-        throw new Error(`MOSS-Image generation error: ${sseBody.slice(-240)}`);
-      }
-      const lines = sseBody.split(/\r?\n/);
-      let imagePath = '';
-      for (let i = 0; i < lines.length; i++) {
-        if (lines[i]?.trim() === 'event: complete') {
-          const dataLine = lines[i + 1] || '';
-          const m = dataLine.match(/^data:\s*(.+)$/);
-          if (m?.[1]) {
-            const parsed = JSON.parse(m[1]);
-            const p = parsed?.[0]?.[0]?.image?.path;
-            if (typeof p === 'string' && p.length > 0) {
-              imagePath = p;
-              break;
+        // Wait for Gradio SSE stream completion (cold load ~83s, warm render ~22-42s)
+        const sseRes = await fetch(`${MOSS_URL}/gradio_api/call/generate/${encodeURIComponent(eventId)}`, {
+          signal: AbortSignal.timeout(150_000),
+        });
+        if (!sseRes.ok) {
+          throw new Error(`MOSS-Image stream HTTP ${sseRes.status}`);
+        }
+        const sseBody = await sseRes.text();
+        if (sseBody.includes('event: error')) {
+          throw new Error(`MOSS-Image generation error: ${sseBody.slice(-240)}`);
+        }
+        const lines = sseBody.split(/\r?\n/);
+        let imagePath = '';
+        for (let i = 0; i < lines.length; i++) {
+          if (lines[i]?.trim() === 'event: complete') {
+            const dataLine = lines[i + 1] || '';
+            const m = dataLine.match(/^data:\s*(.+)$/);
+            if (m?.[1]) {
+              const parsed = JSON.parse(m[1]);
+              const p = parsed?.[0]?.[0]?.image?.path;
+              if (typeof p === 'string' && p.length > 0) {
+                imagePath = p;
+                break;
+              }
             }
           }
         }
-      }
-      if (!imagePath || imagePath.includes('..') || /^https?:\/\//i.test(imagePath)) {
-        throw new Error('MOSS-Image completed without returning a safe image path');
+        if (!imagePath || imagePath.includes('..') || /^https?:\/\//i.test(imagePath)) {
+          throw new Error('MOSS-Image completed without returning a safe image path');
+        }
+
+        const imgRes = await fetch(`${MOSS_URL}/gradio_api/file=${encodeURI(imagePath)}`, {
+          signal: AbortSignal.timeout(15_000),
+        });
+        if (!imgRes.ok) throw new Error(`MOSS-Image file fetch HTTP ${imgRes.status}`);
+        await writeFile(rawPng, new Uint8Array(await imgRes.arrayBuffer()));
+
+        const health = await validateRenderedArtFile(rawPng);
+        if (health.ok) {
+          lastRejectReason = '';
+          break;
+        }
+        lastRejectReason = health.reason || 'corrupted GPU image';
+        console.warn(`[art] REJECTED corrupted MOSS-Image render for ${safeId} (attempt ${attempt}/2): ${lastRejectReason}`);
       }
 
-      const imgRes = await fetch(`${MOSS_URL}/gradio_api/file=${encodeURI(imagePath)}`, {
-        signal: AbortSignal.timeout(15_000),
-      });
-      if (!imgRes.ok) throw new Error(`MOSS-Image file fetch HTTP ${imgRes.status}`);
-
-      const rawPng = join(workDir, 'raw.png');
-      await writeFile(rawPng, new Uint8Array(await imgRes.arrayBuffer()));
+      if (lastRejectReason) {
+        throw new Error(`MOSS-Image returned corrupted artwork after retry (${lastRejectReason})`);
+      }
 
       const stagedJpg = join(workDir, `${safeId}.jpg`);
       const finalJpg = join(this.artDir, `${safeId}.jpg`);
