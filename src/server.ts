@@ -1941,13 +1941,13 @@ Bun.serve({
                   const titleM = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(fullHtml);
                   const title = sanitizeUntrustedRepoText(titleM?.[1] || publicSite.raw, 140) || publicSite.raw;
                   const metaM =
-                    /<meta[^>]+(?:name=["']description["']|property=["']og:description["'])[^>]+content=["']([^"']+)["']/i.exec(fullHtml) ||
-                    /<meta[^>]+content=["']([^"']+)["'][^>]+(?:name=["']description["']|property=["']og:description["'])/i.exec(fullHtml);
-                  const metaDesc = metaM ? sanitizeUntrustedRepoText(metaM[1]!, 400) : '';
+                    /<meta[^>]+(?:name=["']description["']|property=["']og:description["'])[^>]+content=(["'])([\s\S]*?)\1/i.exec(fullHtml) ||
+                    /<meta[^>]+content=(["'])([\s\S]*?)\1[^>]+(?:name=["']description["']|property=["']og:description["'])/i.exec(fullHtml);
+                  const metaDesc = metaM ? sanitizeUntrustedRepoText(metaM[2]!, 400) : '';
                   const ogTitleM =
-                    /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i.exec(fullHtml) ||
-                    /<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i.exec(fullHtml);
-                  const ogTitle = ogTitleM ? sanitizeUntrustedRepoText(ogTitleM[1]!, 140) : '';
+                    /<meta[^>]+property=["']og:title["'][^>]+content=(["'])([\s\S]*?)\1/i.exec(fullHtml) ||
+                    /<meta[^>]+content=(["'])([\s\S]*?)\1[^>]+property=["']og:title["']/i.exec(fullHtml);
+                  const ogTitle = ogTitleM ? sanitizeUntrustedRepoText(ogTitleM[2]!, 140) : '';
 
                   const bodyM = /<body[^>]*>([\s\S]*?)<\/body>/i.exec(fullHtml);
                   const bodyOnly = (bodyM ? bodyM[1]! : fullHtml)

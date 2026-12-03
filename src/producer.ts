@@ -1072,7 +1072,7 @@ async function stitchSpokenMp3Inner(
         'ffmpeg', '-y', '-v', 'error',
         '-f', 'lavfi',
         '-i', "aevalsrc='0.09*(sin(2*PI*440*t)+sin(2*PI*480*t))*(lt(t,0.45)+between(t,0.65,1.05))+0.07*sin(2*PI*1400*t)*between(t,1.12,1.16)':s=24000:d=1.22",
-        '-af', 'highpass=f=300,lowpass=f=3400,afade=t=in:st=0:d=0.02,afade=t=out:st=1.18:d=0.04,alimiter=limit=0.168:attack=1:release=35,pan=stereo|c0=0.50*c0|c1=0.50*c0',
+        '-af', 'highpass=f=300,lowpass=f=3400,afade=t=in:st=0:d=0.02,afade=t=out:st=1.18:d=0.04,alimiter=limit=0.168:attack=1:release=35:level=0,pan=stereo|c0=0.50*c0|c1=0.50*c0',
         '-ar', '24000', '-ac', '2', ringWav,
       ]);
       const dur = await probeDuration(ringWav);

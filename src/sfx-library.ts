@@ -160,7 +160,7 @@ export interface SfxSpec {
   postFilter?: string;
 }
 
-const DEFAULT_LIMITER = 'alimiter=limit=0.33:attack=2:release=40';
+const DEFAULT_LIMITER = 'alimiter=limit=0.33:attack=2:release=40:level=0';
 
 export const SFX_CATALOG: Record<SfxKind, SfxSpec> = {
   // === 1. CORE TAKEOVER / CYBER / GLITCH (8) ===
@@ -1532,7 +1532,7 @@ async function measureWavMeanDb(wavPath: string): Promise<number | null> {
 
 function getCacheDir(): string {
   const stateDir = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
-  return join(stateDir, 'sfx-cache', 'v2');
+  return join(stateDir, 'sfx-cache', 'v3');
 }
 
 async function renderSfxRaw(kind: SfxKind, outWav: string): Promise<number> {
@@ -1557,7 +1557,8 @@ async function renderSfxRaw(kind: SfxKind, outWav: string): Promise<number> {
 
     const measuredMean = await measureWavMeanDb(rawTmp);
     const gainDb = measuredMean !== null ? computeSfxCalibrationGainDb(measuredMean) : -6;
-    const calFilter = `volume=${gainDb.toFixed(2)}dB,alimiter=limit=${SFX_MAX_PEAK_LINEAR}:attack=1:release=35`;
+    // level=0 is CRITICAL: FFmpeg alimiter defaults to level=true (auto-makeup back to 0 dBFS!)
+    const calFilter = `volume=${gainDb.toFixed(2)}dB,alimiter=limit=${SFX_MAX_PEAK_LINEAR}:attack=1:release=35:level=0`;
     await runFfmpeg(['-i', rawTmp, '-af', calFilter, '-ar', '24000', '-ac', '1', outWav]);
     return spec.durationSec;
   } finally {
@@ -1623,17 +1624,17 @@ export async function applyVoiceEffect(
       'acrusher=level_in=1:level_out=0.95:bits=10:mode=log:aa=1,' +
       'aphaser=in_gain=0.85:out_gain=0.92:delay=2.0:decay=0.30:speed=1.6,' +
       'acompressor=threshold=-20dB:ratio=3:attack=10:release=140,' +
-      'alimiter=limit=0.78:attack=2:release=40';
+      'alimiter=limit=0.78:attack=2:release=40:level=0';
   } else if (effect === 'system') {
     af =
       'highpass=f=380,lowpass=f=3500,' +
       'aecho=0.85:0.8:20:0.16,flanger=delay=1.8:depth=1.2:speed=0.7,' +
-      'alimiter=limit=0.78:attack=2:release=40';
+      'alimiter=limit=0.78:attack=2:release=40:level=0';
   } else if (effect === 'glitch') {
     af =
       'highpass=f=220,lowpass=f=4800,' +
       'tremolo=f=14:d=0.35,' +
-      'alimiter=limit=0.80:attack=2:release=40';
+      'alimiter=limit=0.80:attack=2:release=40:level=0';
   }
 
   await runFfmpeg(['-i', inWav, '-af', af, '-ar', '24000', '-ac', '1', outWav]);
