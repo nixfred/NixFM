@@ -180,9 +180,9 @@ export class LarryDropInScheduler {
   readonly everyNTalks: number;
   private state: DropInState;
 
-  constructor(stateDir: string, everyN = Number(process.env.LARRY_DROPIN_EVERY_N || '15')) {
+  constructor(stateDir: string, everyN = Number(process.env.LARRY_DROPIN_EVERY_N || '9')) {
     this.statePath = join(stateDir, 'larry-dropin-state.json');
-    this.everyNTalks = Number.isFinite(everyN) && everyN >= 3 ? Math.floor(everyN) : 15;
+    this.everyNTalks = Number.isFinite(everyN) && everyN >= 3 ? Math.floor(everyN) : 9;
     this.state = { talksSinceLastDropIn: 0, cursor: 0, history: [] };
   }
 

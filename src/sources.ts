@@ -7,6 +7,7 @@
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CommunityPulseHarvester } from './community-pulse.ts';
+import { GithubTrendingHarvester } from './github-trending.ts';
 import { RealNewsHarvester } from './news.ts';
 import { OmarchyNewsHarvester } from './omarchy-news.ts';
 
@@ -816,6 +817,7 @@ export class UniverseHarvester {
   private newsMixTurn = 0;
   private newsHarvester = new RealNewsHarvester();
   private omarchyNewsHarvester = new OmarchyNewsHarvester();
+  private githubTrendingHarvester = new GithubTrendingHarvester(STATE_DIR);
   private communityPulse = new CommunityPulseHarvester();
 
   private async ensureDecksLoaded() {
@@ -1108,13 +1110,20 @@ export class UniverseHarvester {
     if (isNewsSlot) {
       this.newsMixTurn += 1;
       await this.saveDecksState();
-      // 1 of every 3 news slots = Omarchy Ecosystem News; 2 of every 3 = 7-Feed General Tech, Linux & AI Wire
-      // so "Who Shipped Today" never crowds back-to-back segments while the infinite news wire keeps every show brand new!
-      const isOmarchyNews = this.newsMixTurn % 3 === 1;
-      if (isOmarchyNews) {
+      // 3-way fresh live news mix:
+      // - slot 1: Omarchy Ecosystem News (PRs, Releases, Community Repos)
+      // - slot 2: Daily Top 3 Trending GitHub Repos (github.com/trending, spills to 7-feed wire once all 3 air today)
+      // - slot 0: 7-Feed Infinite Tech, Linux & AI Wire (The Register, Phoronix, HN, Lobste.rs, Ars, LWN, Simon Willison)
+      const newsMod = this.newsMixTurn % 3;
+      if (newsMod === 1) {
         const omTopic = await this.omarchyNewsHarvester.nextOmarchyNewsTopic().catch(() => null);
         if (omTopic) {
           return await this.markUsed(omTopic);
+        }
+      } else if (newsMod === 2) {
+        const trendTopic = await this.githubTrendingHarvester.nextTrendingTopic().catch(() => null);
+        if (trendTopic) {
+          return await this.markUsed(trendTopic);
         }
       }
       const newsTopic = await this.newsHarvester.nextRealNewsTopic();

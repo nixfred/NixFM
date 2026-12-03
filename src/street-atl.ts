@@ -885,9 +885,9 @@ export class StreetAtlScheduler {
     expertDeck: [],
   };
 
-  constructor(stateDir: string, everyNTalks = Number(process.env.STREET_ATL_EVERY_N_TALKS || '18')) {
+  constructor(stateDir: string, everyNTalks = Number(process.env.STREET_ATL_EVERY_N_TALKS || '10')) {
     this.statePath = join(stateDir, 'street-atl-state.json');
-    this.everyNTalks = Math.max(2, Number.isFinite(everyNTalks) ? everyNTalks : 18);
+    this.everyNTalks = Math.max(2, Number.isFinite(everyNTalks) ? everyNTalks : 10);
   }
 
   async load(): Promise<void> {

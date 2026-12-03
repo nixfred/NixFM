@@ -495,6 +495,20 @@
   }
   .booth-hosts { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
   .booth-hosts::-webkit-scrollbar { display: none; }
+  .booth-hosts.compact-booth {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    gap: 5px; overflow: visible;
+  }
+  .booth-hosts.compact-booth .host-chip {
+    padding: 3px 6px 3px 4px; gap: 5px; min-width: 0; width: 100%; overflow: hidden;
+  }
+  .booth-hosts.compact-booth .host-av,
+  .booth-hosts.compact-booth .guest-av {
+    width: 24px; height: 24px; font-size: 10px;
+  }
+  .booth-hosts.compact-booth .host-chip-meta { min-width: 0; overflow: hidden; }
+  .booth-hosts.compact-booth .host-chip-name { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .booth-hosts.compact-booth .host-chip-role { font-size: 8.5px; max-width: 100%; }
   .host-chip {
     display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px 4px 5px;
     border-radius: 999px; background: var(--panel2); border: 1.5px solid var(--border);
@@ -4610,6 +4624,7 @@ async function pollNowPlaying() {
           }
         });
         const initialsOf = (nm) => String(nm || 'G').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || 'G';
+        boothEl.classList.toggle('compact-booth', normalizedHosts.length >= 4);
         boothEl.innerHTML = normalizedHosts.length
           ? normalizedHosts.map((h) => {
               const p = h.profile;

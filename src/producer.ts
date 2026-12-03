@@ -42,6 +42,12 @@ import {
   type DeepDiveEpisodeScript,
 } from './station-deepdive.ts';
 import { buildStationIdSegment, StationIdScheduler, type StationIdDeps } from './station-id.ts';
+import {
+  buildRoundtableSegment,
+  ROUNDTABLE_TOPICS,
+  RoundtableScheduler,
+  type RoundtableDeps,
+} from './roundtable.ts';
 import { buildStreetAtlSegment, StreetAtlScheduler, type StreetAtlDeps } from './street-atl.ts';
 import { buildTakeoverSegment, TakeoverScheduler, type TakeoverDeps, type TakeoverFormat } from './takeover.ts';
 import {
@@ -113,7 +119,7 @@ async function estimateLeadMinutes(forPriority = false): Promise<number> {
   }
 }
 
-export type SpeakerSlot = 'host1' | 'host2' | 'announcer';
+export type SpeakerSlot = 'host1' | 'host2' | 'host3' | 'host4' | 'host5' | 'larry' | 'announcer';
 
 export interface HostInfo {
   slot: SpeakerSlot;
@@ -1251,8 +1257,8 @@ async function buildTalkSegment(
   const h1 = host1.name.toUpperCase();
   const h2 = host2.name.toUpperCase();
 
-  // Every 8th regular 2-host show (~12.5%, cut ~60% from every 3rd) becomes a Steel-Man Engineering Debate
-  const debateEvery = Math.max(3, Number(process.env.DEBATE_EVERY_N_TALKS || '8') || 8);
+  // Every 6th regular 2-host show becomes a Steel-Man Engineering Debate
+  const debateEvery = Math.max(3, Number(process.env.DEBATE_EVERY_N_TALKS || '6') || 6);
   const isDebate = !isLarryGuest && !isDeepDive && (++regularTalkCounter % debateEvery === 0);
   // Alternate closing hooks: odd shows remind listeners to press the clip button; even shows tease the exact next topic!
   const includeClipPromo = (++clipPromoCounter % 2 === 1);
@@ -2987,6 +2993,7 @@ async function main() {
   const larryMirrorScheduler = new LarryMirrorScheduler(STATE_DIR);
   const deepDiveScheduler = new StationDeepDiveScheduler(STATE_DIR);
   const streetAtlScheduler = new StreetAtlScheduler(STATE_DIR);
+  const roundtableScheduler = new RoundtableScheduler(STATE_DIR);
   await bumpers.load();
   await cast.load();
   await takeoverScheduler.load();
@@ -2995,6 +3002,7 @@ async function main() {
   await larryMirrorScheduler.load();
   await deepDiveScheduler.load();
   await streetAtlScheduler.load();
+  await roundtableScheduler.load();
   await artEngine.init();
   await loreJournal.load();
   await fredMemory.load();
@@ -3023,6 +3031,17 @@ async function main() {
     synthesizeTurn,
     probeDuration,
     runCmd,
+    generateArt: (req) => artEngine.generateSegmentArt(req, ollamaChat),
+  };
+  const roundtableDeps: RoundtableDeps = {
+    stateDir: STATE_DIR,
+    tmpDir: TMP_DIR,
+    queueDir: QUEUE_DIR,
+    priorityDir: PRIORITY_DIR,
+    larryVoice: LARRY_GUEST_VOICE,
+    ollamaChat,
+    stitchSpokenMp3,
+    scrubPrices,
     generateArt: (req) => artEngine.generateSegmentArt(req, ollamaChat),
   };
   const larryDropInDeps: LarryDropInDeps = {
@@ -3224,6 +3243,38 @@ async function main() {
       try {
         if (claim.q.isDevBait && claim.q.repoBrief) {
           await buildDevBaitSegment(seq, claim.q, cast);
+        } else if (
+          claim.q.verifiedFred &&
+          /\b(?:5|five)\s+hosts?\b|\bround\s*table\b/i.test(claim.q.question || '')
+        ) {
+          const wantsFredRoast = /\b(?:fred|roast|talk(?:ing)?\s+shit|shit\s+about\s+fred)\b/i.test(claim.q.question);
+          const minMatch = /\b(\d{1,2})\s*(?:min|minute)/i.exec(claim.q.question);
+          const targetMinutes = minMatch ? Math.max(4, Math.min(10, Number(minMatch[1]))) : 7;
+          const baseTopic = wantsFredRoast
+            ? ROUNDTABLE_TOPICS[0]!
+            : {
+                id: `custom-roundtable-${Date.now()}`,
+                title: `5-Host Studio Roundtable: ${claim.q.question.slice(0, 62)}`,
+                subtitle: '5 Hosts in the Booth · Direct Studio Roundtable',
+                premise: claim.q.question,
+                ratedR: /\b(?:shit|curse|fuck|rated[\s-]*r|roast|beef|angry|gloves?\s+off)\b/i.test(claim.q.question),
+                targetMinutes,
+                preferredHosts: ['Stuart', 'Devon', 'Vera', 'Claire', 'Larry'],
+              };
+          const rtMeta = await buildRoundtableSegment(
+            seq,
+            { ...baseTopic, targetMinutes },
+            roundtableDeps,
+            { priority: true, customPrompt: claim.q.question },
+          );
+          ingestSegmentToRgms(rtMeta);
+          // Auto-bookmark Verified Fred Roundtable into /library + MP4!
+          void fetch('http://127.0.0.1:7700/api/bookmarks', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ segmentId: rtMeta.id }),
+            signal: AbortSignal.timeout(45_000),
+          }).catch(() => {});
         } else {
           await buildListenerQaSegment(seq, claim.q, cast);
         }
@@ -3303,6 +3354,8 @@ async function main() {
         const runDeepDiveNow = !pollWinner && (await deepDiveScheduler.isDueFresh());
         const runStreetAtlNow = !pollWinner && !runDeepDiveNow && streetAtlScheduler.isDue();
         const runMirrorNow = !pollWinner && !runDeepDiveNow && !runStreetAtlNow && larryMirrorScheduler.isDue(lastSegmentWasSpecial);
+        const runRoundtableNow =
+          !pollWinner && !runDeepDiveNow && !runStreetAtlNow && !runMirrorNow && roundtableScheduler.isDue(lastSegmentWasSpecial);
         let runTakeoverNow = false;
 
         if (runDeepDiveNow) {
@@ -3315,9 +3368,40 @@ async function main() {
           await deepDiveScheduler.recordCompleted();
           await streetAtlScheduler.recordOtherTalk();
           await larryMirrorScheduler.recordOtherTalk();
+          await roundtableScheduler.recordOtherTalk();
           lastSegmentWasSpecial = true;
           pendingTopic = null;
           pendingTopicAttempts = 0;
+        } else if (runRoundtableNow) {
+          seq += 1;
+          await saveSeq(seq);
+          try {
+            const rtTopic = roundtableScheduler.nextTopic();
+            const rtMeta = await buildRoundtableSegment(seq, rtTopic, roundtableDeps, {
+              priority: false,
+              recordScheduler: roundtableScheduler,
+            });
+            ingestSegmentToRgms(rtMeta);
+            await takeoverScheduler.recordNormalTalk();
+            await larryDropInScheduler.recordRegularTalk();
+            await deepDiveScheduler.recordOtherTalk();
+            await streetAtlScheduler.recordOtherTalk();
+            await larryMirrorScheduler.recordOtherTalk();
+            lastSegmentWasSpecial = true;
+            pendingTopic = null;
+            pendingTopicAttempts = 0;
+          } catch (err) {
+            console.error(`[producer] roundtable render failed, falling back to regular talk: ${(err as Error).message}`);
+            const fallbackTopic = await harvester.nextTopic();
+            await buildTalkSegment(seq, fallbackTopic, cast, false, queuedNextTopic?.title);
+            await takeoverScheduler.recordNormalTalk();
+            await larryDropInScheduler.recordRegularTalk();
+            await deepDiveScheduler.recordOtherTalk();
+            await streetAtlScheduler.recordOtherTalk();
+            await larryMirrorScheduler.recordOtherTalk();
+            await roundtableScheduler.recordOtherTalk();
+            lastSegmentWasSpecial = false;
+          }
         } else if (runMirrorNow) {
           seq += 1;
           await saveSeq(seq);
@@ -3417,6 +3501,7 @@ async function main() {
               await deepDiveScheduler.recordOtherTalk();
               await streetAtlScheduler.recordOtherTalk();
               await larryMirrorScheduler.recordOtherTalk();
+              await roundtableScheduler.recordOtherTalk();
               lastSegmentWasSpecial = false;
             }
             pendingTopic = null;

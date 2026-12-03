@@ -861,9 +861,9 @@ export class StationDeepDiveScheduler {
   readonly everyNTalks: number;
   private state: DeepDiveState;
 
-  constructor(stateDir: string, everyN = Number(process.env.DEEPDIVE_EVERY_N_TALKS || '20')) {
+  constructor(stateDir: string, everyN = Number(process.env.DEEPDIVE_EVERY_N_TALKS || '14')) {
     this.statePath = join(stateDir, 'deepdive-state.json');
-    this.everyNTalks = Number.isFinite(everyN) && everyN >= 3 ? Math.floor(everyN) : 20;
+    this.everyNTalks = Number.isFinite(everyN) && everyN >= 3 ? Math.floor(everyN) : 14;
     this.state = { talksSinceLast: 0, cursor: 0, completedCount: 0 };
   }
 

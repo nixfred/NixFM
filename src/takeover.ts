@@ -239,8 +239,8 @@ export class TakeoverScheduler {
 
   constructor(
     stateDir: string,
-    chance = Number(process.env.TAKEOVER_CHANCE || '0.10'),
-    minGapTalks = Number(process.env.TAKEOVER_MIN_GAP_TALKS || '2'),
+    chance = Number(process.env.TAKEOVER_CHANCE || '0.12'),
+    minGapTalks = Number(process.env.TAKEOVER_MIN_GAP_TALKS || '3'),
   ) {
     this.statePath = join(stateDir, 'takeover-state.json');
     this.transcriptsDir = join(stateDir, 'transcripts');

@@ -57,13 +57,13 @@ end
 
 # 1. Inner talk/show lane (track_sensitive=true): NEVER cuts off a host, Q&A, or commercial mid-sentence.
 #    Priority Q&As preempt normal_queue cleanly at the exact end of the current clip.
+#    Attach notify_on_air ONLY to the merged `shows` fallback (never both child queues!) so a prefetched
+#    normal_queue bumper never fires concurrently and overwrites a priority talk on the web player!
 priority_queue = request.dynamic.list(id="priority_queue", prefetch=1, retry_delay=1.5, next_priority)
-priority_queue.on_track(notify_on_air)
-
 normal_queue = request.dynamic.list(id="normal_queue", prefetch=1, retry_delay=1.5, next_segment)
-normal_queue.on_track(notify_on_air)
 
 shows = fallback(track_sensitive=true, [priority_queue, normal_queue])
+shows.on_track(notify_on_air)
 
 # 2. Dedicated full-song Official Omarchy Radio buffer lane: plays full songs whenever shows is dry,
 #    and the outer track_sensitive=false fallback smoothly fades the song out over 2s and jumps straight

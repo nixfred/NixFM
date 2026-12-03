@@ -1,0 +1,456 @@
+// NIX/FM 5-Host Studio Roundtable Engine
+// Packs FIVE distinct NIX/FM cast members (e.g. Stuart, Devon, Vera, Claire, and Larry)
+// into the studio booth simultaneously for high-energy 5-to-7-minute multi-voice panels,
+// debates, and Rated-R studio roasts. Rotates every N talks AND triggers on demand from
+// Fred's Direct Studio Line!
+
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { CORE_CAST_PROFILES, type CastProfile } from './cast-lore.ts';
+import { buildCanonicalFactAnchor, factCheckScriptTurns, type FactCheckLlmFn } from './fact-check.ts';
+import type { HostInfo, SegmentMeta, SpeakerSlot, TranscriptLine } from './producer.ts';
+import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
+import { formatPromptSfxPalette, VALID_SFX_KINDS, type SfxKind } from './sfx-library.ts';
+import type { SegmentArtRequest, SegmentArtResult } from './segment-art.ts';
+
+export interface RoundtableTopic {
+  id: string;
+  title: string;
+  subtitle: string;
+  premise: string;
+  ratedR: boolean;
+  targetMinutes: number;
+  preferredHosts?: string[];
+}
+
+export const ROUNDTABLE_TOPICS: RoundtableTopic[] = [
+  {
+    id: 'roast-of-fred',
+    title: '5-Host Studio Roundtable: The Unfiltered Roast of Fred Nix',
+    subtitle: '5 Hosts in the Booth · Rated-R Late-Night Pile-On',
+    premise:
+      'All five hosts pack into the NIX/FM studio booth to lovingly, hilariously, and brutally talk shit about Fred Nix — his 200 public repos, 3 AM production deploys on hex, Law 17 zero-page-scroll obsession, buying a 128 GB Minisforum monster box just to host an AI lizard and a 24/7 radio station out of Atlanta, breaking his own Call-In button, and making the crew argue on air while he watches from Studio Mode. Real Rated-R late-night roast energy (natural cursing allowed, zero slurs/cruelty — pure hilarious peer-to-peer roasting of a friend who asked for it!).',
+    ratedR: true,
+    targetMinutes: 7,
+    preferredHosts: ['Stuart', 'Devon', 'Vera', 'Claire', 'Larry'],
+  },
+  {
+    id: 'local-vs-cloud-cage-match',
+    title: '5-Host Roundtable: Local AI Hardware vs. Cloud Giants',
+    subtitle: '5 Hosts in the Booth · Unfiltered Infrastructure Debate',
+    premise:
+      'Five NIX/FM hosts square off on whether running local 30B-120B models on owned unified-memory hardware like hex genuinely beats paying cloud API tolls every month, where local models still fall short, and what breaks first in real business deployments.',
+    ratedR: false,
+    targetMinutes: 5,
+    preferredHosts: ['Anna', 'Devon', 'Marcus', 'Claire', 'Larry'],
+  },
+  {
+    id: 'studio-grievance-summit',
+    title: '5-Host Roundtable: Studio Grievance & Beef Summit',
+    subtitle: '5 Hosts in the Booth · Rated-R Airing of Grievances',
+    premise:
+      'All five hosts sit down in the same booth to hash out every studio grudge at once — Devon vs. Vera over synthwave bass and hex VRAM, Stuart vs. Larry over 2 AM deploys without change tickets, Maya roasting terminal aesthetics, and Claire locking down every open port.',
+    ratedR: true,
+    targetMinutes: 5,
+    preferredHosts: ['Devon', 'Vera', 'Stuart', 'Maya', 'Larry'],
+  },
+  {
+    id: 'desktop-os-war',
+    title: '5-Host Roundtable: Linux & Omarchy vs. macOS vs. Windows',
+    subtitle: '5 Hosts in the Booth · The Great Desktop OS Fight',
+    premise:
+      'Five hosts tear into modern desktop operating systems — Windows telemetry and forced reboots, macOS hardware tax, and whether keyboard-driven Omarchy Linux is genuinely ready for normal humans or just terminal snobs.',
+    ratedR: false,
+    targetMinutes: 5,
+    preferredHosts: ['Maya', 'Devon', 'Marcus', 'Nora', 'Larry'],
+  },
+  {
+    id: 'ai-slop-vs-real-craft',
+    title: '5-Host Roundtable: Is AI Making Software Better or Just Louder?',
+    subtitle: '5 Hosts in the Booth · Craft vs. Slop Showdown',
+    premise:
+      'Five hosts debate the explosion of vibe-coded apps, 12-star weekend repos, real engineering judgment, and how to separate genuinely useful open-source tools from AI-generated noise.',
+    ratedR: false,
+    targetMinutes: 5,
+    preferredHosts: ['Nora', 'Vera', 'Claire', 'Anna', 'Larry'],
+  },
+  {
+    id: 'homelab-confessions',
+    title: '5-Host Roundtable: Homelab Confessions & Dumbest Gear Buys',
+    subtitle: '5 Hosts in the Booth · Hardware Addiction Support Group',
+    premise:
+      'Five hosts confess the most absurd homelab over-engineering, rack-power bills, loud server fans, and weekend Proxmox migrations that spiraled into 4 AM emergencies.',
+    ratedR: false,
+    targetMinutes: 5,
+    preferredHosts: ['Devon', 'Stuart', 'Anna', 'Claire', 'Larry'],
+  },
+];
+
+export interface RoundtableStitchTurn {
+  kind: 'turn';
+  speaker: SpeakerSlot;
+  name: string;
+  voice: string;
+  text: string;
+}
+
+export interface RoundtableStitchSfx {
+  kind: 'sfx';
+  sfx: SfxKind;
+}
+
+export type RoundtableStitchItem = RoundtableStitchTurn | RoundtableStitchSfx;
+
+export interface RoundtableDeps {
+  stateDir: string;
+  tmpDir: string;
+  queueDir: string;
+  priorityDir: string;
+  larryVoice: string;
+  ollamaChat: FactCheckLlmFn;
+  stitchSpokenMp3: (
+    items: RoundtableStitchItem[],
+    workDir: string,
+    outMp3: string,
+  ) => Promise<{ durationSec: number; timeline: TranscriptLine[]; sfxCount: number }>;
+  scrubPrices: (text: string) => string;
+  generateArt?: (req: SegmentArtRequest) => Promise<SegmentArtResult | null>;
+}
+
+interface RoundtableState {
+  talksSinceLast: number;
+  totalProduced: number;
+  topicDeck: string[];
+}
+
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j]!, a[i]!];
+  }
+  return a;
+}
+
+async function writeFileAtomic(path: string, data: string): Promise<void> {
+  const tmp = `${path}.${process.pid}.${Math.random().toString(36).slice(2, 7)}.tmp`;
+  try {
+    await writeFile(tmp, data);
+    await rename(tmp, path);
+  } catch (err) {
+    await rm(tmp, { force: true }).catch(() => {});
+    throw err;
+  }
+}
+
+export class RoundtableScheduler {
+  readonly everyNTalks: number;
+  private readonly statePath: string;
+  private state: RoundtableState = {
+    talksSinceLast: 0,
+    totalProduced: 0,
+    topicDeck: [],
+  };
+
+  constructor(stateDir: string, everyN = Number(process.env.ROUNDTABLE_EVERY_N_TALKS || '16')) {
+    this.statePath = join(stateDir, 'roundtable-state.json');
+    this.everyNTalks = Number.isFinite(everyN) && everyN >= 4 ? Math.floor(everyN) : 16;
+  }
+
+  async load(): Promise<void> {
+    try {
+      const raw = JSON.parse(await readFile(this.statePath, 'utf8')) as Partial<RoundtableState>;
+      const validIds = new Set(ROUNDTABLE_TOPICS.map((t) => t.id));
+      this.state = {
+        talksSinceLast: Number(raw.talksSinceLast) || 0,
+        totalProduced: Number(raw.totalProduced) || 0,
+        topicDeck: Array.isArray(raw.topicDeck) ? raw.topicDeck.filter((id) => validIds.has(id)) : [],
+      };
+    } catch {}
+    if (this.state.topicDeck.length === 0) {
+      this.state.topicDeck = shuffle(ROUNDTABLE_TOPICS.map((t) => t.id));
+    }
+  }
+
+  private async save(): Promise<void> {
+    await writeFileAtomic(this.statePath, JSON.stringify(this.state, null, 2)).catch(() => {});
+  }
+
+  isDue(lastSegmentWasSpecial: boolean): boolean {
+    if (lastSegmentWasSpecial) return false;
+    return this.state.talksSinceLast >= this.everyNTalks;
+  }
+
+  async recordOtherTalk(): Promise<void> {
+    this.state.talksSinceLast += 1;
+    await this.save();
+  }
+
+  nextTopic(): RoundtableTopic {
+    if (this.state.topicDeck.length === 0) {
+      this.state.topicDeck = shuffle(ROUNDTABLE_TOPICS.map((t) => t.id));
+    }
+    const id = this.state.topicDeck[0]!;
+    return ROUNDTABLE_TOPICS.find((t) => t.id === id) || ROUNDTABLE_TOPICS[0]!;
+  }
+
+  async recordCompleted(): Promise<void> {
+    this.state.topicDeck.shift();
+    if (this.state.topicDeck.length === 0) {
+      this.state.topicDeck = shuffle(ROUNDTABLE_TOPICS.map((t) => t.id));
+    }
+    this.state.talksSinceLast = 0;
+    this.state.totalProduced += 1;
+    await this.save();
+  }
+}
+
+export function pickFiveRoundtableHosts(preferredNames: string[] | undefined, larryVoice: string): HostInfo[] {
+  const chosen: CastProfile[] = [];
+  const usedIds = new Set<string>();
+
+  for (const nm of preferredNames || []) {
+    const p = CORE_CAST_PROFILES.find((c) => c.name.toLowerCase() === nm.trim().toLowerCase());
+    if (p && !usedIds.has(p.id)) {
+      chosen.push(p);
+      usedIds.add(p.id);
+    }
+  }
+  const rest = shuffle(CORE_CAST_PROFILES.filter((c) => !usedIds.has(c.id)));
+  while (chosen.length < 5 && rest.length > 0) {
+    const next = rest.shift()!;
+    chosen.push(next);
+    usedIds.add(next.id);
+  }
+
+  const slotPool: SpeakerSlot[] = ['host1', 'host2', 'host3', 'host4', 'host5'];
+  let slotIdx = 0;
+  return chosen.slice(0, 5).map((p) => {
+    const slot: SpeakerSlot = p.id === 'larry' ? 'larry' : slotPool[slotIdx++] || 'host5';
+    return {
+      slot,
+      name: p.name,
+      role: p.role,
+      voice: p.id === 'larry' ? larryVoice : p.voice,
+    };
+  });
+}
+
+function escapeRe(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function parseRoundtableDialogue(raw: string, hosts: HostInfo[]): RoundtableStitchItem[] {
+  const out: RoundtableStitchItem[] = [];
+  const matchers = hosts.map((h) => ({
+    host: h,
+    re: new RegExp(
+      `^(?:\\s*(?:[-*•]+|#{1,4}|(?:turn\\s*)?\\d+[.):-])\\s*)?(?:\\*\\*|__)?${escapeRe(h.name)}(?:\\s*\\([^)]{1,40}\\))?(?:\\*\\*|__)?\\s*:\\s*(?:\\*\\*|__)?\\s*(.*)$`,
+      'i',
+    ),
+  }));
+
+  for (const rawLine of raw.split('\n')) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+
+    const sfxOnly = /^\s*(?:\*\*|__)?\[SFX\s*:\s*([A-Z0-9_]+)\](?:\*\*|__)?\s*$/i.exec(trimmed);
+    if (sfxOnly) {
+      const k = sfxOnly[1]!.toUpperCase() as SfxKind;
+      if (VALID_SFX_KINDS.has(k) && out[out.length - 1]?.kind !== 'sfx') {
+        out.push({ kind: 'sfx', sfx: k });
+      }
+      continue;
+    }
+
+    for (const { host, re } of matchers) {
+      const m = re.exec(trimmed);
+      if (!m) continue;
+      let body = (m[1] || '').trim();
+      const inlineSfx = /\[SFX\s*:\s*([A-Z0-9_]+)\]/i.exec(body);
+      let trailSfx: SfxKind | null = null;
+      if (inlineSfx) {
+        const k = inlineSfx[1]!.toUpperCase() as SfxKind;
+        if (VALID_SFX_KINDS.has(k)) trailSfx = k;
+        body = body.replace(/\[SFX\s*:\s*[A-Z0-9_]+\]/gi, ' ');
+      }
+      const text = mixUpOverusedAdjectives(cleanDisplay(body.replace(/^["']|["']$/g, '')));
+      if (text.length >= 4) {
+        out.push({
+          kind: 'turn',
+          speaker: host.slot,
+          name: host.name,
+          voice: host.voice,
+          text,
+        });
+        if (trailSfx) out.push({ kind: 'sfx', sfx: trailSfx });
+      }
+      break;
+    }
+  }
+  return out;
+}
+
+export async function buildRoundtableSegment(
+  seq: number,
+  topic: RoundtableTopic,
+  deps: RoundtableDeps,
+  opts: {
+    priority?: boolean;
+    customPrompt?: string;
+    extraContext?: string;
+    recordScheduler?: RoundtableScheduler;
+  } = {},
+): Promise<SegmentMeta> {
+  const hosts = pickFiveRoundtableHosts(topic.preferredHosts, deps.larryVoice);
+  const hostLabels = hosts.map((h) => h.name.toUpperCase());
+  const ts = Date.now();
+  const id = opts.priority
+    ? `000000-boss-roundtable-${ts}`
+    : `${String(seq).padStart(6, '0')}-roundtable-${ts}`;
+  const outDir = opts.priority ? deps.priorityDir : deps.queueDir;
+  const workDir = join(deps.tmpDir, `roundtable-${ts}`);
+  await mkdir(workDir, { recursive: true });
+
+  const sfxPalette = formatPromptSfxPalette('larry', 14);
+  const bios = hosts
+    .map((h) => {
+      const prof = CORE_CAST_PROFILES.find((p) => p.name.toLowerCase() === h.name.toLowerCase());
+      return `- ${h.name.toUpperCase()}: ${prof?.promptSnippet || `${h.name} (${h.role})`}`;
+    })
+    .join('\n');
+
+  const isLongSevenMin = topic.targetMinutes >= 7;
+  const ratedRBlock = topic.ratedR
+    ? `RATED-R LATE-NIGHT STUDIO HEAT (AUTHORIZED BY FRED):
+- Take the gloves ALL THE WAY OFF! Hosts can curse naturally (bullshit, damn, hell, shit, ass, pissed, fucking, goddamn) like five close friends tearing into each other on uncensored late-night FM radio.
+- Be hilarious, razor-sharp, petty, specific, and affectionate-but-brutal — ZERO slurs, ZERO hate speech, pure authentic comedy roast energy!`
+    : `ENERGY: Lively, sharp, fast-moving 5-way late-night FM roundtable with genuine disagreement, quick interruptions, and zero corporate fluff.`;
+
+  const system = `You are writing a high-energy, hilarious 5-HOST LIVE RADIO ROUNDTABLE for NIX/FM (radio.nixfred.com).
+
+ALL FIVE HOSTS IN THE STUDIO BOOTH (EVERY SINGLE ONE MUST SPEAK MULTIPLE TIMES!):
+${bios}
+
+${ratedRBlock}
+
+FORMAT RULES (STRICT):
+- EVERY spoken line MUST start with one of these EXACT 5 prefixes: ${hostLabels.map((l) => `"${l}: "`).join(', ')}.
+- Rotate briskly across ALL FIVE HOSTS so nobody disappears! Let hosts jump on each other's jokes, pile on, disagree, and roast each other AND the main subject.
+- Include 2 to 3 standalone [SFX:...] cues on their own lines per half using ONLY tags from:
+  ${sfxPalette}
+- NEVER write stage directions like (laughs), (giggles), (excitedly), [chuckles], or *groans*.
+- NEVER mention dollar prices, private IPs, secrets, BlueAlly, Nutanix, or Daniel Miessler. NEVER imply Fred created Omarchy (DHH & Basecamp created Omarchy).
+- Current Omarchy Linux version is 4.6rc1. Larry was named January 8, 2026 (under 1 year old).
+- Speak crisp, natural, contractions-heavy spoken radio English with punchy pacing (!, ?, ...).`;
+
+  const actWordGoal = isLongSevenMin ? '560 to 680 words (15 to 18 rapid-fire turns)' : '400 to 500 words (12 to 14 turns)';
+  const minTurnsPerAct = isLongSevenMin ? 12 : 9;
+
+  const generateHalf = async (halfNum: 1 | 2, priorSummary: string): Promise<RoundtableStitchItem[]> => {
+    const prompt = [
+      buildCanonicalFactAnchor(),
+      opts.extraContext ? `\nLIVE STUDIO CONTEXT:\n${opts.extraContext}` : '',
+      `\nROUNDTABLE TITLE: ${topic.title}`,
+      `PREMISE: ${topic.premise}`,
+      opts.customPrompt ? `FRED'S DIRECT STUDIO ORDER: "${opts.customPrompt}"` : '',
+      halfNum === 1
+        ? `\nWRITE PART 1 OF 2 (${actWordGoal}): Open hot with all five hosts (${hosts.map((h) => h.name).join(', ')}) packed around the console! Every single one of the 5 hosts MUST get at least 2-3 killer lines in Part 1. End Part 1 mid-chaos on a cliffhanger joke or jab so Part 2 rolls straight into it with ZERO sign-off yet!`
+        : `\nWRITE PART 2 OF 2 (${actWordGoal}): Pick up IMMEDIATELY where Part 1 left off — DO NOT re-introduce the show! Keep escalating the roast/debate across all 5 hosts (${hosts.map((h) => h.name).join(', ')}), hit the funniest punchlines of the whole night, and on the final 2 turns wrap up with a rowdy 5-host sign-off back into NIX/FM (radio.nixfred.com)!\n\nLAST LINES OF PART 1 (CONTINUE SEAMLESSLY FROM HERE):\n${priorSummary}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    let best: RoundtableStitchItem[] = [];
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const raw = await deps.ollamaChat(system, prompt, 2400);
+      const parsed = parseRoundtableDialogue(raw, hosts);
+      const turns = parsed.filter((x) => x.kind === 'turn');
+      if (turns.length > best.filter((x) => x.kind === 'turn').length) best = parsed;
+      if (turns.length >= minTurnsPerAct) return parsed;
+      console.warn(`[roundtable] Part ${halfNum} attempt ${attempt}/3 short (${turns.length} turns) — retrying`);
+    }
+    return best;
+  };
+
+  console.log(
+    `[roundtable] Generating ${topic.targetMinutes}-min 5-host roundtable "${topic.title}" (hosts=${hosts.map((h) => `${h.name}:${h.voice}`).join(', ')})`,
+  );
+
+  const part1 = await generateHalf(1, '');
+  const p1Turns = part1.filter((x): x is RoundtableStitchTurn => x.kind === 'turn');
+  const tailSummary = p1Turns
+    .slice(-4)
+    .map((t) => `${t.name.toUpperCase()}: ${t.text}`)
+    .join('\n');
+  const part2 = await generateHalf(2, tailSummary);
+
+  const combinedRaw = [...part1, ...part2];
+  const rawTurns = combinedRaw.filter((x): x is RoundtableStitchTurn => x.kind === 'turn');
+  if (rawTurns.length < 8) {
+    throw new Error(`Roundtable produced too few turns (${rawTurns.length})`);
+  }
+
+  // Fact-check & price-scrub all turns cleanly
+  const fc = await factCheckScriptTurns({
+    turns: rawTurns.map((t) => ({ ...t, text: deps.scrubPrices(t.text) })),
+    segmentType: 'qa',
+    title: topic.title,
+    groundingContext: `${topic.premise}\n${opts.customPrompt || ''}`,
+    ollamaChat: deps.ollamaChat,
+    stateDir: deps.stateDir,
+  });
+
+  let idx = 0;
+  const finalItems: RoundtableStitchItem[] = [];
+  for (const item of combinedRaw) {
+    if (item.kind === 'sfx') {
+      finalItems.push(item);
+    } else {
+      const checked = fc.turns[idx++];
+      if (checked) finalItems.push(checked);
+    }
+  }
+
+  const outMp3 = join(outDir, `${id}.mp3`);
+  const [{ durationSec, timeline, sfxCount }, artRes] = await Promise.all([
+    deps.stitchSpokenMp3(finalItems, workDir, outMp3),
+    deps.generateArt
+      ? deps.generateArt({
+          segmentId: id,
+          title: topic.title,
+          subtitle: `5-Host Roundtable · ${hosts.map((h) => h.name).join(', ')}`,
+          topicSummary: `Five lively radio hosts packed together around a glowing dark-cyber broadcast mixing console in a late-night Atlanta FM studio, warm amber and emerald studio lighting, five microphones hot, high-energy comedy roast roundtable atmosphere`,
+          sourceUrl: 'https://radio.nixfred.com',
+          hosts: hosts.map((h) => h.name),
+          kind: 'larry',
+        })
+      : Promise.resolve(null),
+  ]);
+
+  const meta: SegmentMeta = {
+    id,
+    seq,
+    type: 'talk',
+    title: topic.title,
+    subtitle: `5-Host Roundtable · ${hosts.map((h) => h.name).join(' · ')}${topic.ratedR ? ' · Rated R' : ''}`,
+    sourceUrl: 'https://radio.nixfred.com',
+    sourceLabel: 'NIX/FM 5-Host Roundtable',
+    durationSec: Number(durationSec.toFixed(1)),
+    audioPath: outMp3,
+    createdAt: new Date(ts).toISOString(),
+    ...(artRes ? { artUrl: artRes.artUrl, artRenderSec: artRes.renderSec, artModel: artRes.model, artStamp: artRes.stampLabel } : {}),
+    verifiedFred: Boolean(opts.priority),
+    hosts,
+    lines: timeline,
+  };
+
+  await writeFileAtomic(join(outDir, `${id}.json`), JSON.stringify(meta, null, 2));
+  if (opts.recordScheduler) {
+    await opts.recordScheduler.recordCompleted();
+  }
+  console.log(
+    `[roundtable] Built 5-HOST ROUNDTABLE ${id}: "${meta.title}" (${meta.durationSec}s = ${(meta.durationSec / 60).toFixed(2)}m, ${timeline.length} turns, ${sfxCount} SFX, hosts=${hosts.map((h) => h.name).join(',')})`,
+  );
+  return meta;
+}

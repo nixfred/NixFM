@@ -2517,6 +2517,25 @@ Bun.serve({
         if (id && /^[A-Za-z0-9._-]+$/.test(id)) {
           const metaPath = join(AIRING_DIR, `${id}.json`);
           const meta = JSON.parse(await readFile(metaPath, 'utf8')) as SegmentMeta;
+          const nowMs = Date.now();
+          const isPriorityId = (segId: string) =>
+            /^000000-boss-|-qa-|-devbait-|-roundtable-/.test(segId);
+          // Guard against Liquidsoap fallback race: when priority_queue preempts normal_queue
+          // at the exact same second, normal_queue's prefetched bumper can fire on_track a few ms
+          // AFTER priority_queue. Never let a non-priority bumper/track overwrite a priority segment
+          // that just went on air!
+          if (
+            current.segment &&
+            current.segment.id !== meta.id &&
+            isPriorityId(current.segment.id) &&
+            !isPriorityId(meta.id) &&
+            nowMs - current.startedAtMs < 10_000
+          ) {
+            console.log(
+              `[on-air] ignored concurrent normal_queue race (${meta.id} "${meta.title}") while priority ${current.segment.id} is live`,
+            );
+            return Response.json({ ok: true, ignoredRace: true });
+          }
           if (prefetchedPriority?.id === meta.id) prefetchedPriority = null;
           if (prefetchedNormal?.id === meta.id) prefetchedNormal = null;
           if (current.segment && current.segment.id !== meta.id) {
@@ -2532,7 +2551,6 @@ Bun.serve({
             });
             if (history.length > 30) history.pop();
           }
-          const nowMs = Date.now();
           current = { segment: meta, startedAtMs: nowMs, listeners: current.listeners };
           recordAiringTimeline(meta, nowMs);
           await writeFileAtomic(NOW_AIRING_FILE, JSON.stringify({ segment: meta, startedAtMs: current.startedAtMs })).catch(() => {});
