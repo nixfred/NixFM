@@ -43,6 +43,7 @@ const MUSIC_DIR = process.env.NIXFM_MUSIC_DIR || join(STATE_DIR, 'omarchy-music'
 const QUESTIONS_DIR = join(STATE_DIR, 'questions');
 const TRANSCRIPTS_DIR = join(STATE_DIR, 'transcripts');
 const STUDIO_BANNER_FILE = join(STATE_DIR, 'studio-banner.json');
+const UI_BOOT_VERSION = String(Date.now());
 const serverFredMemory = new FredLongTermMemory(STATE_DIR);
 const rgms = new RgmsClient();
 
@@ -2224,6 +2225,7 @@ Bun.serve({
           listeners: ch1Now + ch2Now,
           channelListeners: { ch1: ch1Now, ch2: ch2Now, total: ch1Now + ch2Now },
           verifiedFredViewer: verifiedFred,
+          uiVersion: UI_BOOT_VERSION,
           studioBanner: getActiveStudioBanner(),
           bookmarkCount: bmSummary ? bmSummary.count : 0,
           bookmarkedSegmentIds: verifiedFred && bmSummary ? bmSummary.segmentIds : [],

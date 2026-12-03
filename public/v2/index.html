@@ -215,6 +215,7 @@
     display: flex; align-items: center;
   }
   .fb-msg {
+    position: relative; left: 0;
     display: flex; align-items: center; flex-shrink: 0; width: max-content; white-space: nowrap;
     font-size: 13.5px; font-weight: 700; color: #ffffff; line-height: 1.2;
   }
@@ -1845,6 +1846,9 @@
         <span>LOCAL AI<span class="hide-sm"> · $0 CLOUD</span></span>
       </a>
       <span class="tv-cta-pill">!ask IN CHAT · CALL IN AT radio.nixfred.com</span>
+      <button id="uiRefreshBtn" type="button" class="pill-btn studio-note live" style="display:none" title="New station update deployed — click to refresh UI">
+        <span>&#8635;</span><span>UPDATE</span>
+      </button>
       <button id="studioBannerBtn" type="button" class="pill-btn studio-note" style="display:none" title="Post a live timed message banner to all listeners (Studio Mode only)">
         <span>&#128226;</span><span class="hide-sm">NOTE</span>
       </button>
@@ -3860,6 +3864,9 @@ let activeStudioBanner = null;
 let lastRenderedBannerKey = '';
 let dismissedBannerId = null;
 let selectedBannerTtlMin = 30;
+const uiRefreshBtn = document.getElementById('uiRefreshBtn');
+let loadedUiVersion = '';
+uiRefreshBtn?.addEventListener('click', () => { window.location.reload(); });
 const fredBulletinBar = document.getElementById('fredBulletinBar');
 const fbTickerWrap = document.getElementById('fbTickerWrap');
 const fbMsgEl = document.getElementById('fbMsg');
@@ -3882,9 +3889,9 @@ function startFbTickerLoop() {
       const firstCopy = fbMsgEl.querySelector('.fb-msg-copy');
       const copyW = firstCopy ? firstCopy.getBoundingClientRect().width : 0;
       if (copyW > 20) {
-        fbTickerPos += dt * 58;
+        fbTickerPos += dt * 62;
         if (fbTickerPos >= copyW) fbTickerPos -= copyW;
-        fbTickerWrap.scrollLeft = fbTickerPos;
+        fbMsgEl.style.left = `${-fbTickerPos.toFixed(1)}px`;
       }
     }
     fbTickerRaf = requestAnimationFrame(step);
@@ -3894,7 +3901,7 @@ function startFbTickerLoop() {
 function stopFbTickerLoop() {
   if (fbTickerRaf) { cancelAnimationFrame(fbTickerRaf); fbTickerRaf = null; }
   fbTickerPos = 0;
-  if (fbTickerWrap) fbTickerWrap.scrollLeft = 0;
+  if (fbMsgEl) fbMsgEl.style.left = '0px';
 }
 const fbMetaEl = document.getElementById('fbMeta');
 const fbClearBtn = document.getElementById('fbClearBtn');
@@ -3945,7 +3952,6 @@ function renderStudioBanner(banner) {
     stopFbTickerLoop();
     return;
   }
-  const remLabel = remSec >= 60 ? `${Math.ceil(remSec / 60)}m left` : `${remSec}s left`;
   const bKey = `${activeStudioBanner.id}:${activeStudioBanner.text}`;
   if (fbMsgEl && bKey !== lastRenderedBannerKey) {
     lastRenderedBannerKey = bKey;
@@ -3953,9 +3959,9 @@ function renderStudioBanner(banner) {
     const copyHtml = `<span class="fb-msg-copy">${htmlChunk}<span class="fb-msg-sep">&#9733;</span></span>`;
     fbMsgEl.innerHTML = copyHtml + copyHtml.replace('<span class="fb-msg-copy">', '<span class="fb-msg-copy" aria-hidden="true">').repeat(3);
     fbTickerPos = 0;
-    if (fbTickerWrap) fbTickerWrap.scrollLeft = 0;
+    fbMsgEl.style.left = '0px';
   }
-  if (fbMetaEl) fbMetaEl.textContent = `Posted ${fmtClockTime(activeStudioBanner.postedAt)} · ${remLabel}`;
+  if (fbMetaEl) fbMetaEl.textContent = `Posted ${fmtClockTime(activeStudioBanner.postedAt)}`;
   if (fbClearBtn) fbClearBtn.style.display = isBossViewer ? '' : 'none';
   fredBulletinBar.classList.add('show');
   startFbTickerLoop();
@@ -4504,6 +4510,10 @@ async function pollNowPlaying() {
     const lockLbl = document.getElementById('studioLockLbl');
     if (lockBtn) lockBtn.classList.toggle('unlocked', isBossViewer);
     if (lockLbl) lockLbl.textContent = isBossViewer ? 'FRED' : 'STUDIO';
+    if (d.uiVersion) {
+      if (!loadedUiVersion) loadedUiVersion = String(d.uiVersion);
+      else if (String(d.uiVersion) !== loadedUiVersion && uiRefreshBtn) uiRefreshBtn.style.display = '';
+    }
     renderStudioBanner(d.studioBanner || null);
 
     if (d.geo) renderGeoPanel(d.geo, d.listeners, d.channelListeners);
