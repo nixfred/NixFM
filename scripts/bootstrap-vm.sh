@@ -130,6 +130,7 @@ fi
 install -d -m 0755 /etc/systemd/system/icecast2.service.d
 cp "${APP_DIR}/deploy/systemd/icecast2.service.d/restart.conf" /etc/systemd/system/icecast2.service.d/restart.conf
 for unit in \
+  nixfm-rgms.service \
   nixfm-tts.service \
   nixfm-web.service \
   nixfm-radio.service \
@@ -147,7 +148,10 @@ done
 su - "${RUN_USER}" -c "set -a && source ${ENV_FILE} && set +a && liquidsoap --check ${APP_DIR}/radio.liq"
 
 systemctl daemon-reload
-systemctl enable --now icecast2 nixfm-tts nixfm-web nixfm-radio nixfm-producer nixfm-watchdog.timer nixfm-mem-watchdog.timer
+systemctl enable --now icecast2 nixfm-rgms nixfm-tts nixfm-web nixfm-radio nixfm-producer nixfm-watchdog.timer nixfm-mem-watchdog.timer
+if [[ -d "${STATE_DIR}/omarchy-ch2" ]]; then
+  systemctl enable --now nixfm-ch2
+fi
 
 if [[ -f "${TUNNEL_ENV}" ]]; then
   systemctl enable --now nixfm-tunnel
@@ -161,4 +165,5 @@ fi
 echo ""
 echo "Bootstrap complete. Verify local health with:"
 echo "  curl -s http://127.0.0.1:7700/api/health"
+echo "  curl -s http://127.0.0.1:7710/v1/health | jq ."
 echo "  curl -s http://127.0.0.1:8000/status-json.xsl | jq .icestats.source"
