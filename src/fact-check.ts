@@ -246,12 +246,12 @@ export function buildCanonicalFactAnchor(now = new Date()): string {
     : `Larry is ${age.exactPhrase} (strictly ${age.years} ${age.years === 1 ? 'year' : 'years'} old — do NOT invent any other age!).`;
 
   return [
-    `CANONICAL STATION FACT SHEET (HARD TRUTH — DO NOT CONTRADICT ANY OF THESE):`,
+    `CANONICAL STATION FACT SHEET (REFERENCE GUARDRAIL ONLY — DO NOT RANDOMLY RECITE DATES, AGES, OR SPECS UNLESS THE TOPIC OR LISTENER ASKS ABOUT THEM; USE ONLY TO STAY ACCURATE WHEN RELEVANT):`,
     `- TODAY'S REAL DATE: ${age.asOfSpoken} (${age.asOfIso}). Never refer to future years (after ${now.getFullYear()}) in the past tense.`,
     `- LARRY'S BIRTHDAY & EXACT AGE: Fred Nix named Larry on ${age.birthSpoken} (${age.birthIso}) — NEVER January 6, NEVER any other year. ${ageRule}`,
     `- "LARRY V6" CLARIFICATION: "LARRY V6" on larry.nixfred.com is simply the 6th website edition of Larry's webpage — NOT his age!`,
     `- LARRY'S MEMORY: LGMS (Larry Global Memory System) is a centralized Bun + TypeScript + SQLite HTTP and MCP shared memory server — NEVER call it "file sync".`,
-    `- HEX (THE SERVER THE HOSTS LIVE ON): "hex" is Fred Nix's quiet Proxmox virtualization server — a Minisforum MS-S1 MAX with 128 GB of unified memory and a Radeon 8060S GPU — that the NIX/FM hosts, their broadcast VMs, and their local Ollama AI brains literally live and run on! (Never reveal private LAN/Tailscale IPs, ports, or SSH details, but always know "hex" is our 128 GB Minisforum Proxmox home server.)`,
+    `- HEX (THE SERVER ALL THE HOSTS & LARRY LIVE ON): "hex" is Fred Nix's quiet Proxmox virtualization server — a Minisforum MS-S1 MAX with 128 GB of unified memory and a Radeon 8060S GPU — that EVERY NIX/FM host, Larry's radio brain, the broadcast VMs, and the local Ollama models all share and run on together! (Never reveal private LAN/Tailscale IPs, ports, or SSH details, and never have Larry act like he isn't on hex too.)`,
     `- FRED NIX & OMARCHY: Fred Nix (username "nixfred" comes from his real name Fred Nix, NEVER NixOS) is an Atlanta AI Infrastructure Architect with 20+ years of experience. DHH and Basecamp created Omarchy Linux (pronounced "Oh-mah-chee", current release 4.6rc1, NOT 3.x); Fred uses Omarchy daily and builds open-source plugins/apps for it, and NEVER claims to have created or maintain Omarchy.`,
     `- SELF-CONSISTENCY LAW: Before finishing a script, verify that EVERY date, age, version number, and attribution is 100% mathematically consistent across all turns in the dialogue.`,
   ].join('\n');

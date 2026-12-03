@@ -190,16 +190,16 @@
   .edge-maint-banner.show { display: flex; }
   .fred-bulletin-bar {
     position: fixed; top: 54px; left: 50%; transform: translateX(-50%); z-index: 84;
-    width: min(860px, calc(100vw - 24px));
+    width: min(980px, calc(100vw - 24px)); height: 38px;
     display: none; align-items: center; justify-content: space-between; gap: 12px;
-    padding: 8px 14px; border-radius: 12px;
+    padding: 0 12px; border-radius: 11px;
     background: linear-gradient(135deg, rgba(24, 16, 4, 0.96), rgba(9, 24, 22, 0.96));
     border: 1.5px solid rgba(255, 184, 77, 0.78);
     box-shadow: 0 12px 34px rgba(0, 0, 0, 0.65), 0 0 22px rgba(255, 184, 77, 0.24);
     backdrop-filter: blur(10px);
   }
   .fred-bulletin-bar.show { display: flex; }
-  .fb-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+  .fb-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; overflow: hidden; }
   .fb-badge {
     display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
     padding: 3px 8px; border-radius: 999px;
@@ -211,11 +211,25 @@
     width: 7px; height: 7px; border-radius: 50%; background: #ffb84d;
     box-shadow: 0 0 8px #ffb84d; animation: pulse 1.3s infinite;
   }
-  .fb-msg {
-    font-size: 13.5px; font-weight: 700; color: #fff; line-height: 1.3;
-    word-break: break-word; min-width: 0;
+  .fb-ticker-wrap {
+    flex: 1; min-width: 0; overflow: hidden; position: relative;
+    mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent);
   }
+  .fb-msg {
+    display: inline-flex; align-items: center; white-space: nowrap;
+    font-size: 13.5px; font-weight: 700; color: #ffffff; line-height: 1;
+    will-change: transform;
+    animation: fbMarquee var(--fb-dur, 22s) linear infinite;
+  }
+  .fb-msg-copy { display: inline-flex; align-items: center; padding-right: 44px; }
+  .fb-ticker-wrap:hover .fb-msg { animation-play-state: paused; }
+  .fb-msg-sep { color: #ffb84d; opacity: 0.78; margin-left: 44px; }
   .fb-msg a { color: var(--mint); text-decoration: underline; }
+  @keyframes fbMarquee {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
   .fb-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
   .fb-meta {
     font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: #c7d9e6;
@@ -1865,7 +1879,7 @@
   <div id="fredBulletinBar" class="fred-bulletin-bar" role="status" aria-live="polite">
     <div class="fb-left">
       <span class="fb-badge"><span class="dot"></span>FRED LIVE NOTE</span>
-      <span id="fbMsg" class="fb-msg"></span>
+      <div class="fb-ticker-wrap"><span id="fbMsg" class="fb-msg"></span></div>
     </div>
     <div class="fb-right">
       <span id="fbMeta" class="fb-meta"></span>
@@ -3846,6 +3860,7 @@ document.getElementById('studioLockSubmit')?.addEventListener('click', async () 
 
 // === STUDIO-ONLY TIMED BROADCAST BANNER (VISIBLE ON CH 1 & CH 2, AUTO-EXPIRES IN 20/30/60 MIN!) ===
 let activeStudioBanner = null;
+let lastRenderedBannerKey = '';
 let dismissedBannerId = null;
 let selectedBannerTtlMin = 30;
 const fredBulletinBar = document.getElementById('fredBulletinBar');
@@ -3887,6 +3902,7 @@ function renderStudioBanner(banner) {
   }
   if (!fredBulletinBar) return;
   if (!activeStudioBanner || dismissedBannerId === activeStudioBanner.id) {
+    if (!activeStudioBanner) lastRenderedBannerKey = '';
     fredBulletinBar.classList.remove('show');
     return;
   }
@@ -3897,7 +3913,14 @@ function renderStudioBanner(banner) {
     return;
   }
   const remLabel = remSec >= 60 ? `${Math.ceil(remSec / 60)}m left` : `${remSec}s left`;
-  if (fbMsgEl) fbMsgEl.innerHTML = linkifyBannerText(activeStudioBanner.text);
+  const bKey = `${activeStudioBanner.id}:${activeStudioBanner.text}`;
+  if (fbMsgEl && bKey !== lastRenderedBannerKey) {
+    lastRenderedBannerKey = bKey;
+    const htmlChunk = linkifyBannerText(activeStudioBanner.text);
+    const durSec = Math.max(14, Math.min(48, Math.round(activeStudioBanner.text.length * 0.15)));
+    fbMsgEl.style.setProperty('--fb-dur', `${durSec}s`);
+    fbMsgEl.innerHTML = `<span class="fb-msg-copy">${htmlChunk}<span class="fb-msg-sep">&#9733;</span></span><span class="fb-msg-copy" aria-hidden="true">${htmlChunk}<span class="fb-msg-sep">&#9733;</span></span>`;
+  }
   if (fbMetaEl) fbMetaEl.textContent = `Posted ${fmtClockTime(activeStudioBanner.postedAt)} · ${remLabel}`;
   if (fbClearBtn) fbClearBtn.style.display = isBossViewer ? '' : 'none';
   fredBulletinBar.classList.add('show');

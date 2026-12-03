@@ -1259,13 +1259,11 @@
     {
       "term": "API",
       "spoken": "A P I",
-      "caseSensitive": true,
       "category": "dev"
     },
     {
       "term": "APIs",
       "spoken": "A P eyes",
-      "caseSensitive": true,
       "category": "dev"
     },
     {

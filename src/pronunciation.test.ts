@@ -55,4 +55,12 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
       );
     }
   });
+
+  test('spells out API and APIs regardless of casing (never "Apeee")', () => {
+    for (const voice of ['fantine', 'vera', 'am_eric']) {
+      expect(prepareForTts('OpenAI-compatible api and REST APIs', voice)).toBe(
+        'OpenAI-compatible A P I and Rest A P eyes.',
+      );
+    }
+  });
 });
