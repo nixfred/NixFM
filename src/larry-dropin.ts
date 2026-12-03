@@ -237,7 +237,7 @@ export async function buildLarryDropInSegment(
   seq: number,
   scheduler: LarryDropInScheduler,
   deps: LarryDropInDeps,
-  opts: { outDir?: string; recordState?: boolean } = {},
+  opts: { outDir?: string; recordState?: boolean; continuityContext?: string } = {},
 ): Promise<SegmentMeta> {
   const id = `${String(seq).padStart(6, '0')}-larrydropin-${Date.now()}`;
   // Alternate between brand-new LIVE breaking news hot takes (never repeats!) and the 24-seed deck
@@ -270,13 +270,14 @@ VOICE & STYLE:
 
   const liveHexLine = deps.fetchHexAside ? await deps.fetchHexAside().catch(() => '') : '';
   const larryActivityBlock = deps.fetchLarryActivity ? await deps.fetchLarryActivity().catch(() => '') : '';
+  const contBlock = opts.continuityContext ? `\n\n${opts.continuityContext.slice(0, 1200)}` : '';
   const user = `${buildCanonicalFactAnchor()}
 
 TOPIC: ${seed.title}
 DIRECTION: ${seed.prompt}
-CLICKABLE BROWSER URL: ${seed.sourceUrl}${liveHexLine ? `\n${liveHexLine}` : ''}${larryActivityBlock ? `\n\n${larryActivityBlock}` : ''}
+CLICKABLE BROWSER URL: ${seed.sourceUrl}${liveHexLine ? `\n${liveHexLine}` : ''}${larryActivityBlock ? `\n\n${larryActivityBlock}` : ''}${contBlock}
 
-Write Larry's 105-to-140-word solo broadcast drop-in now.`;
+Write Larry's 105-to-140-word solo broadcast drop-in now (if a recent RGMS studio beef or Stuart existential spiral fits as a crisp 1-line dry aside, weave it in naturally!).`;
 
   const raw = await deps.ollamaChat(system, user, 420);
   let script = mixUpOverusedAdjectives(cleanDisplay(raw.replace(/^["']|["']$/g, '').replace(/^LARRY\s*:\s*/i, '')));

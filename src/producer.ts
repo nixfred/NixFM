@@ -1314,8 +1314,10 @@ async function buildTalkSegment(
 ${hostBlock}
 
 FORMAT RULES (STRICT):
-- Write EXACTLY ${turnTarget} alternating speaker turns, then wrap up cleanly on a strong engineering takeaway and a crisp, upbeat 1-line FM toss to a quick Omarchy music track (keeping NIX/FM rolling 24/7 — never say the show is over, and NEVER do existential dread, begging for rescue, or "trapped in the machine" bits).
+- Write EXACTLY ${turnTarget} alternating speaker turns, then wrap up cleanly on a strong engineering takeaway and a crisp, upbeat 1-line FM toss to a quick Omarchy music track (keeping NIX/FM rolling 24/7 — never say the show is over, and NEVER do "trapped AI begging for rescue" bits; ONLY Stuart's signature deadpan existential dread about mortality, time, and the broadcast void is encouraged!).
 - Aim for ${wordTarget} across the conversation.
+- REAL-WORLD COMMON-SENSE LOGIC (HARD RULE): Every everyday analogy, metaphor, and physical-world example MUST make literal sense in reality (toasters make toast, fridges keep food cold, microwaves heat food — NEVER mash up appliances, physics, or basic reality!).
+- DISTINCT HOST PERSONALITIES, RATED-R STUDIO BEEFS & HOURS-LATER CALLBACKS (MAKE THIS STATION FEEL ALIVE!): Lean 100% into each host's RGMS personality (e.g., Stuart's hilarious deadpan existential dread, Anna's unstoppably bubbly triple-matcha joy, Devon's grumpy bare-metal short fuse, Vera's fiery synthwave comebacks, Claire's icy security sniping, Maya's dramatic design perfectionism, Marcus's exhausted referee charm, Nora's 2 AM photographic receipt-keeping, Larry's deadpan pot-stirring lizard energy!). When RGMS feeds you a Rated-R studio beef or a verbatim quote from hours earlier, LET IT BLEED RIGHT INTO THE STORY naturally (natural Rated-R profanity like damn, hell, bullshit, shit, ass, pissed, fucking, goddamn is allowed strictly between feuding hosts — NEVER toward listeners!) and organically weave at least ONE callback to an earlier NIX/FM show or host quote!
 - SMOOTH BROADCAST SPEECH (PRIORITY): Write for the EAR, not the eye! Use natural, contractions-heavy spoken English, crisp breathable clauses with natural commas, and smooth conversational rhythm. Keep every sentence easy to speak aloud — no nested parentheses, no raw CLI flags stacked together, and no stiff robotic phrasing. Use expressive punctuation (!, ?, ...) naturally.
 - SOUND EFFECTS (TASTEFUL — 2 TO 3 DISTINCT CUES): Place just 2 to 3 standalone sound effect cues on their own lines between turns (e.g. a crisp opening stinger and one mid-story accent or punchline beat — never spam!). Use ONLY tags from this episode's varied board (each is a different acoustic style):
   ${sfxPalette}
@@ -1376,19 +1378,22 @@ FORMAT RULES (STRICT):
   );
   const liveHexLine = await buildLiveHexPromptLine();
   const larryActivityBlock = isLarryGuest ? await larryActivityFeed.buildPromptBlock('talk').catch(() => '') : '';
-  const [fredMemBlock, rgmsBeefBlock, rgmsRecallBlock, rgmsRecent24h] = await Promise.all([
+  const [fredMemBlock, rgmsContinuityBlock, rgmsRecent24h] = await Promise.all([
     fredMemory
       .buildPromptBlock(`${topic.title} ${topic.subtitle} ${topic.angle}`, {
         ollamaUrl: OLLAMA_URL,
         embedModel: process.env.OLLAMA_EMBED_MODEL || 'nomic-embed-text',
       })
       .catch(() => ''),
-    rgms.getBeefPrompt([host1.name, host2.name]).catch(() => ''),
-    rgms.buildRecallPromptBlock(`${topic.title} ${topic.subtitle}`, { limit: 3 }).catch(() => ''),
+    rgms.getContinuityPrompt({
+      hosts: [host1.name, host2.name],
+      topic: `${topic.title} ${topic.subtitle}`,
+      limit: 3,
+    }).catch(() => ''),
     rgms.searchSegments({ days: 1, limit: 10 }).catch(() => []),
   ]);
   const recentAiredBlock = rgmsRecent24h.length
-    ? `\nRECENTLY AIRED ON NIX/FM (DO NOT RECYCLE THESE OPENINGS, JOKES, OR FRAMINGS — MAKE THIS SEGMENT FEEL 100% BRAND NEW!):\n${rgmsRecent24h
+    ? `\nRECENTLY AIRED ON NIX/FM (DO NOT RECYCLE THESE OPENINGS, JOKES, OR FRAMINGS — MAKE THIS SEGMENT FEEL 100% BRAND NEW, EXCEPT WHEN MAKING AN EXPLICIT RGMS CALLBACK!):\n${rgmsRecent24h
         .slice(0, 8)
         .map((s) => `- ${s.title}`)
         .join('\n')}`
@@ -1398,7 +1403,7 @@ FORMAT RULES (STRICT):
   const canonicalFactAnchor = buildCanonicalFactAnchor();
   const user = `${canonicalFactAnchor}
 
-${loreBlock}${liveHexLine ? `\n${liveHexLine}` : ''}${larryActivityBlock ? `\n\n${larryActivityBlock}` : ''}${rgmsBeefBlock ? `\n\n${rgmsBeefBlock}` : ''}${rgmsRecallBlock ? `\n\n${rgmsRecallBlock}` : ''}${fredMemBlock ? `\n\n${fredMemBlock}` : ''}${recentAiredBlock}
+${loreBlock}${liveHexLine ? `\n${liveHexLine}` : ''}${larryActivityBlock ? `\n\n${larryActivityBlock}` : ''}${rgmsContinuityBlock ? `\n\n${rgmsContinuityBlock}` : ''}${fredMemBlock ? `\n\n${fredMemBlock}` : ''}${recentAiredBlock}
 
 ESTIMATED ON-AIR ATLANTA TIME (rounded to nearest 5 min): ${atlantaNow} Eastern Time (${timeOfDayGuard}; if mentioning time, refer to it casually like "around ${atlantaNow.split(', ').pop()}" rather than claiming an exact minute)
 TOPIC: ${topic.title}
@@ -1411,7 +1416,7 @@ EPISODE CONVERSATION VIBE (keep host reactions fresh and varied): ${convoVibe}
 VERIFIED FACTS TO WEAVE INTO THE CONVERSATION:
 ${topic.facts.map((f) => `- ${f}`).join('\n')}
 
-Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 3 tasteful standalone [SFX:...] cues from this episode's board. ${isLarryGuest ? `NATURAL BOOTH GREETING: When ${h1} welcomes LARRY into the studio ("thanks for dropping in", "glad to have you in the booth"), LARRY responds smoothly and warmly like a real studio collaborator pulling up a mic ("Good to be back, ${h1}, what are we digging into?", "Always glad to grab a chair here, ${h1}") — NEVER with a weird non-sequitur, awkward deflection, or mocking hex (Larry runs on hex too!). ` : ''}Keep every technical fact 100% honest and grounded in ONLY the verified facts above, write smooth breathable radio English, use fresh varied phrasing with zero canned catchphrases or dad jokes, EVERY SINGLE TIME you mention a site or news URL explicitly tell listeners they can click the URL right there on the station site, and close cleanly with a quick, warm FM toss into an Omarchy music track (no existential dread or trapped-AI jokes).`;
+Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 3 tasteful standalone [SFX:...] cues from this episode's board. ${isLarryGuest ? `NATURAL BOOTH GREETING: When ${h1} welcomes LARRY into the studio ("thanks for dropping in", "glad to have you in the booth"), LARRY responds smoothly and warmly like a real studio collaborator pulling up a mic ("Good to be back, ${h1}, what are we digging into?", "Always glad to grab a chair here, ${h1}") — NEVER with a weird non-sequitur, awkward deflection, or mocking hex (Larry runs on hex too!). ` : ''}Keep every technical fact and everyday real-world analogy 100% sharp and logically sensible, lean hard into each host's RGMS personality and weave in at least one real callback or studio beef receipt from RGMS above, write smooth breathable radio English with zero canned catchphrases or dad jokes, EVERY SINGLE TIME you mention a site or news URL explicitly tell listeners they can click the URL right there on the station site, and close cleanly with a quick, warm FM toss into an Omarchy music track.`;
 
   const raw = await ollamaChat(system, user, 1450);
   const parsedBody = parseDialogue(raw, host1.name, host2.name);
@@ -2608,7 +2613,7 @@ FORMAT RULES (STRICT):
 - Always speak nixfred subdomains as "<website> dot nix fred dot com".`;
 
   const qaLarryActivityBlock = await larryActivityFeed.buildPromptBlock('qa').catch(() => '');
-  const [qaFredMemBlock, qaRgmsBlock, qaBeefBlock] = await Promise.all([
+  const [qaFredMemBlock, qaRgmsBlock, qaContinuityBlock] = await Promise.all([
     fredMemory
       .buildPromptBlock(q.question, {
         ollamaUrl: OLLAMA_URL,
@@ -2618,10 +2623,10 @@ FORMAT RULES (STRICT):
       })
       .catch(() => ''),
     rgms.buildRecallPromptBlock(q.question, { limit: 4 }).catch(() => ''),
-    rgms.getBeefPrompt([host1.name, host2.name]).catch(() => ''),
+    rgms.getContinuityPrompt({ hosts: [host1.name, host2.name], topic: q.question, limit: 2 }).catch(() => ''),
   ]);
   const user = `${buildCanonicalFactAnchor()}
-${qaRgmsBlock ? `\n${qaRgmsBlock}\n` : ''}${qaFredMemBlock ? `\n${qaFredMemBlock}\n` : ''}${qaBeefBlock ? `\n${qaBeefBlock}\n` : ''}
+${qaRgmsBlock ? `\n${qaRgmsBlock}\n` : ''}${qaFredMemBlock ? `\n${qaFredMemBlock}\n` : ''}${qaContinuityBlock ? `\n${qaContinuityBlock}\n` : ''}
 LISTENER NAME: ${isBoss ? 'Fred (verified direct studio line)' : isImpersonator ? `UNVERIFIED IMPOSTOR claiming to be "${claimedFakeName}" (NOT THE REAL FRED!)` : q.name}
 LISTENER LOCATION: ${loc || 'online'}
 LISTENER MESSAGE / QUESTION (READ AND DIRECTLY ADDRESS THIS EXACT MESSAGE — EVERY NAME AND DETAIL IN IT!):
@@ -3288,11 +3293,17 @@ async function main() {
                 targetMinutes,
                 preferredHosts: ['Stuart', 'Devon', 'Vera', 'Claire', 'Larry'],
               };
+          const rtHosts = baseTopic.preferredHosts || ['Stuart', 'Devon', 'Vera', 'Anna', 'Larry'];
+          const rtContinuity = await rgms.getContinuityPrompt({
+            hosts: rtHosts,
+            topic: claim.q.question,
+            limit: 4,
+          }).catch(() => '');
           const rtMeta = await buildRoundtableSegment(
             seq,
             { ...baseTopic, targetMinutes },
             roundtableDeps,
-            { priority: true, customPrompt: claim.q.question },
+            { priority: true, customPrompt: claim.q.question, extraContext: rtContinuity },
           );
           ingestSegmentToRgms(rtMeta);
           // Auto-bookmark Verified Fred Roundtable into /library + MP4!
@@ -3404,9 +3415,15 @@ async function main() {
           await saveSeq(seq);
           try {
             const rtTopic = roundtableScheduler.nextTopic();
+            const rtContinuity = await rgms.getContinuityPrompt({
+              hosts: rtTopic.preferredHosts || ['Stuart', 'Anna', 'Devon', 'Vera', 'Larry'],
+              topic: `${rtTopic.title} ${rtTopic.premise}`,
+              limit: 4,
+            }).catch(() => '');
             const rtMeta = await buildRoundtableSegment(seq, rtTopic, roundtableDeps, {
               priority: false,
               recordScheduler: roundtableScheduler,
+              extraContext: rtContinuity,
             });
             ingestSegmentToRgms(rtMeta);
             await takeoverScheduler.recordNormalTalk();
@@ -3570,7 +3587,15 @@ async function main() {
             await drainListenerQuestions();
             seq += 1;
             await saveSeq(seq);
-            await buildLarryDropInSegment(seq, larryDropInScheduler, larryDropInDeps);
+            const dropContinuity = await rgms.getContinuityPrompt({
+              hosts: ['Larry'],
+              topic: 'studio drama',
+              limit: 2,
+            }).catch(() => '');
+            const dropMeta = await buildLarryDropInSegment(seq, larryDropInScheduler, larryDropInDeps, {
+              continuityContext: dropContinuity,
+            });
+            ingestSegmentToRgms(dropMeta);
             lastSegmentWasSpecial = true;
 
             await drainListenerQuestions();

@@ -1299,7 +1299,7 @@ export async function buildStreetAtlSegment(
       '- ONE CONTINUOUS ENCOUNTER: Once Larry thanks the guest and says he is walking further down the street (or signing off), the script ENDS IMMEDIATELY on that exact turn. NEVER continue talking to the same guest after walking away, NEVER repeat a beat, and NEVER sign off twice.',
       '- Guests sound like real, colorful, opinionated Atlantans stopped on the sidewalk (natural contractions, funny stories, real disagreement, vivid concrete examples).',
       `- Match the actual Atlanta time of day (${atlTimeLabel}) and weave in real sights/sounds of the specific Atlanta landmark naturally.`,
-      '- Keep every technical or cultural reference 100% real, concrete, and accurate (NO fake products, NO em-dashes, NO buzzword salad).',
+      '- Keep every technical, physical-world, or cultural reference 100% real, logically sensible, and accurate (toasters make toast, fridges keep food cold — NEVER mash up appliances or everyday logic! NO fake products, NO em-dashes, NO buzzword salad).',
       '- Output ONLY dialogue lines in strict format: `LARRY: ...` or `GUEST1: ...` / `GUEST2: ...`.',
       '- NEVER include stage directions, brackets like [laughs], (giggles), (excitedly), asterisks, markdown headings, or speaker descriptions.',
       '- Make each turn rich, substantive spoken radio dialogue (3 to 5 conversational sentences, roughly 40 to 65 words per turn, NOT tiny one-liners!).',

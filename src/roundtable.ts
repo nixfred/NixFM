@@ -340,6 +340,8 @@ FORMAT RULES (STRICT):
 - Include 2 to 3 standalone [SFX:...] cues on their own lines per half using ONLY tags from:
   ${sfxPalette}
 - NEVER write stage directions like (laughs), (giggles), (excitedly), [chuckles], or *groans*.
+- REAL-WORLD LOGIC: Every everyday analogy or metaphor must make real-world physical sense (toasters make toast, fridges keep food cold).
+- LEAN INTO EVERY HOST'S DISTINCT PERSONALITY (Stuart's deadpan existential dread, Anna's bubbly triple-matcha joy, Devon's grumpy bare-metal fuse, Vera's fiery synthwave comebacks, Claire's icy security snipes, Maya's couture UX drama, Marcus's exhausted referee sighs, Nora's 2 AM receipts, Larry's deadpan lizard pot-stirring) AND weave in real callbacks from the LIVE STUDIO CONTEXT below!
 - NEVER mention dollar prices, private IPs, secrets, BlueAlly, Nutanix, or Daniel Miessler. NEVER imply Fred created Omarchy (DHH & Basecamp created Omarchy).
 - Current Omarchy Linux version is 4.6rc1. Larry was named January 8, 2026 (under 1 year old).
 - Speak crisp, natural, contractions-heavy spoken radio English with punchy pacing (!, ?, ...).`;

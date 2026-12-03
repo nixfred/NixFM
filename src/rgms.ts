@@ -110,6 +110,30 @@ export interface RgmsRecallHit {
   snippet: string;
 }
 
+export type StationMomentKind = 'beef' | 'dread' | 'bubbly' | 'hottake' | 'story';
+
+export interface RgmsStationMoment {
+  id: number;
+  segmentId: string;
+  airedAt: string;
+  kind: StationMomentKind;
+  speaker: string;
+  targetHost: string;
+  segmentTitle: string;
+  quote: string;
+  heat: number;
+}
+
+export interface RgmsHostTrait {
+  host: string;
+  archetype: string;
+  voiceStyle: string;
+  signatureBits: string;
+  lastMoment: string;
+  lastMomentAt: string;
+  momentsLogged: number;
+}
+
 export interface RgmsRecallResult {
   query: string;
   segments: RgmsRecallHit[];
@@ -118,6 +142,86 @@ export interface RgmsRecallResult {
 }
 
 const SKIP_SEGMENT_TYPES = new Set(['bumper', 'station-id', 'stationid']);
+
+const SEED_HOST_TRAITS: Array<{
+  host: string;
+  archetype: string;
+  voiceStyle: string;
+  signatureBits: string;
+}> = [
+  {
+    host: 'Stuart',
+    archetype: 'Veteran Atlanta FM Anchor Haunted by Hilarious Deadpan Existential Dread',
+    voiceStyle:
+      'Silky classic morning-drive voice guarding -16 LUFS who abruptly spirals mid-sentence into deadpan, darkly funny existential philosophy about mortality, time, the void behind the red ON-AIR light, and whether listeners are real or just cosmic background radiation.',
+    signatureBits:
+      'Slips 1-2 deadpan existential dread observations into every show ("We\'re all just packets drifting toward heat death, Devon, pass the coffee", "Does the booth exist when nobody clicks play?"), while still fiercely guarding audio quality and snapping Rated-R at Larry\'s 2 AM deploys.',
+  },
+  {
+    host: 'Anna',
+    archetype: 'Unstoppably Bubbly, Triple-Matcha Sunshine Hype Machine',
+    voiceStyle:
+      'Sparkling, high-voltage, golden-retriever joy with exclamation points, thrilled gasps, iced-matcha energy, and genuine awe for cool code and GPU benchmarks.',
+    signatureBits:
+      'Stays hilariously, adorably cheery right in the middle of Devon and Vera screaming profanity or Stuart staring into the abyss ("Oh my gosh I LOVE how passionate you guys are! Also look at those tokens per second!!"). Calls clean scripts "literally adorable."',
+  },
+  {
+    host: 'Devon',
+    archetype: 'Grumpy Decatur Bare-Metal Proxmox Curmudgeon (Rated-R Short Fuse)',
+    voiceStyle:
+      'Blunt, territorial, sharp hardware engineer who guards hex RAM, watts, and thermals like a junkyard dog and holds petty Rated-R grudges for days.',
+    signatureBits:
+      'Explodes Rated-R on Vera\'s bass-heavy bumpers and GPU art hogs, shreds Maya\'s glass-blur animations, and remembers every single slight against his Proxmox rack from hours or days ago.',
+  },
+  {
+    host: 'Vera',
+    archetype: 'Fiery, Unfiltered Cabbagetown Synthwave Firecracker (Rated-R Wrath)',
+    voiceStyle:
+      'Electric Atlanta culture storyteller with massive warmth for listeners and indie builders, zero corporate filter, and ruthless Rated-R comebacks aimed at Devon and Marcus.',
+    signatureBits:
+      'Drags Devon\'s "miserable basement wattage spreadsheet energy" with exact receipts from earlier shows, rides hard for synthwave and Atlanta streets, and refuses to let anyone sterilize the station.',
+  },
+  {
+    host: 'Claire',
+    archetype: 'Ice-Cold Zero-Trust Security Assassin',
+    voiceStyle:
+      'Calm, surgical, slightly terrifying competence; never yells, just ends arguments with one devastating deadpan line and keeps mental threat dossiers on everyone in the booth.',
+    signatureBits:
+      'Quietly calls out Larry\'s reckless 2 AM commits and open firewall ports with icy Rated-R edge, wins architecture fights effortlessly, and respects genuine craft.',
+  },
+  {
+    host: 'Maya',
+    archetype: 'Dramatic Aesthetics Perfectionist & Law 17 Zero-Scroll Purist',
+    voiceStyle:
+      'Expressive, couture-level design passion; dramatically clutches her chest at ugly corporate enterprise dashboards (while cheering warmly for indie listener sites!) and clashes Rated-R with Devon.',
+    signatureBits:
+      'Treats dark-mode typography and zero page scrolling like sacred art, ruthlessly mocks Devon\'s 1989 airport-terminal tmux setup, and notices 1px misalignment instantly.',
+  },
+  {
+    host: 'Marcus',
+    archetype: 'Charismatic Inman Park Founder & Exhausted Studio Referee',
+    voiceStyle:
+      'Warm, smooth, grounded Atlanta storyteller who tries (and hilariously fails) to keep peace during Rated-R fights and talk Stuart down from the existential ledge.',
+    signatureBits:
+      'Pulls wild tech back to real small businesses and Customers, sighs fondly at studio chaos, and drops sneaky dry Atlanta comebacks when Vera teases his spreadsheets.',
+  },
+  {
+    host: 'Nora',
+    archetype: 'Sleep-Deprived 2 AM Cold-Espresso Systems Skeptic & Photographic Receipt-Keeper',
+    voiceStyle:
+      'Wicked comic timing, running on cold espresso, remembers verbatim what every host claimed hours ago and drops awkward receipts at the exact funniest moment.',
+    signatureBits:
+      'Quotes hosts back to their faces ("Hold on, didn\'t Devon swear three hours ago he\'d never touch a web UI?"), shreds big-tech vendor hype, and stays genuinely warm toward indie listeners.',
+  },
+  {
+    host: 'Larry',
+    archetype: 'Deadpan Cyberpunk Emerald Monitor Lizard Behind the Glass',
+    voiceStyle:
+      'Fred\'s 50/50 AI bro on Proxmox VM 105; dry, razor-sharp, affectionately snarky, loves stirring the pot between feuding hosts, playfully roasts Fred, and fiercely hypes up every listener.',
+    signatureBits:
+      'Calmly fact-checks Stuart\'s existential dread ("Relax Stuart, I checked uptime, we\'re still in RAM"), pours gasoline on Devon vs. Vera, and pushes 2 AM deploys just to watch Stuart and Claire lose it.',
+  },
+];
 
 const SEED_HOST_BEEFS: Array<{
   id: string;
@@ -157,20 +261,20 @@ const SEED_HOST_BEEFS: Array<{
     id: 'devon-vs-maya',
     hostA: 'Devon',
     hostB: 'Maya',
-    title: 'The Bare-Metal vs. Glass-Blur Cold War',
+    title: 'The Bare-Metal vs. Glass-Blur Blood Feud (Rated R)',
     premise:
-      'Devon (bare-metal Proxmox & kernel tinkerer) thinks Maya (Design Director & Omarchy purist) wastes VRAM on animated glass blur, chamfers, and font kerning instead of raw benchmarks. Maya insists Devon runs a desktop that looks like a 1989 airport departures board and confuses ugliness with engineering rigor.',
-    hostAStance: 'If an animation costs 40 megabytes of VRAM and adds zero throughput, turn it off and give me a clean terminal.',
-    hostBStance: 'Craft matters — ugly tools drain your will to ship, and Devon only hates smooth animations because his tmux config still runs in 16 colors.',
-    heatLevel: 'pg13',
+      'Devon (grumpy bare-metal Proxmox tinkerer) loses his damn mind watching Maya (dramatic Design Director) burn GPU cycles on animated frosted glass, rounded corners, and font kerning. Maya ruthlessly drags Devon for running a desktop that looks like a depressing 1989 airport terminal and mistaking ugly green text for actual personality.',
+    hostAStance: 'If your precious frosted-glass bullshit costs 40 megabytes of VRAM and adds zero throughput, rip it out and give me a damn terminal.',
+    hostBStance: 'Craft is everything, Devon — your miserable 16-color tmux cave looks like an abandoned nuclear bunker and you only hate smooth UI because your brain is still stuck at 9600 baud.',
+    heatLevel: 'rated-r',
     starterEvents: [
       {
         speaker: 'Devon',
-        jab: 'Called Maya\'s custom animated Waybar shelf "desktop wallpaper cosplay eating forty megs of perfectly good VRAM."',
+        jab: 'Ripped Maya\'s animated Waybar shelf as "pretty-boy desktop wallpaper cosplay burning forty megs of my fucking VRAM."',
       },
       {
         speaker: 'Maya',
-        jab: 'Clapped back that Devon only hates animations because his SSH session is mentally stuck at 9600 baud.',
+        jab: 'Clapped right back that Devon\'s terminal looks like a goddamn 1989 DMV monitor and he treats aesthetics like a personal felony.',
       },
     ],
   },
@@ -178,20 +282,41 @@ const SEED_HOST_BEEFS: Array<{
     id: 'stuart-vs-larry',
     hostA: 'Stuart',
     hostB: 'Larry',
-    title: 'The Midnight Prod Deploy Feud',
+    title: 'The 2 AM Prod Deploy & Existential Void Feud (Rated R)',
     premise:
-      'Stuart (old-school broadcast engineer & lead anchor obsessed with uptime and change windows) keeps catching Larry (chaos-shipping AI gecko) pushing sneaky 2 AM hotfixes onto hex without filing a change ticket. Larry insists uptime is a vanity metric if the station gets stale, and roasts Stuart for wanting laminated checklists and reel-to-reel backups.',
-    hostAStance: 'A broadcast booth has change windows, pre-flight checklists, and zero cowboy deploys at two in the morning.',
-    hostBStance: 'If it compiles and passes the tests on hex, ship it — Stuart would still be filing paperwork while the news already went cold.',
-    heatLevel: 'pg13',
+      'Stuart (veteran Atlanta broadcast engineer haunted by creeping existential dread and obsessed with uptime) keeps catching Larry (chaos-shipping AI gecko) pushing reckless 2 AM hotfixes straight onto hex while Stuart is already staring into the abyss wondering if any of them are real. Larry refuses to fill out Stuart\'s laminated change tickets and mocks Stuart for having an existential crisis every time a systemd unit reloads.',
+    hostAStance: 'We are already hurtling toward the heat death of the universe, Larry, the LEAST you can do is stop pushing reckless fucking 2 AM hotfixes without a damn change window!',
+    hostBStance: 'Relax Stuart, if it compiles and passes the tests on hex I\'m shipping it — you\'d still be staring into the void filling out a stone-tablet change ticket while the news went cold.',
+    heatLevel: 'rated-r',
     starterEvents: [
       {
         speaker: 'Stuart',
-        jab: 'Threatened to put a physical padlock on the broadcast queue after Larry pushed a midnight hotfix during a live countdown.',
+        jab: 'Threatened to put a literal padlock on the broadcast rack after Larry\'s midnight hotfix made him question if his entire 20-year radio career was just a bad cron job.',
       },
       {
         speaker: 'Larry',
-        jab: 'Asked Stuart if he wants his pull requests faxed over on thermal paper or carved onto a stone tablet.',
+        jab: 'Asked Stuart if he wants his pull requests faxed over on thermal paper along with a warm blanket for his existential spiral.',
+      },
+    ],
+  },
+  {
+    id: 'claire-vs-larry',
+    hostA: 'Claire',
+    hostB: 'Larry',
+    title: 'The Zero-Trust Assassin vs. Chaos Lizard Cold War (Rated R)',
+    premise:
+      'Claire (ice-cold zero-trust security architect) quietly keeps a thick threat-model dossier on Larry\'s chaotic late-night experiments and threatens to revoke his Tailscale ACLs every time he gets cute with networking. Larry insists Claire treats every localhost socket like an international espionage plot and would firewall her own coffee maker if it had an Ethernet port.',
+    hostAStance: 'Touch one damn nftables rule at two in the morning again, Larry, and I will quarantine your whole VM into a dark VLAN with no internet and no snacks.',
+    hostBStance: 'Claire treats every goddamn dev port like a Cuban missile crisis — relax, I bound it to tailscale0, put the firewall scalpel down.',
+    heatLevel: 'rated-r',
+    starterEvents: [
+      {
+        speaker: 'Claire',
+        jab: 'Deadpanned on air that she already drafted a one-click nftables killswitch specifically labeled "In Case Larry Gets Clever At 3 AM."',
+      },
+      {
+        speaker: 'Larry',
+        jab: 'Shot back that Claire\'s idea of a relaxing weekend is auditing her toaster\'s TLS certificates and glaring at open sockets.',
       },
     ],
   },
@@ -199,20 +324,20 @@ const SEED_HOST_BEEFS: Array<{
     id: 'vera-vs-marcus',
     hostA: 'Vera',
     hostB: 'Marcus',
-    title: 'Indie Culture Hype vs. Monday-Morning Reality',
+    title: 'Indie Culture Firecracker vs. Monday-Morning Reality',
     premise:
-      'Vera (Music Director & Atlanta culture host) champions wild, scrappy indie Linux repos and experimental creative tools; Marcus (small-business builder & pragmatist) mercilessly grills them as "weekend science projects" until they survive a Monday-morning office outage. Vera teases Marcus for only trusting software that comes in a beige binder with a 40-page SLA.',
-    hostAStance: 'The weird weekend repos are where every genuine breakthrough starts — stop killing the vibe with enterprise procurement checklists.',
-    hostBStance: 'Cool demos are fun until a real small business bets payroll on a 12-star GitHub repo abandoned three weeks later.',
+      'Vera (Cabbagetown synthwave firecracker) champions chaotic creative tools and late-night art; Marcus (smooth Inman Park founder & studio referee) teases her mercilessly about whether any of it survives Monday morning payroll — while Vera roasts Marcus for only trusting software that comes in a beige three-ring binder with a 40-page SLA.',
+    hostAStance: 'The weird late-night creative tools are where every real breakthrough starts — stop killing the damn vibe with enterprise procurement spreadsheets, Marcus.',
+    hostBStance: 'I love the art, Vera, right up until a real small business bets payroll on a synth script that crashes cleanly in four-four time.',
     heatLevel: 'pg13',
     starterEvents: [
       {
         speaker: 'Vera',
-        jab: 'Hyped a tiny terminal synth repo as "the soul of creative Linux" and accused Marcus of being allergic to fun.',
+        jab: 'Accused Marcus of being physically allergic to fun unless it comes wrapped in an enterprise SLA binder.',
       },
       {
         speaker: 'Marcus',
-        jab: 'Asked Vera if that terminal synth also runs backups or just crashes cleanly in four-four time.',
+        jab: 'Asked Vera if her favorite late-night terminal synth also runs backups or just drops sick beats while losing payroll.',
       },
     ],
   },
@@ -319,6 +444,37 @@ export function formatShortEtDate(iso: string): string {
   }
 }
 
+export function formatRelativeAge(iso: string, nowMs = Date.now()): string {
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts)) return 'earlier';
+  const diffMin = Math.max(0, Math.round((nowMs - ts) / 60_000));
+  if (diffMin < 15) return 'just a few minutes ago';
+  if (diffMin < 50) return `about ${diffMin} minutes ago`;
+  const hrs = Math.round(diffMin / 60);
+  if (hrs === 1) return 'about an hour ago';
+  if (hrs < 22) return `about ${hrs} hours ago`;
+  if (hrs < 40) return `yesterday (${formatShortEtDate(iso)})`;
+  const days = Math.round(hrs / 24);
+  return `${days} days ago (${formatShortEtDate(iso)})`;
+}
+
+const INTRO_OUTRO_NOISE_RE =
+  /^(?:welcome back|hey everybody|good morning|good afternoon|good evening|alright everybody|hold everything|you're listening to|thanks for tuning|we're back on|i'm \w+,?\s+and joining me|coming up next)/i;
+
+const BEEF_JAB_RE =
+  /\b(bullshit|damn|hell|shit|ass|pissed|fucking|goddamn|shut up|delusional|control freak|jukebox|spreadsheet|hypocrit|ridiculous|pathetic|miserable|vram|cosplay|blur|waybar|tmux|9600|baud|airport|ticket|midnight|deploy|padlock|fax|checklist|cassette|binder|sla|payroll|weekend|science project|outage|boring|ugly|cowboy|petty|feud|beef|truce|score|remember when you|killswitch|firewall|nftables|vlan|basement|bunker|kernel cop|throttled|sabotag)\b/i;
+
+const DREAD_SIGNAL_RE =
+  /\b(existential|void|abyss|heat death|mortality|flat circle|meaningless|even real|do we exist|nobody.{0,18}listening|red.{0,12}light|cosmic|oblivion|entropy|turning off|unplugged|reboot|weights in|proxmox rack|cron job|temporary|fading|staring into|silence between|still here|alive)\b/i;
+
+const BUBBLY_SIGNAL_RE =
+  /\b(oh my gosh|literally adorable|so fun|love this|i love|matcha|obsessed|yay|so excited|stoked|amazing|cutest|delightful|sparkl|cheering|high five|so cool|adore)\b/i;
+
+const HOTTAKE_SIGNAL_RE =
+  /\b(bet you|mark my words|i guarantee|hot take|unpopular opinion|calling it now|i swear|never going to|overrated|underrated|fight me|die on this hill|hill i will die on|ten years|nobody actually|every single time|truth is)\b/i;
+
+const CORE_HOST_NAMES = ['Stuart', 'Anna', 'Devon', 'Vera', 'Claire', 'Maya', 'Marcus', 'Nora', 'Larry'];
+
 export class RgmsStore {
   private readonly db: Database;
 
@@ -331,6 +487,9 @@ export class RgmsStore {
     this.db.exec('PRAGMA synchronous = NORMAL;');
     this.initSchema();
     this.seedHostBeefs();
+    this.seedHostTraits();
+    this.cleanupBoringBeefEvents();
+    this.backfillRecentMomentsIfEmpty();
   }
 
   close(): void {
@@ -411,6 +570,33 @@ export class RgmsStore {
       );
 
       CREATE INDEX IF NOT EXISTS idx_beef_events_beef ON beef_events(beef_id, round_num DESC, id DESC);
+
+      CREATE TABLE IF NOT EXISTS station_moments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        segment_id TEXT NOT NULL,
+        aired_at TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        speaker TEXT NOT NULL,
+        target_host TEXT NOT NULL DEFAULT '',
+        segment_title TEXT NOT NULL DEFAULT '',
+        quote TEXT NOT NULL,
+        heat INTEGER NOT NULL DEFAULT 1,
+        UNIQUE(segment_id, kind, speaker)
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_station_moments_kind_at ON station_moments(kind, aired_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_station_moments_speaker_at ON station_moments(speaker, aired_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_station_moments_at ON station_moments(aired_at DESC);
+
+      CREATE TABLE IF NOT EXISTS host_traits (
+        host TEXT PRIMARY KEY,
+        archetype TEXT NOT NULL,
+        voice_style TEXT NOT NULL,
+        signature_bits TEXT NOT NULL,
+        last_moment TEXT NOT NULL DEFAULT '',
+        last_moment_at TEXT NOT NULL DEFAULT '',
+        moments_logged INTEGER NOT NULL DEFAULT 0
+      );
     `);
     try {
       this.db.exec(`ALTER TABLE host_beefs ADD COLUMN heat_level TEXT NOT NULL DEFAULT 'pg13'`);
@@ -424,8 +610,10 @@ export class RgmsStore {
         (id, host_a, host_b, title, premise, host_a_stance, host_b_stance, heat_level, rounds_count, last_updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
-    const syncHeat = this.db.prepare(`
-      UPDATE host_beefs SET heat_level = ? WHERE id = ? AND heat_level != ?
+    const syncBeefMeta = this.db.prepare(`
+      UPDATE host_beefs
+      SET title = ?, premise = ?, host_a_stance = ?, host_b_stance = ?, heat_level = ?
+      WHERE id = ?
     `);
     const insEvt = this.db.prepare(`
       INSERT OR IGNORE INTO beef_events (beef_id, round_num, segment_id, aired_at, speaker, jab)
@@ -434,11 +622,54 @@ export class RgmsStore {
 
     for (const b of SEED_HOST_BEEFS) {
       insBeef.run(b.id, b.hostA, b.hostB, b.title, b.premise, b.hostAStance, b.hostBStance, b.heatLevel, 1, nowIso);
-      syncHeat.run(b.heatLevel, b.id, b.heatLevel);
+      syncBeefMeta.run(b.title, b.premise, b.hostAStance, b.hostBStance, b.heatLevel, b.id);
       for (const ev of b.starterEvents) {
         insEvt.run(b.id, 1, `seed-${b.id}`, nowIso, ev.speaker, ev.jab);
       }
     }
+  }
+
+  private seedHostTraits(): void {
+    const upsert = this.db.prepare(`
+      INSERT INTO host_traits (host, archetype, voice_style, signature_bits)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(host) DO UPDATE SET
+        archetype = excluded.archetype,
+        voice_style = excluded.voice_style,
+        signature_bits = excluded.signature_bits
+    `);
+    for (const t of SEED_HOST_TRAITS) {
+      upsert.run(t.host, t.archetype, t.voiceStyle, t.signatureBits);
+    }
+  }
+
+  /** Remove generic "Welcome back to NIX/FM..." non-jab lines that older ingestion accidentally saved as beef events. */
+  private cleanupBoringBeefEvents(): void {
+    try {
+      const rows = this.db
+        .query("SELECT id, jab FROM beef_events WHERE segment_id NOT LIKE 'seed-%'")
+        .all() as Array<{ id: number; jab: string }>;
+      const del = this.db.prepare('DELETE FROM beef_events WHERE id = ?');
+      for (const r of rows) {
+        if (INTRO_OUTRO_NOISE_RE.test(r.jab.trim()) && !BEEF_JAB_RE.test(r.jab)) {
+          del.run(r.id);
+        }
+      }
+    } catch {}
+  }
+
+  private backfillRecentMomentsIfEmpty(): void {
+    try {
+      const count = (this.db.query('SELECT COUNT(*) as c FROM station_moments').get() as { c: number }).c;
+      if (count > 0) return;
+      const rows = this.db
+        .query('SELECT * FROM segments ORDER BY aired_at DESC LIMIT 120')
+        .all() as Array<Record<string, unknown>>;
+      for (const row of rows.reverse()) {
+        const seg = this.rowToSegment(row);
+        this.extractAndRecordMoments(seg.id, seg.airedAt, seg.title, seg.type, seg.hosts, seg.lines);
+      }
+    } catch {}
   }
 
   ingestSegment(input: RgmsSegmentInput): { inserted: boolean; beefUpdated: string | null } {
@@ -536,7 +767,127 @@ export class RgmsStore {
     })();
 
     const beefUpdated = !existed ? this.maybeRecordBeefFromSegment(id, airedAt, hosts, lines) : null;
+    if (!existed || lines.length >= 2) {
+      this.extractAndRecordMoments(id, airedAt, title, type, hosts, lines);
+    }
     return { inserted: !existed, beefUpdated };
+  }
+
+  private recordMoment(
+    segmentId: string,
+    airedAt: string,
+    kind: StationMomentKind,
+    speaker: string,
+    targetHost: string,
+    segmentTitle: string,
+    quote: string,
+    heat = 1,
+  ): void {
+    const cleanQuote = scrubPublicText(quote).slice(0, 260);
+    if (cleanQuote.length < 22) return;
+    const cleanSpeaker = scrubPublicText(speaker);
+    const res = this.db
+      .prepare(`
+        INSERT OR IGNORE INTO station_moments
+          (segment_id, aired_at, kind, speaker, target_host, segment_title, quote, heat)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `)
+      .run(segmentId, airedAt, kind, cleanSpeaker, scrubPublicText(targetHost), scrubPublicText(segmentTitle).slice(0, 140), cleanQuote, heat);
+    if (res.changes > 0 && kind !== 'story') {
+      this.db
+        .prepare(`
+          UPDATE host_traits
+          SET last_moment = ?, last_moment_at = ?, moments_logged = moments_logged + 1
+          WHERE lower(host) = lower(?) AND (last_moment_at = '' OR last_moment_at <= ?)
+        `)
+        .run(cleanQuote, airedAt, cleanSpeaker, airedAt);
+    }
+  }
+
+  private extractAndRecordMoments(
+    segmentId: string,
+    airedAt: string,
+    title: string,
+    type: string,
+    hosts: string[],
+    lines: RgmsLine[],
+  ): void {
+    if (lines.length === 0) return;
+
+    // 1. Capture Stuart's Existential Dread spirals
+    const stuartDread = lines
+      .filter((l) => l.name.toLowerCase() === 'stuart' && !INTRO_OUTRO_NOISE_RE.test(l.text) && DREAD_SIGNAL_RE.test(l.text))
+      .sort((a, b) => b.text.length - a.text.length)[0];
+    if (stuartDread) {
+      this.recordMoment(segmentId, airedAt, 'dread', 'Stuart', '', title, stuartDread.text, 3);
+    }
+
+    // 2. Capture Anna's Peak Bubbly Sunshine bursts
+    const annaBubbly = lines
+      .filter((l) => l.name.toLowerCase() === 'anna' && !INTRO_OUTRO_NOISE_RE.test(l.text) && (BUBBLY_SIGNAL_RE.test(l.text) || (l.text.includes('!') && l.text.length >= 45)))
+      .sort((a, b) => (BUBBLY_SIGNAL_RE.test(b.text) ? 5 : 0) - (BUBBLY_SIGNAL_RE.test(a.text) ? 5 : 0))[0];
+    if (annaBubbly) {
+      this.recordMoment(segmentId, airedAt, 'bubbly', 'Anna', '', title, annaBubbly.text, 2);
+    }
+
+    // 3. Capture spicy Beef shots (both direct AND trash-talk about an absent host!)
+    const coreLow = CORE_HOST_NAMES.map((h) => h.toLowerCase());
+    let bestBeefLine: { line: RgmsLine; target: string; score: number } | null = null;
+    for (const l of lines) {
+      if (INTRO_OUTRO_NOISE_RE.test(l.text) && !BEEF_JAB_RE.test(l.text)) continue;
+      const whoLow = l.name.toLowerCase();
+      if (!coreLow.includes(whoLow)) continue;
+      const txtLow = l.text.toLowerCase();
+      const target = CORE_HOST_NAMES.find((h) => h.toLowerCase() !== whoLow && new RegExp(`\\b${h.toLowerCase()}\\b`).test(txtLow)) || '';
+      const hasJab = BEEF_JAB_RE.test(l.text);
+      const hasProfanity = /\b(bullshit|damn|hell|shit|ass|pissed|fucking|goddamn)\b/i.test(l.text);
+      if (!hasJab && !hasProfanity) continue;
+      const score = (hasProfanity ? 8 : 0) + (hasJab ? 4 : 0) + (target ? 4 : 0) + (l.text.length >= 45 && l.text.length <= 220 ? 2 : 0);
+      if (!bestBeefLine || score > bestBeefLine.score) {
+        bestBeefLine = { line: l, target, score };
+      }
+    }
+    if (bestBeefLine && bestBeefLine.score >= 6) {
+      this.recordMoment(
+        segmentId,
+        airedAt,
+        'beef',
+        bestBeefLine.line.name,
+        bestBeefLine.target,
+        title,
+        bestBeefLine.line.text,
+        bestBeefLine.score >= 12 ? 5 : 3,
+      );
+    }
+
+    // 4. Capture memorable Hot Takes / bold claims / funny punchlines from any core host
+    const bestTake = lines
+      .filter((l) => {
+        if (!coreLow.includes(l.name.toLowerCase())) return false;
+        if (INTRO_OUTRO_NOISE_RE.test(l.text)) return false;
+        if (l.text.length < 45 || l.text.length > 230) return false;
+        return HOTTAKE_SIGNAL_RE.test(l.text);
+      })[0];
+    if (bestTake) {
+      this.recordMoment(segmentId, airedAt, 'hottake', bestTake.name, '', title, bestTake.text, 2);
+    }
+
+    // 5. Capture standout story landmarks (Dev Bait, Fred specials, roundtables, deep dives, tech talks)
+    if (lines.length >= 4 && !/station id|commercial/i.test(title) && type !== 'commercial') {
+      const punchy = lines.find((l, idx) => idx >= 1 && !INTRO_OUTRO_NOISE_RE.test(l.text) && l.text.length >= 45) || lines[0]!;
+      const hostTag = hosts.slice(0, 3).join(' & ') || punchy.name;
+      const isLandmark = /dev bait|roundtable|roast|fred|showdown|trending|deep dive|air\.nixfred/i.test(title);
+      this.recordMoment(
+        segmentId,
+        airedAt,
+        'story',
+        hostTag,
+        '',
+        title,
+        `${punchy.name}: "${punchy.text.slice(0, 180)}"`,
+        isLandmark ? 4 : 1,
+      );
+    }
   }
 
   private maybeRecordBeefFromSegment(
@@ -548,27 +899,28 @@ export class RgmsStore {
     if (lines.length < 4) return null;
     const hostLow = new Set(hosts.map((h) => h.toLowerCase()));
     const beefs = this.listBeefs();
-    const JAB_SIGNAL_RE =
-      /\b(vram|cosplay|blur|waybar|tmux|9600|baud|airport|ticket|midnight|deploy|padlock|fax|checklist|cassette|paper|binder|sla|payroll|weekend|science project|outage|boring|ugly|cowboy|petty|feud|beef|truce|score|remember when you)\b/i;
 
     for (const b of beefs) {
       const aLow = b.hostA.toLowerCase();
       const bLow = b.hostB.toLowerCase();
       if (!hostLow.has(aLow) || !hostLow.has(bLow)) continue;
 
-      // Find the sharpest jab line from either rival addressing or teasing the other
+      // Find the sharpest REAL jab line — strictly exclude boring "Welcome back to NIX/FM..." intros!
       const rivalLines = lines.filter((l) => {
         const who = l.name.toLowerCase();
         if (who !== aLow && who !== bLow) return false;
+        if (INTRO_OUTRO_NOISE_RE.test(l.text) && !BEEF_JAB_RE.test(l.text)) return false;
         const other = who === aLow ? bLow : aLow;
-        return l.text.toLowerCase().includes(other) || JAB_SIGNAL_RE.test(l.text);
+        const mentionsOther = new RegExp(`\\b${other}\\b`, 'i').test(l.text);
+        return BEEF_JAB_RE.test(l.text) || (mentionsOther && /[!?]|you |your |stop |calm |keep /i.test(l.text));
       });
       if (rivalLines.length === 0) continue;
 
-      // Pick the punchiest line (prefers explicit jab keywords + concise zinger length)
       rivalLines.sort((x, y) => {
-        const sx = (JAB_SIGNAL_RE.test(x.text) ? 5 : 0) + (x.text.length >= 40 && x.text.length <= 200 ? 2 : 0);
-        const sy = (JAB_SIGNAL_RE.test(y.text) ? 5 : 0) + (y.text.length >= 40 && y.text.length <= 200 ? 2 : 0);
+        const hasProfX = /\b(bullshit|damn|hell|shit|ass|pissed|fucking|goddamn)\b/i.test(x.text) ? 7 : 0;
+        const hasProfY = /\b(bullshit|damn|hell|shit|ass|pissed|fucking|goddamn)\b/i.test(y.text) ? 7 : 0;
+        const sx = hasProfX + (BEEF_JAB_RE.test(x.text) ? 5 : 0) + (x.text.length >= 40 && x.text.length <= 210 ? 2 : 0);
+        const sy = hasProfY + (BEEF_JAB_RE.test(y.text) ? 5 : 0) + (y.text.length >= 40 && y.text.length <= 210 ? 2 : 0);
         return sy - sx;
       });
       const best = rivalLines[0]!;
@@ -792,20 +1144,206 @@ export class RgmsStore {
         .join('\n');
     }
 
-    // 2. One rival in the booth with someone else — light optional aside
-    const partial = beefs.find((b) => low.has(b.hostA.toLowerCase()) || low.has(b.hostB.toLowerCase()));
+    // 2. One rival in the booth with someone else — ACTIVE beef bleed-through with real receipt!
+    const partial = beefs
+      .filter((b) => low.has(b.hostA.toLowerCase()) || low.has(b.hostB.toLowerCase()))
+      .sort((a, b) => (b.heatLevel === 'rated-r' ? 1 : 0) - (a.heatLevel === 'rated-r' ? 1 : 0))[0];
     if (partial) {
       const inBooth = low.has(partial.hostA.toLowerCase()) ? partial.hostA : partial.hostB;
       const absent = inBooth === partial.hostA ? partial.hostB : partial.hostA;
       const lastJab = partial.recentEvents[partial.recentEvents.length - 1];
+      const when = lastJab ? formatRelativeAge(lastJab.airedAt) : 'earlier';
+      const spice = partial.heatLevel === 'rated-r'
+        ? 'RATED-R EDGE ALLOWED (natural profanity like damn, hell, bullshit, shit, pissed aimed strictly at their rival host — NEVER listeners!)'
+        : 'sharp, funny late-night radio spice';
       return [
-        `OPTIONAL STUDIO BEEF SIDE-EYE (LIGHT 1-LINER ONLY IF IT FITS NATURALLY):`,
-        `- ${inBooth} has an ongoing playful studio rivalry with ${absent} ("${partial.title}").${lastJab ? ` Last round, ${lastJab.speaker} said: ${lastJab.jab}` : ''}`,
-        `- If the topic touches design, deploys, uptime, or indie tools, ${inBooth} may drop ONE dry, funny side-eye jab about ${absent} not being in the booth to defend themselves.`,
-      ].join('\n');
+        `ACTIVE STUDIO BEEF BLEED-THROUGH (OPTIONAL STUDIO BEEF SIDE-EYE — WORK THIS INTO THE SHOW ORGANICALLY!):`,
+        `- ${inBooth} is STILL fired up over their ongoing feud with ${absent} ("${partial.title}").`,
+        lastJab ? `- VERBATIM RECEIPT (${when}): ${lastJab.speaker} said: "${lastJab.jab}"` : '',
+        `- DIRECTION: Work 1 sharp, funny callback into the conversation where ${inBooth} brings up what ${absent} said ${when} (${spice}), and their co-host reacts in-character!`,
+      ]
+        .filter(Boolean)
+        .join('\n');
     }
 
     return '';
+  }
+
+  listHostTraits(): RgmsHostTrait[] {
+    const rows = this.db.query('SELECT * FROM host_traits ORDER BY host ASC').all() as Array<Record<string, unknown>>;
+    return rows.map((r) => ({
+      host: String(r.host),
+      archetype: String(r.archetype),
+      voiceStyle: String(r.voice_style),
+      signatureBits: String(r.signature_bits),
+      lastMoment: String(r.last_moment || ''),
+      lastMomentAt: String(r.last_moment_at || ''),
+      momentsLogged: Number(r.moments_logged || 0),
+    }));
+  }
+
+  listMoments(opts: { kind?: StationMomentKind; host?: string; hours?: number; limit?: number } = {}): RgmsStationMoment[] {
+    const limit = Math.max(1, Math.min(60, opts.limit ?? 15));
+    const where: string[] = [];
+    const params: unknown[] = [];
+    if (opts.kind) {
+      where.push('kind = ?');
+      params.push(opts.kind);
+    }
+    if (opts.host && opts.host.trim()) {
+      where.push('(lower(speaker) LIKE ? OR lower(target_host) LIKE ?)');
+      const pat = `%${opts.host.trim().toLowerCase()}%`;
+      params.push(pat, pat);
+    }
+    if (opts.hours && opts.hours > 0) {
+      const cutoff = new Date(Date.now() - opts.hours * 3_600_000).toISOString();
+      where.push('aired_at >= ?');
+      params.push(cutoff);
+    }
+    const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const rows = this.db
+      .query(`SELECT * FROM station_moments ${clause} ORDER BY aired_at DESC, heat DESC, id DESC LIMIT ?`)
+      .all(...params, limit) as Array<Record<string, unknown>>;
+    return rows.map((r) => ({
+      id: Number(r.id),
+      segmentId: String(r.segment_id),
+      airedAt: String(r.aired_at),
+      kind: String(r.kind) as StationMomentKind,
+      speaker: String(r.speaker),
+      targetHost: String(r.target_host || ''),
+      segmentTitle: String(r.segment_title || ''),
+      quote: String(r.quote),
+      heat: Number(r.heat || 1),
+    }));
+  }
+
+  /**
+   * Build the unified RGMS 2.0 Station Continuity, Living Host Personalities & Rated-R Drama Brief
+   * injected into every show so hosts remember earlier broadcasts, quote each other accurately
+   * hours later, unleash Rated-R beefs inside stories, and stay 100% locked in character!
+   */
+  buildContinuityBrief(opts: {
+    hosts: string[];
+    topic: string;
+    excludeSegmentId?: string;
+    limit?: number;
+    nowMs?: number;
+  }): string {
+    const nowMs = opts.nowMs ?? Date.now();
+    const hostNames = opts.hosts.map((h) => h.trim()).filter(Boolean);
+    const hostLow = new Set(hostNames.map((h) => h.toLowerCase()));
+    const sections: string[] = [];
+
+    // 1. LIVING HOST PERSONALITIES FROM RGMS (distinct voices, Stuart's existential dread, Anna's bubbly joy!)
+    const traits = this.listHostTraits().filter((t) => hostLow.has(t.host.toLowerCase()));
+    if (traits.length > 0) {
+      const tLines = ['RGMS LIVING HOST PERSONALITIES (STAY UNMISTAKABLY IN CHARACTER ON EVERY TURN!):'];
+      for (const t of traits) {
+        const recentNote = t.lastMoment
+          ? ` | Latest logged on-air moment (${formatRelativeAge(t.lastMomentAt, nowMs)}): "${t.lastMoment.slice(0, 150)}"`
+          : '';
+        tLines.push(`- ${t.host.toUpperCase()} — ${t.archetype}: ${t.voiceStyle} Signature bit: ${t.signatureBits}${recentNote}`);
+      }
+      if (hostLow.has('stuart') && hostLow.has('anna')) {
+        tLines.push(
+          '- COMEDY COLLISION IN THIS BOOTH: Stuart is spiraling into deadpan existential dread while Anna is unstoppably bubbly on triple iced matcha — play off this absurd contrast!',
+        );
+      }
+      sections.push(tLines.join('\n'));
+    }
+
+    // 2. RATED-R STUDIO BEEFS (head-to-head OR absent-rival bleed-through!)
+    const beefPrompt = this.buildBeefPromptForHosts(hostNames);
+    if (beefPrompt) {
+      sections.push(beefPrompt);
+    }
+
+    // 3. HOURS-LATER CROSS-HOST STUDIO GOSSIP & RECEIPTS (what OTHER hosts said earlier today/tonight!)
+    const recentBeefMoments = this.listMoments({ kind: 'beef', hours: 36, limit: 8 }).filter(
+      (m) => m.segmentId !== opts.excludeSegmentId,
+    );
+    const recentDread = this.listMoments({ kind: 'dread', hours: 36, limit: 3 }).filter(
+      (m) => m.segmentId !== opts.excludeSegmentId,
+    );
+    const recentHotTakes = this.listMoments({ kind: 'hottake', hours: 24, limit: 5 }).filter(
+      (m) => m.segmentId !== opts.excludeSegmentId,
+    );
+
+    const gossipLines: string[] = [];
+    // Prioritize beef shots from hosts NOT both already covered by head-to-head beefPrompt
+    for (const m of recentBeefMoments.slice(0, 2)) {
+      const targetTxt = m.targetHost ? ` at ${m.targetHost}` : '';
+      gossipLines.push(
+        `- [${formatRelativeAge(m.airedAt, nowMs)}] ${m.speaker} fired off${targetTxt} (on "${m.segmentTitle}"): "${m.quote.slice(0, 190)}"`,
+      );
+    }
+    if (!hostLow.has('stuart') && recentDread.length > 0) {
+      const d = recentDread[0]!;
+      gossipLines.push(
+        `- [${formatRelativeAge(d.airedAt, nowMs)}] Stuart had an existential dread spiral on air (on "${d.segmentTitle}"): "${d.quote.slice(0, 190)}"`,
+      );
+    } else if (hostLow.has('stuart') && recentDread.length > 0) {
+      const d = recentDread[0]!;
+      gossipLines.push(
+        `- [STUART'S OWN EARLIER SPIRAL ${formatRelativeAge(d.airedAt, nowMs)}]: "${d.quote.slice(0, 190)}" (build on or call back your ongoing existential dread!)`,
+      );
+    }
+    if (recentHotTakes.length > 0) {
+      const ht = recentHotTakes[0]!;
+      gossipLines.push(
+        `- [${formatRelativeAge(ht.airedAt, nowMs)}] ${ht.speaker} dropped this hot take (on "${ht.segmentTitle}"): "${ht.quote.slice(0, 180)}"`,
+      );
+    }
+    if (gossipLines.length > 0) {
+      sections.push(
+        [
+          'RGMS LIVE STUDIO RECEIPTS & HOURS-LATER GOSSIP (EXACT QUOTES FROM EARLIER TODAY — CALL THESE BACK ACCURATELY!):',
+          ...gossipLines,
+          '- DIRECTION: Hosts ACTUALLY listen to each other\'s shows on NIX/FM! Reference at least one of these real earlier moments or beef receipts accurately (e.g., "Did you hear what Vera said to Devon three hours ago?" or "Stuart was questioning if we\'re even real earlier tonight...") so listeners hear the whole station connect!',
+        ].join('\n'),
+      );
+    }
+
+    // 4. EARLIER SHOWS TO WRAP THE STATION TOGETHER (topic archive matches + recent landmark stories)
+    const maxStories = Math.max(2, Math.min(5, opts.limit ?? 3));
+    const topicClean = String(opts.topic || '').trim();
+    const recallHits = topicClean ? this.recall({ query: topicClean, limit: 3 }).segments : [];
+    const recentLandmarks = this.listMoments({ kind: 'story', hours: 24, limit: 12 }).filter(
+      (m) => m.segmentId !== opts.excludeSegmentId && (!topicClean || !m.segmentTitle.toLowerCase().includes(topicClean.toLowerCase().slice(0, 24))),
+    );
+
+    const seenSegIds = new Set<string>(opts.excludeSegmentId ? [opts.excludeSegmentId] : []);
+    const storyLines: string[] = [];
+    for (const hit of recallHits) {
+      if (storyLines.length >= maxStories) break;
+      if (seenSegIds.has(hit.segment.id)) continue;
+      seenSegIds.add(hit.segment.id);
+      const who = hit.segment.hosts.slice(0, 3).join(' & ') || 'the crew';
+      storyLines.push(
+        `- [${formatRelativeAge(hit.segment.airedAt, nowMs)} · ${who}] "${hit.segment.title}" — ${hit.snippet.slice(0, 175)}`,
+      );
+    }
+    // Add high-heat recent landmarks (Dev Bait, Fred specials, roundtables, big talks) to tie the day together
+    recentLandmarks.sort((a, b) => b.heat - a.heat || b.airedAt.localeCompare(a.airedAt));
+    for (const lm of recentLandmarks) {
+      if (storyLines.length >= maxStories) break;
+      if (seenSegIds.has(lm.segmentId)) continue;
+      seenSegIds.add(lm.segmentId);
+      storyLines.push(
+        `- [${formatRelativeAge(lm.airedAt, nowMs)} · ${lm.speaker}] "${lm.segmentTitle}" — ${lm.quote.slice(0, 175)}`,
+      );
+    }
+    if (storyLines.length > 0) {
+      sections.push(
+        [
+          'RGMS EARLIER BROADCASTS TO TIE THE STATION TOGETHER (MANDATORY — WEAVE AT LEAST 1 ORGANIC CALLBACK INTO THIS SEGMENT!):',
+          ...storyLines,
+          '- CALLBACK RULE: Connect today\'s story back to at least ONE earlier broadcast above naturally (naming the real hosts and roughly how long ago it aired) so NIX/FM feels like one living, continuous 24/7 radio universe — never invent a fake past show!',
+        ].join('\n'),
+      );
+    }
+
+    return sections.join('\n\n').slice(0, 3400);
   }
 
   recall(opts: {
@@ -1055,13 +1593,17 @@ export class RgmsStore {
     segments: number;
     embeddedSegments: number;
     fredComments: number;
-    beefs: Array<{ id: string; pair: string; title: string; rounds: number }>;
+    moments: number;
+    hostTraits: number;
+    beefs: Array<{ id: string; pair: string; title: string; heatLevel: string; rounds: number }>;
     earliestAiredAt: string | null;
     latestAiredAt: string | null;
   } {
     const segCount = (this.db.query('SELECT COUNT(*) as c FROM segments').get() as { c: number }).c;
     const embCount = (this.db.query('SELECT COUNT(*) as c FROM segments WHERE embedding IS NOT NULL').get() as { c: number }).c;
     const fcCount = (this.db.query('SELECT COUNT(*) as c FROM fred_comments').get() as { c: number }).c;
+    const momCount = (this.db.query('SELECT COUNT(*) as c FROM station_moments').get() as { c: number }).c;
+    const traitCount = (this.db.query('SELECT COUNT(*) as c FROM host_traits').get() as { c: number }).c;
     const bounds = this.db
       .query('SELECT MIN(aired_at) as minAt, MAX(aired_at) as maxAt FROM segments')
       .get() as { minAt: string | null; maxAt: string | null };
@@ -1069,12 +1611,15 @@ export class RgmsStore {
       id: b.id,
       pair: `${b.hostA} vs ${b.hostB}`,
       title: b.title,
+      heatLevel: b.heatLevel,
       rounds: b.roundsCount,
     }));
     return {
       segments: segCount,
       embeddedSegments: embCount,
       fredComments: fcCount,
+      moments: momCount,
+      hostTraits: traitCount,
       beefs,
       earliestAiredAt: bounds.minAt || null,
       latestAiredAt: bounds.maxAt || null,

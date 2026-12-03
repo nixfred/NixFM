@@ -7,7 +7,12 @@
  * cleanly isolated from nixfm-producer and nixfm-web restarts.
  */
 import { join } from 'node:path';
-import { RgmsStore, type RgmsFredCommentInput, type RgmsSegmentInput } from './rgms.ts';
+import {
+  RgmsStore,
+  type RgmsFredCommentInput,
+  type RgmsSegmentInput,
+  type StationMomentKind,
+} from './rgms.ts';
 
 const PORT = Number(process.env.RGMS_PORT || '7710');
 const HOST = process.env.RGMS_HOST || '127.0.0.1';
@@ -17,9 +22,10 @@ const OLLAMA_URL = process.env.OLLAMA_URL || 'http://10.0.0.201:11434';
 const EMBED_MODEL = process.env.OLLAMA_EMBED_MODEL || 'nomic-embed-text';
 
 const store = new RgmsStore(DB_PATH);
+let embedCooldownUntil = 0;
 
 async function embedText(text: string): Promise<number[]> {
-  if (!text.trim()) return [];
+  if (!text.trim() || Date.now() < embedCooldownUntil) return [];
   try {
     const res = await fetch(`${OLLAMA_URL.replace(/\/+$/, '')}/api/embeddings`, {
       method: 'POST',
@@ -27,10 +33,16 @@ async function embedText(text: string): Promise<number[]> {
       body: JSON.stringify({ model: EMBED_MODEL, prompt: text.slice(0, 900) }),
       signal: AbortSignal.timeout(4500),
     });
+    if (res.status === 503 || res.status === 429) {
+      // Back off 5 minutes when hex GPU is pinned to the primary chat model (FTS5 + station_moments stay <2ms)
+      embedCooldownUntil = Date.now() + 5 * 60_000;
+      return [];
+    }
     if (!res.ok) return [];
     const data = (await res.json()) as { embedding?: number[] };
     return Array.isArray(data?.embedding) ? data.embedding : [];
   } catch {
+    embedCooldownUntil = Date.now() + 2 * 60_000;
     return [];
   }
 }
@@ -57,7 +69,7 @@ async function embedBackfillTick(): Promise<void> {
 const initBackfill = await store.backfillFromStateDir(STATE_DIR);
 const initStats = store.getStats();
 console.log(
-  `[rgms] Radio Global Memory System online at http://${HOST}:${PORT} (db=${DB_PATH}, segments=${initStats.segments}, embedded=${initStats.embeddedSegments}, fredComments=${initStats.fredComments}, beefs=${initStats.beefs.length}, newlyBackfilled=${initBackfill.transcriptSegments + initBackfill.clipSegments + initBackfill.airingSegments})`,
+  `[rgms] Radio Global Memory System online at http://${HOST}:${PORT} (db=${DB_PATH}, segments=${initStats.segments}, moments=${initStats.moments}, hostTraits=${initStats.hostTraits}, embedded=${initStats.embeddedSegments}, fredComments=${initStats.fredComments}, beefs=${initStats.beefs.length}, newlyBackfilled=${initBackfill.transcriptSegments + initBackfill.clipSegments + initBackfill.airingSegments})`,
 );
 
 setInterval(() => {
@@ -153,6 +165,39 @@ Bun.serve({
       const body = (await req.json().catch(() => ({}))) as { hosts?: string[] };
       const hosts = Array.isArray(body?.hosts) ? body.hosts.map((h) => String(h)) : [];
       return Response.json({ ok: true, prompt: store.buildBeefPromptForHosts(hosts) });
+    }
+
+    if (path === '/v1/continuity' && req.method === 'POST') {
+      const body = (await req.json().catch(() => ({}))) as {
+        hosts?: string[];
+        topic?: string;
+        excludeSegmentId?: string;
+        limit?: number;
+      };
+      const hosts = Array.isArray(body?.hosts) ? body.hosts.map((h) => String(h)) : [];
+      const prompt = store.buildContinuityBrief({
+        hosts,
+        topic: String(body?.topic || ''),
+        excludeSegmentId: body?.excludeSegmentId ? String(body.excludeSegmentId) : undefined,
+        limit: body?.limit,
+      });
+      return Response.json({ ok: true, prompt });
+    }
+
+    if (path === '/v1/moments' && req.method === 'GET') {
+      const kindRaw = url.searchParams.get('kind') || '';
+      const kind = ['beef', 'dread', 'bubbly', 'hottake', 'story'].includes(kindRaw)
+        ? (kindRaw as StationMomentKind)
+        : undefined;
+      const host = url.searchParams.get('host') || undefined;
+      const hours = Number(url.searchParams.get('hours') || '0') || undefined;
+      const limit = Number(url.searchParams.get('limit') || '20');
+      const moments = store.listMoments({ kind, host, hours, limit });
+      return Response.json({ ok: true, count: moments.length, moments });
+    }
+
+    if (path === '/v1/hosts' && req.method === 'GET') {
+      return Response.json({ ok: true, hosts: store.listHostTraits() });
     }
 
     if (path === '/v1/backfill' && req.method === 'POST') {

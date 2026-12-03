@@ -222,4 +222,15 @@ describe('applyDeterministicFactFallback & factCheckScriptTurns', () => {
     expect(fb.patchedCount).toBe(0);
     expect(fb.turns[0]!.text).toBe(clean[0]!.text);
   });
+
+  test('catches and fixes absurd physical-world appliance logic like a fridge making toast', () => {
+    const draft: FactCheckTurn[] = [
+      { speaker: 'host1', name: 'George', text: "My fridge doesn't need a Wi-Fi signal to make toast, man - that's just dumb engineering." },
+    ];
+    const issues = detectDeterministicFactErrors(draft, DEC_2_2026);
+    expect(issues.some((x) => x.code === 'absurd-real-world-logic')).toBe(true);
+    const fb = applyDeterministicFactFallback(draft, DEC_2_2026);
+    expect(fb.patchedCount).toBe(1);
+    expect(fb.turns[0]!.text).toContain("My toaster doesn't need a Wi-Fi signal to make toast");
+  });
 });

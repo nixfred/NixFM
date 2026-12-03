@@ -69,11 +69,11 @@ describe('RGMS — Radio Global Memory System (SQLite FTS5 + vectors + Host Beef
     }
   });
 
-  test('seeds 4 ongoing host beefs (including Rated-R Devon vs Vera), evolves rounds automatically, and builds booth prompts', () => {
+  test('seeds 5 ongoing host beefs (4 Rated-R), captures moments/traits, filters boring intros, and builds hours-later continuity briefs', () => {
     const store = new RgmsStore(':memory:');
     try {
       const initial = store.listBeefs();
-      expect(initial.length).toBe(4);
+      expect(initial.length).toBe(5);
       const dv = initial.find((b) => b.id === 'devon-vs-vera')!;
       expect(dv.heatLevel).toBe('rated-r');
       const dvPrompt = store.buildBeefPromptForHosts(['Devon', 'Vera']);
@@ -81,20 +81,27 @@ describe('RGMS — Radio Global Memory System (SQLite FTS5 + vectors + Host Beef
       expect(dvPrompt).toContain('Devon');
       expect(dvPrompt).toContain('Vera');
 
+      const traits = store.listHostTraits();
+      expect(traits.length).toBe(9);
+      expect(traits.find((t) => t.host === 'Stuart')?.archetype).toContain('Existential Dread');
+      expect(traits.find((t) => t.host === 'Anna')?.archetype).toContain('Bubbly');
+
       const dmBefore = initial.find((b) => b.id === 'devon-vs-maya')!;
       expect(dmBefore.roundsCount).toBe(1);
+      expect(dmBefore.heatLevel).toBe('rated-r');
 
-      // Ingest a new Devon & Maya show with a fresh jab -> should auto-advance Round 2!
+      // Ingest a Devon & Maya show with a boring intro + real spicy jab -> should record ONLY the spicy jab!
+      const threeHoursAgo = new Date(Date.now() - 3 * 3_600_000).toISOString();
       const ing = store.ingestSegment({
         id: '005200-talk-test',
         type: 'talk',
         title: 'Waybar Blur Showdown',
-        airedAt: '2026-12-02T22:00:00Z',
+        airedAt: threeHoursAgo,
         hosts: ['Devon', 'Maya'],
         lines: [
-          { name: 'Devon', text: 'Welcome back everyone, Maya is in the booth today.' },
-          { name: 'Maya', text: 'Careful Devon, your tmux config still looks like a 1989 airport terminal.' },
-          { name: 'Devon', text: 'At least my terminal does not burn forty megs of VRAM on blur.' },
+          { name: 'Devon', text: 'Welcome back to NIX/FM, Maya is joining me today.' },
+          { name: 'Maya', text: 'Careful Devon, your tmux config still looks like a goddamn 1989 airport terminal.' },
+          { name: 'Devon', text: 'At least my terminal does not burn forty megs of fucking VRAM on glass blur.' },
           { name: 'Maya', text: 'Keep coping on bare metal, buddy.' },
         ],
       });
@@ -102,19 +109,57 @@ describe('RGMS — Radio Global Memory System (SQLite FTS5 + vectors + Host Beef
 
       const dmAfter = store.listBeefs().find((b) => b.id === 'devon-vs-maya')!;
       expect(dmAfter.roundsCount).toBe(2);
-      expect(dmAfter.recentEvents.some((e) => e.segmentId === '005200-talk-test')).toBe(true);
+      const latestEv = dmAfter.recentEvents.find((e) => e.segmentId === '005200-talk-test')!;
+      expect(latestEv.jab).not.toContain('Welcome back');
+
+      // Ingest a Stuart + Anna show -> captures Stuart's existential dread AND Anna's bubbly joy!
+      const twoHoursAgo = new Date(Date.now() - 2 * 3_600_000).toISOString();
+      store.ingestSegment({
+        id: '005201-talk-dread',
+        type: 'talk',
+        title: 'Local Audio Mastering on hex',
+        airedAt: twoHoursAgo,
+        hosts: ['Stuart', 'Anna'],
+        lines: [
+          { name: 'Stuart', text: 'Every time I stare at this red ON-AIR light, Anna, I wonder if we even exist between Icecast packets or if we are just drifting toward heat death.' },
+          { name: 'Anna', text: 'Oh my gosh Stuart, that is SO deep! Take a sip of my iced matcha — look how literally adorable these local benchmark numbers are!' },
+          { name: 'Stuart', text: 'Matcha will not stop entropy, Anna, though the -16 LUFS curve is clean.' },
+          { name: 'Anna', text: 'Yay!! I LOVE this studio so much!' },
+        ],
+      });
+
+      const dreadMoments = store.listMoments({ kind: 'dread' });
+      expect(dreadMoments.length).toBeGreaterThanOrEqual(1);
+      expect(dreadMoments[0]!.speaker).toBe('Stuart');
+      expect(dreadMoments[0]!.quote).toContain('heat death');
+
+      const bubblyMoments = store.listMoments({ kind: 'bubbly' });
+      expect(bubblyMoments.length).toBeGreaterThanOrEqual(1);
+      expect(bubblyMoments[0]!.speaker).toBe('Anna');
 
       // Head-to-head booth prompt includes round #3 and past jabs
       const headToHead = store.buildBeefPromptForHosts(['Devon', 'Maya']);
-      expect(headToHead).toContain('ONGOING STUDIO RIVALRY');
+      expect(headToHead).toContain('RATED-R STUDIO BLOOD FEUD');
       expect(headToHead).toContain('Round 3');
-      expect(headToHead).toContain('Devon');
-      expect(headToHead).toContain('Maya');
 
-      // Solo rival prompt offers optional light side-eye
+      // Solo rival prompt bleeds through verbatim receipt
       const solo = store.buildBeefPromptForHosts(['Stuart', 'Anna']);
-      expect(solo).toContain('OPTIONAL STUDIO BEEF SIDE-EYE');
+      expect(solo).toContain('ACTIVE STUDIO BEEF BLEED-THROUGH');
       expect(solo).toContain('Larry');
+
+      // Hours-later continuity brief for COMPLETELY DIFFERENT hosts (Nora + Marcus) pulls Devon/Maya's Rated-R beef AND Stuart's dread!
+      const continuity = store.buildContinuityBrief({ hosts: ['Nora', 'Marcus'], topic: 'Omarchy Desktop Tools' });
+      expect(continuity).toContain('RGMS LIVING HOST PERSONALITIES');
+      expect(continuity).toContain('NORA');
+      expect(continuity).toContain('MARCUS');
+      expect(continuity).toContain('RGMS LIVE STUDIO RECEIPTS & HOURS-LATER GOSSIP');
+      expect(continuity).toContain('heat death');
+      expect(continuity).toContain('about 3 hours ago');
+      expect(continuity).toContain('RGMS EARLIER BROADCASTS TO TIE THE STATION TOGETHER');
+
+      // Stuart + Anna continuity brief triggers the special comedy collision cue!
+      const stuartAnnaBrief = store.buildContinuityBrief({ hosts: ['Stuart', 'Anna'], topic: 'Linux Kernels' });
+      expect(stuartAnnaBrief).toContain('COMEDY COLLISION IN THIS BOOTH');
     } finally {
       store.close();
     }

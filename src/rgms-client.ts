@@ -1,4 +1,14 @@
-import { formatShortEtDate, type RgmsFredCommentInput, type RgmsHostBeef, type RgmsRecallResult, type RgmsSegmentInput, type RgmsSegmentRecord } from './rgms.ts';
+import {
+  formatShortEtDate,
+  type RgmsFredCommentInput,
+  type RgmsHostBeef,
+  type RgmsHostTrait,
+  type RgmsRecallResult,
+  type RgmsSegmentInput,
+  type RgmsSegmentRecord,
+  type RgmsStationMoment,
+  type StationMomentKind,
+} from './rgms.ts';
 
 /**
  * Thin, fail-open HTTP client for RGMS (nixfm-rgms.service on 127.0.0.1:7710).
@@ -128,6 +138,55 @@ export class RgmsClient {
       return String(data?.prompt || '').trim();
     } catch {
       return '';
+    }
+  }
+
+  /** Fetch the unified RGMS 2.0 Station Continuity, Host Personalities & Rated-R Drama Brief. */
+  async getContinuityPrompt(opts: {
+    hosts: string[];
+    topic: string;
+    excludeSegmentId?: string;
+    limit?: number;
+  }): Promise<string> {
+    try {
+      const res = await fetch(`${this.baseUrl}/v1/continuity`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(opts),
+        signal: AbortSignal.timeout(2500),
+      });
+      if (!res.ok) return '';
+      const data = (await res.json()) as { prompt?: string };
+      return String(data?.prompt || '').trim();
+    } catch {
+      return '';
+    }
+  }
+
+  async listMoments(opts: { kind?: StationMomentKind; host?: string; hours?: number; limit?: number } = {}): Promise<RgmsStationMoment[]> {
+    try {
+      const u = new URL(`${this.baseUrl}/v1/moments`);
+      if (opts.kind) u.searchParams.set('kind', opts.kind);
+      if (opts.host) u.searchParams.set('host', opts.host);
+      if (opts.hours) u.searchParams.set('hours', String(opts.hours));
+      if (opts.limit) u.searchParams.set('limit', String(opts.limit));
+      const res = await fetch(u.toString(), { signal: AbortSignal.timeout(2000) });
+      if (!res.ok) return [];
+      const data = (await res.json()) as { moments?: RgmsStationMoment[] };
+      return Array.isArray(data?.moments) ? data.moments : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async listHostTraits(): Promise<RgmsHostTrait[]> {
+    try {
+      const res = await fetch(`${this.baseUrl}/v1/hosts`, { signal: AbortSignal.timeout(2000) });
+      if (!res.ok) return [];
+      const data = (await res.json()) as { hosts?: RgmsHostTrait[] };
+      return Array.isArray(data?.hosts) ? data.hosts : [];
+    } catch {
+      return [];
     }
   }
 

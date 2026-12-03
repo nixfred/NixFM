@@ -483,6 +483,26 @@ export function detectDeterministicFactErrors(
         snippet: m[0]!,
       });
     }
+
+    // 8b) Obvious physical-world / appliance nonsense (e.g., "my fridge doesn't need Wi-Fi to make toast")
+    const fridgeToastRe = /\b(?:fridge|refrigerator|freezer)\b[^.!?]{0,65}\b(?:make|making|burn|pop)\s+toast\b/gi;
+    for (const m of text.matchAll(fridgeToastRe)) {
+      issues.push({
+        turnIndex: i,
+        code: 'absurd-real-world-logic',
+        detail: 'Absurd appliance logic: a refrigerator does not make toast (a toaster makes toast; a fridge keeps food cold).',
+        snippet: m[0]!,
+      });
+    }
+    const toasterFreezeRe = /\btoaster\b[^.!?]{0,65}\b(?:keep\s+(?:milk|food)\s+cold|freeze\s+ice|chill\s+drinks)\b/gi;
+    for (const m of text.matchAll(toasterFreezeRe)) {
+      issues.push({
+        turnIndex: i,
+        code: 'absurd-real-world-logic',
+        detail: 'Absurd appliance logic: a toaster does not cool or freeze food (a fridge does).',
+        snippet: m[0]!,
+      });
+    }
   }
 
   // 9) Cross-turn mathematical date-vs-age contradiction check (catches the exact screenshot bug
@@ -589,6 +609,10 @@ export function applyDeterministicFactFallback<T extends FactCheckTurn>(
       );
     } else if (issue.code === 'outdated-omarchy-version') {
       t.text = t.text.replace(/\b(current|latest|newest)(\s+omarchy(?:\s+linux)?\s+(?:release\s+is\s+|version\s+is\s+)?)3\.\d+/gi, '$1$24.6rc1');
+    } else if (issue.code === 'absurd-real-world-logic') {
+      t.text = t.text
+        .replace(/\b(?:fridge|refrigerator|freezer)\b([^.!?]{0,65}\b(?:make|making|burn|pop)\s+toast\b)/gi, 'toaster$1')
+        .replace(/\btoaster\b([^.!?]{0,65}\b(?:keep\s+(?:milk|food)\s+cold|freeze\s+ice|chill\s+drinks)\b)/gi, 'fridge$1');
     }
 
     if (t.text !== before) {
@@ -774,22 +798,23 @@ export async function factCheckScriptTurns<T extends FactCheckTurn>(
         : '';
 
     const kindnessAuditRule = opts.enforceListenerKindness
-      ? `\n5. LISTENER KINDNESS VIOLATION (HARD STATION LAW — NEVER HARSH ON LISTENERS!): This segment features a listener's question, website, repo, or project. If ANY turn is harsh, snarky, condescending, dismissive, mocking, or gives a backhanded compliment about the listener or what they built (e.g. calling their site/repo "sparse", "basic", "vague", "misleading", "a student project", "cheap", "amateur", "nothing there yet", or sneering at what is missing), you MUST rewrite that turn to be warm, enthusiastic, encouraging, and genuinely uplifting about the best parts of their work! (Playful ribbing of Fred Nix or fellow studio hosts is fine; NEVER our listeners!)`
+      ? `\n6. LISTENER KINDNESS VIOLATION (HARD STATION LAW — NEVER HARSH ON LISTENERS!): This segment features a listener's question, website, repo, or project. If ANY turn is harsh, snarky, condescending, dismissive, mocking, or gives a backhanded compliment about the listener or what they built (e.g. calling their site/repo "sparse", "basic", "vague", "misleading", "a student project", "cheap", "amateur", "nothing there yet", or sneering at what is missing), you MUST rewrite that turn to be warm, enthusiastic, encouraging, and genuinely uplifting about the best parts of their work! (Playful ribbing of Fred Nix or fellow studio hosts is fine; NEVER our listeners!)`
       : '';
 
-    const auditSystem = `You are NIX/FM's strict, deadpan Broadcast Fact-Checker${opts.enforceListenerKindness ? ' & Listener Kindness Guardian' : ''}.
+    const auditSystem = `You are NIX/FM's strict, deadpan Broadcast Fact-Checker & Common-Sense Logic Auditor${opts.enforceListenerKindness ? ' & Listener Kindness Guardian' : ''}.
 Your ONLY job is to audit a radio script right before it goes to TTS voice synthesis and catch:
 1. Mathematical or calendar contradictions (e.g., saying born January 8, 2026 AND claiming "6 years old" or "been around for years" when today's date makes Larry under 1 year old!).
 2. Wrong canonical dates, ages, names, versions, or attributions against the Canonical Fact Sheet below.
 3. Within-script self-contradictions between earlier and later turns.
-4. Invented facts, fake benchmarks, wrong attributions, or claims contradicting the Episode Grounding Context below.${kindnessAuditRule}
+4. Invented facts, fake benchmarks, wrong attributions, or claims contradicting the Episode Grounding Context below.
+5. COMMON-SENSE & REAL-WORLD LOGIC BLUNDERS (CRITICAL!): Catch ANY absurd, physically impossible, or mixed-up real-world analogy, appliance mix-up, or broken everyday logic (for example: saying a fridge makes toast, a toaster keeps milk cold, a microwave freezes ice, a keyboard displays 4K pixels, or contradictory cause-and-effect). Surgically fix ONLY the broken phrase into a sensible real-world equivalent (e.g. "my toaster doesn't need Wi-Fi to make toast") while preserving the speaker's voice!${kindnessAuditRule}
 
 RULES:
-- Keep all good humor, banter, personality, and phrasing intact! Rewrite ONLY the specific turn(s) that contain a factual error, contradiction${opts.enforceListenerKindness ? ', or harsh/dismissive tone toward a listener' : ''}.
+- PRESERVE ALL PERSONALITY & DRAMA: NEVER sanitize or remove Stuart's deadpan existential dread, Anna's bubbly joy, Rated-R host-vs-host beef banter or profanity, or callbacks to earlier NIX/FM shows! Rewrite ONLY the specific turn(s) that contain a factual error, common-sense logic blunder${opts.enforceListenerKindness ? ', or harsh/dismissive tone toward a listener' : ''}.
 - NEVER add speaker prefixes (like "LARRY:") inside the "text" field, NEVER add markdown or stage directions, and NEVER leave unclosed quotation marks.
-- If EVERY turn is factually accurate${opts.enforceListenerKindness ? ', warm/supportive toward the listener,' : ''} and self-consistent, return strictly: {"ok":true,"issues":[],"fixes":[]}
+- If EVERY turn is factually accurate, logically sensible${opts.enforceListenerKindness ? ', warm/supportive toward the listener,' : ''} and self-consistent, return strictly: {"ok":true,"issues":[],"fixes":[]}
 - If ANY turn has an issue, return strictly JSON:
-  {"ok":false,"issues":["short description of each issue"],"fixes":[{"index":0,"text":"rewritten accurate warm spoken turn"}]}
+  {"ok":false,"issues":["short description of each issue"],"fixes":[{"index":0,"text":"rewritten accurate sensible spoken turn"}]}
 - Output VALID JSON ONLY. No prose before or after the JSON object.`;
 
     const auditUser = `${anchor}
