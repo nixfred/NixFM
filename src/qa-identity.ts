@@ -106,8 +106,20 @@ export function extractPublicMentionedSite(question: string): ExtractedPublicSit
     if (!parsed) continue;
 
     const host = parsed.hostname.toLowerCase();
-    // Skip X/Twitter (handled by dedicated fxtwitter spotlight path)
-    if (host === 'x.com' || host === 'www.x.com' || host === 'twitter.com' || host === 'www.twitter.com') continue;
+    // Skip X/Twitter & mirror domains (handled by dedicated fxtwitter spotlight path)
+    if (
+      host === 'x.com' ||
+      host === 'www.x.com' ||
+      host === 'mobile.x.com' ||
+      host === 'twitter.com' ||
+      host === 'www.twitter.com' ||
+      host === 'mobile.twitter.com' ||
+      host === 'fxtwitter.com' ||
+      host === 'vxtwitter.com' ||
+      host === 'fixupx.com'
+    ) {
+      continue;
+    }
 
     const labels = host.split('.').filter(Boolean);
     if (labels.length < 2) continue;

@@ -3,8 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#070b10">
 <title>NIX/FM 2.0 | 100% Local-AI Broadcast Studio</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/favicon.svg">
+<link rel="manifest" href="/manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -263,8 +266,9 @@
     box-shadow: 0 0 12px rgba(255, 184, 77, 0.22);
   }
   @media (max-width: 720px) {
-    .studio-note-bar { top: 52px; padding: 0 10px; gap: 8px; }
-    .sn-meta { font-size: 9.5px; }
+    .studio-note-bar { top: 52px; padding: 0 9px; gap: 7px; }
+    .sn-meta { display: none; }
+    .sn-badge { font-size: 9px; padding: 2px 6px; }
   }
   .emb-left { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
   .emb-kicker {
@@ -1067,8 +1071,10 @@
     box-shadow: 0 0 12px rgba(255, 184, 77, 0.25);
   }
 
+  .show-sm-inline { display: none; }
   /* === MOBILE 390x844 RESPONSIVE ZERO-SCROLL === */
   @media (max-width: 920px) {
+    .show-sm-inline { display: inline; }
     .shell {
       padding: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
       grid-template-rows: 44px minmax(0, 1fr) 48px; gap: 6px;
@@ -1088,10 +1094,11 @@
     .autoplay-hint .hide-sm { display: none; }
     .live-geo-strip { flex: 0 0 auto; min-height: 0; padding: 5px 8px; gap: 4px; }
     .lg-map-wrap { display: none; }
-    .lg-kicker { font-size: 8.5px; }
+    .lg-top { gap: 5px; }
+    .lg-kicker { font-size: 8.5px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; flex-shrink: 1; }
     .lg-chips { flex-wrap: nowrap; max-height: 22px; }
     .lg-chip { font-size: 9px; padding: 1px 6px; }
-    .lg-cta { font-size: 8.5px; }
+    .lg-cta { font-size: 8.5px; max-width: 34%; overflow: hidden; text-overflow: ellipsis; }
     .play-orb { width: 42px; height: 42px; font-size: 16px; }
     .vol-box { display: none; }
     .seg-title { font-size: 14.5px; -webkit-line-clamp: 1; }
@@ -1118,13 +1125,17 @@
     .geo-map-box { height: 145px; }
     .geo-stats-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
-    footer.ask-bar { padding: 0 7px; gap: 5px; }
+    footer.ask-bar { padding: 0 6px; gap: 5px; }
     .ask-tag, .ask-small, .ask-divider, .ask-status { display: none; }
-    .ask-inp { font-size: 16px; padding: 7px 9px; }
-    .callin-btn { padding: 8px 9px; font-size: 10px; }
+    .ask-inp { font-size: 16px; padding: 7px 9px; flex: 1 1 0; min-width: 96px; }
+    .callin-btn { padding: 8px 8px; font-size: 10px; flex-shrink: 0; }
     .callin-btn .callin-lbl { display: none; }
     .callin-btn.recording .callin-lbl { display: inline; }
-    .ask-send { padding: 8px 10px; font-size: 11px; }
+    .ask-send { padding: 8px 9px; font-size: 10.5px; flex-shrink: 0; }
+    .ask-send .hide-sm { display: none; }
+    .devbait-btn { padding: 7px 8px; font-size: 10px; gap: 4px; flex-shrink: 0; }
+    .devbait-btn .hide-sm, .devbait-btn .devbait-badge { display: none; }
+    .ch2-vault-search { font-size: 16px; }
     .drawer { width: 100vw; border-left: none; }
     .hover-card { display: none !important; }
 
@@ -1403,8 +1414,8 @@
     .hdr-actions { gap: 4px; flex-shrink: 0; }
     .hdr-actions #zenModeBtn,
     .hdr-actions #hdrPerfBtn,
-    .hdr-actions .pill-btn.engine,
-    .hdr-actions #studioLockBtn { display: none !important; }
+    .hdr-actions .pill-btn.engine { display: none !important; }
+    .hdr-actions #studioLockBtn { padding: 5px 7px; }
     .hdr-actions #libBtn { padding: 5px 7px; font-size: 9.5px; }
     .ch-tuner { padding: 2px; gap: 2px; }
     .ch-btn { font-size: 10px; padding: 6px 9px; gap: 4px; }
@@ -2081,7 +2092,7 @@
   <footer id="askBar" class="ask-bar">
     <span id="askTag" class="ask-tag">ASK LARRY ON AIR</span>
     <input id="askInput" class="ask-inp" type="text" maxlength="280" placeholder="Ask Larry or the crew a question (or drop an X link if you're Fred)...">
-    <button id="askSendBtn" type="button" class="ask-send">SUBMIT QUESTION &rarr;</button>
+    <button id="askSendBtn" type="button" class="ask-send"><span class="hide-sm">SUBMIT QUESTION</span><span class="show-sm-inline">ASK</span> &rarr;</button>
     <input id="askName" class="ask-inp ask-small" type="text" maxlength="32" placeholder="Your name">
     <input id="askLoc" class="ask-inp ask-small" type="text" maxlength="36" placeholder="Your city">
     <span class="ask-divider" aria-hidden="true"></span>
@@ -2091,7 +2102,7 @@
     </button>
     <button id="devBaitBtn" type="button" class="devbait-btn" title="DEV BAIT! Paste ONLY your GitHub repo URL -> Larry records a full 4-5 min on-air review, saves to Library, and auto-downloads the X-ready MP4 to your computer!">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
-      <span>DROP YOUR REPO!</span>
+      <span><span class="hide-sm">DROP YOUR </span>REPO<span class="hide-sm">!</span></span>
       <span class="devbait-badge">DEV BAIT</span>
     </button>
     <span id="askStatus" class="ask-status"></span>
@@ -3660,9 +3671,9 @@ async function runPostToX(segmentId, btnEl) {
     if (xWin && !xWin.closed) xWin.location.href = d.xShareUrl;
     const slug = titleSlug(d.title, d.clipId);
     showToast(
-      'X Post Ready + Rendering MP4',
+      d.xStatusId ? 'X Reply Ready + Rendering MP4' : 'X Post Ready + Rendering MP4',
       `${esc(d.title)}<div id="tMp4St" style="color:var(--mint);margin-top:4px;font-family:monospace;font-size:11px">Rendering 1280x720 X Audiogram MP4...</div>`,
-      `<a class="primary" href="${esc(d.xShareUrl)}" target="_blank" rel="noopener">OPEN PRE-FILLED &#120143; POST &nearr;</a>${d.xReplyUrl ? `<a href="${esc(d.xReplyUrl)}" target="_blank" rel="noopener" style="border-color:var(--amber);color:var(--amber)">&#8617; REPLY ${d.xHandle ? '@' + esc(d.xHandle) : 'AUTHOR'}</a>` : ''}<button type="button" id="tDlAgain">DOWNLOAD MP4 &darr;</button>`,
+      `<a class="primary" href="${esc(d.xShareUrl)}" target="_blank" rel="noopener">${d.xStatusId ? `&#8617; REPLY TO ${d.xHandle ? '@' + esc(d.xHandle) + ' ' : ''}POST ON &#120143; &nearr;` : 'OPEN PRE-FILLED &#120143; POST &nearr;'}</a>${d.xStatusId && d.xStandaloneUrl ? `<a href="${esc(d.xStandaloneUrl)}" target="_blank" rel="noopener">NEW POST &#120143;</a>` : ''}<button type="button" id="tDlAgain">DOWNLOAD MP4 &darr;</button>`,
     );
     document.getElementById('tDlAgain')?.addEventListener('click', () => runDownloadMp4(d.segmentId, document.getElementById('tDlAgain'), d.clipId));
 
@@ -4496,7 +4507,7 @@ async function pollNowPlaying() {
     const askBar = document.getElementById('askBar');
     askBar.classList.toggle('boss', isBossViewer);
     document.getElementById('askTag').textContent = isBossViewer ? 'DIRECT STUDIO LINE · FRED' : 'ASK LARRY ON AIR';
-    document.getElementById('askSendBtn').innerHTML = 'SUBMIT QUESTION &rarr;';
+    document.getElementById('askSendBtn').innerHTML = '<span class="hide-sm">SUBMIT QUESTION</span><span class="show-sm-inline">ASK</span> &rarr;';
     const askInp = document.getElementById('askInput');
     if (askInp) {
       askInp.placeholder = isBossViewer
@@ -4741,7 +4752,7 @@ async function submitSegComment() {
     const d = await r.json();
     if (!r.ok || !d.ok) throw new Error(d.error || 'Failed to queue comment');
     closeSegCommentModal();
-    showToast('RGMS Segment Comment Queued!', d.message || 'Larry & crew will address your comment next.');
+    showToast('RGMS Segment Comment Queued!', esc(d.message || 'Larry & crew will address your comment next.'));
   } catch (err) {
     segCommentStatus.textContent = err?.message || 'Failed to send';
   }

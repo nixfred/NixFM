@@ -4,6 +4,8 @@
 // verifies each one live over HTTP (HEAD with GET fallback, cached 30 min), and cleanly replaces any
 // 404/unreachable/hallucinated URL with a verified live fallback BEFORE TTS ever synthesizes audio.
 
+import { safePublicFetch } from './source-art.ts';
+
 const CACHE_TTL_MS = 30 * 60_000;
 const CACHE_MAX = 600;
 const FETCH_TIMEOUT_MS = 4000;
@@ -59,61 +61,72 @@ export async function checkUrlLive(rawUrl: string): Promise<{ ok: boolean; statu
 
     if (isApexSubpath) {
       // nixfred.com apex-router falls through to the homepage with HTTP 200 on unknown /paths (soft-404!).
-      // Verify with GET: either a real redirect to a live destination OR a distinct page title (not the root homepage!).
-      const getRes = await fetch(url, {
+      // Verify with GET via SSRF-safe redirect checker: either a real redirect to a live destination OR a distinct page title.
+      const fetched = await safePublicFetch(url, {
         method: 'GET',
-        redirect: 'follow',
         headers,
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       });
-      status = getRes.status;
-      if (status >= 200 && status < 400) {
-        const finalHost = new URL(getRes.url).hostname.toLowerCase();
-        if (finalHost !== 'nixfred.com') {
-          ok = true;
-          await getRes.body?.cancel().catch(() => {});
-        } else {
-          const ct = (getRes.headers.get('content-type') || '').toLowerCase();
-          if (ct.includes('text/html')) {
-            const snippet = (await getRes.text()).slice(0, 6000);
-            const titleM = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(snippet);
-            const title = (titleM?.[1] || '').replace(/\s+/g, ' ').trim().toLowerCase();
-            // Root homepage title served on a subpath = soft-404!
-            if (title === 'fred nix | ai builder in atlanta' || /\b404\b|not found/i.test(title)) {
-              ok = false;
-              status = 404;
-            } else {
-              ok = true;
-            }
-          } else {
+      if (!fetched) {
+        ok = false;
+        status = 0;
+      } else {
+        const getRes = fetched.res;
+        status = getRes.status;
+        if (status >= 200 && status < 400) {
+          const finalHost = new URL(fetched.finalUrl).hostname.toLowerCase();
+          if (finalHost !== 'nixfred.com') {
             ok = true;
             await getRes.body?.cancel().catch(() => {});
+          } else {
+            const ct = (getRes.headers.get('content-type') || '').toLowerCase();
+            if (ct.includes('text/html')) {
+              const snippet = (await getRes.text()).slice(0, 6000);
+              const titleM = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(snippet);
+              const title = (titleM?.[1] || '').replace(/\s+/g, ' ').trim().toLowerCase();
+              // Root homepage title served on a subpath = soft-404!
+              if (title === 'fred nix | ai builder in atlanta' || /\b404\b|not found/i.test(title)) {
+                ok = false;
+                status = 404;
+              } else {
+                ok = true;
+              }
+            } else {
+              ok = true;
+              await getRes.body?.cancel().catch(() => {});
+            }
           }
+        } else {
+          await getRes.body?.cancel().catch(() => {});
         }
-      } else {
-        await getRes.body?.cancel().catch(() => {});
       }
     } else {
-      const res = await fetch(url, {
+      const headFetched = await safePublicFetch(url, {
         method: 'HEAD',
-        redirect: 'follow',
         headers,
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       });
-      status = res.status;
-      if (status >= 200 && status < 400) {
-        ok = true;
-      } else if (status === 405 || status === 403 || status === 501) {
-        // Some hosts reject HEAD; verify with GET and cancel body immediately
-        const getRes = await fetch(url, {
-          method: 'GET',
-          redirect: 'follow',
-          headers,
-          signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-        });
-        status = getRes.status;
-        ok = status >= 200 && status < 400;
-        await getRes.body?.cancel().catch(() => {});
+      if (!headFetched) {
+        ok = false;
+        status = 0;
+      } else {
+        status = headFetched.res.status;
+        await headFetched.res.body?.cancel().catch(() => {});
+        if (status >= 200 && status < 400) {
+          ok = true;
+        } else if (status === 405 || status === 403 || status === 501) {
+          // Some hosts reject HEAD; verify with GET via SSRF-safe redirect checker and cancel body immediately
+          const getFetched = await safePublicFetch(url, {
+            method: 'GET',
+            headers,
+            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+          });
+          if (getFetched) {
+            status = getFetched.res.status;
+            ok = status >= 200 && status < 400;
+            await getFetched.res.body?.cancel().catch(() => {});
+          }
+        }
       }
     }
   } catch {

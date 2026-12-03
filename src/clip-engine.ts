@@ -801,10 +801,12 @@ function escHtml(s: string): string {
   return String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 }
 
+const X_HOST_PATTERN = '(?:(?:www|mobile)\\.)?(?:x|twitter|fxtwitter|vxtwitter|fixupx)\\.com';
+
 export function extractStoryXHandle(clip: Pick<ClipRecord, 'sourceUrl' | 'title' | 'subtitle'>): string | null {
   const skip = new Set(['nixfred', 'bot', 'i', 'intent', 'share', 'home', 'explore', 'search', 'hashtag']);
   const src = String(clip.sourceUrl || '').trim();
-  const urlMatch = src.match(/^https?:\/\/(?:www\.)?(?:x|twitter)\.com\/([A-Za-z0-9_]{1,25})(?:\/status\/\d+|\/?$)/i);
+  const urlMatch = new RegExp(`^https?:\\/\\/${X_HOST_PATTERN}\\/([A-Za-z0-9_]{1,25})(?:\\/status(?:es)?\\/\\d+|\\/?(?:\\?.*)?$)`, 'i').exec(src);
   if (urlMatch?.[1] && !skip.has(urlMatch[1].toLowerCase())) {
     return urlMatch[1];
   }
@@ -819,10 +821,14 @@ export function extractStoryXHandle(clip: Pick<ClipRecord, 'sourceUrl' | 'title'
   return null;
 }
 
-export function extractStoryXStatusId(clip: Pick<ClipRecord, 'sourceUrl'>): string | null {
-  const src = String(clip.sourceUrl || '').trim();
-  const m = src.match(/^https?:\/\/(?:www\.)?(?:x|twitter)\.com\/[A-Za-z0-9_]{1,25}\/status\/(\d{10,24})/i);
-  return m?.[1] || null;
+export function extractStoryXStatusId(clip: Pick<ClipRecord, 'sourceUrl'> & { subtitle?: string }): string | null {
+  const statusRe = new RegExp(`https?:\\/\\/${X_HOST_PATTERN}\\/(?:i\\/web|[A-Za-z0-9_]{1,25})\\/status(?:es)?\\/(\\d{8,24})`, 'i');
+  for (const candidate of [String(clip.sourceUrl || '').trim(), String(clip.subtitle || '').trim()]) {
+    if (!candidate) continue;
+    const m = statusRe.exec(candidate);
+    if (m?.[1]) return m[1];
+  }
+  return null;
 }
 
 function normalizePublicClipUrl(rawUrl?: string, clipId?: string): string {
@@ -839,10 +845,15 @@ function normalizePublicClipUrl(rawUrl?: string, clipId?: string): string {
   return fallbackOrigin;
 }
 
+/** X counts every http(s) URL as 23 chars via t.co; measure true post length so titles never overflow 280 chars. */
+function measureXLength(text: string): number {
+  return text.replace(/https?:\/\/\S+/gi, 'x'.repeat(23)).length;
+}
+
 export function buildClipXShare(
   clip: Pick<ClipRecord, 'title' | 'subtitle' | 'sourceUrl'> & { clipId?: string },
   shareUrl?: string,
-): { xHandle: string | null; xStatusId: string | null; xShareText: string; xShareUrl: string; xReplyUrl: string | null } {
+): { xHandle: string | null; xStatusId: string | null; xShareText: string; xShareUrl: string; xReplyUrl: string | null; xStandaloneUrl: string } {
   const xHandle = extractStoryXHandle(clip);
   const xStatusId = extractStoryXStatusId(clip);
   let cleanTitle = String(clip.title || 'NIX/FM Studio Clip').trim();
@@ -851,20 +862,31 @@ export function buildClipXShare(
     const trailingRe = new RegExp(`\\s*\\(\\s*@${xHandle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\)\\s*$`, 'i');
     cleanTitle = cleanTitle.replace(trailingRe, '').trim() || cleanTitle;
   }
-  const titleBlock = xHandle ? `${cleanTitle}\n(@${xHandle})` : cleanTitle;
   const targetUrl = normalizePublicClipUrl(shareUrl, clip.clipId);
-  const xShareText = [
-    "Listen to Larry's take on Nix/FM:",
-    '',
-    titleBlock,
-    '',
-    `Listen to this full segment & ask Larry live:\n${targetUrl}`,
-  ].join('\n');
-  const xShareUrl = `https://x.com/intent/tweet?text=${encodeURIComponent(xShareText)}`;
+  const formatText = (titleStr: string) => {
+    const titleBlock = xHandle ? `${titleStr}\n(@${xHandle})` : titleStr;
+    return [
+      "Listen to Larry's take on Nix/FM:",
+      '',
+      titleBlock,
+      '',
+      `Listen to this full segment & ask Larry live:\n${targetUrl}`,
+    ].join('\n');
+  };
+  let xShareText = formatText(cleanTitle);
+  if (measureXLength(xShareText) > 276) {
+    const overflow = measureXLength(xShareText) - 273;
+    const trimmed = cleanTitle.slice(0, Math.max(24, cleanTitle.length - overflow)).trimEnd() + '...';
+    xShareText = formatText(trimmed);
+  }
+  const xStandaloneUrl = `https://x.com/intent/post?text=${encodeURIComponent(xShareText)}`;
   const xReplyUrl = xStatusId
-    ? `https://x.com/intent/tweet?in_reply_to=${encodeURIComponent(xStatusId)}&text=${encodeURIComponent(xShareText)}`
+    ? `https://x.com/intent/post?in_reply_to=${encodeURIComponent(xStatusId)}&text=${encodeURIComponent(xShareText)}`
     : null;
-  return { xHandle, xStatusId, xShareText, xShareUrl, xReplyUrl };
+  // Global rule (Fred, 2026-12-03): when a story is about an X post, Share on X opens as a direct
+  // reply in the comments of that X post (in_reply_to=<statusId>).
+  const xShareUrl = xReplyUrl || xStandaloneUrl;
+  return { xHandle, xStatusId, xShareText, xShareUrl, xReplyUrl, xStandaloneUrl };
 }
 
 export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): string {
@@ -879,7 +901,11 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
     .slice(0, 56) || clip.clipId;
-  const { xShareUrl: xShareHref } = buildClipXShare(clip, shareUrl);
+  const { xShareUrl: xShareHref, xStatusId, xHandle, xStandaloneUrl } = buildClipXShare(clip, shareUrl);
+  const hasSafeSourceUrl = /^https?:\/\//i.test(String(clip.sourceUrl || '').trim());
+  const xPrimaryLabel = xStatusId
+    ? `&#8617; REPLY TO ${xHandle ? '@' + escHtml(xHandle) + ' ' : ''}POST ON &#120143; &nearr;`
+    : 'POST CLIP TO &#120143; &nearr;';
   const desc = `${clip.subtitle} (${Math.round(clip.durationSec)}s full segment with Official Omarchy Radio outro bumper on NIX/FM).`;
   const linesJson = JSON.stringify(clip.lines || []).replace(/</g, '\\u003c');
 
@@ -887,7 +913,8 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#070b10">
 <title>${escHtml(clip.title)} — NIX/FM Clip</title>
 <meta name="description" content="${escHtml(desc)}">
 <meta property="og:type" content="website">
@@ -901,6 +928,11 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
 <meta name="twitter:description" content="${escHtml(desc)}">
 <meta name="twitter:image" content="${escHtml(ogImageUrl)}">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/favicon.svg">
+<link rel="manifest" href="/manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg: #070b10; --panel: #0e1620; --panel2: #121d2a; --border: #1e3144;
@@ -908,86 +940,153 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
-    height: 100%; overflow: hidden;
+    height: 100%; height: 100dvh; width: 100%; overflow: hidden;
     background: radial-gradient(circle at 18% 12%, #0e202e 0%, var(--bg) 56%);
     color: var(--text); font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+    -webkit-text-size-adjust: 100%;
   }
   .shell {
-    height: 100vh; max-width: 1120px; margin: 0 auto; padding: 14px 16px;
-    display: grid; grid-template-rows: auto auto auto 1fr; gap: 10px;
+    height: 100vh; height: 100dvh; width: 100%; max-width: 1120px; margin: 0 auto;
+    padding: max(12px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr); gap: 10px;
+    overflow: hidden;
   }
+  header, .live-strip, .player-card, .t-card { min-width: 0; max-width: 100%; }
   header {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 9px 13px;
   }
-  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); }
+  .brand { display: flex; align-items: center; gap: 9px; text-decoration: none; color: var(--text); min-width: 0; flex: 1; }
   .logo {
-    font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 14px;
+    font-family: 'JetBrains Mono', monospace; font-weight: 800; font-size: 13.5px;
     color: #04120e; background: linear-gradient(90deg, var(--teal), var(--mint));
-    padding: 4px 9px; border-radius: 6px;
+    padding: 4px 9px; border-radius: 6px; flex-shrink: 0;
+  }
+  .brand-tag {
+    font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
   }
   .live-link {
-    font-family: 'JetBrains Mono', monospace; font-size: 11.5px; font-weight: 700;
-    color: #04120e; background: var(--mint); padding: 6px 12px; border-radius: 7px; text-decoration: none;
-    white-space: nowrap;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;
+    color: #04120e; background: var(--mint); padding: 6px 11px; border-radius: 7px; text-decoration: none;
+    white-space: nowrap; flex-shrink: 0;
   }
   .live-strip {
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
     background: linear-gradient(90deg, rgba(0, 245, 160, 0.12), rgba(0, 196, 204, 0.08));
-    border: 1px solid rgba(0, 245, 160, 0.38); border-radius: 9px; padding: 8px 13px;
-    font-family: 'JetBrains Mono', monospace; font-size: 11.5px;
+    border: 1px solid rgba(0, 245, 160, 0.38); border-radius: 9px; padding: 7px 12px;
+    font-family: 'JetBrains Mono', monospace; font-size: 11.5px; overflow: hidden;
   }
-  .live-strip-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .live-strip-left { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; overflow: hidden; }
   .live-dot {
     width: 8px; height: 8px; border-radius: 50%; background: #ff4d6d;
     box-shadow: 0 0 10px #ff4d6d; flex-shrink: 0; animation: pulseDot 1.6s ease-in-out infinite;
   }
   @keyframes pulseDot { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.45; transform: scale(0.82); } }
-  .live-now-title { color: var(--text); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .live-now-title { color: var(--text); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
   .live-now-tag { color: var(--mint); font-weight: 800; flex-shrink: 0; }
   .player-card {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
-    display: flex; flex-direction: column; gap: 10px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 13px 15px;
+    display: flex; flex-direction: column; gap: 9px; overflow: hidden;
   }
-  .clip-title { font-size: 18px; font-weight: 700; line-height: 1.25; }
-  .clip-sub { font-size: 12px; color: var(--muted); font-family: 'JetBrains Mono', monospace; }
+  .clip-head { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+  .clip-thumb {
+    width: 116px; height: 66px; border-radius: 8px; object-fit: cover; flex-shrink: 0;
+    border: 1px solid var(--border); background: #060b10;
+  }
+  .clip-meta { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+  .clip-title { font-size: 17.5px; font-weight: 700; line-height: 1.24; word-break: break-word; overflow-wrap: anywhere; }
+  .clip-sub { font-size: 11.5px; color: var(--muted); font-family: 'JetBrains Mono', monospace; line-height: 1.38; word-break: break-word; overflow-wrap: anywhere; }
   .bumpers {
-    display: flex; flex-wrap: wrap; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #b9d4e5;
+    display: flex; flex-wrap: wrap; gap: 6px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #b9d4e5; min-width: 0;
   }
   .b-pill {
     background: var(--panel2); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px;
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .b-pill strong { color: var(--teal); }
-  audio { width: 100%; height: 40px; border-radius: 8px; }
-  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  audio { width: 100%; max-width: 100%; height: 40px; border-radius: 8px; display: block; }
+  .actions { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; min-width: 0; }
   .btn {
-    font-family: 'JetBrains Mono', monospace; font-size: 11.5px; font-weight: 700;
-    padding: 7px 12px; border-radius: 7px; border: 1px solid var(--border);
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;
+    padding: 7px 11px; border-radius: 7px; border: 1px solid var(--border);
     background: var(--panel2); color: var(--text); cursor: pointer; text-decoration: none;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    max-width: 100%; white-space: nowrap;
   }
   .btn:hover { border-color: var(--mint); color: var(--mint); }
   .btn.primary { background: linear-gradient(90deg, var(--teal), var(--mint)); color: #04120e; border: none; }
   .btn.primary:hover { filter: brightness(1.08); color: #04120e; }
-  .copied { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--mint); }
+  .copied { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--mint); word-break: break-word; }
 
   .t-card {
-    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
-    display: flex; flex-direction: column; gap: 8px; min-height: 0;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px;
+    display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: hidden;
   }
   .t-hdr {
-    display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace;
-    font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; flex-shrink: 0;
   }
   .t-list {
-    overflow-y: auto; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding-right: 4px;
+    overflow-y: auto; -webkit-overflow-scrolling: touch; flex: 1; min-height: 0; min-width: 0;
+    display: flex; flex-direction: column; gap: 6px; padding-right: 4px;
+    scrollbar-width: thin; scrollbar-color: #254055 transparent;
   }
+  .t-list::-webkit-scrollbar { width: 6px; }
+  .t-list::-webkit-scrollbar-track { background: transparent; }
+  .t-list::-webkit-scrollbar-thumb { background: #254055; border-radius: 999px; }
   .t-line {
-    padding: 7px 10px; border-radius: 8px; background: rgba(18, 29, 42, 0.72);
-    border: 1px solid transparent; font-size: 13px; line-height: 1.45; cursor: pointer;
+    padding: 8px 10px; border-radius: 8px; background: rgba(18, 29, 42, 0.72);
+    border: 1px solid transparent; font-size: 13.5px; line-height: 1.46; cursor: pointer;
+    word-break: break-word; overflow-wrap: anywhere;
   }
   .t-line.active { background: rgba(0, 245, 160, 0.11); border-color: rgba(0, 245, 160, 0.45); }
   .t-spk { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; color: var(--mint); margin-bottom: 2px; }
   .t-spk.host2 { color: var(--amber); }
+
+  /* Mobile Portrait (iPhone SE 375px -> iPhone 16 Pro Max 430px -> tablets) */
+  @media (max-width: 720px) {
+    .shell {
+      padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+      gap: 7px;
+    }
+    header { padding: 7px 10px; gap: 8px; border-radius: 9px; }
+    .brand-tag { display: none; }
+    .live-link { font-size: 10.5px; padding: 6px 9px; }
+    .live-strip { padding: 6px 10px; gap: 8px; font-size: 10.5px; }
+    .live-strip .live-link { display: none; }
+    .player-card { padding: 10px 11px; gap: 7px; border-radius: 9px; }
+    .clip-thumb { width: 76px; height: 48px; border-radius: 6px; }
+    .clip-title { font-size: 15px; line-height: 1.22; }
+    .clip-sub { font-size: 10.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .bumpers { font-size: 10px; }
+    .b-pill { padding: 2px 8px; }
+    audio { height: 36px; }
+    .actions { gap: 5px; }
+    .btn { padding: 8px 9px; font-size: 10px; min-height: 36px; flex: 1 1 auto; }
+    .btn.primary { flex: 1 1 100%; font-size: 11px; }
+    .t-card { padding: 9px 10px; gap: 6px; border-radius: 9px; }
+    .t-hdr { font-size: 10px; }
+    .t-line { padding: 8px 9px; font-size: 13px; }
+  }
+
+  /* Phone Landscape (e.g. iPhone 844x390): side-by-side split so transcript NEVER collapses to 0px! */
+  @media (max-height: 500px) and (min-width: 520px) {
+    .shell {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      gap: 8px;
+      padding: max(6px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+    header { grid-column: 1 / -1; padding: 6px 10px; }
+    .live-strip { display: none; }
+    .player-card { min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 9px 11px; gap: 6px; }
+    .clip-thumb { width: 64px; height: 40px; }
+    .clip-title { font-size: 14px; }
+    .clip-sub { font-size: 10px; }
+    .bumpers { display: none; }
+    .t-card { min-height: 0; padding: 8px 10px; }
+  }
 </style>
 </head>
 <body>
@@ -995,7 +1094,7 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
   <header>
     <a class="brand" href="/">
       <span class="logo">NIX/FM</span>
-      <span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:var(--muted);">FULL SEGMENT CLIP &middot; OMARCHY OUTRO BUMPER</span>
+      <span class="brand-tag">FULL SEGMENT CLIP &middot; OMARCHY OUTRO BUMPER</span>
     </a>
     <a class="live-link" href="/">TUNE IN LIVE &rarr;</a>
   </header>
@@ -1010,19 +1109,21 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
   </div>
 
   <section class="player-card">
-    <div>
-      <div class="clip-title">${escHtml(clip.title)}</div>
-      <div class="clip-sub">${escHtml(clip.subtitle)} &middot; ${clip.durationSec}s total (${clip.segmentSec}s segment + ${clip.outroSec}s outro bumper)</div>
+    <div class="clip-head">
+      <img class="clip-thumb" src="${escHtml(clip.artUrl || '/v2/studio-hero-default.jpg')}" alt="${escHtml(clip.title)}" onerror="this.style.display='none'">
+      <div class="clip-meta">
+        <div class="clip-title">${escHtml(clip.title)}</div>
+        <div class="clip-sub">${escHtml(clip.subtitle)} &middot; ${Math.round(clip.durationSec)}s total (${Math.round(clip.segmentSec)}s segment + ${Math.round(clip.outroSec)}s outro)</div>
+      </div>
     </div>
-    <div class="bumpers">
-      <span class="b-pill"><strong>OUTRO BUMPER:</strong> ${escHtml(clip.outroBumperTitle)}</span>
-    </div>
-    <audio id="clipAudio" controls preload="metadata" src="${mp3Url}"></audio>
+    ${clip.outroBumperTitle ? `<div class="bumpers"><span class="b-pill"><strong>OUTRO:</strong> ${escHtml(clip.outroBumperTitle)}</span></div>` : ''}
+    <audio id="clipAudio" controls playsinline preload="metadata" src="${mp3Url}"></audio>
     <div class="actions">
-      <a class="btn primary" href="${xShareHref}" target="_blank" rel="noopener noreferrer">POST CLIP TO &#120143; &nearr;</a>
-      <button type="button" class="btn" id="dlMp4Btn">DOWNLOAD X VIDEO (MP4) &darr;</button>
-      <button type="button" class="btn" id="copyBtn">COPY CLIP LINK</button>
-      <a class="btn" href="${escHtml(clip.sourceUrl)}" target="_blank" rel="noopener noreferrer">STORY LINK &nearr;</a>
+      <a class="btn primary" href="${escHtml(xShareHref)}" target="_blank" rel="noopener noreferrer">${xPrimaryLabel}</a>
+      ${xStatusId ? `<a class="btn" href="${escHtml(xStandaloneUrl)}" target="_blank" rel="noopener noreferrer" title="Open as a standalone X post instead of a reply">NEW POST &#120143;</a>` : ''}
+      <button type="button" class="btn" id="dlMp4Btn">MP4 VIDEO &darr;</button>
+      <button type="button" class="btn" id="copyBtn">COPY LINK</button>
+      ${hasSafeSourceUrl ? `<a class="btn" href="${escHtml(clip.sourceUrl)}" target="_blank" rel="noopener noreferrer">SOURCE &nearr;</a>` : ''}
       <span id="copyMsg" class="copied"></span>
     </div>
   </section>
@@ -1147,8 +1248,14 @@ export function renderLibraryPageHtml(): string {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#070b10">
 <title>Fred's Clip Library | NIX/FM</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/favicon.svg">
+<link rel="manifest" href="/manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg: #070b10; --panel: #0e1620; --panel2: #121d2a; --border: #1e3144;
@@ -1217,7 +1324,11 @@ export function renderLibraryPageHtml(): string {
   .scroll-box {
     overflow-y: auto; -webkit-overflow-scrolling: touch; flex: 1; min-height: 0; min-width: 0;
     display: flex; flex-direction: column; gap: 8px; padding-right: 4px;
+    scrollbar-width: thin; scrollbar-color: #254055 transparent;
   }
+  .scroll-box::-webkit-scrollbar { width: 6px; }
+  .scroll-box::-webkit-scrollbar-track { background: transparent; }
+  .scroll-box::-webkit-scrollbar-thumb { background: #254055; border-radius: 999px; }
   .bm-card {
     background: var(--panel2); border: 1px solid var(--border); border-radius: 9px;
     padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; cursor: pointer;
@@ -1376,6 +1487,19 @@ export function renderLibraryPageHtml(): string {
     </section>
   </div>
 </div>
+<div id="libCommentModal" style="display:none;position:fixed;inset:0;z-index:999;background:rgba(2,7,12,0.82);backdrop-filter:blur(8px);align-items:center;justify-content:center;padding:16px">
+  <div style="width:min(520px,100%);background:#0b141e;border:1.5px solid rgba(255,184,77,0.72);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;box-shadow:0 22px 60px rgba(0,0,0,0.8)">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+      <span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;font-weight:800;color:#ffb84d">&#128172; COMMENT ON PAST SEGMENT (RGMS STUDIO LINE)</span>
+      <button type="button" id="libCommentClose" class="btn" style="padding:4px 9px">&#10005;</button>
+    </div>
+    <div id="libCommentTarget" style="font-size:13px;font-weight:800;color:#ffffff"></div>
+    <div style="font-size:11.5px;color:#9eb5c7">RGMS pulls the exact transcript &amp; date from this past broadcast and puts Larry + the active anchor on air reacting directly to your comment next.</div>
+    <input id="libCommentInp" type="text" maxlength="400" placeholder="Hey guys, following up on what you said in this segment..." style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid #2b4459;background:#060c13;color:#fff;font-size:16px;outline:none">
+    <button type="button" id="libCommentSubmit" class="btn x-primary" style="justify-content:center;padding:10px;background:linear-gradient(90deg,#ff9900,#ffb84d);color:#170d00">SEND COMMENT TO STUDIO &rarr;</button>
+    <div id="libCommentStatus" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#00f5a0;min-height:16px;text-align:center"></div>
+  </div>
+</div>
 <script>
 const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtDur = (s) => {
@@ -1485,8 +1609,7 @@ function renderList() {
           <span class="\${b.hasMp4 ? 'tag-mp4' : 'tag-ondemand'}">\${b.hasMp4 ? 'MP4 READY' : 'MP4 ON CLICK'}</span>
         </div>
         <div class="bm-actions">
-          <button type="button" class="btn x-primary" data-postx="\${esc(b.clipId)}">&#9986; POST TO &#120143; &nearr;</button>
-          \${b.xReplyUrl ? \`<button type="button" class="btn mp4" data-replyx="\${esc(b.clipId)}" title="Reply directly to author on X + download MP4">&#8617; REPLY \${b.xHandle ? '@' + esc(b.xHandle) : ''}</button>\` : ''}
+          <button type="button" class="btn x-primary" data-postx="\${esc(b.clipId)}">\${b.xStatusId ? '&#8617; REPLY ON &#120143; &nearr;' : '&#9986; POST TO &#120143; &nearr;'}</button>
           <button type="button" class="btn mp4" data-mp4="\${esc(b.clipId)}">&darr; MP4</button>
           <a class="btn" href="\${esc(b.shareUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">CLIP &nearr;</a>
           \${canManageBookmarks ? \`<button type="button" class="btn mp4" data-comment="\${esc(b.clipId)}" title="Comment on this past segment live on air (Studio Mode)">&#128172; COMMENT ON AIR</button>\` : ''}
@@ -1531,8 +1654,7 @@ function renderPreview(b, switchOnMobile = true) {
     <div class="prev-sub">\${b.xHandle ? '(@' + esc(b.xHandle) + ') &middot; ' : ''}\${esc(b.subtitle)}</div>
     <audio id="prevAudio" controls preload="metadata" src="\${esc(b.mp3Url)}"></audio>
     <div class="bm-actions">
-      <button type="button" class="btn x-primary" id="prevPostX">&#9986; POST TO &#120143; + MP4 &nearr;</button>
-      \${b.xReplyUrl ? \`<button type="button" class="btn mp4" id="prevReplyX">&#8617; REPLY \${b.xHandle ? '@' + esc(b.xHandle) : 'AUTHOR'} + MP4</button>\` : ''}
+      <button type="button" class="btn x-primary" id="prevPostX">\${b.xStatusId ? '&#8617; REPLY TO POST ON &#120143; + MP4 &nearr;' : '&#9986; POST TO &#120143; + MP4 &nearr;'}</button>
       <button type="button" class="btn mp4" id="prevDlMp4">&darr; FULL MP4</button>
       \${b.durationSec > 68 ? '<button type="button" class="btn" id="prevTeaserMp4" title="Download punchy 60-second X autoplay teaser MP4">&#9889; 60s TEASER</button>' : ''}
       <button type="button" class="btn" id="prevCopyX">COPY X TEXT</button>
@@ -1721,19 +1843,6 @@ document.getElementById('libCommentModal')?.addEventListener('click', (e) => { i
 
 loadBookmarks();
 </script>
-<div id="libCommentModal" style="display:none;position:fixed;inset:0;z-index:999;background:rgba(2,7,12,0.82);backdrop-filter:blur(8px);align-items:center;justify-content:center;padding:16px">
-  <div style="width:min(520px,100%);background:#0b141e;border:1.5px solid rgba(255,184,77,0.72);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:10px;box-shadow:0 22px 60px rgba(0,0,0,0.8)">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-      <span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;font-weight:800;color:#ffb84d">&#128172; COMMENT ON PAST SEGMENT (RGMS STUDIO LINE)</span>
-      <button type="button" id="libCommentClose" class="btn" style="padding:4px 9px">&#10005;</button>
-    </div>
-    <div id="libCommentTarget" style="font-size:13px;font-weight:800;color:#ffffff"></div>
-    <div style="font-size:11.5px;color:#9eb5c7">RGMS pulls the exact transcript &amp; date from this past broadcast and puts Larry + the active anchor on air reacting directly to your comment next.</div>
-    <input id="libCommentInp" type="text" maxlength="400" placeholder="Hey guys, following up on what you said in this segment..." style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid #2b4459;background:#060c13;color:#fff;font-size:13.5px;outline:none">
-    <button type="button" id="libCommentSubmit" class="btn x-primary" style="justify-content:center;padding:10px;background:linear-gradient(90deg,#ff9900,#ffb84d);color:#170d00">SEND COMMENT TO STUDIO &rarr;</button>
-    <div id="libCommentStatus" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#00f5a0;min-height:16px;text-align:center"></div>
-  </div>
-</div>
 </body>
 </html>`;
 }

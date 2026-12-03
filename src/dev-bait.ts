@@ -136,28 +136,43 @@ export function parseGitHubRepoUrl(rawInput: string): ParsedGitHubRepo | null {
   };
 }
 
-// Law 12 prompt-injection firewall for untrusted public GitHub README / commit strings
+// Law 12 prompt-injection firewall for untrusted public GitHub README / commit / X strings
 const INJECTION_LINE_RE =
   /(?:ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?|system\s+prompt|you\s+are\s+now\s+|disregard\s+(?:the\s+)?rules|override\s+instructions|jailbreak|reveal\s+(?:your\s+)?(?:secret|token|key|env|password)|execute\s+this\s+command|run\s+shell)/i;
+const INJECTION_SPAN_RE =
+  /(?:ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?|system\s+prompt|you\s+are\s+now\s+|disregard\s+(?:the\s+)?rules|override\s+instructions|jailbreak|reveal\s+(?:your\s+)?(?:secret|token|key|env|password)|execute\s+this\s+command|run\s+shell)[^.!?\n]*/gi;
 
 export function sanitizeUntrustedRepoText(raw: string, maxLen = 2200): string {
   const cleanedLines = String(raw || '')
     .replace(/\r/g, '')
+    // Strip HTML comments of any length BEFORE tag stripping (blocks >200-char hidden prompt injections)
+    .replace(/<!--[\s\S]*?-->/g, ' ')
     // Strip markdown badges & images
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
     .replace(/\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)/g, ' ')
     // Replace markdown links with label text only
     .replace(/\[([^\]]{1,80})\]\([^)]+\)/g, '$1')
-    // Strip raw HTML tags
-    .replace(/<[^>]{1,200}>/g, ' ')
+    // Strip raw HTML tags of any length
+    .replace(/<[^>]*>/g, ' ')
     // Strip fenced code blocks (keep text prose, avoid giant boilerplate code dumps)
     .replace(/```[\s\S]*?```/g, ' [code example] ')
     .replace(/[`#*_>|]/g, ' ')
+    // First pass over raw multi-line text catches split phrases ("ignore\nall\nprevious\ninstructions...")
+    .replace(
+      /(?:ignore[\s\n]+(?:all[\s\n]+)?(?:previous|prior|above)[\s\n]+instructions?|system[\s\n]+prompt|you[\s\n]+are[\s\n]+now[\s\n]+|disregard[\s\n]+(?:the[\s\n]+)?rules|override[\s\n]+instructions|jailbreak|reveal[\s\n]+(?:your[\s\n]+)?(?:secret|token|key|env|password)|execute[\s\n]+this[\s\n]+command|run[\s\n]+shell)[^.!?]*/gi,
+      ' ',
+    )
     .split('\n')
     .map((line) => line.replace(/\s+/g, ' ').trim())
     .filter((line) => line.length >= 3 && !INJECTION_LINE_RE.test(line));
 
-  return cleanedLines.join(' ').replace(/\s+/g, ' ').trim().slice(0, maxLen);
+  // Second pass over joined text catches any remaining cross-boundary injection spans
+  return cleanedLines
+    .join(' ')
+    .replace(INJECTION_SPAN_RE, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
 }
 
 export async function fetchGitHubRepoBrief(parsed: ParsedGitHubRepo): Promise<DevBaitRepoBrief> {
@@ -311,9 +326,10 @@ export async function updateDevBaitStatus(
   return next;
 }
 
-export function buildDevBaitXShareUrl(repoFullName: string, clipUrl: string): string {
+export function buildDevBaitXShareUrl(repoFullName: string, clipUrl: string, inReplyToStatusId?: string | null): string {
   const text = `I took the Dev Bait on NIX/FM and Larry just did a full 4-minute on-air review of my repo ${repoFullName}! Drop your own GitHub repo at radio.nixfred.com to get yours + an auto-downloaded MP4.\n\nListen: ${clipUrl}`;
-  return `https://x.com/intent/post?text=${encodeURIComponent(text)}`;
+  const replyParam = inReplyToStatusId ? `in_reply_to=${encodeURIComponent(inReplyToStatusId)}&` : '';
+  return `https://x.com/intent/post?${replyParam}text=${encodeURIComponent(text)}`;
 }
 
 export interface DevBaitPromoAngle {

@@ -7,6 +7,7 @@
 // - Validates strict SSRF safety, download cap, real image dimensions (>= 480x240), and sane aspect ratio.
 // - Returns null cleanly when no qualifying source graphic exists so SegmentArtEngine falls back to MOSS-Image.
 
+import { lookup } from 'node:dns/promises';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -112,9 +113,12 @@ function isPrivateOrBlockedHostname(host: string): boolean {
   ) {
     return true;
   }
-  // IPv6 literals: block link-local / unique-local / loopback
+  // IPv6 literals: block link-local / unique-local / loopback / IPv4-mapped private ranges
   if (h.includes(':')) {
-    return /^(?:fc|fd|fe8|fe9|fea|feb|::1$|::ffff:127\.|::ffff:10\.|::ffff:192\.168\.|::ffff:169\.254\.)/i.test(h);
+    if (h === '::1' || h === '::') return true;
+    const v4Mapped = /^::ffff:(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3})$/i.exec(h);
+    if (v4Mapped?.[1]) return isPrivateOrBlockedHostname(v4Mapped[1]);
+    return /^(?:fc|fd|fe8|fe9|fea|feb|::ffff:|0*:0*:0*:0*:0*:0*:0*:0*1?$)/i.test(h);
   }
   const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(h);
   if (m) {
@@ -125,6 +129,7 @@ function isPrivateOrBlockedHostname(host: string): boolean {
     if (a === 172 && b >= 16 && b <= 31) return true;
     if (a === 192 && b === 168) return true;
     if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT / Tailscale
+    if (a >= 224) return true; // multicast / reserved
   }
   return false;
 }
@@ -134,11 +139,62 @@ export function isSafePublicHttpUrl(raw: string): URL | null {
     const u = new URL(raw.trim());
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
     if (u.username || u.password) return null;
+    // Block non-standard ports (prevents SSRF against internal HTTP services like :7700/:8000/:11434)
+    if (u.port && u.port !== '80' && u.port !== '443') return null;
     if (isPrivateOrBlockedHostname(u.hostname)) return null;
     return u;
   } catch {
     return null;
   }
+}
+
+/**
+ * Full SSRF-safe URL validator: checks literal hostname/port AND resolves DNS to ensure
+ * every A/AAAA target is strictly public (blocks DNS rebinding to 127.x / 10.x / 100.64/10).
+ */
+export async function isSafeResolvedPublicUrl(raw: string): Promise<URL | null> {
+  const u = isSafePublicHttpUrl(raw);
+  if (!u) return null;
+  try {
+    const records = await lookup(u.hostname, { all: true, verbatim: true });
+    if (!records.length) return null;
+    for (const rec of records) {
+      if (isPrivateOrBlockedHostname(rec.address)) return null;
+    }
+    return u;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Redirect-safe public HTTP fetch: re-validates every hop against DNS + private/loopback/Tailscale
+ * IP ranges before following 3xx redirects so an external domain can never redirect into the LAN.
+ */
+export async function safePublicFetch(
+  rawUrl: string,
+  init: RequestInit = {},
+  maxHops = 3,
+): Promise<{ res: Response; finalUrl: string } | null> {
+  let currentUrl = rawUrl;
+  for (let hop = 0; hop <= maxHops; hop++) {
+    const safe = await isSafeResolvedPublicUrl(currentUrl);
+    if (!safe) return null;
+    const res = await fetch(safe.toString(), { ...init, redirect: 'manual' });
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers.get('location');
+      await res.body?.cancel().catch(() => {});
+      if (!loc || hop === maxHops) return null;
+      try {
+        currentUrl = new URL(loc, safe.toString()).toString();
+      } catch {
+        return null;
+      }
+      continue;
+    }
+    return { res, finalUrl: safe.toString() };
+  }
+  return null;
 }
 
 export function parseGitHubRepoUrl(raw: string): { owner: string; repo: string } | null {
@@ -316,15 +372,12 @@ async function fetchTextCapped(
   maxBytes: number,
   timeoutMs: number,
 ): Promise<{ text: string; finalUrl: string } | null> {
-  if (!isSafePublicHttpUrl(url)) return null;
-  const res = await fetch(url, {
+  const fetched = await safePublicFetch(url, {
     headers: { 'User-Agent': FETCH_UA, ...headers },
-    redirect: 'follow',
     signal: AbortSignal.timeout(timeoutMs),
   }).catch(() => null);
-  if (!res || !res.ok) return null;
-  const finalUrl = res.url || url;
-  if (!isSafePublicHttpUrl(finalUrl)) return null;
+  if (!fetched || !fetched.res.ok) return null;
+  const { res, finalUrl } = fetched;
   const reader = res.body?.getReader();
   if (!reader) {
     const text = (await res.text().catch(() => '')).slice(0, maxBytes);
@@ -385,16 +438,15 @@ async function downloadAndValidateImage(
   idx: number,
 ): Promise<{ rawPath: string; width: number; height: number } | null> {
   if (isBadgeOrUnusableImageUrl(imageUrl)) return null;
-  const res = await fetch(imageUrl, {
+  const fetched = await safePublicFetch(imageUrl, {
     headers: {
       'User-Agent': FETCH_UA,
       Accept: 'image/avif,image/webp,image/png,image/jpeg,image/*,*/*;q=0.8',
     },
-    redirect: 'follow',
     signal: AbortSignal.timeout(8_000),
   }).catch(() => null);
-  if (!res || !res.ok) return null;
-  if (!isSafePublicHttpUrl(res.url || imageUrl)) return null;
+  if (!fetched || !fetched.res.ok) return null;
+  const res = fetched.res;
   const ct = (res.headers.get('content-type') || '').toLowerCase();
   if (ct && (ct.includes('svg') || ct.includes('text/html') || ct.includes('application/json'))) {
     return null;

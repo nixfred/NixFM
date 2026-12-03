@@ -17,6 +17,9 @@ describe('source-first artwork extraction (README hero + article sharesheet)', (
     expect(isSafePublicHttpUrl('http://100.88.12.5/art.jpg')).toBeNull();
     expect(isSafePublicHttpUrl('https://whi.tail0940f.ts.net/a.png')).toBeNull();
     expect(isSafePublicHttpUrl('http://localhost/x.png')).toBeNull();
+    expect(isSafePublicHttpUrl('http://[::ffff:127.0.0.1]/x.png')).toBeNull();
+    expect(isSafePublicHttpUrl('http://[::ffff:10.0.0.46]/x.png')).toBeNull();
+    expect(isSafePublicHttpUrl('https://example.com:7700/internal/next')).toBeNull();
     expect(isSafePublicHttpUrl('file:///etc/passwd')).toBeNull();
     expect(isSafePublicHttpUrl('https://user:pass@example.com/a.png')).toBeNull();
   });

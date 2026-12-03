@@ -70,7 +70,9 @@ const STATE_DIR = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
 const QUEUE_DIR = join(STATE_DIR, 'queue');
 const PRIORITY_DIR = join(STATE_DIR, 'priority');
 const AIRING_DIR = join(STATE_DIR, 'airing');
-const TMP_DIR = join(STATE_DIR, 'tmp');
+// Dedicated producer-only temp directory so producer startup cleanup NEVER wipes
+// concurrent clip MP4 renders or voice call-in processing owned by nixfm-web in STATE_DIR/tmp.
+const TMP_DIR = join(STATE_DIR, 'tmp-producer');
 const QUESTIONS_DIR = join(STATE_DIR, 'questions');
 const WEB_INTERNAL_URL = process.env.NIXFM_WEB_URL || 'http://127.0.0.1:7700';
 const MUSIC_DIR = process.env.NIXFM_MUSIC_DIR || '/var/lib/nixfm/omarchy-music';
@@ -2300,7 +2302,8 @@ ${brief.readmeExcerpt || '(No README text found — warmly highlight the reposit
 
 Write the FULL 18-to-22-turn (780-960 word, 4-to-5-minute) glowing, upbeat "DEV BAIT! Drop Your Repo!" spotlight of ${brief.fullName} between ${h1} and ${h2} now.`;
 
-  let bestTurns: Array<{ kind: 'turn'; speaker: 'host1' | 'host2'; text: string }> = [];
+  let bestCleanTurns: Array<{ kind: 'turn'; speaker: 'host1' | 'host2'; text: string }> = [];
+  let fallbackTurns: Array<{ kind: 'turn'; speaker: 'host1' | 'host2'; text: string }> = [];
   let devBaitRetryHint = '';
   for (let attempt = 0; attempt < 3; attempt++) {
     const promptUser = devBaitRetryHint ? `${user}\n\nCORRECTION: ${devBaitRetryHint}` : user;
@@ -2309,14 +2312,15 @@ Write the FULL 18-to-22-turn (780-960 word, 4-to-5-minute) glowing, upbeat "DEV 
       (x): x is { kind: 'turn'; speaker: 'host1' | 'host2'; text: string } => x.kind === 'turn',
     );
     const harshReason = detectHarshListenerTone(parsed.map((t) => t.text).join('\n'));
-    if (!harshReason && parsed.length > bestTurns.length) bestTurns = parsed;
-    else if (bestTurns.length === 0 && parsed.length > 0) bestTurns = parsed;
+    if (!harshReason && parsed.length > bestCleanTurns.length) bestCleanTurns = parsed;
+    else if (parsed.length > fallbackTurns.length) fallbackTurns = parsed;
     if (!harshReason && parsed.length >= 16) break;
     if (harshReason) {
       devBaitRetryHint = `Your previous draft was rejected because it sounded harsh (${harshReason}). Rewrite the entire 18-to-22-turn spotlight to be 100% warm, generous, enthusiastic, and uplifting toward ${brief.owner} and ${brief.fullName} — zero roasting, zero snark!`;
       console.warn(`[dev-bait] attempt ${attempt + 1}/3 rejected for harsh tone: ${harshReason}`);
     }
   }
+  const bestTurns = bestCleanTurns.length >= 8 ? bestCleanTurns : (bestCleanTurns.length > 0 ? bestCleanTurns : fallbackTurns);
   if (bestTurns.length < 8) {
     throw new Error(`[dev-bait] parsed too few turns (${bestTurns.length}) for ${brief.fullName}`);
   }

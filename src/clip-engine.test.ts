@@ -1,8 +1,15 @@
 import { describe, expect, test } from 'bun:test';
-import { buildClipXShare, renderClipPageHtml, type ClipRecord } from './clip-engine.ts';
+import {
+  buildClipXShare,
+  extractStoryXStatusId,
+  renderClipPageHtml,
+  renderLibraryPageHtml,
+  type ClipRecord,
+} from './clip-engine.ts';
+import { screenListenerQuestion } from './rag.ts';
 
 describe('Global Segment X Share Links (buildClipXShare + /clip/:id)', () => {
-  test('links directly to the exact shared /clip/:id URL (never bare homepage)', () => {
+  test('links directly to /clip/:id AND replies in comments (in_reply_to) whenever story is about an X post', () => {
     const res = buildClipXShare(
       {
         clipId: 'clip-000000-boss-oldjobobo-1796305757131',
@@ -16,8 +23,59 @@ describe('Global Segment X Share Links (buildClipXShare + /clip/:id)', () => {
     expect(res.xStatusId).toBe('2128396468197486784');
     expect(res.xShareText).toContain('https://radio.nixfred.com/clip/clip-000000-boss-oldjobobo-1796305757131');
     expect(res.xShareText).not.toContain('at https://radio.nixfred.com!');
+    // Primary xShareUrl MUST include in_reply_to=<tweetId> globally!
+    expect(res.xShareUrl).toContain('in_reply_to=2128396468197486784');
+    expect(res.xReplyUrl).toBe(res.xShareUrl);
+    expect(res.xStandaloneUrl).not.toContain('in_reply_to=');
     expect(decodeURIComponent(res.xShareUrl)).toContain('https://radio.nixfred.com/clip/clip-000000-boss-oldjobobo-1796305757131');
-    expect(decodeURIComponent(res.xReplyUrl || '')).toContain('https://radio.nixfred.com/clip/clip-000000-boss-oldjobobo-1796305757131');
+
+    // Profile-only X link stays a standalone post (never guesses a random status ID)
+    const profRes = buildClipXShare(
+      {
+        clipId: 'clip-profile-only',
+        title: 'Profile Spotlight',
+        subtitle: 'Spotlight on @OldJobobo',
+        sourceUrl: 'https://x.com/OldJobobo',
+      },
+      'https://radio.nixfred.com/clip/clip-profile-only',
+    );
+    expect(profRes.xHandle).toBe('OldJobobo');
+    expect(profRes.xStatusId).toBeNull();
+    expect(profRes.xShareUrl).not.toContain('in_reply_to=');
+  });
+
+  test('extracts X status IDs across mobile, twitter, fxtwitter, vxtwitter, fixupx, and i/web variants + caps at 280 chars', () => {
+    expect(extractStoryXStatusId({ sourceUrl: 'https://mobile.x.com/devsec_ai/status/2127479424782323794?s=20' })).toBe('2127479424782323794');
+    expect(extractStoryXStatusId({ sourceUrl: 'https://mobile.twitter.com/alice/statuses/1995601389566308729' })).toBe('1995601389566308729');
+    expect(extractStoryXStatusId({ sourceUrl: 'https://x.com/i/web/status/2127431693279887764' })).toBe('2127431693279887764');
+    expect(extractStoryXStatusId({ sourceUrl: 'https://fxtwitter.com/bob/status/2127506979979513897' })).toBe('2127506979979513897');
+    expect(extractStoryXStatusId({ sourceUrl: 'https://fixupx.com/carol/status/2127506979979513898' })).toBe('2127506979979513898');
+
+    const longRes = buildClipXShare(
+      {
+        clipId: 'clip-very-long-title',
+        title: 'A'.repeat(260),
+        subtitle: 'sub',
+        sourceUrl: 'https://x.com/builder/status/2127479424782323794',
+      },
+      'https://radio.nixfred.com/clip/clip-very-long-title',
+    );
+    const xWeightedLen = longRes.xShareText.replace(/https?:\/\/\S+/gi, 'x'.repeat(23)).length;
+    expect(xWeightedLen).toBeLessThanOrEqual(280);
+  });
+
+  test('screenListenerQuestion preserves pasted X status URLs and public GitHub URLs while stripping private/LAN URLs', () => {
+    const bareX = screenListenerQuestion('Fred', 'https://x.com/OldJobobo/status/2128396468197486784?s=11');
+    expect(bareX.ok).toBe(true);
+    expect(bareX.question).toContain('https://x.com/OldJobobo/status/2128396468197486784');
+
+    const ghQ = screenListenerQuestion('Arun', 'What do you think of https://github.com/Cherie05/Kavrune by Arun?');
+    expect(ghQ.ok).toBe(true);
+    expect(ghQ.question).toContain('github.com/Cherie05/Kavrune');
+
+    const lanQ = screenListenerQuestion('Tester', 'Please check http://10.0.0.46:7700/internal/next right now please');
+    expect(lanQ.ok).toBe(true);
+    expect(lanQ.question).not.toContain('10.0.0.46');
   });
 
   test('rewrites private LAN / localhost origins to https://radio.nixfred.com/clip/:id and falls back to clipId', () => {
@@ -42,14 +100,14 @@ describe('Global Segment X Share Links (buildClipXShare + /clip/:id)', () => {
     expect(derivedRes.xShareText).toContain('https://radio.nixfred.com/clip/clip-000000-boss-kavrune-1796306504194');
   });
 
-  test('renders og:image, twitter:image, and direct clip share URL on /clip/:id page', () => {
+  test('renders mobile-safe /clip/:id layout (grid minmax, @media portrait+landscape, og:image, reply button) and working Library modal order', () => {
     const clip: ClipRecord = {
       clipId: 'clip-000000-boss-kavrune-1796306504194',
       segmentId: '000000-boss-kavrune-1796306504194',
       title: 'Kavrune v0.1.0 Preview',
       subtitle: 'Claire, Devon & Larry code review',
-      sourceUrl: 'https://github.com/Cherie05/Kavrune',
-      sourceLabel: 'GitHub',
+      sourceUrl: 'https://x.com/ArunVPP/status/2128396468197486784',
+      sourceLabel: 'X',
       introBumperTitle: '',
       outroBumperTitle: 'Omarchy Track',
       introSec: 0,
@@ -66,5 +124,14 @@ describe('Global Segment X Share Links (buildClipXShare + /clip/:id)', () => {
     expect(html).toContain('<meta property="og:image" content="https://radio.nixfred.com/art/000000-boss-kavrune-1796306504194.jpg">');
     expect(html).toContain('<meta name="twitter:image" content="https://radio.nixfred.com/art/000000-boss-kavrune-1796306504194.jpg">');
     expect(html).toContain(encodeURIComponent('https://radio.nixfred.com/clip/clip-000000-boss-kavrune-1796306504194'));
+    expect(html).toContain('in_reply_to=2128396468197486784');
+    expect(html).toContain('grid-template-columns: minmax(0, 1fr)');
+    expect(html).toContain('@media (max-width: 720px)');
+    expect(html).toContain('@media (max-height: 500px)');
+
+    // Library modal DOM element MUST appear before <script> binds its close/submit listeners!
+    const libHtml = renderLibraryPageHtml();
+    expect(libHtml.indexOf('id="libCommentModal"')).toBeGreaterThan(0);
+    expect(libHtml.indexOf('id="libCommentModal"')).toBeLessThan(libHtml.indexOf("getElementById('libCommentClose')"));
   });
 });

@@ -1342,7 +1342,7 @@ async function poll() {
     document.getElementById('askCount').textContent = `${d.pendingQuestions || 0} queued`;
 
     const np = d.nowPlaying;
-    // Highlight Verified Boss Hotline UI when Fred connects directly over LAN/Tailnet (http://10.0.0.46:7700)
+    // Highlight Verified Boss Hotline UI when Fred connects directly over LAN/Tailnet or Studio unlock
     const isBossViewer = Boolean(d.verifiedFredViewer);
     document.body.classList.toggle('boss-viewer', isBossViewer);
     window.__isBossViewer = isBossViewer;

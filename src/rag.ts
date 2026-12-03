@@ -454,18 +454,60 @@ const INJECTION_RE = /\b(ignore (?:all |previous |prior )?instructions|system pr
 const BAD_WORDS_RE = /\b(n[i1]gg(?:er|a)|f[a4]gg?ot|k[i1]ke|ch[i1]nk|r[e3]tard|c[u*]nt|kill yourself|kys)\b/i;
 
 const ALLOWED_QUESTION_URL_RE =
-  /https?:\/\/(?:www\.)?((?:[a-z0-9-]+\.)?nixfred\.(?:com|cloud|tech)(?:\/[^\s.,!?;:'"<>]*)?|(?:cognition-mesh\.com|nixnet\.dev|blip\.technology|infomarchy\.io|myowndatacenter\.com|playsigkill\.com|omadesign\.app|oatlug\.org|omarchy\.builders|github\.com\/nixfred)(?:\/[^\s.,!?;:'"<>]*)?)/gi;
+  /https?:\/\/(?:www\.)?((?:[a-z0-9-]+\.)?nixfred\.(?:com|cloud|tech)(?:\/[^\s.,!?;:'"<>]*)?|(?:cognition-mesh\.com|nixnet\.dev|blip\.technology|infomarchy\.io|myowndatacenter\.com|playsigkill\.com|omadesign\.app|oatlug\.org|omarchy\.builders|github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+|github\.com\/nixfred)(?:\/[^\s.,!?;:'"<>]*)?)/gi;
+
+// Preserve public X/Twitter post & profile links (including mobile/fxtwitter/vxtwitter/fixupx) so
+// server.ts can fetch the exact X post and build reply-in-comments share links.
+const ALLOWED_X_URL_RE =
+  /https?:\/\/(?:(?:www|mobile)\.)?(?:x\.com|twitter\.com|fxtwitter\.com|vxtwitter\.com|fixupx\.com)\/[^\s"'<>()]+/gi;
+
+// Preserve safe bare/https public developer websites (domain.tld[/path]) while stripping private IPs/ports/auth.
+const SAFE_PUBLIC_HTTP_LINK_RE =
+  /https?:\/\/(?:www\.)?([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+)(\/[^\s"'<>()]*)?/gi;
 
 export function screenListenerQuestion(rawName: string, rawQuestion: string): ScreenedQuestion {
   const name = (rawName || 'Listener')
     .replace(/[^a-zA-Z0-9 .'-]/g, '')
     .trim()
     .slice(0, 24) || 'Listener';
-  const question = (rawQuestion || '')
-    // Preserve Fred's own public URLs (strip only https:// and trailing slash); strip unknown external spam links
-    .replace(ALLOWED_QUESTION_URL_RE, (_, hostAndPath: string) => hostAndPath.replace(/\/+$/, ''))
+  const preservedLinks: string[] = [];
+  const stashLink = (val: string) => {
+    const idx = preservedLinks.push(val.replace(/[.,!?;:'")\]>]+$/, '')) - 1;
+    return ` __LINK${idx}__ `;
+  };
+  let working = (rawQuestion || '')
+    // Preserve X/Twitter links verbatim (minus trailing punctuation & tracking query noise)
+    .replace(ALLOWED_X_URL_RE, (full: string) => {
+      const clean = full.replace(/[.,!?;:'")\]>]+$/, '').replace(/\?[^\s]*$/, '');
+      return stashLink(clean);
+    })
+    // Preserve Fred's own URLs & public GitHub repo links (strip scheme for clean speech/display)
+    .replace(ALLOWED_QUESTION_URL_RE, (_, hostAndPath: string) => stashLink(hostAndPath.replace(/\/+$/, '')))
+    // Preserve standard public HTTPS websites without private/local/tailnet hosts or custom ports
+    .replace(SAFE_PUBLIC_HTTP_LINK_RE, (full: string, host: string, pathPart = '') => {
+      const h = host.toLowerCase();
+      if (
+        h === 'localhost' ||
+        h.endsWith('.local') ||
+        h.endsWith('.internal') ||
+        h.endsWith('.localhost') ||
+        h.endsWith('.ts.net') ||
+        h.endsWith('.home.arpa') ||
+        /^\d+(?:\.\d+){3}$/.test(h)
+      ) {
+        return '';
+      }
+      const cleanPath = String(pathPart || '').replace(/[.,!?;:'")\]>]+$/, '').replace(/\/+$/, '');
+      return stashLink(`${h}${cleanPath}`);
+    })
+    // Strip any remaining unknown/unsafe scheme URLs (e.g. raw IPs, credentials, custom ports)
     .replace(/https?:\/\/\S+/gi, '')
-    .replace(/[<>{}[\]`]/g, '')
+    .replace(/[<>{}[\]`]/g, '');
+
+  for (let i = 0; i < preservedLinks.length; i++) {
+    working = working.replace(`__LINK${i}__`, preservedLinks[i]!);
+  }
+  const question = working
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 480);
