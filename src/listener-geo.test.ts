@@ -125,4 +125,29 @@ describe('ListenerGeoAtlas live counts, dedupe & bot filtering', () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  test('persists extended stream TTL (25m) from Edge audio mirror across restarts', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'nixfm-geo-ttl-'));
+    try {
+      const atlas1 = new ListenerGeoAtlas(dir);
+      await atlas1.load();
+      atlas1.recordVisit(
+        makeCfReq('http://10.0.0.46:7700/internal/edge-geo?ch=2', '198.51.100.88', 'VLC/3.0.21', 'Austin', 'TX', '30.267', '-97.743'),
+        '10.0.0.47',
+        false,
+        2,
+        25 * 60_000,
+      );
+      await atlas1.flushNow();
+
+      const atlas2 = new ListenerGeoAtlas(dir);
+      await atlas2.load();
+      const snap = atlas2.getSnapshot();
+      expect(snap.liveCount).toBe(1);
+      expect(snap.ch2Count).toBe(1);
+      expect(snap.liveCities[0]!.label).toBe('Austin, TX');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });

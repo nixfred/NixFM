@@ -1299,10 +1299,24 @@ Bun.serve({
       return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
 
-    // /internal/* (Liquidsoap queue pops, on-air notifications, RAG refresh) is strictly loopback-only.
-    // Verified 2026-11-29: reject both public edge headers and any non-loopback peer IP (including LAN tunnel CT 140).
+    // /internal/* (Liquidsoap queue pops, on-air notifications, RAG refresh) is strictly loopback-only,
+    // except /internal/edge-geo which ONLY accepts nginx mirror subrequests from Broadcast Edge CT 131
+    // (10.0.0.47) carrying the X-NixFM-Edge-Mirror: 1 header (stripped on all public locations).
     const peerIp = server.requestIP(req)?.address || '';
-    const isLoopbackPeer = peerIp === '127.0.0.1' || peerIp === '::1' || peerIp === '::ffff:127.0.0.1';
+    const normalizedPeer = peerIp.replace(/^::ffff:/, '').trim();
+    const isLoopbackPeer = normalizedPeer === '127.0.0.1' || normalizedPeer === '::1';
+    if (path === '/internal/edge-geo' && req.method === 'GET') {
+      const isEdgeMirror =
+        (normalizedPeer === '10.0.0.47' || isLoopbackPeer) &&
+        req.headers.get('x-nixfm-edge-mirror') === '1';
+      if (!isEdgeMirror) {
+        return new Response('Not found', { status: 404 });
+      }
+      const ch: 1 | 2 = url.searchParams.get('ch') === '2' ? 2 : 1;
+      const verifiedFred = isDirectVerifiedFred(req, peerIp);
+      geoAtlas.recordVisit(req, peerIp, verifiedFred, ch, 25 * 60_000);
+      return new Response(null, { status: 204 });
+    }
     if (path.startsWith('/internal/') && (isFromPublicEdge(req) || !isLoopbackPeer)) {
       return new Response('Not found', { status: 404 });
     }

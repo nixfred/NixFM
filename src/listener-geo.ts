@@ -29,6 +29,7 @@ interface ActiveVisitor {
   lon: number;
   lastSeenMs: number;
   channel: 1 | 2;
+  ttlMs?: number;
 }
 
 interface ResolvedGeo {
@@ -195,13 +196,14 @@ export class ListenerGeoAtlas {
         const nowMs = Date.now();
         for (const [vid, v] of Object.entries(raw.activeVisitors)) {
           const rec = v as Partial<ActiveVisitor>;
+          const recTtl = typeof rec?.ttlMs === 'number' && rec.ttlMs > 0 ? rec.ttlMs : ACTIVE_TTL_MS;
           if (
             rec?.key &&
             rec?.city &&
             typeof rec.lat === 'number' &&
             typeof rec.lon === 'number' &&
             typeof rec.lastSeenMs === 'number' &&
-            nowMs - rec.lastSeenMs < ACTIVE_TTL_MS
+            nowMs - rec.lastSeenMs < recTtl
           ) {
             this.active.set(vid, {
               key: String(rec.key),
@@ -212,6 +214,7 @@ export class ListenerGeoAtlas {
               lon: rec.lon,
               lastSeenMs: rec.lastSeenMs,
               channel: rec.channel === 2 ? 2 : 1,
+              ...(typeof rec.ttlMs === 'number' && rec.ttlMs > 0 ? { ttlMs: rec.ttlMs } : {}),
             });
           }
         }
@@ -257,7 +260,8 @@ export class ListenerGeoAtlas {
     }
     const activeVisitors: Record<string, ActiveVisitor> = {};
     for (const [vid, v] of this.active.entries()) {
-      if (nowMs - v.lastSeenMs <= ACTIVE_TTL_MS) {
+      const ttl = v.ttlMs && v.ttlMs > 0 ? v.ttlMs : ACTIVE_TTL_MS;
+      if (nowMs - v.lastSeenMs <= ttl) {
         activeVisitors[vid] = v;
       } else {
         this.active.delete(vid);
@@ -301,7 +305,7 @@ export class ListenerGeoAtlas {
     }, 3000);
   }
 
-  private applyResolvedVisit(visitorId: string, geo: ResolvedGeo, channel: 1 | 2 = 1): void {
+  private applyResolvedVisit(visitorId: string, geo: ResolvedGeo, channel: 1 | 2 = 1, ttlMs?: number): void {
     const city = geo.city.trim();
     const region = geo.region.trim();
     const country = geo.country.trim().toUpperCase();
@@ -311,6 +315,13 @@ export class ListenerGeoAtlas {
     const cityKey = `${city}|${region}|${country}`.toLowerCase();
     const nowMs = Date.now();
     const nowIso = new Date(nowMs).toISOString();
+    const prevActive = this.active.get(visitorId);
+    const effectiveTtlMs =
+      ttlMs && ttlMs > 0
+        ? ttlMs
+        : prevActive && prevActive.channel === channel && prevActive.ttlMs && prevActive.ttlMs > ACTIVE_TTL_MS
+          ? prevActive.ttlMs
+          : undefined;
 
     this.active.set(visitorId, {
       key: cityKey,
@@ -321,6 +332,7 @@ export class ListenerGeoAtlas {
       lon: Number(geo.lon.toFixed(3)),
       lastSeenMs: nowMs,
       channel,
+      ...(effectiveTtlMs ? { ttlMs: effectiveTtlMs } : {}),
     });
 
     // Industry-standard session rule: ONLY count a new visit if this visitor has been
@@ -391,7 +403,7 @@ export class ListenerGeoAtlas {
     return null;
   }
 
-  recordVisit(req: Request, rawPeerIp: string, isVerifiedLan: boolean, channel: 1 | 2 = 1): void {
+  recordVisit(req: Request, rawPeerIp: string, isVerifiedLan: boolean, channel: 1 | 2 = 1, ttlMs?: number): void {
     if (isInternalNonListener(req, rawPeerIp)) return;
 
     const peer = rawPeerIp.replace(/^::ffff:/, '').trim();
@@ -410,7 +422,7 @@ export class ListenerGeoAtlas {
 
     // 1. Fast path: Cloudflare managed location headers present
     if (cfCity && Number.isFinite(cfLat) && Number.isFinite(cfLon)) {
-      this.applyResolvedVisit(visitorId, { city: cfCity, region: cfRegion, country: cfCountry, lat: cfLat, lon: cfLon }, channel);
+      this.applyResolvedVisit(visitorId, { city: cfCity, region: cfRegion, country: cfCountry, lat: cfLat, lon: cfLon }, channel, ttlMs);
       return;
     }
 
@@ -419,7 +431,7 @@ export class ListenerGeoAtlas {
       const nowMs = Date.now();
       const cached = this.ipGeoCache.get(clientIp);
       if (cached && cached.expiresAt > nowMs) {
-        if (cached.geo) this.applyResolvedVisit(visitorId, cached.geo, channel);
+        if (cached.geo) this.applyResolvedVisit(visitorId, cached.geo, channel, ttlMs);
         return;
       }
       if (!this.inFlightLookups.has(clientIp)) {
@@ -435,7 +447,7 @@ export class ListenerGeoAtlas {
               expiresAt: Date.now() + (geo ? IP_CACHE_TTL_MS : IP_FAIL_TTL_MS),
             });
             if (geo) {
-              this.applyResolvedVisit(visitorId, geo, channel);
+              this.applyResolvedVisit(visitorId, geo, channel, ttlMs);
             }
           })
           .finally(() => {
@@ -457,6 +469,7 @@ export class ListenerGeoAtlas {
           lon: -84.388,
         },
         channel,
+        ttlMs,
       );
     }
   }
@@ -471,7 +484,8 @@ export class ListenerGeoAtlas {
     let ch1Count = 0;
     let ch2Count = 0;
     for (const [vid, v] of this.active.entries()) {
-      if (nowMs - v.lastSeenMs > ACTIVE_TTL_MS) {
+      const ttl = v.ttlMs && v.ttlMs > 0 ? v.ttlMs : ACTIVE_TTL_MS;
+      if (nowMs - v.lastSeenMs > ttl) {
         this.active.delete(vid);
         continue;
       }

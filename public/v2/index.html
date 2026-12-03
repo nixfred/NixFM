@@ -2486,6 +2486,14 @@
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
       <span id="ciRecLbl">START LIVE CALL-IN (UP TO 30s)</span>
     </button>
+    <div id="ciReviewBox" style="display:none;flex-direction:column;gap:8px;padding:10px;border-radius:10px;background:rgba(0,245,160,0.06);border:1px solid rgba(0,245,160,0.35)">
+      <div style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--mint);font-weight:800">PREVIEW YOUR RECORDING (NOT SENT YET):</div>
+      <audio id="ciPreviewAudio" controls style="width:100%;height:34px"></audio>
+      <div style="display:flex;gap:8px">
+        <button id="ciSubmitBtn" type="button" class="sm-rec-btn" style="flex:2;background:linear-gradient(90deg,var(--teal),var(--mint));color:#04120e">SUBMIT CALL-IN TO STUDIO &rarr;</button>
+        <button id="ciDiscardBtn" type="button" class="drawer-close" style="flex:1;padding:10px">DISCARD</button>
+      </div>
+    </div>
     <div id="ciStatus" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--mint);min-height:16px;text-align:center"></div>
   </div>
 </div>
@@ -3567,9 +3575,6 @@ function renderGeoPanel(geo, liveListenersCount, channelListeners) {
   if (ch2Cta) ch2Cta.textContent = `${cityN} ${cityWord} \u2197`;
 
   const list = document.getElementById('geoList');
-  const unmappedLive = Math.max(0, liveTotal - geoLiveSum);
-  const mappedCh2 = individualLive.filter((x) => x.ch === 2).length;
-  let unmappedCh2Left = Math.max(0, ch2Live - mappedCh2);
   const liveRowHtml = individualLive.map((c) => {
     const isC2 = c.ch === 2;
     return `
@@ -3582,19 +3587,6 @@ function renderGeoPanel(geo, liveListenersCount, channelListeners) {
       </div>
     `;
   });
-  for (let i = 0; i < unmappedLive; i++) {
-    const isC2 = unmappedCh2Left > 0;
-    if (isC2) unmappedCh2Left--;
-    liveRowHtml.push(`
-      <div class="geo-row live">
-        <div>
-          <strong style="color:#fff">Direct Audio Stream</strong>
-          <span style="color:var(--muted);margin-left:8px">external player</span>
-        </div>
-        <span class="geo-tag${isC2 ? ' c2' : ''}">${isC2 ? 'LIVE · CH 2 OMARCHY' : 'LIVE · CH 1 TALK'}</span>
-      </div>
-    `);
-  }
   const pastRowHtml = rows
     .filter((c) => !c.isLive)
     .map((c) => `
@@ -4007,6 +3999,10 @@ const ciRecBtn = document.getElementById('ciRecBtn');
 const ciRecLbl = document.getElementById('ciRecLbl');
 const ciStatus = document.getElementById('ciStatus');
 const ciVuFill = document.getElementById('ciVuFill');
+const ciReviewBox = document.getElementById('ciReviewBox');
+const ciPreviewAudio = document.getElementById('ciPreviewAudio');
+const ciSubmitBtn = document.getElementById('ciSubmitBtn');
+const ciDiscardBtn = document.getElementById('ciDiscardBtn');
 let callRecorder = null;
 let callChunks = [];
 let callStream = null;
@@ -4014,6 +4010,18 @@ let callTimer = null;
 let callSec = 0;
 let callVuRaf = null;
 let callVuCtx = null;
+let callAborted = false;
+let pendingCallBlob = null;
+let pendingCallUrl = '';
+
+function clearPendingCallIn() {
+  pendingCallBlob = null;
+  if (pendingCallUrl) { try { URL.revokeObjectURL(pendingCallUrl); } catch {} pendingCallUrl = ''; }
+  if (ciPreviewAudio) { ciPreviewAudio.pause(); ciPreviewAudio.removeAttribute('src'); ciPreviewAudio.load(); }
+  if (ciReviewBox) ciReviewBox.style.display = 'none';
+  if (ciRecBtn) { ciRecBtn.style.display = ''; ciRecBtn.disabled = false; ciRecBtn.classList.remove('recording'); }
+  if (ciRecLbl) ciRecLbl.textContent = 'START LIVE CALL-IN (UP TO 30s)';
+}
 
 function updateCoachQuote() {
   const nm = (ciName.value || '').trim() || (isBossViewer ? 'Fred' : 'Alex');
@@ -4031,24 +4039,35 @@ function stopCallVu() {
 }
 
 let callStopping = false;
-function stopCallInRecorder(immediate = false) {
+function stopCallInRecorder(immediate = false, abort = false) {
   if (callTimer) { clearInterval(callTimer); callTimer = null; }
-  if (!callRecorder || callRecorder.state !== 'recording' || callStopping) return;
+  if (abort) callAborted = true;
+  if (!callRecorder || callRecorder.state !== 'recording' || callStopping) {
+    if (abort) {
+      stopCallVu();
+      if (callStream) { callStream.getTracks().forEach((t) => t.stop()); callStream = null; }
+      callChunks = [];
+      clearPendingCallIn();
+    }
+    return;
+  }
   callStopping = true;
   const finishStop = () => {
     stopCallVu();
     if (callRecorder && callRecorder.state === 'recording') {
-      try { callRecorder.requestData(); } catch {}
+      if (!abort) { try { callRecorder.requestData(); } catch {} }
       try { callRecorder.stop(); } catch {}
     }
     callStopping = false;
   };
-  // Brief 300ms tail buffer so clicking Stop never clips the caller's final syllable
-  if (immediate) finishStop();
+  // Brief 300ms tail buffer on normal stop; instant discard on abort/X-out
+  if (immediate || abort) finishStop();
   else setTimeout(finishStop, 300);
 }
 
 function openCallInModal() {
+  callAborted = false;
+  clearPendingCallIn();
   ciName.value = document.getElementById('askName').value.trim() || (isBossViewer ? 'Fred' : '');
   ciLoc.value = document.getElementById('askLoc').value.trim() || (isBossViewer ? 'Atlanta' : '');
   ciStatus.textContent = '';
@@ -4056,17 +4075,20 @@ function openCallInModal() {
   callInModal.classList.add('open');
 }
 function closeCallInModal() {
-  if (callRecorder && callRecorder.state === 'recording') stopCallInRecorder();
+  // Closing/X-ing out ALWAYS aborts and discards — NEVER sends to air!
+  stopCallInRecorder(true, true);
+  clearPendingCallIn();
+  ciStatus.textContent = '';
   callInModal.classList.remove('open');
 }
 
 document.getElementById('callInBtn').addEventListener('click', openCallInModal);
 document.getElementById('callModalClose')?.addEventListener('click', closeCallInModal);
-callInModal.addEventListener('click', (e) => { if (e.target === callInModal && !(callRecorder && callRecorder.state === 'recording')) closeCallInModal(); });
+callInModal.addEventListener('click', (e) => { if (e.target === callInModal) closeCallInModal(); });
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (unlockModal.classList.contains('open')) closeUnlockModal();
-    if (callInModal.classList.contains('open') && !(callRecorder && callRecorder.state === 'recording')) closeCallInModal();
+    if (callInModal.classList.contains('open')) closeCallInModal();
     if (devBaitModal && devBaitModal.classList.contains('open')) closeDevBaitModal();
   }
 });
@@ -4332,58 +4354,89 @@ ciRecBtn?.addEventListener('click', async () => {
       : MediaRecorder.isTypeSupported('audio/mp4')
         ? 'audio/mp4'
         : '';
+    callAborted = false;
     callChunks = [];
     callRecorder = mime ? new MediaRecorder(callStream, { mimeType: mime }) : new MediaRecorder(callStream);
-    callRecorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) callChunks.push(ev.data); };
-    callRecorder.onstop = async () => {
+    callRecorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0 && !callAborted) callChunks.push(ev.data); };
+    callRecorder.onstop = () => {
       ciRecBtn.classList.remove('recording');
       stopCallVu();
       if (playing) audio.volume = prevVol;
       if (callStream) { callStream.getTracks().forEach((t) => t.stop()); callStream = null; }
-      const blob = new Blob(callChunks, { type: callRecorder?.mimeType || 'audio/webm' });
+      const wasAborted = callAborted || !callInModal.classList.contains('open');
+      const mimeType = callRecorder?.mimeType || 'audio/webm';
       callRecorder = null;
+      if (wasAborted) {
+        callChunks = [];
+        clearPendingCallIn();
+        return;
+      }
+      const blob = new Blob(callChunks, { type: mimeType });
+      callChunks = [];
       if (blob.size < 1500) {
         ciRecLbl.textContent = 'START LIVE CALL-IN (UP TO 30s)';
         ciStatus.textContent = 'Recording was too short — hold for at least 2 seconds.';
         return;
       }
-      ciRecBtn.disabled = true;
-      ciRecLbl.textContent = 'SENDING TO LINE 1 (WHISPER GPU)...';
-      ciStatus.textContent = 'Processing FM phone hybrid + transcribing locally on CT 320 Whisper...';
-      try {
-        const fd = new FormData();
-        fd.append('audio', blob, 'callin.webm');
-        fd.append('name', ciName.value.trim());
-        fd.append('location', ciLoc.value.trim());
-        const r = await fetch('/api/ask-voice', { method: 'POST', body: fd, credentials: 'same-origin' });
-        const d = await r.json();
-        if (!r.ok || !d.ok) throw new Error(d.error || 'Call-in failed');
-        closeCallInModal();
-        showToast(
-          'Line 1 Live! Your Voice Is Queued',
-          `<strong>Whisper heard:</strong> "${esc(d.transcript)}"<div style="color:var(--mint);margin-top:4px;font-family:monospace;font-size:11px">Studio Line 1 will ring next — your real FM-filtered voice will play on air right before Larry answers!</div>`,
-        );
-        if (stEl) stEl.textContent = 'Line 1 queued! Stay tuned to hear yourself on air.';
-        setTimeout(() => { if (stEl) stEl.textContent = ''; }, 9000);
-      } catch (err) {
-        ciStatus.textContent = err?.message || 'Call-in failed — try again.';
-      } finally {
-        ciRecBtn.disabled = false;
-        ciRecLbl.textContent = 'START LIVE CALL-IN (UP TO 30s)';
-      }
+      // NEVER auto-send! Let caller preview and explicitly click SUBMIT CALL-IN TO STUDIO.
+      pendingCallBlob = blob;
+      if (pendingCallUrl) { try { URL.revokeObjectURL(pendingCallUrl); } catch {} }
+      pendingCallUrl = URL.createObjectURL(blob);
+      if (ciPreviewAudio) { ciPreviewAudio.src = pendingCallUrl; ciPreviewAudio.load(); }
+      if (ciRecBtn) ciRecBtn.style.display = 'none';
+      if (ciReviewBox) ciReviewBox.style.display = 'flex';
+      ciStatus.textContent = 'Review your clip above — click SUBMIT CALL-IN TO STUDIO when ready, or DISCARD / X to cancel.';
     };
     callSec = 0;
     callRecorder.start(250);
     ciRecBtn.classList.add('recording');
-    ciRecLbl.textContent = 'STOP & SEND TO LINE 1 (0:00 / 0:30)';
-    ciStatus.textContent = 'LIVE MIC HOT — speak your intro & question now!';
+    ciRecLbl.textContent = 'STOP RECORDING (0:00 / 0:30)';
+    ciStatus.textContent = 'LIVE MIC HOT — speak now! Click STOP to preview, or X to cancel without sending.';
     callTimer = setInterval(() => {
       callSec += 1;
-      ciRecLbl.textContent = `STOP & SEND TO LINE 1 (0:${String(callSec).padStart(2, '0')} / 0:30)`;
-      if (callSec >= 30) stopCallInRecorder(true);
+      ciRecLbl.textContent = `STOP RECORDING (0:${String(callSec).padStart(2, '0')} / 0:30)`;
+      if (callSec >= 30) stopCallInRecorder(true, false);
     }, 1000);
   } catch (err) {
     ciStatus.textContent = 'Allow microphone access in your browser to call in live.';
+  }
+});
+
+ciDiscardBtn?.addEventListener('click', () => {
+  clearPendingCallIn();
+  ciStatus.textContent = 'Recording discarded. Tap START whenever you want to try again.';
+});
+
+ciSubmitBtn?.addEventListener('click', async () => {
+  if (!pendingCallBlob) return;
+  const stEl = document.getElementById('askStatus');
+  const blobToSend = pendingCallBlob;
+  ciSubmitBtn.disabled = true;
+  if (ciDiscardBtn) ciDiscardBtn.disabled = true;
+  ciSubmitBtn.textContent = 'SENDING TO LINE 1 (WHISPER GPU)...';
+  ciStatus.textContent = 'Processing FM phone hybrid + transcribing locally on CT 320 Whisper...';
+  try {
+    const fd = new FormData();
+    fd.append('audio', blobToSend, 'callin.webm');
+    fd.append('name', ciName.value.trim());
+    fd.append('location', ciLoc.value.trim());
+    const r = await fetch('/api/ask-voice', { method: 'POST', body: fd, credentials: 'same-origin' });
+    const d = await r.json();
+    if (!r.ok || !d.ok) throw new Error(d.error || 'Call-in failed');
+    clearPendingCallIn();
+    callInModal.classList.remove('open');
+    showToast(
+      'Line 1 Live! Your Voice Is Queued',
+      `<strong>Whisper heard:</strong> "${esc(d.transcript)}"<div style="color:var(--mint);margin-top:4px;font-family:monospace;font-size:11px">Studio Line 1 will ring next — your real FM-filtered voice will play on air right before Larry answers!</div>`,
+    );
+    if (stEl) stEl.textContent = 'Line 1 queued! Stay tuned to hear yourself on air.';
+    setTimeout(() => { if (stEl) stEl.textContent = ''; }, 9000);
+  } catch (err) {
+    ciStatus.textContent = err?.message || 'Call-in failed — try again.';
+  } finally {
+    ciSubmitBtn.disabled = false;
+    if (ciDiscardBtn) ciDiscardBtn.disabled = false;
+    ciSubmitBtn.innerHTML = 'SUBMIT CALL-IN TO STUDIO &rarr;';
   }
 });
 

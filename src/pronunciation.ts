@@ -399,8 +399,91 @@ export function expandSpokenGeoAbbreviations(text: string): string {
   return s;
 }
 
+const NON_STAGE_LY_WORDS = new Set([
+  'daily', 'weekly', 'monthly', 'yearly', 'hourly', 'quarterly', 'only', 'early',
+  'family', 'italy', 'sicily', 'reply', 'supply', 'assembly', 'bitly', 'calendly',
+  'fastly', 'netlify', 'plotly', 'grammarly', 'holy', 'ugly', 'ally', 'rally',
+  'tally', 'belly', 'jelly', 'kelly', 'molly', 'polly', 'sally', 'billy', 'willy',
+  'lilly', 'lily', 'july', 'fly', 'sly', 'ply',
+]);
+
+const LAUGH_CUE_INNER =
+  '(?:(?:soft|light|quiet|little|short|nervous|warm|gentle|brief|quick)\\s+)?(?:giggle(?:s|ing)?|laugh(?:s|ing)?(?:\\s+(?:softly|quietly|warmly|out\\s+loud|hard))?)';
+const CHUCKLE_CUE_INNER =
+  '(?:(?:dry|soft|quiet|low|short|wry|slight|little|brief)\\s+)?(?:chuckle(?:s|ing)?|snicker(?:s|ing)?|dry\\s+laugh(?:s|ing)?)';
+const EXCITED_CUE_INNER =
+  '(?:(?:very|super|genuinely|visibly|audibly)\\s+)?(?:excitedly|enthusiastically|eagerly|gleefully|happily|cheerfully|animatedly|excited|with\\s+excitement)';
+const GENERAL_STAGE_CUE_INNER =
+  '(?:(?:soft|quiet|deep|long|short|brief|heavy|slight|half|barely|trying\\s+not\\s+to|with\\s+a)\\s+)?' +
+  '(?:giggle(?:s|ing)?|laugh(?:s|ing|ter)?(?:\\s+(?:softly|quietly|warmly|out\\s+loud|hard))?|' +
+  'chuckle(?:s|ing)?|snicker(?:s|ing)?|snort(?:s|ing)?|scoff(?:s|ing)?|smirk(?:s|ing)?|' +
+  'grin(?:s|ning)?|wink(?:s|ing)?|sigh(?:s|ing)?|groan(?:s|ing)?|whisper(?:s|ing|ed)?|' +
+  'shout(?:s|ing)?|yell(?:s|ing)?|gasp(?:s|ing)?|cough(?:s|ing)?|pause(?:s|ing)?|' +
+  'beat|a\\s+beat|deadpan|hushed|clears?\\s+throat|taps?\\s+mic|leans?\\s+(?:in|forward|back)|' +
+  'air\\s+quotes|raises?\\s+eyebrow|shakes?\\s+head|nods?|shrugs?|claps?|applause|cheering|drumroll|' +
+  'excited|amused|impressed|skeptical|sarcastic|playful|serious|under\\s+(?:his\\s+|her\\s+|their\\s+)?breath|' +
+  'to\\s+self|off\\s+mic|on\\s+mic|into\\s+mic|with\\s+(?:excitement|a\\s+grin|a\\s+smirk|a\\s+chuckle|a\\s+laugh))';
+
+const LEADING_LAUGH_RE = new RegExp(`^\\s*(?:\\(\\s*${LAUGH_CUE_INNER}\\s*\\)|\\[\\s*${LAUGH_CUE_INNER}\\s*\\]|\\*\\s*${LAUGH_CUE_INNER}\\s*\\*)\\s*`, 'i');
+const LEADING_CHUCKLE_RE = new RegExp(`^\\s*(?:\\(\\s*${CHUCKLE_CUE_INNER}\\s*\\)|\\[\\s*${CHUCKLE_CUE_INNER}\\s*\\]|\\*\\s*${CHUCKLE_CUE_INNER}\\s*\\*)\\s*`, 'i');
+const EXCITED_TAG_RE = new RegExp(`(?:\\(\\s*${EXCITED_CUE_INNER}\\s*\\)|\\[\\s*${EXCITED_CUE_INNER}\\s*\\]|\\*\\s*${EXCITED_CUE_INNER}\\s*\\*)`, 'gi');
+const ANY_STAGE_TAG_RE = new RegExp(`(?:\\(\\s*${GENERAL_STAGE_CUE_INNER}\\s*\\)|\\[\\s*${GENERAL_STAGE_CUE_INNER}\\s*\\]|(?<!\\*)\\*\\s*${GENERAL_STAGE_CUE_INNER}\\s*\\*(?!\\*))`, 'gi');
+const SINGLE_ADVERB_STAGE_RE = /(?:\(\s*([a-z]{4,20}ly)\s*\)|\[\s*([a-z]{4,20}ly)\s*\]|(?<!\*)\*\s*([a-z]{4,20}ly)\s*\*(?!\*))/gi;
+
+/**
+ * Strip acting/script stage directions like `(giggles)`, `(excitedly)`, `(dry laugh)`,
+ * `*chuckles*`, `[whispers]` so hosts NEVER read stage directions aloud on air.
+ * Leading laughter cues become natural spoken `Haha, ` / `Heh, ` and `(excitedly)` cues
+ * elevate the first sentence punctuation to `!` so PocketTTS delivers excited prosody.
+ */
+export function stripStageDirections(raw: string): string {
+  let text = raw;
+  let hadExcitedCue = false;
+  let leadingLaughPrefix = '';
+
+  if (EXCITED_TAG_RE.test(text)) {
+    hadExcitedCue = true;
+    EXCITED_TAG_RE.lastIndex = 0;
+    text = text.replace(EXCITED_TAG_RE, ' ');
+  }
+
+  if (LEADING_LAUGH_RE.test(text)) {
+    text = text.replace(LEADING_LAUGH_RE, '');
+    leadingLaughPrefix = 'Haha, ';
+  } else if (LEADING_CHUCKLE_RE.test(text)) {
+    text = text.replace(LEADING_CHUCKLE_RE, '');
+    leadingLaughPrefix = 'Heh, ';
+  }
+
+  text = text.replace(ANY_STAGE_TAG_RE, ' ');
+  text = text.replace(SINGLE_ADVERB_STAGE_RE, (full, p1?: string, p2?: string, p3?: string) => {
+    const word = (p1 || p2 || p3 || '').toLowerCase();
+    if (!word || NON_STAGE_LY_WORDS.has(word)) return full;
+    return ' ';
+  });
+
+  // Strip bare leading action words like "Groans, ..." or "Excitedly, ..." or "Giggles Dev bait?"
+  text = text
+    .replace(/^(?:groans|laughs|chuckles|sighs|giggles|snickers)[,:\s]+(?=[A-Za-z"'])/i, '')
+    .replace(/^(?:excitedly|sarcastically|dryly|deadpan|enthusiastically|playfully|warmly)[,:\-]+\s*/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (leadingLaughPrefix && text && !/^(?:ha+h?a*|heh|lol)\b/i.test(text)) {
+    text = `${leadingLaughPrefix}${text}`;
+  }
+
+  // If the script asked for `(excitedly)` and the opening sentence ended in a flat period,
+  // elevate it to `!` so PocketTTS delivers genuine vocal excitement instead of flat prose.
+  if (hadExcitedCue && text && !/[!?]/.test(text.slice(0, 120))) {
+    text = text.replace(/^([^.!?]{4,120})\.(?=\s|$)/, '$1!');
+  }
+
+  return text;
+}
+
 export function prepareForTts(raw: string, _voice = ''): string {
-  let text = scrubNonLatinForSpeech(sanitizeStaleVersions(stripMarkdownLinks(raw)))
+  let text = stripStageDirections(scrubNonLatinForSpeech(sanitizeStaleVersions(stripMarkdownLinks(raw))))
     .replace(/```[\s\S]*?```/g, ' ')
     // Normalize curly Unicode quotes (prevents PocketTTS distorting opening syllables like “Run -> "ruin")
     .replace(/[“”]/g, ' ')
@@ -412,8 +495,6 @@ export function prepareForTts(raw: string, _voice = ''): string {
     .replace(/\s*<=\s*/g, ' less than or equal to ')
     .replace(/[*_`#>~|]/g, '')
     .replace(/\[[^\]]{1,40}\]/g, ' ')
-    .replace(/\((?:dry\s+)?(?:laugh(?:s|ing)?|chuckle(?:s|ing)?|sigh(?:s|ing)?|groan(?:s|ing)?|whisper(?:s|ing)?|pause(?:s)?|deadpan|beat|laughs\s+softly|snicker(?:s)?)\)/gi, ' ')
-    .replace(/^(?:groans|laughs|chuckles|sighs)\s+/i, '')
     .replace(/[—–]/g, ', ')
     .replace(/\bNIX\/FM\b/gi, 'Nix F M')
     .replace(/\b24\/7\b/g, 'twenty four seven')
@@ -444,10 +525,8 @@ export function prepareForTts(raw: string, _voice = ''): string {
 }
 
 export function cleanDisplay(raw: string): string {
-  return sanitizeStaleVersions(stripMarkdownLinks(raw))
+  return stripStageDirections(sanitizeStaleVersions(stripMarkdownLinks(raw)))
     .replace(/[*_`#>]/g, '')
-    .replace(/\((?:dry\s+)?(?:laugh(?:s|ing)?|chuckle(?:s|ing)?|sigh(?:s|ing)?|groan(?:s|ing)?|whisper(?:s|ing)?|pause(?:s)?|deadpan|beat|laughs\s+softly|snicker(?:s)?)\)/gi, ' ')
-    .replace(/^(?:groans|laughs|chuckles|sighs)\s+/i, '')
     .replace(/[—–]/g, ' - ')
     .replace(/\s+/g, ' ')
     .trim();

@@ -747,7 +747,8 @@ function pickProsodyTemp(text: string): number {
     return 0.68;
   }
   if (
-    /[!?]{2}|\b(haha|whoa|wait a second|hold on|no way|seriously|oh man|honestly|love that|awesome|wild|crazy|incredible)\b/i.test(text) ||
+    /\((?:excitedly|enthusiastically|eagerly|gleefully|happily|giggles?|laughs?|chuckles?)\)/i.test(text) ||
+    /[!?]{2}|\b(haha|heh|whoa|wait a second|hold on|no way|seriously|oh man|honestly|love that|awesome|wild|crazy|incredible)\b/i.test(text) ||
     text.includes('!')
   ) {
     return 0.86;

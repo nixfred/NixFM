@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { prepareForTts } from './pronunciation.ts';
+import { cleanDisplay, prepareForTts, stripStageDirections } from './pronunciation.ts';
 
 describe('Broadcast "live" homograph elimination across all voices including Larry (am_eric)', () => {
   test('never sends raw "live" or broken "lyve"/"livz" to Larry (am_eric) or other PocketTTS voices', () => {
@@ -62,5 +62,31 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
         'OpenAI-compatible A P I and Rest A P eyes.',
       );
     }
+  });
+
+  test('strips acting stage directions like (giggles), (excitedly), *chuckles* and turns leading laughs into natural Haha/Heh', () => {
+    const giggleLine = '(giggles) Dev bait? That’s like calling a fish sandwich "fishy" - but way more honest.';
+    expect(cleanDisplay(giggleLine)).toBe('Haha, Dev bait? That’s like calling a fish sandwich "fishy" - but way more honest.');
+    expect(prepareForTts(giggleLine, 'am_eric')).not.toMatch(/giggle/i);
+    expect(prepareForTts(giggleLine, 'am_eric')).toMatch(/^Haha, Dev bait\?/);
+
+    const excitedLine = "(excitedly) It's shameless mutual benefit! You paste your GitHub link, hit submit - and boom. We do the rest.";
+    expect(cleanDisplay(excitedLine)).toBe("It's shameless mutual benefit! You paste your GitHub link, hit submit - and boom. We do the rest.");
+    expect(prepareForTts(excitedLine, 'am_eric')).not.toMatch(/excitedly/i);
+
+    // Excited cue on a flat sentence promotes opening sentence to exclamation for lively PocketTTS delivery
+    expect(stripStageDirections('(excitedly) We just shipped the new radio engine. Check it out.')).toBe(
+      'We just shipped the new radio engine! Check it out.',
+    );
+
+    // Asterisk and bracket stage directions + arbitrary -ly adverb directions are stripped
+    expect(cleanDisplay('*chuckles* (sarcastically) Sure, [leans in] that will totally compile on the first try.')).toBe(
+      'Heh, Sure, that will totally compile on the first try.',
+    );
+
+    // Legitimate non-stage parentheticals stay intact
+    expect(cleanDisplay('Check out NixFM (nixfred.cloud) for Omarchy Radio (Part 1 of 12).')).toBe(
+      'Check out NixFM (nixfred.cloud) for Omarchy Radio (Part 1 of 12).',
+    );
   });
 });
