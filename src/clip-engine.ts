@@ -825,9 +825,23 @@ export function extractStoryXStatusId(clip: Pick<ClipRecord, 'sourceUrl'>): stri
   return m?.[1] || null;
 }
 
+function normalizePublicClipUrl(rawUrl?: string, clipId?: string): string {
+  const fallbackOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
+  const trimmed = String(rawUrl || '').trim();
+  if (trimmed) {
+    // Always guarantee a public HTTPS clip link even when triggered from LAN/localhost
+    return trimmed.replace(
+      /^https?:\/\/(?:10\.\d+\.\d+\.\d+|127\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|localhost)(?::\d+)?/i,
+      fallbackOrigin,
+    );
+  }
+  if (clipId) return `${fallbackOrigin}/clip/${encodeURIComponent(clipId)}`;
+  return fallbackOrigin;
+}
+
 export function buildClipXShare(
-  clip: Pick<ClipRecord, 'title' | 'subtitle' | 'sourceUrl'>,
-  _shareUrl?: string,
+  clip: Pick<ClipRecord, 'title' | 'subtitle' | 'sourceUrl'> & { clipId?: string },
+  shareUrl?: string,
 ): { xHandle: string | null; xStatusId: string | null; xShareText: string; xShareUrl: string; xReplyUrl: string | null } {
   const xHandle = extractStoryXHandle(clip);
   const xStatusId = extractStoryXStatusId(clip);
@@ -838,12 +852,13 @@ export function buildClipXShare(
     cleanTitle = cleanTitle.replace(trailingRe, '').trim() || cleanTitle;
   }
   const titleBlock = xHandle ? `${cleanTitle}\n(@${xHandle})` : cleanTitle;
+  const targetUrl = normalizePublicClipUrl(shareUrl, clip.clipId);
   const xShareText = [
     "Listen to Larry's take on Nix/FM:",
     '',
     titleBlock,
     '',
-    'Listen live and ask Larry your own question at https://radio.nixfred.com!',
+    `Listen to this full segment & ask Larry live:\n${targetUrl}`,
   ].join('\n');
   const xShareUrl = `https://x.com/intent/tweet?text=${encodeURIComponent(xShareText)}`;
   const xReplyUrl = xStatusId
@@ -853,7 +868,11 @@ export function buildClipXShare(
 }
 
 export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): string {
-  const shareUrl = `${publicOrigin.replace(/\/+$/, '')}/clip/${encodeURIComponent(clip.clipId)}`;
+  const origin = publicOrigin.replace(/\/+$/, '');
+  const shareUrl = `${origin}/clip/${encodeURIComponent(clip.clipId)}`;
+  const ogImageUrl = clip.artUrl
+    ? (/^https?:\/\//i.test(clip.artUrl) ? clip.artUrl : `${origin}${clip.artUrl.startsWith('/') ? '' : '/'}${clip.artUrl}`)
+    : `${origin}/v2/studio-hero-default.jpg`;
   const mp3Url = `/clips/${encodeURIComponent(clip.clipId)}.mp3`;
   const safeSlug = clip.title
     .toLowerCase()
@@ -876,9 +895,11 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
 <meta property="og:title" content="${escHtml(clip.title)}">
 <meta property="og:description" content="${escHtml(desc)}">
 <meta property="og:url" content="${escHtml(shareUrl)}">
+<meta property="og:image" content="${escHtml(ogImageUrl)}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${escHtml(clip.title)} — NIX/FM">
 <meta name="twitter:description" content="${escHtml(desc)}">
+<meta name="twitter:image" content="${escHtml(ogImageUrl)}">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <style>
   :root {

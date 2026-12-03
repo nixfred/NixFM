@@ -1648,7 +1648,7 @@ async function triggerSegmentClip(segmentId, btnEl) {
       '',
       d.xHandle ? `${d.title}\n(@${d.xHandle})` : d.title,
       '',
-      'Listen live and ask Larry your own question at https://radio.nixfred.com!',
+      `Listen to this full segment & ask Larry live:\n${publicShareUrl || 'https://radio.nixfred.com'}`,
     ].join('\n');
     const xUrl = d.xShareUrl || `https://x.com/intent/tweet?text=${encodeURIComponent(fallbackXText)}`;
     if (xWin && !xWin.closed) {
