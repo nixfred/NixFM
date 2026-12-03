@@ -57,7 +57,10 @@
     background: rgba(0, 245, 160, 0.14); border: 1px solid rgba(0, 245, 160, 0.45);
     color: var(--mint); letter-spacing: 0.6px;
   }
-  .hdr-center { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .hdr-center { display: flex; align-items: center; justify-content: center; gap: 8px; flex: 1 1 auto; min-width: 0; overflow: hidden; }
+  #geoSummaryPill { min-width: 0; max-width: 100%; overflow: hidden; flex-shrink: 1; }
+  #geoSummaryPill svg { flex-shrink: 0; }
+  #geoSummaryTxt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .status-pill {
     display: inline-flex; align-items: center; gap: 6px;
     font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 800;
@@ -188,7 +191,7 @@
     backdrop-filter: blur(10px);
   }
   .edge-maint-banner.show { display: flex; }
-  .fred-bulletin-bar {
+  .studio-note-bar {
     position: fixed; top: 58px; left: 0; right: 0; margin: 0 auto; z-index: 95;
     width: min(980px, calc(100vw - 24px)); height: 40px;
     display: none; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
@@ -197,49 +200,49 @@
     border: 1.5px solid rgba(255, 184, 77, 0.82);
     box-shadow: 0 12px 34px rgba(0, 0, 0, 0.7), 0 0 22px rgba(255, 184, 77, 0.24);
   }
-  .fred-bulletin-bar.show { display: grid; }
-  .fb-badge {
+  .studio-note-bar.show { display: grid; }
+  .sn-badge {
     display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
     padding: 3px 8px; border-radius: 999px;
     background: rgba(255, 184, 77, 0.16); border: 1px solid rgba(255, 184, 77, 0.55);
     font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 800;
     color: #ffd080; letter-spacing: 0.7px; text-transform: uppercase;
   }
-  .fb-badge .dot {
+  .sn-badge .dot {
     width: 7px; height: 7px; border-radius: 50%; background: #ffb84d;
     box-shadow: 0 0 8px #ffb84d; animation: pulse 1.3s infinite;
   }
-  .fb-ticker-wrap {
+  .sn-viewport {
     position: relative; width: 100%; height: 28px; overflow: hidden;
   }
-  .fb-msg {
+  .sn-track {
     position: absolute; top: 0; left: 0; height: 28px;
     display: flex; align-items: center; width: max-content; white-space: nowrap;
     font-size: 14px; font-weight: 700; color: #ffffff; line-height: 28px;
-    animation: fbMarqueeSlide var(--fb-dur, 18s) linear infinite;
+    animation: snSlideLoop var(--sn-dur, 18s) linear infinite;
   }
-  .fb-ticker-wrap:hover .fb-msg { animation-play-state: paused; }
-  .fb-group {
+  .sn-viewport:hover .sn-track { animation-play-state: paused; }
+  .sn-group {
     display: flex; align-items: center; flex-shrink: 0; white-space: nowrap;
   }
-  .fb-msg-copy { display: inline-flex; align-items: center; flex-shrink: 0; padding-right: 48px; }
-  .fb-msg-sep { color: #ffb84d; opacity: 0.9; margin-left: 48px; }
-  .fb-msg a { color: var(--mint); text-decoration: underline; }
-  @keyframes fbMarqueeSlide {
+  .sn-copy { display: inline-flex; align-items: center; flex-shrink: 0; padding-right: 48px; }
+  .sn-sep { color: #ffb84d; opacity: 0.9; margin-left: 48px; }
+  .sn-track a { color: var(--mint); text-decoration: underline; }
+  @keyframes snSlideLoop {
     0% { transform: translate3d(0, 0, 0); }
     100% { transform: translate3d(-50%, 0, 0); }
   }
-  .fb-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-  .fb-meta {
+  .sn-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .sn-meta {
     font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: #c7d9e6;
     white-space: nowrap;
   }
-  .fb-clear {
+  .sn-btn {
     background: rgba(255, 184, 77, 0.14); border: 1px solid rgba(255, 184, 77, 0.45);
     color: #ffd080; border-radius: 7px; padding: 3px 8px; cursor: pointer;
     font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700;
   }
-  .fb-clear:hover { background: rgba(255, 184, 77, 0.28); color: #fff; }
+  .sn-btn:hover { background: rgba(255, 184, 77, 0.28); color: #fff; }
   .pill-btn.studio-note {
     border-color: rgba(255, 184, 77, 0.58); color: #ffd080;
     background: rgba(255, 184, 77, 0.12);
@@ -260,8 +263,8 @@
     box-shadow: 0 0 12px rgba(255, 184, 77, 0.22);
   }
   @media (max-width: 720px) {
-    .fred-bulletin-bar { top: 52px; padding: 7px 10px; flex-wrap: wrap; gap: 6px; }
-    .fb-meta { font-size: 9.5px; }
+    .studio-note-bar { top: 52px; padding: 0 10px; gap: 8px; }
+    .sn-meta { font-size: 9.5px; }
   }
   .emb-left { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
   .emb-kicker {
@@ -2551,14 +2554,14 @@
   <button id="dbFloatDismiss" type="button" aria-label="Dismiss Dev Bait notification" title="Dismiss" style="background:none;border:none;color:inherit;opacity:0.72;cursor:pointer;font-size:13px;line-height:1;padding:0 2px 0 6px;margin-left:2px">&#10005;</button>
 </div>
 
-<!-- DIRECT CHILD OF BODY (OUTSIDE .shell overflow:hidden!) SO CHROME NEVER CLIPS OR DROPS THE TICKER -->
-<div id="fredBulletinBar" class="fred-bulletin-bar" role="status" aria-live="polite">
-  <span class="fb-badge"><span class="dot"></span>FRED LIVE NOTE</span>
-  <div id="fbTickerWrap" class="fb-ticker-wrap"><div id="fbMsg" class="fb-msg"></div></div>
-  <div class="fb-right">
-    <span id="fbMeta" class="fb-meta"></span>
-    <button id="fbClearBtn" type="button" class="fb-clear" style="display:none" title="Remove banner for all listeners">CLEAR</button>
-    <button id="fbHideBtn" type="button" class="fb-clear" title="Dismiss locally">&#10005;</button>
+<!-- DIRECT CHILD OF BODY (OUTSIDE .shell overflow:hidden!) WITH ADBLOCK-SAFE CLASS NAMES (NO .fb-msg!) -->
+<div id="studioNoteBar" class="studio-note-bar" role="status" aria-live="polite">
+  <span class="sn-badge"><span class="dot"></span>FRED LIVE NOTE</span>
+  <div id="snViewport" class="sn-viewport"><div id="snTrack" class="sn-track"></div></div>
+  <div class="sn-right">
+    <span id="snMeta" class="sn-meta"></span>
+    <button id="snClearBtn" type="button" class="sn-btn" style="display:none" title="Remove note for all listeners">CLEAR</button>
+    <button id="snHideBtn" type="button" class="sn-btn" title="Dismiss locally">&#10005;</button>
   </div>
 </div>
 
@@ -3887,12 +3890,12 @@ let selectedBannerTtlMin = 30;
 const uiRefreshBtn = document.getElementById('uiRefreshBtn');
 let loadedUiVersion = '';
 uiRefreshBtn?.addEventListener('click', () => { window.location.reload(); });
-const fredBulletinBar = document.getElementById('fredBulletinBar');
-const fbTickerWrap = document.getElementById('fbTickerWrap');
-const fbMsgEl = document.getElementById('fbMsg');
-const fbMetaEl = document.getElementById('fbMeta');
-const fbClearBtn = document.getElementById('fbClearBtn');
-const fbHideBtn = document.getElementById('fbHideBtn');
+const studioNoteBar = document.getElementById('studioNoteBar');
+const snViewport = document.getElementById('snViewport');
+const snTrackEl = document.getElementById('snTrack');
+const snMetaEl = document.getElementById('snMeta');
+const snClearBtn = document.getElementById('snClearBtn');
+const snHideBtn = document.getElementById('snHideBtn');
 const studioBannerBtn = document.getElementById('studioBannerBtn');
 const bannerModal = document.getElementById('bannerModal');
 const bannerTextInp = document.getElementById('bannerTextInp');
@@ -3925,38 +3928,38 @@ function renderStudioBanner(banner) {
     studioBannerBtn.style.display = isBossViewer ? '' : 'none';
     studioBannerBtn.classList.toggle('live', Boolean(activeStudioBanner));
   }
-  if (!fredBulletinBar) return;
+  if (!studioNoteBar) return;
   if (!activeStudioBanner || dismissedBannerId === activeStudioBanner.id) {
     if (!activeStudioBanner) lastRenderedBannerKey = '';
-    fredBulletinBar.classList.remove('show');
+    studioNoteBar.classList.remove('show');
     return;
   }
   const remSec = Math.max(0, Math.ceil((Date.parse(activeStudioBanner.expiresAt) - Date.now()) / 1000));
   if (remSec <= 0) {
     activeStudioBanner = null;
-    fredBulletinBar.classList.remove('show');
+    studioNoteBar.classList.remove('show');
     return;
   }
-  if (fbMetaEl) fbMetaEl.textContent = `Posted ${fmtClockTime(activeStudioBanner.postedAt)}`;
-  if (fbClearBtn) fbClearBtn.style.display = isBossViewer ? '' : 'none';
-  fredBulletinBar.classList.add('show');
+  if (snMetaEl) snMetaEl.textContent = `Posted ${fmtClockTime(activeStudioBanner.postedAt)}`;
+  if (snClearBtn) snClearBtn.style.display = isBossViewer ? '' : 'none';
+  studioNoteBar.classList.add('show');
   const bKey = `${activeStudioBanner.id}:${activeStudioBanner.text}`;
-  if (fbMsgEl && bKey !== lastRenderedBannerKey) {
+  if (snTrackEl && bKey !== lastRenderedBannerKey) {
     lastRenderedBannerKey = bKey;
     const htmlChunk = linkifyBannerText(activeStudioBanner.text);
-    const unit = `<span class="fb-msg-copy">${htmlChunk}<span class="fb-msg-sep">&#9733;</span></span>`;
+    const unit = `<span class="sn-copy">${htmlChunk}<span class="sn-sep">&#9733;</span></span>`;
     const reps = Math.max(2, Math.ceil(110 / Math.max(12, activeStudioBanner.text.length)));
     const groupHtml = unit.repeat(reps);
-    fbMsgEl.innerHTML = `<div class="fb-group">${groupHtml}</div><div class="fb-group" aria-hidden="true">${groupHtml}</div>`;
+    snTrackEl.innerHTML = `<div class="sn-group">${groupHtml}</div><div class="sn-group" aria-hidden="true">${groupHtml}</div>`;
     // Measure exact single-group pixel width AFTER .show makes it visible -> constant smooth 68 px/s scroll!
     requestAnimationFrame(() => {
-      const grp = fbMsgEl.querySelector('.fb-group');
+      const grp = snTrackEl.querySelector('.sn-group');
       const grpW = grp ? grp.getBoundingClientRect().width : 900;
       const durSec = Math.max(8, Number((grpW / 68).toFixed(2)));
-      fbMsgEl.style.setProperty('--fb-dur', `${durSec}s`);
-      fbMsgEl.style.animation = 'none';
-      void fbMsgEl.offsetWidth;
-      fbMsgEl.style.animation = '';
+      snTrackEl.style.setProperty('--sn-dur', `${durSec}s`);
+      snTrackEl.style.animation = 'none';
+      void snTrackEl.offsetWidth;
+      snTrackEl.style.animation = '';
     });
   }
 }
@@ -4014,10 +4017,10 @@ async function clearStudioBannerAll() {
 document.getElementById('bannerPostSubmit')?.addEventListener('click', postStudioBanner);
 bannerTextInp?.addEventListener('keydown', (e) => { if (e.key === 'Enter') postStudioBanner(); });
 bannerClearSubmit?.addEventListener('click', clearStudioBannerAll);
-fbClearBtn?.addEventListener('click', clearStudioBannerAll);
-fbHideBtn?.addEventListener('click', () => {
+snClearBtn?.addEventListener('click', clearStudioBannerAll);
+snHideBtn?.addEventListener('click', () => {
   if (activeStudioBanner) dismissedBannerId = activeStudioBanner.id;
-  fredBulletinBar.classList.remove('show');
+  studioNoteBar.classList.remove('show');
 });
 
 // === CALLER-COACHED LIVE VOICE CALL-IN BOOTH (CT 320 WHISPER -> PLAYS REAL VOICE LIVE ON AIR!) ===
