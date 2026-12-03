@@ -740,10 +740,21 @@
       "category": "ai"
     },
     {
+      "term": "RAM",
+      "spoken": "ram",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
       "term": "VRAM",
       "spoken": "V ram",
       "caseSensitive": true,
       "category": "ai"
+    },
+    {
+      "term": "ZRAM",
+      "spoken": "Z ram",
+      "category": "linux"
     },
     {
       "term": "SRAM",
@@ -756,6 +767,36 @@
       "spoken": "D ram",
       "caseSensitive": true,
       "category": "ai"
+    },
+    {
+      "term": "ROM",
+      "spoken": "rom",
+      "caseSensitive": true,
+      "category": "ai"
+    },
+    {
+      "term": "RAID",
+      "spoken": "raid",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "GRUB",
+      "spoken": "grub",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "NASA",
+      "spoken": "Nasa",
+      "caseSensitive": true,
+      "category": "general"
+    },
+    {
+      "term": "IMAP",
+      "spoken": "eye map",
+      "caseSensitive": true,
+      "category": "networking"
     },
     {
       "term": "HBM",

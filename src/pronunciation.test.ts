@@ -96,4 +96,13 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
       expect(prepareForTts("Devon and Devon's Proxmox rack", voice)).toBe("Devin and Devin's Proxmox rack.");
     }
   });
+
+  test('pronounces RAM as the word "ram" (like battering ram, never letter-by-letter R-A-M) along with VRAM and zram', () => {
+    expect(cleanDisplay('48 GB of RAM, 80 GB VRAM, and 16 GB zram')).toBe('48 GB of RAM, 80 GB VRAM, and 16 GB zram');
+    for (const voice of ['am_eric', 'devon', 'vera', 'stuart_bell']) {
+      const out = prepareForTts('48 GB of RAM, 80 GB VRAM, and 16 GB zram on GRUB RAID', voice);
+      expect(out).toBe('48 gigabytes of ram, 80 gigabytes V ram, and 16 gigabytes Z ram on grub raid.');
+      expect(out).not.toMatch(/\bRAM\b/);
+    }
+  });
 });
