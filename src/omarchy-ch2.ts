@@ -15,6 +15,7 @@ import { readFile, rename, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 export type Ch2Rotation = 'countdown' | 'bsides';
+export type Ch2BlockId = 'bsides-1' | 'countdown-1' | 'bsides-2' | 'countdown-2';
 
 export interface Ch2ManifestTrack {
   track: number;
@@ -148,6 +149,7 @@ export interface Ch2BsideLoreTrack {
 export interface Ch2ScheduleItem {
   index: number;
   rotation: Ch2Rotation;
+  block: Ch2BlockId;
   kind: 'opener' | 'track' | 'sweeper';
   id: string;
   track: number | null;
@@ -281,114 +283,148 @@ export function buildCountdownSchedule(
 
   const items: Ch2ScheduleItem[] = [];
   let cursor = 0;
+  let countdownDurationSec = 0;
+  let bsidesDurationSec = 0;
 
-  // ROTATION 1: Official 33-to-1 Countdown (100% intact, never broken up)
-  const opDur = Math.max(1, Number(manifest.opener.durationSec) || 35);
-  items.push({
-    index: items.length,
-    rotation: 'countdown',
-    kind: 'opener',
-    id: manifest.opener.id,
-    track: null,
-    bside: null,
-    milestone: 'COUNTDOWN OPENER',
-    title: manifest.opener.title,
-    artist: 'DJ nixfred',
-    file: manifest.opener.file,
-    startSec: cursor,
-    endSec: cursor + opDur,
-    durationSec: opDur,
-    introDurationSec: opDur,
-    captionText: manifest.opener.captionText,
-  });
-  cursor += opDur;
-
-  for (const num of manifest.countdownOrder) {
-    const tr = trackByNum.get(num);
-    if (!tr) continue;
-    const dur = Math.max(1, Number(tr.totalDurationSec) || 180);
+  const appendCountdownBlock = (block: 'countdown-1' | 'countdown-2'): void => {
+    const startCursor = cursor;
+    const opDur = Math.max(1, Number(manifest.opener.durationSec) || 35);
     items.push({
       index: items.length,
       rotation: 'countdown',
-      kind: 'track',
-      id: `track-${String(num).padStart(2, '0')}`,
-      track: num,
+      block,
+      kind: 'opener',
+      id: manifest.opener.id,
+      track: null,
       bside: null,
-      milestone: tr.milestone,
-      title: tr.title,
-      artist: tr.artist,
-      file: tr.episodeFile,
+      milestone: 'COUNTDOWN OPENER',
+      title: manifest.opener.title,
+      artist: 'DJ nixfred',
+      file: manifest.opener.file,
       startSec: cursor,
-      endSec: cursor + dur,
-      durationSec: dur,
-      introDurationSec: Math.min(dur, Math.max(0, Number(tr.introDurationSec) || 0)),
-      captionText: tr.captionText,
+      endSec: cursor + opDur,
+      durationSec: opDur,
+      introDurationSec: opDur,
+      captionText: manifest.opener.captionText,
     });
-    cursor += dur;
+    cursor += opDur;
 
-    const swId = manifest.sweeperAfterTracks?.[String(num)];
-    if (swId) {
-      const sw = sweeperById.get(swId);
-      if (sw) {
-        const swDur = Math.max(1, Number(sw.durationSec) || 18);
-        items.push({
-          index: items.length,
-          rotation: 'countdown',
-          kind: 'sweeper',
-          id: sw.id,
-          track: null,
-          bside: null,
-          milestone: 'STATION ID',
-          title: sw.title,
-          artist: 'DJ nixfred',
-          file: sw.file,
-          startSec: cursor,
-          endSec: cursor + swDur,
-          durationSec: swDur,
-          introDurationSec: swDur,
-          captionText: sw.captionText,
-        });
-        cursor += swDur;
+    for (const num of manifest.countdownOrder) {
+      const tr = trackByNum.get(num);
+      if (!tr) continue;
+      const dur = Math.max(1, Number(tr.totalDurationSec) || 180);
+      items.push({
+        index: items.length,
+        rotation: 'countdown',
+        block,
+        kind: 'track',
+        id: `track-${String(num).padStart(2, '0')}`,
+        track: num,
+        bside: null,
+        milestone: tr.milestone,
+        title: tr.title,
+        artist: tr.artist,
+        file: tr.episodeFile,
+        startSec: cursor,
+        endSec: cursor + dur,
+        durationSec: dur,
+        introDurationSec: Math.min(dur, Math.max(0, Number(tr.introDurationSec) || 0)),
+        captionText: tr.captionText,
+      });
+      cursor += dur;
+
+      const swId = manifest.sweeperAfterTracks?.[String(num)];
+      if (swId) {
+        const sw = sweeperById.get(swId);
+        if (sw) {
+          const swDur = Math.max(1, Number(sw.durationSec) || 18);
+          items.push({
+            index: items.length,
+            rotation: 'countdown',
+            block,
+            kind: 'sweeper',
+            id: sw.id,
+            track: null,
+            bside: null,
+            milestone: 'STATION ID',
+            title: sw.title,
+            artist: 'DJ nixfred',
+            file: sw.file,
+            startSec: cursor,
+            endSec: cursor + swDur,
+            durationSec: swDur,
+            introDurationSec: swDur,
+            captionText: sw.captionText,
+          });
+          cursor += swDur;
+        }
       }
     }
+    countdownDurationSec = Number((countdownDurationSec + (cursor - startCursor)).toFixed(2));
+  };
+
+  const hasBsides = Boolean(bsidesManifest && Array.isArray(bsidesManifest.tracks) && bsidesManifest.tracks.length > 0);
+  if (!hasBsides) {
+    appendCountdownBlock('countdown-1');
+    return {
+      items,
+      totalDurationSec: Number(cursor.toFixed(2)),
+      countdownDurationSec,
+      bsidesDurationSec: 0,
+    };
   }
 
-  const countdownDurationSec = Number(cursor.toFixed(2));
+  // Master 4-block rotation:
+  //   1. B-Sides Half 1 (in order: B01..B35)
+  //   2. Official 33-to-1 Countdown (100% unbroken)
+  //   3. B-Sides Half 2 (in order: B36..B69)
+  //   4. Official 33-to-1 Countdown (100% unbroken)
+  //   -> repeats from B-Sides Half 1!
+  const bsideByNum = new Map<number, Ch2BsideManifestTrack>(bsidesManifest!.tracks.map((t) => [t.bside, t]));
+  const bSwById = new Map<string, Ch2ManifestSweeper>((bsidesManifest!.sweepers || []).map((s) => [s.id, s]));
+  const fullBsideOrder = (bsidesManifest!.bsidesOrder || []).filter((n) => bsideByNum.has(n));
+  const splitIdx = Math.ceil(fullBsideOrder.length / 2);
+  const firstHalf = fullBsideOrder.slice(0, splitIdx);
+  const secondHalf = fullBsideOrder.slice(splitIdx);
 
-  // ROTATION 2: NIX/FM B-SIDES (Beyond the 33) - plays right after #1 wraps!
-  if (bsidesManifest && Array.isArray(bsidesManifest.tracks) && bsidesManifest.tracks.length > 0) {
-    const bsideByNum = new Map<number, Ch2BsideManifestTrack>(bsidesManifest.tracks.map((t) => [t.bside, t]));
-    const bSwById = new Map<string, Ch2ManifestSweeper>((bsidesManifest.sweepers || []).map((s) => [s.id, s]));
-
-    if (bsidesManifest.opener) {
-      const bOpDur = Math.max(1, Number(bsidesManifest.opener.durationSec) || 28);
+  const appendBsidesHalf = (
+    block: 'bsides-1' | 'bsides-2',
+    nums: number[],
+    leadItem: { kind: 'opener' | 'sweeper'; id: string; milestone: string; title: string; file: string; durationSec: number; captionText: string } | null,
+    skipSweeperId?: string,
+  ): void => {
+    const startCursor = cursor;
+    if (leadItem) {
+      const lDur = Math.max(1, Number(leadItem.durationSec) || 24);
       items.push({
         index: items.length,
         rotation: 'bsides',
-        kind: 'opener',
-        id: bsidesManifest.opener.id,
+        block,
+        kind: leadItem.kind,
+        id: leadItem.id,
         track: null,
         bside: null,
-        milestone: 'ROTATION 2: B-SIDES',
-        title: bsidesManifest.opener.title,
+        milestone: leadItem.milestone,
+        title: leadItem.title,
         artist: 'DJ nixfred',
-        file: bsidesManifest.opener.file,
+        file: leadItem.file,
         startSec: cursor,
-        endSec: cursor + bOpDur,
-        durationSec: bOpDur,
-        introDurationSec: bOpDur,
-        captionText: bsidesManifest.opener.captionText,
+        endSec: cursor + lDur,
+        durationSec: lDur,
+        introDurationSec: lDur,
+        captionText: leadItem.captionText,
       });
-      cursor += bOpDur;
+      cursor += lDur;
     }
 
-    for (const num of bsidesManifest.bsidesOrder || []) {
+    for (const num of nums) {
       const bt = bsideByNum.get(num);
       if (!bt) continue;
       const dur = Math.max(1, Number(bt.totalDurationSec) || 180);
       items.push({
         index: items.length,
         rotation: 'bsides',
+        block,
         kind: 'track',
         id: `bside-${String(num).padStart(2, '0')}`,
         track: null,
@@ -405,14 +441,15 @@ export function buildCountdownSchedule(
       });
       cursor += dur;
 
-      const swId = bsidesManifest.sweeperAfterBsides?.[String(num)];
-      if (swId) {
+      const swId = bsidesManifest!.sweeperAfterBsides?.[String(num)];
+      if (swId && swId !== skipSweeperId) {
         const sw = bSwById.get(swId);
         if (sw) {
           const swDur = Math.max(1, Number(sw.durationSec) || 18);
           items.push({
             index: items.length,
             rotation: 'bsides',
+            block,
             kind: 'sweeper',
             id: sw.id,
             track: null,
@@ -431,10 +468,45 @@ export function buildCountdownSchedule(
         }
       }
     }
-  }
+    bsidesDurationSec = Number((bsidesDurationSec + (cursor - startCursor)).toFixed(2));
+  };
+
+  // Block 1: First half of B-Sides (B01..B35 in order)
+  const lead1 = bsidesManifest!.opener
+    ? {
+        kind: 'opener' as const,
+        id: bsidesManifest!.opener.id,
+        milestone: 'B-SIDES PT 1 (B01-B35)',
+        title: bsidesManifest!.opener.title,
+        file: bsidesManifest!.opener.file,
+        durationSec: bsidesManifest!.opener.durationSec,
+        captionText: bsidesManifest!.opener.captionText,
+      }
+    : null;
+  appendBsidesHalf('bsides-1', firstHalf, lead1);
+
+  // Block 2: Full Official 33-to-1 Countdown (#33..#01)
+  appendCountdownBlock('countdown-1');
+
+  // Block 3: Second half of B-Sides (B36..B69 in order), opened by the "Halfway through 69" sweeper if present
+  const halfwaySweeper = bSwById.get('bsides-sweeper-3') || null;
+  const lead2 = halfwaySweeper
+    ? {
+        kind: 'sweeper' as const,
+        id: halfwaySweeper.id,
+        milestone: 'B-SIDES PT 2 (B36-B69)',
+        title: halfwaySweeper.title,
+        file: halfwaySweeper.file,
+        durationSec: halfwaySweeper.durationSec,
+        captionText: halfwaySweeper.captionText,
+      }
+    : null;
+  appendBsidesHalf('bsides-2', secondHalf, lead2, halfwaySweeper?.id);
+
+  // Block 4: Full Official 33-to-1 Countdown (#33..#01)
+  appendCountdownBlock('countdown-2');
 
   const totalDurationSec = Number(cursor.toFixed(2));
-  const bsidesDurationSec = Number(Math.max(0, totalDurationSec - countdownDurationSec).toFixed(2));
   return { items, totalDurationSec, countdownDurationSec, bsidesDurationSec };
 }
 
@@ -663,6 +735,7 @@ export function computeLiveCh2State(
     rotationCount,
     now: {
       rotation: active.rotation,
+      block: active.block,
       kind: active.kind,
       phase,
       id: active.id,

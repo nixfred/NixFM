@@ -5501,7 +5501,14 @@ loadCast().then(() => {
         const nextHandle = nxt.xHandle ? (' ' + xHandlePill(nxt.xHandle, 'sm')) : '';
         nt.innerHTML = escHtml(nxt.title + ' - ' + nxt.artist) + nextHandle;
       }
-      if (rb) rb.textContent = (liveNow.rotation === 'bsides' ? 'ROTATION 2 · B-SIDES' : 'ROTATION 1 · #33->#1') + ' (CYCLE #' + (ch2State.rotationCount || 1) + ')';
+      if (rb) {
+        const blkLbl = liveNow.block === 'bsides-1'
+          ? 'B-SIDES PT 1 (B01-B35)'
+          : liveNow.block === 'bsides-2'
+            ? 'B-SIDES PT 2 (B36-B69)'
+            : '33 COUNTDOWN (#33->#1)';
+        rb.textContent = blkLbl + ' · CYCLE #' + (ch2State.rotationCount || 1);
+      }
     }
 
     updateCh2ProgressBar();

@@ -256,19 +256,29 @@ describe('NIX/FM Channel 2 Countdown Engine', () => {
     expect(replyUrl).toContain(encodeURIComponent('https://radio.nixfred.com/?ch=2&bside=1'));
 
     const sched = buildCountdownSchedule(sampleManifest, sampleBsides);
+    // Master 4-block cycle: B-Sides Half 1 -> Full Countdown -> B-Sides Half 2 -> Full Countdown
     expect(sched.items.map((i) => i.id)).toEqual([
+      'bsides-opener', 'bside-01', 'bsides-sweeper-1',
       'opener', 'track-33', 'track-32', 'sweeper-1', 'track-02', 'track-01',
-      'bsides-opener', 'bside-01', 'bsides-sweeper-1', 'bside-02',
+      'bside-02',
+      'opener', 'track-33', 'track-32', 'sweeper-1', 'track-02', 'track-01',
     ]);
-    expect(sched.countdownDurationSec).toBe(1100);
+    expect(sched.items.map((i) => i.block)).toEqual([
+      'bsides-1', 'bsides-1', 'bsides-1',
+      'countdown-1', 'countdown-1', 'countdown-1', 'countdown-1', 'countdown-1', 'countdown-1',
+      'bsides-2',
+      'countdown-2', 'countdown-2', 'countdown-2', 'countdown-2', 'countdown-2', 'countdown-2',
+    ]);
+    expect(sched.countdownDurationSec).toBe(2200);
     expect(sched.bsidesDurationSec).toBe(30 + 234 + 15 + 287);
 
     const nowMs = 1_700_000_000_000;
-    // t=1150s -> inside bside-01 song/intro (1130..1364s)!
+    // t=40s -> inside bside-01 (30..264s) in Block 1 (bsides-1)!
     const sB1 = computeLiveCh2State(sampleManifest, sampleLore, {
-      running: true, updatedAtMs: nowMs, outTimeSec: 1150, cycleDurationSec: sched.totalDurationSec, rotationCount: 1,
+      running: true, updatedAtMs: nowMs, outTimeSec: 40, cycleDurationSec: sched.totalDurationSec, rotationCount: 1,
     }, 'https://radio.nixfred.com', nowMs, sampleBsides, sampleBsidesLore);
     expect(sB1.now.rotation).toBe('bsides');
+    expect(sB1.now.block).toBe('bsides-1');
     expect(sB1.now.bside).toBe(1);
     expect(sB1.now.track).toBeNull();
     expect(sB1.now.xHandle).toBe('latentleak');
@@ -277,5 +287,14 @@ describe('NIX/FM Channel 2 Countdown Engine', () => {
     expect(sB1.tracks.length).toBe(4);
     expect(sB1.bsides.length).toBe(2);
     expect(sB1.bsides[1]?.xShareUrl).toContain('in_reply_to=2127778989532201281');
+
+    // t=1400s -> inside bside-02 (1379..1666s) in Block 3 (bsides-2) after Countdown Pass 1!
+    const sB2 = computeLiveCh2State(sampleManifest, sampleLore, {
+      running: true, updatedAtMs: nowMs, outTimeSec: 1400, cycleDurationSec: sched.totalDurationSec, rotationCount: 1,
+    }, 'https://radio.nixfred.com', nowMs, sampleBsides, sampleBsidesLore);
+    expect(sB2.now.rotation).toBe('bsides');
+    expect(sB2.now.block).toBe('bsides-2');
+    expect(sB2.now.bside).toBe(2);
+    expect(sB2.now.xHandle).toBe('OldJobobo');
   });
 });
