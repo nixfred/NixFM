@@ -16,6 +16,7 @@ import {
   updateDevBaitStatus,
 } from './dev-bait.ts';
 import { readFactCheckStatsFromDisk } from './fact-check.ts';
+import { FredLongTermMemory } from './fred-memory.ts';
 import { isInternalNonListener, ListenerGeoAtlas } from './listener-geo.ts';
 import {
   computeLiveCh2State,
@@ -39,6 +40,60 @@ const FALLBACK_DIR = join(STATE_DIR, 'fallback');
 const MUSIC_DIR = process.env.NIXFM_MUSIC_DIR || join(STATE_DIR, 'omarchy-music');
 const QUESTIONS_DIR = join(STATE_DIR, 'questions');
 const TRANSCRIPTS_DIR = join(STATE_DIR, 'transcripts');
+const STUDIO_BANNER_FILE = join(STATE_DIR, 'studio-banner.json');
+const serverFredMemory = new FredLongTermMemory(STATE_DIR);
+
+interface StudioBannerRecord {
+  id: string;
+  text: string;
+  postedAt: string;
+  expiresAt: string;
+  durationMin: number;
+}
+
+let cachedStudioBanner: StudioBannerRecord | null = null;
+async function loadStudioBannerFromDisk(): Promise<void> {
+  try {
+    const raw = await readFile(STUDIO_BANNER_FILE, 'utf8');
+    const parsed = JSON.parse(raw) as StudioBannerRecord;
+    if (parsed && typeof parsed.text === 'string' && parsed.expiresAt && Date.parse(parsed.expiresAt) > Date.now()) {
+      cachedStudioBanner = parsed;
+    } else {
+      cachedStudioBanner = null;
+    }
+  } catch {
+    cachedStudioBanner = null;
+  }
+}
+
+function getActiveStudioBanner(nowMs = Date.now()): (StudioBannerRecord & { remainingSec: number }) | null {
+  if (!cachedStudioBanner) return null;
+  const expMs = Date.parse(cachedStudioBanner.expiresAt);
+  if (!Number.isFinite(expMs) || expMs <= nowMs) {
+    cachedStudioBanner = null;
+    return null;
+  }
+  return {
+    ...cachedStudioBanner,
+    remainingSec: Math.max(0, Math.ceil((expMs - nowMs) / 1000)),
+  };
+}
+
+async function saveStudioBanner(rec: StudioBannerRecord | null): Promise<void> {
+  cachedStudioBanner = rec;
+  try {
+    await mkdir(STATE_DIR, { recursive: true });
+    if (!rec) {
+      await rm(STUDIO_BANNER_FILE, { force: true });
+      return;
+    }
+    const tmp = `${STUDIO_BANNER_FILE}.${process.pid}.tmp`;
+    await writeFile(tmp, JSON.stringify(rec, null, 2), 'utf8');
+    await rename(tmp, STUDIO_BANNER_FILE);
+  } catch {}
+}
+void loadStudioBannerFromDisk();
+void serverFredMemory.load();
 const ART_DIR = join(STATE_DIR, 'art');
 const ICECAST_URL = process.env.ICECAST_URL || 'http://127.0.0.1:8000';
 const PUBLIC_DIR = join(import.meta.dir, '..', 'public');
@@ -1312,6 +1367,58 @@ Bun.serve({
       );
     }
 
+    // Studio-Mode-Only Timed Broadcast Banner (visible to all listeners on CH 1 & CH 2, auto-expires after 20-30 min!)
+    if (path === '/api/studio-banner' && req.method === 'GET') {
+      return Response.json(
+        { ok: true, banner: getActiveStudioBanner() },
+        { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
+      );
+    }
+
+    if (path === '/api/studio-banner' && req.method === 'POST') {
+      if (!isDirectVerifiedFred(req, peerIp)) {
+        return Response.json(
+          { ok: false, error: 'Studio Mode required. Unlock Fred Studio Line first.' },
+          { status: 403, headers: CORS_HEADERS },
+        );
+      }
+      const body = (await req.json().catch(() => ({}))) as { text?: string; durationMin?: number };
+      const cleanText = String(body?.text || '').replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim().slice(0, 260);
+      if (cleanText.length < 2) {
+        return Response.json({ ok: false, error: 'Enter a short message (at least 2 characters).' }, { status: 400, headers: CORS_HEADERS });
+      }
+      const reqMin = Number(body?.durationMin);
+      const durationMin = Number.isFinite(reqMin) ? Math.max(5, Math.min(120, Math.round(reqMin))) : 30;
+      const nowMs = Date.now();
+      const rec: StudioBannerRecord = {
+        id: `sb-${nowMs}`,
+        text: cleanText,
+        postedAt: new Date(nowMs).toISOString(),
+        expiresAt: new Date(nowMs + durationMin * 60_000).toISOString(),
+        durationMin,
+      };
+      await saveStudioBanner(rec);
+      // Persist into Fred's long-term host memory so hosts on air also remember what Fred posted!
+      void serverFredMemory.record({ source: 'studio-banner', comment: cleanText }).catch(() => {});
+      console.log(`[studio-banner] Fred posted (${durationMin}m): "${cleanText}"`);
+      return Response.json(
+        { ok: true, banner: getActiveStudioBanner(nowMs) },
+        { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
+      );
+    }
+
+    if (path === '/api/studio-banner' && req.method === 'DELETE') {
+      if (!isDirectVerifiedFred(req, peerIp)) {
+        return Response.json(
+          { ok: false, error: 'Studio Mode required.' },
+          { status: 403, headers: CORS_HEADERS },
+        );
+      }
+      await saveStudioBanner(null);
+      console.log('[studio-banner] cleared by Fred');
+      return Response.json({ ok: true, banner: null }, { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } });
+    }
+
     if (path === '/internal/rag/refresh' && req.method === 'POST') {
       rag.refreshInBackground();
       return Response.json({ ok: true, message: 'RAG refresh triggered in background' });
@@ -1969,6 +2076,7 @@ Bun.serve({
           listeners: ch1Now + ch2Now,
           channelListeners: { ch1: ch1Now, ch2: ch2Now, total: ch1Now + ch2Now },
           verifiedFredViewer: verifiedFred,
+          studioBanner: getActiveStudioBanner(),
           bookmarkCount: bmSummary ? bmSummary.count : 0,
           bookmarkedSegmentIds: verifiedFred && bmSummary ? bmSummary.segmentIds : [],
           geo: geoAtlas.getSnapshot(),
@@ -2482,7 +2590,7 @@ Bun.serve({
       }
       const state = computeLiveCh2State(manifest, lore, clock, publicOrigin, Date.now());
       return Response.json(
-        { ...state, channelListeners, geo: geoSnap },
+        { ...state, channelListeners, geo: geoSnap, studioBanner: getActiveStudioBanner() },
         { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
       );
     }

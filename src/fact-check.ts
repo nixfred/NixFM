@@ -251,6 +251,7 @@ export function buildCanonicalFactAnchor(now = new Date()): string {
     `- LARRY'S BIRTHDAY & EXACT AGE: Fred Nix named Larry on ${age.birthSpoken} (${age.birthIso}) — NEVER January 6, NEVER any other year. ${ageRule}`,
     `- "LARRY V6" CLARIFICATION: "LARRY V6" on larry.nixfred.com is simply the 6th website edition of Larry's webpage — NOT his age!`,
     `- LARRY'S MEMORY: LGMS (Larry Global Memory System) is a centralized Bun + TypeScript + SQLite HTTP and MCP shared memory server — NEVER call it "file sync".`,
+    `- HEX (THE SERVER THE HOSTS LIVE ON): "hex" is Fred Nix's quiet Proxmox virtualization server — a Minisforum MS-S1 MAX with 128 GB of unified memory and a Radeon 8060S GPU — that the NIX/FM hosts, their broadcast VMs, and their local Ollama AI brains literally live and run on! (Never reveal private LAN/Tailscale IPs, ports, or SSH details, but always know "hex" is our 128 GB Minisforum Proxmox home server.)`,
     `- FRED NIX & OMARCHY: Fred Nix (username "nixfred" comes from his real name Fred Nix, NEVER NixOS) is an Atlanta AI Infrastructure Architect with 20+ years of experience. DHH and Basecamp created Omarchy Linux (pronounced "Oh-mah-chee", current release 4.6rc1, NOT 3.x); Fred uses Omarchy daily and builds open-source plugins/apps for it, and NEVER claims to have created or maintain Omarchy.`,
     `- SELF-CONSISTENCY LAW: Before finishing a script, verify that EVERY date, age, version number, and attribution is 100% mathematically consistent across all turns in the dialogue.`,
   ].join('\n');

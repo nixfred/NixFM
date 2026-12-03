@@ -188,6 +188,68 @@
     backdrop-filter: blur(10px);
   }
   .edge-maint-banner.show { display: flex; }
+  .fred-bulletin-bar {
+    position: fixed; top: 54px; left: 50%; transform: translateX(-50%); z-index: 84;
+    width: min(860px, calc(100vw - 24px));
+    display: none; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 8px 14px; border-radius: 12px;
+    background: linear-gradient(135deg, rgba(24, 16, 4, 0.96), rgba(9, 24, 22, 0.96));
+    border: 1.5px solid rgba(255, 184, 77, 0.78);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.65), 0 0 22px rgba(255, 184, 77, 0.24);
+    backdrop-filter: blur(10px);
+  }
+  .fred-bulletin-bar.show { display: flex; }
+  .fb-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+  .fb-badge {
+    display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+    padding: 3px 8px; border-radius: 999px;
+    background: rgba(255, 184, 77, 0.16); border: 1px solid rgba(255, 184, 77, 0.55);
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 800;
+    color: #ffd080; letter-spacing: 0.7px; text-transform: uppercase;
+  }
+  .fb-badge .dot {
+    width: 7px; height: 7px; border-radius: 50%; background: #ffb84d;
+    box-shadow: 0 0 8px #ffb84d; animation: pulse 1.3s infinite;
+  }
+  .fb-msg {
+    font-size: 13.5px; font-weight: 700; color: #fff; line-height: 1.3;
+    word-break: break-word; min-width: 0;
+  }
+  .fb-msg a { color: var(--mint); text-decoration: underline; }
+  .fb-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .fb-meta {
+    font-family: 'JetBrains Mono', monospace; font-size: 10.5px; color: #c7d9e6;
+    white-space: nowrap;
+  }
+  .fb-clear {
+    background: rgba(255, 184, 77, 0.14); border: 1px solid rgba(255, 184, 77, 0.45);
+    color: #ffd080; border-radius: 7px; padding: 3px 8px; cursor: pointer;
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700;
+  }
+  .fb-clear:hover { background: rgba(255, 184, 77, 0.28); color: #fff; }
+  .pill-btn.studio-note {
+    border-color: rgba(255, 184, 77, 0.58); color: #ffd080;
+    background: rgba(255, 184, 77, 0.12);
+  }
+  .pill-btn.studio-note.live {
+    background: linear-gradient(135deg, rgba(255, 184, 77, 0.28), rgba(0, 245, 160, 0.18));
+    box-shadow: 0 0 14px rgba(255, 184, 77, 0.32);
+    color: #fff;
+  }
+  .ttl-row { display: flex; align-items: center; gap: 8px; }
+  .ttl-btn {
+    flex: 1; padding: 7px 10px; border-radius: 8px; cursor: pointer;
+    border: 1px solid rgba(255, 184, 77, 0.35); background: rgba(255, 255, 255, 0.04);
+    color: #cfe0ed; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;
+  }
+  .ttl-btn.active {
+    background: rgba(255, 184, 77, 0.24); border-color: #ffb84d; color: #fff;
+    box-shadow: 0 0 12px rgba(255, 184, 77, 0.22);
+  }
+  @media (max-width: 720px) {
+    .fred-bulletin-bar { top: 52px; padding: 7px 10px; flex-wrap: wrap; gap: 6px; }
+    .fb-meta { font-size: 9.5px; }
+  }
   .emb-left { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
   .emb-kicker {
     display: inline-flex; align-items: center; gap: 7px;
@@ -1775,6 +1837,9 @@
         <span>LOCAL AI<span class="hide-sm"> · $0 CLOUD</span></span>
       </a>
       <span class="tv-cta-pill">!ask IN CHAT · CALL IN AT radio.nixfred.com</span>
+      <button id="studioBannerBtn" type="button" class="pill-btn studio-note" style="display:none" title="Post a live timed message banner to all listeners (Studio Mode only)">
+        <span>&#128226;</span><span class="hide-sm">NOTE</span>
+      </button>
       <button id="studioLockBtn" type="button" class="pill-btn studio-key" title="Unlock Verified Fred Studio Line (Boss Priority, Save to Library &amp; 1-Click @handle Spotlights)">
         <svg id="studioLockIcon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         <span id="studioLockLbl" class="hide-sm">STUDIO</span>
@@ -1791,6 +1856,18 @@
     <div class="emb-timer">
       <div class="emb-timer-lbl">BACK LIVE IN</div>
       <div id="embCountdown" class="emb-timer-val">00:55</div>
+    </div>
+  </div>
+
+  <div id="fredBulletinBar" class="fred-bulletin-bar" role="status" aria-live="polite">
+    <div class="fb-left">
+      <span class="fb-badge"><span class="dot"></span>FRED LIVE NOTE</span>
+      <span id="fbMsg" class="fb-msg"></span>
+    </div>
+    <div class="fb-right">
+      <span id="fbMeta" class="fb-meta"></span>
+      <button id="fbClearBtn" type="button" class="fb-clear" style="display:none" title="Remove banner for all listeners">CLEAR</button>
+      <button id="fbHideBtn" type="button" class="fb-clear" title="Dismiss locally">&#10005;</button>
     </div>
   </div>
 
@@ -2456,6 +2533,25 @@
     <button id="studioUnlockSubmit" type="button" class="sm-rec-btn" style="background:linear-gradient(90deg,#ff9900,var(--amber));color:#170d00">UNLOCK STUDIO LINE &rarr;</button>
     <button id="studioLockSubmit" type="button" class="drawer-close" style="display:none;width:100%">LOCK / SIGN OUT OF STUDIO LINE</button>
     <div id="unlockStatus" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--amber);min-height:16px;text-align:center"></div>
+  </div>
+</div>
+
+<div id="bannerModal" class="studio-modal-bg" role="dialog" aria-modal="true" aria-label="Post Live Studio Broadcast Note">
+  <div class="studio-modal amber">
+    <div class="sm-hdr">
+      <span class="sm-title">&#128226; FRED LIVE BROADCAST NOTE (STUDIO ONLY)</span>
+      <button type="button" class="drawer-close" id="bannerModalClose">&#10005;</button>
+    </div>
+    <div class="dos-txt">Post a live note visible to every listener on Channel 1 &amp; Channel 2 with the exact time you posted it. Auto-expires cleanly when the timer ends (and hosts remember it too!).</div>
+    <input id="bannerTextInp" class="ask-inp" type="text" maxlength="260" placeholder="Hey! Thanks for listening — drop your repo in Dev Bait...">
+    <div class="ttl-row" role="group" aria-label="Banner duration">
+      <button type="button" class="ttl-btn" data-ttl="20">20 MIN</button>
+      <button type="button" class="ttl-btn active" data-ttl="30">30 MIN</button>
+      <button type="button" class="ttl-btn" data-ttl="60">60 MIN</button>
+    </div>
+    <button id="bannerPostSubmit" type="button" class="sm-rec-btn" style="background:linear-gradient(90deg,#ff9900,var(--amber));color:#170d00">POST LIVE BANNER &rarr;</button>
+    <button id="bannerClearSubmit" type="button" class="drawer-close" style="display:none;width:100%">CLEAR ACTIVE BANNER</button>
+    <div id="bannerStatus" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--amber);min-height:16px;text-align:center"></div>
   </div>
 </div>
 
@@ -3744,6 +3840,124 @@ document.getElementById('studioLockSubmit')?.addEventListener('click', async () 
   showToast('Studio Line Locked', 'Returned to standard listener view.');
 });
 
+// === STUDIO-ONLY TIMED BROADCAST BANNER (VISIBLE ON CH 1 & CH 2, AUTO-EXPIRES IN 20/30/60 MIN!) ===
+let activeStudioBanner = null;
+let dismissedBannerId = null;
+let selectedBannerTtlMin = 30;
+const fredBulletinBar = document.getElementById('fredBulletinBar');
+const fbMsgEl = document.getElementById('fbMsg');
+const fbMetaEl = document.getElementById('fbMeta');
+const fbClearBtn = document.getElementById('fbClearBtn');
+const fbHideBtn = document.getElementById('fbHideBtn');
+const studioBannerBtn = document.getElementById('studioBannerBtn');
+const bannerModal = document.getElementById('bannerModal');
+const bannerTextInp = document.getElementById('bannerTextInp');
+const bannerStatusEl = document.getElementById('bannerStatus');
+const bannerClearSubmit = document.getElementById('bannerClearSubmit');
+
+function linkifyBannerText(raw) {
+  return String(raw || '')
+    .split(/(https?:\/\/[^\s"'<>]+)/gi)
+    .map((part) => {
+      if (/^https?:\/\//i.test(part)) {
+        const cleanUrl = part.replace(/[.,!?;:]+$/, '');
+        const trail = part.slice(cleanUrl.length);
+        return `<a href="${esc(cleanUrl)}" target="_blank" rel="noopener noreferrer">${esc(cleanUrl)}</a>${esc(trail)}`;
+      }
+      return esc(part);
+    })
+    .join('');
+}
+function fmtClockTime(iso) {
+  try {
+    return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  } catch {
+    return '';
+  }
+}
+function renderStudioBanner(banner) {
+  activeStudioBanner = banner && banner.expiresAt && Date.parse(banner.expiresAt) > Date.now() ? banner : null;
+  if (studioBannerBtn) {
+    studioBannerBtn.style.display = isBossViewer ? '' : 'none';
+    studioBannerBtn.classList.toggle('live', Boolean(activeStudioBanner));
+  }
+  if (!fredBulletinBar) return;
+  if (!activeStudioBanner || dismissedBannerId === activeStudioBanner.id) {
+    fredBulletinBar.classList.remove('show');
+    return;
+  }
+  const remSec = Math.max(0, Math.ceil((Date.parse(activeStudioBanner.expiresAt) - Date.now()) / 1000));
+  if (remSec <= 0) {
+    activeStudioBanner = null;
+    fredBulletinBar.classList.remove('show');
+    return;
+  }
+  const remLabel = remSec >= 60 ? `${Math.ceil(remSec / 60)}m left` : `${remSec}s left`;
+  if (fbMsgEl) fbMsgEl.innerHTML = linkifyBannerText(activeStudioBanner.text);
+  if (fbMetaEl) fbMetaEl.textContent = `Posted ${fmtClockTime(activeStudioBanner.postedAt)} · ${remLabel}`;
+  if (fbClearBtn) fbClearBtn.style.display = isBossViewer ? '' : 'none';
+  fredBulletinBar.classList.add('show');
+}
+setInterval(() => {
+  if (activeStudioBanner) renderStudioBanner(activeStudioBanner);
+}, 1000);
+
+function openBannerModal() {
+  if (!isBossViewer) return;
+  bannerStatusEl.textContent = '';
+  bannerTextInp.value = activeStudioBanner ? activeStudioBanner.text : '';
+  bannerClearSubmit.style.display = activeStudioBanner ? '' : 'none';
+  bannerModal.classList.add('open');
+  setTimeout(() => bannerTextInp.focus(), 50);
+}
+function closeBannerModal() { bannerModal.classList.remove('open'); }
+studioBannerBtn?.addEventListener('click', openBannerModal);
+document.getElementById('bannerModalClose')?.addEventListener('click', closeBannerModal);
+bannerModal?.addEventListener('click', (e) => { if (e.target === bannerModal) closeBannerModal(); });
+document.querySelectorAll('.ttl-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    selectedBannerTtlMin = Number(btn.getAttribute('data-ttl')) || 30;
+    document.querySelectorAll('.ttl-btn').forEach((b) => b.classList.toggle('active', b === btn));
+  });
+});
+async function postStudioBanner() {
+  const text = bannerTextInp.value.trim();
+  if (text.length < 2) { bannerStatusEl.textContent = 'Type a short message first.'; return; }
+  bannerStatusEl.textContent = 'Posting live banner...';
+  try {
+    const r = await fetch('/api/studio-banner', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, durationMin: selectedBannerTtlMin }),
+    });
+    const d = await r.json();
+    if (!r.ok || !d.ok) throw new Error(d.error || 'Could not post banner');
+    dismissedBannerId = null;
+    renderStudioBanner(d.banner);
+    closeBannerModal();
+    showToast('Live Studio Note Posted!', `Visible to all listeners for ${selectedBannerTtlMin} minutes.`);
+  } catch (err) {
+    bannerStatusEl.textContent = err?.message || 'Failed to post';
+  }
+}
+async function clearStudioBannerAll() {
+  try {
+    await fetch('/api/studio-banner', { method: 'DELETE' });
+    dismissedBannerId = null;
+    renderStudioBanner(null);
+    closeBannerModal();
+    showToast('Studio Note Cleared', 'Removed from all listener screens.');
+  } catch {}
+}
+document.getElementById('bannerPostSubmit')?.addEventListener('click', postStudioBanner);
+bannerTextInp?.addEventListener('keydown', (e) => { if (e.key === 'Enter') postStudioBanner(); });
+bannerClearSubmit?.addEventListener('click', clearStudioBannerAll);
+fbClearBtn?.addEventListener('click', clearStudioBannerAll);
+fbHideBtn?.addEventListener('click', () => {
+  if (activeStudioBanner) dismissedBannerId = activeStudioBanner.id;
+  fredBulletinBar.classList.remove('show');
+});
+
 // === CALLER-COACHED LIVE VOICE CALL-IN BOOTH (CT 320 WHISPER -> PLAYS REAL VOICE LIVE ON AIR!) ===
 const callInModal = document.getElementById('callInModal');
 const ciName = document.getElementById('ciName');
@@ -4167,6 +4381,7 @@ async function pollNowPlaying() {
     const lockLbl = document.getElementById('studioLockLbl');
     if (lockBtn) lockBtn.classList.toggle('unlocked', isBossViewer);
     if (lockLbl) lockLbl.textContent = isBossViewer ? 'FRED' : 'STUDIO';
+    renderStudioBanner(d.studioBanner || null);
 
     if (d.geo) renderGeoPanel(d.geo, d.listeners, d.channelListeners);
 
@@ -4908,6 +5123,9 @@ loadCast().then(() => {
       ch2LastFetchAt = Date.now();
       if (ch2State?.geo) {
         renderGeoPanel(ch2State.geo, ch2State.channelListeners?.total, ch2State.channelListeners);
+      }
+      if ('studioBanner' in ch2State) {
+        renderStudioBanner(ch2State.studioBanner || null);
       }
       renderCh2HeroAndStory();
       renderCh2Vault();

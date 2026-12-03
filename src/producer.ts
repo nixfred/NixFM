@@ -49,6 +49,7 @@ import {
   detectDeterministicFactErrors,
   factCheckScriptTurns,
 } from './fact-check.ts';
+import { FredLongTermMemory } from './fred-memory.ts';
 import { checkUrlLive, verifyAndSanitizeTextUrls, verifyDialogueTurns } from './urlguard.ts';
 
 const STATE_DIR = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
@@ -187,6 +188,7 @@ const EXTRA_VOICES_CAST: CastMember[] = [
 const ALL_CAST: CastMember[] = [...MALE_CAST, ...FEMALE_CAST, ...EXTRA_VOICES_CAST];
 const artEngine = new SegmentArtEngine(STATE_DIR);
 const loreJournal = new StudioLoreJournal(STATE_DIR);
+const fredMemory = new FredLongTermMemory(STATE_DIR);
 const larryActivityFeed = new LarryActivityFeed(STATE_DIR);
 
 const SHOUTOUT_STATE_FILE = join(STATE_DIR, 'shoutout-cities.json');
@@ -1324,12 +1326,18 @@ FORMAT RULES (STRICT):
   );
   const liveHexLine = await buildLiveHexPromptLine();
   const larryActivityBlock = isLarryGuest ? await larryActivityFeed.buildPromptBlock('talk').catch(() => '') : '';
+  const fredMemBlock = await fredMemory
+    .buildPromptBlock(`${topic.title} ${topic.subtitle} ${topic.angle}`, {
+      ollamaUrl: OLLAMA_URL,
+      embedModel: process.env.OLLAMA_EMBED_MODEL || 'nomic-embed-text',
+    })
+    .catch(() => '');
 
   const convoVibe = nextConvoVibe();
   const canonicalFactAnchor = buildCanonicalFactAnchor();
   const user = `${canonicalFactAnchor}
 
-${loreBlock}${liveHexLine ? `\n${liveHexLine}` : ''}${larryActivityBlock ? `\n\n${larryActivityBlock}` : ''}
+${loreBlock}${liveHexLine ? `\n${liveHexLine}` : ''}${larryActivityBlock ? `\n\n${larryActivityBlock}` : ''}${fredMemBlock ? `\n\n${fredMemBlock}` : ''}
 
 ESTIMATED ON-AIR ATLANTA TIME (rounded to nearest 5 min): ${atlantaNow} Eastern Time (${timeOfDayGuard}; if mentioning time, refer to it casually like "around ${atlantaNow.split(', ').pop()}" rather than claiming an exact minute)
 TOPIC: ${topic.title}
@@ -2460,8 +2468,16 @@ FORMAT RULES (STRICT):
 - Always speak nixfred subdomains as "<website> dot nix fred dot com".`;
 
   const qaLarryActivityBlock = await larryActivityFeed.buildPromptBlock('qa').catch(() => '');
+  const qaFredMemBlock = await fredMemory
+    .buildPromptBlock(q.question, {
+      ollamaUrl: OLLAMA_URL,
+      embedModel: process.env.OLLAMA_EMBED_MODEL || 'nomic-embed-text',
+      recentLimit: isBoss ? 4 : 2,
+      relatedLimit: isBoss ? 3 : 2,
+    })
+    .catch(() => '');
   const user = `${buildCanonicalFactAnchor()}
-
+${qaFredMemBlock ? `\n${qaFredMemBlock}\n` : ''}
 LISTENER NAME: ${isBoss ? 'Fred (verified direct studio line)' : isImpersonator ? `UNVERIFIED IMPOSTOR claiming to be "${claimedFakeName}" (NOT THE REAL FRED!)` : q.name}
 LISTENER LOCATION: ${loc || 'online'}
 LISTENER MESSAGE / QUESTION (READ AND DIRECTLY ADDRESS THIS EXACT MESSAGE — EVERY NAME AND DETAIL IN IT!):
@@ -2680,6 +2696,24 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
   });
   void setPipelineStage('queued', `Queued: ${qaTitle.slice(0, 48)}`, { title: qaTitle });
 
+  // Persist verified Fred comments + Larry's answer to long-term host memory so hosts remember across sessions!
+  if (isBoss) {
+    const larryLine = verifiedQaTurns.find((t) => /larry/i.test(t.name))?.text || verifiedQaTurns[0]?.text || '';
+    const replySummary = larryLine.slice(0, 220);
+    await fredMemory
+      .record(
+        {
+          source: hasCallerAudio ? 'voice-call' : /youtube/i.test(loc) ? 'youtube-verified' : 'studio-line',
+          comment: q.question,
+          urls: q.sources || [],
+          hosts: [host1.name, host2.name],
+          replySummary,
+        },
+        { ollamaUrl: OLLAMA_URL, embedModel: process.env.OLLAMA_EMBED_MODEL || 'nomic-embed-text' },
+      )
+      .catch(() => {});
+  }
+
   const hostsList: HostInfo[] = hasCallerAudio
     ? [
         host1,
@@ -2827,6 +2861,7 @@ async function main() {
   await streetAtlScheduler.load();
   await artEngine.init();
   await loreJournal.load();
+  await fredMemory.load();
   await larryActivityFeed.load();
   await loadShoutoutState();
 
