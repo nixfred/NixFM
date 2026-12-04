@@ -584,7 +584,7 @@ export class GimmickEngine {
         wave: nextWave,
         slot,
         title: title.slice(0, 88),
-        tagline: String(cand.tagline || 'Fresh NIX/FM Studio Gimmick').trim().slice(0, 80),
+        tagline: String(cand.tagline || 'Fresh NIX/FM Studio Special').trim().slice(0, 80),
         format: fmt,
         premise: premise.slice(0, 360),
         twist: twist.slice(0, 260),
@@ -819,6 +819,37 @@ export function capGimmickDialogue(
   return out;
 }
 
+export function scrubGimmickMetaAnnouncements(text: string): string {
+  let out = String(text || '').trim();
+  if (!out) return out;
+  // Strip meta cold-open sentences that announce "here comes a gimmick" / "NIX/FM Gimmick Time" / "Fred's gimmicks"
+  const leadPatterns = [
+    /^(?:hold\s+everything(?:\s+atlanta)?[,!.\s-]+)?(?:it(?:'s|\s+is)\s+)?(?:nix\s*\/?\s*fm\s+)?(?:studio\s+)?gimmick\s+time[!.,?\s-]+/i,
+    /^(?:alright|okay|hey|yo|folks|atlanta|everybody|welcome\s+back)?[,\s!-]*(?:here\s+comes\s+(?:a|another|our\s+next)\s+(?:nix\s*\/?\s*fm\s+)?(?:studio\s+)?gimmick(?:s|y)?[!.,?\s-]+)/i,
+    /^(?:so\s+)?we(?:'re|\s+are)\s+(?:here\s+for|doing)\s+(?:another\s+one\s+of\s+)?(?:fred'?s\s+|nix\s*\/?\s*fm'?s\s+)?(?:studio\s+)?gimm(?:ick|e)s?(?:[,\s]+(?:right|huh|yeah|folks|everyone|atlanta))?[?!.,\s-]+/i,
+    /^(?:welcome\s+to\s+)?(?:another\s+)?(?:nix\s*\/?\s*fm\s+)?(?:wave\s+\d+\s+)?(?:studio\s+)?gimmick(?:\s+special)?(?:\s*\(w\d+\s*#\d+\))?[:!.,\s-]+/i,
+    /^nix\s*\/?\s*fm\s+gimmick\s*\(w\d+\s*#\d+\)\s*:\s*/i,
+  ];
+  for (let pass = 0; pass < 2; pass++) {
+    for (const re of leadPatterns) {
+      out = out.replace(re, '').trim();
+    }
+  }
+  // Remove stray inline meta-announcements ("here comes a gimmick", "NIX/FM Gimmick Time", "Wave 3 Gimmick #10")
+  out = out
+    .replace(/\bhere\s+comes\s+(?:a|another|the\s+next)\s+(?:studio\s+)?gimmick\b[!.,]?\s*/gi, '')
+    .replace(/\b(?:it(?:'s|\s+is)\s+)?(?:nix\s*\/?\s*fm\s+)?gimmick\s+time\b[!.,]?\s*/gi, '')
+    .replace(/\bwave\s+\d+\s+gimmick\s*#?\d*\b[:\s-]*/gi, '')
+    .replace(/\b(?:one\s+of\s+)?fred'?s\s+gimm(?:ick|e)s?\b/gi, 'our studio specials')
+    .replace(/\bthis\s+(?:studio\s+)?gimmick\b/gi, 'this')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  if (out) {
+    out = out.charAt(0).toUpperCase() + out.slice(1);
+  }
+  return out;
+}
+
 export async function buildGimmickSegment(
   seq: number,
   gimmick: StudioGimmick,
@@ -839,9 +870,9 @@ export async function buildGimmickSegment(
   const loreBlock = buildHostLorePromptBlock([h1, h2], deps.recentLore, deps.liveCities, undefined, deps.longTermMemory);
   const freshnessBlock = await deps.freshness.buildEpisodeFreshnessBlock([h1, h2]);
 
-  const system = `You are writing a laugh-out-loud, razor-sharp, 100% TECHNICALLY GROUNDED NIX/FM Studio Gimmick Special (radio.nixfred.com) between ${h1} and ${h2}!
+  const system = `You are writing a laugh-out-loud, razor-sharp, 100% TECHNICALLY GROUNDED NIX/FM Studio Comedy Bit (radio.nixfred.com) between ${h1} and ${h2}!
 
-GIMMICK WAVE ${gimmick.wave} (#${gimmick.slot} of 10): "${gimmick.title}" — ${gimmick.tagline}
+SHOW TITLE: "${gimmick.title}" — ${gimmick.tagline}
 FORMAT: ${gimmick.format}
 PREMISE: ${gimmick.premise}
 MID-SHOW TWIST: ${gimmick.twist}
@@ -854,20 +885,20 @@ ${freshnessBlock}
 
 ${deps.continuityContext ? `${deps.continuityContext}\n` : ''}
 SHOWRUNNER RULES (MANDATORY):
-- UNMISTAKABLE GIMMICK COLD-OPEN: Turn 1 MUST loudly announce this as a NIX/FM Studio Gimmick Special by name (e.g. "Hold everything Atlanta, it is NIX/FM Gimmick Time! We are doing '${gimmick.title}' right now!") — NEVER call it a "gimme", ALWAYS say "gimmick"!
-- STAY LOCKED ON THE BIT: Play the actual gimmick premise all the way through the mid-show twist and declare a hilarious winner or loser by the end — NEVER abandon the gimmick on turn 3!
+- JUMP STRAIGHT INTO THE BIT — ZERO META-ANNOUNCEMENTS! NEVER say "here comes a gimmick", "NIX/FM Gimmick Time", "studio gimmick", "Fred's gimmicks", "Wave", or "gimme" on the air! A real comedy host never tells the audience "here comes a gimmick" — start Turn 1 ALREADY IN CHARACTER inside the premise (slamming a gavel, reading Exhibit A aloud, grilling your co-host cold, or launching straight into the challenge)!
+- STAY LOCKED ON THE BIT: Play the actual premise all the way through the mid-show twist and declare a hilarious winner or loser by the end — NEVER abandon the bit on turn 3!
 - STRICT LENGTH: 12 to 16 lively alternating turns MAX (NEVER exceed 18 turns!), totaling 420 to 540 spoken words (~2.5 to 3.2 minutes of punchy comedic radio gold).
 - EVERY spoken line MUST start with "${h1}: " or "${h2}: " (exact prefix, one turn per line, NO markdown, NO stage directions like [laughs], (sighs), *eyes narrowing*, or bare acting cues!).
 - Place 3 to 5 standalone sound effect cues on their own lines between key beats using ONLY tags from:
   ${sfxPalette}
-- BE GENUINELY FUNNY AND UNPREDICTABLE: Let the hosts tease each other, interrupt, escalate the studio beef, drop at least one callback to earlier shows or gimmicks, and commit 100% to the bit! Natural Rated-R studio spice (damn, hell, bullshit, shit, pissed, fucking) is allowed strictly between feuding hosts — NEVER toward listeners.
+- BE GENUINELY FUNNY AND UNPREDICTABLE: Let the hosts tease each other, interrupt, escalate the studio beef, drop at least one natural callback to earlier shows or studio moments, and commit 100% to the bit! Natural Rated-R studio spice (damn, hell, bullshit, shit, pissed, fucking) is allowed strictly between feuding hosts — NEVER toward listeners.
 - 100% REAL ENGINEERING ACCURACY: Every command, protocol, tool, and tech detail must be genuinely accurate! Current Omarchy Linux version is ${formatSpokenOmarchyVersion()}. ZERO sci-fi gibberish.
 - Avoid "live" as an adjective (say "on the air" instead). NEVER say "wild", "crazy", "insane", "terrifying", "mind-blowing", or "heat death".
 - CLICKABLE GRAPHIC RULE: Near the wrap-up, naturally remind listeners they can just click the graphic to open the link (or tap the Clip button to share this chaos on X!), then toss smoothly into an Official Omarchy Radio track.`;
 
   const user = `${buildCanonicalFactAnchor()}
 
-Run NIX/FM Wave ${gimmick.wave} Gimmick #${gimmick.slot}: "${gimmick.title}" with ${h1} and ${h2} right now! Make listeners laugh out loud and remember this bit hours later.`;
+Jump straight in character into "${gimmick.title}" with ${h1} and ${h2} right now! Zero meta-intro, zero saying the word "gimmick" — hit the premise cold on line 1 and make listeners laugh out loud!`;
 
   try {
     const raw = await deps.ollamaChat(system, user, 1350);
@@ -897,7 +928,9 @@ Run NIX/FM Wave ${gimmick.wave} Gimmick #${gimmick.slot}: "${gimmick.title}" wit
       ollamaChat: deps.ollamaChat,
       stateDir: deps.stateDir,
     });
-    const scrubbed = scrubOverusedCrutchesInTurns(fc.turns, seq).turns;
+    const scrubbed = scrubOverusedCrutchesInTurns(fc.turns, seq).turns
+      .map((t) => ({ ...t, text: scrubGimmickMetaAnnouncements(t.text) }))
+      .filter((t) => t.text.length >= 6);
 
     const hasGraphicCallout = scrubbed.some((t) => /\bclick\s+(?:on\s+)?(?:the\s+)?(?:graphic|artwork|image)\b/i.test(t.text));
     if (!hasGraphicCallout && scrubbed.length > 0) {
@@ -911,7 +944,7 @@ Run NIX/FM Wave ${gimmick.wave} Gimmick #${gimmick.slot}: "${gimmick.title}" wit
             {
               segmentId: id,
               title: gimmick.title,
-              subtitle: `Studio Gimmick · Wave ${gimmick.wave} (#${gimmick.slot}/10)`,
+              subtitle: `${gimmick.tagline} · ${h1} & ${h2}`,
               kind: 'special',
               hosts: [h1, h2],
               storyPrompt: `${gimmick.artCue} — ${gimmick.tagline}`,
@@ -956,10 +989,10 @@ Run NIX/FM Wave ${gimmick.wave} Gimmick #${gimmick.slot}: "${gimmick.title}" wit
       id,
       seq,
       type: 'talk',
-      title: `NIX/FM Gimmick (W${gimmick.wave} #${gimmick.slot}): ${gimmick.title}`,
+      title: gimmick.title,
       subtitle: `${gimmick.tagline} · ${h1} & ${h2}`,
       sourceUrl: 'https://radio.nixfred.com',
-      sourceLabel: `NIX/FM Gimmicks · Wave ${gimmick.wave}`,
+      sourceLabel: 'NIX/FM Studio Special',
       durationSec: stitched.durationSec,
       audioPath: outMp3,
       createdAt: new Date().toISOString(),

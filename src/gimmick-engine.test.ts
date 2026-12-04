@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { capGimmickDialogue, GimmickEngine, parseGimmickDialogue, WAVE_1_GIMMICKS } from './gimmick-engine.ts';
+import { capGimmickDialogue, GimmickEngine, parseGimmickDialogue, scrubGimmickMetaAnnouncements, WAVE_1_GIMMICKS } from './gimmick-engine.ts';
 
 const tmpDirs: string[] = [];
 afterEach(async () => {
@@ -159,5 +159,25 @@ describe('GimmickEngine (Self-Regenerating 10-Gimmick Deck)', () => {
     // Opening turn and closing outro turn are both preserved!
     expect(speech[0]?.text).toContain('Turn number 1');
     expect(speech[speech.length - 1]?.text).toContain('Click the graphic to open the link');
+  });
+
+  test('scrubGimmickMetaAnnouncements strips meta gimmick intros so hosts jump straight into the bit', () => {
+    expect(
+      scrubGimmickMetaAnnouncements(
+        'Hold everything Atlanta, it is NIX/FM Gimmick Time! Court is now in session for Devon.',
+      ),
+    ).toBe('Court is now in session for Devon.');
+
+    expect(
+      scrubGimmickMetaAnnouncements('Here comes a gimmick! Step right up to the terminal.'),
+    ).toBe('Step right up to the terminal.');
+
+    expect(
+      scrubGimmickMetaAnnouncements("So we're here for another one of Fred's gimmes, right? Hand over your dotfiles."),
+    ).toBe('Hand over your dotfiles.');
+
+    expect(
+      scrubGimmickMetaAnnouncements('NIX/FM Gimmick (W3 #10): Your container broke staging again.'),
+    ).toBe('Your container broke staging again.');
   });
 });

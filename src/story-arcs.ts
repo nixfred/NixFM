@@ -702,9 +702,9 @@ export class StoryArcEngine {
 
     lines.push('2. MANDATORY CALLBACK REQUIREMENT (AT LEAST ONE EXPLICIT CALLBACK IN THIS SEGMENT!):');
     if (this.state.recentGimmicks.length > 0) {
-      lines.push('   - RECENT AIRED NIX/FM GIMMICKS TO ROAST / CALL BACK TO BY NAME:');
+      lines.push('   - RECENT AIRED STUDIO BITS & SPECIALS TO CALL BACK TO NATURALLY BY TITLE (NEVER CALL THEM "GIMMICKS" ON AIR!):');
       for (const g of this.state.recentGimmicks.slice(0, 3)) {
-        lines.push(`     * Wave ${g.wave} Gimmick #${g.slot} "${g.title}" (${g.hosts.join(' & ')}): ${g.callbackSeed}`);
+        lines.push(`     * "${g.title}" (${g.hosts.join(' & ')}): ${g.callbackSeed}`);
       }
     }
     if (this.state.completedHallOfFame.length > 0) {
@@ -924,7 +924,7 @@ export function ensureMandatoryCallbackInTurns<T extends { name: string; text: s
   let quip = '';
   let reason = '';
   if (opts.featuredGimmick) {
-    quip = `Speaking of wild studio energy, I am still laughing about ${opts.featuredGimmick.hosts.join(' and ')} doing "${opts.featuredGimmick.title}" earlier on NIX/FM.`;
+    quip = `Speaking of studio chaos, I am still laughing about ${opts.featuredGimmick.hosts.join(' and ')} doing "${opts.featuredGimmick.title}" earlier on NIX/FM.`;
     reason = `gimmick:${opts.featuredGimmick.title}`;
   } else if (opts.selectedArc) {
     const ch = opts.selectedArc.chapters.find((c) => c.chapter === opts.selectedArc!.currentChapter) || opts.selectedArc.chapters[0]!;

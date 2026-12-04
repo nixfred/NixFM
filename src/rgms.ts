@@ -1459,8 +1459,9 @@ export class RgmsStore {
     const shuffledGimmicks = [...recentGimmickMoments].sort(() => Math.random() - 0.5);
     for (const gm of shuffledGimmicks.slice(0, 2)) {
       const co = gm.targetHost ? ` with ${gm.targetHost}` : '';
+      const cleanTitle = gm.segmentTitle.replace(/^NIX\/FM\s+Gimmick\s*\(W\d+\s*#\d+\)\s*:\s*/i, '').trim() || gm.segmentTitle;
       gossipLines.push(
-        `- [RECENT GIMMICK CALLBACK ${formatRelativeAge(gm.airedAt, nowMs)}] ${gm.speaker}${co} ran "${gm.segmentTitle}" and dropped: "${gm.quote.slice(0, 180)}" (ROAST OR CALL BACK TO THIS GIMMICK BY NAME!)`,
+        `- [RECENT STUDIO BIT ${formatRelativeAge(gm.airedAt, nowMs)}] ${gm.speaker}${co} did "${cleanTitle}" and dropped: "${gm.quote.slice(0, 180)}" (Call back to this bit naturally by title — NEVER call it a "gimmick" on air!)`,
       );
     }
     const shuffledBeefs = [...recentBeefMoments].sort(() => Math.random() - 0.5);
