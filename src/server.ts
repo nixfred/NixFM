@@ -23,6 +23,7 @@ import { extractPublicMentionedSite } from './qa-identity.ts';
 import { RgmsClient } from './rgms-client.ts';
 import { formatShortEtDate } from './rgms.ts';
 import { isSafePublicHttpUrl, safePublicFetch } from './source-art.ts';
+import { decideTeslaRoute } from './tesla-detect.ts';
 import {
   bsideSlug,
   computeLiveCh2State,
@@ -3638,6 +3639,8 @@ Bun.serve({
       path === '/index.html' ||
       path === '/v2' ||
       path === '/v2/' ||
+      path === '/tesla' ||
+      path === '/tesla/' ||
       path === '/performance' ||
       path === '/performance/' ||
       isOmarchyPath;
@@ -3646,7 +3649,9 @@ Bun.serve({
       // Do NOT record a geo visit on raw HTML GET /: bots, link unfurlers, and pre-fetchers
       // hit / without ever executing JS. Real browsers check in immediately via /api/now-playing and /stream.mp3.
       try {
-        const html = await readFile(join(PUBLIC_DIR, 'v2', 'index.html'), 'utf8');
+        const teslaDecision = decideTeslaRoute(req, url, path);
+        const uiFile = teslaDecision.serveTesla ? 'tesla.html' : 'index.html';
+        const html = await readFile(join(PUBLIC_DIR, 'v2', uiFile), 'utf8');
         const seg = current.segment;
         const defaultOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
         const v2Origin = hostHeader.startsWith('nixfm.') ? 'https://nixfm.nixfred.com' : defaultOrigin;
@@ -3727,15 +3732,22 @@ Bun.serve({
           `<meta name="twitter:image" content="${escMeta(ogImage)}">`,
         ].join('\n');
         const noscriptSummary = `<noscript><main style="max-width:780px;margin:2rem auto;padding:1.5rem;font-family:system-ui,sans-serif;color:#e9f2f9;background:#0a121b"><h1>NIX/FM 2.0 — 100% Local-AI 24/7 Broadcast Studio</h1><p>Self-hosted autonomous AI talk radio built by Fred Nix (@nixfred) and Larry in Atlanta, GA. Zero cloud LLM, TTS, or image spend: Ollama qwen3-coder:30b + MOSS-Image artwork run locally on a Minisforum MS-S1 MAX (AMD Radeon 8060S, 128 GB unified memory), paired with Kyutai PocketTTS (21 human voices) + Kokoro-82M + Icecast/Liquidsoap on Proxmox VM 130.</p><p><strong>Now Playing:</strong> ${escMeta(seg?.title || 'Live 24/7 rotation')}</p><ul><li><a href="/library">Public Broadcast Library (saved full specials &amp; MP4 clips)</a></li><li><a href="/performance">Hex Silicon Performance Cockpit</a></li><li><a href="/llms.txt">Full Machine-Readable Station Guide (/llms.txt)</a></li><li><a href="/api/now-playing">Live Now Playing JSON API</a></li></ul></main></noscript>`;
+        const resHeaders: Record<string, string> = {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          'Vary': 'User-Agent, Cookie',
+          'X-Robots-Tag': 'all',
+          'X-NixFM-UI': teslaDecision.serveTesla ? 'tesla' : 'desktop',
+        };
+        if (teslaDecision.detected.isTesla) {
+          resHeaders['X-NixFM-Tesla-Detected'] = teslaDecision.detected.firmware || '1';
+        }
+        if (teslaDecision.setCookie) {
+          resHeaders['Set-Cookie'] = teslaDecision.setCookie;
+        }
         return new Response(
           html.replace('</head>', `${ogTags}\n</head>`).replace('<body>', `<body>\n${noscriptSummary}`),
-          {
-            headers: {
-              'Content-Type': 'text/html; charset=utf-8',
-              'Cache-Control': 'no-cache, no-store, must-revalidate',
-              'X-Robots-Tag': 'all',
-            },
-          },
+          { headers: resHeaders },
         );
       } catch {
         return new Response('NIX/FM 2.0 UI not staged yet', { status: 503 });

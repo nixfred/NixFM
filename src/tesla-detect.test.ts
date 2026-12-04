@@ -1,0 +1,102 @@
+import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { decideTeslaRoute, detectTeslaBrowser, TESLA_DESKTOP_COOKIE } from './tesla-detect.ts';
+
+function mkReq(urlStr: string, headers: Record<string, string> = {}): { req: Request; url: URL; path: string } {
+  const url = new URL(urlStr);
+  return { req: new Request(urlStr, { headers }), url, path: url.pathname };
+}
+
+describe('Tesla In-Car Browser Detection & Routing', () => {
+  test('detects modern Tesla Chromium firmware strings, legacy QtCarBrowser, and rejects normal browsers', () => {
+    const m3 = detectTeslaBrowser(
+      'Mozilla/5.0 (X11; GNU/Linux) AppleWebKit/537.36 (KHTML, like Gecko) Chromium/120.0.6099.216 Chrome/120.0.6099.216 Safari/537.36 Tesla/2026.14.3-abcdef',
+    );
+    expect(m3.isTesla).toBe(true);
+    expect(m3.firmware).toBe('2026.14.3-abcdef');
+    expect(m3.engine).toBe('chromium');
+
+    const legacy = detectTeslaBrowser(
+      'Mozilla/5.0 (X11; Linux) AppleWebKit/534.34 (KHTML, like Gecko) QtCarBrowser Safari/534.34',
+    );
+    expect(legacy.isTesla).toBe(true);
+    expect(legacy.engine).toBe('qt');
+
+    const chHint = detectTeslaBrowser('Mozilla/5.0 (X11; Linux x86_64)', '"Chromium";v="124", "Tesla";v="2026"');
+    expect(chHint.isTesla).toBe(true);
+
+    const desktop = detectTeslaBrowser(
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    );
+    expect(desktop.isTesla).toBe(false);
+    expect(desktop.firmware).toBeNull();
+  });
+
+  test('auto-serves Tesla UI for Tesla UA, supports /tesla preview and ?tesla=0 desktop opt-out, never hijacks ?tv=1', () => {
+    const teslaUa = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/128.0.0.0 Safari/537.36 Tesla/2026.8.9';
+    const desktopUa = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36';
+
+    // Real Tesla hits / -> auto Tesla cockpit
+    const autoHit = mkReq('https://radio.nixfred.com/', { 'user-agent': teslaUa });
+    expect(decideTeslaRoute(autoHit.req, autoHit.url, autoHit.path).serveTesla).toBe(true);
+
+    // Desktop hits / -> standard desktop studio
+    const deskHit = mkReq('https://radio.nixfred.com/', { 'user-agent': desktopUa });
+    expect(decideTeslaRoute(deskHit.req, deskHit.url, deskHit.path).serveTesla).toBe(false);
+
+    // Desktop previews /tesla or /?tesla=1 -> Tesla cockpit
+    const previewPath = mkReq('https://radio.nixfred.com/tesla', { 'user-agent': desktopUa });
+    expect(decideTeslaRoute(previewPath.req, previewPath.url, previewPath.path).serveTesla).toBe(true);
+    const previewQuery = mkReq('https://radio.nixfred.com/?tesla=1', { 'user-agent': desktopUa });
+    expect(decideTeslaRoute(previewQuery.req, previewQuery.url, previewQuery.path).serveTesla).toBe(true);
+
+    // Tesla taps DESKTOP (/?tesla=0) -> serves desktop + sets opt-out cookie
+    const optOut = mkReq('https://radio.nixfred.com/?tesla=0', { 'user-agent': teslaUa });
+    const optOutRes = decideTeslaRoute(optOut.req, optOut.url, optOut.path);
+    expect(optOutRes.serveTesla).toBe(false);
+    expect(optOutRes.setCookie).toContain(`${TESLA_DESKTOP_COOKIE}=1`);
+
+    // Subsequent request with opt-out cookie stays desktop
+    const opted = mkReq('https://radio.nixfred.com/', {
+      'user-agent': teslaUa,
+      cookie: `${TESLA_DESKTOP_COOKIE}=1`,
+    });
+    expect(decideTeslaRoute(opted.req, opted.url, opted.path).serveTesla).toBe(false);
+
+    // Tapping /tesla clears opt-out cookie and returns to Tesla cockpit
+    const backIn = mkReq('https://radio.nixfred.com/tesla', {
+      'user-agent': teslaUa,
+      cookie: `${TESLA_DESKTOP_COOKIE}=1`,
+    });
+    const backInRes = decideTeslaRoute(backIn.req, backIn.url, backIn.path);
+    expect(backInRes.serveTesla).toBe(true);
+    expect(backInRes.setCookie).toContain('Max-Age=0');
+
+    // Never hijack TV broadcast renderer or /performance
+    const tvReq = mkReq('https://radio.nixfred.com/?tv=1', { 'user-agent': teslaUa });
+    expect(decideTeslaRoute(tvReq.req, tvReq.url, tvReq.path).serveTesla).toBe(false);
+    const perfReq = mkReq('https://radio.nixfred.com/performance', { 'user-agent': teslaUa });
+    expect(decideTeslaRoute(perfReq.req, perfReq.url, perfReq.path).serveTesla).toBe(false);
+  });
+
+  test('public/v2/tesla.html parses cleanly and satisfies Tesla automotive audio + Law 17 zero-scroll invariants', () => {
+    const html = readFileSync(join(import.meta.dir, '../public/v2/tesla.html'), 'utf8');
+    // Inline script must parse with zero syntax errors
+    const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
+    expect(scripts.length).toBeGreaterThan(0);
+    for (const m of scripts) {
+      if (m[1]?.trim()) expect(() => new Function(m[1]!)).not.toThrow();
+    }
+    // Direct native HTML5 <audio> with zero AudioContext graph hijacking (survives Tesla MCU throttling)
+    expect(html).toContain('id="teslaAudio"');
+    expect(html).not.toContain('createMediaElementSource');
+    // Steering wheel scroll-wheel controls + Day/Night toggle + non-interrupting Library + PIN keypad
+    expect(html).toContain("setActionHandler('nexttrack'");
+    expect(html).toContain("setActionHandler('previoustrack'");
+    expect(html).toContain('day-mode');
+    expect(html).toContain('id="tLibOverlay"');
+    expect(html).toContain('id="tPinModal"');
+    expect(html).toContain('height: 100dvh; overflow: hidden');
+  });
+});

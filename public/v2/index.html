@@ -8,6 +8,18 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/favicon.svg">
 <link rel="manifest" href="/manifest.json">
+<script>
+(() => {
+  try {
+    const sp = new URLSearchParams(location.search);
+    if (sp.get('tv') === '1' || sp.get('tesla') === '0' || sp.get('desktop') === '1') return;
+    if (/(?:^|;\s*)nixfm_desktop=1(?:$|;)/.test(document.cookie || '')) return;
+    if (/\bTesla\/|\bQtCarBrowser\b|\bTeslaCar\b/i.test(navigator.userAgent || '')) {
+      location.replace('/tesla' + location.search);
+    }
+  } catch {}
+})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -2071,6 +2083,9 @@
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
         <span class="hide-sm">ZEN</span>
       </button>
+      <a id="teslaReturnBtn" class="pill-btn perf" href="/tesla" style="display:none" title="Return to NIX/FM Tesla In-Car Cockpit">
+        <span>&#128663;</span><span>TESLA</span>
+      </a>
       <button id="hdrPerfBtn" type="button" class="pill-btn perf" title="Launch Full-Screen Live Hex Silicon Performance Mission Control (CPU / GPU / VRAM / RAM)">
         <span>&#9889;</span><span>PERF<span class="hide-sm">ORMANCE</span></span>
       </button>
@@ -5361,6 +5376,10 @@ loadCast().then(() => {
   if (wantCast) openCastDossier(wantCast);
   if (qp.get('hud') === '1' || location.pathname.replace(/\/+$/, '') === '/performance') openPerfCockpit();
   if (qp.get('library') === '1') openLibraryCockpit();
+  if (/\bTesla\/|\bQtCarBrowser\b|\bTeslaCar\b/i.test(navigator.userAgent || '')) {
+    const trb = document.getElementById('teslaReturnBtn');
+    if (trb) trb.style.display = '';
+  }
 });
 
 // Edge Maintenance & Live Reboot Countdown Poller (keeps existing web + ?tv=1 YT/X viewers informed during VM reboots AND modem swaps!)
