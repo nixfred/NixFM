@@ -1,6 +1,6 @@
 {
   "name": "nixfm-tech-pronunciation-lexicon",
-  "version": "2.1.3",
+  "version": "2.2.0",
   "description": "Comprehensive 800+ term smooth plain-English TTS phonetic respelling lexicon for Linux, Arch/Omarchy, AI/ML, networking, security, cloud, databases, audio, and developer terminology. Zero staccato hyphens, tuned for Kyutai PocketTTS and Kokoro.",
   "entries": [
     {
@@ -5403,6 +5403,1093 @@
       "spoken": "S N D L",
       "caseSensitive": true,
       "category": "security"
+    },
+    {
+      "term": "EULA",
+      "spoken": "you la",
+      "category": "legal",
+      "caseSensitive": true
+    },
+    {
+      "term": "EULAs",
+      "spoken": "you lahs",
+      "category": "legal",
+      "caseSensitive": true
+    },
+    {
+      "term": "RGMS",
+      "spoken": "R G M S",
+      "category": "nixfm"
+    },
+    {
+      "term": "RPKI",
+      "spoken": "R P K I",
+      "category": "networking"
+    },
+    {
+      "term": "RSA",
+      "spoken": "R S A",
+      "category": "security",
+      "caseSensitive": true
+    },
+    {
+      "term": "DOJ",
+      "spoken": "D O J",
+      "category": "general",
+      "caseSensitive": true
+    },
+    {
+      "term": "DXIL",
+      "spoken": "D X I L",
+      "category": "graphics"
+    },
+    {
+      "term": "VU",
+      "spoken": "V U",
+      "category": "audio",
+      "caseSensitive": true
+    },
+    {
+      "term": "CUPS",
+      "spoken": "cups",
+      "category": "linux",
+      "caseSensitive": true
+    },
+    {
+      "term": "DOM",
+      "spoken": "dom",
+      "category": "web",
+      "caseSensitive": true
+    },
+    {
+      "term": "MIDI",
+      "spoken": "middy",
+      "category": "audio",
+      "caseSensitive": true
+    },
+    {
+      "term": "TODO",
+      "spoken": "to do",
+      "category": "dev",
+      "caseSensitive": true
+    },
+    {
+      "term": "TODOs",
+      "spoken": "to doos",
+      "category": "dev",
+      "caseSensitive": true
+    },
+    {
+      "term": "Lobste.rs",
+      "spoken": "lobsters",
+      "category": "web"
+    },
+    {
+      "term": "Cat5e",
+      "spoken": "cat five E",
+      "category": "networking"
+    },
+    {
+      "term": "Cat6a",
+      "spoken": "cat six A",
+      "category": "networking"
+    },
+    {
+      "term": "Cat6",
+      "spoken": "cat six",
+      "category": "networking"
+    },
+    {
+      "term": "Cat7",
+      "spoken": "cat seven",
+      "category": "networking"
+    },
+    {
+      "term": "Cat8",
+      "spoken": "cat eight",
+      "category": "networking"
+    },
+    {
+      "term": "Wi-Fi",
+      "spoken": "wi fi",
+      "category": "networking"
+    },
+    {
+      "term": "WiFi",
+      "spoken": "wi fi",
+      "category": "networking"
+    },
+    {
+      "term": "SLA",
+      "spoken": "S L A",
+      "category": "ops",
+      "caseSensitive": true
+    },
+    {
+      "term": "SLAs",
+      "spoken": "S L A s",
+      "category": "ops",
+      "caseSensitive": true
+    },
+    {
+      "term": "SLO",
+      "spoken": "S L O",
+      "category": "ops",
+      "caseSensitive": true
+    },
+    {
+      "term": "SLOs",
+      "spoken": "S L O s",
+      "category": "ops",
+      "caseSensitive": true
+    },
+    {
+      "term": "SLI",
+      "spoken": "S L I",
+      "category": "ops",
+      "caseSensitive": true
+    },
+    {
+      "term": "SRE",
+      "spoken": "S R E",
+      "category": "ops",
+      "caseSensitive": true
+    },
+    {
+      "term": "SREs",
+      "spoken": "S R E s",
+      "category": "ops",
+      "caseSensitive": true
+    },
+    {
+      "term": "SSO",
+      "spoken": "S S O",
+      "category": "security",
+      "caseSensitive": true
+    },
+    {
+      "term": "MFA",
+      "spoken": "M F A",
+      "category": "security",
+      "caseSensitive": true
+    },
+    {
+      "term": "2FA",
+      "spoken": "two F A",
+      "category": "security"
+    },
+    {
+      "term": "TOTP",
+      "spoken": "T O T P",
+      "category": "security",
+      "caseSensitive": true
+    },
+    {
+      "term": "MDM",
+      "spoken": "M D M",
+      "category": "ops",
+      "caseSensitive": true
+    },
+    {
+      "term": "SOC2",
+      "spoken": "sock two",
+      "category": "security"
+    },
+    {
+      "term": "SOC 2",
+      "spoken": "sock two",
+      "category": "security",
+      "caseSensitive": true
+    },
+    {
+      "term": "SOAR",
+      "spoken": "sore",
+      "category": "security",
+      "caseSensitive": true
+    },
+    {
+      "term": "DevSecOps",
+      "spoken": "dev sec ops",
+      "category": "ops"
+    },
+    {
+      "term": "MLOps",
+      "spoken": "M L ops",
+      "category": "ai"
+    },
+    {
+      "term": "FinOps",
+      "spoken": "fin ops",
+      "category": "ops"
+    },
+    {
+      "term": "AIOps",
+      "spoken": "A I ops",
+      "category": "ops"
+    },
+    {
+      "term": "SecOps",
+      "spoken": "sec ops",
+      "category": "ops"
+    },
+    {
+      "term": "NetOps",
+      "spoken": "net ops",
+      "category": "ops"
+    },
+    {
+      "term": "SysOps",
+      "spoken": "sis ops",
+      "category": "ops"
+    },
+    {
+      "term": "SysAdmin",
+      "spoken": "sis admin",
+      "category": "ops"
+    },
+    {
+      "term": "SysAdmins",
+      "spoken": "sis admins",
+      "category": "ops"
+    },
+    {
+      "term": "B2B",
+      "spoken": "B to B",
+      "category": "business",
+      "caseSensitive": true
+    },
+    {
+      "term": "B2C",
+      "spoken": "B to C",
+      "category": "business",
+      "caseSensitive": true
+    },
+    {
+      "term": "FaaS",
+      "spoken": "fass",
+      "category": "cloud",
+      "caseSensitive": true
+    },
+    {
+      "term": "DaaS",
+      "spoken": "dass",
+      "category": "cloud",
+      "caseSensitive": true
+    },
+    {
+      "term": "CIO",
+      "spoken": "C I O",
+      "category": "business",
+      "caseSensitive": true
+    },
+    {
+      "term": "CTO",
+      "spoken": "C T O",
+      "category": "business",
+      "caseSensitive": true
+    },
+    {
+      "term": "CEO",
+      "spoken": "C E O",
+      "category": "business",
+      "caseSensitive": true
+    },
+    {
+      "term": "CFO",
+      "spoken": "C F O",
+      "category": "business",
+      "caseSensitive": true
+    },
+    {
+      "term": "HR",
+      "spoken": "H R",
+      "category": "business",
+      "caseSensitive": true
+    },
+    {
+      "term": "QA",
+      "spoken": "Q A",
+      "category": "dev",
+      "caseSensitive": true
+    },
+    {
+      "term": "QC",
+      "spoken": "Q C",
+      "category": "dev",
+      "caseSensitive": true
+    },
+    {
+      "term": "R&D",
+      "spoken": "R and D",
+      "category": "business",
+      "caseSensitive": true
+    },
+    {
+      "term": "IPO",
+      "spoken": "I P O",
+      "category": "business",
+      "caseSensitive": true
+    },
+    {
+      "term": "OKR",
+      "spoken": "O K R",
+      "category": "business",
+      "caseSensitive": true
+    },
+    {
+      "term": "OKRs",
+      "spoken": "O K R s",
+      "category": "business",
+      "caseSensitive": true
+    },
+    {
+      "term": "TCO",
+      "spoken": "T C O",
+      "category": "business",
+      "caseSensitive": true
+    },
+    {
+      "term": "PII",
+      "spoken": "P I I",
+      "category": "security",
+      "caseSensitive": true
+    },
+    {
+      "term": "PHI",
+      "spoken": "P H I",
+      "category": "security",
+      "caseSensitive": true
+    },
+    {
+      "term": "NDA",
+      "spoken": "N D A",
+      "category": "legal",
+      "caseSensitive": true
+    },
+    {
+      "term": "NDAs",
+      "spoken": "N D A s",
+      "category": "legal",
+      "caseSensitive": true
+    },
+    {
+      "term": "RFP",
+      "spoken": "R F P",
+      "category": "business",
+      "caseSensitive": true
+    },
+    {
+      "term": "POC",
+      "spoken": "P O C",
+      "category": "dev",
+      "caseSensitive": true
+    },
+    {
+      "term": "MVP",
+      "spoken": "M V P",
+      "category": "dev",
+      "caseSensitive": true
+    },
+    {
+      "term": "EOL",
+      "spoken": "E O L",
+      "category": "ops",
+      "caseSensitive": true
+    },
+    {
+      "term": "BYOD",
+      "spoken": "B Y O D",
+      "category": "ops",
+      "caseSensitive": true
+    },
+    {
+      "term": "BYOK",
+      "spoken": "B Y O K",
+      "category": "security",
+      "caseSensitive": true
+    },
+    {
+      "term": "WFH",
+      "spoken": "W F H",
+      "category": "ops",
+      "caseSensitive": true
+    },
+    {
+      "term": "RTO",
+      "spoken": "R T O",
+      "category": "ops",
+      "caseSensitive": true
+    },
+    {
+      "term": "RPO",
+      "spoken": "R P O",
+      "category": "ops",
+      "caseSensitive": true
+    },
+    {
+      "term": "MTTR",
+      "spoken": "M T T R",
+      "category": "ops",
+      "caseSensitive": true
+    },
+    {
+      "term": "MTBF",
+      "spoken": "M T B F",
+      "category": "ops",
+      "caseSensitive": true
+    },
+    {
+      "term": "DDoS",
+      "spoken": "D doss",
+      "category": "security"
+    },
+    {
+      "term": "MITM",
+      "spoken": "man in the middle",
+      "category": "security",
+      "caseSensitive": true
+    },
+    {
+      "term": "CISA",
+      "spoken": "see sah",
+      "category": "security",
+      "caseSensitive": true
+    },
+    {
+      "term": "NIST",
+      "spoken": "nist",
+      "category": "security",
+      "caseSensitive": true
+    },
+    {
+      "term": "GDPR",
+      "spoken": "G D P R",
+      "category": "legal",
+      "caseSensitive": true
+    },
+    {
+      "term": "HIPAA",
+      "spoken": "hippa",
+      "category": "legal",
+      "caseSensitive": true
+    },
+    {
+      "term": "PCI-DSS",
+      "spoken": "P C I D S S",
+      "category": "security"
+    },
+    {
+      "term": "DMCA",
+      "spoken": "D M C A",
+      "category": "legal",
+      "caseSensitive": true
+    },
+    {
+      "term": "AGPL",
+      "spoken": "A G P L",
+      "category": "legal",
+      "caseSensitive": true
+    },
+    {
+      "term": "LGPL",
+      "spoken": "L G P L",
+      "category": "legal",
+      "caseSensitive": true
+    },
+    {
+      "term": "FOSS",
+      "spoken": "foss",
+      "category": "linux",
+      "caseSensitive": true
+    },
+    {
+      "term": "FLOSS",
+      "spoken": "floss",
+      "category": "linux",
+      "caseSensitive": true
+    },
+    {
+      "term": "OSS",
+      "spoken": "O S S",
+      "category": "linux",
+      "caseSensitive": true
+    },
+    {
+      "term": "ICMP",
+      "spoken": "I C M P",
+      "category": "networking",
+      "caseSensitive": true
+    },
+    {
+      "term": "QoS",
+      "spoken": "Q O S",
+      "category": "networking",
+      "caseSensitive": true
+    },
+    {
+      "term": "MPLS",
+      "spoken": "M P L S",
+      "category": "networking",
+      "caseSensitive": true
+    },
+    {
+      "term": "EVPN",
+      "spoken": "E V P N",
+      "category": "networking",
+      "caseSensitive": true
+    },
+    {
+      "term": "SD-WAN",
+      "spoken": "S D wan",
+      "category": "networking"
+    },
+    {
+      "term": "ASN",
+      "spoken": "A S N",
+      "category": "networking",
+      "caseSensitive": true
+    },
+    {
+      "term": "ARP",
+      "spoken": "arp",
+      "category": "networking",
+      "caseSensitive": true
+    },
+    {
+      "term": "NDP",
+      "spoken": "N D P",
+      "category": "networking",
+      "caseSensitive": true
+    },
+    {
+      "term": "iSCSI",
+      "spoken": "eye scuzzy",
+      "category": "storage"
+    },
+    {
+      "term": "NFS",
+      "spoken": "N F S",
+      "category": "storage",
+      "caseSensitive": true
+    },
+    {
+      "term": "SMB",
+      "spoken": "S M B",
+      "category": "storage",
+      "caseSensitive": true
+    },
+    {
+      "term": "CIFS",
+      "spoken": "siffs",
+      "category": "storage",
+      "caseSensitive": true
+    },
+    {
+      "term": "S3",
+      "spoken": "S three",
+      "category": "cloud",
+      "caseSensitive": true
+    },
+    {
+      "term": "LUKS",
+      "spoken": "lucks",
+      "category": "linux",
+      "caseSensitive": true
+    },
+    {
+      "term": "BorgBackup",
+      "spoken": "borg backup",
+      "category": "storage"
+    },
+    {
+      "term": "ECDSA",
+      "spoken": "E C D S A",
+      "category": "security",
+      "caseSensitive": true
+    },
+    {
+      "term": "SHA",
+      "spoken": "shah",
+      "category": "security",
+      "caseSensitive": true
+    },
+    {
+      "term": "AES",
+      "spoken": "A E S",
+      "category": "security",
+      "caseSensitive": true
+    },
+    {
+      "term": "OCSP",
+      "spoken": "O C S P",
+      "category": "security",
+      "caseSensitive": true
+    },
+    {
+      "term": "CRL",
+      "spoken": "C R L",
+      "category": "security",
+      "caseSensitive": true
+    },
+    {
+      "term": "CSR",
+      "spoken": "C S R",
+      "category": "security",
+      "caseSensitive": true
+    },
+    {
+      "term": "SPF",
+      "spoken": "S P F",
+      "category": "networking",
+      "caseSensitive": true
+    },
+    {
+      "term": "DKIM",
+      "spoken": "D kim",
+      "category": "networking",
+      "caseSensitive": true
+    },
+    {
+      "term": "DMARC",
+      "spoken": "D mark",
+      "category": "networking",
+      "caseSensitive": true
+    },
+    {
+      "term": "PTR",
+      "spoken": "P T R",
+      "category": "networking",
+      "caseSensitive": true
+    },
+    {
+      "term": "MX",
+      "spoken": "M X",
+      "category": "networking",
+      "caseSensitive": true
+    },
+    {
+      "term": "SRV",
+      "spoken": "S R V",
+      "category": "networking",
+      "caseSensitive": true
+    },
+    {
+      "term": "AAAA",
+      "spoken": "quad A",
+      "category": "networking",
+      "caseSensitive": true
+    },
+    {
+      "term": "iDRAC",
+      "spoken": "eye drack",
+      "category": "hardware"
+    },
+    {
+      "term": "iLO",
+      "spoken": "eye low",
+      "category": "hardware",
+      "caseSensitive": true
+    },
+    {
+      "term": "NUMA",
+      "spoken": "noo mah",
+      "category": "hardware",
+      "caseSensitive": true
+    },
+    {
+      "term": "TB4",
+      "spoken": "thunderbolt four",
+      "category": "hardware",
+      "caseSensitive": true
+    },
+    {
+      "term": "iGPU",
+      "spoken": "eye G P U",
+      "category": "hardware"
+    },
+    {
+      "term": "dGPU",
+      "spoken": "D G P U",
+      "category": "hardware"
+    },
+    {
+      "term": "eGPU",
+      "spoken": "E G P U",
+      "category": "hardware"
+    },
+    {
+      "term": "OEM",
+      "spoken": "O E M",
+      "category": "hardware",
+      "caseSensitive": true
+    },
+    {
+      "term": "ODM",
+      "spoken": "O D M",
+      "category": "hardware",
+      "caseSensitive": true
+    },
+    {
+      "term": "SKU",
+      "spoken": "skew",
+      "category": "hardware",
+      "caseSensitive": true
+    },
+    {
+      "term": "SKUs",
+      "spoken": "skews",
+      "category": "hardware",
+      "caseSensitive": true
+    },
+    {
+      "term": "BOM",
+      "spoken": "B O M",
+      "category": "hardware",
+      "caseSensitive": true
+    },
+    {
+      "term": "PCB",
+      "spoken": "P C B",
+      "category": "hardware",
+      "caseSensitive": true
+    },
+    {
+      "term": "SFP",
+      "spoken": "S F P",
+      "category": "networking",
+      "caseSensitive": true
+    },
+    {
+      "term": "RJ45",
+      "spoken": "R J forty five",
+      "category": "networking"
+    },
+    {
+      "term": "QD-OLED",
+      "spoken": "Q D oh led",
+      "category": "hardware"
+    },
+    {
+      "term": "OLED",
+      "spoken": "oh led",
+      "category": "hardware",
+      "caseSensitive": true
+    },
+    {
+      "term": "HDR",
+      "spoken": "H D R",
+      "category": "hardware",
+      "caseSensitive": true
+    },
+    {
+      "term": "SDR",
+      "spoken": "S D R",
+      "category": "hardware",
+      "caseSensitive": true
+    },
+    {
+      "term": "HDMI",
+      "spoken": "H D M I",
+      "category": "hardware"
+    },
+    {
+      "term": "G-Sync",
+      "spoken": "G sync",
+      "category": "hardware"
+    },
+    {
+      "term": "FreeSync",
+      "spoken": "free sync",
+      "category": "hardware"
+    },
+    {
+      "term": "VA-API",
+      "spoken": "V A A P I",
+      "category": "graphics"
+    },
+    {
+      "term": "NVENC",
+      "spoken": "N venk",
+      "category": "graphics"
+    },
+    {
+      "term": "NCCL",
+      "spoken": "nickel",
+      "category": "ai",
+      "caseSensitive": true
+    },
+    {
+      "term": "MTP",
+      "spoken": "M T P",
+      "category": "ai",
+      "caseSensitive": true
+    },
+    {
+      "term": "GQA",
+      "spoken": "G Q A",
+      "category": "ai",
+      "caseSensitive": true
+    },
+    {
+      "term": "MLA",
+      "spoken": "M L A",
+      "category": "ai",
+      "caseSensitive": true
+    },
+    {
+      "term": "TTFB",
+      "spoken": "T T F B",
+      "category": "web",
+      "caseSensitive": true
+    },
+    {
+      "term": "TPS",
+      "spoken": "T P S",
+      "category": "ai",
+      "caseSensitive": true
+    },
+    {
+      "term": "QPS",
+      "spoken": "Q P S",
+      "category": "ops",
+      "caseSensitive": true
+    },
+    {
+      "term": "RPS",
+      "spoken": "R P S",
+      "category": "ops",
+      "caseSensitive": true
+    },
+    {
+      "term": "TFLOPS",
+      "spoken": "teraflops",
+      "category": "hardware"
+    },
+    {
+      "term": "FLOPS",
+      "spoken": "flops",
+      "category": "hardware",
+      "caseSensitive": true
+    },
+    {
+      "term": "TOPS",
+      "spoken": "tops",
+      "category": "hardware",
+      "caseSensitive": true
+    },
+    {
+      "term": "HyDE",
+      "spoken": "hide",
+      "category": "ai",
+      "caseSensitive": true
+    },
+    {
+      "term": "ETL",
+      "spoken": "E T L",
+      "category": "data",
+      "caseSensitive": true
+    },
+    {
+      "term": "ELT",
+      "spoken": "E L T",
+      "category": "data",
+      "caseSensitive": true
+    },
+    {
+      "term": "OLAP",
+      "spoken": "oh lap",
+      "category": "data",
+      "caseSensitive": true
+    },
+    {
+      "term": "OLTP",
+      "spoken": "O L T P",
+      "category": "data",
+      "caseSensitive": true
+    },
+    {
+      "term": "CDC",
+      "spoken": "C D C",
+      "category": "data",
+      "caseSensitive": true
+    },
+    {
+      "term": "CQRS",
+      "spoken": "C Q R S",
+      "category": "data",
+      "caseSensitive": true
+    },
+    {
+      "term": "AMQP",
+      "spoken": "A M Q P",
+      "category": "data",
+      "caseSensitive": true
+    },
+    {
+      "term": "WYSIWYG",
+      "spoken": "wizzy wig",
+      "category": "dev"
+    },
+    {
+      "term": "REPL",
+      "spoken": "repple",
+      "category": "dev",
+      "caseSensitive": true
+    },
+    {
+      "term": "LSP",
+      "spoken": "L S P",
+      "category": "dev",
+      "caseSensitive": true
+    },
+    {
+      "term": "DAP",
+      "spoken": "D A P",
+      "category": "dev",
+      "caseSensitive": true
+    },
+    {
+      "term": "AST",
+      "spoken": "A S T",
+      "category": "dev",
+      "caseSensitive": true
+    },
+    {
+      "term": "ABI",
+      "spoken": "A B I",
+      "category": "dev",
+      "caseSensitive": true
+    },
+    {
+      "term": "JDK",
+      "spoken": "J D K",
+      "category": "dev",
+      "caseSensitive": true
+    },
+    {
+      "term": "JVM",
+      "spoken": "J V M",
+      "category": "dev",
+      "caseSensitive": true
+    },
+    {
+      "term": "CLR",
+      "spoken": "C L R",
+      "category": "dev",
+      "caseSensitive": true
+    },
+    {
+      "term": "PNG",
+      "spoken": "P N G",
+      "category": "media",
+      "caseSensitive": true
+    },
+    {
+      "term": "JPG",
+      "spoken": "jay peg",
+      "category": "media",
+      "caseSensitive": true
+    },
+    {
+      "term": "JPEG",
+      "spoken": "jay peg",
+      "category": "media",
+      "caseSensitive": true
+    },
+    {
+      "term": "WebP",
+      "spoken": "web P",
+      "category": "media"
+    },
+    {
+      "term": "AVIF",
+      "spoken": "A vif",
+      "category": "media"
+    },
+    {
+      "term": "HEIC",
+      "spoken": "H E I C",
+      "category": "media",
+      "caseSensitive": true
+    },
+    {
+      "term": "MKV",
+      "spoken": "M K V",
+      "category": "media",
+      "caseSensitive": true
+    },
+    {
+      "term": "WebM",
+      "spoken": "web M",
+      "category": "media"
+    },
+    {
+      "term": "RTSP",
+      "spoken": "R T S P",
+      "category": "media",
+      "caseSensitive": true
+    },
+    {
+      "term": "RTMP",
+      "spoken": "R T M P",
+      "category": "media",
+      "caseSensitive": true
+    },
+    {
+      "term": "SRT",
+      "spoken": "S R T",
+      "category": "media",
+      "caseSensitive": true
+    },
+    {
+      "term": "ALAC",
+      "spoken": "ay lack",
+      "category": "audio",
+      "caseSensitive": true
+    },
+    {
+      "term": "FIFO",
+      "spoken": "figh foe",
+      "category": "dev",
+      "caseSensitive": true
+    },
+    {
+      "term": "LIFO",
+      "spoken": "ligh foe",
+      "category": "dev",
+      "caseSensitive": true
+    },
+    {
+      "term": "LRU",
+      "spoken": "L R U",
+      "category": "dev",
+      "caseSensitive": true
+    },
+    {
+      "term": "LFU",
+      "spoken": "L F U",
+      "category": "dev",
+      "caseSensitive": true
+    },
+    {
+      "term": "Omawrite",
+      "spoken": "oh mah write",
+      "category": "omarchy"
+    },
+    {
+      "term": "NixFM",
+      "spoken": "Nix F M",
+      "category": "nixfm"
+    },
+    {
+      "term": "Gitleaks",
+      "spoken": "git leaks",
+      "category": "security"
+    },
+    {
+      "term": "CMake",
+      "spoken": "C make",
+      "category": "dev"
     }
   ]
 }

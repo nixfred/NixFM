@@ -156,4 +156,32 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
       'Wait, hold on - did you hear Marcus?',
     );
   });
+
+  test('pronounces tech "IT" / "I.T." as "I T" while preserving shouted pronoun "IT" and Italy "Milan, IT"', () => {
+    expect(prepareForTts('Call your IT department and your IT admin right now', 'am_eric')).toBe(
+      'Call your I T department and your I T admin right now.',
+    );
+    expect(prepareForTts('He worked in IT for years, doing real IT and enterprise IT, plus I.T. support.', 'am_eric')).toBe(
+      'He worked in I T for years, doing real I T and enterprise I T, plus I T support.',
+    );
+    // Shouted pronoun "IT" stays pronoun "It"/"it" (never "I T" and never "Italy")
+    const shout = prepareForTts("DAMN IT! YOU DON'T GET IT! IT'S BROKEN!", 'am_eric');
+    expect(shout).not.toContain('I T');
+    expect(shout).not.toContain('Italy');
+    // Country code Milan, IT still expands to Italy
+    expect(prepareForTts('Shoutout to Milan, IT!', 'am_eric')).toBe('Shoutout to Milan, Italy!');
+    // Newly expanded tech lexicon entries
+    const tech = prepareForTts('Check the EULA on RGMS over RPKI with iSCSI, iDRAC, LUKS, NVENC, TTFB, Cat6a, and WYSIWYG on Lobste.rs', 'am_eric');
+    expect(tech).toContain('you la');
+    expect(tech).toContain('R G M S');
+    expect(tech).toContain('R P K I');
+    expect(tech).toContain('eye scuzzy');
+    expect(tech).toContain('eye drack');
+    expect(tech).toContain('lucks');
+    expect(tech).toContain('N venk');
+    expect(tech).toContain('T T F B');
+    expect(tech).toContain('cat six A');
+    expect(tech).toContain('wizzy wig');
+    expect(tech).toContain('lobsters');
+  });
 });

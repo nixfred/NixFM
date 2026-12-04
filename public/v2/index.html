@@ -2994,12 +2994,15 @@ function armFirstGestureUnlock() {
 
 let reconnectTimer = null;
 let reconnectAttempt = 0;
+let ch2OnDemand = null; // On-demand CH2 track currently playing (overrides live /omarchy.mp3 until Back to Live or CH1)
+let ch2OnDemandEndedHook = null;
 let activeChannel = (() => {
   const sp = new URLSearchParams(location.search);
   return (location.pathname.startsWith('/omarchy') || sp.get('ch') === '2' || sp.has('bside') || sp.has('track')) ? 2 : 1;
 })();
 
 function getActiveStreamPath() {
+  if (activeChannel === 2 && ch2OnDemand && ch2OnDemand.audioUrl) return ch2OnDemand.audioUrl;
   return activeChannel === 2 ? '/omarchy.mp3' : '/stream.mp3';
 }
 
@@ -3013,6 +3016,7 @@ function syncPlayButtons() {
 
 function scheduleStreamReconnect() {
   if (userPaused || isTvMode || reconnectTimer) return;
+  if (activeChannel === 2 && ch2OnDemand) return;
   const delayMs = Math.min(8000, 1000 * Math.pow(2, reconnectAttempt));
   reconnectAttempt = Math.min(4, reconnectAttempt + 1);
   playing = false;
@@ -3021,7 +3025,7 @@ function scheduleStreamReconnect() {
   if (tt) tt.textContent = 'RECONNECTING LIVE STREAM...';
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null;
-    if (userPaused || isTvMode) return;
+    if (userPaused || isTvMode || (activeChannel === 2 && ch2OnDemand)) return;
     audio.src = getActiveStreamPath() + '?ts=' + Date.now();
     startLiveStream(false);
   }, delayMs);
@@ -3031,12 +3035,19 @@ audio.addEventListener('playing', () => {
   reconnectAttempt = 0;
   if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
 });
-audio.addEventListener('error', () => { if (!userPaused) scheduleStreamReconnect(); });
-audio.addEventListener('ended', () => { if (!userPaused) scheduleStreamReconnect(); });
-audio.addEventListener('stalled', () => { if (!userPaused && playing && audio.readyState < 3) scheduleStreamReconnect(); });
+audio.addEventListener('error', () => { if (!userPaused && !(activeChannel === 2 && ch2OnDemand)) scheduleStreamReconnect(); });
+audio.addEventListener('ended', () => {
+  if (userPaused) return;
+  if (activeChannel === 2 && ch2OnDemand) {
+    if (typeof ch2OnDemandEndedHook === 'function') ch2OnDemandEndedHook();
+    return;
+  }
+  scheduleStreamReconnect();
+});
+audio.addEventListener('stalled', () => { if (!userPaused && playing && audio.readyState < 3 && !(activeChannel === 2 && ch2OnDemand)) scheduleStreamReconnect(); });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && !userPaused && !isTvMode) {
-    if (playing && (audio.paused || audio.ended || audio.error)) {
+    if (playing && (audio.paused || audio.ended || audio.error) && !(activeChannel === 2 && ch2OnDemand)) {
       scheduleStreamReconnect();
     }
     pollNowPlaying();
@@ -3049,8 +3060,9 @@ function startLiveStream(isAuto = false) {
   if (!isAuto) userPaused = false;
   ensureAudioContext();
   const wantPath = getActiveStreamPath();
+  const isOnDemand = Boolean(activeChannel === 2 && ch2OnDemand && ch2OnDemand.audioUrl);
   if (!audio.src || !audio.src.includes(wantPath) || audio.ended || audio.error) {
-    audio.src = wantPath + '?ts=' + Date.now();
+    audio.src = isOnDemand ? wantPath : (wantPath + '?ts=' + Date.now());
   }
   audio.play().then(() => {
     playing = true;
@@ -3076,7 +3088,9 @@ function togglePlay() {
   if (playing) {
     userPaused = true;
     audio.pause();
-    audio.src = '';
+    if (!(activeChannel === 2 && ch2OnDemand)) {
+      audio.src = '';
+    }
     playing = false;
     syncPlayButtons();
     autoplayHint?.classList.remove('show');
@@ -5655,11 +5669,16 @@ loadCast().then(() => {
       try { history.replaceState(null, '', targetUrl); } catch {}
     }
 
+    if (changed && nextCh === 1) {
+      ch2OnDemand = null;
+    }
+
     if (changed && playing) {
       const mySeq = ++channelSwitchSeq;
       if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
       audio.pause();
-      audio.src = getActiveStreamPath() + '?ts=' + Date.now();
+      const targetSrc = getActiveStreamPath();
+      audio.src = (activeChannel === 2 && ch2OnDemand) ? targetSrc : (targetSrc + '?ts=' + Date.now());
       audio.play().then(() => {
         if (mySeq !== channelSwitchSeq) return;
         playing = true;
@@ -5707,6 +5726,90 @@ loadCast().then(() => {
     lastVaultRenderKey = '';
     renderCh2Vault();
   }
+
+  function findCh2Item(rotation, num) {
+    if (!ch2State) return null;
+    const isBs = rotation === 'bsides';
+    const arr = isBs ? ch2State.bsides : ch2State.tracks;
+    if (!Array.isArray(arr)) return null;
+    return arr.find((t) => (isBs ? Number(t.bside) : Number(t.track)) === Number(num)) || null;
+  }
+
+  function playCh2Item(rotation, num, switchToStory = true) {
+    const rot = rotation === 'bsides' ? 'bsides' : 'countdown';
+    const item = findCh2Item(rot, num);
+    inspectCh2Item(rot, num, switchToStory);
+    if (!item || !item.audioUrl) return;
+    ch2OnDemand = item;
+    userPaused = false;
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    ensureAudioContext();
+    const mySeq = ++channelSwitchSeq;
+    audio.pause();
+    audio.src = item.audioUrl;
+    audio.currentTime = 0;
+    lastCh2MediaKey = '';
+    lastVaultRenderKey = '';
+    renderCh2HeroAndStory();
+    renderCh2Vault();
+    audio.play().then(() => {
+      if (mySeq !== channelSwitchSeq) return;
+      playing = true;
+      reconnectAttempt = 0;
+      syncPlayButtons();
+      autoplayHint?.classList.remove('show');
+      if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
+      updateCh2ProgressBar();
+    }).catch((err) => {
+      if (mySeq !== channelSwitchSeq || err?.name === 'AbortError') return;
+      playing = false;
+      syncPlayButtons();
+      if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+    });
+  }
+
+  function returnToLiveCh2Broadcast() {
+    const wasOnDemand = Boolean(ch2OnDemand);
+    ch2OnDemand = null;
+    inspectedRef = null;
+    try { history.replaceState(null, '', '/?ch=2'); } catch {}
+    lastCh2MediaKey = '';
+    lastVaultRenderKey = '';
+    renderCh2HeroAndStory();
+    renderCh2Vault();
+    if (wasOnDemand && activeChannel === 2) {
+      userPaused = false;
+      const mySeq = ++channelSwitchSeq;
+      if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+      ensureAudioContext();
+      audio.pause();
+      audio.src = '/omarchy.mp3?ts=' + Date.now();
+      audio.play().then(() => {
+        if (mySeq !== channelSwitchSeq) return;
+        playing = true;
+        reconnectAttempt = 0;
+        syncPlayButtons();
+        if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
+      }).catch(() => {
+        if (mySeq !== channelSwitchSeq) return;
+        playing = false;
+        syncPlayButtons();
+      });
+    }
+  }
+
+  ch2OnDemandEndedHook = () => {
+    if (!ch2OnDemand || !ch2State) { returnToLiveCh2Broadcast(); return; }
+    const isBs = ch2OnDemand.rotation === 'bsides' || ch2OnDemand.bside != null;
+    const arr = isBs ? (ch2State.bsides || []) : (ch2State.tracks || []);
+    const idx = arr.findIndex((t) => isBs ? Number(t.bside) === Number(ch2OnDemand.bside) : Number(t.track) === Number(ch2OnDemand.track));
+    const nextItem = (idx >= 0 && idx + 1 < arr.length) ? arr[idx + 1] : null;
+    if (nextItem && nextItem.audioUrl) {
+      playCh2Item(isBs ? 'bsides' : 'countdown', isBs ? nextItem.bside : nextItem.track, false);
+    } else {
+      returnToLiveCh2Broadcast();
+    }
+  };
 
   function inspectCh2Item(rotation, num, switchToStory = true) {
     inspectedRef = { rotation: rotation === 'bsides' ? 'bsides' : 'countdown', num };
@@ -5795,8 +5898,8 @@ loadCast().then(() => {
       lastCh2AmbientUrl = d.coverUrl;
       ch2AmbientBg.style.backgroundImage = 'url("' + d.coverUrl + '")';
     }
-    const mediaKey = (d.rotation || 'c') + '|' + (d.bside ?? d.track ?? d.id ?? '') + '|' + (d.title || '') + '|' + (d.coverUrl || '');
-    if (activeChannel === 2 && !isInspected && mediaKey !== lastCh2MediaKey && 'mediaSession' in navigator && typeof MediaMetadata !== 'undefined') {
+    const mediaKey = (d.rotation || 'c') + '|' + (d.bside ?? d.track ?? d.id ?? '') + '|' + (d.title || '') + '|' + (d.coverUrl || '') + '|' + (ch2OnDemand ? 'od' : 'live');
+    if (activeChannel === 2 && (!isInspected || Boolean(ch2OnDemand)) && mediaKey !== lastCh2MediaKey && 'mediaSession' in navigator && typeof MediaMetadata !== 'undefined') {
       lastCh2MediaKey = mediaKey;
       try {
         const artAbs = new URL(d.coverUrl || '/art/bumper-cover-01.jpg', window.location.origin).href;
@@ -5826,8 +5929,14 @@ loadCast().then(() => {
 
     const phasePill = document.getElementById('ch2PhasePill');
     const phaseTxt = document.getElementById('ch2PhaseTxt');
+    const isPlayingSelected = Boolean(ch2OnDemand && isInspected);
     if (phasePill && phaseTxt) {
-      if (isInspected) {
+      if (isPlayingSelected) {
+        phasePill.classList.toggle('mic', isBside);
+        phaseTxt.textContent = isBside
+          ? 'NOW PLAYING ON DEMAND · NIX/FM B-SIDES'
+          : 'NOW PLAYING ON DEMAND · OMARCHY COUNTDOWN';
+      } else if (isInspected) {
         phasePill.classList.toggle('mic', isBside);
         phaseTxt.textContent = isBside
           ? 'B-SIDES PREVIEW · LIVE CH 2 STILL ROLLING'
@@ -5993,14 +6102,31 @@ loadCast().then(() => {
 
   function updateCh2ProgressBar() {
     if (!ch2State || !ch2State.now) return;
+    const fill = document.getElementById('ch2ProgFill');
+    const split = document.getElementById('ch2ProgSplit');
+    const meta = document.getElementById('ch2TimeMeta');
+    if (ch2OnDemand) {
+      const total = Math.max(1, Number(audio.duration) || Number(ch2OnDemand.totalDurationSec) || 1);
+      const cur = Math.max(0, Math.min(total, Number(audio.currentTime) || 0));
+      const pct = Math.min(100, (cur / total) * 100);
+      if (fill) fill.style.width = pct.toFixed(1) + '%';
+      if (split) {
+        const introPct = Math.min(95, ((ch2OnDemand.introDurationSec || 0) / total) * 100);
+        split.style.display = introPct > 2 ? 'block' : 'none';
+        split.style.left = introPct.toFixed(1) + '%';
+      }
+      if (meta) {
+        const rotTag = (ch2OnDemand.rotation === 'bsides' || ch2OnDemand.bside != null) ? 'B-SIDES' : 'COUNTDOWN';
+        const stTag = playing ? 'ON DEMAND' : 'PAUSED';
+        meta.textContent = rotTag + ' · ' + stTag + ' · ' + fmtSec(cur) + ' / ' + fmtSec(total) + ' · MP3';
+      }
+      return;
+    }
     const now = ch2State.now;
     const delta = ch2State.live ? Math.max(0, (Date.now() - ch2LastFetchAt) / 1000) : 0;
     const cur = Math.min(now.durationSec || 1, (now.elapsedSec || 0) + delta);
     const total = Math.max(1, now.durationSec || 1);
     const pct = Math.min(100, (cur / total) * 100);
-    const fill = document.getElementById('ch2ProgFill');
-    const split = document.getElementById('ch2ProgSplit');
-    const meta = document.getElementById('ch2TimeMeta');
     if (fill) fill.style.width = pct.toFixed(1) + '%';
     if (split) {
       const introPct = now.kind === 'track' ? Math.min(95, ((now.introDurationSec || 0) / total) * 100) : 0;
@@ -6023,7 +6149,8 @@ loadCast().then(() => {
     const q = (ch2VaultSearch?.value || '').trim().toLowerCase();
     const liveKey = (ch2State.now?.rotation || '') + ':' + (ch2State.now?.bside ?? ch2State.now?.track ?? '');
     const selKey = inspectedRef ? (inspectedRef.rotation + ':' + inspectedRef.num) : '';
-    const renderKey = [vaultRotation, liveKey, selKey, q, list.length, ch2State.available ? 1 : 0].join('|');
+    const odKey = ch2OnDemand ? ((ch2OnDemand.bside != null ? 'bsides:' + ch2OnDemand.bside : 'countdown:' + ch2OnDemand.track)) : '';
+    const renderKey = [vaultRotation, liveKey, selKey, odKey, q, list.length, ch2State.available ? 1 : 0].join('|');
     if (renderKey === lastVaultRenderKey) return;
     lastVaultRenderKey = renderKey;
 
@@ -6051,8 +6178,11 @@ loadCast().then(() => {
         ? (ch2State.now?.rotation === 'bsides' && ch2State.now?.bside === num)
         : (ch2State.now?.rotation !== 'bsides' && ch2State.now?.track === num);
       const isSel = inspectedRef && inspectedRef.rotation === (isBs ? 'bsides' : 'countdown') && inspectedRef.num === num;
-      const cls = 'ch2-vrow' + (isBs ? ' bside' : '') + (isAiring ? ' airing' : '') + (isSel ? ' selected' : '');
-      const liveBadge = isAiring ? ' · <span style="color:#00f5a0;font-weight:800">LIVE</span>' : '';
+      const isOdPlaying = ch2OnDemand && (isBs ? (ch2OnDemand.bside === num) : (ch2OnDemand.bside == null && ch2OnDemand.track === num));
+      const cls = 'ch2-vrow' + (isBs ? ' bside' : '') + ((isOdPlaying || (!ch2OnDemand && isAiring)) ? ' airing' : '') + (isSel ? ' selected' : '');
+      const liveBadge = isOdPlaying
+        ? ' · <span style="color:#ffb84d;font-weight:800">PLAYING</span>'
+        : (isAiring ? ' · <span style="color:#00f5a0;font-weight:800">LIVE</span>' : '');
       const expBadge = t.explicit ? ' · <span style="color:#ff6b7a;font-weight:800">EXPLICIT</span>' : '';
       const prBadge = isBs && t.pr ? (' · PR #' + t.pr) : '';
       const handleBadge = t.xHandle ? (' ' + xHandlePill(t.xHandle, 'sm')) : '';
@@ -6111,12 +6241,7 @@ loadCast().then(() => {
   volSlider?.addEventListener('input', () => {
     if (ch2VolSlider) ch2VolSlider.value = volSlider.value;
   });
-  ch2FollowLiveBtn?.addEventListener('click', () => {
-    inspectedRef = null;
-    try { history.replaceState(null, '', '/?ch=2'); } catch {}
-    renderCh2HeroAndStory();
-    renderCh2Vault();
-  });
+  ch2FollowLiveBtn?.addEventListener('click', () => returnToLiveCh2Broadcast());
   ch2TabStoryBtn?.addEventListener('click', () => setCh2Tab('story'));
   ch2TabVaultBtn?.addEventListener('click', () => setCh2Tab('vault'));
   ch2RotCountdownBtn?.addEventListener('click', () => setVaultRotation('countdown'));
@@ -6142,7 +6267,7 @@ loadCast().then(() => {
     if (!row) return;
     const rot = row.getAttribute('data-rot') || 'countdown';
     const num = Number(row.getAttribute('data-num'));
-    inspectCh2Item(rot, num, true);
+    playCh2Item(rot, num, true);
   });
   ch2ModalCloseBtn?.addEventListener('click', closeVideoModal);
   ch2Modal?.addEventListener('click', (ev) => {
@@ -6168,13 +6293,13 @@ loadCast().then(() => {
     const bBtn = ev.target.closest('[data-bms]');
     if (bBtn) {
       const num = Number(bBtn.getAttribute('data-bms'));
-      if (num >= 1 && num <= 99) inspectCh2Item('bsides', num, true);
+      if (num >= 1 && num <= 99) playCh2Item('bsides', num, true);
       return;
     }
     const btn = ev.target.closest('[data-ms]');
     if (!btn) return;
     const num = Number(btn.getAttribute('data-ms'));
-    if (num >= 1 && num <= 33) inspectCh2Item('countdown', num, true);
+    if (num >= 1 && num <= 33) playCh2Item('countdown', num, true);
   });
 
   window.addEventListener('keydown', (ev) => {

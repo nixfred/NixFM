@@ -155,6 +155,43 @@ export function scrubNonLatinForSpeech(text: string): string {
     .trim();
 }
 
+function expandTechIT(text: string): string {
+  // Information Technology "IT" / "I.T." -> spoken "I T" BEFORE normalizeAllCapsForTts(),
+  // without breaking shouted ALL-CAPS pronoun "IT" ("DAMN IT", "YOU DON'T GET IT!", "IT'S BROKEN").
+  let s = text.replace(/\bI\.T\.(?=\s|$|[.,!?;:])/g, 'I T');
+  const IT_NOUNS =
+    '(?:department|departments|dept|team|teams|guy|guys|gal|gals|staff|support|admin|admins|' +
+    'administrator|administrators|engineer|engineers|ops|operations|infra|infrastructure|' +
+    'helpdesk|help\\s+desk|desk|shop|shops|budget|budgets|manager|managers|director|directors|' +
+    'exec|execs|executive|executives|leader|leaders|leadership|security|sec|audit|audits|' +
+    'consulting|consultant|consultants|pro|pros|professional|professionals|folks|people|person|' +
+    'crowd|world|industry|sector|career|careers|job|jobs|work|worker|workers|stack|ticket|tickets|' +
+    'policy|policies|governance|compliance|vendor|vendors|asset|assets|service|services|management|' +
+    'specialist|specialists|architect|architects|guru|gurus|nerd|nerds|geek|geeks|closet|room|' +
+    'rack|racks|squad|crew|division|group|unit|org|organization|backbone|pipeline|automation|' +
+    'monitoring|tooling|spend|spending|bill|bills|hardware|software|systems?|network|networking|' +
+    'strategy|roadmap|portal|project|projects|migration|outage|incident|queue|backlog|tech|techs)';
+  // 1. "IT <tech/org noun>" (case-sensitive IT so lowercase "it works" stays untouched!)
+  s = s.replace(new RegExp(`\\bIT(?=\\s+${IT_NOUNS}\\b)`, 'g'), 'I T');
+  // 2. "<IT qualifier> IT" when NOT inside an ALL-CAPS shouted clause
+  const IT_QUAL =
+    '(?:real|corporate|enterprise|shadow|legacy|modern|traditional|old[- ]school|in[- ]house|' +
+    'internal|external|managed|outsourced|central|centralized|small[- ]business|healthcare|' +
+    'hospital|school|campus|government|federal|bank|retail|actual|worked\\s+in|working\\s+in|' +
+    'works\\s+in|work\\s+in|years\\s+in|career\\s+in|job\\s+in|background\\s+in|veteran\\s+in|' +
+    'life\\s+in|survive\\s+in|from\\s+home\\s+in|stuck\\s+in|head\\s+of|VP\\s+of|director\\s+of|' +
+    'chief\\s+of)';
+  s = s.replace(
+    new RegExp(`\\b(${IT_QUAL})\\s+IT\\b(?![’']s\\b)(?!\\s+[A-Z]{2,}\\b)`, 'g'),
+    (full, qual: string) => {
+      // Skip if the qualifier itself was shouted ALL-CAPS (e.g. "REAL IT")
+      if (/^[A-Z\s-]+$/.test(qual) && qual !== 'VP of') return full;
+      return `${qual} I T`;
+    },
+  );
+  return s;
+}
+
 function normalizeAllCapsForTts(text: string): string {
   // Prevent PocketTTS from spelling stray ALL-CAPS words like CARO, JANE, VOLT, SLAM letter-by-letter.
   return text.replace(/\b([A-Z]{2,})\b/g, (word) => {
@@ -430,9 +467,9 @@ export function expandSpokenGeoAbbreviations(text: string): string {
       return country ? `${city}, ${country}` : full;
     },
   );
-  // 2. "City, <US_STATE>" or "City <US_STATE>" (followed by comma/period/exclamation/question/closing paren/end or "and"/"in"/"right")
+  // 2. "City, <US_STATE>" or "City <US_STATE>" (Title-Case city only so shouted ALL-CAPS like "DAMN IT!" never becomes "Damn, Italy!")
   s = s.replace(
-    /(\b[A-Z][A-Za-z.'-]+(?:\s+[A-Z][A-Za-z.'-]+){0,2})(?:,\s*|\s+)([A-Z]{2})(?=(?:[,.;:!?)}\]]|\s+(?:and|or|in|on|from|right|tuning|checking|listening|tonight|today|this|for|with|at|out|over)\b|$))/g,
+    /(\b[A-Z][a-z.'-]+(?:\s+[A-Z][a-z.'-]+){0,2})(?:,\s*|\s+)([A-Z]{2})(?=(?:[,.;:!?)}\]]|\s+(?:and|or|in|on|from|right|tuning|checking|listening|tonight|today|this|for|with|at|out|over)\b|$))/g,
     (full, city: string, code: string) => {
       if (US_STATE_NAMES[code]) return `${city}, ${US_STATE_NAMES[code]}`;
       if (COUNTRY_CODE_NAMES[code]) return `${city}, ${COUNTRY_CODE_NAMES[code]}`;
@@ -621,6 +658,9 @@ export function prepareForTts(raw: string, _voice = ''): string {
 
   // Expand US state & country abbreviations ("Rocklin, CA" -> "Rocklin, California") BEFORE downcasing ALL-CAPS
   text = expandSpokenGeoAbbreviations(text);
+
+  // Convert Information Technology "IT" / "I.T." -> "I T" BEFORE downcasing stray ALL-CAPS words
+  text = expandTechIT(text);
 
   // Normalize stray ALL-CAPS words (CARO, JANE, VOLT, SLAM) before lexicon pass
   text = normalizeAllCapsForTts(text);

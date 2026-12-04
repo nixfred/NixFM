@@ -556,7 +556,7 @@
 </style>
 </head>
 <body>
-<audio id="teslaAudio" preload="none" playsinline></audio>
+<audio id="teslaAudio" preload="auto" autoplay playsinline></audio>
 
 <div class="t-shell">
   <!-- COMPACT SINGLE-ROW TOP BAR -->
@@ -868,8 +868,28 @@
   let isBossViewer = false;
   let bookmarkedIds = new Set();
   let artBadgeBase = 'ON AIR';
+  let ch2OnDemand = null;
+  let unlockArmed = false;
 
   const streamPath = () => (activeCh === 2 ? '/omarchy.mp3' : '/stream.mp3');
+
+  function armAutoPlayUnlock() {
+    if (unlockArmed) return;
+    unlockArmed = true;
+    const unlock = (ev) => {
+      unlockArmed = false;
+      window.removeEventListener('pointerdown', unlock, true);
+      window.removeEventListener('touchstart', unlock, true);
+      window.removeEventListener('keydown', unlock, true);
+      if (userPaused || playing) return;
+      if (ev?.target && (ev.target === playBtn || playBtn.contains(ev.target))) return;
+      if (activeCh === 2 && ch2OnDemand) playCh2Track(ch2OnDemand, false);
+      else startStream(true, false);
+    };
+    window.addEventListener('pointerdown', unlock, { capture: true });
+    window.addEventListener('touchstart', unlock, { capture: true });
+    window.addEventListener('keydown', unlock, { capture: true });
+  }
 
   function syncTransportUi() {
     document.body.classList.toggle('is-playing', playing);
@@ -880,10 +900,28 @@
     syncLibLiveBar();
   }
 
-  function startStream(forceFresh = false) {
+  function startStream(forceFresh = false, isAuto = false) {
     if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
     if (waitingTimer) { clearTimeout(waitingTimer); waitingTimer = null; }
-    userPaused = false;
+    if (isAuto && userPaused) return;
+    if (!isAuto) userPaused = false;
+    if (activeCh === 2 && ch2OnDemand && ch2OnDemand.audioUrl) {
+      if (!audio.src || !audio.src.includes(ch2OnDemand.audioUrl) || audio.ended || audio.error) {
+        audio.src = ch2OnDemand.audioUrl;
+      }
+      audio.play().then(() => {
+        playing = true;
+        reconnectAttempt = 0;
+        syncTransportUi();
+        if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
+      }).catch(() => {
+        playing = false;
+        syncTransportUi();
+        if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+        if (isAuto) armAutoPlayUnlock();
+      });
+      return;
+    }
     const want = streamPath();
     if (forceFresh || !audio.src || !audio.src.includes(want) || audio.ended || audio.error) {
       audio.src = want + '?tesla=' + Date.now();
@@ -897,6 +935,10 @@
       playing = false;
       syncTransportUi();
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+      if (isAuto) {
+        armAutoPlayUnlock();
+        toast('Tap anywhere or press wheel to start live audio');
+      }
     });
   }
 
@@ -905,8 +947,10 @@
     if (waitingTimer) { clearTimeout(waitingTimer); waitingTimer = null; }
     if (byUser) userPaused = true;
     try { audio.pause(); } catch {}
-    audio.removeAttribute('src');
-    try { audio.load(); } catch {}
+    if (!(activeCh === 2 && ch2OnDemand)) {
+      audio.removeAttribute('src');
+      try { audio.load(); } catch {}
+    }
     playing = false;
     syncTransportUi();
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
@@ -914,6 +958,7 @@
 
   function scheduleReconnect() {
     if (userPaused || reconnectTimer) return;
+    if (activeCh === 2 && ch2OnDemand) return;
     const delay = Math.min(6000, 1000 * Math.pow(2, reconnectAttempt));
     reconnectAttempt = Math.min(4, reconnectAttempt + 1);
     playing = false;
@@ -929,20 +974,27 @@
   });
   audio.addEventListener('pause', () => { if (playing && !userPaused && !audio.ended) { playing = false; syncTransportUi(); } });
   audio.addEventListener('waiting', () => {
-    if (userPaused || waitingTimer) return;
+    if (userPaused || waitingTimer || (activeCh === 2 && ch2OnDemand)) return;
     waitingTimer = setTimeout(() => { waitingTimer = null; if (!userPaused && audio.readyState < 3) scheduleReconnect(); }, 6000);
   });
-  audio.addEventListener('error', () => { if (!userPaused) scheduleReconnect(); });
-  audio.addEventListener('ended', () => { if (!userPaused) scheduleReconnect(); });
-  audio.addEventListener('stalled', () => { if (!userPaused && playing && audio.readyState < 3) scheduleReconnect(); });
-  window.addEventListener('online', () => { if (!userPaused && !playing) startStream(true); });
+  audio.addEventListener('error', () => { if (!userPaused && !(activeCh === 2 && ch2OnDemand)) scheduleReconnect(); });
+  audio.addEventListener('ended', () => {
+    if (userPaused) return;
+    if (activeCh === 2 && ch2OnDemand) {
+      playNextCh2OnDemand();
+      return;
+    }
+    scheduleReconnect();
+  });
+  audio.addEventListener('stalled', () => { if (!userPaused && playing && audio.readyState < 3 && !(activeCh === 2 && ch2OnDemand)) scheduleReconnect(); });
+  window.addEventListener('online', () => { if (!userPaused && !playing) startStream(true, true); });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       pollState();
-      if (!userPaused && playing && (audio.paused || audio.ended || audio.error)) startStream(true);
+      if (!userPaused && (audio.paused || audio.ended || audio.error)) startStream(true, true);
     }
   });
-  playBtn.addEventListener('click', () => { if (playing) stopStream(true); else startStream(true); });
+  playBtn.addEventListener('click', () => { if (playing) stopStream(true); else startStream(false, false); });
 
   function setArtwork(url) {
     const src = url || '/v2/studio-hero-default.jpg';
@@ -966,8 +1018,9 @@
     document.getElementById('ch2Tabs').style.display = activeCh === 2 ? 'grid' : 'none';
     activatePanel(activeCh === 1 ? 'pOnAir' : 'pCh2Story');
     if (changed) {
+      if (nextCh === 1) { ch2OnDemand = null; inspectedCh2Item = null; }
       toast(activeCh === 2 ? 'CH 2 · Omarchy Radio' : 'CH 1 · NIX/FM Talk');
-      if (autoPlayIfPlaying && playing) startStream(true);
+      if (autoPlayIfPlaying && (playing || !userPaused)) startStream(true);
     }
     if (activeCh === 2) { pollCh2(); if (lastCh2Data) renderCh2(lastCh2Data); }
     else { pollCh1(); if (lastCh1Data) renderCh1(lastCh1Data); }
@@ -1163,6 +1216,14 @@
   }
 
   function tickCaptionSync() {
+    if (activeCh === 2 && ch2OnDemand) {
+      const dur = Math.max(1, Number(audio.duration) || Number(ch2OnDemand.totalDurationSec) || 1);
+      const cur = Math.max(0, Math.min(dur, Number(audio.currentTime) || 0));
+      document.getElementById('tElapsed').textContent = fmtTime(cur);
+      document.getElementById('tDuration').textContent = fmtTime(dur);
+      document.getElementById('tProgFill').style.width = Math.min(100, (cur / dur) * 100).toFixed(1) + '%';
+      return;
+    }
     if (activeCh !== 1 || !lastSeg) return;
     const dur = Math.max(1, Number(lastSeg.durationSec) || 1);
     const est = Math.max(0, Math.min(dur, segAnchorElapsed + (Date.now() - segAnchorMs) / 1000 - segDelaySec));
@@ -1196,6 +1257,77 @@
 
   // === CH 2 OMARCHY ===
   let inspectedCh2Item = null;
+  function renderCh2HeroFor(item, isOnDemand) {
+    if (!item) return;
+    artBadgeBase = isOnDemand
+      ? (item.bside ? ('PLAYING B-SIDE #' + item.bside) : ('PLAYING #' + (item.track || '--')))
+      : (item.bside ? ('B-SIDE #' + item.bside) : ('#' + (item.track || '--') + ' OMARCHY'));
+    document.getElementById('tTitle').textContent = item.title || 'Official Omarchy Radio';
+    setArtwork(item.coverUrl || '/art/bumper-cover-01.jpg');
+    document.getElementById('tHostsLine').innerHTML =
+      '<span class="t-host-chip speaking">' + esc(item.artist || 'DJ nixfred') + '</span>' +
+      (isOnDemand
+        ? '<span class="t-host-chip">ON DEMAND</span>'
+        : (lastCh2Data?.next ? '<span class="t-host-chip">Next: ' + esc(lastCh2Data.next.title) + '</span>' : ''));
+    if (!isOnDemand) {
+      document.getElementById('tElapsed').textContent = fmtTime(item.elapsedSec || 0);
+      document.getElementById('tDuration').textContent = fmtTime(item.durationSec || 0);
+      document.getElementById('tProgFill').style.width = Math.min(100, Number(item.progressPct) || 0).toFixed(1) + '%';
+    }
+    const prefix = item.bside ? ('B-SIDE #' + item.bside + ' ') : (item.track ? ('#' + item.track + ' ') : '');
+    updateMediaMeta(prefix + (item.title || 'Omarchy Radio'), item.artist || 'DJ nixfred', item.coverUrl);
+    syncTransportUi();
+  }
+
+  function playCh2Track(item, showToast = true) {
+    if (!item || !item.audioUrl) return;
+    ch2OnDemand = item;
+    inspectedCh2Item = item;
+    userPaused = false;
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    if (waitingTimer) { clearTimeout(waitingTimer); waitingTimer = null; }
+    renderCh2HeroFor(item, true);
+    renderCh2Story(item, true);
+    activatePanel('pCh2Story');
+    ch2TrackKey = '';
+    if (lastCh2Data) renderCh2(lastCh2Data);
+    audio.src = item.audioUrl;
+    audio.currentTime = 0;
+    audio.play().then(() => {
+      playing = true;
+      reconnectAttempt = 0;
+      syncTransportUi();
+      if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
+      if (showToast) toast('Playing: ' + (item.title || 'Track'));
+    }).catch(() => {
+      playing = false;
+      syncTransportUi();
+      if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+      armAutoPlayUnlock();
+    });
+  }
+
+  function playNextCh2OnDemand() {
+    if (!ch2OnDemand || !lastCh2Data) { returnToLiveCh2(); return; }
+    const isBs = Boolean(ch2OnDemand.bside != null);
+    const list = isBs ? (lastCh2Data.bsides || []) : (lastCh2Data.tracks || []);
+    const idx = list.findIndex((x) => isBs ? Number(x.bside) === Number(ch2OnDemand.bside) : Number(x.track) === Number(ch2OnDemand.track));
+    const nextItem = (idx >= 0 && idx + 1 < list.length) ? list[idx + 1] : null;
+    if (nextItem && nextItem.audioUrl) playCh2Track(nextItem, false);
+    else returnToLiveCh2();
+  }
+
+  function returnToLiveCh2() {
+    ch2OnDemand = null;
+    inspectedCh2Item = null;
+    ch2TrackKey = '';
+    if (lastCh2Data) renderCh2(lastCh2Data);
+    if (activeCh === 2) {
+      toast('Back to Live CH 2');
+      startStream(true, false);
+    }
+  }
+
   function renderCh2Story(item, isInspected) {
     const box = document.getElementById('ch2StoryScroll');
     if (!item) { box.innerHTML = '<div class="ch2-hook">Loading Omarchy Radio...</div>'; return; }
@@ -1203,53 +1335,43 @@
     const hook = item.djHook ||
       (item.bside ? lastCh2Data?.bsides?.find((x) => Number(x.bside) === Number(item.bside))?.djHook : lastCh2Data?.tracks?.find((x) => Number(x.track) === Number(item.track))?.djHook) || '';
     box.innerHTML =
-      (isInspected ? '<button type="button" id="ch2LiveReset" class="t-tool-btn" style="align-self:flex-start;border-color:var(--amber);color:var(--amber)">&larr; BACK TO LIVE</button>' : '') +
-      '<div class="t-sec-hdr"><span>' + esc(label) + ' &middot; ' + esc(item.artist || '') + '</span></div>' +
+      ((isInspected || ch2OnDemand) ? '<button type="button" id="ch2LiveReset" class="t-tool-btn" style="align-self:flex-start;border-color:var(--amber);color:var(--amber)">&larr; BACK TO LIVE CH 2</button>' : '') +
+      '<div class="t-sec-hdr"><span>' + esc(label) + ' &middot; ' + esc(item.artist || '') + (ch2OnDemand ? ' &middot; ON DEMAND' : '') + '</span></div>' +
       '<div class="ch2-hook">' + esc(item.title || '') + (hook ? (' — ' + esc(hook)) : '') + '</div>' +
       (item.lyricHighlight ? '<div class="ch2-lyric">' + esc(item.lyricHighlight) + '</div>' : '') +
       (item.backstory ? '<div class="ch2-backstory">' + esc(item.backstory) + '</div>' : '');
-    document.getElementById('ch2LiveReset')?.addEventListener('click', () => {
-      inspectedCh2Item = null;
-      if (lastCh2Data?.now) renderCh2Story(lastCh2Data.now, false);
-    });
+    document.getElementById('ch2LiveReset')?.addEventListener('click', () => returnToLiveCh2());
   }
 
   let ch2TrackKey = '';
   function renderCh2(d) {
     lastCh2Data = d;
     const now = d.now;
-    if (activeCh === 2 && now) {
-      artBadgeBase = now.bside ? ('B-SIDE #' + now.bside) : ('#' + (now.track || '--') + ' OMARCHY');
-      document.getElementById('tTitle').textContent = now.title || 'Official Omarchy Radio';
-      setArtwork(now.coverUrl || '/art/bumper-cover-01.jpg');
-      document.getElementById('tHostsLine').innerHTML =
-        '<span class="t-host-chip speaking">' + esc(now.artist || 'DJ nixfred') + '</span>' +
-        (d.next ? '<span class="t-host-chip">Next: ' + esc(d.next.title) + '</span>' : '');
-      document.getElementById('tElapsed').textContent = fmtTime(now.elapsedSec || 0);
-      document.getElementById('tDuration').textContent = fmtTime(now.durationSec || 0);
-      document.getElementById('tProgFill').style.width = Math.min(100, Number(now.progressPct) || 0).toFixed(1) + '%';
+    if (activeCh === 2 && now && !ch2OnDemand) {
+      renderCh2HeroFor(now, false);
       if (!inspectedCh2Item) renderCh2Story(now, false);
-      updateMediaMeta((now.track ? '#' + now.track + ' ' : '') + (now.title || 'Omarchy Radio'), now.artist || 'DJ nixfred', now.coverUrl);
-      syncTransportUi();
     }
-    const k = (now?.id || '') + '|' + (d.tracks?.length || 0);
+    const selKey = ch2OnDemand ? (ch2OnDemand.bside != null ? 'b:' + ch2OnDemand.bside : 't:' + ch2OnDemand.track) : '';
+    const k = (now?.id || '') + '|' + (d.tracks?.length || 0) + '|' + selKey;
     if (k !== ch2TrackKey) {
       ch2TrackKey = k;
       document.getElementById('ch2CountScroll').innerHTML = (d.tracks || []).map((t) => {
         const isLive = now && !now.bside && Number(now.track) === Number(t.track);
-        return '<div class="tr-row' + (isLive ? ' live' : '') + '" data-ch2t="' + esc(t.track) + '">' +
+        const isPlayingSel = ch2OnDemand && ch2OnDemand.bside == null && Number(ch2OnDemand.track) === Number(t.track);
+        return '<div class="tr-row' + ((isPlayingSel || (!ch2OnDemand && isLive)) ? ' live' : '') + '" data-ch2t="' + esc(t.track) + '">' +
           '<span class="tr-num">#' + String(t.track).padStart(2, '0') + '</span>' +
           '<img class="tr-thumb" loading="lazy" src="' + esc(t.coverUrl || '/art/bumper-cover-01.jpg') + '" alt="">' +
           '<div class="tr-info"><div class="tr-t">' + esc(t.title) + '</div><div class="tr-a">' + esc(t.artist) + '</div></div>' +
-          '<span class="q-dur">' + (isLive ? 'LIVE' : fmtTime(t.totalDurationSec)) + '</span></div>';
+          '<span class="q-dur">' + (isPlayingSel ? 'PLAYING' : (isLive ? 'LIVE' : fmtTime(t.totalDurationSec))) + '</span></div>';
       }).join('');
       document.getElementById('ch2BsidesScroll').innerHTML = (d.bsides || []).map((b) => {
         const isLive = now && Number(now.bside) === Number(b.bside);
-        return '<div class="tr-row' + (isLive ? ' live' : '') + '" data-ch2b="' + esc(b.bside) + '">' +
+        const isPlayingSel = ch2OnDemand && Number(ch2OnDemand.bside) === Number(b.bside);
+        return '<div class="tr-row' + ((isPlayingSel || (!ch2OnDemand && isLive)) ? ' live' : '') + '" data-ch2b="' + esc(b.bside) + '">' +
           '<span class="tr-num">B' + String(b.bside).padStart(2, '0') + '</span>' +
           '<img class="tr-thumb" loading="lazy" src="' + esc(b.coverUrl || '/art/bside-cover-01.jpg') + '" alt="">' +
           '<div class="tr-info"><div class="tr-t">' + esc(b.title) + '</div><div class="tr-a">' + esc(b.artist) + '</div></div>' +
-          '<span class="q-dur">' + (isLive ? 'LIVE' : fmtTime(b.totalDurationSec)) + '</span></div>';
+          '<span class="q-dur">' + (isPlayingSel ? 'PLAYING' : (isLive ? 'LIVE' : fmtTime(b.totalDurationSec))) + '</span></div>';
       }).join('');
     }
   }
@@ -1257,13 +1379,13 @@
     const row = e.target.closest?.('[data-ch2t]');
     if (!row || !lastCh2Data?.tracks) return;
     const tr = lastCh2Data.tracks.find((x) => String(x.track) === row.getAttribute('data-ch2t'));
-    if (tr) { inspectedCh2Item = tr; renderCh2Story(tr, true); activatePanel('pCh2Story'); }
+    if (tr) playCh2Track(tr, true);
   });
   document.getElementById('ch2BsidesScroll').addEventListener('click', (e) => {
     const row = e.target.closest?.('[data-ch2b]');
     if (!row || !lastCh2Data?.bsides) return;
     const bs = lastCh2Data.bsides.find((x) => String(x.bside) === row.getAttribute('data-ch2b'));
-    if (bs) { inspectedCh2Item = bs; renderCh2Story(bs, true); activatePanel('pCh2Story'); }
+    if (bs) playCh2Track(bs, true);
   });
 
   async function loadCast() {
@@ -1570,9 +1692,10 @@
     else if (e.key === 'MediaTrackPrevious') { e.preventDefault(); switchChannel(activeCh === 1 ? 2 : 1); }
   });
 
-  // Boot!
+  // Boot & Autoplay in Tesla Browser!
   loadCast();
   switchChannel(activeCh, false);
+  startStream(true, true);
   setInterval(pollState, 3000);
 })();
 </script>
