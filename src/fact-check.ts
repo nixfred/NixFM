@@ -1,5 +1,6 @@
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { formatSpokenOmarchyVersion } from './omarchy-grounding.ts';
 
 /**
  * Station-Wide Self-Fact-Checking & Canonical Truth Engine for NIX/FM.
@@ -252,7 +253,7 @@ export function buildCanonicalFactAnchor(now = new Date()): string {
     `- "LARRY V6" CLARIFICATION: "LARRY V6" on larry.nixfred.com is simply the 6th website edition of Larry's webpage — NOT his age!`,
     `- LARRY'S MEMORY: LGMS (Larry Global Memory System) is a centralized Bun + TypeScript + SQLite HTTP and MCP shared memory server — NEVER call it "file sync".`,
     `- HEX (THE SERVER ALL THE HOSTS & LARRY LIVE ON): "hex" is Fred Nix's quiet Proxmox virtualization server — a Minisforum MS-S1 MAX with 128 GB of unified memory and a Radeon 8060S GPU — that EVERY NIX/FM host, Larry's radio brain, the broadcast VMs, and the local Ollama models all share and run on together! (Never reveal private LAN/Tailscale IPs, ports, or SSH details, and never have Larry act like he isn't on hex too.)`,
-    `- FRED NIX & OMARCHY: Fred Nix (username "nixfred" comes from his real name Fred Nix, NEVER NixOS) is an Atlanta AI Infrastructure Architect with 20+ years of experience. DHH and Basecamp created Omarchy Linux (pronounced "Oh-mah-chee", current release 4.6rc1, NOT 3.x); Fred uses Omarchy daily and builds open-source plugins/apps for it, and NEVER claims to have created or maintain Omarchy.`,
+    `- FRED NIX & OMARCHY: Fred Nix (username "nixfred" comes from his real name Fred Nix, NEVER NixOS) is an Atlanta AI Infrastructure Architect with 20+ years of experience. DHH and Basecamp created Omarchy Linux (github.com/omacom/omarchy, pronounced "Oh-mah-chee", current latest release ${formatSpokenOmarchyVersion()}, NOT 3.x); Fred uses Omarchy daily and builds open-source plugins/apps for it, and NEVER claims to have created or maintain Omarchy.`,
     `- SELF-CONSISTENCY LAW: Before finishing a script, verify that EVERY date, age, version number, and attribution is 100% mathematically consistent across all turns in the dialogue.`,
   ].join('\n');
 }
@@ -479,7 +480,7 @@ export function detectDeterministicFactErrors(
       issues.push({
         turnIndex: i,
         code: 'outdated-omarchy-version',
-        detail: 'Cited outdated Omarchy 3.x as current release (current is 4.6rc1).',
+        detail: `Cited outdated Omarchy 3.x as current release (current is ${formatSpokenOmarchyVersion()}).`,
         snippet: m[0]!,
       });
     }
@@ -608,7 +609,7 @@ export function applyDeterministicFactFallback<T extends FactCheckTurn>(
         'nixfred comes from Fred Nix\'s real name',
       );
     } else if (issue.code === 'outdated-omarchy-version') {
-      t.text = t.text.replace(/\b(current|latest|newest)(\s+omarchy(?:\s+linux)?\s+(?:release\s+is\s+|version\s+is\s+)?)3\.\d+/gi, '$1$24.6rc1');
+      t.text = t.text.replace(/\b(current|latest|newest)(\s+omarchy(?:\s+linux)?\s+(?:release\s+is\s+|version\s+is\s+)?)3\.\d+/gi, `$1$2${formatSpokenOmarchyVersion()}`);
     } else if (issue.code === 'absurd-real-world-logic') {
       t.text = t.text
         .replace(/\b(?:fridge|refrigerator|freezer)\b([^.!?]{0,65}\b(?:make|making|burn|pop)\s+toast\b)/gi, 'toaster$1')

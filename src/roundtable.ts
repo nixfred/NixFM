@@ -8,6 +8,7 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CORE_CAST_PROFILES, type CastProfile } from './cast-lore.ts';
 import { buildCanonicalFactAnchor, factCheckScriptTurns, type FactCheckLlmFn } from './fact-check.ts';
+import { formatSpokenOmarchyVersion } from './omarchy-grounding.ts';
 import type { HostInfo, SegmentMeta, SpeakerSlot, TranscriptLine } from './producer.ts';
 import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
 import { formatPromptSfxPalette, VALID_SFX_KINDS, type SfxKind } from './sfx-library.ts';
@@ -418,7 +419,7 @@ FORMAT & PACING RULES (STRICT — DO NOT RAMBLE!):
 - REAL-WORLD LOGIC: Every everyday analogy or metaphor must make real-world physical sense (toasters make toast, fridges keep food cold).
 - LEAN INTO EVERY HOST'S DISTINCT PERSONALITY (Stuart's deadpan existential dread, Anna's bubbly triple-matcha joy, Nora's always-right red-string conspiracy theories with receipts, Devon's grumpy bare-metal fuse, Vera's fiery synthwave comebacks, Claire's icy security snipes, Maya's couture UX drama, Marcus's exhausted referee sighs, Larry's deadpan lizard pot-stirring) AND weave in real callbacks from the LIVE STUDIO CONTEXT below!
 - NEVER mention dollar prices, private IPs, secrets, BlueAlly, Nutanix, or Daniel Miessler. NEVER imply Fred created Omarchy (DHH & Basecamp created Omarchy).
-- Current Omarchy Linux version is 4.6rc1. Larry was named January 8, 2026 (under 1 year old).
+- Current Omarchy Linux version is ${formatSpokenOmarchyVersion()}. Larry was named January 8, 2026 (under 1 year old).
 - Speak crisp, natural, contractions-heavy spoken radio English with punchy pacing (!, ?, ...).`;
 
   const prompt = [

@@ -1,5 +1,6 @@
 // Broadcast speech cleanup & universal URL/domain/tech-term pronunciation for natural human TTS.
 import techLexicon from './tech-pronunciation.json' with { type: 'json' };
+import { formatSpokenOmarchyVersion } from './omarchy-grounding.ts';
 
 interface TechLexiconEntry {
   term: string;
@@ -90,12 +91,13 @@ const KNOWN_ACRONYMS = new Set([
   'CD', 'SSD', 'HDD', 'NVME', 'FPS', 'SDK', 'IDE', 'RAG', 'TTS', 'SFX', 'MP3',
   'WAV', 'RSS', 'OG', 'CEO', 'CTO', 'CFO', 'AWS', 'GCP', 'LAN', 'WAN', 'NAS',
   'LXC', 'KVM', 'ZFS', 'RPM', 'ISO', 'USB', 'HDMI', 'PCI', 'ATX', 'DIY', 'FAQ',
-  'DM', 'DMS', 'X', 'NIX', 'PM', 'KB', 'MB', 'GB', 'TB', 'RC1', 'RC2', 'SC26',
+  'DM', 'DMS', 'X', 'NIX', 'PM', 'KB', 'MB', 'GB', 'TB', 'RC1', 'RC2', 'RC3', 'RC4', 'SC26',
   'DHH', 'GNU', 'GPL', 'MIT', 'BSD', 'ARM', 'AMD', 'IBM', 'HP', 'LG', 'TV', 'QR',
   'RFC', 'EOF', 'PID', 'UUID', 'JWT', 'OAuth', 'CORS', 'CSRF', 'XSS', 'CVE', 'DDOS',
   'NPU', 'TPU', 'ASIC', 'FPGA', 'BIOS', 'UEFI', 'GRUB', 'EFI', 'ACPI', 'DRM', 'KMS',
   'VRR', 'HDR', 'SDR', 'OLED', 'LCD', 'DPI', 'HID', 'BT', 'BLE', 'NFC', 'GPS',
   'RTMP', 'HLS', 'DASH', 'WEBRTC', 'SIP', 'SMTP', 'IMAP', 'POP3', 'FTP', 'SFTP',
+  'IOMMU', 'HSM', 'DMA', 'DKMS', 'MOK', 'MOKS', 'OOM', 'UCM', 'DTB', 'DTBS', 'XBOOTLDR',
 ]);
 
 // Protect every ALL-CAPS lexicon entry (ONNX, CUDA, QEMU, WASM, VLAN, DHCP, PQC, HNDL, etc.)
@@ -120,8 +122,8 @@ export function stripMarkdownLinks(text: string): string {
 }
 
 export function sanitizeStaleVersions(text: string): string {
-  // Ground truth: current Omarchy Linux version is 4.6rc1. Never let hosts cite outdated 3.x versions (like 3.14).
-  return text.replace(/\bOmarchy\s+(?:v|version\s+)?3(?:\.\d+){1,2}(?:[-a-z0-9]*)?\b/gi, 'Omarchy 4.6rc1');
+  // Ground truth: live upstream Omarchy Linux version (never let hosts cite outdated 3.x versions like 3.14).
+  return text.replace(/\bOmarchy\s+(?:v|version\s+)?3(?:\.\d+){1,2}(?:[-a-z0-9]*)?\b/gi, `Omarchy ${formatSpokenOmarchyVersion()}`);
 }
 
 // Final script safety boundary before English TTS (inspired by SUB/WAVE spoken-script-policy #2432):

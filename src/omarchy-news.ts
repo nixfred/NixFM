@@ -10,6 +10,7 @@
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CommunityPulseHarvester } from './community-pulse.ts';
+import { formatSpokenOmarchyVersion } from './omarchy-grounding.ts';
 import type { TopicBrief } from './sources.ts';
 
 const STATE_DIR = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
@@ -264,7 +265,7 @@ export class OmarchyNewsHarvester {
         `Verified clickable X post URL: ${pick.url}`,
         `Verbatim X post text: "${pick.text}"`,
         ...(engagementParts.length ? [`Community engagement on X: ${engagementParts.join(', ')}.`] : []),
-        'Current latest Omarchy Linux version is 4.6rc1. Give the author a natural shoutout by name/handle and remind listeners they can click the link in their browser to view the X post or press the clip button to share this segment on X!',
+        `Current latest Omarchy Linux version is ${formatSpokenOmarchyVersion()}. Give the author a natural shoutout by name/handle and remind listeners they can click the link in their browser to view the X post or press the clip button to share this segment on X!`,
       ],
       angle: `React to this popular Omarchy post from ${pick.authorName} (@${pick.username}) on X — unpack what they actually said or built using ONLY the verified post text above, explain why the Omarchy Linux community is buzzing about it, and point listeners to click the link in their browser.`,
     };
@@ -294,8 +295,8 @@ export class OmarchyNewsHarvester {
     };
 
     const [releases, pulls] = await Promise.all([
-      safeJson<Array<Record<string, any>>>('https://api.github.com/repos/basecamp/omarchy/releases?per_page=8'),
-      safeJson<Array<Record<string, any>>>('https://api.github.com/repos/basecamp/omarchy/pulls?state=closed&sort=updated&direction=desc&per_page=15'),
+      safeJson<Array<Record<string, any>>>('https://api.github.com/repos/omacom/omarchy/releases?per_page=8'),
+      safeJson<Array<Record<string, any>>>('https://api.github.com/repos/omacom/omarchy/pulls?state=closed&sort=updated&direction=desc&per_page=15'),
     ]);
 
     if (Array.isArray(releases)) {
@@ -343,7 +344,7 @@ export class OmarchyNewsHarvester {
           kind: 'pr',
           title: `Omarchy PR #${num}: ${title}`,
           author: String(pr.user?.login || 'contributor'),
-          summary: body || `Merged upstream pull request #${num} in basecamp/omarchy: ${title}.`,
+          summary: body || `Merged upstream pull request #${num} in omacom/omarchy: ${title}.`,
           url,
           date: String(pr.merged_at || '').slice(0, 10),
         });
@@ -380,7 +381,7 @@ export class OmarchyNewsHarvester {
         `Verified clickable GitHub URL: ${pick.url}`,
         `Headline: ${pick.title}`,
         `Details from GitHub: ${pick.summary}`,
-        'Current latest Omarchy Linux version is 4.6rc1 (never cite outdated 3.x versions).',
+        `Current latest Omarchy Linux version is ${formatSpokenOmarchyVersion()} (never cite outdated 3.x versions).`,
       ],
       angle: `Deliver a crisp Omarchy Linux news segment covering "${pick.title}" by ${pick.author} — explain what actually changed for Omarchy desktop users using ONLY the verified GitHub notes above, and tell listeners to click the link in their browser.`,
     };

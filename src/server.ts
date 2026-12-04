@@ -40,6 +40,11 @@ import {
 import type { SegmentMeta } from './producer.ts';
 import { PublicRagIndex, screenListenerQuestion } from './rag.ts';
 import {
+  buildUpstreamOmarchyQaGrounding,
+  isUpstreamOmarchyQuestion,
+  refreshOmarchyReleases,
+} from './omarchy-grounding.ts';
+import {
   buildStudioNoteQueueRecord,
   shouldSkipDuplicateStudioNoteReadout,
   type StudioBannerRecord,
@@ -103,6 +108,7 @@ async function saveStudioBanner(rec: StudioBannerRecord | null): Promise<void> {
 }
 void loadStudioBannerFromDisk();
 void serverFredMemory.load();
+void refreshOmarchyReleases(STATE_DIR);
 const ART_DIR = join(STATE_DIR, 'art');
 const ICECAST_URL = process.env.ICECAST_URL || 'http://127.0.0.1:8000';
 const PUBLIC_DIR = join(import.meta.dir, '..', 'public');
@@ -1764,8 +1770,15 @@ Bun.serve({
         const askedMemory = /\b(lgms|memory|remember|sqlite|sync|brain|database|db|recall|persist|persistence|forget|gitleaks|mcp)\b/i.test(screened.question);
         const rawRagHits = await rag.search(screened.question, 8);
         const ragHits = rawRagHits.filter((h) => askedMemory || !/\bLGMS\b/i.test(h.title)).slice(0, 5);
-        const facts = ragHits.map((h) => `[${h.title}] ${h.text}`);
-        const sources = ragHits.map((h) => h.source);
+        let facts = ragHits.map((h) => `[${h.title}] ${h.text}`);
+        let sources = ragHits.map((h) => h.source);
+        if (isUpstreamOmarchyQuestion(screened.question)) {
+          const omarchyGround = await buildUpstreamOmarchyQaGrounding(screened.question, STATE_DIR).catch(() => null);
+          if (omarchyGround) {
+            facts = omarchyGround.facts;
+            sources = omarchyGround.sources;
+          }
+        }
 
         const spoof = verifiedFred
           ? { isImpersonator: false, claimedAs: '' }
@@ -1876,6 +1889,17 @@ Bun.serve({
           .slice(0, 5);
         let facts = ragHits.map((h) => `[${h.title}] ${h.text}`);
         let sources = ragHits.map((h) => h.source);
+
+        // If the listener asked about upstream Omarchy Linux (4.6, RC releases, bug fixes, bootloader, etc.),
+        // replace unrelated nixfred plugin RAG hits (like OmaGuard/omabar) with live github.com/omacom/omarchy release notes!
+        if (isUpstreamOmarchyQuestion(screened.question)) {
+          const omarchyGround = await buildUpstreamOmarchyQaGrounding(screened.question, STATE_DIR).catch(() => null);
+          if (omarchyGround) {
+            facts = omarchyGround.facts;
+            sources = omarchyGround.sources;
+            console.log(`[ask] grounded upstream Omarchy question on live ${omarchyGround.latestTag} release notes (${omarchyGround.releaseUrl})`);
+          }
+        }
 
         // If the listener asked about a specific public Fred webpage/URL, live-fetch it and make IT
         // the primary ground truth (dropping noisy unrelated RAG chunks so hosts answer about THAT page!).

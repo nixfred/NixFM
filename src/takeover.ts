@@ -11,6 +11,7 @@
 import { copyFile, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildCanonicalFactAnchor, factCheckScriptTurns, type FactCheckLlmFn } from './fact-check.ts';
+import { formatSpokenOmarchyVersion } from './omarchy-grounding.ts';
 import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
 import type { TopicBrief } from './sources.ts';
 import {
@@ -754,7 +755,7 @@ function buildTakeoverPrompts(
 - SECURITY BOUNDARY (STILL A BIT): ZERO real private LAN IPs, ZERO real hostnames, ZERO real passwords/keys/tokens, ZERO real private server paths, NO fake emergency alerts or real outages. Use REAL computer-science/Linux/networking concepts purely as grounded engineering comedy!
 - NEVER claim the takeover is "live" or "unscripted" or "actually hacked" (avoid the word "live" as an adjective — say "on the air" instead).
 - CLICKABLE BROWSER LINK RULE (MANDATORY): During the opening normal turns (or closing return), explicitly tell listeners they can click the link in their browser to get to the page in this story! NEVER output Markdown [text](url) links and NEVER read long hyphenated news URL slugs aloud.
-- CURRENT OMARCHY VERSION TRUTH: Current latest Omarchy Linux release is 4.6rc1 (NEVER say Omarchy 3.14 or outdated 3.x versions).
+- CURRENT OMARCHY VERSION TRUTH: Current latest Omarchy Linux release is ${formatSpokenOmarchyVersion()} (NEVER say Omarchy 3.14 or outdated 3.x versions).
 - FRESH ADJECTIVES RULE: NEVER say "terrifying", "unsettling", "wild", "insane", "crazy", "mind-blowing", or "game-changer".
 - GROUNDED STUDIO SOUND EFFECTS (6 TO 9 CUES — ZERO STAR WARS LASERS!): Place 6 to 9 crisp standalone [SFX:...] lines between key turns (vinyl stops, static drops, keyboard clacks, typewriter bells, desk knocks, brass stabs, terminal denies, and [SFX:SIGNAL_RESTORE] on snapback). Pick ONLY from this board:
   ${sfxPalette}

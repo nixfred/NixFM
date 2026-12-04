@@ -88,7 +88,7 @@ export class CommunityPulseHarvester {
         `https://api.github.com/search/repositories?q=omarchy+pushed:>=${sinceDate}&sort=updated&order=desc&per_page=14`,
       ),
       this.fetchJson<Array<Record<string, any>>>(
-        'https://api.github.com/repos/basecamp/omarchy/releases?per_page=4',
+        'https://api.github.com/repos/omacom/omarchy/releases?per_page=4',
       ),
     ]);
 
@@ -107,13 +107,13 @@ export class CommunityPulseHarvester {
           .replace(/\s+/g, ' ')
           .trim()
           .slice(0, 220);
-        const key = `release:basecamp/omarchy:${tag}`;
+        const key = `release:omacom/omarchy:${tag}`;
         if (seen.has(key)) continue;
         seen.add(key);
         items.push({
           id: key,
-          fullName: `basecamp/omarchy ${tag}`,
-          owner: 'basecamp',
+          fullName: `omacom/omarchy ${tag}`,
+          owner: 'omacom',
           name: `omarchy ${tag}`,
           description: bodySnippet || `Official Omarchy Linux release ${tag} published on GitHub.`,
           url,

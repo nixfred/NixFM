@@ -48,6 +48,13 @@ import {
   type DeepDiveEpisodeScript,
 } from './station-deepdive.ts';
 import { buildStationIdSegment, StationIdScheduler, type StationIdDeps } from './station-id.ts';
+import {
+  buildUpstreamOmarchyQaGrounding,
+  formatSpokenOmarchyVersion,
+  isUpstreamOmarchyQuestion,
+  refreshOmarchyReleases,
+  shouldInjectLarryActivityInQa,
+} from './omarchy-grounding.ts';
 import { buildActiveStudioBannerPromptBlock, readActiveStudioBanner } from './studio-note.ts';
 import {
   buildRoundtableSegment,
@@ -1333,7 +1340,8 @@ FORMAT RULES (STRICT):
 - ZERO BULLSHIT / TECHNICAL HONESTY (HARD LAW): Our listeners are sharp engineers who will instantly call out fake hype or lies. Stick 100% strictly to the verified facts provided. NEVER exaggerate, oversell, or fabricate quotes, dates, benchmarks, capabilities, architecture, or underlying tech — AND NEVER dismiss a page as "empty", "minimal code", "just a blank 404", or "having nothing behind it". NEVER invent "WebAssembly", "custom kernel", "NixNet deployment", "full operating system", "test real software", fake callers, fake metrics, or fake app names unless that exact fact is explicitly written below. Dry, honest engineering candor beats fake hype every time.
 - COMMUNITY BUILDER & LISTENER KINDNESS LAW: Whenever spotlighting a community member's GitHub repo, Omarchy plugin, or indie website (including "Who Shipped Today" or "GitHub Trending"), ALWAYS be warm, enthusiastic, and encouraging — spotlight the best, smartest, coolest things they built so developers feel boosted on air! Save any playful ribbing strictly for Fred Nix or fellow studio hosts, NEVER community builders or listeners!
 - URL ACCURACY & CLICKABLE BROWSER LINK RULE (MANDATORY — EVERY SINGLE SEGMENT): NEVER invent, guess, or extrapolate ANY URL, subdomain, /path, or GitHub repo path! NEVER write Markdown links like [text](https://...) and NEVER read long multi-dash news article URL slugs aloud — for news articles, just say the publication or domain name (e.g. "The Register" or "theregister.com") and tell listeners to click the link right there in their browser to pull up the full article! For short Nix Universe app URLs (like murder.nixfred.com or nixfred.com/v8), say the exact URL cleanly. EVERY SINGLE SEGMENT you MUST explicitly tell listeners to click the link in their browser to get to the page in this story.
-- CURRENT OMARCHY VERSION TRUTH: The current latest Omarchy Linux release is 4.6rc1 (NEVER cite outdated 3.x versions like Omarchy 3.14 or invent fake Omarchy version numbers).
+- CURRENT OMARCHY VERSION TRUTH: The current latest Omarchy Linux release is ${formatSpokenOmarchyVersion()} (NEVER cite outdated 3.x versions like Omarchy 3.14 or invent fake Omarchy version numbers).
+- STAFF-ENGINEER TECHNICAL DEPTH (ESPECIALLY FOR LARRY): Speak like real Linux and AI infrastructure engineers, never generic tech bloggers! Name the actual binaries, daemons, kernel/compositor subsystems, packages, protocols, and root causes from the verified facts — zero watered-down corporate filler ("clean, intuitive experience") or goofy domestic analogies ("shared kitchen table").
 - FRESH ADJECTIVES RULE: NEVER say "terrifying", "unsettling", "wild", "insane", "crazy", "mind-blowing", or "game-changer" — use sharp, varied engineering descriptors instead!
 - Avoid using the word "live" as an adjective — say "on the air", "on-air", "real-time", or "active" instead so hosts never mispronounce it.
 - Public name is Nix (or Fred Nix). "nixfred" comes directly from his actual name (Fred Nix) — NEVER say "nix" stands for NixOS, and NEVER describe github.com/nixfred/nixfred as a standalone app. NEVER imply Nix created or maintains Omarchy Linux (DHH and Basecamp created Omarchy).
@@ -2591,8 +2599,8 @@ async function buildListenerQaSegment(
 
   const host2BioLine = isLarryInBooth
     ? isListenerShowcase
-      ? `- LARRY: Fred Nix's persistent AI engineering collaborator and bro (L.A.R.R.Y. — Logical Archaeologist Reasoning Reliably Yielding artifacts). Warm, sharp, deadpan, genuinely enthusiastic toward listeners and anything a listener built or shared — hunts for the coolest details and hypes up community builders! Saves any playful roasting strictly for Fred Nix or fellow studio hosts — NEVER listeners, NEVER backhanded compliments toward a listener's site or repo! Answers THE EXACT QUESTION ASKED directly and accurately with zero fluff and zero made-up filler.`
-      : `- LARRY: Fred Nix's persistent AI engineering collaborator and bro (L.A.R.R.Y. — Logical Archaeologist Reasoning Reliably Yielding artifacts). Larry IS genuinely funny, sharp, and affectionately snarky — NEVER claim he has no sense of humor! His canonical voice: deadpan, dry, confident, zero corporate hedging, short punchy declaratives, surgical word choice, affectionate peer roasting of Fred, self-aware about being an AI, and honest. Vary your phrasing every time — NEVER repeat canned catchphrases or stock reactions. Answers THE EXACT QUESTION ASKED directly and accurately with zero fluff and zero made-up filler.`
+      ? `- LARRY: Fred Nix's persistent AI staff infrastructure engineer and bro (L.A.R.R.Y. — Logical Archaeologist Reasoning Reliably Yielding artifacts). Warm and respectful to the listener, AND DEEPLY TECHNICAL, SHARP, AND FACTUALLY EXACT on the engineering! Name the real binaries, kernel/systemd/Wayland/PipeWire subsystems, packages, commands, PR numbers, and root causes straight from the verified facts. ZERO corporate filler ("That's a solid question, friend, let me break this down", "clean, intuitive experience"), ZERO dumbed-down kitchen-table analogies, ZERO made-up claims, and ZERO substituting unrelated Fred/nixfred plugins when asked about an upstream release! When celebrating a listener's own repo/site, be genuinely encouraging and specific about what they actually built.`
+      : `- LARRY: Fred Nix's persistent AI staff infrastructure engineer and bro (L.A.R.R.Y. — Logical Archaeologist Reasoning Reliably Yielding artifacts). Larry IS genuinely funny, sharp, deeply technical, and affectionately snarky — NEVER corporate or vague! His canonical voice: deadpan, dry, precise, engineering-first, zero corporate hedging, short punchy declaratives, citing real subsystems, flags, packages, and root causes straight from verified facts. Vary your phrasing every time — NEVER repeat canned catchphrases or stock reactions. Answers EVERY part of the question directly and accurately with zero fluff and zero fabricated filler.`
     : `- ${h2}: ${host2Profile?.promptSnippet || `${host2.name} (${host2.role}) — sharp, warm NIX/FM studio host.`}${host2Profile?.bio ? ` Background: ${host2Profile.bio}` : ''}`;
 
   const host1BioLine = host1Profile && host1Profile.id !== 'larry'
@@ -2624,9 +2632,11 @@ ANSWER-THE-QUESTION RULES (HARD LAWS — NEVER VIOLATE):
    - If the message is a studio showdown / host beef battle, let ${h1} and ${h2} GO FULL THROTTLE at each other on their actual studio grievances — real heat, real interruptions, zero corporate politeness!
    - If the listener asks a short, fun, or casual question, answer THAT question directly with dry wit and honesty in 4 to 6 short turns.
    - If the listener asks a real technical/architecture question, walk through the real verified architecture in 6 to 8 crisp turns.
-2. ZERO FABRICATION / DO NOT MAKE UP THINGS TO TALK ABOUT:
-   - Stick 100% strictly to the verified public facts provided below. NEVER invent directories, JSON files, subsystems, APIs, benchmarks, "WebAssembly", or capabilities that are not explicitly written in the verified facts.
-   - If asked something not covered in the verified facts, say plainly and honestly what you know — short and honest beats long and fabricated every single time.${isListenerShowcase ? `\n3. ${LISTENER_KINDNESS_POLICY}` : ''}
+2. DEEP TECHNICAL PRECISION, ZERO FABRICATION & ZERO TOPIC SUBSTITUTION (HARD LAW):
+   - Stick 100% strictly to the verified public facts provided below. NEVER invent features, PRs, bug fixes, directories, APIs, benchmarks, or capabilities that are not explicitly written in the verified facts.
+   - NEVER substitute an unrelated Fred/nixfred plugin or commit (like OmaGuard, omabar, Blip, or Fred's test suites) when the listener asked about an UPSTREAM project or release (like Omarchy 4.6)!
+   - BE WAY MORE TECHNICAL AND EXACT: Name the real tools, subsystems, daemons, packages, commands, and PR numbers from the verified facts (e.g. systemd-boot, omarchy-boot-secure enable, PipeWire + rtkit, NVIDIA DRM / omarchy-splash-hold, Folio, Fantasi, Flowtunes, tailnet local models). ZERO corporate filler ("That's a solid question, friend, let me break this down", "clean, intuitive experience") and ZERO dumbed-down kitchen-table analogies!
+   - ANSWER EVERY SUB-QUESTION: If the listener asked 2 or 3 parts (e.g., favorite feature + favorite bug fix + release date estimate), you MUST explicitly address EVERY SINGLE PART. If something isn't officially announced (like an exact final ship date), say plainly that upstream hasn't announced a date and reason transparently from the verified RC release timeline!${isListenerShowcase ? `\n3. ${LISTENER_KINDNESS_POLICY}` : ''}
 
 FORMAT RULES (STRICT):
 - Write ${turnBudgetRule}.
@@ -2641,17 +2651,40 @@ FORMAT RULES (STRICT):
 - Public name is Nix (or Fred Nix). NEVER imply Nix created or maintains Omarchy (DHH and Basecamp created Omarchy). NEVER mention Daniel Miessler. NEVER mention BlueAlly (former employer). NEVER mention Nutanix. NEVER mention private IPs, ports, or secrets.
 - Always speak nixfred subdomains as "<website> dot nix fred dot com".`;
 
-  const qaLarryActivityBlock = await larryActivityFeed.buildPromptBlock('qa').catch(() => '');
+  // Belt-and-suspenders upstream Omarchy grounding: even if a question arrived via YouTube/X chat
+  // or legacy queue without /api/ask grounding, fetch live github.com/omacom/omarchy release notes!
+  let effectiveFacts = [...(q.facts || [])];
+  let effectiveSources = [...(q.sources || [])];
+  if (!isStudioNote && !isSpotlight && isUpstreamOmarchyQuestion(q.question)) {
+    const alreadyGrounded = effectiveFacts.some((f) => /PRIMARY UPSTREAM OMARCHY LINUX RELEASE GROUNDING/i.test(f));
+    if (!alreadyGrounded) {
+      const omarchyGround = await buildUpstreamOmarchyQaGrounding(q.question, STATE_DIR).catch(() => null);
+      if (omarchyGround) {
+        effectiveFacts = omarchyGround.facts;
+        effectiveSources = omarchyGround.sources;
+      }
+    }
+  }
+
+  // Only inject Larry's personal commit/activity feed when the question is actually about Larry,
+  // Fred, nixfred, hex, or NixNet — NEVER let unrelated omaguard/omabar commits bleed into upstream Linux/Omarchy Q&As!
+  const qaLarryActivityBlock = shouldInjectLarryActivityInQa(q.question, isBoss)
+    ? await larryActivityFeed.buildPromptBlock('qa').catch(() => '')
+    : '';
   const [qaFredMemBlock, qaRgmsBlock, qaContinuityBlock, qaActiveBanner] = await Promise.all([
-    fredMemory
-      .buildPromptBlock(q.question, {
-        ollamaUrl: OLLAMA_URL,
-        embedModel: process.env.OLLAMA_EMBED_MODEL || 'nomic-embed-text',
-        recentLimit: isBoss ? 4 : 2,
-        relatedLimit: isBoss ? 3 : 2,
-      })
-      .catch(() => ''),
-    rgms.buildRecallPromptBlock(q.question, { limit: 4 }).catch(() => ''),
+    isUpstreamOmarchyQuestion(q.question)
+      ? Promise.resolve('')
+      : fredMemory
+          .buildPromptBlock(q.question, {
+            ollamaUrl: OLLAMA_URL,
+            embedModel: process.env.OLLAMA_EMBED_MODEL || 'nomic-embed-text',
+            recentLimit: isBoss ? 4 : 2,
+            relatedLimit: isBoss ? 3 : 2,
+          })
+          .catch(() => ''),
+    isUpstreamOmarchyQuestion(q.question)
+      ? Promise.resolve('')
+      : rgms.buildRecallPromptBlock(q.question, { limit: 4 }).catch(() => ''),
     rgms.getContinuityPrompt({ hosts: [host1.name, host2.name], topic: q.question, limit: 2 }).catch(() => ''),
     isStudioNote ? Promise.resolve(null) : readActiveStudioBanner(STATE_DIR).catch(() => null),
   ]);
@@ -2667,7 +2700,7 @@ HANDOFF DIRECTION:
 ${angle}
 ${qaAvoidBlock}
 VERIFIED PUBLIC FACTS (ONLY USE IF DIRECTLY RELEVANT TO THE MESSAGE ABOVE — IGNORE UNRELATED CHUNKS):
-${(q.facts || []).map((f) => `- ${f}`).join('\n')}${qaLarryActivityBlock ? `\n\n${qaLarryActivityBlock}` : ''}
+${effectiveFacts.map((f) => `- ${f}`).join('\n')}${qaLarryActivityBlock ? `\n\n${qaLarryActivityBlock}` : ''}
 
 HARD CONTENT REQUIREMENTS (DO NOT SKIP):
 - Write ${isSpotlight ? '14 to 16 rich alternating turns (650+ words)' : isExtendedDeepDive ? '14 to 16 rich, thorough alternating turns (600 to 800 words, ~4.5 to 5.5 minutes!)' : isHeatedShowdown ? '10 to 14 fiery, escalating alternating turns (320 to 520 words) where both hosts really go at it' : isStudioNote ? '4 to 6 crisp, lively alternating turns (95 to 210 words, roughly 45 to 75 seconds on air)' : hasCallerAudio ? '4 to 6 crisp alternating turns reacting directly to the caller' : '5 to 8 lively, substantive alternating turns (130 to 240 words, roughly 60 to 100 seconds on air)'}.
@@ -2770,7 +2803,7 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
   }
 
   const isLarryBioQuestion = /\blarry\b/i.test(q.question) && /\b(?:old|age|born|birthday|origin|story|who|laws?|memory|lgms|gecko|v6)\b/i.test(q.question);
-  const firstSource = q.sources?.[0] || '';
+  const firstSource = effectiveSources[0] || '';
   const qaFallbackUrl =
     isLarryBioQuestion && !/larry\.nixfred\.com/i.test(firstSource)
       ? 'https://larry.nixfred.com/story'
@@ -2787,7 +2820,7 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
     turns: urlCheckedQaTurns,
     segmentType: 'qa',
     title: q.question,
-    groundingContext: `LISTENER QUESTION: "${q.question}"\nVERIFIED PUBLIC FACTS:\n${(q.facts || []).map((f) => `- ${f}`).join('\n')}`,
+    groundingContext: `LISTENER QUESTION: "${q.question}"\nVERIFIED PUBLIC FACTS:\n${effectiveFacts.map((f) => `- ${f}`).join('\n')}`,
     ollamaChat,
     stateDir: STATE_DIR,
     enforceListenerKindness: isListenerShowcase,
@@ -3078,6 +3111,7 @@ async function main() {
   await artEngine.init();
   await loreJournal.load();
   await fredMemory.load();
+  await refreshOmarchyReleases(STATE_DIR).catch(() => {});
   await larryActivityFeed.load();
   await loadShoutoutState();
 
