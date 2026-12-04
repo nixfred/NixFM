@@ -5799,11 +5799,12 @@ loadCast().then(() => {
   }
 
   ch2OnDemandEndedHook = () => {
+    if (userPaused) return;
     if (!ch2OnDemand || !ch2State) { returnToLiveCh2Broadcast(); return; }
     const isBs = ch2OnDemand.rotation === 'bsides' || ch2OnDemand.bside != null;
     const arr = isBs ? (ch2State.bsides || []) : (ch2State.tracks || []);
     const idx = arr.findIndex((t) => isBs ? Number(t.bside) === Number(ch2OnDemand.bside) : Number(t.track) === Number(ch2OnDemand.track));
-    const nextItem = (idx >= 0 && idx + 1 < arr.length) ? arr[idx + 1] : null;
+    const nextItem = arr.length ? arr[(idx + 1) % arr.length] : null;
     if (nextItem && nextItem.audioUrl) {
       playCh2Item(isBs ? 'bsides' : 'countdown', isBs ? nextItem.bside : nextItem.track, false);
     } else {

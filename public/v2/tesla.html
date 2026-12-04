@@ -977,7 +977,20 @@
     if (userPaused || waitingTimer || (activeCh === 2 && ch2OnDemand)) return;
     waitingTimer = setTimeout(() => { waitingTimer = null; if (!userPaused && audio.readyState < 3) scheduleReconnect(); }, 6000);
   });
-  audio.addEventListener('error', () => { if (!userPaused && !(activeCh === 2 && ch2OnDemand)) scheduleReconnect(); });
+  let ch2Advancing = false;
+  audio.addEventListener('error', () => {
+    if (userPaused) return;
+    if (activeCh === 2 && ch2OnDemand) {
+      if (!reconnectTimer) {
+        reconnectTimer = setTimeout(() => {
+          reconnectTimer = null;
+          if (!userPaused && activeCh === 2 && ch2OnDemand) playNextCh2OnDemand();
+        }, 2500);
+      }
+      return;
+    }
+    scheduleReconnect();
+  });
   audio.addEventListener('ended', () => {
     if (userPaused) return;
     if (activeCh === 2 && ch2OnDemand) {
@@ -991,7 +1004,10 @@
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       pollState();
-      if (!userPaused && (audio.paused || audio.ended || audio.error)) startStream(true, true);
+      if (!userPaused) {
+        if (activeCh === 2 && ch2OnDemand && audio.ended) playNextCh2OnDemand();
+        else if (audio.paused || audio.ended || audio.error) startStream(true, true);
+      }
     }
   });
   playBtn.addEventListener('click', () => { if (playing) stopStream(true); else startStream(false, false); });
@@ -1222,6 +1238,9 @@
       document.getElementById('tElapsed').textContent = fmtTime(cur);
       document.getElementById('tDuration').textContent = fmtTime(dur);
       document.getElementById('tProgFill').style.width = Math.min(100, (cur / dur) * 100).toFixed(1) + '%';
+      if (!userPaused && !ch2Advancing && audio.ended) {
+        playNextCh2OnDemand();
+      }
       return;
     }
     if (activeCh !== 1 || !lastSeg) return;
@@ -1257,6 +1276,16 @@
 
   // === CH 2 OMARCHY ===
   let inspectedCh2Item = null;
+  function getNextCh2OnDemand(item) {
+    if (!item || !lastCh2Data) return null;
+    const isBs = Boolean(item.bside != null);
+    const list = isBs ? (lastCh2Data.bsides || []) : (lastCh2Data.tracks || []);
+    if (!list.length) return null;
+    const idx = list.findIndex((x) => isBs ? Number(x.bside) === Number(item.bside) : Number(x.track) === Number(item.track));
+    if (idx < 0) return list[0] || null;
+    return list[(idx + 1) % list.length] || null;
+  }
+
   function renderCh2HeroFor(item, isOnDemand) {
     if (!item) return;
     artBadgeBase = isOnDemand
@@ -1264,11 +1293,10 @@
       : (item.bside ? ('B-SIDE #' + item.bside) : ('#' + (item.track || '--') + ' OMARCHY'));
     document.getElementById('tTitle').textContent = item.title || 'Official Omarchy Radio';
     setArtwork(item.coverUrl || '/art/bumper-cover-01.jpg');
+    const upNext = isOnDemand ? getNextCh2OnDemand(item) : lastCh2Data?.next;
     document.getElementById('tHostsLine').innerHTML =
       '<span class="t-host-chip speaking">' + esc(item.artist || 'DJ nixfred') + '</span>' +
-      (isOnDemand
-        ? '<span class="t-host-chip">ON DEMAND</span>'
-        : (lastCh2Data?.next ? '<span class="t-host-chip">Next: ' + esc(lastCh2Data.next.title) + '</span>' : ''));
+      (upNext ? '<span class="t-host-chip">Next: ' + esc(upNext.title) + '</span>' : '');
     if (!isOnDemand) {
       document.getElementById('tElapsed').textContent = fmtTime(item.elapsedSec || 0);
       document.getElementById('tDuration').textContent = fmtTime(item.durationSec || 0);
@@ -1281,6 +1309,7 @@
 
   function playCh2Track(item, showToast = true) {
     if (!item || !item.audioUrl) return;
+    ch2Advancing = false;
     ch2OnDemand = item;
     inspectedCh2Item = item;
     userPaused = false;
@@ -1291,8 +1320,10 @@
     activatePanel('pCh2Story');
     ch2TrackKey = '';
     if (lastCh2Data) renderCh2(lastCh2Data);
+    audio.pause();
     audio.src = item.audioUrl;
     audio.currentTime = 0;
+    try { audio.load(); } catch {}
     audio.play().then(() => {
       playing = true;
       reconnectAttempt = 0;
@@ -1308,16 +1339,19 @@
   }
 
   function playNextCh2OnDemand() {
+    if (userPaused || ch2Advancing) return;
     if (!ch2OnDemand || !lastCh2Data) { returnToLiveCh2(); return; }
-    const isBs = Boolean(ch2OnDemand.bside != null);
-    const list = isBs ? (lastCh2Data.bsides || []) : (lastCh2Data.tracks || []);
-    const idx = list.findIndex((x) => isBs ? Number(x.bside) === Number(ch2OnDemand.bside) : Number(x.track) === Number(ch2OnDemand.track));
-    const nextItem = (idx >= 0 && idx + 1 < list.length) ? list[idx + 1] : null;
-    if (nextItem && nextItem.audioUrl) playCh2Track(nextItem, false);
-    else returnToLiveCh2();
+    const nextItem = getNextCh2OnDemand(ch2OnDemand);
+    if (nextItem && nextItem.audioUrl) {
+      ch2Advancing = true;
+      playCh2Track(nextItem, true);
+    } else {
+      returnToLiveCh2();
+    }
   }
 
   function returnToLiveCh2() {
+    ch2Advancing = false;
     ch2OnDemand = null;
     inspectedCh2Item = null;
     ch2TrackKey = '';
@@ -1334,13 +1368,20 @@
     const label = item.bside ? ('B-SIDE #' + String(item.bside).padStart(2, '0')) : ('COUNTDOWN #' + String(item.track || '--').padStart(2, '0'));
     const hook = item.djHook ||
       (item.bside ? lastCh2Data?.bsides?.find((x) => Number(x.bside) === Number(item.bside))?.djHook : lastCh2Data?.tracks?.find((x) => Number(x.track) === Number(item.track))?.djHook) || '';
+    const nextUp = ch2OnDemand ? getNextCh2OnDemand(item) : null;
     box.innerHTML =
-      ((isInspected || ch2OnDemand) ? '<button type="button" id="ch2LiveReset" class="t-tool-btn" style="align-self:flex-start;border-color:var(--amber);color:var(--amber)">&larr; BACK TO LIVE CH 2</button>' : '') +
-      '<div class="t-sec-hdr"><span>' + esc(label) + ' &middot; ' + esc(item.artist || '') + (ch2OnDemand ? ' &middot; ON DEMAND' : '') + '</span></div>' +
+      ((isInspected || ch2OnDemand)
+        ? '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+            '<button type="button" id="ch2LiveReset" class="t-tool-btn" style="border-color:var(--amber);color:var(--amber)">&larr; BACK TO LIVE CH 2</button>' +
+            (nextUp ? '<button type="button" id="ch2NextTrackBtn" class="t-tool-btn" style="border-color:var(--mint);color:var(--mint)">NEXT: ' + esc(nextUp.title).slice(0, 26) + ' &rarr;</button>' : '') +
+          '</div>'
+        : '') +
+      '<div class="t-sec-hdr"><span>' + esc(label) + ' &middot; ' + esc(item.artist || '') + (ch2OnDemand ? ' &middot; CONTINUOUS PLAYLIST' : '') + '</span></div>' +
       '<div class="ch2-hook">' + esc(item.title || '') + (hook ? (' — ' + esc(hook)) : '') + '</div>' +
       (item.lyricHighlight ? '<div class="ch2-lyric">' + esc(item.lyricHighlight) + '</div>' : '') +
       (item.backstory ? '<div class="ch2-backstory">' + esc(item.backstory) + '</div>' : '');
     document.getElementById('ch2LiveReset')?.addEventListener('click', () => returnToLiveCh2());
+    document.getElementById('ch2NextTrackBtn')?.addEventListener('click', () => playNextCh2OnDemand());
   }
 
   let ch2TrackKey = '';
