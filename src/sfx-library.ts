@@ -132,7 +132,13 @@ export type SfxKind =
   | 'CAMERA_CLICK_DOUBLE'
   | 'VINYL_STOP_CRISP'
   | 'JAZZ_BRUSH_SWISH'
-  | 'SUB_THUMP_CLEAN';
+  | 'SUB_THUMP_CLEAN'
+  // 5 NEW Flagship broadcast SFX (booth transitions, live telemetry, host beef ring bell, Friday fanfare, story-arc twist)
+  | 'BOOTH_DOOR_SWOOSH'
+  | 'TELEMETRY_STATS_CASCADE'
+  | 'FIGHT_BELL_CLANG'
+  | 'FRIDAY_BRASS_FANFARE'
+  | 'PLOT_TWIST_RISER';
 
 export type SfxAcousticFamily =
   | 'keys_music'
@@ -1248,6 +1254,69 @@ export const SFX_CATALOG: Record<SfxKind, SfxSpec> = {
       '0.32*sin(2*PI*(110*exp(-9.5*t)+46)*t)*exp(-6.5*t)',
     postFilter: `highpass=f=38,lowpass=f=260,volume=-4dB,afade=t=in:st=0:d=0.008,afade=t=out:st=0.38:d=0.10,${DEFAULT_LIMITER}`,
   },
+  // 5 NEW Flagship Broadcast SFX
+  BOOTH_DOOR_SWOOSH: {
+    kind: 'BOOTH_DOOR_SWOOSH',
+    category: 'foley',
+    durationSec: 0.62,
+    hint: 'studio glass booth door slide + crisp on-air mic latch click',
+    noise: {
+      color: 'pink',
+      amplitude: 0.34,
+      af:
+        'highpass=f=420,lowpass=f=4800,' +
+        "volume='if(lt(t,0.44),sin(PI*t/0.44)*0.85,if(between(t,0.46,0.52),1.0,0.0))':eval=frame," +
+        `volume=-6dB,${DEFAULT_LIMITER}`,
+    },
+  },
+  TELEMETRY_STATS_CASCADE: {
+    kind: 'TELEMETRY_STATS_CASCADE',
+    category: 'tech',
+    durationSec: 0.92,
+    hint: 'ascending 5-note holographic telemetry data lock-in chime cascade',
+    expr:
+      '0.22*(' +
+      'between(t,0.00,0.36)*sin(2*PI*587.33*t)*exp(-9*(t-0.00))+' +
+      'between(t,0.11,0.48)*sin(2*PI*698.46*t)*exp(-9*(t-0.11))+' +
+      'between(t,0.22,0.62)*sin(2*PI*880.00*t)*exp(-8*(t-0.22))+' +
+      'between(t,0.33,0.78)*sin(2*PI*1046.5*t)*exp(-7*(t-0.33))+' +
+      'between(t,0.44,0.92)*(0.7*sin(2*PI*1174.66*t)+0.3*sin(2*PI*2349.32*t))*exp(-5*(t-0.44)))',
+    postFilter: `highpass=f=280,lowpass=f=6800,aecho=0.8:0.75:42:0.24,volume=-5dB,afade=t=in:st=0:d=0.01,afade=t=out:st=0.78:d=0.14,${DEFAULT_LIMITER}`,
+  },
+  FIGHT_BELL_CLANG: {
+    kind: 'FIGHT_BELL_CLANG',
+    category: 'comedy',
+    durationSec: 1.05,
+    hint: 'classic boxing-ring double bell clang (ding-ding!) for studio beefs',
+    expr:
+      '0.25*(' +
+      'between(t,0.00,0.45)*(0.50*sin(2*PI*1040*t)+0.30*sin(2*PI*2095*t)+0.20*sin(2*PI*3160*t))*exp(-6.2*t)+' +
+      'between(t,0.24,1.05)*(0.50*sin(2*PI*1040*(t-0.24))+0.30*sin(2*PI*2095*(t-0.24))+0.20*sin(2*PI*3160*(t-0.24)))*exp(-4.4*(t-0.24)))',
+    postFilter: `highpass=f=450,lowpass=f=7600,volume=-5dB,afade=t=in:st=0:d=0.005,afade=t=out:st=0.88:d=0.17,${DEFAULT_LIMITER}`,
+  },
+  FRIDAY_BRASS_FANFARE: {
+    kind: 'FRIDAY_BRASS_FANFARE',
+    category: 'studio',
+    durationSec: 1.35,
+    hint: 'punchy warm FM radio celebratory brass major-9th kickoff fanfare',
+    expr:
+      '0.20*(' +
+      'between(t,0.00,0.24)*(0.5*sin(2*PI*293.66*t)+0.3*sin(2*PI*587.33*t)+0.2*sin(2*PI*880*t))*exp(-5*t)+' +
+      'between(t,0.22,0.46)*(0.5*sin(2*PI*349.23*t)+0.3*sin(2*PI*698.46*t)+0.2*sin(2*PI*1046.5*t))*exp(-5*(t-0.22))+' +
+      'between(t,0.42,1.35)*(0.26*sin(2*PI*220*t)+0.24*sin(2*PI*293.66*t)+0.22*sin(2*PI*440*t)+0.16*sin(2*PI*554.37*t)+0.12*sin(2*PI*659.25*t))*exp(-2.1*(t-0.42)))',
+    postFilter: `highpass=f=110,lowpass=f=5600,aecho=0.82:0.78:55:0.22,volume=-4dB,afade=t=in:st=0:d=0.015,afade=t=out:st=1.12:d=0.23,${DEFAULT_LIMITER}`,
+  },
+  PLOT_TWIST_RISER: {
+    kind: 'PLOT_TWIST_RISER',
+    category: 'accent',
+    durationSec: 1.20,
+    hint: 'cinematic dark-synth tension swell into crisp story-arc reveal chime',
+    expr:
+      '0.24*(' +
+      'between(t,0.00,0.78)*(0.65*sin(2*PI*(65+240*t*t)*t)+0.35*sin(2*PI*(130+480*t*t)*t))*(t/0.78)+' +
+      'between(t,0.76,1.20)*(0.55*sin(2*PI*92*t)+0.25*sin(2*PI*587.33*t)+0.20*sin(2*PI*880*t))*exp(-5.5*(t-0.76)))',
+    postFilter: `highpass=f=45,lowpass=f=6200,volume=-4dB,afade=t=in:st=0:d=0.04,afade=t=out:st=1.02:d=0.18,${DEFAULT_LIMITER}`,
+  },
 };
 
 export const ALL_SFX_KINDS = Object.keys(SFX_CATALOG) as SfxKind[];
@@ -1259,6 +1328,7 @@ const SFX_FAMILY_OVERRIDES: Partial<Record<SfxKind, SfxAcousticFamily>> = {
   RHODES_CHORD_WARM: 'keys_music',
   ACOUSTIC_PLUCK_BRIGHT: 'keys_music',
   BRASS_RADIO_STAB: 'keys_music',
+  FRIDAY_BRASS_FANFARE: 'keys_music',
   SYNTH_STAB: 'keys_music',
   SYNTH_ARP_UP: 'keys_music',
   SYNTH_ARP_DOWN: 'keys_music',
@@ -1269,6 +1339,7 @@ const SFX_FAMILY_OVERRIDES: Partial<Record<SfxKind, SfxAcousticFamily>> = {
   WOODBLOCK_POP: 'percussion',
   COWBELL_HIT: 'percussion',
   WOOD_DESK_KNOCK: 'percussion',
+  FIGHT_BELL_CLANG: 'percussion',
   GONG_SOFT: 'percussion',
   APPLAUSE_BURST: 'percussion',
   NEWSROOM_TELETYPE: 'foley_mech',
@@ -1290,6 +1361,7 @@ const SFX_FAMILY_OVERRIDES: Partial<Record<SfxKind, SfxAcousticFamily>> = {
   PHONE_RING: 'chime_bell',
   GLASS_CHIME: 'chime_bell',
   QUANTUM_CHIME: 'chime_bell',
+  TELEMETRY_STATS_CASCADE: 'chime_bell',
   SYSTEM_CHIME: 'chime_bell',
   NOTIFICATION_PING: 'chime_bell',
   PING_ECHO: 'chime_bell',
@@ -1303,6 +1375,7 @@ const SFX_FAMILY_OVERRIDES: Partial<Record<SfxKind, SfxAcousticFamily>> = {
   STATIC_BURST: 'vinyl_tape',
   DROPOUT: 'vinyl_tape',
   JAZZ_BRUSH_SWISH: 'whoosh_brush',
+  BOOTH_DOOR_SWOOSH: 'whoosh_brush',
   WHOOSH_IN: 'whoosh_brush',
   WHOOSH_OUT: 'whoosh_brush',
   OUTRO_SWISH: 'whoosh_brush',
@@ -1310,6 +1383,7 @@ const SFX_FAMILY_OVERRIDES: Partial<Record<SfxKind, SfxAcousticFamily>> = {
   NEON_SWEEP: 'whoosh_brush',
   SCANNER_SWEEP: 'whoosh_brush',
   SUB_THUMP_CLEAN: 'bass_impact',
+  PLOT_TWIST_RISER: 'bass_impact',
   BASS_DROP: 'bass_impact',
   DRAMATIC_BOOM: 'bass_impact',
   MIC_DROP: 'bass_impact',
@@ -1330,6 +1404,7 @@ export const SFX_BY_MODE: Record<'talk' | 'news' | 'qa' | 'larry' | 'commercial'
   talk: [
     // Warm musical, acoustic, foley, percussion, vinyl & classic FM broadcast cues FIRST
     'RHODES_CHORD_WARM', 'MARIMBA_DOUBLE_TAP', 'ACOUSTIC_PLUCK_BRIGHT', 'BRASS_RADIO_STAB',
+    'FRIDAY_BRASS_FANFARE', 'BOOTH_DOOR_SWOOSH', 'TELEMETRY_STATS_CASCADE', 'FIGHT_BELL_CLANG', 'PLOT_TWIST_RISER',
     'TYPEWRITER_CARRIAGE', 'WOOD_DESK_KNOCK', 'WARM_BELL_CHIME', 'CAMERA_CLICK_DOUBLE',
     'VINYL_STOP_CRISP', 'JAZZ_BRUSH_SWISH', 'SUB_THUMP_CLEAN', 'NEWSROOM_TELETYPE',
     'STUDIO_BELL', 'MIC_SWITCH', 'RIMSHOT', 'RECORD_SCRATCH', 'TAPE_STOP', 'DIAL_TUNE',
@@ -1473,6 +1548,7 @@ export function pickFallbackSfx(
     ],
     talk: [
       'RHODES_CHORD_WARM', 'MARIMBA_DOUBLE_TAP', 'ACOUSTIC_PLUCK_BRIGHT', 'BRASS_RADIO_STAB',
+    'FRIDAY_BRASS_FANFARE', 'BOOTH_DOOR_SWOOSH', 'TELEMETRY_STATS_CASCADE', 'FIGHT_BELL_CLANG', 'PLOT_TWIST_RISER',
       'WARM_BELL_CHIME', 'TYPEWRITER_CARRIAGE', 'JAZZ_BRUSH_SWISH', 'SUB_THUMP_CLEAN',
       'WOOD_DESK_KNOCK', 'VINYL_STOP_CRISP', 'STUDIO_BELL', 'RADIO_STINGER',
     ],

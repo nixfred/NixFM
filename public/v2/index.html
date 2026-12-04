@@ -515,6 +515,14 @@
   }
   .booth-hosts { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
   .booth-hosts::-webkit-scrollbar { display: none; }
+  .booth-more-pill {
+    display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 999px;
+    background: rgba(0, 196, 204, 0.10); border: 1px solid rgba(0, 196, 204, 0.34);
+    color: var(--teal); font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 800;
+    letter-spacing: 0.3px; white-space: nowrap; flex-shrink: 0; cursor: pointer;
+    transition: background .15s, border-color .15s;
+  }
+  .booth-more-pill:hover { background: rgba(0, 196, 204, 0.22); border-color: var(--mint); color: var(--mint); }
   .booth-hosts.compact-booth {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
     gap: 5px; overflow: visible;
@@ -2778,6 +2786,8 @@ let lastSegId = '';
 let lastArtSrc = '/v2/studio-hero-default.jpg';
 let lastLines = [];
 let lastHostMap = {};
+let lastNormalizedHosts = [];
+let lastBoothWindowKey = '';
 let isBossViewer = false;
 let bookmarkedIds = new Set();
 let lastGeo = null;
@@ -4811,25 +4821,9 @@ async function pollNowPlaying() {
           }
         });
         const initialsOf = (nm) => String(nm || 'G').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || 'G';
-        boothEl.classList.toggle('compact-booth', normalizedHosts.length >= 4);
-        boothEl.innerHTML = normalizedHosts.length
-          ? normalizedHosts.map((h) => {
-              const p = h.profile;
-              const cid = p ? p.id : '';
-              const avatarHtml = p
-                ? `<img class="host-av" src="${esc(p.portraitUrl)}" alt="${esc(h.name)}">`
-                : `<span class="guest-av">${esc(initialsOf(h.name))}</span>`;
-              return `
-                <div class="host-chip ${cid === 'larry' ? 'larry' : ''}" data-slot="${esc(h.slot)}" ${cid ? `data-cast-id="${esc(cid)}"` : ''}>
-                  ${avatarHtml}
-                  <div class="host-chip-meta">
-                    <span class="host-chip-name">${esc(h.name)}</span>
-                    <span class="host-chip-role">${esc(p ? p.role : (h.role || 'Atlanta Street Guest'))}</span>
-                  </div>
-                </div>
-              `;
-            }).join('')
-          : '<span style="font-size:11px;color:var(--muted);font-family:monospace">Official Omarchy Radio Track</span>';
+        lastNormalizedHosts = normalizedHosts;
+        lastBoothWindowKey = '';
+        renderBoothStrip(0, initialsOf);
 
         const tBox = document.getElementById('transcriptList');
         tBox.innerHTML = lastLines.length
@@ -4940,6 +4934,91 @@ let syncAnchorPerfMs = 0;
 let syncDurationSec = 0;
 let lastActiveLineIdx = -1;
 
+function renderBoothStrip(activeIdx = 0) {
+  const boothEl = document.getElementById('boothHosts');
+  if (!boothEl) return;
+  const initialsOf = (nm) => String(nm || 'G').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || 'G';
+  const all = lastNormalizedHosts || [];
+  if (!all.length) {
+    if (lastBoothWindowKey !== '__empty__') {
+      lastBoothWindowKey = '__empty__';
+      boothEl.classList.remove('compact-booth');
+      boothEl.innerHTML = '<span style="font-size:11px;color:var(--muted);font-family:monospace">Official Omarchy Radio Track</span>';
+    }
+    return;
+  }
+
+  let visible = all;
+  let hiddenCount = 0;
+  // Dynamically rotate the In-Booth spotlight for 4+ host ensembles (5-Host Roundtables, 9-Host Flagship Specials)
+  // so ONLY the active on-mic hosts (max 3 full-size chips) sit in the booth at once with ZERO cramming!
+  if (all.length > 3 && lastLines.length > 0) {
+    const byKey = new Map();
+    all.forEach((h) => {
+      byKey.set(h.slot.toLowerCase(), h);
+      byKey.set(h.name.toLowerCase(), h);
+    });
+    const resolveLineHost = (ln) => {
+      if (!ln) return null;
+      const nm = String(ln.name || '').toLowerCase();
+      const spk = String(ln.speaker || '').toLowerCase();
+      return byKey.get(nm) || byKey.get(spk) || byKey.get((lastHostMap[spk] || '').toLowerCase()) || null;
+    };
+    const picked = [];
+    const seenSlots = new Set();
+    const addHost = (h) => {
+      if (!h || seenSlots.has(h.slot) || picked.length >= 3) return;
+      seenSlots.add(h.slot);
+      picked.push(h);
+    };
+    const curIdx = Math.max(0, Math.min(lastLines.length - 1, activeIdx));
+    // Priority: current speaker, immediate scene partner (prev/next turn), then anchor host (Larry) or next speaker
+    addHost(resolveLineHost(lastLines[curIdx]));
+    const offsets = [-1, 1, -2, 2, 3, -3, 4, -4];
+    for (const off of offsets) {
+      if (picked.length >= 3) break;
+      const idx = curIdx + off;
+      if (idx >= 0 && idx < lastLines.length) addHost(resolveLineHost(lastLines[idx]));
+    }
+    if (picked.length < 3) {
+      for (const h of all) addHost(h);
+    }
+    // Keep stable left-to-right ordering matching cast appearance so chips don't jitter back and forth
+    const orderMap = new Map(all.map((h, i) => [h.slot, i]));
+    picked.sort((a, b) => (orderMap.get(a.slot) ?? 99) - (orderMap.get(b.slot) ?? 99));
+    visible = picked;
+    hiddenCount = Math.max(0, all.length - visible.length);
+  } else if (all.length > 3) {
+    visible = all.slice(0, 3);
+    hiddenCount = all.length - visible.length;
+  }
+
+  const key = visible.map((h) => h.slot).join('|') + (hiddenCount ? `|+${hiddenCount}` : '');
+  if (key === lastBoothWindowKey) return;
+  lastBoothWindowKey = key;
+  boothEl.classList.remove('compact-booth');
+  boothEl.innerHTML =
+    visible.map((h) => {
+      const p = h.profile;
+      const cid = p ? p.id : '';
+      const avatarHtml = p
+        ? `<img class="host-av" src="${esc(p.portraitUrl)}" alt="${esc(h.name)}">`
+        : `<span class="guest-av">${esc(initialsOf(h.name))}</span>`;
+      return `
+        <div class="host-chip ${cid === 'larry' ? 'larry' : ''}" data-slot="${esc(h.slot)}" ${cid ? `data-cast-id="${esc(cid)}"` : ''}>
+          ${avatarHtml}
+          <div class="host-chip-meta">
+            <span class="host-chip-name">${esc(h.name)}</span>
+            <span class="host-chip-role">${esc(p ? p.role : (h.role || 'Atlanta Street Guest'))}</span>
+          </div>
+        </div>
+      `;
+    }).join('') +
+    (hiddenCount > 0
+      ? `<button type="button" class="booth-more-pill" onclick="setTab('crew')" title="All ${all.length} studio hosts are on this segment — click to view The Crew">+${hiddenCount} IN STUDIO</button>`
+      : '');
+}
+
 function syncTranscriptHighlight() {
   if (!syncAnchorPerfMs) return;
   const liveElapsed = Math.max(
@@ -4999,6 +5078,10 @@ function syncTranscriptHighlight() {
     }
   }
 
+  if (lastNormalizedHosts.length > 3 && activeIdx >= 0) {
+    renderBoothStrip(activeIdx);
+  }
+
   document.querySelectorAll('.host-chip').forEach((chip) => {
     const slot = (chip.getAttribute('data-slot') || '').toLowerCase();
     const name = (chip.querySelector('.host-chip-name')?.textContent || '').toLowerCase();
@@ -5054,12 +5137,13 @@ loadCast().then(() => {
   function showWanUpgradeBanner(d) {
     if (!wanOffline) {
       wanOffline = true;
-      const mins = Math.max(1, Number(d?.etaMinutes || 15) || 15);
+      const mins = Math.max(1, Number(d?.etaMinutes || 2) || 2);
       etaEpoch = Math.floor(Date.now() / 1000) + mins * 60;
     }
-    if (kickerEl) kickerEl.innerHTML = '<span class="dot"></span>2 GBPS MODEM UPGRADE · WE&#39;LL BE RIGHT BACK';
+    const badgeTxt = d?.badge || 'STUDIO SIGNAL STANDBY';
+    if (kickerEl) kickerEl.innerHTML = `<span class="dot"></span>${esc(badgeTxt)} · RECONNECTING`;
     if (headlineEl) headlineEl.textContent = d?.headline || "We'll be right back!";
-    if (subEl) subEl.textContent = d?.message || 'Flipping the Atlanta studio modem to 2 Gbps right now. Stay right here — audio auto-reconnects when we return!';
+    if (subEl) subEl.textContent = d?.message || 'Brief studio link hiccup in Atlanta. Stay right here — audio auto-reconnects when we lock back in!';
     active = true;
     banner.classList.add('show');
     renderCountdown();
@@ -5078,24 +5162,18 @@ loadCast().then(() => {
       const r = await fetch('/edge/status.json?t=' + Date.now(), { cache: 'no-store' });
       if (r.status === 503 || r.status === 530 || r.status === 502 || r.status === 504) {
         const d = await r.json().catch(() => null);
-        if (d && d.edge === 'cloudflare') {
-          wanMissCount = 2;
-          showWanUpgradeBanner(d);
-          return;
-        }
+        // Require 3 consecutive failed polls (~7.5s) even on Cloudflare edge failover so a 1s
+        // reload/tunnel micro-blip NEVER flashes a scary outage banner over an active live stream!
         wanMissCount += 1;
-        if (wanMissCount >= 2) showWanUpgradeBanner(null);
+        if (wanMissCount >= 3) {
+          showWanUpgradeBanner(d && d.edge === 'cloudflare' ? d : null);
+        }
         return;
       }
       if (!r.ok) return;
-      const wasWanOffline = wanOffline;
       wanMissCount = 0;
       restoreLocalBannerMarkup();
       const d = await r.json();
-      if (wasWanOffline) {
-        // Modem is back online! Cleanly reload stream & live state.
-        setTimeout(() => { window.location.reload(); }, 1500);
-      }
       const curCityEl = document.getElementById('embCity');
       if (Array.isArray(d.cities) && d.cities.length) {
         cities = d.cities.slice(0, 12);

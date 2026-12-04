@@ -30,14 +30,15 @@ function wantsHtml(request, pathname) {
 }
 
 function buildApiUnavailableResponse(env, reason) {
-  const etaMinutes = Number(env.ETA_MINUTES || 15) || 15;
+  const etaMinutes = Number(env.ETA_MINUTES || 2) || 2;
   const body = JSON.stringify({
-    status: "upgrading",
+    status: "standby",
     edge: "cloudflare",
     reason,
     etaMinutes,
-    headline: env.UPGRADE_HEADLINE || "We're down for upgrades.",
-    message: env.UPGRADE_SUBHEAD || `Back on air in ~${etaMinutes} minutes.`,
+    badge: env.UPGRADE_BADGE || "STUDIO LINK STANDBY",
+    headline: env.UPGRADE_HEADLINE || "We'll be right back!",
+    message: env.UPGRADE_SUBHEAD || `Reconnecting to the Atlanta broadcast studio (~${etaMinutes} min).`,
     ts: new Date().toISOString(),
   });
   return new Response(body, {
@@ -53,14 +54,14 @@ function buildApiUnavailableResponse(env, reason) {
 }
 
 function buildMaintenanceHtml(env, { preview = false, reason = "failover", originStatus = 530 } = {}) {
-  const etaMinutes = Math.max(1, Number(env.ETA_MINUTES || 15) || 15);
+  const etaMinutes = Math.max(1, Number(env.ETA_MINUTES || 2) || 2);
   const etaEpoch = Number(env.ETA_EPOCH || 0) || 0;
-  const badge = escHtml(env.UPGRADE_BADGE || "MODEM & NETWORK UPGRADE");
-  const headline = escHtml(env.UPGRADE_HEADLINE || "We're down for upgrades.");
-  const subhead = escHtml(env.UPGRADE_SUBHEAD || `Back on air in ~${etaMinutes} minutes.`);
+  const badge = escHtml(env.UPGRADE_BADGE || "STUDIO LINK STANDBY");
+  const headline = escHtml(env.UPGRADE_HEADLINE || "We'll be right back!");
+  const subhead = escHtml(env.UPGRADE_SUBHEAD || "Reconnecting to the Atlanta broadcast studio.");
   const body = escHtml(
     env.UPGRADE_BODY ||
-      "Upgrading the Atlanta studio internet modem right now so NIX/FM 2.0, Channel 2 Omarchy Radio, and our live streams run faster and cleaner. Leave this tab open and we'll tune you straight back in automatically the second the signal returns."
+      "NIX/FM 2.0 is running a quick studio reload or link check in Atlanta. Leave this tab open and we'll tune you straight back into Channel 1 and Channel 2 automatically the second the signal locks back in."
   );
 
   return `<!DOCTYPE html>
@@ -365,7 +366,7 @@ function buildMaintenanceHtml(env, { preview = false, reason = "failover", origi
     <div class="channels">
       <div class="ch-box">
         <span class="ch-kicker">CH 1 · TALK RADIO</span>
-        <span class="ch-val">Paused for modem swap</span>
+        <span class="ch-val">Reconnecting live signal</span>
       </div>
       <div class="ch-box">
         <span class="ch-kicker">CH 2 · OMARCHY RADIO</span>
@@ -466,9 +467,9 @@ function buildMaintenanceHtml(env, { preview = false, reason = "failover", origi
           return;
         }
       }
-      pollStateEl.textContent = "Still upgrading modem... next check in 10s.";
+      pollStateEl.textContent = "Waiting for Atlanta studio signal... next check in 10s.";
     } catch {
-      pollStateEl.textContent = "Still upgrading modem... next check in 10s.";
+      pollStateEl.textContent = "Waiting for Atlanta studio signal... next check in 10s.";
     }
   }
 
@@ -501,7 +502,7 @@ function buildMaintenanceResponse(request, env, pathname, { preview = false, rea
     return buildApiUnavailableResponse(env, reason);
   }
   if (!preview && !wantsHtml(request, pathname)) {
-    return new Response("NIX/FM is down for modem upgrades. Back in ~15 minutes.", {
+    return new Response("NIX/FM is briefly reconnecting to the Atlanta studio. Back shortly.", {
       status: 503,
       headers: {
         "Content-Type": "text/plain; charset=utf-8",
