@@ -138,7 +138,20 @@ export type SfxKind =
   | 'TELEMETRY_STATS_CASCADE'
   | 'FIGHT_BELL_CLANG'
   | 'FRIDAY_BRASS_FANFARE'
-  | 'PLOT_TWIST_RISER';
+  | 'PLOT_TWIST_RISER'
+  // 12 NEW Privacy & Data-Broker Takedown SFX (for remove-your-data & security specials!)
+  | 'DATA_SHREDDER_WHIR'
+  | 'BROKER_DOSSIER_PURGE'
+  | 'SHIELD_LOCK_ENGAGE'
+  | 'TRACKER_ZAP_KILL'
+  | 'LEGAL_STAMP_THUD'
+  | 'INBOX_SENT_SWOOSH'
+  | 'STEALTH_CLOAK_HUM'
+  | 'DATABASE_NUKE_DROP'
+  | 'SCANNER_LOCK_DETECT'
+  | 'PHONE_LINE_CONNECT'
+  | 'PRIVACY_BELL_CLEAR'
+  | 'OPEN_SOURCE_FANFARE';
 
 export type SfxAcousticFamily =
   | 'keys_music'
@@ -1317,6 +1330,141 @@ export const SFX_CATALOG: Record<SfxKind, SfxSpec> = {
       'between(t,0.76,1.20)*(0.55*sin(2*PI*92*t)+0.25*sin(2*PI*587.33*t)+0.20*sin(2*PI*880*t))*exp(-5.5*(t-0.76)))',
     postFilter: `highpass=f=45,lowpass=f=6200,volume=-4dB,afade=t=in:st=0:d=0.04,afade=t=out:st=1.02:d=0.18,${DEFAULT_LIMITER}`,
   },
+  // 12 NEW Privacy & Data-Broker Takedown SFX (remove-your-data flagship suite)
+  DATA_SHREDDER_WHIR: {
+    kind: 'DATA_SHREDDER_WHIR',
+    category: 'foley',
+    durationSec: 0.92,
+    hint: 'high-speed paper/digital shredder tearing up a data broker dossier',
+    noise: {
+      color: 'white',
+      amplitude: 0.34,
+      af:
+        'highpass=f=950,lowpass=f=5400,tremolo=f=34:d=0.68,' +
+        "volume='sin(PI*t/0.92)':eval=frame," +
+        `volume=-6dB,${DEFAULT_LIMITER}`,
+    },
+  },
+  BROKER_DOSSIER_PURGE: {
+    kind: 'BROKER_DOSSIER_PURGE',
+    category: 'cyber',
+    durationSec: 0.86,
+    hint: 'descending digital dossier wipe into crisp vacuum-seal deletion',
+    expr:
+      '0.24*(' +
+      'between(t,0.00,0.58)*(0.6*sin(2*PI*(980*exp(-4.2*t)+120)*t)+0.4*sin(2*PI*(1960*exp(-4.2*t)+240)*t))*exp(-2.6*t)+' +
+      'between(t,0.54,0.86)*(0.7*sin(2*PI*88*t)+0.3*sin(2*PI*1320*t))*exp(-10*(t-0.54)))',
+    postFilter: `highpass=f=60,lowpass=f=6800,volume=-5dB,afade=t=in:st=0:d=0.01,afade=t=out:st=0.72:d=0.14,${DEFAULT_LIMITER}`,
+  },
+  SHIELD_LOCK_ENGAGE: {
+    kind: 'SHIELD_LOCK_ENGAGE',
+    category: 'tech',
+    durationSec: 0.78,
+    hint: 'heavy obsidian vault deadbolt clunk + crystalline privacy lock chime',
+    expr:
+      '0.26*(' +
+      'between(t,0.00,0.22)*(0.7*sin(2*PI*95*t)+0.3*sin(2*PI*290*t))*exp(-18*t)+' +
+      'between(t,0.18,0.78)*(0.45*sin(2*PI*659.25*(t-0.18))+0.35*sin(2*PI*987.77*(t-0.18))+0.20*sin(2*PI*1318.5*(t-0.18)))*exp(-5.5*(t-0.18)))',
+    postFilter: `highpass=f=55,lowpass=f=7000,volume=-4dB,afade=t=in:st=0:d=0.005,afade=t=out:st=0.64:d=0.14,${DEFAULT_LIMITER}`,
+  },
+  TRACKER_ZAP_KILL: {
+    kind: 'TRACKER_ZAP_KILL',
+    category: 'cyber',
+    durationSec: 0.56,
+    hint: 'snappy electric tracker-beacon kill switch zap',
+    expr:
+      '0.26*(' +
+      'between(t,0.00,0.28)*sin(2*PI*(1600*exp(-9*t)+220)*t)*exp(-6*t)+' +
+      'between(t,0.26,0.56)*sin(2*PI*110*(t-0.26))*exp(-14*(t-0.26)))',
+    postFilter: `highpass=f=85,lowpass=f=6200,volume=-5dB,afade=t=in:st=0:d=0.005,afade=t=out:st=0.45:d=0.11,${DEFAULT_LIMITER}`,
+  },
+  LEGAL_STAMP_THUD: {
+    kind: 'LEGAL_STAMP_THUD',
+    category: 'foley',
+    durationSec: 0.52,
+    hint: 'authoritative statutory CCPA/GDPR legal opt-out stamp slam',
+    expr:
+      '0.34*(' +
+      'between(t,0.00,0.18)*(0.65*sin(2*PI*(145*exp(-18*t)+52)*t)+0.35*sin(2*PI*380*t))*exp(-16*t)+' +
+      'between(t,0.14,0.52)*0.45*sin(2*PI*68*(t-0.14))*exp(-10*(t-0.14)))',
+    postFilter: `highpass=f=40,lowpass=f=1800,volume=-4dB,afade=t=in:st=0:d=0.004,afade=t=out:st=0.40:d=0.12,${DEFAULT_LIMITER}`,
+  },
+  INBOX_SENT_SWOOSH: {
+    kind: 'INBOX_SENT_SWOOSH',
+    category: 'studio',
+    durationSec: 0.64,
+    hint: 'crisp automated opt-out email blast swoosh + confirmation pip',
+    expr:
+      '0.22*(' +
+      'between(t,0.00,0.42)*sin(2*PI*(240+1150*t)*t)*sin(PI*t/0.42)+' +
+      'between(t,0.38,0.64)*(0.6*sin(2*PI*1046.5*(t-0.38))+0.4*sin(2*PI*1567.98*(t-0.38)))*exp(-12*(t-0.38)))',
+    postFilter: `highpass=f=220,lowpass=f=6800,volume=-6dB,afade=t=in:st=0:d=0.015,afade=t=out:st=0.52:d=0.12,${DEFAULT_LIMITER}`,
+  },
+  STEALTH_CLOAK_HUM: {
+    kind: 'STEALTH_CLOAK_HUM',
+    category: 'scifi',
+    durationSec: 0.96,
+    hint: 'smooth cyber-ghost cloak vanishing shimmer',
+    expr:
+      '0.22*(0.45*sin(2*PI*(310-120*t)*t)+0.35*sin(2*PI*(465-180*t)*t)+0.20*sin(2*PI*(930-360*t)*t))*sin(PI*t/0.96)',
+    postFilter: `highpass=f=110,lowpass=f=5400,aecho=0.8:0.7:48:0.28,volume=-5dB,afade=t=in:st=0:d=0.04,afade=t=out:st=0.76:d=0.20,${DEFAULT_LIMITER}`,
+  },
+  DATABASE_NUKE_DROP: {
+    kind: 'DATABASE_NUKE_DROP',
+    category: 'accent',
+    durationSec: 0.92,
+    hint: 'deep satisfying sub-bass broker database drop impact',
+    expr:
+      '0.32*(0.70*sin(2*PI*(135*exp(-5.2*t)+36)*t)+0.30*sin(2*PI*(270*exp(-6.5*t)+72)*t))*exp(-3.4*t)',
+    postFilter: `highpass=f=34,lowpass=f=480,volume=-4dB,afade=t=in:st=0:d=0.008,afade=t=out:st=0.74:d=0.18,${DEFAULT_LIMITER}`,
+  },
+  SCANNER_LOCK_DETECT: {
+    kind: 'SCANNER_LOCK_DETECT',
+    category: 'tech',
+    durationSec: 0.78,
+    hint: 'radar target acquisition triple-ping locking onto exposed broker listings',
+    expr:
+      '0.24*(' +
+      'between(t,0.00,0.16)*sin(2*PI*880*t)*exp(-18*t)+' +
+      'between(t,0.18,0.34)*sin(2*PI*1174.66*(t-0.18))*exp(-18*(t-0.18))+' +
+      'between(t,0.36,0.78)*(0.65*sin(2*PI*1318.5*(t-0.36))+0.35*sin(2*PI*1760*(t-0.36)))*exp(-7*(t-0.36)))',
+    postFilter: `highpass=f=400,lowpass=f=7200,volume=-5dB,afade=t=in:st=0:d=0.005,afade=t=out:st=0.64:d=0.14,${DEFAULT_LIMITER}`,
+  },
+  PHONE_LINE_CONNECT: {
+    kind: 'PHONE_LINE_CONNECT',
+    category: 'studio',
+    durationSec: 0.84,
+    hint: 'classic FM studio Line-1 phone hybrid connect double-chime',
+    expr:
+      '0.22*(' +
+      'between(t,0.00,0.22)*(0.5*sin(2*PI*440*t)+0.5*sin(2*PI*480*t))*exp(-5*t)+' +
+      'between(t,0.28,0.84)*(0.55*sin(2*PI*587.33*(t-0.28))+0.45*sin(2*PI*880*(t-0.28)))*exp(-6*(t-0.28)))',
+    postFilter: `highpass=f=300,lowpass=f=3600,volume=-5dB,afade=t=in:st=0:d=0.01,afade=t=out:st=0.70:d=0.14,${DEFAULT_LIMITER}`,
+  },
+  PRIVACY_BELL_CLEAR: {
+    kind: 'PRIVACY_BELL_CLEAR',
+    category: 'studio',
+    durationSec: 1.05,
+    hint: 'warm victorious 3-note emerald chime for verified 404 record removed',
+    expr:
+      '0.22*(' +
+      'between(t,0.00,0.40)*sin(2*PI*523.25*t)*exp(-7*t)+' +
+      'between(t,0.16,0.62)*sin(2*PI*659.25*(t-0.16))*exp(-6*(t-0.16))+' +
+      'between(t,0.32,1.05)*(0.60*sin(2*PI*783.99*(t-0.32))+0.40*sin(2*PI*1046.5*(t-0.32)))*exp(-4.2*(t-0.32)))',
+    postFilter: `highpass=f=240,lowpass=f=6800,aecho=0.82:0.78:45:0.24,volume=-5dB,afade=t=in:st=0:d=0.01,afade=t=out:st=0.88:d=0.17,${DEFAULT_LIMITER}`,
+  },
+  OPEN_SOURCE_FANFARE: {
+    kind: 'OPEN_SOURCE_FANFARE',
+    category: 'studio',
+    durationSec: 1.38,
+    hint: 'uplifting global open-source freedom synth-brass hero chord swell',
+    expr:
+      '0.20*(' +
+      'between(t,0.00,0.26)*(0.5*sin(2*PI*261.63*t)+0.3*sin(2*PI*523.25*t)+0.2*sin(2*PI*783.99*t))*exp(-4.5*t)+' +
+      'between(t,0.24,0.52)*(0.5*sin(2*PI*329.63*t)+0.3*sin(2*PI*659.25*t)+0.2*sin(2*PI*987.77*t))*exp(-4.5*(t-0.24))+' +
+      'between(t,0.48,1.38)*(0.25*sin(2*PI*196*t)+0.24*sin(2*PI*261.63*t)+0.22*sin(2*PI*392*t)+0.17*sin(2*PI*493.88*t)+0.12*sin(2*PI*587.33*t))*exp(-2.0*(t-0.48)))',
+    postFilter: `highpass=f=100,lowpass=f=5800,aecho=0.84:0.80:52:0.24,volume=-4dB,afade=t=in:st=0:d=0.015,afade=t=out:st=1.14:d=0.24,${DEFAULT_LIMITER}`,
+  },
 };
 
 export const ALL_SFX_KINDS = Object.keys(SFX_CATALOG) as SfxKind[];
@@ -1329,6 +1477,7 @@ const SFX_FAMILY_OVERRIDES: Partial<Record<SfxKind, SfxAcousticFamily>> = {
   ACOUSTIC_PLUCK_BRIGHT: 'keys_music',
   BRASS_RADIO_STAB: 'keys_music',
   FRIDAY_BRASS_FANFARE: 'keys_music',
+  OPEN_SOURCE_FANFARE: 'keys_music',
   SYNTH_STAB: 'keys_music',
   SYNTH_ARP_UP: 'keys_music',
   SYNTH_ARP_DOWN: 'keys_music',
@@ -1340,9 +1489,12 @@ const SFX_FAMILY_OVERRIDES: Partial<Record<SfxKind, SfxAcousticFamily>> = {
   COWBELL_HIT: 'percussion',
   WOOD_DESK_KNOCK: 'percussion',
   FIGHT_BELL_CLANG: 'percussion',
+  LEGAL_STAMP_THUD: 'percussion',
   GONG_SOFT: 'percussion',
   APPLAUSE_BURST: 'percussion',
   NEWSROOM_TELETYPE: 'foley_mech',
+  DATA_SHREDDER_WHIR: 'foley_mech',
+  SHIELD_LOCK_ENGAGE: 'foley_mech',
   TYPEWRITER_CARRIAGE: 'foley_mech',
   CAMERA_CLICK_DOUBLE: 'foley_mech',
   CAMERA_SHUTTER: 'foley_mech',
@@ -1362,6 +1514,9 @@ const SFX_FAMILY_OVERRIDES: Partial<Record<SfxKind, SfxAcousticFamily>> = {
   GLASS_CHIME: 'chime_bell',
   QUANTUM_CHIME: 'chime_bell',
   TELEMETRY_STATS_CASCADE: 'chime_bell',
+  SCANNER_LOCK_DETECT: 'chime_bell',
+  PHONE_LINE_CONNECT: 'chime_bell',
+  PRIVACY_BELL_CLEAR: 'chime_bell',
   SYSTEM_CHIME: 'chime_bell',
   NOTIFICATION_PING: 'chime_bell',
   PING_ECHO: 'chime_bell',
@@ -1376,6 +1531,8 @@ const SFX_FAMILY_OVERRIDES: Partial<Record<SfxKind, SfxAcousticFamily>> = {
   DROPOUT: 'vinyl_tape',
   JAZZ_BRUSH_SWISH: 'whoosh_brush',
   BOOTH_DOOR_SWOOSH: 'whoosh_brush',
+  INBOX_SENT_SWOOSH: 'whoosh_brush',
+  STEALTH_CLOAK_HUM: 'whoosh_brush',
   WHOOSH_IN: 'whoosh_brush',
   WHOOSH_OUT: 'whoosh_brush',
   OUTRO_SWISH: 'whoosh_brush',
@@ -1384,6 +1541,9 @@ const SFX_FAMILY_OVERRIDES: Partial<Record<SfxKind, SfxAcousticFamily>> = {
   SCANNER_SWEEP: 'whoosh_brush',
   SUB_THUMP_CLEAN: 'bass_impact',
   PLOT_TWIST_RISER: 'bass_impact',
+  DATABASE_NUKE_DROP: 'bass_impact',
+  BROKER_DOSSIER_PURGE: 'bass_impact',
+  TRACKER_ZAP_KILL: 'bass_impact',
   BASS_DROP: 'bass_impact',
   DRAMATIC_BOOM: 'bass_impact',
   MIC_DROP: 'bass_impact',
