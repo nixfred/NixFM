@@ -300,15 +300,27 @@ const CORRECTIONS: Array<[RegExp, string]> = [
   [/\bblue\s*ally\b/gi, ''],
   [/\b127\.0\.0\.1\b/g, 'one twenty seven dot zero dot zero dot one'],
   [/\b127\s+dot\s+0\s+dot\s+0\s+dot\s+1\b/gi, 'one twenty seven dot zero dot zero dot one'],
+  // PocketTTS letter-to-sound reads "ea" in sweat* as /iː/ ("sweeting"); force short /ɛ/ while keeping transcript display intact
+  [/\bsweating\b/gi, 'swetting'],
+  [/\bsweated\b/gi, 'swetted'],
+  [/\bsweaty\b/gi, 'swetty'],
+  [/\bsweats\b/gi, 'swets'],
+  [/\bsweaters\b/gi, 'swetters'],
+  [/\bsweater\b/gi, 'swetter'],
+  [/\bsweatshirts\b/gi, 'swet shirts'],
+  [/\bsweatshirt\b/gi, 'swet shirt'],
+  [/\bsweat\b/gi, 'swet'],
   ...UNIT_RULES,
   ...LEXICON_RULES,
 ];
 
 function smoothVersionsAndSymbols(text: string): string {
   let s = text;
-  // Release-candidate version strings: 4.6rc1 -> "4 point 6 R C 1", v4.6-rc1 -> "version 4 point 6 R C 1"
-  s = s.replace(/\bv?(\d+)\.(\d+)[- ]?rc(\d+)\b/gi, (_, maj: string, min: string, rc: string) =>
-    `${maj} point ${min} R C ${rc}`,
+  // Release-candidate version strings: 4.6rc1 / v4.6.0-rc3 -> "4 point 6 R C 3"
+  s = s.replace(/\bv?(\d+)\.(\d+)(?:\.(\d+))?[- ]?rc(\d+)\b/gi, (_, maj: string, min: string, patch: string | undefined, rc: string) =>
+    patch && patch !== '0'
+      ? `${maj} point ${min} point ${patch} R C ${rc}`
+      : `${maj} point ${min} R C ${rc}`,
   );
   // Expand semantic/version strings: v2.14.3 -> "version 2 point 14 point 3", 6.12.1 -> "6 point 12 point 1"
   // (skip 4-octet IPv4 addresses like 127.0.0.1)

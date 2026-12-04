@@ -105,4 +105,16 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
       expect(out).not.toMatch(/\bRAM\b/);
     }
   });
+
+  test('pronounces sweat/sweating/sweaty with short /ɛ/ ("swetting", never "sweeting") while display stays sweating', () => {
+    expect(cleanDisplay('No sweat, Stuart is sweating over Omarchy v4.6.0-rc3')).toBe(
+      'No sweat, Stuart is sweating over Omarchy v4.6.0-rc3',
+    );
+    const spoken = prepareForTts('No sweat, Stuart is sweating bullets and getting sweaty on Omarchy v4.6.0-rc3', 'am_eric');
+    expect(spoken).toContain('No swet');
+    expect(spoken).toContain('swetting');
+    expect(spoken).toContain('swetty');
+    expect(spoken).toContain('4 point 6 R C 3');
+    expect(spoken).not.toMatch(/\bsweat/i);
+  });
 });
