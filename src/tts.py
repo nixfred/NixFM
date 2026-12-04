@@ -368,17 +368,19 @@ def nudge_tempo_pitch_safe(arr: np.ndarray, sr: int, factor: float) -> np.ndarra
     return arr
 
 
-IDEAL_FM_WPS = 2.72
-MIN_NATURAL_WPS = 1.98
-MAX_NATURAL_WPS = 3.45
+IDEAL_FM_WPS = 2.95       # Pure trimmed-speech target (~2.75 WPS end-to-end with natural breaths)
+RETRY_MIN_WPS = 1.90      # Only pay for a 2nd neural pass on genuinely dragging outliers (<1.90 WPS)
+RETRY_MAX_WPS = 3.78      # Only pay for a 2nd neural pass on genuinely rushed outliers (>3.78 WPS)
+POLISH_MIN_WPS = 2.02     # Fast (~25ms) pitch-preserving atempo polish band for mildly slow clips
+POLISH_MAX_WPS = 3.55     # Fast (~25ms) pitch-preserving atempo polish band for mildly brisk clips
 
 
-def generate_pocket_chunk_stabilized(state, chunk_text: str, base_temp: float, sr: int) -> tuple[np.ndarray, float, bool]:
+def generate_pocket_chunk_stabilized(state, chunk_text: str, base_temp: float, sr: int) -> tuple[np.ndarray, float, str]:
     """Generate one PocketTTS chunk with closed-loop cadence stabilization:
     1. Smooth natural temperature (clamped to [0.66, 0.79] so flow-matching duration stays rock-steady)
     2. Compress unnatural >360ms internal dead-air stalls
-    3. If >=6 words fall outside natural FM cadence (<1.98 or >3.45 WPS), retry ONCE at temp=0.69 and pick best take
-    4. Apply subtle pitch-preserving +/-10% atempo nudge if still mildly outside [2.00, 3.45] WPS."""
+    3. If >=6 words fall outside [1.90, 3.78] pure-speech WPS, retry ONCE at temp=0.69 and pick best take
+    4. Apply subtle pitch-preserving +/-10% atempo polish if still mildly outside [2.02, 3.55] WPS."""
     t_eff = adaptive_sentence_temp(chunk_text, base_temp)
     pocket_model.temp = t_eff
     a1 = pocket_model.generate_audio(state, chunk_text)
@@ -389,8 +391,9 @@ def generate_pocket_chunk_stabilized(state, chunk_text: str, base_temp: float, s
     best = a1
     best_wps = wps1
     retried = False
+    nudged = False
 
-    if wc >= 6 and wps1 > 0 and (wps1 < MIN_NATURAL_WPS or wps1 > MAX_NATURAL_WPS):
+    if wc >= 6 and wps1 > 0 and (wps1 < RETRY_MIN_WPS or wps1 > RETRY_MAX_WPS):
         retried = True
         pocket_model.temp = 0.69
         a2 = pocket_model.generate_audio(state, chunk_text)
@@ -402,17 +405,20 @@ def generate_pocket_chunk_stabilized(state, chunk_text: str, base_temp: float, s
             best = a2
             best_wps = wps2
 
-    # Gentle pitch-safe tempo polish if still slightly outside natural broadcast range
-    if wc >= 6 and best_wps > MAX_NATURAL_WPS:
-        # Too fast -> slow down gently (atempo < 1.0)
-        factor = max(0.90, min(0.97, 3.22 / best_wps))
+    # Gentle pitch-safe tempo polish if still slightly outside ideal broadcast range (~25ms, zero neural cost)
+    if wc >= 6 and best_wps > POLISH_MAX_WPS:
+        # Mildly brisk -> slow down gently (atempo < 1.0)
+        factor = max(0.90, min(0.97, 3.30 / best_wps))
         best = nudge_tempo_pitch_safe(best, sr, factor)
-    elif wc >= 6 and 0 < best_wps < MIN_NATURAL_WPS:
-        # Too sluggish -> tighten gently (atempo > 1.0)
-        factor = min(1.10, max(1.03, 2.25 / best_wps))
+        nudged = True
+    elif wc >= 6 and 0 < best_wps < POLISH_MIN_WPS:
+        # Mildly sluggish -> tighten gently (atempo > 1.0)
+        factor = min(1.10, max(1.03, 2.30 / best_wps))
         best = nudge_tempo_pitch_safe(best, sr, factor)
+        nudged = True
 
-    return trim_and_polish(best, sr), t_eff, retried
+    cad_tag = ("+retry" if retried else "") + ("+nudge" if nudged else "")
+    return trim_and_polish(best, sr), t_eff, cad_tag
 
 
 def to_wav(arr: np.ndarray, sr: int) -> bytes:
@@ -648,20 +654,24 @@ def render_wav(text: str, voice: str = "am_eric", speed: float = 0.92, temp: flo
                 chunks = split_sentences_for_prosody(text, max_single=132, max_tokens=34)
                 if len(chunks) == 1:
                     chunk_text = chunks[0][0]
-                    audio, t_eff, retried = generate_pocket_chunk_stabilized(state, chunk_text, temp, sr)
-                    return to_wav(audio, sr), f"pocket:{pocket_key}@t={t_eff:.2f}{'+cadfix' if retried else ''}"
+                    audio, t_eff, cad_tag = generate_pocket_chunk_stabilized(state, chunk_text, temp, sr)
+                    return to_wav(audio, sr), f"pocket:{pocket_key}@t={t_eff:.2f}{cad_tag}"
 
                 pieces: list[np.ndarray] = []
                 any_retried = False
+                any_nudged = False
                 for idx, (chunk, is_clause) in enumerate(chunks):
-                    audio, _, retried = generate_pocket_chunk_stabilized(state, chunk, temp, sr)
-                    if retried:
+                    audio, _, cad_tag = generate_pocket_chunk_stabilized(state, chunk, temp, sr)
+                    if "+retry" in cad_tag:
                         any_retried = True
+                    if "+nudge" in cad_tag:
+                        any_nudged = True
                     pieces.append(audio)
                     if idx < len(chunks) - 1:
                         pieces.append(make_room_breath_gap(sr, breath_gap_sec(chunk, is_clause)))
                 combined = np.concatenate(pieces) if pieces else np.zeros(int(sr * 0.2), dtype=np.float32)
-                return to_wav(combined, sr), f"pocket:{pocket_key}@chunks={len(chunks)}{'+cadfix' if any_retried else ''}"
+                summary_tag = ("+retry" if any_retried else "") + ("+nudge" if any_nudged else "")
+                return to_wav(combined, sr), f"pocket:{pocket_key}@chunks={len(chunks)}{summary_tag}"
             except Exception as exc:
                 print(f"[tts] PocketTTS error ({pocket_key}), trying Kokoro fallback: {exc!r}", flush=True)
 
