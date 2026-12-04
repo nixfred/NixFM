@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { GimmickEngine, parseGimmickDialogue, WAVE_1_GIMMICKS } from './gimmick-engine.ts';
+import { capGimmickDialogue, GimmickEngine, parseGimmickDialogue, WAVE_1_GIMMICKS } from './gimmick-engine.ts';
 
 const tmpDirs: string[] = [];
 afterEach(async () => {
@@ -136,5 +136,28 @@ describe('GimmickEngine (Self-Regenerating 10-Gimmick Deck)', () => {
     expect(turns[1]?.name).toBe('Devon');
     expect(turns[2]?.name).toBe('Nora');
     expect(turns[3]?.name).toBe('Devon');
+  });
+
+  test('capGimmickDialogue clamps runaway 76-turn scripts to <=18 turns while preserving opening AND closing outro', () => {
+    const lines: string[] = [];
+    for (let i = 1; i <= 76; i++) {
+      const host = i % 2 === 1 ? 'Devon' : 'Anna';
+      if (i === 10 || i === 40) lines.push('[SFX:BUZZER_WRONG]');
+      if (i === 76) {
+        lines.push(`${host}: Wrap it up! Click the graphic to open the link, it's easy, and here comes Omarchy Radio!`);
+      } else {
+        lines.push(`${host}: Turn number ${i} roasting the cursed pull request and bad variable names in production.`);
+      }
+    }
+    const parsed = parseGimmickDialogue(lines.join('\n'), 'Devon', 'Anna');
+    expect(parsed.filter((x) => x.kind === 'speech').length).toBe(76);
+
+    const capped = capGimmickDialogue(parsed, 18, 580);
+    const speech = capped.filter((x) => x.kind === 'speech');
+    expect(speech.length).toBeLessThanOrEqual(18);
+    expect(speech.length).toBeGreaterThanOrEqual(10);
+    // Opening turn and closing outro turn are both preserved!
+    expect(speech[0]?.text).toContain('Turn number 1');
+    expect(speech[speech.length - 1]?.text).toContain('Click the graphic to open the link');
   });
 });

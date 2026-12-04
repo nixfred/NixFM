@@ -310,6 +310,10 @@ const CORRECTIONS: Array<[RegExp, string]> = [
   [/\bsweatshirts\b/gi, 'swet shirts'],
   [/\bsweatshirt\b/gi, 'swet shirt'],
   [/\bsweat\b/gi, 'swet'],
+  // PocketTTS letter-to-sound reads short "nah" with a flat/clipped vowel (/æ/ or /ʌ/) on several voices;
+  // lowercase "naah" forces a clean open /ɑː/ ("naa", rhyming with "blah") across all 9 voices without
+  // ever triggering ALL-CAPS letter spelling ("N-A-A"), while keeping transcript display intact ("nah").
+  [/\bnah+\b/gi, 'naah'],
   ...UNIT_RULES,
   ...LEXICON_RULES,
 ];

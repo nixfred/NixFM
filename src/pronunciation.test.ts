@@ -117,4 +117,16 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
     expect(spoken).toContain('4 point 6 R C 3');
     expect(spoken).not.toMatch(/\bsweat/i);
   });
+
+  test('pronounces "nah" / "nahh" as open "naah" (rhyming with "blah", never all-caps N-A-A) while display stays "nah" and names stay untouched', () => {
+    expect(cleanDisplay('Nah, skip that. Wait, NAH! Ask Hannah, Jonah, and Savannah.')).toBe(
+      'Nah, skip that. Wait, NAH! Ask Hannah, Jonah, and Savannah.',
+    );
+    for (const voice of ['am_eric', 'paul', 'anna', 'cosette', 'stuart_bell']) {
+      const spoken = prepareForTts('Nah, skip that. Wait, NAH! And nahh, ask Hannah, Jonah, and Savannah.', voice);
+      expect(spoken).toBe('naah, skip that. Wait, naah! And naah, ask Hannah, Jonah, and Savannah.');
+      expect(spoken).not.toMatch(/\bnah\b/i);
+      expect(spoken).not.toMatch(/\bNAA\b/);
+    }
+  });
 });

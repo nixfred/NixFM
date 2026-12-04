@@ -749,6 +749,76 @@ export function parseGimmickDialogue(
   return parsed;
 }
 
+export type ParsedGimmickItem =
+  | { kind: 'speech'; speaker: 'host1' | 'host2'; name: string; text: string }
+  | { kind: 'sfx'; sfx: SfxKind };
+
+/**
+ * Cap runaway LLM gimmick scripts (e.g. 76-turn bursts) while preserving BOTH
+ * the opening setup AND the final 2-turn closing punchline/outro!
+ */
+export function capGimmickDialogue(
+  items: ParsedGimmickItem[],
+  maxTurns = 18,
+  maxWords = 580,
+): ParsedGimmickItem[] {
+  const speechIndices: number[] = [];
+  let totalWords = 0;
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i]!;
+    if (it.kind === 'speech') {
+      speechIndices.push(i);
+      totalWords += it.text.trim().split(/\s+/).filter(Boolean).length;
+    }
+  }
+  if (speechIndices.length <= maxTurns && totalWords <= maxWords) return items;
+
+  const tailCount = Math.min(2, Math.max(0, maxTurns - 2), speechIndices.length);
+  const tailIndices = new Set(speechIndices.slice(speechIndices.length - tailCount));
+  let tailWords = 0;
+  for (const idx of tailIndices) {
+    const it = items[idx]!;
+    if (it.kind === 'speech') tailWords += it.text.trim().split(/\s+/).filter(Boolean).length;
+  }
+
+  const keepSpeech = new Set<number>(tailIndices);
+  const maxHeadTurns = Math.max(1, maxTurns - tailCount);
+  const headWordBudget = Math.max(180, maxWords - tailWords);
+  let headTurns = 0;
+  let headWords = 0;
+  for (const idx of speechIndices) {
+    if (tailIndices.has(idx)) break;
+    const it = items[idx]!;
+    if (it.kind !== 'speech') continue;
+    const wc = it.text.trim().split(/\s+/).filter(Boolean).length;
+    if (headTurns >= maxHeadTurns) break;
+    if (headTurns >= 6 && headWords + wc > headWordBudget) break;
+    keepSpeech.add(idx);
+    headTurns += 1;
+    headWords += wc;
+  }
+
+  const out: ParsedGimmickItem[] = [];
+  let lastWasSfx = false;
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i]!;
+    if (it.kind === 'speech') {
+      if (keepSpeech.has(i)) {
+        out.push(it);
+        lastWasSfx = false;
+      }
+    } else if (!lastWasSfx && out.length > 0) {
+      // Keep SFX only if an adjacent kept speech line follows
+      const hasKeptAfter = speechIndices.some((si) => si > i && keepSpeech.has(si));
+      if (hasKeptAfter) {
+        out.push(it);
+        lastWasSfx = true;
+      }
+    }
+  }
+  return out;
+}
+
 export async function buildGimmickSegment(
   seq: number,
   gimmick: StudioGimmick,
@@ -784,7 +854,7 @@ ${freshnessBlock}
 
 ${deps.continuityContext ? `${deps.continuityContext}\n` : ''}
 SHOWRUNNER RULES (MANDATORY):
-- Length: 14 to 16 lively alternating turns totaling 440 to 560 spoken words (~2.7 to 3.3 minutes of pure comedic radio gold!).
+- STRICT LENGTH: 12 to 16 lively alternating turns MAX (NEVER exceed 18 turns!), totaling 420 to 540 spoken words (~2.5 to 3.2 minutes of punchy comedic radio gold).
 - EVERY spoken line MUST start with "${h1}: " or "${h2}: " (exact prefix, one turn per line, NO markdown, NO stage directions like [laughs] or (sighs)).
 - Place 3 to 5 standalone sound effect cues on their own lines between key beats using ONLY tags from:
   ${sfxPalette}
@@ -798,8 +868,16 @@ SHOWRUNNER RULES (MANDATORY):
 Run NIX/FM Wave ${gimmick.wave} Gimmick #${gimmick.slot}: "${gimmick.title}" with ${h1} and ${h2} right now! Make listeners laugh out loud and remember this bit hours later.`;
 
   try {
-    const raw = await deps.ollamaChat(system, user, 1900);
-    const parsedItems = parseGimmickDialogue(raw, h1, h2, deps.scrubPrices);
+    const raw = await deps.ollamaChat(system, user, 1350);
+    const parsedRaw = parseGimmickDialogue(raw, h1, h2, deps.scrubPrices);
+    const rawSpeechCount = parsedRaw.filter((i) => i.kind === 'speech').length;
+    const parsedItems = capGimmickDialogue(parsedRaw, 18, 580);
+    const cappedSpeechCount = parsedItems.filter((i) => i.kind === 'speech').length;
+    if (cappedSpeechCount < rawSpeechCount) {
+      console.log(
+        `[gimmick] capped runaway script "${gimmick.title}" from ${rawSpeechCount} -> ${cappedSpeechCount} speech turns`,
+      );
+    }
 
     const speechOnly = parsedItems.filter(
       (i): i is { kind: 'speech'; speaker: 'host1' | 'host2'; name: string; text: string } => i.kind === 'speech',
