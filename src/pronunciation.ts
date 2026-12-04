@@ -457,15 +457,31 @@ const CHUCKLE_CUE_INNER =
 const EXCITED_CUE_INNER =
   '(?:(?:very|super|genuinely|visibly|audibly)\\s+)?(?:excitedly|enthusiastically|eagerly|gleefully|happily|cheerfully|animatedly|excited|with\\s+excitement)';
 const GENERAL_STAGE_CUE_INNER =
-  '(?:(?:soft|quiet|deep|long|short|brief|heavy|slight|half|barely|trying\\s+not\\s+to|with\\s+a)\\s+)?' +
-  '(?:giggle(?:s|ing)?|laugh(?:s|ing|ter)?(?:\\s+(?:softly|quietly|warmly|out\\s+loud|hard))?|' +
-  'chuckle(?:s|ing)?|snicker(?:s|ing)?|snort(?:s|ing)?|scoff(?:s|ing)?|smirk(?:s|ing)?|' +
+  '(?:(?:soft|quiet|deep|long|short|brief|heavy|slight|half|barely|trying\\s+not\\s+to|with\\s+a|dramatic|visibly|audibly)\\s+)?' +
+  '(?:giggle(?:s|ing)?|laugh(?:s|ing|ter)?|chuckle(?:s|ing)?|snicker(?:s|ing)?|snort(?:s|ing)?|scoff(?:s|ing)?|smirk(?:s|ing)?|' +
   'grin(?:s|ning)?|wink(?:s|ing)?|sigh(?:s|ing)?|groan(?:s|ing)?|whisper(?:s|ing|ed)?|' +
   'shout(?:s|ing)?|yell(?:s|ing)?|gasp(?:s|ing)?|cough(?:s|ing)?|pause(?:s|ing)?|' +
-  'beat|a\\s+beat|deadpan|hushed|clears?\\s+throat|taps?\\s+mic|leans?\\s+(?:in|forward|back)|' +
-  'air\\s+quotes|raises?\\s+eyebrow|shakes?\\s+head|nods?|shrugs?|claps?|applause|cheering|drumroll|' +
-  'excited|amused|impressed|skeptical|sarcastic|playful|serious|under\\s+(?:his\\s+|her\\s+|their\\s+)?breath|' +
-  'to\\s+self|off\\s+mic|on\\s+mic|into\\s+mic|with\\s+(?:excitement|a\\s+grin|a\\s+smirk|a\\s+chuckle|a\\s+laugh))';
+  'beat|a\\s+beat|deadpan|hushed|clears?\\s+throat|taps?\\s+(?:mic|desk|fingers|table)|leans?\\s+(?:in|forward|back)|' +
+  'eyes?\\s+(?:narrow(?:s|ing)?|widen(?:s|ing)?|roll(?:s|ing)?)|rolls?\\s+eyes?|narrows?\\s+eyes?|' +
+  'stares?(?:\\s+(?:blankly|intently|in\\s+disbelief|at\\s+\\w+))?|blinks?(?:\\s+twice|\\s+slowly)?|squints?|' +
+  'crosses?\\s+arms|sips?\\s+(?:coffee|espresso|tea|water)|takes?\\s+a\\s+(?:sip|deep\\s+breath)|' +
+  'air\\s+quotes|raises?\\s+eyebrows?|shakes?\\s+head|nods?|shrugs?|claps?|applause|cheering|drumroll|' +
+  'excited|amused|impressed|skeptical|sarcastic|playful|serious|dramatic|under\\s+(?:his\\s+|her\\s+|their\\s+)?breath|' +
+  'to\\s+self|off\\s+mic|on\\s+mic|into\\s+mic|with\\s+(?:excitement|a\\s+grin|a\\s+smirk|a\\s+chuckle|a\\s+laugh|a\\s+sigh))' +
+  '(?:\\s+(?:softly|quietly|warmly|out\\s+loud|hard|dramatically|nervously|sarcastically|dryly|heavily|loudly|slowly|awkwardly|in\\s+disbelief))?';
+
+// Catches whole-line bare stage actions that leaked without parentheses/asterisks (e.g. "Maya: sighs dramatically" or "Maya: eyes narrowing")
+const PURE_STAGE_LINE_RE = new RegExp(`^[\\s.,!?;:—–-]*${GENERAL_STAGE_CUE_INNER}[\\s.,!?;:—–-]*$`, 'i');
+
+export function isPureStageDirection(text: string): boolean {
+  const s = String(text || '').replace(/[*_()[\]]/g, '').trim();
+  if (!s) return true;
+  if (PURE_STAGE_LINE_RE.test(s)) return true;
+  if (/^[a-z]{4,20}ly[.!?]?$/i.test(s) && !NON_STAGE_LY_WORDS.has(s.replace(/[.!?]+$/, '').toLowerCase())) {
+    return true;
+  }
+  return false;
+}
 
 const LEADING_LAUGH_RE = new RegExp(`^\\s*(?:\\(\\s*${LAUGH_CUE_INNER}\\s*\\)|\\[\\s*${LAUGH_CUE_INNER}\\s*\\]|\\*\\s*${LAUGH_CUE_INNER}\\s*\\*)\\s*`, 'i');
 const LEADING_CHUCKLE_RE = new RegExp(`^\\s*(?:\\(\\s*${CHUCKLE_CUE_INNER}\\s*\\)|\\[\\s*${CHUCKLE_CUE_INNER}\\s*\\]|\\*\\s*${CHUCKLE_CUE_INNER}\\s*\\*)\\s*`, 'i');
@@ -505,12 +521,16 @@ export function stripStageDirections(raw: string): string {
     return ' ';
   });
 
-  // Strip bare leading action words like "Groans, ..." or "Excitedly, ..." or "Giggles Dev bait?"
+  // Strip bare leading action words like "Groans, ..." or "Sighs dramatically, ..." or "Eyes narrowing, ..."
   text = text
-    .replace(/^(?:groans|laughs|chuckles|sighs|giggles|snickers)[,:\s]+(?=[A-Za-z"'])/i, '')
-    .replace(/^(?:excitedly|sarcastically|dryly|deadpan|enthusiastically|playfully|warmly)[,:\-]+\s*/i, '')
+    .replace(/^(?:groans|laughs|chuckles|sighs|giggles|snickers|scoffs|smirks|blinks)(?:\s+(?:dramatically|softly|quietly|nervously|heavily|loudly|dryly))?[,:\s]+(?=[A-Za-z"'])/i, '')
+    .replace(/^(?:eyes\s+narrowing|rolls\s+eyes|leans\s+in|shakes\s+head|clears\s+throat)[,:\-]+\s*/i, '')
+    .replace(/^(?:excitedly|sarcastically|dryly|deadpan|enthusiastically|playfully|warmly|dramatically)[,:\-]+\s*/i, '')
     .replace(/\s+/g, ' ')
     .trim();
+
+  // If the entire turn was a bare acting direction ("sighs dramatically", "eyes narrowing", "Dramatically."), return empty so parsers drop it!
+  if (isPureStageDirection(text)) return '';
 
   if (leadingLaughPrefix && text && !/^(?:ha+h?a*|heh|lol)\b/i.test(text)) {
     text = `${leadingLaughPrefix}${text}`;

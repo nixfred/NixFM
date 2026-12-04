@@ -1374,6 +1374,44 @@ Bun.serve({
       return new Response('Not found', { status: 404 });
     }
 
+    if (path === '/api/arcs') {
+      try {
+        const raw = JSON.parse(await readFile(join(STATE_DIR, 'story-arcs.json'), 'utf8'));
+        return Response.json(
+          {
+            season: raw?.season || 1,
+            totalChaptersAired: raw?.totalChaptersAired || 0,
+            totalArcsCompleted: raw?.totalArcsCompleted || 0,
+            relationshipPairsMapped: 36,
+            activeArcs: Array.isArray(raw?.activeArcs)
+              ? raw.activeArcs.map((a: any) => ({
+                  id: a.id,
+                  season: a.season,
+                  title: a.title,
+                  genre: a.genre,
+                  leadHosts: a.leadHosts,
+                  currentChapter: a.currentChapter,
+                  chaptersAired: Array.isArray(a.airedChapters) ? a.airedChapters.length : 0,
+                  premise: a.premise,
+                  latestBeat: Array.isArray(a.chapters)
+                    ? a.chapters.find((c: any) => c.chapter === a.currentChapter)?.beat || ''
+                    : '',
+                }))
+              : [],
+            recentGimmicks: Array.isArray(raw?.recentGimmicks) ? raw.recentGimmicks.slice(0, 8) : [],
+            completedHallOfFame: Array.isArray(raw?.completedHallOfFame) ? raw.completedHallOfFame.slice(0, 10) : [],
+            updatedAt: raw?.updatedAt || null,
+          },
+          { headers: { ...CORS_HEADERS, 'Cache-Control': 'no-cache' } },
+        );
+      } catch {
+        return Response.json(
+          { season: 1, totalChaptersAired: 0, totalArcsCompleted: 0, relationshipPairsMapped: 36, activeArcs: [], recentGimmicks: [] },
+          { headers: { ...CORS_HEADERS, 'Cache-Control': 'no-cache' } },
+        );
+      }
+    }
+
     if (path === '/api/gimmicks') {
       try {
         const raw = JSON.parse(await readFile(join(STATE_DIR, 'gimmick-deck.json'), 'utf8'));

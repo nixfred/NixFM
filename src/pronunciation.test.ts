@@ -145,4 +145,15 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
       'OpenAI on mac O S and eye phone via W P A supplicant.',
     );
   });
+
+  test('completely drops standalone stage-direction turns like "sighs dramatically" and "*eyes narrowing*" so hosts never speak stage directions aloud', () => {
+    expect(cleanDisplay('*sighs dramatically*')).toBe('');
+    expect(cleanDisplay('sighs dramatically')).toBe('');
+    expect(cleanDisplay('eyes narrowing')).toBe('');
+    expect(cleanDisplay('*eyes narrowing*')).toBe('');
+    expect(cleanDisplay('Dramatically.')).toBe('');
+    expect(cleanDisplay('(sighs dramatically) Wait, hold on — did you hear Marcus?')).toBe(
+      'Wait, hold on - did you hear Marcus?',
+    );
+  });
 });

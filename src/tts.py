@@ -6,6 +6,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import threading
 import time
 import wave
@@ -261,6 +262,159 @@ def trim_and_polish(arr: np.ndarray, sr: int) -> np.ndarray:
     return arr
 
 
+def compress_dead_pauses(arr: np.ndarray, sr: int, max_pause_sec: float = 0.36, target_pause_sec: float = 0.17) -> np.ndarray:
+    """Detect unnatural mid-sentence dead-air holes (>360ms) that neural TTS occasionally
+    hallucinates and smoothly compress them to a crisp 170ms human breath with cosine crossfades."""
+    if arr.size < int(sr * 0.6):
+        return arr
+    win = max(1, int(sr * 0.020))
+    n_frames = arr.size // win
+    if n_frames < 20:
+        return arr
+    frames = arr[: n_frames * win].reshape(n_frames, win)
+    rms = np.sqrt(np.mean(frames * frames, axis=1))
+    peak_rms = float(np.max(rms)) if rms.size else 0.0
+    if peak_rms <= 1e-4:
+        return arr
+    sil_thresh = max(0.0025, peak_rms * 0.065)
+    is_sil = rms < sil_thresh
+
+    max_sil_frames = int(round(max_pause_sec / 0.020))
+    keep_half_frames = max(2, int(round((target_pause_sec / 2.0) / 0.020)))
+    xfade = min(int(sr * 0.012), win)
+
+    # Identify internal silence runs (ignore leading/trailing silence which trim_and_polish handles)
+    out_segments: list[np.ndarray] = []
+    i = 0
+    seg_start_sample = 0
+    modified = False
+    while i < n_frames:
+        if not is_sil[i]:
+            i += 1
+            continue
+        run_start = i
+        while i < n_frames and is_sil[i]:
+            i += 1
+        run_len = i - run_start
+        # Only compress strictly internal stalls (voiced audio exists both before and after)
+        if run_start > 2 and i < n_frames - 2 and run_len > max_sil_frames:
+            cut_left = (run_start + keep_half_frames) * win
+            cut_right = (i - keep_half_frames) * win
+            if cut_right > cut_left + xfade * 2:
+                out_segments.append(arr[seg_start_sample:cut_left])
+                seg_start_sample = cut_right
+                modified = True
+    if not modified:
+        return arr
+    out_segments.append(arr[seg_start_sample:])
+
+    # Crossfade splice boundaries to guarantee zero clicks
+    result = out_segments[0]
+    for nxt in out_segments[1:]:
+        if result.size > xfade and nxt.size > xfade:
+            fade_out = 0.5 * (1.0 + np.cos(np.linspace(0.0, np.pi, xfade, dtype=np.float32)))
+            fade_in = 1.0 - fade_out
+            blend = result[-xfade:] * fade_out + nxt[:xfade] * fade_in
+            result = np.concatenate([result[:-xfade], blend, nxt[xfade:]])
+        else:
+            result = np.concatenate([result, nxt])
+    return result
+
+
+def measure_spoken_wps(arr: np.ndarray, sr: int, text: str) -> tuple[float, float, int]:
+    """Measure spoken words-per-second (WPS) over trimmed speech span.
+    Healthy natural FM radio anchor cadence is ~2.2 to 3.3 WPS (132 to 198 WPM)."""
+    words = len(re.findall(r"[A-Za-z0-9]+(?:'[A-Za-z]+)?", text))
+    if words < 1 or arr.size < int(sr * 0.15):
+        return 0.0, 0.0, words
+    abs_arr = np.abs(arr)
+    peak = float(np.max(abs_arr)) if arr.size else 0.0
+    if peak <= 1e-4:
+        return 0.0, 0.0, words
+    active = np.flatnonzero(abs_arr > max(0.002, peak * 0.025))
+    if active.size < 10:
+        return 0.0, 0.0, words
+    dur_sec = float(active[-1] - active[0]) / float(sr)
+    if dur_sec <= 0.15:
+        return 0.0, dur_sec, words
+    return float(words) / dur_sec, dur_sec, words
+
+
+def nudge_tempo_pitch_safe(arr: np.ndarray, sr: int, factor: float) -> np.ndarray:
+    """Apply a gentle pitch-preserving tempo nudge (strictly clamped to [0.90, 1.10])
+    via FFmpeg atempo so slightly rushed or dragging TTS clips lock cleanly into FM anchor cadence."""
+    factor = max(0.90, min(1.10, float(factor)))
+    if abs(factor - 1.0) < 0.025 or arr.size < int(sr * 0.35):
+        return arr
+    pcm_in = np.clip(arr * 32767.0, -32768.0, 32767.0).astype(np.int16).tobytes()
+    try:
+        proc = subprocess.run(
+            [
+                "ffmpeg", "-y", "-v", "error",
+                "-f", "s16le", "-ar", str(int(sr)), "-ac", "1", "-i", "pipe:0",
+                "-af", f"atempo={factor:.4f}",
+                "-f", "s16le", "-ar", str(int(sr)), "-ac", "1", "pipe:1",
+            ],
+            input=pcm_in,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=8,
+            check=True,
+        )
+        if proc.stdout and len(proc.stdout) >= 400:
+            return (np.frombuffer(proc.stdout, dtype=np.int16).astype(np.float32) / 32767.0)
+    except Exception:
+        pass
+    return arr
+
+
+IDEAL_FM_WPS = 2.72
+MIN_NATURAL_WPS = 1.98
+MAX_NATURAL_WPS = 3.45
+
+
+def generate_pocket_chunk_stabilized(state, chunk_text: str, base_temp: float, sr: int) -> tuple[np.ndarray, float, bool]:
+    """Generate one PocketTTS chunk with closed-loop cadence stabilization:
+    1. Smooth natural temperature (clamped to [0.66, 0.79] so flow-matching duration stays rock-steady)
+    2. Compress unnatural >360ms internal dead-air stalls
+    3. If >=6 words fall outside natural FM cadence (<1.98 or >3.45 WPS), retry ONCE at temp=0.69 and pick best take
+    4. Apply subtle pitch-preserving +/-10% atempo nudge if still mildly outside [2.00, 3.45] WPS."""
+    t_eff = adaptive_sentence_temp(chunk_text, base_temp)
+    pocket_model.temp = t_eff
+    a1 = pocket_model.generate_audio(state, chunk_text)
+    if hasattr(a1, "detach"):
+        a1 = a1.detach().cpu().numpy()
+    a1 = compress_dead_pauses(np.asarray(a1, dtype=np.float32).reshape(-1), sr)
+    wps1, _, wc = measure_spoken_wps(a1, sr, chunk_text)
+    best = a1
+    best_wps = wps1
+    retried = False
+
+    if wc >= 6 and wps1 > 0 and (wps1 < MIN_NATURAL_WPS or wps1 > MAX_NATURAL_WPS):
+        retried = True
+        pocket_model.temp = 0.69
+        a2 = pocket_model.generate_audio(state, chunk_text)
+        if hasattr(a2, "detach"):
+            a2 = a2.detach().cpu().numpy()
+        a2 = compress_dead_pauses(np.asarray(a2, dtype=np.float32).reshape(-1), sr)
+        wps2, _, _ = measure_spoken_wps(a2, sr, chunk_text)
+        if wps2 > 0 and abs(wps2 - IDEAL_FM_WPS) < abs(wps1 - IDEAL_FM_WPS):
+            best = a2
+            best_wps = wps2
+
+    # Gentle pitch-safe tempo polish if still slightly outside natural broadcast range
+    if wc >= 6 and best_wps > MAX_NATURAL_WPS:
+        # Too fast -> slow down gently (atempo < 1.0)
+        factor = max(0.90, min(0.97, 3.22 / best_wps))
+        best = nudge_tempo_pitch_safe(best, sr, factor)
+    elif wc >= 6 and 0 < best_wps < MIN_NATURAL_WPS:
+        # Too sluggish -> tighten gently (atempo > 1.0)
+        factor = min(1.10, max(1.03, 2.25 / best_wps))
+        best = nudge_tempo_pitch_safe(best, sr, factor)
+
+    return trim_and_polish(best, sr), t_eff, retried
+
+
 def to_wav(arr: np.ndarray, sr: int) -> bytes:
     arr = trim_and_polish(arr, sr)
     pcm = np.clip(arr * 32767.0, -32768.0, 32767.0).astype(np.int16)
@@ -344,15 +498,15 @@ def split_sentences_for_prosody(text: str, max_single: int = 132, max_tokens: in
 
     merged: list[str] = []
     for part in raw_parts:
-        # Keep exclamations, questions, and expressive beats separate so each gets its own prosody contour!
-        prev_expressive = bool(merged and merged[-1].endswith(("?", "!", "...", "…")))
+        # Pack consecutive short sentences into a single coherent <=32-token prosody span so
+        # PocketTTS carries ONE consistent human speaking rate & breath contour across the thought
+        # instead of resetting tempo randomly every 5 words!
         cand = f"{merged[-1]} {part}" if merged else part
         if (
             merged
-            and not prev_expressive
-            and (len(part) < 22 or len(merged[-1]) < 22)
             and len(cand) <= max_single
             and _estimate_tokens(cand) <= max_tokens
+            and not merged[-1].endswith(("...", "…"))
         ):
             merged[-1] = cand
         else:
@@ -387,16 +541,17 @@ EXPRESSIVE_RE = re.compile(
 
 
 def adaptive_sentence_temp(sentence: str, base_temp: float) -> float:
-    """Lively conversational inflection on questions, punchlines & emotional beats;
-    clean articulation on literal URLs/acronyms."""
-    t = float(base_temp)
+    """Keep PocketTTS strictly in its sweet-spot natural cadence band [0.66, 0.79]:
+    above 0.82 PocketTTS's flow-matching duration predictor becomes erratic (rushed sprints or odd pauses).
+    Still gives lively expressive inflection on questions & punchlines and crisp articulation on dense tech."""
+    t = min(0.77, max(0.68, float(base_temp)))
     if re.search(r"\b(?:dot|slash|point|R C|G P U|C P U|A P I|S S H|Q M L|T T Y)\b", sentence):
-        t = min(t, 0.66)
+        t = min(t, 0.67)
     elif sentence.endswith("!") or EXPRESSIVE_RE.search(sentence):
-        t = min(0.88, t + 0.07)
+        t = min(0.79, t + 0.03)
     elif sentence.endswith("?") or "..." in sentence:
-        t = min(0.85, t + 0.04)
-    return max(0.55, min(0.90, t))
+        t = min(0.78, t + 0.02)
+    return max(0.66, min(0.79, t))
 
 
 def render_kokoro_expressive(text: str, kv: str, base_speed: float, lang: str) -> tuple[bytes, str]:
@@ -493,23 +648,20 @@ def render_wav(text: str, voice: str = "am_eric", speed: float = 0.92, temp: flo
                 chunks = split_sentences_for_prosody(text, max_single=132, max_tokens=34)
                 if len(chunks) == 1:
                     chunk_text = chunks[0][0]
-                    pocket_model.temp = adaptive_sentence_temp(chunk_text, temp)
-                    audio = pocket_model.generate_audio(state, chunk_text)
-                    if hasattr(audio, "detach"):
-                        audio = audio.detach().cpu().numpy()
-                    return to_wav(audio, sr), f"pocket:{pocket_key}@t={pocket_model.temp:.2f}"
+                    audio, t_eff, retried = generate_pocket_chunk_stabilized(state, chunk_text, temp, sr)
+                    return to_wav(audio, sr), f"pocket:{pocket_key}@t={t_eff:.2f}{'+cadfix' if retried else ''}"
 
                 pieces: list[np.ndarray] = []
+                any_retried = False
                 for idx, (chunk, is_clause) in enumerate(chunks):
-                    pocket_model.temp = adaptive_sentence_temp(chunk, temp)
-                    a = pocket_model.generate_audio(state, chunk)
-                    if hasattr(a, "detach"):
-                        a = a.detach().cpu().numpy()
-                    pieces.append(trim_and_polish(a, sr))
+                    audio, _, retried = generate_pocket_chunk_stabilized(state, chunk, temp, sr)
+                    if retried:
+                        any_retried = True
+                    pieces.append(audio)
                     if idx < len(chunks) - 1:
                         pieces.append(make_room_breath_gap(sr, breath_gap_sec(chunk, is_clause)))
                 combined = np.concatenate(pieces) if pieces else np.zeros(int(sr * 0.2), dtype=np.float32)
-                return to_wav(combined, sr), f"pocket:{pocket_key}@chunks={len(chunks)}"
+                return to_wav(combined, sr), f"pocket:{pocket_key}@chunks={len(chunks)}{'+cadfix' if any_retried else ''}"
             except Exception as exc:
                 print(f"[tts] PocketTTS error ({pocket_key}), trying Kokoro fallback: {exc!r}", flush=True)
 

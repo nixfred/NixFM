@@ -32,7 +32,7 @@ import {
   LISTENER_KINDNESS_POLICY,
 } from './qa-identity.ts';
 import { bumperCoverId, SegmentArtEngine } from './segment-art.ts';
-import { cleanDisplay, expandSpokenGeoAbbreviations, mixUpOverusedAdjectives, pickEpisodeAdjectiveHints, prepareForTts } from './pronunciation.ts';
+import { cleanDisplay, expandSpokenGeoAbbreviations, isPureStageDirection, mixUpOverusedAdjectives, pickEpisodeAdjectiveHints, prepareForTts } from './pronunciation.ts';
 import {
   formatPromptSfxPalette,
   getSfxAcousticFamily,
@@ -56,6 +56,7 @@ import {
   planBroadcastMixTimeline,
   type MixTurnCandidate,
 } from './studio-mix.ts';
+import { ensureMandatoryCallbackInTurns, StoryArcEngine } from './story-arcs.ts';
 import {
   buildUpstreamOmarchyQaGrounding,
   formatSpokenOmarchyVersion,
@@ -102,7 +103,7 @@ const OLLAMA_URL = process.env.OLLAMA_URL || 'http://10.0.0.201:11434';
 const PRIMARY_MODEL = process.env.OLLAMA_MODEL || 'qwen3-coder:30b';
 const FALLBACK_MODEL = process.env.OLLAMA_FALLBACK_MODEL || 'gemma3:27b';
 const KOKORO_URL = process.env.KOKORO_URL || 'http://127.0.0.1:8881';
-const TARGET_QUEUED_TALKS = Number(process.env.TARGET_QUEUED_TALKS || '3');
+const TARGET_QUEUED_TALKS = Number(process.env.TARGET_QUEUED_TALKS || '4');
 const BUMPER_SEC = Number(process.env.BUMPER_SEC || '12');
 const TIME_OFFSET_MIN = Number(process.env.TIME_OFFSET_MIN || '8');
 const COMMERCIAL_EVERY_N_TALKS = Number(process.env.COMMERCIAL_EVERY_N_TALKS || '8');
@@ -227,7 +228,12 @@ const ALL_CAST: CastMember[] = [...MALE_CAST, ...FEMALE_CAST, ...EXTRA_VOICES_CA
 const artEngine = new SegmentArtEngine(STATE_DIR);
 const loreJournal = new StudioLoreJournal(STATE_DIR);
 const freshnessEngine = new FreshnessEngine(STATE_DIR);
-const gimmickEngine = new GimmickEngine(STATE_DIR, Math.max(2, Number(process.env.GIMMICK_EVERY_N_TALKS || '3')));
+// Self-Regenerating 10-Gimmick Engine (runs every 2 talks so Fred & listeners hear unforgettable gimmicks regularly;
+// auto-mints 10 brand-new gimmicks via local Ollama the instant a wave of 10 wraps!)
+const gimmickEngine = new GimmickEngine(STATE_DIR, Math.max(2, Number(process.env.GIMMICK_EVERY_N_TALKS || '2')));
+// Serialized 5-Chapter Multi-Episode Story Arcs + All-36 Host Relationship Matrix + Mandatory Callbacks
+const storyArcEngine = new StoryArcEngine(STATE_DIR);
+let storyArcTalkTick = 0;
 const fredMemory = new FredLongTermMemory(STATE_DIR);
 const rgms = new RgmsClient();
 const recentStreetVoices: string[] = [];
@@ -786,8 +792,8 @@ async function ollamaChat(
 }
 
 function pickProsodyTemp(text: string): number {
-  // Expressive human prosody for PocketTTS hosts: fiery inflection on heated arguments/cursing,
-  // lively pitch & warmth on banter/questions/punchlines, crisp on literal URLs & version strings.
+  // Smooth human cadence band for PocketTTS (0.68 - 0.78): stays expressive on banter/beefs
+  // while eliminating the erratic rushed sprints & stalls caused by temp >= 0.85!
   const hasDenseTech =
     /(?:[a-z0-9-]+\.(?:com|org|net|io|dev|cloud|ai)\b)|(?:\bv?\d+\.\d+\.\d+)/.test(text);
   if (hasDenseTech) {
@@ -796,19 +802,19 @@ function pickProsodyTemp(text: string): number {
   if (
     /\b(?:bullshit|fucking|fuck|shit|goddamn|damn|hell|pissed|shut up|excuse me|are you kidding|stop talking|grow up|ridiculous|unreal|pathetic)\b/i.test(text)
   ) {
-    return 0.9;
+    return 0.78;
   }
   if (
     /\((?:excitedly|enthusiastically|eagerly|gleefully|happily|giggles?|laughs?|chuckles?)\)/i.test(text) ||
     /[!?]{2}|\b(haha|heh|whoa|wait a second|hold on|no way|seriously|oh man|honestly|love that|awesome|wild|crazy|incredible)\b/i.test(text) ||
     text.includes('!')
   ) {
-    return 0.86;
+    return 0.76;
   }
   if (text.includes('?') || text.includes('...')) {
-    return 0.83;
+    return 0.74;
   }
-  return 0.79;
+  return 0.72;
 }
 
 async function synthesizeTurn(text: string, voice: string, outWav: string): Promise<number> {
@@ -893,7 +899,7 @@ function parseDialogue(
     }
 
     const text = mixUpOverusedAdjectives(scrubPrices(cleanDisplay(body.replace(/^["']|["']$/g, ''))));
-    if (text.length < 4) return false;
+    if (text.length < 4 || isPureStageDirection(text)) return false;
 
     items.push({ kind: 'turn', speaker, text });
     if (trailingSfx) items.push({ kind: 'sfx', sfx: trailingSfx });
@@ -1439,6 +1445,11 @@ FORMAT RULES (STRICT):
     readActiveStudioBanner(STATE_DIR).catch(() => null),
   ]);
   const episodeFreshnessBlock = await freshnessEngine.buildEpisodeFreshnessBlock([host1.name, host2.name]).catch(() => '');
+  const advanceArcThisShow = storyArcTalkTick % 2 === 0;
+  storyArcTalkTick += 1;
+  const arcPacket = storyArcEngine.buildMandatoryShowrunnerPacket([host1.name, host2.name], {
+    includeArcAdvance: advanceArcThisShow,
+  });
   const activeBannerBlock = buildActiveStudioBannerPromptBlock(activeStudioBanner);
   const recentAiredBlock = rgmsRecent24h.length
     ? `\nRECENTLY AIRED ON NIX/FM (DO NOT RECYCLE THESE OPENINGS, JOKES, OR FRAMINGS — MAKE THIS SEGMENT FEEL 100% BRAND NEW, EXCEPT WHEN MAKING AN EXPLICIT RGMS CALLBACK!):\n${rgmsRecent24h
@@ -1451,7 +1462,7 @@ FORMAT RULES (STRICT):
   const canonicalFactAnchor = buildCanonicalFactAnchor();
   const user = `${canonicalFactAnchor}
 
-${loreBlock}${episodeFreshnessBlock ? `\n\n${episodeFreshnessBlock}` : ''}${liveHexLine ? `\n${liveHexLine}` : ''}${larryActivityBlock ? `\n\n${larryActivityBlock}` : ''}${rgmsContinuityBlock ? `\n\n${rgmsContinuityBlock}` : ''}${activeBannerBlock ? `\n\n${activeBannerBlock}` : ''}${fredMemBlock ? `\n\n${fredMemBlock}` : ''}${recentAiredBlock}
+${loreBlock}${arcPacket.promptBlock ? `\n\n${arcPacket.promptBlock}` : ''}${episodeFreshnessBlock ? `\n\n${episodeFreshnessBlock}` : ''}${liveHexLine ? `\n${liveHexLine}` : ''}${larryActivityBlock ? `\n\n${larryActivityBlock}` : ''}${rgmsContinuityBlock ? `\n\n${rgmsContinuityBlock}` : ''}${activeBannerBlock ? `\n\n${activeBannerBlock}` : ''}${fredMemBlock ? `\n\n${fredMemBlock}` : ''}${recentAiredBlock}
 
 ESTIMATED ON-AIR ATLANTA TIME (rounded to nearest 5 min): ${atlantaNow} Eastern Time (${timeOfDayGuard}; if mentioning time, refer to it casually like "around ${atlantaNow.split(', ').pop()}" rather than claiming an exact minute)
 TOPIC: ${topic.title}
@@ -1503,7 +1514,22 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
     ollamaChat,
     stateDir: STATE_DIR,
   });
-  const verifiedTurns = scrubOverusedCrutchesInTurns(talkFactChecked.turns, seq).turns;
+  const scrubbedTurns = scrubOverusedCrutchesInTurns(talkFactChecked.turns, seq).turns;
+  const cbResult = ensureMandatoryCallbackInTurns(scrubbedTurns, {
+    hosts: [host1.name, host2.name],
+    featuredGimmick: arcPacket.featuredGimmick,
+    selectedArc: arcPacket.selectedArc,
+    selectedRelationship: arcPacket.selectedRelationship,
+  });
+  if (cbResult.injected) {
+    console.log(`[story-arc] enforced mandatory callback (${cbResult.reason}) in ${host1.name}/${host2.name} talk`);
+  }
+  const verifiedTurns = cbResult.turns;
+  if (advanceArcThisShow && arcPacket.selectedArc) {
+    void storyArcEngine
+      .recordArcBeatAired(arcPacket.selectedArc.id, [host1.name, host2.name], topic.title, { llmChat: ollamaChat })
+      .catch((err) => console.warn(`[story-arc] advance failed: ${(err as Error).message}`));
+  }
 
   // Guarantee EVERY single talk/news segment explicitly tells listeners to click the graphic to open the link
   const hasUrlCallout = verifiedTurns.some((t) =>
@@ -3145,6 +3171,7 @@ async function main() {
   await loreJournal.load();
   await freshnessEngine.load();
   await gimmickEngine.load();
+  await storyArcEngine.load();
   await fredMemory.load();
   await refreshOmarchyReleases(STATE_DIR).catch(() => {});
   await larryActivityFeed.load();
@@ -3325,9 +3352,17 @@ async function main() {
         };
       }
     }
-    const gContinuity = await rgms
-      .getContinuityPrompt({ hosts: [gPair.host1.name, gPair.host2.name], topic: `${gimmick.title} ${gimmick.premise}`, limit: 3 })
-      .catch(() => '');
+    const gArcPacket = storyArcEngine.buildMandatoryShowrunnerPacket([gPair.host1.name, gPair.host2.name], {
+      includeArcAdvance: false,
+    });
+    const gContinuity = [
+      gArcPacket.promptBlock,
+      await rgms
+        .getContinuityPrompt({ hosts: [gPair.host1.name, gPair.host2.name], topic: `${gimmick.title} ${gimmick.premise}`, limit: 3 })
+        .catch(() => ''),
+    ]
+      .filter(Boolean)
+      .join('\n\n');
     const gMem = await loreJournal
       .retrieveForPair([gPair.host1.name, gPair.host2.name], gimmick.title, { ollamaUrl: OLLAMA_URL })
       .catch(() => null);
@@ -3350,6 +3385,15 @@ async function main() {
       priorityPrefix: '000001',
     });
     await gimmickEngine.markAired(gimmick, hosts, { llmChat: ollamaChat, recentContext: recentSummary });
+    await storyArcEngine.recordAiredGimmick({
+      id: gimmick.id,
+      wave: gimmick.wave,
+      slot: gimmick.slot,
+      title: gimmick.title,
+      hosts,
+      callbackSeed: gimmick.callbackSeed,
+      airedAt: new Date().toISOString(),
+    });
     ingestSegmentToRgms(meta);
     await loreJournal.record(hosts, `Studio Gimmick W${gimmick.wave} #${gimmick.slot} (${gimmick.title}): ${gimmick.callbackSeed}`);
     console.log(`[gimmick] PRIORITY READY: ${meta.id} (${meta.durationSec.toFixed(1)}s) — ${meta.title}`);
@@ -3573,6 +3617,7 @@ async function main() {
           await streetAtlScheduler.recordOtherTalk();
           await larryMirrorScheduler.recordOtherTalk();
           await roundtableScheduler.recordOtherTalk();
+          await gimmickEngine.recordOtherTalk();
           lastSegmentWasSpecial = true;
           pendingTopic = null;
           pendingTopicAttempts = 0;
@@ -3581,11 +3626,18 @@ async function main() {
           await saveSeq(seq);
           try {
             const rtTopic = roundtableScheduler.nextTopic();
-            const rtContinuity = await rgms.getContinuityPrompt({
-              hosts: rtTopic.preferredHosts || ['Stuart', 'Anna', 'Devon', 'Vera', 'Larry'],
-              topic: `${rtTopic.title} ${rtTopic.premise}`,
-              limit: 4,
-            }).catch(() => '');
+            const rtHosts = rtTopic.preferredHosts || ['Stuart', 'Anna', 'Devon', 'Vera', 'Larry'];
+            const rtArcBlock = storyArcEngine.buildMandatoryShowrunnerPacket(rtHosts, { includeArcAdvance: true }).promptBlock;
+            const rtContinuity = [
+              rtArcBlock,
+              await rgms.getContinuityPrompt({
+                hosts: rtHosts,
+                topic: `${rtTopic.title} ${rtTopic.premise}`,
+                limit: 4,
+              }).catch(() => ''),
+            ]
+              .filter(Boolean)
+              .join('\n\n');
             const rtMeta = await buildRoundtableSegment(seq, rtTopic, roundtableDeps, {
               priority: false,
               recordScheduler: roundtableScheduler,
@@ -3597,6 +3649,7 @@ async function main() {
             await deepDiveScheduler.recordOtherTalk();
             await streetAtlScheduler.recordOtherTalk();
             await larryMirrorScheduler.recordOtherTalk();
+            await gimmickEngine.recordOtherTalk();
             lastSegmentWasSpecial = true;
             pendingTopic = null;
             pendingTopicAttempts = 0;
@@ -3683,13 +3736,21 @@ async function main() {
                 };
               }
             }
-            const gContinuity = await rgms
-              .getContinuityPrompt({
-                hosts: [gPair.host1.name, gPair.host2.name],
-                topic: `${gimmick.title} ${gimmick.premise}`,
-                limit: 3,
-              })
-              .catch(() => '');
+            const gArcBlock = storyArcEngine.buildMandatoryShowrunnerPacket([gPair.host1.name, gPair.host2.name], {
+              includeArcAdvance: false,
+            }).promptBlock;
+            const gContinuity = [
+              gArcBlock,
+              await rgms
+                .getContinuityPrompt({
+                  hosts: [gPair.host1.name, gPair.host2.name],
+                  topic: `${gimmick.title} ${gimmick.premise}`,
+                  limit: 3,
+                })
+                .catch(() => ''),
+            ]
+              .filter(Boolean)
+              .join('\n\n');
             const gMem = await loreJournal
               .retrieveForPair([gPair.host1.name, gPair.host2.name], gimmick.title, { ollamaUrl: OLLAMA_URL })
               .catch(() => null);
@@ -3709,6 +3770,15 @@ async function main() {
             };
             const { meta, hosts } = await buildGimmickSegment(seq, gimmick, gPair, gDeps);
             await gimmickEngine.markAired(gimmick, hosts, { llmChat: ollamaChat, recentContext: recentSummary });
+            await storyArcEngine.recordAiredGimmick({
+              id: gimmick.id,
+              wave: gimmick.wave,
+              slot: gimmick.slot,
+              title: gimmick.title,
+              hosts,
+              callbackSeed: gimmick.callbackSeed,
+              airedAt: new Date().toISOString(),
+            });
             ingestSegmentToRgms(meta);
             await loreJournal.record(
               hosts,
@@ -3824,11 +3894,19 @@ async function main() {
             await drainListenerQuestions();
             seq += 1;
             await saveSeq(seq);
-            const dropContinuity = await rgms.getContinuityPrompt({
-              hosts: ['Larry'],
-              topic: 'studio drama',
-              limit: 2,
-            }).catch(() => '');
+            const dropArcBlock = storyArcEngine.buildMandatoryShowrunnerPacket(['Larry', 'Stuart', 'Claire'], {
+              includeArcAdvance: false,
+            }).promptBlock;
+            const dropContinuity = [
+              dropArcBlock,
+              await rgms.getContinuityPrompt({
+                hosts: ['Larry'],
+                topic: 'studio drama',
+                limit: 2,
+              }).catch(() => ''),
+            ]
+              .filter(Boolean)
+              .join('\n\n');
             const dropMeta = await buildLarryDropInSegment(seq, larryDropInScheduler, larryDropInDeps, {
               continuityContext: dropContinuity,
             });

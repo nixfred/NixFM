@@ -12,7 +12,7 @@ import { buildCanonicalFactAnchor, factCheckScriptTurns, type FactCheckLlmFn } f
 import { scrubOverusedCrutchesInTurns, type FreshnessEngine } from './freshness-engine.ts';
 import { formatSpokenOmarchyVersion } from './omarchy-grounding.ts';
 import type { HostInfo, SegmentMeta, SpeakerSlot, TranscriptLine } from './producer.ts';
-import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
+import { cleanDisplay, isPureStageDirection, mixUpOverusedAdjectives } from './pronunciation.ts';
 import type { SegmentArtRequest, SegmentArtResult } from './segment-art.ts';
 import { formatPromptSfxPalette, VALID_SFX_KINDS, type SfxKind } from './sfx-library.ts';
 
@@ -707,7 +707,7 @@ export function parseGimmickDialogue(
   const pushSpeech = (speaker: 'host1' | 'host2', name: string, rawText: string) => {
     const stripped = rawText.replace(/\[SFX\s*:\s*[A-Z0-9_]+\]/gi, ' ').replace(/^["']|["']$/g, '');
     const cleaned = mixUpOverusedAdjectives(cleanDisplay(scrubPrices ? scrubPrices(stripped) : stripped));
-    if (cleaned.length >= 6) {
+    if (cleaned.length >= 6 && !isPureStageDirection(cleaned)) {
       parsed.push({ kind: 'speech', speaker, name, text: cleaned });
     }
   };
@@ -854,11 +854,13 @@ ${freshnessBlock}
 
 ${deps.continuityContext ? `${deps.continuityContext}\n` : ''}
 SHOWRUNNER RULES (MANDATORY):
+- UNMISTAKABLE GIMMICK COLD-OPEN: Turn 1 MUST loudly announce this as a NIX/FM Studio Gimmick Special by name (e.g. "Hold everything Atlanta, it is NIX/FM Gimmick Time! We are doing '${gimmick.title}' right now!") — NEVER call it a "gimme", ALWAYS say "gimmick"!
+- STAY LOCKED ON THE BIT: Play the actual gimmick premise all the way through the mid-show twist and declare a hilarious winner or loser by the end — NEVER abandon the gimmick on turn 3!
 - STRICT LENGTH: 12 to 16 lively alternating turns MAX (NEVER exceed 18 turns!), totaling 420 to 540 spoken words (~2.5 to 3.2 minutes of punchy comedic radio gold).
-- EVERY spoken line MUST start with "${h1}: " or "${h2}: " (exact prefix, one turn per line, NO markdown, NO stage directions like [laughs] or (sighs)).
+- EVERY spoken line MUST start with "${h1}: " or "${h2}: " (exact prefix, one turn per line, NO markdown, NO stage directions like [laughs], (sighs), *eyes narrowing*, or bare acting cues!).
 - Place 3 to 5 standalone sound effect cues on their own lines between key beats using ONLY tags from:
   ${sfxPalette}
-- BE GENUINELY FUNNY AND UNPREDICTABLE: Let the hosts tease each other, interrupt, escalate the studio beef, take comedic chances, and commit 100% to the gimmick! Natural Rated-R studio spice (damn, hell, bullshit, shit, pissed, fucking) is allowed strictly between feuding hosts — NEVER toward listeners.
+- BE GENUINELY FUNNY AND UNPREDICTABLE: Let the hosts tease each other, interrupt, escalate the studio beef, drop at least one callback to earlier shows or gimmicks, and commit 100% to the bit! Natural Rated-R studio spice (damn, hell, bullshit, shit, pissed, fucking) is allowed strictly between feuding hosts — NEVER toward listeners.
 - 100% REAL ENGINEERING ACCURACY: Every command, protocol, tool, and tech detail must be genuinely accurate! Current Omarchy Linux version is ${formatSpokenOmarchyVersion()}. ZERO sci-fi gibberish.
 - Avoid "live" as an adjective (say "on the air" instead). NEVER say "wild", "crazy", "insane", "terrifying", "mind-blowing", or "heat death".
 - CLICKABLE GRAPHIC RULE: Near the wrap-up, naturally remind listeners they can just click the graphic to open the link (or tap the Clip button to share this chaos on X!), then toss smoothly into an Official Omarchy Radio track.`;
@@ -921,6 +923,10 @@ Run NIX/FM Wave ${gimmick.wave} Gimmick #${gimmick.slot}: "${gimmick.title}" wit
       : Promise.resolve(null);
 
     const stitchItems: GimmickStitchItem[] = [];
+    // Always open every NIX/FM Studio Gimmick with an unmistakable FM stunt fanfare stinger!
+    if (parsedItems[0]?.kind !== 'sfx') {
+      stitchItems.push({ kind: 'sfx', sfx: 'BRASS_RADIO_STAB' });
+    }
     let sIdx = 0;
     for (const item of parsedItems) {
       if (item.kind === 'sfx') {

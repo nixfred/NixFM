@@ -110,7 +110,7 @@ export interface RgmsRecallHit {
   snippet: string;
 }
 
-export type StationMomentKind = 'beef' | 'dread' | 'bubbly' | 'conspiracy' | 'hottake' | 'story';
+export type StationMomentKind = 'beef' | 'dread' | 'bubbly' | 'conspiracy' | 'hottake' | 'story' | 'gimmick';
 
 export interface RgmsStationMoment {
   id: number;
@@ -966,6 +966,20 @@ export class RgmsStore {
   ): void {
     if (lines.length === 0) return;
 
+    // 0. Capture aired NIX/FM Gimmick segments so future regular shows explicitly call back & roast them!
+    if (segmentId.includes('-gimmick-') || /NIX\/FM\s+Gimmick/i.test(title)) {
+      const candidateLines = lines.filter((l) => l.text.length >= 36 && !INTRO_OUTRO_NOISE_RE.test(l.text));
+      // Prefer a funny climax/verdict line near the second half of the gimmick
+      const bestGimmickLine =
+        candidateLines[Math.max(0, Math.floor(candidateLines.length * 0.65))] ||
+        candidateLines[candidateLines.length - 1] ||
+        lines[0];
+      if (bestGimmickLine) {
+        const partner = hosts.find((h) => h.toLowerCase() !== bestGimmickLine.name.toLowerCase()) || '';
+        this.recordMoment(segmentId, airedAt, 'gimmick', bestGimmickLine.name, partner, title, bestGimmickLine.text, 3);
+      }
+    }
+
     // 1. Capture Stuart's Existential Dread spirals
     const stuartDread = lines
       .filter((l) => l.name.toLowerCase() === 'stuart' && !INTRO_OUTRO_NOISE_RE.test(l.text) && DREAD_SIGNAL_RE.test(l.text))
@@ -1437,8 +1451,18 @@ export class RgmsStore {
     const recentHotTakes = this.listMoments({ kind: 'hottake', hours: 24, limit: 8 }).filter(
       (m) => m.segmentId !== opts.excludeSegmentId,
     );
+    const recentGimmickMoments = this.listMoments({ kind: 'gimmick', hours: 48, limit: 8 }).filter(
+      (m) => m.segmentId !== opts.excludeSegmentId,
+    );
 
     const gossipLines: string[] = [];
+    const shuffledGimmicks = [...recentGimmickMoments].sort(() => Math.random() - 0.5);
+    for (const gm of shuffledGimmicks.slice(0, 2)) {
+      const co = gm.targetHost ? ` with ${gm.targetHost}` : '';
+      gossipLines.push(
+        `- [RECENT GIMMICK CALLBACK ${formatRelativeAge(gm.airedAt, nowMs)}] ${gm.speaker}${co} ran "${gm.segmentTitle}" and dropped: "${gm.quote.slice(0, 180)}" (ROAST OR CALL BACK TO THIS GIMMICK BY NAME!)`,
+      );
+    }
     const shuffledBeefs = [...recentBeefMoments].sort(() => Math.random() - 0.5);
     for (const m of shuffledBeefs.slice(0, 2)) {
       const targetTxt = m.targetHost ? ` at ${m.targetHost}` : '';
