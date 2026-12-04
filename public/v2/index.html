@@ -265,6 +265,13 @@
     background: rgba(255, 184, 77, 0.24); border-color: #ffb84d; color: #fff;
     box-shadow: 0 0 12px rgba(255, 184, 77, 0.22);
   }
+  .note-air-toggle {
+    display: flex; align-items: center; gap: 9px; padding: 8px 11px; border-radius: 9px;
+    background: rgba(0, 245, 160, 0.08); border: 1px solid rgba(0, 245, 160, 0.34);
+    color: #d9f9ec; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700;
+    cursor: pointer; user-select: none;
+  }
+  .note-air-toggle input { width: 15px; height: 15px; accent-color: #00f5a0; cursor: pointer; }
   @media (max-width: 720px) {
     .studio-note-bar { top: 52px; padding: 0 9px; gap: 7px; }
     .sn-meta { display: none; }
@@ -2701,13 +2708,17 @@
       <span class="sm-title">&#128226; FRED LIVE BROADCAST NOTE (STUDIO ONLY)</span>
       <button type="button" class="drawer-close" id="bannerModalClose">&#10005;</button>
     </div>
-    <div class="dos-txt">Post a live note visible to every listener on Channel 1 &amp; Channel 2 with the exact time you posted it. Auto-expires cleanly when the timer ends (and hosts remember it too!).</div>
+    <div class="dos-txt">Post a live note visible to every listener on Channel 1 &amp; Channel 2 with the exact time you posted it. Hosts read it live on air next and see it on their booth console while active.</div>
     <input id="bannerTextInp" class="ask-inp" type="text" maxlength="260" placeholder="Hey! Thanks for listening — drop your repo in Dev Bait...">
     <div class="ttl-row" role="group" aria-label="Banner duration">
       <button type="button" class="ttl-btn" data-ttl="20">20 MIN</button>
       <button type="button" class="ttl-btn active" data-ttl="30">30 MIN</button>
       <button type="button" class="ttl-btn" data-ttl="60">60 MIN</button>
     </div>
+    <label class="note-air-toggle" for="bannerReadOnAir">
+      <input id="bannerReadOnAir" type="checkbox" checked>
+      <span>&#127908; Have hosts read this note live on air next</span>
+    </label>
     <button id="bannerPostSubmit" type="button" class="sm-rec-btn" style="background:linear-gradient(90deg,#ff9900,var(--amber));color:#170d00">POST LIVE BANNER &rarr;</button>
     <button id="bannerClearSubmit" type="button" class="drawer-close" style="display:none;width:100%">CLEAR ACTIVE BANNER</button>
     <div id="bannerStatus" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--amber);min-height:16px;text-align:center"></div>
@@ -4017,6 +4028,7 @@ const snHideBtn = document.getElementById('snHideBtn');
 const studioBannerBtn = document.getElementById('studioBannerBtn');
 const bannerModal = document.getElementById('bannerModal');
 const bannerTextInp = document.getElementById('bannerTextInp');
+const bannerReadOnAir = document.getElementById('bannerReadOnAir');
 const bannerStatusEl = document.getElementById('bannerStatus');
 const bannerClearSubmit = document.getElementById('bannerClearSubmit');
 
@@ -4101,6 +4113,7 @@ function openBannerModal() {
   if (!isBossViewer) return;
   bannerStatusEl.textContent = '';
   bannerTextInp.value = activeStudioBanner ? activeStudioBanner.text : '';
+  if (bannerReadOnAir) bannerReadOnAir.checked = true;
   bannerClearSubmit.style.display = activeStudioBanner ? '' : 'none';
   bannerModal.classList.add('open');
   setTimeout(() => bannerTextInp.focus(), 50);
@@ -4118,19 +4131,25 @@ document.querySelectorAll('.ttl-btn').forEach((btn) => {
 async function postStudioBanner() {
   const text = bannerTextInp.value.trim();
   if (text.length < 2) { bannerStatusEl.textContent = 'Type a short message first.'; return; }
-  bannerStatusEl.textContent = 'Posting live banner...';
+  const readOnAir = bannerReadOnAir ? Boolean(bannerReadOnAir.checked) : true;
+  bannerStatusEl.textContent = readOnAir ? 'Posting live note & cueing booth...' : 'Posting live banner...';
   try {
     const r = await fetch('/api/studio-banner', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, durationMin: selectedBannerTtlMin }),
+      body: JSON.stringify({ text, durationMin: selectedBannerTtlMin, readOnAir }),
     });
     const d = await r.json();
     if (!r.ok || !d.ok) throw new Error(d.error || 'Could not post banner');
     dismissedBannerId = null;
     renderStudioBanner(d.banner);
     closeBannerModal();
-    showToast('Live Studio Note Posted!', `Visible to all listeners for ${selectedBannerTtlMin} minutes.`);
+    showToast(
+      d.queuedOnAir ? 'Studio Note Posted & Queued On Air!' : 'Live Studio Note Posted!',
+      d.queuedOnAir
+        ? `Scrolling for ${selectedBannerTtlMin}m · Hosts will read it live on air next!`
+        : `Visible to all listeners for ${selectedBannerTtlMin} minutes.`,
+    );
   } catch (err) {
     bannerStatusEl.textContent = err?.message || 'Failed to post';
   }

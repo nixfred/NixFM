@@ -39,6 +39,11 @@ import {
 } from './omarchy-ch2.ts';
 import type { SegmentMeta } from './producer.ts';
 import { PublicRagIndex, screenListenerQuestion } from './rag.ts';
+import {
+  buildStudioNoteQueueRecord,
+  shouldSkipDuplicateStudioNoteReadout,
+  type StudioBannerRecord,
+} from './studio-note.ts';
 import { checkUrlLive } from './urlguard.ts';
 
 const PORT = Number(process.env.NIXFM_PORT || '7700');
@@ -54,14 +59,6 @@ const STUDIO_BANNER_FILE = join(STATE_DIR, 'studio-banner.json');
 const UI_BOOT_VERSION = String(Date.now());
 const serverFredMemory = new FredLongTermMemory(STATE_DIR);
 const rgms = new RgmsClient();
-
-interface StudioBannerRecord {
-  id: string;
-  text: string;
-  postedAt: string;
-  expiresAt: string;
-  durationMin: number;
-}
 
 let cachedStudioBanner: StudioBannerRecord | null = null;
 async function loadStudioBannerFromDisk(): Promise<void> {
@@ -1452,7 +1449,7 @@ Bun.serve({
           { status: 403, headers: CORS_HEADERS },
         );
       }
-      const body = (await req.json().catch(() => ({}))) as { text?: string; durationMin?: number };
+      const body = (await req.json().catch(() => ({}))) as { text?: string; durationMin?: number; readOnAir?: boolean };
       const cleanText = String(body?.text || '').replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim().slice(0, 260);
       if (cleanText.length < 2) {
         return Response.json({ ok: false, error: 'Enter a short message (at least 2 characters).' }, { status: 400, headers: CORS_HEADERS });
@@ -1460,6 +1457,7 @@ Bun.serve({
       const reqMin = Number(body?.durationMin);
       const durationMin = Number.isFinite(reqMin) ? Math.max(5, Math.min(120, Math.round(reqMin))) : 30;
       const nowMs = Date.now();
+      const prevActive = getActiveStudioBanner(nowMs);
       const rec: StudioBannerRecord = {
         id: `sb-${nowMs}`,
         text: cleanText,
@@ -1471,9 +1469,21 @@ Bun.serve({
       // Persist into Fred's long-term host memory + RGMS so hosts on air also remember what Fred posted!
       void serverFredMemory.record({ source: 'studio-banner', comment: cleanText }).catch(() => {});
       void rgms.recordFredComment({ source: 'studio-banner', comment: cleanText });
-      console.log(`[studio-banner] Fred posted (${durationMin}m): "${cleanText}"`);
+
+      // Automatically queue a Boss-priority Live Studio Note read-out so the hosts read Fred's NOTE on air next!
+      const wantOnAir = body?.readOnAir !== false;
+      let queuedOnAir = false;
+      let queueId: string | null = null;
+      if (wantOnAir && !shouldSkipDuplicateStudioNoteReadout(prevActive, cleanText)) {
+        const noteQ = buildStudioNoteQueueRecord(rec);
+        await writeFileAtomic(join(QUESTIONS_DIR, `000000-boss-note-${nowMs}.json`), JSON.stringify(noteQ, null, 2));
+        queuedOnAir = true;
+        queueId = noteQ.id;
+      }
+
+      console.log(`[studio-banner] Fred posted (${durationMin}m, queuedOnAir=${queuedOnAir}): "${cleanText}"`);
       return Response.json(
-        { ok: true, banner: getActiveStudioBanner(nowMs) },
+        { ok: true, banner: getActiveStudioBanner(nowMs), queuedOnAir, queueId },
         { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
       );
     }

@@ -25,8 +25,8 @@ const LEXICON_RULES: Array<[RegExp, string]> = [...(techLexicon.entries as TechL
   ]);
 
 const UNIT_RULES: Array<[RegExp, string]> = [
-  [/\b(\d+(?:\.\d+)?)\s*Gbps\b/g, '$1 gigabits per second'],
-  [/\b(\d+(?:\.\d+)?)\s*Mbps\b/g, '$1 megabits per second'],
+  [/\b(\d+(?:\.\d+)?)\s*Gbps\b/gi, '$1 gigabits per second'],
+  [/\b(\d+(?:\.\d+)?)\s*Mbps\b/gi, '$1 megabits per second'],
   [/\b(\d+(?:\.\d+)?)\s*kbps\b/gi, '$1 kilobits per second'],
   [/\b(\d+(?:\.\d+)?)\s*kHz\b/gi, '$1 kilohertz'],
   [/\b(\d+(?:\.\d+)?)\s*MHz\b/g, '$1 megahertz'],

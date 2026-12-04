@@ -48,6 +48,7 @@ import {
   type DeepDiveEpisodeScript,
 } from './station-deepdive.ts';
 import { buildStationIdSegment, StationIdScheduler, type StationIdDeps } from './station-id.ts';
+import { buildActiveStudioBannerPromptBlock, readActiveStudioBanner } from './studio-note.ts';
 import {
   buildRoundtableSegment,
   ROUNDTABLE_TOPICS,
@@ -1383,7 +1384,7 @@ FORMAT RULES (STRICT):
   );
   const liveHexLine = await buildLiveHexPromptLine();
   const larryActivityBlock = isLarryGuest ? await larryActivityFeed.buildPromptBlock('talk').catch(() => '') : '';
-  const [fredMemBlock, rgmsContinuityBlock, rgmsRecent24h] = await Promise.all([
+  const [fredMemBlock, rgmsContinuityBlock, rgmsRecent24h, activeStudioBanner] = await Promise.all([
     fredMemory
       .buildPromptBlock(`${topic.title} ${topic.subtitle} ${topic.angle}`, {
         ollamaUrl: OLLAMA_URL,
@@ -1396,7 +1397,9 @@ FORMAT RULES (STRICT):
       limit: 3,
     }).catch(() => ''),
     rgms.searchSegments({ days: 1, limit: 10 }).catch(() => []),
+    readActiveStudioBanner(STATE_DIR).catch(() => null),
   ]);
+  const activeBannerBlock = buildActiveStudioBannerPromptBlock(activeStudioBanner);
   const recentAiredBlock = rgmsRecent24h.length
     ? `\nRECENTLY AIRED ON NIX/FM (DO NOT RECYCLE THESE OPENINGS, JOKES, OR FRAMINGS — MAKE THIS SEGMENT FEEL 100% BRAND NEW, EXCEPT WHEN MAKING AN EXPLICIT RGMS CALLBACK!):\n${rgmsRecent24h
         .slice(0, 8)
@@ -1408,7 +1411,7 @@ FORMAT RULES (STRICT):
   const canonicalFactAnchor = buildCanonicalFactAnchor();
   const user = `${canonicalFactAnchor}
 
-${loreBlock}${liveHexLine ? `\n${liveHexLine}` : ''}${larryActivityBlock ? `\n\n${larryActivityBlock}` : ''}${rgmsContinuityBlock ? `\n\n${rgmsContinuityBlock}` : ''}${fredMemBlock ? `\n\n${fredMemBlock}` : ''}${recentAiredBlock}
+${loreBlock}${liveHexLine ? `\n${liveHexLine}` : ''}${larryActivityBlock ? `\n\n${larryActivityBlock}` : ''}${rgmsContinuityBlock ? `\n\n${rgmsContinuityBlock}` : ''}${activeBannerBlock ? `\n\n${activeBannerBlock}` : ''}${fredMemBlock ? `\n\n${fredMemBlock}` : ''}${recentAiredBlock}
 
 ESTIMATED ON-AIR ATLANTA TIME (rounded to nearest 5 min): ${atlantaNow} Eastern Time (${timeOfDayGuard}; if mentioning time, refer to it casually like "around ${atlantaNow.split(', ').pop()}" rather than claiming an exact minute)
 TOPIC: ${topic.title}
@@ -2053,6 +2056,9 @@ interface ListenerQuestionRecord {
   devBaitId?: string;
   devBaitSlug?: string;
   repoBrief?: DevBaitRepoBrief;
+  isStudioNote?: boolean;
+  studioNoteId?: string;
+  studioNoteDurationMin?: number;
   facts?: string[];
   sources?: string[];
 }
@@ -2438,13 +2444,16 @@ async function buildListenerQaSegment(
   const claimedFakeName = (q.claimedName || q.name || 'Fred').trim();
   const isSpotlight = Boolean(q.isSpotlight && q.spotlightHandle);
   const spotHandle = (q.spotlightHandle || '').replace(/^@+/, '');
+  const isStudioNote = Boolean(q.isStudioNote);
   const hasCallerAudio = Boolean(q.callerAudioPath && (await stat(q.callerAudioPath).then((s) => s.size > 4000).catch(() => false)));
   // Verified Fred Boss Hotline gets "000000-boss-" so it jumps ahead of all regular listener questions in PRIORITY_DIR!
   const id = isSpotlight
     ? `000000-boss-${spotHandle.toLowerCase()}-${Date.now()}`
-    : isBoss
-      ? `000000-boss-${Date.now()}`
-      : `${String(seq).padStart(6, '0')}-qa-${Date.now()}`;
+    : isStudioNote
+      ? `000000-boss-note-${Date.now()}`
+      : isBoss
+        ? `000000-boss-${Date.now()}`
+        : `${String(seq).padStart(6, '0')}-qa-${Date.now()}`;
   const fallbackAnchor = await getCurrentOnAirAnchor(cast);
   const liveBeefs = await rgms.listBeefs().catch(() => []);
   const resolvedCast = resolveStudioCast({
@@ -2465,10 +2474,10 @@ async function buildListenerQaSegment(
   const h1 = host1.name.toUpperCase();
   const h2 = host2.name.toUpperCase();
   const isLarryInBooth = resolvedCast.isLarryInBooth;
-  const isHeatedShowdown = resolvedCast.directives.isHeatedBeef && !isSpotlight && !isImpersonator;
-  const isExtendedDeepDive = resolvedCast.directives.wantExtended && !isSpotlight && !isImpersonator && !hasCallerAudio;
-  const allowRatedR = resolvedCast.directives.allowRatedR;
-  const wantLongerSegment = isHeatedShowdown || isExtendedDeepDive || resolvedCast.directives.wantLonger;
+  const isHeatedShowdown = resolvedCast.directives.isHeatedBeef && !isSpotlight && !isImpersonator && !isStudioNote;
+  const isExtendedDeepDive = resolvedCast.directives.wantExtended && !isSpotlight && !isImpersonator && !isStudioNote && !hasCallerAudio;
+  const allowRatedR = !isStudioNote && resolvedCast.directives.allowRatedR;
+  const wantLongerSegment = !isStudioNote && (isHeatedShowdown || isExtendedDeepDive || resolvedCast.directives.wantLonger);
   const host1Profile = CORE_CAST_PROFILES.find((p) => p.name.toLowerCase() === host1.name.toLowerCase());
   const host2Profile = CORE_CAST_PROFILES.find((p) => p.name.toLowerCase() === host2.name.toLowerCase());
   if (resolvedCast.isExplicitCast) {
@@ -2521,6 +2530,16 @@ async function buildListenerQaSegment(
 - Turn 1 (${h1}): Catch Fred's direct studio message lighting the match ("Oh, Fred just threw gasoline on the console and told us to settle this on air...") and IMMEDIATELY come out swinging straight at ${h2}!
 - Turn 2 (${h2}): Snap right back at ${h1} with zero chill, calling out ${h1}'s hypocrisy and throwing receipts from their ongoing studio beef right back in their face!
 - Escalate across 10 to 14 sharp, fast, angry back-and-forth turns! Talk over each other's excuses, raise the stakes, get legitimately heated, petty, and hilarious — do NOT apologize or make up nicely at the end! Leave the beef red-hot on the air as they slide back into NIX/FM!`,
+        ]
+    : isStudioNote
+      ? [
+          `FRED JUST POSTED A LIVE STUDIO NOTE BANNER ACROSS THE TOP OF EVERY LISTENER'S SCREEN!
+- This is a live studio announcement/update from Fred (scrolling on screen for ${q.studioNoteDurationMin || 30} minutes), NOT a regular interview question — keep it crisp, lively, and natural like real FM hosts spotting a live studio note on the console!
+- Turn 1 (${h1}): Smoothly point listeners up to the amber Studio Note scrolling across their screen ("Hey, look up at the top of your screen — Fred just posted a live Studio Note..." or "Quick heads-up just lit up the console from Fred...") and READ FRED'S EXACT NOTE CLEARLY AND FAITHFULLY (keep every exact detail, speed/number, timeframe, abbreviation, @handle, and URL accurate — NEVER invent extra details Fred didn't write!).
+- Turn 2 (${h2}) & back-and-forth (4 to 6 punchy, peer-to-peer turns, ~45 to 75 seconds): React naturally with genuine energy, riff briefly on what Fred's update means for everyone tuned in, shout out any @handles or clickable links if he included them, and toss smoothly right back into NIX/FM!`,
+          `A FRESH LIVE STUDIO NOTE FROM FRED JUST LIT UP THE STUDIO MONITOR AND EVERY LISTENER'S SCREEN!
+- Turn 1 (${h1}): Catch it spontaneously mid-broadcast ("Oh hey, real quick before we roll on — Fred just posted a live note across the top of the screen for everyone listening...") and read what Fred wrote clearly and faithfully with every exact detail intact!
+- Turn 2 (${h2}) & back-and-forth (4 to 6 tight, warm peer-to-peer turns, ~45 to 75 seconds): Give a sharp, relaxed reaction to Fred's note (zero worship, zero stiff corporate announcer voice), highlight any @handles or clickable links in the banner, and slide seamlessly back into the broadcast!`,
         ]
     : isBoss && !isLarryInBooth
       ? [
@@ -2586,9 +2605,11 @@ async function buildListenerQaSegment(
       ? '14 to 16 deep, rich, zero-fluff alternating speaker turns (600 to 800 total words, roughly 4.5 to 5.5 minutes of extended on-air breakdown covering EVERY real feature, camera mode, live data feed, and architecture detail!)'
       : isHeatedShowdown
         ? '10 to 14 explosive, rapid-fire alternating speaker turns (320 to 520 total words, roughly 2 to 3.5 minutes of fiery on-air studio battle!)'
-        : wantLongerSegment
-          ? '8 to 12 rich alternating speaker turns (260 to 420 total words)'
-          : '4 to 8 alternating speaker turns matching the depth of the question (4-6 turns for casual/simple questions, 6-8 turns for deep webpage or technical questions)';
+        : isStudioNote
+          ? '4 to 6 crisp, lively alternating speaker turns (95 to 210 total words, roughly 45 to 75 seconds — tight like a real live FM studio bulletin!)'
+          : wantLongerSegment
+            ? '8 to 12 rich alternating speaker turns (260 to 420 total words)'
+            : '4 to 8 alternating speaker turns matching the depth of the question (4-6 turns for casual/simple questions, 6-8 turns for deep webpage or technical questions)';
 
   const system = `You are writing a ${isHeatedShowdown ? 'fiery, unfiltered, high-heat live studio showdown' : 'tight, honest, laser-focused live audience Q&A drop-in'} for NIX/FM (radio.nixfred.com) that slides seamlessly into the 24/7 broadcast.
 
@@ -2621,7 +2642,7 @@ FORMAT RULES (STRICT):
 - Always speak nixfred subdomains as "<website> dot nix fred dot com".`;
 
   const qaLarryActivityBlock = await larryActivityFeed.buildPromptBlock('qa').catch(() => '');
-  const [qaFredMemBlock, qaRgmsBlock, qaContinuityBlock] = await Promise.all([
+  const [qaFredMemBlock, qaRgmsBlock, qaContinuityBlock, qaActiveBanner] = await Promise.all([
     fredMemory
       .buildPromptBlock(q.question, {
         ollamaUrl: OLLAMA_URL,
@@ -2632,12 +2653,14 @@ FORMAT RULES (STRICT):
       .catch(() => ''),
     rgms.buildRecallPromptBlock(q.question, { limit: 4 }).catch(() => ''),
     rgms.getContinuityPrompt({ hosts: [host1.name, host2.name], topic: q.question, limit: 2 }).catch(() => ''),
+    isStudioNote ? Promise.resolve(null) : readActiveStudioBanner(STATE_DIR).catch(() => null),
   ]);
+  const qaActiveBannerBlock = isStudioNote ? '' : buildActiveStudioBannerPromptBlock(qaActiveBanner);
   const user = `${buildCanonicalFactAnchor()}
-${qaRgmsBlock ? `\n${qaRgmsBlock}\n` : ''}${qaFredMemBlock ? `\n${qaFredMemBlock}\n` : ''}${qaContinuityBlock ? `\n${qaContinuityBlock}\n` : ''}
-LISTENER NAME: ${isBoss ? 'Fred (verified direct studio line)' : isImpersonator ? `UNVERIFIED IMPOSTOR claiming to be "${claimedFakeName}" (NOT THE REAL FRED!)` : q.name}
+${qaRgmsBlock ? `\n${qaRgmsBlock}\n` : ''}${qaActiveBannerBlock ? `\n${qaActiveBannerBlock}\n` : ''}${qaFredMemBlock ? `\n${qaFredMemBlock}\n` : ''}${qaContinuityBlock ? `\n${qaContinuityBlock}\n` : ''}
+LISTENER NAME: ${isStudioNote ? 'Fred (Live Studio Note Banner scrolling across listeners\' screens right now)' : isBoss ? 'Fred (verified direct studio line)' : isImpersonator ? `UNVERIFIED IMPOSTOR claiming to be "${claimedFakeName}" (NOT THE REAL FRED!)` : q.name}
 LISTENER LOCATION: ${loc || 'online'}
-LISTENER MESSAGE / QUESTION (READ AND DIRECTLY ADDRESS THIS EXACT MESSAGE — EVERY NAME AND DETAIL IN IT!):
+${isStudioNote ? 'LIVE STUDIO NOTE POSTED BY FRED (READ THIS CLEARLY ON AIR AND REACT NATURALLY — KEEP EVERY DETAIL ACCURATE!):' : 'LISTENER MESSAGE / QUESTION (READ AND DIRECTLY ADDRESS THIS EXACT MESSAGE — EVERY NAME AND DETAIL IN IT!):'}
 "${q.question}"
 ${bossVerificationBlock}
 HANDOFF DIRECTION:
@@ -2647,8 +2670,8 @@ VERIFIED PUBLIC FACTS (ONLY USE IF DIRECTLY RELEVANT TO THE MESSAGE ABOVE — IG
 ${(q.facts || []).map((f) => `- ${f}`).join('\n')}${qaLarryActivityBlock ? `\n\n${qaLarryActivityBlock}` : ''}
 
 HARD CONTENT REQUIREMENTS (DO NOT SKIP):
-- Write ${isSpotlight ? '14 to 16 rich alternating turns (650+ words)' : isExtendedDeepDive ? '14 to 16 rich, thorough alternating turns (600 to 800 words, ~4.5 to 5.5 minutes!)' : isHeatedShowdown ? '10 to 14 fiery, escalating alternating turns (320 to 520 words) where both hosts really go at it' : hasCallerAudio ? '4 to 6 crisp alternating turns reacting directly to the caller' : '5 to 8 lively, substantive alternating turns (130 to 240 words, roughly 60 to 100 seconds on air)'}.
-- ${!hasCallerAudio ? (isHeatedShowdown ? `In Turn 1, ${h1} immediately lights the fuse on Fred's challenge and goes right at ${h2} — zero filler, pure studio heat!` : `In Turn 1, ${h1} MUST clearly read out the listener's exact message, including EVERY person's name, project name, or shout-out mentioned in "${q.question}"!`) : 'React directly to every name and detail the caller spoke!'}
+- Write ${isSpotlight ? '14 to 16 rich alternating turns (650+ words)' : isExtendedDeepDive ? '14 to 16 rich, thorough alternating turns (600 to 800 words, ~4.5 to 5.5 minutes!)' : isHeatedShowdown ? '10 to 14 fiery, escalating alternating turns (320 to 520 words) where both hosts really go at it' : isStudioNote ? '4 to 6 crisp, lively alternating turns (95 to 210 words, roughly 45 to 75 seconds on air)' : hasCallerAudio ? '4 to 6 crisp alternating turns reacting directly to the caller' : '5 to 8 lively, substantive alternating turns (130 to 240 words, roughly 60 to 100 seconds on air)'}.
+- ${!hasCallerAudio ? (isHeatedShowdown ? `In Turn 1, ${h1} immediately lights the fuse on Fred's challenge and goes right at ${h2} — zero filler, pure studio heat!` : isStudioNote ? `In Turn 1, ${h1} MUST clearly read Fred's live Studio Note from the top of the screen, keeping every exact detail, speed/number, timeframe, @handle, or URL from "${q.question}" accurate!` : `In Turn 1, ${h1} MUST clearly read out the listener's exact message, including EVERY person's name, project name, or shout-out mentioned in "${q.question}"!`) : 'React directly to every name and detail the caller spoke!'}
 - BOTH ${h1} and ${h2} MUST stay 100% focused on "${q.question}"${isBoss ? ' (e.g., if Fred is giving a shout-out to someone, warmly celebrate that person by name; if Fred told you to battle it out, tear into each other with real heat!)' : ` and address ONLY ${hasRealName ? q.name : 'this listener'} — NEVER call them Fred!`}
 - NEVER drift into generic meta-banter that ignores the message!`;
 
@@ -2667,8 +2690,8 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
   const uniqueAnchors = isHeatedShowdown
     ? []
     : Array.from(new Map(rawTokens.map((t) => [t.toLowerCase(), t])).values()).slice(0, 8);
-  const minRequiredTurns = isSpotlight || isExtendedDeepDive ? 10 : isHeatedShowdown ? 8 : hasCallerAudio ? 4 : 5;
-  const minRequiredWords = isSpotlight ? 420 : isExtendedDeepDive ? 400 : isHeatedShowdown ? 240 : hasCallerAudio ? 75 : 100;
+  const minRequiredTurns = isSpotlight || isExtendedDeepDive ? 10 : isHeatedShowdown ? 8 : isStudioNote || hasCallerAudio ? 4 : 5;
+  const minRequiredWords = isSpotlight ? 420 : isExtendedDeepDive ? 400 : isHeatedShowdown ? 240 : isStudioNote ? 65 : hasCallerAudio ? 75 : 100;
 
   let parsed: ParsedDialogueItem[] = [];
   let bestParsed: ParsedDialogueItem[] = [];
@@ -2733,7 +2756,7 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
     throw new Error(`Parsed only ${parsedQaTurns} Q&A turns`);
   }
 
-  const maxQaTurns = isSpotlight || isExtendedDeepDive ? 18 : isHeatedShowdown ? 16 : 10;
+  const maxQaTurns = isSpotlight || isExtendedDeepDive ? 18 : isHeatedShowdown ? 16 : isStudioNote ? 8 : 10;
   const cappedQa: ParsedDialogueItem[] = [];
   let keptQa = 0;
   for (const item of parsed) {
@@ -2820,15 +2843,17 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
   const pairLabel = `${host1.name} & ${host2.name}`;
   const qaTitle = isSpotlight
     ? q.spotlightTitle || `Creator Spotlight: @${spotHandle}`
-    : isImpersonator
-      ? `Impostor Alert (Nice Try!): ${shortQ}`
-      : isHeatedShowdown && !isLarryInBooth
-        ? `Studio Showdown: ${host1.name} vs. ${host2.name}${allowRatedR ? ' (Rated R)' : ''}`
-        : hasCallerAudio
-          ? `${isBoss ? 'Fred' : (hasRealName ? q.name : 'Listener')} (Live Call-In${loc ? `, ${loc}` : ''}): ${shortQ}`
-          : isBoss
-            ? `Fred (Studio Line): ${shortQ}`
-            : `Audience Q&A (${q.name}${loc ? `, ${loc}` : ''}): ${shortQ}`;
+    : isStudioNote
+      ? `Studio Note from Fred: ${shortQ}`
+      : isImpersonator
+        ? `Impostor Alert (Nice Try!): ${shortQ}`
+        : isHeatedShowdown && !isLarryInBooth
+          ? `Studio Showdown: ${host1.name} vs. ${host2.name}${allowRatedR ? ' (Rated R)' : ''}`
+          : hasCallerAudio
+            ? `${isBoss ? 'Fred' : (hasRealName ? q.name : 'Listener')} (Live Call-In${loc ? `, ${loc}` : ''}): ${shortQ}`
+            : isBoss
+              ? `Fred (Studio Line): ${shortQ}`
+              : `Audience Q&A (${q.name}${loc ? `, ${loc}` : ''}): ${shortQ}`;
   const [{ durationSec, timeline, sfxCount }, artRes] = await Promise.all([
     stitchSpokenMp3(stitchQaItems, join(TMP_DIR, id), outMp3),
     artEngine.generateSegmentArt(
@@ -2837,13 +2862,15 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
         title: qaTitle,
         subtitle: isSpotlight
           ? `X Creator Spotlight · @${spotHandle} · ${pairLabel}`
-          : isHeatedShowdown && !isLarryInBooth
-            ? `STUDIO SHOWDOWN · ${host1.name} vs. ${host2.name}${allowRatedR ? ' · UNFILTERED' : ''}`
-            : hasCallerAudio
-              ? `LIVE VOICE CALL-IN ${fromWhere} · ${pairLabel}`
-              : isBoss
-                ? `Direct Studio Line · ${pairLabel}`
-                : `Live Question ${fromWhere} · ${pairLabel}`,
+          : isStudioNote
+            ? `Live Studio Note · ${pairLabel}${q.studioNoteDurationMin ? ` · ${q.studioNoteDurationMin}m Banner` : ''}`
+            : isHeatedShowdown && !isLarryInBooth
+              ? `STUDIO SHOWDOWN · ${host1.name} vs. ${host2.name}${allowRatedR ? ' · UNFILTERED' : ''}`
+              : hasCallerAudio
+                ? `LIVE VOICE CALL-IN ${fromWhere} · ${pairLabel}`
+                : isBoss
+                  ? `Direct Studio Line · ${pairLabel}`
+                  : `Live Question ${fromWhere} · ${pairLabel}`,
         topicSummary: isSpotlight
           ? `Sleek futuristic dark-glass tech workstation and broadcast studio desk honoring open-source builder @${spotHandle}, illuminated emerald-mint hardware schematics, glowing telemetry displays, and warm amber console lighting`
           : isHeatedShowdown && !isLarryInBooth
@@ -2869,7 +2896,8 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
   void setPipelineStage('queued', `Queued: ${qaTitle.slice(0, 48)}`, { title: qaTitle });
 
   // Persist verified Fred comments + Larry's answer to long-term host memory so hosts remember across sessions!
-  if (isBoss) {
+  // (Live Studio Notes are already persisted to fredMemory + RGMS on POST /api/studio-banner, so skip duplicating them.)
+  if (isBoss && !isStudioNote) {
     const larryLine = verifiedQaTurns.find((t) => /larry/i.test(t.name))?.text || verifiedQaTurns[0]?.text || '';
     const replySummary = larryLine.slice(0, 220);
     await fredMemory
@@ -2911,21 +2939,25 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
     seq,
     type: 'talk',
     title: qaTitle,
-    subtitle: isHeatedShowdown && !isLarryInBooth
-      ? `Studio Showdown · ${host1.name} vs. ${host2.name}${allowRatedR ? ' · Rated R' : ''}`
-      : hasCallerAudio
-        ? `Live Voice Call-In ${fromWhere} · ${pairLabel}`
-        : isBoss
-          ? `Direct Studio Line · ${pairLabel}`
-          : `Live Question ${fromWhere} · ${pairLabel}`,
+    subtitle: isStudioNote
+      ? `Live Studio Note · ${pairLabel}${q.studioNoteDurationMin ? ` · ${q.studioNoteDurationMin}m Banner` : ''}`
+      : isHeatedShowdown && !isLarryInBooth
+        ? `Studio Showdown · ${host1.name} vs. ${host2.name}${allowRatedR ? ' · Rated R' : ''}`
+        : hasCallerAudio
+          ? `Live Voice Call-In ${fromWhere} · ${pairLabel}`
+          : isBoss
+            ? `Direct Studio Line · ${pairLabel}`
+            : `Live Question ${fromWhere} · ${pairLabel}`,
     sourceUrl: verifiedQaSourceUrl,
     sourceLabel: isSpotlight
       ? `X Creator Spotlight · @${spotHandle}`
-      : hasCallerAudio
-        ? 'Live Voice Call-In · CT 320 Whisper'
-        : isBoss
-          ? 'Direct Studio Line · nixfred.com'
-          : 'Audience Q&A · nixfred.com',
+      : isStudioNote
+        ? 'Live Studio Note · nixfred.com'
+        : hasCallerAudio
+          ? 'Live Voice Call-In · CT 320 Whisper'
+          : isBoss
+            ? 'Direct Studio Line · nixfred.com'
+            : 'Audience Q&A · nixfred.com',
     durationSec: Number(durationSec.toFixed(1)),
     audioPath: outMp3,
     createdAt: new Date().toISOString(),
@@ -3284,6 +3316,7 @@ async function main() {
         if (claim.q.isDevBait && claim.q.repoBrief) {
           await buildDevBaitSegment(seq, claim.q, cast);
         } else if (
+          !claim.q.isStudioNote &&
           claim.q.verifiedFred &&
           /\b(?:5|five)\s+hosts?\b|\bround\s*table\b/i.test(claim.q.question || '')
         ) {
