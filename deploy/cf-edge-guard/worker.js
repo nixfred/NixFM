@@ -497,7 +497,7 @@ function buildMaintenanceResponse(request, env, pathname, { preview = false, rea
       },
     });
   }
-  if (!preview && pathname.startsWith("/api/")) {
+  if (!preview && (pathname.startsWith("/api/") || pathname === "/edge/status.json")) {
     return buildApiUnavailableResponse(env, reason);
   }
   if (!preview && !wantsHtml(request, pathname)) {

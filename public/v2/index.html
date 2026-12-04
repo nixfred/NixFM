@@ -5022,15 +5022,23 @@ loadCast().then(() => {
   if (qp.get('hud') === '1' || location.pathname.replace(/\/+$/, '') === '/performance') openPerfCockpit();
 });
 
-// Edge Maintenance & Live Reboot Countdown Poller (keeps existing web + ?tv=1 YT/X viewers informed while Edge audio stays live!)
+// Edge Maintenance & Live Reboot Countdown Poller (keeps existing web + ?tv=1 YT/X viewers informed during VM reboots AND modem swaps!)
 (function () {
   const banner = document.getElementById('edgeMaintBanner');
+  const kickerEl = banner?.querySelector('.emb-kicker');
+  const headlineEl = banner?.querySelector('.emb-headline');
   const cityEl = document.getElementById('embCity');
   const subEl = document.getElementById('embSub');
   const cdEl = document.getElementById('embCountdown');
   if (!banner || !cityEl || !cdEl) return;
 
+  const origKickerHtml = kickerEl ? kickerEl.innerHTML : '';
+  const origHeadlineHtml = headlineEl ? headlineEl.innerHTML : '';
+  const origSubText = subEl ? subEl.textContent : '';
+
   let active = false;
+  let wanOffline = false;
+  let wanMissCount = 0;
   let etaEpoch = 0;
   let cities = ['Reno, NV', 'Atlanta, GA'];
   let idx = 0;
@@ -5043,14 +5051,55 @@ loadCast().then(() => {
     cdEl.textContent = rem > 0 ? (mm + ':' + ss) : 'SOON';
   }
 
+  function showWanUpgradeBanner(d) {
+    if (!wanOffline) {
+      wanOffline = true;
+      const mins = Math.max(1, Number(d?.etaMinutes || 15) || 15);
+      etaEpoch = Math.floor(Date.now() / 1000) + mins * 60;
+    }
+    if (kickerEl) kickerEl.innerHTML = '<span class="dot"></span>2 GBPS MODEM UPGRADE · WE&#39;LL BE RIGHT BACK';
+    if (headlineEl) headlineEl.textContent = d?.headline || "We'll be right back!";
+    if (subEl) subEl.textContent = d?.message || 'Flipping the Atlanta studio modem to 2 Gbps right now. Stay right here — audio auto-reconnects when we return!';
+    active = true;
+    banner.classList.add('show');
+    renderCountdown();
+  }
+
+  function restoreLocalBannerMarkup() {
+    if (!wanOffline) return;
+    wanOffline = false;
+    if (kickerEl && origKickerHtml) kickerEl.innerHTML = origKickerHtml;
+    if (headlineEl && origHeadlineHtml) headlineEl.innerHTML = origHeadlineHtml;
+    if (subEl && origSubText) subEl.textContent = origSubText;
+  }
+
   async function pollEdge() {
     try {
       const r = await fetch('/edge/status.json?t=' + Date.now(), { cache: 'no-store' });
+      if (r.status === 503 || r.status === 530 || r.status === 502 || r.status === 504) {
+        const d = await r.json().catch(() => null);
+        if (d && d.edge === 'cloudflare') {
+          wanMissCount = 2;
+          showWanUpgradeBanner(d);
+          return;
+        }
+        wanMissCount += 1;
+        if (wanMissCount >= 2) showWanUpgradeBanner(null);
+        return;
+      }
       if (!r.ok) return;
+      const wasWanOffline = wanOffline;
+      wanMissCount = 0;
+      restoreLocalBannerMarkup();
       const d = await r.json();
+      if (wasWanOffline) {
+        // Modem is back online! Cleanly reload stream & live state.
+        setTimeout(() => { window.location.reload(); }, 1500);
+      }
+      const curCityEl = document.getElementById('embCity');
       if (Array.isArray(d.cities) && d.cities.length) {
         cities = d.cities.slice(0, 12);
-        cityEl.textContent = cities[idx % cities.length];
+        if (curCityEl) curCityEl.textContent = cities[idx % cities.length];
       }
       const wantShow = Boolean(d.maintenance);
       if (wantShow && !active) {
@@ -5064,14 +5113,19 @@ loadCast().then(() => {
       active = wantShow;
       banner.classList.toggle('show', active);
       renderCountdown();
-    } catch {}
+    } catch {
+      // Only show offline banner on genuine repeated WAN loss (skip brief single-poll blips)
+      wanMissCount += 1;
+      if (wanMissCount >= 3) showWanUpgradeBanner(null);
+    }
   }
 
   setInterval(renderCountdown, 1000);
   setInterval(() => {
-    if (active && cities.length > 1) {
+    if (active && !wanOffline && cities.length > 1) {
       idx = (idx + 1) % cities.length;
-      cityEl.textContent = cities[idx];
+      const curCityEl = document.getElementById('embCity');
+      if (curCityEl) curCityEl.textContent = cities[idx];
     }
   }, 4000);
   pollEdge();
