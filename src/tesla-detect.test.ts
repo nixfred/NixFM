@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { renderLibraryPageHtml } from './clip-engine.ts';
 import { decideTeslaRoute, detectTeslaBrowser, TESLA_DESKTOP_COOKIE } from './tesla-detect.ts';
 
 function mkReq(urlStr: string, headers: Record<string, string> = {}): { req: Request; url: URL; path: string } {
@@ -91,12 +92,22 @@ describe('Tesla In-Car Browser Detection & Routing', () => {
     // Direct native HTML5 <audio> with zero AudioContext graph hijacking (survives Tesla MCU throttling)
     expect(html).toContain('id="teslaAudio"');
     expect(html).not.toContain('createMediaElementSource');
-    // Steering wheel scroll-wheel controls + Day/Night toggle + non-interrupting Library + PIN keypad
+    // Steering wheel scroll-wheel controls + Day/Night toggle + non-interrupting Tesla Library + PIN keypad
     expect(html).toContain("setActionHandler('nexttrack'");
     expect(html).toContain("setActionHandler('previoustrack'");
     expect(html).toContain('day-mode');
     expect(html).toContain('id="tLibOverlay"');
+    expect(html).toContain('/library?embed=1&tesla=1');
     expect(html).toContain('id="tPinModal"');
     expect(html).toContain('height: 100dvh; overflow: hidden');
+    // Minimal car UI: zero download MP4 or X share intents on Tesla cockpit
+    expect(html).not.toContain('x.com/intent/tweet');
+    expect(html).not.toContain('/api/clip-video');
+    expect(html).not.toContain('download.mp4');
+    // Library supports clean Tesla car mode (artwork + audio + captions, no X/MP4 clutter)
+    const libHtml = renderLibraryPageHtml();
+    expect(libHtml).toContain('isTeslaLib');
+    expect(libHtml).toContain('tesla-lib');
+    expect(libHtml).toContain('prev-art');
   });
 });

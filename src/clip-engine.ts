@@ -87,6 +87,7 @@ export interface BookmarkView extends BookmarkEntry {
   segmentSec: number;
   outroSec: number;
   outroBumperTitle: string;
+  artUrl: string;
   hosts: HostInfo[];
   lines: TranscriptLine[];
   hasMp4: boolean;
@@ -591,6 +592,7 @@ export class ClipEngine {
       segmentSec: clip.segmentSec,
       outroSec: clip.outroSec,
       outroBumperTitle: clip.outroBumperTitle,
+      artUrl: clip.artUrl || '/v2/studio-hero-default.jpg',
       hosts: clip.hosts || [],
       lines: clip.lines || [],
       hasMp4,
@@ -1387,6 +1389,14 @@ export function renderLibraryPageHtml(): string {
   body.embedded header { padding: 7px 11px; border-color: rgba(255, 184, 77, 0.28); box-shadow: none; }
   body.embedded .logo, body.embedded .hdr-title, body.embedded .back-btn { display: none; }
   body.embedded .search-inp { max-width: 480px; }
+  body.tesla-lib .bm-card { flex-direction: row; align-items: center; gap: 12px; padding: 10px 12px; }
+  body.tesla-lib .bm-thumb { width: 84px; height: 52px; border-radius: 8px; object-fit: cover; flex-shrink: 0; background: #070b10; border: 1px solid rgba(255,255,255,0.08); }
+  body.tesla-lib .bm-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+  body.tesla-lib .bm-title { font-size: 15.5px; }
+  body.tesla-lib .bm-meta { font-size: 12px; }
+  body.tesla-lib .prev-art { width: 100%; height: 240px; border-radius: 10px; object-fit: contain; background: #05080d; border: 1px solid var(--border); flex-shrink: 0; }
+  body.tesla-lib .prev-title { font-size: 18px; }
+  body.tesla-lib .t-line { font-size: 15px; padding: 9px 12px; }
   .hdr-right { display: flex; align-items: center; gap: 8px; flex: 1; justify-content: flex-end; min-width: 0; }
   .search-inp {
     width: 100%; max-width: 360px; background: #060b10; border: 1px solid #264154; border-radius: 7px;
@@ -1665,6 +1675,8 @@ let allBookmarks = [];
 let selectedClipId = null;
 let canManageBookmarks = false;
 const isEmbed = new URLSearchParams(location.search).get('embed') === '1' && window.parent && window.parent !== window;
+const isTeslaLib = new URLSearchParams(location.search).get('tesla') === '1' || /\\bTesla\\/|\\bQtCarBrowser\\b|\\bTeslaCar\\b/i.test(navigator.userAgent || '');
+if (isTeslaLib) document.body.classList.add('tesla-lib');
 if (isEmbed) {
   document.body.classList.add('embedded');
   document.querySelector('.back-btn')?.addEventListener('click', (e) => {
@@ -1735,6 +1747,22 @@ function renderList() {
   box.innerHTML = list.map((b) => {
     const dt = new Date(b.savedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
     const active = b.clipId === selectedClipId ? ' active' : '';
+    if (isTeslaLib) {
+      return \`
+        <div class="bm-card\${active}" data-select="\${esc(b.clipId)}">
+          <img class="bm-thumb" loading="lazy" src="\${esc(b.artUrl || '/v2/studio-hero-default.jpg')}" alt="">
+          <div class="bm-body">
+            <div class="bm-title">\${esc(b.title)}</div>
+            <div class="bm-meta">
+              <span>\${fmtDur(b.durationSec)}</span>
+              <span>&middot;</span>
+              <span>\${esc(dt)}</span>
+            </div>
+          </div>
+          \${canManageBookmarks ? \`<button type="button" class="btn del" data-del="\${esc(b.clipId)}" title="Remove from Library">&#10005;</button>\` : ''}
+        </div>
+      \`;
+    }
     return \`
       <div class="bm-card\${active}" data-select="\${esc(b.clipId)}">
         <div class="bm-top">
@@ -1768,7 +1796,7 @@ function clearPreview() {
       <span>Preview &amp; MP4 Export</span>
       <span id="prevDur">--</span>
     </div>
-    <div class="prev-empty">Tap any bookmarked segment to play, inspect its synced transcript, or export its 1280x720 X Audiogram MP4.</div>
+    <div class="prev-empty">\${isTeslaLib ? 'Tap any saved broadcast to play and read along.' : 'Tap any bookmarked segment to play, inspect its synced transcript, or export its 1280x720 X Audiogram MP4.'}</div>
   \`;
   document.getElementById('mobBackBtn')?.addEventListener('click', () => setMobTab('list'));
 }
@@ -1786,27 +1814,41 @@ function renderPreview(b, switchOnMobile = true) {
     }
   });
   const pane = document.getElementById('previewPane');
-  pane.innerHTML = \`
-    <div class="pane-hdr">
-      <button type="button" class="mob-back-list" id="mobBackBtn">&larr; SAVED</button>
-      <span>Preview &amp; MP4</span>
-      <span id="prevDur">\${fmtDur(b.durationSec)} (\${b.lines.length}t)</span>
-    </div>
-    <div class="prev-title">\${linkifyX(b.title)}</div>
-    <div class="prev-sub">\${b.xHandle ? xHandlePill(b.xHandle) + ' &middot; ' : ''}\${linkifyX(b.subtitle)}</div>
-    <audio id="prevAudio" controls preload="metadata" src="\${esc(b.mp3Url)}"></audio>
-    <div class="bm-actions">
-      <button type="button" class="btn x-primary" id="prevPostX">\${b.xStatusId ? '&#8617; REPLY TO POST ON &#120143; + MP4 &nearr;' : '&#9986; POST TO &#120143; + MP4 &nearr;'}</button>
-      <button type="button" class="btn mp4" id="prevDlMp4">&darr; FULL MP4</button>
-      \${b.durationSec > 68 ? '<button type="button" class="btn" id="prevTeaserMp4" title="Download punchy 60-second X autoplay teaser MP4">&#9889; 60s TEASER</button>' : ''}
-      <button type="button" class="btn" id="prevCopyX">COPY X TEXT</button>
-      \${canManageBookmarks ? '<button type="button" class="btn mp4" id="prevCommentOnAir" title="Have Larry &amp; crew react to your comment on this past segment live on air!">&#128172; COMMENT ON AIR</button>' : ''}
-      \${b.sourceUrl ? \`<a class="btn" href="\${esc(b.sourceUrl)}" target="_blank" rel="noopener">STORY &nearr;</a>\` : ''}
-    </div>
-    <div id="prevStatus" class="status-line"></div>
-    <div class="x-preview">\${linkifyX(b.xShareText)}</div>
-    <div id="prevTranscript" class="scroll-box"></div>
-  \`;
+  if (isTeslaLib) {
+    pane.innerHTML = \`
+      <div class="pane-hdr">
+        <button type="button" class="mob-back-list" id="mobBackBtn">&larr; SAVED</button>
+        <span>Now Playing from Library</span>
+        <span id="prevDur">\${fmtDur(b.durationSec)}</span>
+      </div>
+      <img class="prev-art" src="\${esc(b.artUrl || '/v2/studio-hero-default.jpg')}" alt="">
+      <div class="prev-title">\${esc(b.title)}</div>
+      <audio id="prevAudio" controls preload="metadata" src="\${esc(b.mp3Url)}"></audio>
+      <div id="prevTranscript" class="scroll-box"></div>
+    \`;
+  } else {
+    pane.innerHTML = \`
+      <div class="pane-hdr">
+        <button type="button" class="mob-back-list" id="mobBackBtn">&larr; SAVED</button>
+        <span>Preview &amp; MP4</span>
+        <span id="prevDur">\${fmtDur(b.durationSec)} (\${b.lines.length}t)</span>
+      </div>
+      <div class="prev-title">\${linkifyX(b.title)}</div>
+      <div class="prev-sub">\${b.xHandle ? xHandlePill(b.xHandle) + ' &middot; ' : ''}\${linkifyX(b.subtitle)}</div>
+      <audio id="prevAudio" controls preload="metadata" src="\${esc(b.mp3Url)}"></audio>
+      <div class="bm-actions">
+        <button type="button" class="btn x-primary" id="prevPostX">\${b.xStatusId ? '&#8617; REPLY TO POST ON &#120143; + MP4 &nearr;' : '&#9986; POST TO &#120143; + MP4 &nearr;'}</button>
+        <button type="button" class="btn mp4" id="prevDlMp4">&darr; FULL MP4</button>
+        \${b.durationSec > 68 ? '<button type="button" class="btn" id="prevTeaserMp4" title="Download punchy 60-second X autoplay teaser MP4">&#9889; 60s TEASER</button>' : ''}
+        <button type="button" class="btn" id="prevCopyX">COPY X TEXT</button>
+        \${canManageBookmarks ? '<button type="button" class="btn mp4" id="prevCommentOnAir" title="Have Larry &amp; crew react to your comment on this past segment live on air!">&#128172; COMMENT ON AIR</button>' : ''}
+        \${b.sourceUrl ? \`<a class="btn" href="\${esc(b.sourceUrl)}" target="_blank" rel="noopener">STORY &nearr;</a>\` : ''}
+      </div>
+      <div id="prevStatus" class="status-line"></div>
+      <div class="x-preview">\${linkifyX(b.xShareText)}</div>
+      <div id="prevTranscript" class="scroll-box"></div>
+    \`;
+  }
   document.getElementById('mobBackBtn')?.addEventListener('click', () => setMobTab('list'));
   const tBox = document.getElementById('prevTranscript');
   const audio = document.getElementById('prevAudio');
@@ -1843,11 +1885,11 @@ function renderPreview(b, switchOnMobile = true) {
       }
     });
   });
-  document.getElementById('prevPostX').addEventListener('click', (e) => postToXWithMp4(b, e.currentTarget));
+  document.getElementById('prevPostX')?.addEventListener('click', (e) => postToXWithMp4(b, e.currentTarget));
   document.getElementById('prevReplyX')?.addEventListener('click', (e) => replyToXWithMp4(b, e.currentTarget));
-  document.getElementById('prevDlMp4').addEventListener('click', (e) => downloadMp4(b, e.currentTarget, 0));
+  document.getElementById('prevDlMp4')?.addEventListener('click', (e) => downloadMp4(b, e.currentTarget, 0));
   document.getElementById('prevTeaserMp4')?.addEventListener('click', (e) => downloadMp4(b, e.currentTarget, 60));
-  document.getElementById('prevCopyX').addEventListener('click', async (e) => {
+  document.getElementById('prevCopyX')?.addEventListener('click', async (e) => {
     const btn = e.currentTarget;
     const ok = await copyTextSafe(b.xShareText);
     btn.textContent = ok ? 'COPIED!' : 'COPY FAILED';

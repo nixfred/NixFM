@@ -12,41 +12,41 @@
   :root {
     --bg: #070a0f;
     --bg2: #0d121a;
-    --card: #111824;
-    --card2: #162030;
-    --border: rgba(255, 255, 255, 0.11);
-    --border-hi: rgba(0, 245, 160, 0.50);
+    --card: #101620;
+    --card2: #161f2d;
+    --border: rgba(255, 255, 255, 0.09);
+    --border-hi: rgba(0, 245, 160, 0.48);
     --text: #f3f7fc;
     --muted: #8ea3b8;
     --mint: #00f5a0;
-    --mint-bg: rgba(0, 245, 160, 0.14);
+    --mint-bg: rgba(0, 245, 160, 0.13);
     --teal: #24d8e6;
     --amber: #ffb84d;
-    --amber-bg: rgba(255, 184, 77, 0.16);
+    --amber-bg: rgba(255, 184, 77, 0.15);
     --danger: #ff6274;
-    --shadow: 0 14px 36px rgba(0, 0, 0, 0.48);
-    --radius: 16px;
+    --shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+    --radius: 18px;
     --font-sans: 'Inter', 'SF Pro Display', 'Segoe UI', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
   }
 
-  /* Tesla Daylight Anti-Glare High-Contrast Theme */
+  /* Tesla Daylight Anti-Glare Theme */
   body.day-mode {
-    --bg: #e9eef4;
+    --bg: #ebeff4;
     --bg2: #f4f7fa;
     --card: #ffffff;
     --card2: #eef3f8;
-    --border: rgba(15, 28, 46, 0.14);
-    --border-hi: rgba(0, 145, 96, 0.55);
+    --border: rgba(15, 28, 46, 0.12);
+    --border-hi: rgba(0, 145, 96, 0.52);
     --text: #0b1420;
     --muted: #4b6178;
     --mint: #008c5c;
-    --mint-bg: rgba(0, 140, 92, 0.12);
+    --mint-bg: rgba(0, 140, 92, 0.11);
     --teal: #007d8c;
     --amber: #c76f00;
-    --amber-bg: rgba(199, 111, 0, 0.13);
+    --amber-bg: rgba(199, 111, 0, 0.12);
     --danger: #cc293c;
-    --shadow: 0 10px 26px rgba(14, 28, 48, 0.10);
+    --shadow: 0 10px 26px rgba(14, 28, 48, 0.09);
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -60,457 +60,301 @@
   }
 
   svg.ic {
-    width: 17px; height: 17px; flex-shrink: 0; display: inline-block; vertical-align: middle;
+    width: 18px; height: 18px; flex-shrink: 0; display: inline-block; vertical-align: middle;
     fill: none; stroke: currentColor; stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round;
   }
-  svg.ic.lg { width: 20px; height: 20px; }
-  svg.ic.xl { width: 32px; height: 32px; fill: currentColor; stroke: none; }
+  svg.ic.xl { width: 30px; height: 30px; fill: currentColor; stroke: none; }
 
-  /* ROOT ZERO-SCROLL AUTOMOTIVE SHELL (LAW 17) */
+  /* ZERO-SCROLL AUTOMOTIVE SHELL (LAW 17) */
   .t-shell {
     width: 100%; height: 100%; height: 100dvh;
     padding: 12px 16px;
     display: grid;
-    grid-template-rows: 62px auto minmax(0, 1fr);
+    grid-template-rows: 58px auto minmax(0, 1fr);
     gap: 12px;
     overflow: hidden;
   }
 
-  /* TOP AUTOMOTIVE STATUS & CHANNEL BAR — ZERO OVERFLOW AT 1024px+ */
+  /* MINIMAL TOP BAR */
   .t-topbar {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
     padding: 0 12px;
     background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
-    box-shadow: var(--shadow);
     min-width: 0; overflow: hidden;
   }
-  .t-brand-wrap { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .t-left-nav { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
   .t-logo {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 7px 12px; border-radius: 10px;
+    padding: 7px 13px; border-radius: 10px;
     background: linear-gradient(135deg, #00e69a, #00c4cc);
     color: #04130f; font-family: var(--font-mono); font-size: 15px; font-weight: 900;
     letter-spacing: 0.6px; white-space: nowrap;
   }
-  .t-tesla-tag {
-    display: inline-flex; align-items: center; gap: 5px;
-    padding: 5px 9px; border-radius: 8px;
-    background: var(--card2); border: 1px solid var(--border);
-    font-family: var(--font-mono); font-size: 11px; font-weight: 800; color: var(--muted);
-    letter-spacing: 0.4px; white-space: nowrap;
-  }
-  .t-tesla-tag.real { color: var(--mint); border-color: var(--border-hi); background: var(--mint-bg); }
 
-  /* HUGE 2-CHANNEL AUTOMOTIVE SELECTOR */
   .t-ch-switch {
     display: flex; align-items: center; gap: 6px; padding: 4px;
-    background: var(--bg2); border: 1px solid var(--border); border-radius: 13px;
-    flex-shrink: 0;
+    background: var(--bg2); border: 1px solid var(--border); border-radius: 12px;
   }
   .t-ch-btn {
-    height: 42px; padding: 0 14px; border-radius: 9px; border: 1.5px solid transparent;
+    height: 40px; padding: 0 15px; border-radius: 9px; border: 1.5px solid transparent;
     background: transparent; color: var(--muted);
     font-family: var(--font-mono); font-size: 13px; font-weight: 800; letter-spacing: 0.3px;
     display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
     transition: all .15s ease; white-space: nowrap;
   }
-  .t-ch-btn .dot {
-    width: 8px; height: 8px; border-radius: 50%; background: var(--muted); opacity: 0.45;
-  }
-  .t-ch-btn.ch1.active {
-    background: var(--mint-bg); border-color: var(--mint); color: var(--mint);
-    box-shadow: 0 0 16px rgba(0, 245, 160, 0.22);
-  }
+  .t-ch-btn .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); opacity: 0.4; }
+  .t-ch-btn.ch1.active { background: var(--mint-bg); border-color: var(--mint); color: var(--mint); }
   .t-ch-btn.ch1.active .dot { background: var(--mint); opacity: 1; box-shadow: 0 0 8px var(--mint); }
-  .t-ch-btn.ch2.active {
-    background: var(--amber-bg); border-color: var(--amber); color: var(--amber);
-    box-shadow: 0 0 16px rgba(255, 184, 77, 0.22);
-  }
+  .t-ch-btn.ch2.active { background: var(--amber-bg); border-color: var(--amber); color: var(--amber); }
   .t-ch-btn.ch2.active .dot { background: var(--amber); opacity: 1; box-shadow: 0 0 8px var(--amber); }
 
   .t-clock {
-    font-family: var(--font-mono); font-size: 17px; font-weight: 800; letter-spacing: 0.4px;
-    color: var(--text); white-space: nowrap; flex-shrink: 0; padding: 0 4px;
+    font-family: var(--font-mono); font-size: 18px; font-weight: 800; letter-spacing: 0.4px;
+    color: var(--text); white-space: nowrap; flex-shrink: 0;
   }
 
-  .t-top-actions { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+  .t-top-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
   .t-tool-btn {
-    height: 44px; padding: 0 11px; border-radius: 10px;
+    height: 42px; padding: 0 12px; border-radius: 10px;
     border: 1px solid var(--border); background: var(--card2); color: var(--text);
     font-family: var(--font-mono); font-size: 12px; font-weight: 800;
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     text-decoration: none; cursor: pointer; white-space: nowrap; transition: all .14s;
   }
-  .t-tool-btn:active { transform: scale(0.96); }
-  .t-tool-btn.lib { border-color: rgba(255, 184, 77, 0.55); background: var(--amber-bg); color: var(--amber); }
+  .t-tool-btn.icon-only { width: 42px; padding: 0; }
+  .t-tool-btn:active { transform: scale(0.95); }
+  .t-tool-btn.lib { border-color: rgba(255, 184, 77, 0.5); background: var(--amber-bg); color: var(--amber); }
   .t-tool-btn.studio.unlocked { border-color: var(--mint); background: var(--mint-bg); color: var(--mint); }
-  .t-tool-btn.fs { border-color: rgba(36, 216, 230, 0.55); color: var(--teal); display: none; }
+  .t-tool-btn.fs { border-color: rgba(36, 216, 230, 0.5); color: var(--teal); display: none; }
   body.real-tesla .t-tool-btn.fs { display: inline-flex; }
 
-  /* STUDIO BANNER (COLLAPSES TO 0 HEIGHT WHEN INACTIVE) */
+  /* OPTIONAL STUDIO NOTE BANNER */
   .t-banner {
-    display: none; align-items: center; justify-content: space-between; gap: 12px;
+    display: none; align-items: center; gap: 12px;
     padding: 8px 14px; border-radius: 12px;
     background: var(--amber-bg); border: 1.5px solid var(--amber); color: var(--text);
     font-size: 14.5px; font-weight: 700; min-width: 0;
   }
   .t-banner.show { display: flex; }
-  .t-banner-tag {
-    display: inline-flex; align-items: center; gap: 6px;
-    font-family: var(--font-mono); font-size: 11.5px; font-weight: 900; color: var(--amber);
-    flex-shrink: 0; letter-spacing: 0.5px;
-  }
+  .t-banner-tag { font-family: var(--font-mono); font-size: 11.5px; font-weight: 900; color: var(--amber); flex-shrink: 0; }
   .t-banner-msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
 
-  /* MAIN 2-COLUMN AUTOMOTIVE COCKPIT */
+  /* MAIN 58 / 42 PICTURE-FIRST COCKPIT */
   .t-main {
     display: grid;
-    grid-template-columns: minmax(0, 44fr) minmax(0, 56fr);
+    grid-template-columns: minmax(0, 58fr) minmax(0, 42fr);
     gap: 14px;
     min-height: 0; min-width: 0; overflow: hidden;
   }
 
-  /* LEFT COLUMN: DRIVER TRANSPORT & CONTROLS */
-  .t-left {
-    display: grid;
-    grid-template-rows: minmax(0, 1fr) auto auto;
-    gap: 12px;
-    min-height: 0; min-width: 0; overflow: hidden;
-  }
-
-  .t-hero-card {
+  /* LEFT HERO SHOWCASE: BIG CLEAN ARTWORK + MINIMALIST PLAYER FOOTER */
+  .t-hero {
     background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
     box-shadow: var(--shadow); padding: 14px;
-    display: grid; grid-template-rows: minmax(0, 1fr) auto auto; gap: 12px;
-    min-height: 0; overflow: hidden; position: relative;
+    display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 14px;
+    min-height: 0; min-width: 0; overflow: hidden;
   }
-  body.ch2-active .t-hero-card { border-color: rgba(255, 184, 77, 0.42); }
+  body.ch2-active .t-hero { border-color: rgba(255, 184, 77, 0.36); }
 
+  /* FULL UNCROPPED ARTWORK STAGE WITH AMBIENT COLOR-MATCHED GLOW */
   .t-art-stage {
-    position: relative; border-radius: 13px; overflow: hidden;
-    background: #0a1019; border: 1px solid var(--border);
-    min-height: 150px; height: 100%;
+    position: relative; border-radius: 14px; overflow: hidden;
+    background: #06090e; border: 1px solid var(--border);
+    display: grid; place-items: center;
+    min-height: 0; height: 100%; width: 100%;
   }
+  .t-art-bg {
+    position: absolute; inset: -16px; width: calc(100% + 32px); height: calc(100% + 32px);
+    object-fit: cover; filter: blur(26px) saturate(1.25) brightness(0.42);
+    opacity: 0.9; pointer-events: none;
+  }
+  body.day-mode .t-art-bg { filter: blur(26px) saturate(1.1) brightness(0.88); opacity: 0.55; }
   .t-art-img {
-    width: 100%; height: 100%; object-fit: cover; display: block;
-    transition: opacity .3s ease;
+    position: relative; z-index: 1;
+    width: 100%; height: 100%; object-fit: contain; display: block;
+    filter: drop-shadow(0 12px 30px rgba(0, 0, 0, 0.55));
   }
-  .t-art-scrim {
-    position: absolute; inset: 0;
-    background: linear-gradient(180deg, rgba(6, 10, 16, 0.62) 0%, rgba(6, 10, 16, 0.05) 38%, rgba(6, 10, 16, 0.80) 100%);
-    pointer-events: none;
-  }
-  .t-art-top {
-    position: absolute; top: 12px; left: 12px; right: 12px;
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  }
-  .t-art-badges { display: flex; align-items: center; gap: 7px; min-width: 0; }
-  .t-onair-pill {
+  .t-art-pill {
+    position: absolute; top: 12px; left: 12px; z-index: 2;
     display: inline-flex; align-items: center; gap: 7px;
     padding: 6px 12px; border-radius: 999px;
-    background: rgba(7, 12, 18, 0.86); border: 1px solid rgba(0, 245, 160, 0.65); color: #00f5a0;
+    background: rgba(7, 11, 16, 0.78); border: 1px solid rgba(0, 245, 160, 0.55); color: #00f5a0;
     font-family: var(--font-mono); font-size: 11.5px; font-weight: 800; letter-spacing: 0.4px;
-    backdrop-filter: blur(8px); white-space: nowrap;
-  }
-  body.ch2-active .t-onair-pill { border-color: rgba(255, 184, 77, 0.75); color: #ffb84d; }
-  .t-onair-pill .dot {
-    width: 8px; height: 8px; border-radius: 50%; background: currentColor;
-    box-shadow: 0 0 10px currentColor;
-  }
-  .t-sig-pill {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 6px 11px; border-radius: 999px;
-    background: rgba(7, 12, 18, 0.86); border: 1px solid rgba(0, 245, 160, 0.5); color: #00f5a0;
-    font-family: var(--font-mono); font-size: 11px; font-weight: 800; white-space: nowrap;
     backdrop-filter: blur(8px);
   }
-  .t-sig-pill.warn { border-color: rgba(255, 184, 77, 0.75); color: #ffb84d; }
-  .t-sig-pill.idle { border-color: rgba(255, 255, 255, 0.24); color: #d5e2ee; }
-  .t-sig-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  body.ch2-active .t-art-pill { border-color: rgba(255, 184, 77, 0.7); color: #ffb84d; }
+  .t-art-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+  .t-art-pill.warn { border-color: rgba(255, 184, 77, 0.75); color: #ffb84d; }
 
-  /* ZERO-CPU PURE CSS EQUALIZER BARS (NO AUDIOCONTEXT, NO CANVAS!) */
-  .t-eq {
-    display: inline-flex; align-items: flex-end; gap: 4px; height: 28px;
-    padding: 6px 10px; border-radius: 999px;
-    background: rgba(7, 12, 18, 0.82); border: 1px solid rgba(255, 255, 255, 0.16);
-    flex-shrink: 0;
+  /* MINIMALIST TRANSPORT FOOTER */
+  .t-player-foot {
+    display: flex; flex-direction: column; gap: 11px; min-width: 0;
   }
-  .t-eq span {
-    width: 4px; height: 14px; border-radius: 99px; background: #00f5a0;
-    transform-origin: bottom;
-    animation: eqPulse 0.9s ease-in-out infinite alternate;
-    animation-play-state: paused;
-    transform: scaleY(0.28);
-  }
-  body.ch2-active .t-eq span { background: #ffb84d; }
-  body.is-playing .t-eq span { animation-play-state: running; }
-  .t-eq span:nth-child(2) { animation-duration: 0.68s; animation-delay: 0.12s; }
-  .t-eq span:nth-child(3) { animation-duration: 1.05s; animation-delay: 0.24s; }
-  .t-eq span:nth-child(4) { animation-duration: 0.74s; animation-delay: 0.08s; }
-  .t-eq span:nth-child(5) { animation-duration: 0.92s; animation-delay: 0.18s; }
-  @keyframes eqPulse {
-    0% { transform: scaleY(0.22); }
-    100% { transform: scaleY(1); }
-  }
-
-  .t-art-hosts {
-    position: absolute; left: 12px; right: 12px; bottom: 12px;
-    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  }
-  .t-host-badge {
-    padding: 5px 12px; border-radius: 999px;
-    background: rgba(7, 12, 18, 0.86); border: 1px solid rgba(255, 255, 255, 0.24);
-    color: #ffffff; font-family: var(--font-mono); font-size: 13px; font-weight: 800;
-    backdrop-filter: blur(8px); transition: all .18s;
-  }
-  .t-host-badge.speaking {
-    background: #00f5a0; color: #04130f; border-color: #ffffff;
-    box-shadow: 0 0 18px rgba(0, 245, 160, 0.6);
-  }
-
-  /* TRANSPORT ROW: GIANT 86px PLAY ORB + TITLE */
   .t-transport {
-    display: flex; align-items: center; gap: 15px; min-width: 0;
+    display: flex; align-items: center; gap: 14px; min-width: 0;
   }
   .t-play-orb {
-    width: 86px; height: 86px; flex-shrink: 0; border-radius: 50%; border: none; cursor: pointer;
-    background: linear-gradient(135deg, #00f5a0, #00c4cc);
-    color: #03130f;
+    width: 78px; height: 78px; flex-shrink: 0; border-radius: 50%; border: none; cursor: pointer;
+    background: linear-gradient(135deg, #00f5a0, #00c4cc); color: #03130f;
     display: grid; place-items: center;
-    box-shadow: 0 10px 28px rgba(0, 245, 160, 0.34);
-    transition: transform .12s ease, box-shadow .2s ease;
+    box-shadow: 0 8px 24px rgba(0, 245, 160, 0.30);
+    transition: transform .12s ease;
   }
   body.ch2-active .t-play-orb {
     background: linear-gradient(135deg, #ffb84d, #ff8a1f);
-    box-shadow: 0 10px 28px rgba(255, 184, 77, 0.34);
+    box-shadow: 0 8px 24px rgba(255, 184, 77, 0.30);
   }
   .t-play-orb:active { transform: scale(0.93); }
-  .t-play-orb.needs-tap {
-    animation: tapGlow 1.5s ease-in-out infinite;
-  }
+  .t-play-orb.needs-tap { animation: tapGlow 1.6s ease-in-out infinite; }
   @keyframes tapGlow {
-    0%, 100% { box-shadow: 0 0 0 0 rgba(0, 245, 160, 0.52); }
-    50% { box-shadow: 0 0 0 13px rgba(0, 245, 160, 0); }
+    0%, 100% { box-shadow: 0 0 0 0 rgba(0, 245, 160, 0.48); }
+    50% { box-shadow: 0 0 0 12px rgba(0, 245, 160, 0); }
   }
 
   .t-meta { display: flex; flex-direction: column; gap: 5px; min-width: 0; flex: 1; }
   .t-title {
-    font-size: clamp(18px, 1.8vw, 23px); font-weight: 800; line-height: 1.22; color: var(--text);
+    font-size: clamp(19px, 1.9vw, 24px); font-weight: 800; line-height: 1.2; color: var(--text);
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
   }
-  .t-sub {
-    font-size: 14px; font-weight: 600; color: var(--muted);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  .t-hosts-line {
+    display: flex; align-items: center; gap: 7px; flex-wrap: nowrap; overflow: hidden;
   }
-  .t-wheel-hint {
-    font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--teal);
-    letter-spacing: 0.4px;
+  .t-host-chip {
+    padding: 3px 9px; border-radius: 999px;
+    background: var(--card2); border: 1px solid var(--border); color: var(--muted);
+    font-family: var(--font-mono); font-size: 12px; font-weight: 800; white-space: nowrap;
+    transition: all .18s;
   }
+  .t-host-chip.speaking { background: var(--mint-bg); border-color: var(--mint); color: var(--mint); }
+  body.ch2-active .t-host-chip.speaking { background: var(--amber-bg); border-color: var(--amber); color: var(--amber); }
 
-  /* PROGRESS BAR */
-  .t-prog-wrap { display: flex; flex-direction: column; gap: 5px; }
-  .t-prog-track {
-    width: 100%; height: 8px; border-radius: 999px; background: var(--card2); overflow: hidden;
+  .t-foot-btns { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .t-pill-act {
+    height: 54px; padding: 0 16px; border-radius: 13px;
+    border: 1.5px solid var(--border-hi); background: var(--mint-bg); color: var(--mint);
+    font-family: var(--font-mono); font-size: 13px; font-weight: 900;
+    display: inline-flex; align-items: center; gap: 7px; cursor: pointer; white-space: nowrap;
   }
+  .t-pill-act:active { transform: scale(0.95); }
+  .t-pill-act.save { border-color: rgba(255, 184, 77, 0.6); background: var(--amber-bg); color: var(--amber); display: none; }
+  body.boss-mode .t-pill-act.save { display: inline-flex; }
+  body.ch2-active .t-pill-act.ask, body.ch2-active .t-pill-act.save { display: none; }
+  .t-pill-act.save.saved { background: var(--amber); color: #160c00; }
+
+  .t-prog-wrap { display: flex; align-items: center; gap: 10px; }
+  .t-prog-t { font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--muted); min-width: 38px; }
+  .t-prog-t.r { text-align: right; }
+  .t-prog-track { flex: 1; height: 6px; border-radius: 999px; background: var(--card2); overflow: hidden; }
   .t-prog-fill {
     height: 100%; width: 0%; border-radius: 999px;
     background: linear-gradient(90deg, var(--mint), var(--teal));
     transition: width .45s linear;
   }
   body.ch2-active .t-prog-fill { background: linear-gradient(90deg, var(--amber), #ff8a1f); }
-  .t-prog-times {
-    display: flex; justify-content: space-between;
-    font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--muted);
-  }
 
-  /* VOLUME STRIP (56px TALL TOUCH TARGETS) */
-  .t-vol-bar {
-    display: grid; grid-template-columns: 58px minmax(0, 1fr) 58px 58px; gap: 10px; align-items: center;
-    padding: 8px 10px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
-    min-width: 0; overflow: hidden;
-  }
-  .t-vol-btn {
-    height: 46px; border-radius: 12px; border: 1px solid var(--border); background: var(--card2);
-    color: var(--text); font-family: var(--font-mono); font-size: 22px; font-weight: 900;
-    cursor: pointer; display: grid; place-items: center;
-  }
-  .t-vol-btn:active { transform: scale(0.94); border-color: var(--mint); color: var(--mint); }
-  .t-vol-slider {
-    width: 100%; height: 34px; accent-color: var(--mint); cursor: pointer;
-  }
-  body.ch2-active .t-vol-slider { accent-color: var(--amber); }
-
-  /* QUICK ACTION ROW (60px TALL DRIVER BUTTONS WITH CRISP SVG ICONS) */
-  .t-actions {
-    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
-  }
-  .t-actions.with-save { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .t-act-btn {
-    height: 60px; padding: 6px 8px; border-radius: 14px;
-    border: 1px solid var(--border); background: var(--card); color: var(--text);
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
-    cursor: pointer; font-family: var(--font-mono); font-size: 11.5px; font-weight: 800;
-    box-shadow: var(--shadow); transition: all .14s;
-  }
-  .t-act-btn:active { transform: scale(0.95); border-color: var(--mint); background: var(--mint-bg); }
-  .t-act-btn.fire svg { color: #ff8a3d; }
-  .t-act-btn.hot svg { color: #ff5e7a; }
-  .t-act-btn.check svg { color: var(--teal); }
-  .t-act-btn.ask { border-color: var(--border-hi); background: var(--mint-bg); color: var(--mint); }
-  .t-act-btn.save { border-color: rgba(255, 184, 77, 0.6); background: var(--amber-bg); color: var(--amber); display: none; }
-  body.boss-mode .t-act-btn.save { display: flex; }
-  .t-act-btn.save.saved { background: var(--amber); color: #160c00; }
-
-  .t-ch2-next-card {
-    display: none; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 10px 12px; border-radius: 14px;
-    background: var(--card); border: 1px solid rgba(255, 184, 77, 0.42);
-    height: 60px; min-width: 0; overflow: hidden;
-  }
-  body.ch2-active .t-actions { display: none; }
-  body.ch2-active .t-ch2-next-card { display: flex; }
-  .t-next-k { font-family: var(--font-mono); font-size: 11px; font-weight: 800; color: var(--amber); }
-  .t-next-v { font-size: 15px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-  /* RIGHT COLUMN: GLANCEABLE CONTENT DECK */
+  /* RIGHT PANEL: CALM 2-TAB DECK */
   .t-right {
     background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
     box-shadow: var(--shadow); padding: 14px;
-    display: grid; grid-template-rows: 50px minmax(0, 1fr); gap: 12px;
+    display: grid; grid-template-rows: 48px minmax(0, 1fr); gap: 12px;
     min-height: 0; min-width: 0; overflow: hidden;
   }
-
   .t-tabs {
-    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
-    background: var(--bg2); padding: 4px; border-radius: 13px; border: 1px solid var(--border);
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+    background: var(--bg2); padding: 4px; border-radius: 12px; border: 1px solid var(--border);
   }
   .t-tab {
-    border: 1.5px solid transparent; border-radius: 10px; background: transparent;
+    border: 1.5px solid transparent; border-radius: 9px; background: transparent;
     color: var(--muted); font-family: var(--font-mono); font-size: 13px; font-weight: 800;
     cursor: pointer; transition: all .14s; letter-spacing: 0.4px;
   }
-  .t-tab.active {
-    background: var(--mint-bg); border-color: var(--mint); color: var(--mint);
-  }
-  body.ch2-active .t-tab.active {
-    background: var(--amber-bg); border-color: var(--amber); color: var(--amber);
-  }
+  .t-tab.active { background: var(--mint-bg); border-color: var(--mint); color: var(--mint); }
+  body.ch2-active .t-tab.active { background: var(--amber-bg); border-color: var(--amber); color: var(--amber); }
 
-  .t-panel {
-    display: none; flex-direction: column; gap: 10px;
-    min-height: 0; min-width: 0; overflow: hidden;
-  }
+  .t-panel { display: none; flex-direction: column; gap: 10px; min-height: 0; min-width: 0; overflow: hidden; }
   .t-panel.active { display: flex; }
 
   .t-scroll {
     flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
     display: flex; flex-direction: column; gap: 10px; padding: 2px 6px 4px 0;
-    scrollbar-width: thin; scrollbar-color: rgba(142, 163, 184, 0.35) transparent;
+    scrollbar-width: thin; scrollbar-color: rgba(142, 163, 184, 0.3) transparent;
   }
 
-  /* GIANT GLANCEABLE LIVE CAPTIONS */
+  /* AIRY READABLE CAPTIONS */
   .cap-line {
-    padding: 13px 16px; border-radius: 13px;
+    padding: 13px 15px; border-radius: 13px;
     background: var(--card2); border: 1.5px solid transparent;
     transition: all .2s ease;
   }
-  .cap-line.active {
-    background: var(--mint-bg); border-color: var(--mint);
-    box-shadow: 0 0 22px rgba(0, 245, 160, 0.14);
-  }
+  .cap-line.active { background: var(--mint-bg); border-color: var(--mint); }
   .cap-spk {
-    font-family: var(--font-mono); font-size: 12.5px; font-weight: 900; letter-spacing: 0.6px;
+    font-family: var(--font-mono); font-size: 12px; font-weight: 900; letter-spacing: 0.6px;
     color: var(--mint); margin-bottom: 4px; text-transform: uppercase;
   }
   .cap-spk.h2 { color: var(--amber); }
   .cap-spk.h3 { color: var(--teal); }
-  .cap-txt {
-    font-size: clamp(17px, 1.52vw, 20.5px); line-height: 1.42; font-weight: 500; color: var(--text);
-  }
+  .cap-txt { font-size: clamp(16.5px, 1.45vw, 19.5px); line-height: 1.42; font-weight: 500; color: var(--text); }
   .cap-line.active .cap-txt { font-weight: 700; }
 
-  /* UP NEXT & GIANT 1-TAP POLL */
+  /* UP NEXT + SIMPLE POLL */
   .t-sec-hdr {
-    font-family: var(--font-mono); font-size: 12px; font-weight: 800; letter-spacing: 0.7px;
+    font-family: var(--font-mono); font-size: 11.5px; font-weight: 800; letter-spacing: 0.6px;
     color: var(--muted); text-transform: uppercase; display: flex; justify-content: space-between; gap: 8px;
   }
   .poll-grid { display: flex; flex-direction: column; gap: 8px; flex-shrink: 0; }
   .poll-btn {
-    position: relative; height: 56px; padding: 0 16px; border-radius: 12px; overflow: hidden;
+    position: relative; height: 52px; padding: 0 14px; border-radius: 12px; overflow: hidden;
     border: 1.5px solid var(--border); background: var(--card2); color: var(--text);
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    font-size: 16px; font-weight: 700; cursor: pointer; text-align: left;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    font-size: 15px; font-weight: 700; cursor: pointer; text-align: left;
   }
-  .poll-btn.voted { border-color: var(--mint); }
-  .poll-bar {
-    position: absolute; left: 0; top: 0; bottom: 0; width: 0%;
-    background: var(--mint-bg); pointer-events: none; transition: width .35s ease;
-  }
+  .poll-bar { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: var(--mint-bg); transition: width .35s ease; }
   .poll-lbl, .poll-cnt { position: relative; z-index: 1; }
-  .poll-cnt { font-family: var(--font-mono); font-size: 14px; font-weight: 800; color: var(--mint); }
+  .poll-cnt { font-family: var(--font-mono); font-size: 13px; font-weight: 800; color: var(--mint); }
 
   .q-card {
-    padding: 12px 14px; border-radius: 12px;
+    padding: 11px 13px; border-radius: 12px;
     background: var(--card2); border: 1px solid var(--border);
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
   }
   .q-badge {
-    font-family: var(--font-mono); font-size: 11px; font-weight: 900; padding: 4px 8px; border-radius: 7px;
+    font-family: var(--font-mono); font-size: 10.5px; font-weight: 900; padding: 3px 7px; border-radius: 6px;
     background: var(--mint-bg); color: var(--mint); flex-shrink: 0;
   }
   .q-badge.hist { background: rgba(142, 163, 184, 0.16); color: var(--muted); }
-  .q-title { font-size: 15.5px; font-weight: 700; color: var(--text); flex: 1; line-height: 1.3; }
-  .q-dur { font-family: var(--font-mono); font-size: 12.5px; color: var(--muted); flex-shrink: 0; }
+  .q-title { font-size: 14.5px; font-weight: 700; color: var(--text); flex: 1; line-height: 1.3; }
+  .q-dur { font-family: var(--font-mono); font-size: 12px; color: var(--muted); flex-shrink: 0; }
 
-  /* STATION TELEMETRY CARDS */
-  .stat-grid {
-    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; flex-shrink: 0;
-  }
-  .stat-box {
-    padding: 14px 16px; border-radius: 13px;
-    background: var(--card2); border: 1px solid var(--border);
-    display: flex; flex-direction: column; gap: 4px;
-  }
-  .stat-k { font-family: var(--font-mono); font-size: 11.5px; font-weight: 800; color: var(--muted); text-transform: uppercase; }
-  .stat-v { font-family: var(--font-mono); font-size: 26px; font-weight: 900; color: var(--mint); }
-  .stat-v.amber { color: var(--amber); }
-  .stat-v.teal { color: var(--teal); }
-  .stat-sub { font-size: 13px; color: var(--muted); }
-  .city-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-  .city-chip {
-    padding: 7px 12px; border-radius: 999px;
-    background: var(--card2); border: 1px solid var(--border);
-    font-family: var(--font-mono); font-size: 13px; font-weight: 700; color: var(--text);
-  }
-  .city-chip.live { border-color: var(--mint); background: var(--mint-bg); color: var(--mint); }
-
-  /* CH 2 OMARCHY TRACKLIST & STORY */
-  .ch2-story-box { display: flex; flex-direction: column; gap: 12px; }
+  /* CH 2 STORY & TRACKLIST */
   .ch2-hook {
-    padding: 14px 16px; border-radius: 13px;
-    background: var(--amber-bg); border: 1px solid rgba(255, 184, 77, 0.45);
-    font-size: 18px; font-weight: 700; line-height: 1.4; color: var(--text);
+    padding: 13px 15px; border-radius: 13px;
+    background: var(--amber-bg); border: 1px solid rgba(255, 184, 77, 0.42);
+    font-size: 16.5px; font-weight: 700; line-height: 1.42; color: var(--text);
   }
   .ch2-lyric {
-    padding: 14px 16px; border-radius: 13px;
+    padding: 13px 15px; border-radius: 13px;
     background: var(--card2); border-left: 4px solid var(--amber);
-    font-family: var(--font-mono); font-size: 15px; line-height: 1.5; color: var(--text);
+    font-family: var(--font-mono); font-size: 14px; line-height: 1.5; color: var(--text);
     white-space: pre-line;
   }
-  .ch2-backstory { font-size: 16px; line-height: 1.52; color: var(--muted); }
+  .ch2-backstory { font-size: 15px; line-height: 1.52; color: var(--muted); }
+  .ch2-subtabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; flex-shrink: 0; }
+  .ch2-subbtn {
+    height: 38px; border-radius: 9px; border: 1px solid var(--border); background: var(--card2);
+    color: var(--muted); font-family: var(--font-mono); font-size: 12px; font-weight: 800; cursor: pointer;
+  }
+  .ch2-subbtn.active { border-color: var(--amber); background: var(--amber-bg); color: var(--amber); }
   .tr-row {
-    display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 13px;
-    background: var(--card2); border: 1.5px solid transparent; cursor: pointer;
-    min-height: 68px;
+    display: flex; align-items: center; gap: 11px; padding: 9px 11px; border-radius: 12px;
+    background: var(--card2); border: 1.5px solid transparent; cursor: pointer; min-height: 62px;
   }
   .tr-row.live { border-color: var(--amber); background: var(--amber-bg); }
-  .tr-thumb { width: 48px; height: 48px; border-radius: 9px; object-fit: cover; flex-shrink: 0; background: #0a1019; }
-  .tr-num { font-family: var(--font-mono); font-size: 16px; font-weight: 900; color: var(--amber); width: 42px; text-align: center; flex-shrink: 0; }
+  .tr-thumb { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex-shrink: 0; background: #0a1019; }
+  .tr-num { font-family: var(--font-mono); font-size: 14px; font-weight: 900; color: var(--amber); width: 38px; text-align: center; flex-shrink: 0; }
   .tr-info { flex: 1; min-width: 0; }
-  .tr-t { font-size: 16px; font-weight: 800; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tr-a { font-size: 13.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tr-t { font-size: 15px; font-weight: 800; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tr-a { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  /* FULL-SCREEN NON-INTERRUPTING TESLA LIBRARY OVERLAY */
+  /* FULL-SCREEN NON-INTERRUPTING TESLA LIBRARY OVERLAY (ZERO DOWNLOAD / ZERO POST TO X) */
   .t-overlay {
     position: fixed; inset: 0; z-index: 900;
     background: var(--bg); display: none; flex-direction: column;
@@ -518,20 +362,20 @@
   }
   .t-overlay.open { display: flex; }
   .t-ov-bar {
-    height: 62px; padding: 0 14px; border-radius: var(--radius);
+    height: 58px; padding: 0 14px; border-radius: var(--radius);
     background: var(--card); border: 1.5px solid var(--amber);
     display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-shrink: 0;
   }
   .t-ov-back {
-    height: 46px; padding: 0 18px; border-radius: 11px;
+    height: 44px; padding: 0 18px; border-radius: 11px;
     background: var(--mint-bg); border: 1.5px solid var(--mint); color: var(--mint);
-    font-family: var(--font-mono); font-size: 14px; font-weight: 900; cursor: pointer;
+    font-family: var(--font-mono); font-size: 13.5px; font-weight: 900; cursor: pointer;
   }
   .t-ov-live {
-    height: 46px; padding: 0 16px; border-radius: 999px;
+    height: 44px; padding: 0 16px; border-radius: 999px;
     background: var(--mint-bg); border: 1.5px solid var(--mint); color: var(--mint);
     font-family: var(--font-mono); font-size: 13px; font-weight: 800; cursor: pointer;
-    display: inline-flex; align-items: center; gap: 8px; max-width: 420px; overflow: hidden;
+    display: inline-flex; align-items: center; gap: 8px; max-width: 460px; overflow: hidden;
   }
   .t-ov-live.paused { background: var(--amber-bg); border-color: var(--amber); color: var(--amber); }
   .t-ov-frame-wrap {
@@ -540,7 +384,7 @@
   }
   .t-ov-frame { width: 100%; height: 100%; border: 0; display: block; }
 
-  /* CAR-FRIENDLY MODALS (QUICK ASK + GIANT NUMERIC PIN PAD) */
+  /* CAR-SAFE MODALS (QUICK ASK + GIANT NUMERIC PIN PAD) */
   .t-modal-bg {
     position: fixed; inset: 0; z-index: 950;
     background: rgba(4, 7, 12, 0.84); backdrop-filter: blur(10px);
@@ -548,97 +392,79 @@
   }
   .t-modal-bg.open { display: flex; }
   .t-modal {
-    width: min(620px, 100%); max-height: 92dvh; overflow-y: auto;
+    width: min(600px, 100%); max-height: 92dvh; overflow-y: auto;
     background: var(--card); border: 1.5px solid var(--border-hi); border-radius: 20px;
     padding: 20px; display: flex; flex-direction: column; gap: 14px;
     box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
   }
-  .t-modal-hdr {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  }
+  .t-modal-hdr { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .t-modal-title {
     display: inline-flex; align-items: center; gap: 8px;
-    font-family: var(--font-mono); font-size: 16px; font-weight: 900; color: var(--mint);
+    font-family: var(--font-mono); font-size: 15.5px; font-weight: 900; color: var(--mint);
   }
   .t-modal-close {
-    width: 48px; height: 48px; border-radius: 12px; border: 1px solid var(--border);
-    background: var(--card2); color: var(--text); font-size: 20px; font-weight: 800; cursor: pointer;
+    width: 46px; height: 46px; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--card2); color: var(--text); font-size: 19px; font-weight: 800; cursor: pointer;
   }
   .t-presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .t-preset {
-    min-height: 58px; padding: 10px 14px; border-radius: 13px;
+    min-height: 56px; padding: 10px 14px; border-radius: 13px;
     border: 1px solid var(--border); background: var(--card2); color: var(--text);
     font-size: 14.5px; font-weight: 700; text-align: left; cursor: pointer; line-height: 1.3;
   }
   .t-preset:active { border-color: var(--mint); background: var(--mint-bg); }
   .t-inp-row { display: flex; gap: 10px; }
   .t-inp {
-    flex: 1; height: 54px; padding: 0 14px; border-radius: 12px;
+    flex: 1; height: 52px; padding: 0 14px; border-radius: 12px;
     border: 1.5px solid var(--border); background: var(--bg2); color: var(--text);
     font-size: 17px; outline: none;
   }
   .t-inp:focus { border-color: var(--mint); }
   .t-send-btn {
-    height: 54px; padding: 0 22px; border-radius: 12px; border: none;
+    height: 52px; padding: 0 20px; border-radius: 12px; border: none;
     background: linear-gradient(90deg, #00f5a0, #00c4cc); color: #04130f;
-    font-family: var(--font-mono); font-size: 15px; font-weight: 900; cursor: pointer;
-    white-space: nowrap;
+    font-family: var(--font-mono); font-size: 14.5px; font-weight: 900; cursor: pointer;
   }
   .t-voice-btn {
-    height: 56px; border-radius: 13px; border: 1.5px solid var(--amber);
+    height: 54px; border-radius: 13px; border: 1.5px solid var(--amber);
     background: var(--amber-bg); color: var(--amber);
     display: inline-flex; align-items: center; justify-content: center; gap: 9px;
-    font-family: var(--font-mono); font-size: 14px; font-weight: 900; cursor: pointer;
+    font-family: var(--font-mono); font-size: 13.5px; font-weight: 900; cursor: pointer;
   }
   .t-voice-btn.rec { background: var(--danger); border-color: #ffffff; color: #ffffff; }
   .t-status { font-family: var(--font-mono); font-size: 13.5px; font-weight: 700; color: var(--mint); min-height: 20px; text-align: center; }
 
-  /* GIANT AUTOMOTIVE NUMERIC PIN KEYPAD */
   .pin-display {
-    height: 60px; border-radius: 14px; background: var(--bg2); border: 1.5px solid var(--border);
-    display: flex; align-items: center; justify-content: center; gap: 14px;
+    height: 58px; border-radius: 14px; background: var(--bg2); border: 1.5px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
     font-family: var(--font-mono); font-size: 26px; font-weight: 900; letter-spacing: 6px; color: var(--mint);
   }
   .pin-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .pin-key {
-    height: 64px; border-radius: 14px; border: 1px solid var(--border);
+    height: 62px; border-radius: 14px; border: 1px solid var(--border);
     background: var(--card2); color: var(--text);
     font-family: var(--font-mono); font-size: 24px; font-weight: 900; cursor: pointer;
   }
   .pin-key:active { background: var(--mint-bg); border-color: var(--mint); color: var(--mint); }
-  .pin-key.ok { background: linear-gradient(90deg, #00f5a0, #00c4cc); color: #04130f; border: none; font-size: 16px; }
+  .pin-key.ok { background: linear-gradient(90deg, #00f5a0, #00c4cc); color: #04130f; border: none; font-size: 15px; }
   .pin-key.warn { color: var(--amber); }
 
-  /* TOAST NOTIFICATION */
   .t-toast {
     position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%) translateY(24px);
-    padding: 13px 22px; border-radius: 999px; z-index: 980;
+    padding: 12px 20px; border-radius: 999px; z-index: 980;
     background: var(--card); border: 1.5px solid var(--mint); color: var(--text);
-    font-family: var(--font-mono); font-size: 14px; font-weight: 800;
+    font-family: var(--font-mono); font-size: 13.5px; font-weight: 800;
     box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
     opacity: 0; pointer-events: none; transition: all .2s ease;
   }
   .t-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-  /* COMPACT TESLA WINDOW (1024px - 1260px) */
-  @media (max-width: 1260px) {
-    .t-tesla-tag { display: none; }
-    .t-ch-btn { padding: 0 12px; font-size: 12.5px; }
-    .t-tool-btn { padding: 0 10px; font-size: 11.5px; }
-    .t-clock { font-size: 15.5px; }
-  }
-
-  /* NARROW VIEWPORT / SPLIT-SCREEN TESLA CARD FALLBACK */
   @media (max-width: 980px) {
     .t-shell { padding: 8px 10px; gap: 8px; grid-template-rows: auto auto minmax(0, 1fr); }
     .t-topbar { flex-wrap: wrap; padding: 8px 10px; gap: 8px; }
     .t-clock { display: none; }
-    .t-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
-    .t-hero-card { grid-template-rows: auto auto; padding: 10px; gap: 8px; }
-    .t-art-stage { display: none; }
-    .t-play-orb { width: 68px; height: 68px; }
-    .t-vol-bar { display: none; }
-    .t-act-btn { height: 50px; font-size: 10.5px; }
+    .t-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: 46% minmax(0, 1fr); gap: 8px; }
+    .t-play-orb { width: 64px; height: 64px; }
   }
 </style>
 </head>
@@ -646,207 +472,124 @@
 <audio id="teslaAudio" preload="none" playsinline></audio>
 
 <div class="t-shell">
-  <!-- TOP AUTOMOTIVE BAR -->
+  <!-- CALM MINIMAL TOP BAR -->
   <header class="t-topbar">
-    <div class="t-brand-wrap">
+    <div class="t-left-nav">
       <span class="t-logo">NIX/FM</span>
-      <span id="teslaBadge" class="t-tesla-tag">TESLA</span>
-    </div>
-
-    <div class="t-ch-switch" role="tablist" aria-label="Radio Channels">
-      <button id="ch1Btn" type="button" class="t-ch-btn ch1 active"><span class="dot"></span>CH 1 · AI TALK</button>
-      <button id="ch2Btn" type="button" class="t-ch-btn ch2"><span class="dot"></span>CH 2 · OMARCHY</button>
+      <div class="t-ch-switch" role="tablist" aria-label="Radio Channels">
+        <button id="ch1Btn" type="button" class="t-ch-btn ch1 active"><span class="dot"></span>CH 1 · TALK</button>
+        <button id="ch2Btn" type="button" class="t-ch-btn ch2"><span class="dot"></span>CH 2 · OMARCHY</button>
+      </div>
     </div>
 
     <span id="tClock" class="t-clock">--:--</span>
 
     <div class="t-top-actions">
-      <button id="themeBtn" type="button" class="t-tool-btn" title="Switch Day / Night Cockpit Mode"></button>
+      <button id="themeBtn" type="button" class="t-tool-btn icon-only" title="Toggle Day / Night Mode"></button>
       <button id="libOpenBtn" type="button" class="t-tool-btn lib">
         <svg class="ic" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-        <span>LIB <span id="tLibCnt">0</span></span>
+        <span>LIBRARY <span id="tLibCnt">0</span></span>
       </button>
-      <button id="studioBtn" type="button" class="t-tool-btn studio" title="Unlock Verified Studio Mode (PIN Keypad)"></button>
-      <a id="fsBtn" class="t-tool-btn fs" href="https://www.youtube.com/redirect?q=https%3A%2F%2Fradio.nixfred.com%2Ftesla" title="Launch Fullscreen in Tesla Theater (Parked)">
+      <button id="studioBtn" type="button" class="t-tool-btn icon-only studio" title="Studio Mode PIN"></button>
+      <a id="fsBtn" class="t-tool-btn fs" href="https://www.youtube.com/redirect?q=https%3A%2F%2Fradio.nixfred.com%2Ftesla" title="Parked Fullscreen">
         <svg class="ic" viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
         <span>FULL</span>
       </a>
-      <a class="t-tool-btn" href="/?tesla=0" title="Switch to Full Desktop Web Studio">DESKTOP</a>
+      <a class="t-tool-btn" href="/?tesla=0" title="Switch to Full Desktop Site">DESKTOP</a>
     </div>
   </header>
 
-  <!-- OPTIONAL LIVE STUDIO BANNER -->
+  <!-- OPTIONAL LIVE STUDIO NOTE -->
   <div id="tBanner" class="t-banner" role="status">
-    <span class="t-banner-tag">
-      <svg class="ic" viewBox="0 0 24 24"><path d="M3 11l18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
-      <span>STUDIO NOTE</span>
-    </span>
+    <span class="t-banner-tag">STUDIO NOTE</span>
     <span id="tBannerMsg" class="t-banner-msg"></span>
   </div>
 
-  <!-- MAIN 2-COLUMN COCKPIT -->
+  <!-- PICTURE-FIRST 58 / 42 COCKPIT -->
   <main class="t-main">
-    <!-- LEFT: DRIVER TRANSPORT & CONTROLS -->
-    <section class="t-left">
-      <div class="t-hero-card">
-        <div class="t-art-stage">
-          <img id="tArt" class="t-art-img" src="/v2/studio-hero-default.jpg" alt="On Air Artwork">
-          <div class="t-art-scrim"></div>
-          <div class="t-art-top">
-            <div class="t-art-badges">
-              <span id="tOnAirPill" class="t-onair-pill"><span class="dot"></span><span id="tOnAirTxt">CH 1 · LIVE ON AIR</span></span>
-              <span id="tSigPill" class="t-sig-pill idle"><span class="dot"></span><span id="tSigTxt">TAP PLAY</span></span>
-            </div>
-            <div class="t-eq" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
-          </div>
-          <div id="tHostsRow" class="t-art-hosts"></div>
-        </div>
+    <!-- LEFT: HUGE UNOBSTRUCTED ARTWORK + CLEAN TRANSPORT -->
+    <section class="t-hero">
+      <div class="t-art-stage">
+        <img id="tArtBg" class="t-art-bg" src="/v2/studio-hero-default.jpg" alt="" aria-hidden="true">
+        <img id="tArt" class="t-art-img" src="/v2/studio-hero-default.jpg" alt="On Air Artwork">
+        <span id="tArtPill" class="t-art-pill"><span class="dot"></span><span id="tArtPillTxt">ON AIR</span></span>
+      </div>
 
+      <div class="t-player-foot">
         <div class="t-transport">
           <button id="tPlayBtn" type="button" class="t-play-orb needs-tap" aria-label="Play or Pause Live Radio"></button>
           <div class="t-meta">
             <div id="tTitle" class="t-title">Tap Play to Tune Into NIX/FM</div>
-            <div id="tSub" class="t-sub">100% Local-AI 24/7 Talk Radio · Atlanta, GA</div>
-            <div class="t-wheel-hint">WHEEL &lsaquo;&rsaquo; FLIPS CH 1 / CH 2 &middot; DIRECT NATIVE AUDIO</div>
+            <div id="tHostsLine" class="t-hosts-line"></div>
+          </div>
+          <div class="t-foot-btns">
+            <button id="askOpenBtn" type="button" class="t-pill-act ask">
+              <svg class="ic" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+              <span>ASK</span>
+            </button>
+            <button id="saveNowBtn" type="button" class="t-pill-act save">
+              <svg class="ic" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              <span id="saveNowLbl">SAVE</span>
+            </button>
           </div>
         </div>
 
         <div class="t-prog-wrap">
+          <span id="tElapsed" class="t-prog-t">0:00</span>
           <div class="t-prog-track"><div id="tProgFill" class="t-prog-fill"></div></div>
-          <div class="t-prog-times">
-            <span id="tElapsed">0:00</span>
-            <span id="tListenersTxt">-- live</span>
-            <span id="tDuration">--:--</span>
-          </div>
+          <span id="tDuration" class="t-prog-t r">--:--</span>
         </div>
-      </div>
-
-      <!-- BIG TACTILE VOLUME STRIP -->
-      <div class="t-vol-bar">
-        <button id="volDownBtn" type="button" class="t-vol-btn" aria-label="Volume Down">&minus;</button>
-        <input id="tVolSlider" class="t-vol-slider" type="range" min="0" max="1" step="0.05" value="1" aria-label="Stream Volume">
-        <button id="volUpBtn" type="button" class="t-vol-btn" aria-label="Volume Up">+</button>
-        <button id="muteBtn" type="button" class="t-vol-btn" aria-label="Mute or Unmute"></button>
-      </div>
-
-      <!-- CH 1 QUICK DRIVER ACTIONS -->
-      <div id="tActionsRow" class="t-actions">
-        <button type="button" class="t-act-btn fire" data-react="fire">
-          <svg class="ic lg" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
-          <span>FIRE <span id="rcFire">0</span></span>
-        </button>
-        <button type="button" class="t-act-btn hot" data-react="hottake">
-          <svg class="ic lg" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-          <span>TAKE <span id="rcHot">0</span></span>
-        </button>
-        <button type="button" class="t-act-btn check" data-react="factcheck">
-          <svg class="ic lg" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          <span>CHECK <span id="rcFact">0</span></span>
-        </button>
-        <button id="askOpenBtn" type="button" class="t-act-btn ask">
-          <svg class="ic lg" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-          <span>ASK LARRY</span>
-        </button>
-        <button id="saveNowBtn" type="button" class="t-act-btn save">
-          <svg class="ic lg" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-          <span id="saveNowLbl">SAVE</span>
-        </button>
-      </div>
-
-      <!-- CH 2 NEXT TRACK STRIP -->
-      <div class="t-ch2-next-card">
-        <div style="min-width:0;flex:1">
-          <div class="t-next-k">UP NEXT ON OMARCHY RADIO</div>
-          <div id="tCh2NextTxt" class="t-next-v">Loading countdown...</div>
-        </div>
-        <button id="backToCh1Btn" type="button" class="t-tool-btn" style="height:42px">&larr; CH 1 TALK</button>
       </div>
     </section>
 
-    <!-- RIGHT: GLANCEABLE CAPTIONS / POLL / TELEMETRY / CH2 DECK -->
+    <!-- RIGHT: CALM 2-TAB PANEL -->
     <section class="t-right">
-      <!-- CH 1 TABS -->
       <nav id="ch1Tabs" class="t-tabs" aria-label="Channel 1 Panels">
-        <button type="button" class="t-tab active" data-panel="pCaptions">LIVE CAPTIONS</button>
-        <button type="button" class="t-tab" data-panel="pQueue">UP NEXT &amp; POLL</button>
-        <button type="button" class="t-tab" data-panel="pStats">CAR STATS</button>
+        <button type="button" class="t-tab active" data-panel="pCaptions">CAPTIONS</button>
+        <button type="button" class="t-tab" data-panel="pQueue">UP NEXT</button>
       </nav>
-      <!-- CH 2 TABS -->
       <nav id="ch2Tabs" class="t-tabs" style="display:none" aria-label="Channel 2 Panels">
-        <button type="button" class="t-tab active" data-panel="pCh2Story">NOW SPINNING</button>
-        <button type="button" class="t-tab" data-panel="pCh2Count">COUNTDOWN 33&rarr;1</button>
-        <button type="button" class="t-tab" data-panel="pCh2Bsides">B-SIDES</button>
+        <button type="button" class="t-tab active" data-panel="pCh2Story">STORY</button>
+        <button type="button" class="t-tab" data-panel="pCh2Tracks">TRACKS</button>
       </nav>
 
-      <!-- PANEL 1: LIVE CAPTIONS -->
+      <!-- CH 1: CAPTIONS -->
       <div id="pCaptions" class="t-panel active">
         <div id="capScroll" class="t-scroll">
-          <div class="cap-line"><div class="cap-spk">NIX/FM</div><div class="cap-txt">Connecting to live studio captions...</div></div>
+          <div class="cap-line"><div class="cap-spk">NIX/FM</div><div class="cap-txt">Connecting to live captions...</div></div>
         </div>
       </div>
 
-      <!-- PANEL 2: UP NEXT & 1-TAP POLL -->
+      <!-- CH 1: UP NEXT & POLL -->
       <div id="pQueue" class="t-panel">
-        <div class="t-sec-hdr"><span>STEER THE NEXT TOPIC (1 TAP)</span><span id="pollTotal">0 votes</span></div>
+        <div class="t-sec-hdr"><span>VOTE NEXT TOPIC</span><span id="pollTotal">0 votes</span></div>
         <div id="pollGrid" class="poll-grid"></div>
-        <div class="t-sec-hdr" style="margin-top:4px"><span>COMING UP &amp; RECENTLY AIRED</span><span id="qCount"></span></div>
+        <div class="t-sec-hdr" style="margin-top:4px"><span>UP NEXT &amp; RECENT</span><span id="qCount"></span></div>
         <div id="qScroll" class="t-scroll"></div>
       </div>
 
-      <!-- PANEL 3: LOCAL AI TELEMETRY & CITIES -->
-      <div id="pStats" class="t-panel">
-        <div class="stat-grid">
-          <div class="stat-box">
-            <span class="stat-k">CLOUD API SPEND</span>
-            <span class="stat-v">$0.00</span>
-            <span id="stSaved" class="stat-sub">100% Local AI in Atlanta</span>
-          </div>
-          <div class="stat-box">
-            <span class="stat-k">LOCAL TOKENS BUILT</span>
-            <span id="stTokens" class="stat-v amber">--</span>
-            <span id="stSegs" class="stat-sub">-- segments aired</span>
-          </div>
-          <div class="stat-box">
-            <span class="stat-k">HEX GPU ENGINE</span>
-            <span id="stGpu" class="stat-v teal">--%</span>
-            <span id="stVram" class="stat-sub">Radeon 8060S · 128 GB</span>
-          </div>
-          <div class="stat-box">
-            <span class="stat-k">LIVE LISTENERS</span>
-            <span id="stList" class="stat-v">--</span>
-            <span id="stCities" class="stat-sub">-- cities reached</span>
-          </div>
-        </div>
-        <div class="t-sec-hdr" style="margin-top:4px"><span>LISTENING RIGHT NOW &amp; RECENT CITIES</span></div>
-        <div id="cityScroll" class="t-scroll">
-          <div id="cityChips" class="city-chips"></div>
-        </div>
-      </div>
-
-      <!-- CH 2 PANEL A: NOW SPINNING STORY -->
+      <!-- CH 2: STORY -->
       <div id="pCh2Story" class="t-panel">
-        <div id="ch2StoryScroll" class="t-scroll ch2-story-box"></div>
+        <div id="ch2StoryScroll" class="t-scroll"></div>
       </div>
 
-      <!-- CH 2 PANEL B: COUNTDOWN 33 TO 1 -->
-      <div id="pCh2Count" class="t-panel">
-        <div id="ch2CountScroll" class="t-scroll"></div>
-      </div>
-
-      <!-- CH 2 PANEL C: B-SIDES -->
-      <div id="pCh2Bsides" class="t-panel">
-        <div id="ch2BsidesScroll" class="t-scroll"></div>
+      <!-- CH 2: TRACKS (COUNTDOWN / B-SIDES) -->
+      <div id="pCh2Tracks" class="t-panel">
+        <div class="ch2-subtabs">
+          <button id="subCountBtn" type="button" class="ch2-subbtn active">COUNTDOWN 33&rarr;1</button>
+          <button id="subBsidesBtn" type="button" class="ch2-subbtn">B-SIDES</button>
+        </div>
+        <div id="ch2TracksScroll" class="t-scroll"></div>
       </div>
     </section>
   </main>
 </div>
 
-<!-- NON-INTERRUPTING TESLA BROADCAST LIBRARY OVERLAY -->
+<!-- NON-INTERRUPTING TESLA LIBRARY OVERLAY (CLEAN CAR PLAYER — NO DOWNLOADS OR X BUTTONS) -->
 <div id="tLibOverlay" class="t-overlay" role="dialog" aria-modal="true" aria-label="NIX/FM Broadcast Library">
   <div class="t-ov-bar">
-    <button id="tLibCloseBtn" type="button" class="t-ov-back">&larr; BACK TO COCKPIT</button>
+    <button id="tLibCloseBtn" type="button" class="t-ov-back">&larr; BACK</button>
     <button id="tLibLiveBtn" type="button" class="t-ov-live"><span id="tLibLiveTxt">LIVE STREAM PLAYING</span></button>
-    <a class="t-tool-btn" href="/library" target="_blank" rel="noopener noreferrer">&#8599; FULL PAGE</a>
   </div>
   <div class="t-ov-frame-wrap">
     <iframe id="tLibFrame" class="t-ov-frame" title="NIX/FM Broadcast Library"></iframe>
@@ -857,9 +600,9 @@
 <div id="tAskModal" class="t-modal-bg" role="dialog" aria-modal="true" aria-label="Ask Larry On Air">
   <div class="t-modal">
     <div class="t-modal-hdr">
-      <span id="tAskHdr" class="t-modal-title">
+      <span class="t-modal-title">
         <svg class="ic" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
-        <span>ASK LARRY ON AIR (TESLA QUICK SEND)</span>
+        <span>ASK LARRY ON AIR</span>
       </span>
       <button id="tAskClose" type="button" class="t-modal-close">&#10005;</button>
     </div>
@@ -871,23 +614,23 @@
     </div>
     <button id="tVoiceBtn" type="button" class="t-voice-btn">
       <svg class="ic" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
-      <span>TAP TO RECORD VOICE CALL-IN (PARKED)</span>
+      <span>RECORD VOICE CALL-IN (PARKED)</span>
     </button>
     <div class="t-inp-row">
-      <input id="tAskInp" class="t-inp" type="text" maxlength="400" placeholder="Or type a question for Larry while parked...">
+      <input id="tAskInp" class="t-inp" type="text" maxlength="400" placeholder="Or type a question while parked...">
       <button id="tAskSend" type="button" class="t-send-btn">SEND &rarr;</button>
     </div>
     <div id="tAskStatus" class="t-status"></div>
   </div>
 </div>
 
-<!-- GIANT AUTOMOTIVE NUMERIC PIN PAD FOR FRED'S STUDIO MODE -->
+<!-- GIANT AUTOMOTIVE NUMERIC PIN PAD FOR STUDIO MODE -->
 <div id="tPinModal" class="t-modal-bg" role="dialog" aria-modal="true" aria-label="Studio Mode PIN Unlock">
-  <div class="t-modal" style="width:min(420px,100%)">
+  <div class="t-modal" style="width:min(400px,100%)">
     <div class="t-modal-hdr">
       <span class="t-modal-title">
         <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-        <span>VERIFIED STUDIO PIN</span>
+        <span>STUDIO PIN</span>
       </span>
       <button id="tPinClose" type="button" class="t-modal-close">&#10005;</button>
     </div>
@@ -920,55 +663,40 @@
     const n = Math.max(0, Math.floor(Number(sec) || 0));
     return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
   };
-  const fmtBig = (n) => {
-    const v = Number(n) || 0;
-    if (v >= 1e9) return (v / 1e9).toFixed(2) + 'B';
-    if (v >= 1e6) return (v / 1e6).toFixed(1) + 'M';
-    if (v >= 1e3) return (v / 1e3).toFixed(1) + 'K';
-    return String(Math.round(v));
-  };
 
-  // Crisp inline SVG icon templates (zero emoji tofu on Tesla Linux Chromium!)
+  // Crisp inline SVG icons (zero Linux emoji tofu)
   const SVG_PLAY = '<svg class="ic xl" viewBox="0 0 24 24" style="margin-left:4px"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
   const SVG_PAUSE = '<svg class="ic xl" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
-  const SVG_VOL_ON = '<svg class="ic lg" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
-  const SVG_VOL_OFF = '<svg class="ic lg" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
   const SVG_SUN = '<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
   const SVG_MOON = '<svg class="ic" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
   const SVG_LOCK = '<svg class="ic" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
   const SVG_UNLOCK = '<svg class="ic" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>';
   const SVG_MIC = '<svg class="ic" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>';
 
-  // Detect real Tesla UA to show firmware badge + Supercharger Fullscreen launcher
+  // Real Tesla browser check (enables parked Supercharger Fullscreen shortcut)
   const ua = navigator.userAgent || '';
-  const teslaMatch = /\bTesla\/([0-9][A-Za-z0-9._-]*)/i.exec(ua);
-  const isRealTesla = Boolean(teslaMatch || /\bQtCarBrowser\b|\bTeslaCar\b/i.test(ua));
-  if (isRealTesla) {
+  if (/\bTesla\/|\bQtCarBrowser\b|\bTeslaCar\b/i.test(ua)) {
     document.body.classList.add('real-tesla');
-    const tb = document.getElementById('teslaBadge');
-    tb.classList.add('real');
-    tb.textContent = teslaMatch ? ('TESLA ' + teslaMatch[1].slice(0, 10)) : 'TESLA';
   }
 
-  // Day / Night Cockpit Theme (defaults to Tesla Midnight Dark Cockpit; 1-tap DAY mode persists)
+  // Night / Day Cockpit Theme (defaults to dark Tesla cockpit; 1-tap toggle)
   const themeBtn = document.getElementById('themeBtn');
   function applyTheme(day) {
     document.body.classList.toggle('day-mode', Boolean(day));
-    themeBtn.innerHTML = day ? (SVG_MOON + '<span>NIGHT</span>') : (SVG_SUN + '<span>DAY</span>');
+    themeBtn.innerHTML = day ? SVG_MOON : SVG_SUN;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', day ? '#e9eef4' : '#070a0f');
+    if (meta) meta.setAttribute('content', day ? '#ebeff4' : '#070a0f');
   }
   const savedTheme = localStorage.getItem('nixfm_tesla_theme');
   const qsTheme = new URLSearchParams(location.search).get('theme');
-  const initialDay = qsTheme === 'day' ? true : (qsTheme === 'night' ? false : savedTheme === 'day');
-  applyTheme(initialDay);
+  applyTheme(qsTheme === 'day' ? true : (qsTheme === 'night' ? false : savedTheme === 'day'));
   themeBtn.addEventListener('click', () => {
     const nextDay = !document.body.classList.contains('day-mode');
     localStorage.setItem('nixfm_tesla_theme', nextDay ? 'day' : 'night');
     applyTheme(nextDay);
   });
 
-  // Automotive Clock
+  // Clock
   const clockEl = document.getElementById('tClock');
   function tickClock() {
     clockEl.textContent = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
@@ -976,29 +704,27 @@
   tickClock();
   setInterval(tickClock, 15000);
 
-  // Toast helper
+  // Toast
   const toastEl = document.getElementById('tToast');
   let toastTimer = null;
   function toast(msg) {
     toastEl.textContent = msg;
     toastEl.classList.add('show');
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2800);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2500);
   }
 
-  // === DIRECT NATIVE HTML5 AUDIO ENGINE + HIGHWAY SIGNAL GUARD ===
-  // Deliberately NO AudioContext / MediaSource / 60fps canvas so Tesla MCU2/MCU3 never stutters or drops audio.
+  // === DIRECT NATIVE HTML5 AUDIO + HIGHWAY SIGNAL GUARD ===
+  // Zero AudioContext / zero canvas burn for rock-solid Tesla MCU2/MCU3 playback.
   const audio = document.getElementById('teslaAudio');
   const playBtn = document.getElementById('tPlayBtn');
-  const sigPill = document.getElementById('tSigPill');
-  const sigTxt = document.getElementById('tSigTxt');
-  const volSlider = document.getElementById('tVolSlider');
-  const muteBtn = document.getElementById('muteBtn');
+  const artPill = document.getElementById('tArtPill');
+  const artPillTxt = document.getElementById('tArtPillTxt');
   const studioBtn = document.getElementById('studioBtn');
-  studioBtn.innerHTML = SVG_LOCK + '<span>STUDIO</span>';
-  muteBtn.innerHTML = SVG_VOL_ON;
+  studioBtn.innerHTML = SVG_LOCK;
 
   let activeCh = (new URLSearchParams(location.search).get('ch') === '2' || location.pathname.startsWith('/omarchy')) ? 2 : 1;
+  let ch2SubView = 'countdown';
   let playing = false;
   let userPaused = false;
   let reconnectTimer = null;
@@ -1014,21 +740,17 @@
   let activeLineIdx = -1;
   let isBossViewer = false;
   let bookmarkedIds = new Set();
+  let artBadgeBase = 'ON AIR';
 
   function streamPath() { return activeCh === 2 ? '/omarchy.mp3' : '/stream.mp3'; }
-
-  function setSignal(mode, label) {
-    sigPill.className = 't-sig-pill ' + mode;
-    sigTxt.textContent = label;
-  }
 
   function syncTransportUi() {
     document.body.classList.toggle('is-playing', playing);
     playBtn.innerHTML = playing ? SVG_PAUSE : SVG_PLAY;
     playBtn.classList.toggle('needs-tap', !playing);
-    if (playing) setSignal('', activeCh === 2 ? 'CH 2 · LIVE' : 'LIVE · 192K');
-    else if (reconnectTimer) setSignal('warn', 'RECONNECTING...');
-    else setSignal('idle', userPaused ? 'PAUSED' : 'TAP PLAY');
+    artPill.classList.toggle('warn', Boolean(reconnectTimer));
+    if (reconnectTimer) artPillTxt.textContent = 'RECONNECTING...';
+    else artPillTxt.textContent = artBadgeBase;
     syncLibLiveBar();
   }
 
@@ -1064,22 +786,16 @@
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
   }
 
-  function togglePlay() {
-    if (playing) stopStream(true);
-    else startStream(true);
-  }
-
-  function scheduleReconnect(reason) {
+  function scheduleReconnect() {
     if (userPaused || reconnectTimer) return;
     const delay = Math.min(6000, 1000 * Math.pow(2, reconnectAttempt));
     reconnectAttempt = Math.min(4, reconnectAttempt + 1);
     playing = false;
-    setSignal('warn', reason || 'RECONNECTING...');
-    syncTransportUi();
     reconnectTimer = setTimeout(() => {
       reconnectTimer = null;
       if (!userPaused) startStream(true);
     }, delay);
+    syncTransportUi();
   }
 
   audio.addEventListener('playing', () => {
@@ -1093,20 +809,18 @@
     if (playing && !userPaused && !audio.ended) {
       playing = false;
       syncTransportUi();
-      setSignal('warn', 'FOCUS PAUSED');
     }
   });
   audio.addEventListener('waiting', () => {
     if (userPaused || waitingTimer) return;
-    setSignal('warn', 'BUFFERING...');
     waitingTimer = setTimeout(() => {
       waitingTimer = null;
-      if (!userPaused && audio.readyState < 3) scheduleReconnect('SIGNAL RETRY...');
+      if (!userPaused && audio.readyState < 3) scheduleReconnect();
     }, 6000);
   });
-  audio.addEventListener('error', () => { if (!userPaused) scheduleReconnect('RECONNECTING...'); });
-  audio.addEventListener('ended', () => { if (!userPaused) scheduleReconnect('RECONNECTING...'); });
-  audio.addEventListener('stalled', () => { if (!userPaused && playing && audio.readyState < 3) scheduleReconnect('SIGNAL RETRY...'); });
+  audio.addEventListener('error', () => { if (!userPaused) scheduleReconnect(); });
+  audio.addEventListener('ended', () => { if (!userPaused) scheduleReconnect(); });
+  audio.addEventListener('stalled', () => { if (!userPaused && playing && audio.readyState < 3) scheduleReconnect(); });
   window.addEventListener('online', () => { if (!userPaused && !playing) startStream(true); });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
@@ -1115,31 +829,20 @@
     }
   });
 
-  playBtn.addEventListener('click', togglePlay);
+  playBtn.addEventListener('click', () => { if (playing) stopStream(true); else startStream(true); });
 
-  // Volume controls
-  const savedVol = Number(localStorage.getItem('nixfm_tesla_vol'));
-  if (!Number.isNaN(savedVol) && savedVol >= 0 && savedVol <= 1) {
-    audio.volume = savedVol;
-    volSlider.value = String(savedVol);
+  function setArtwork(url) {
+    const src = url || '/v2/studio-hero-default.jpg';
+    const fg = document.getElementById('tArt');
+    const bg = document.getElementById('tArtBg');
+    if (fg.getAttribute('data-src') !== src) {
+      fg.setAttribute('data-src', src);
+      fg.src = src;
+      bg.src = src;
+    }
   }
-  function setVol(v) {
-    const clamped = Math.max(0, Math.min(1, Math.round(v * 20) / 20));
-    audio.volume = clamped;
-    audio.muted = clamped === 0;
-    volSlider.value = String(clamped);
-    muteBtn.innerHTML = (audio.muted || clamped === 0) ? SVG_VOL_OFF : SVG_VOL_ON;
-    localStorage.setItem('nixfm_tesla_vol', String(clamped));
-  }
-  volSlider.addEventListener('input', () => setVol(Number(volSlider.value)));
-  document.getElementById('volDownBtn').addEventListener('click', () => setVol(audio.volume - 0.1));
-  document.getElementById('volUpBtn').addEventListener('click', () => setVol(audio.volume + 0.1));
-  muteBtn.addEventListener('click', () => {
-    audio.muted = !audio.muted;
-    muteBtn.innerHTML = audio.muted ? SVG_VOL_OFF : SVG_VOL_ON;
-  });
 
-  // === CHANNEL SWITCHING + LEFT STEERING WHEEL MEDIA SESSION ===
+  // === CHANNEL SWITCHING + STEERING WHEEL MEDIA SESSION ===
   function switchChannel(nextCh, autoPlayIfPlaying = true) {
     const changed = activeCh !== nextCh;
     activeCh = nextCh;
@@ -1150,7 +853,7 @@
     document.getElementById('ch2Tabs').style.display = activeCh === 2 ? 'grid' : 'none';
     activatePanel(activeCh === 1 ? 'pCaptions' : 'pCh2Story');
     if (changed) {
-      toast(activeCh === 2 ? 'Switched to CH 2 · Official Omarchy Radio' : 'Switched to CH 1 · NIX/FM AI Talk');
+      toast(activeCh === 2 ? 'CH 2 · Omarchy Radio' : 'CH 1 · NIX/FM Talk');
       if (autoPlayIfPlaying && playing) startStream(true);
     }
     if (activeCh === 2) {
@@ -1164,9 +867,8 @@
   }
   document.getElementById('ch1Btn').addEventListener('click', () => switchChannel(1));
   document.getElementById('ch2Btn').addEventListener('click', () => switchChannel(2));
-  document.getElementById('backToCh1Btn').addEventListener('click', () => switchChannel(1));
 
-  // Steering Wheel MediaSession Controls: Press = Play/Pause, Left/Right = Flip CH 1 / CH 2!
+  // Steering Wheel Controls: Press = Play/Pause, Tilt Left/Right = Flip CH 1 / CH 2
   if ('mediaSession' in navigator) {
     try {
       navigator.mediaSession.setActionHandler('play', () => startStream(false));
@@ -1194,7 +896,6 @@
     } catch {}
   }
 
-  // Right-column panel tabs
   function activatePanel(panelId) {
     document.querySelectorAll('.t-panel').forEach((p) => p.classList.toggle('active', p.id === panelId));
     document.querySelectorAll('.t-tab').forEach((b) => b.classList.toggle('active', b.getAttribute('data-panel') === panelId));
@@ -1203,7 +904,7 @@
     b.addEventListener('click', () => activatePanel(b.getAttribute('data-panel')));
   });
 
-  // === CH 1 POLLING & RENDERING ===
+  // === CH 1 RENDERING ===
   function renderCaptions(seg) {
     const box = document.getElementById('capScroll');
     const lines = Array.isArray(seg?.lines) ? seg.lines : [];
@@ -1242,49 +943,22 @@
           '</button>';
       }).join('');
     }
-
     const up = (Array.isArray(d.upcoming) ? d.upcoming : []).filter((x) => x.type !== 'bumper').slice(0, 5);
     const hist = (Array.isArray(d.history) ? d.history : []).filter((x) => x.type !== 'bumper').slice(0, 6);
-    document.getElementById('qCount').textContent = up.length + ' queued · ' + hist.length + ' recent';
-    const qs = document.getElementById('qScroll');
+    document.getElementById('qCount').textContent = up.length + ' queued';
     const items = [
-      ...up.map((u) => '<div class="q-card"><span class="q-badge">UP NEXT</span><span class="q-title">' + esc(u.title) + '</span><span class="q-dur">' + fmtTime(u.durationSec) + '</span></div>'),
+      ...up.map((u) => '<div class="q-card"><span class="q-badge">NEXT</span><span class="q-title">' + esc(u.title) + '</span><span class="q-dur">' + fmtTime(u.durationSec) + '</span></div>'),
       ...hist.map((h) => '<div class="q-card"><span class="q-badge hist">AIRED</span><span class="q-title">' + esc(h.title) + '</span><span class="q-dur">' + fmtTime(h.durationSec) + '</span></div>'),
     ];
-    qs.innerHTML = items.length ? items.join('') : '<div class="q-card"><span class="q-title">Live rotation building next segment...</span></div>';
-  }
-
-  function renderTelemetry(d) {
-    const odo = d.odometer || {};
-    const hex = d.hexMetrics || {};
-    const geo = d.geo || {};
-    document.getElementById('stSaved').textContent = '$' + Math.round(Number(odo.cloudDollarsSaved) || 0) + ' cloud fees saved';
-    document.getElementById('stTokens').textContent = fmtBig(odo.totalTokens || 0);
-    document.getElementById('stSegs').textContent = (odo.totalSegmentsBuilt || 0) + ' segments · ' + Math.round((odo.totalVoiceSec || 0) / 60) + 'm voice';
-    document.getElementById('stGpu').textContent = Math.round(Number(hex.gpuPct) || 0) + '% · ' + Math.round(Number(hex.gpuTempC) || 0) + '°C';
-    document.getElementById('stVram').textContent = 'VRAM ' + (hex.vramUsedGb || '--') + '/' + Math.round(Number(hex.vramTotalGb) || 82) + 'G · CPU ' + Math.round(Number(hex.cpuPct) || 0) + '%';
-    const liveN = Number(geo.liveCount ?? d.listeners ?? 0);
-    const citiesN = Number(geo.stats?.uniqueCities || geo.recentCities?.length || 0);
-    document.getElementById('stList').textContent = liveN + ' live';
-    document.getElementById('stCities').textContent = citiesN + ' cities worldwide';
-
-    const chips = [];
-    (geo.liveCities || []).slice(0, 12).forEach((c) => {
-      chips.push('<span class="city-chip live">&#9679; ' + esc(c.label) + (c.listeners > 1 ? ' (' + c.listeners + ')' : '') + '</span>');
-    });
-    (geo.recentCities || []).filter((c) => !c.isLive).slice(0, 18).forEach((c) => {
-      chips.push('<span class="city-chip">' + esc(c.label) + '</span>');
-    });
-    document.getElementById('cityChips').innerHTML = chips.join('') || '<span class="city-chip">Atlanta HQ</span>';
+    document.getElementById('qScroll').innerHTML = items.join('') || '<div class="q-card"><span class="q-title">Building next segment...</span></div>';
   }
 
   function renderCh1(d) {
     lastCh1Data = d;
     isBossViewer = Boolean(d.verifiedFredViewer);
     document.body.classList.toggle('boss-mode', isBossViewer);
-    document.getElementById('tActionsRow').classList.toggle('with-save', isBossViewer);
     studioBtn.classList.toggle('unlocked', isBossViewer);
-    studioBtn.innerHTML = isBossViewer ? (SVG_UNLOCK + '<span>FRED</span>') : (SVG_LOCK + '<span>STUDIO</span>');
+    studioBtn.innerHTML = isBossViewer ? SVG_UNLOCK : SVG_LOCK;
     document.getElementById('tLockBtn').style.display = isBossViewer ? 'inline-flex' : 'none';
 
     bookmarkedIds = new Set(Array.isArray(d.bookmarkedSegmentIds) ? d.bookmarkedSegmentIds : []);
@@ -1298,19 +972,7 @@
       bn.classList.remove('show');
     }
 
-    if (d.reactions) {
-      document.getElementById('rcFire').textContent = String(d.reactions.fire || 0);
-      document.getElementById('rcHot').textContent = String(d.reactions.hottake || 0);
-      document.getElementById('rcFact').textContent = String(d.reactions.factcheck || 0);
-    }
-
-    const liveN = Number(d.geo?.liveCount ?? d.listeners ?? 0);
-    const citiesN = Number(d.geo?.stats?.uniqueCities || d.geo?.recentCities?.length || 0);
-    document.getElementById('tListenersTxt').textContent = liveN + ' LIVE · ' + citiesN + ' CITIES';
-
     renderPollAndQueue(d);
-    renderTelemetry(d);
-
     if (activeCh !== 1) return;
     const np = d.nowPlaying;
     if (!np) return;
@@ -1320,23 +982,17 @@
     segDelaySec = Number(d.streamDelaySec) || 5.5;
     lastSeg = np;
 
-    document.getElementById('tOnAirTxt').textContent = np.type === 'bumper' ? 'CH 1 · OMARCHY BUMPER' : 'CH 1 · LIVE ON AIR';
+    artBadgeBase = np.type === 'bumper' ? 'OMARCHY BUMPER' : 'ON AIR';
     document.getElementById('tTitle').textContent = np.title || 'NIX/FM 2.0 Live';
-    document.getElementById('tSub').textContent = np.subtitle || '100% Local-AI 24/7 Talk Radio';
-    const artUrl = np.artUrl || '/v2/studio-hero-default.jpg';
-    const artEl = document.getElementById('tArt');
-    if (artEl.getAttribute('data-src') !== artUrl) {
-      artEl.setAttribute('data-src', artUrl);
-      artEl.src = artUrl;
-    }
+    setArtwork(np.artUrl);
 
     const hosts = Array.isArray(np.hosts) ? np.hosts : [];
-    const hostsRow = document.getElementById('tHostsRow');
-    hostsRow.innerHTML = hosts.map((h) => '<span class="t-host-badge" data-host="' + esc(String(h.name || '').toLowerCase()) + '" data-slot="' + esc(String(h.slot || '').toLowerCase()) + '">' + esc(h.name || h.slot) + '</span>').join('');
+    document.getElementById('tHostsLine').innerHTML = hosts.length
+      ? hosts.map((h) => '<span class="t-host-chip" data-host="' + esc(String(h.name || '').toLowerCase()) + '" data-slot="' + esc(String(h.slot || '').toLowerCase()) + '">' + esc(h.name || h.slot) + '</span>').join('')
+      : '<span class="t-host-chip">' + esc(np.subtitle || 'NIX/FM') + '</span>';
 
     const saved = bookmarkedIds.has(np.id);
-    const saveBtn = document.getElementById('saveNowBtn');
-    saveBtn.classList.toggle('saved', saved);
+    document.getElementById('saveNowBtn').classList.toggle('saved', saved);
     document.getElementById('saveNowLbl').textContent = saved ? 'SAVED' : 'SAVE';
 
     if (np.id !== lastSegId) {
@@ -1345,11 +1001,10 @@
     }
 
     const hostNames = hosts.map((h) => h.name).filter(Boolean).join(' & ');
-    updateMediaMeta(np.title || 'NIX/FM Live', hostNames || 'NIX/FM Studio Crew', artUrl);
-    syncLibLiveBar();
+    updateMediaMeta(np.title || 'NIX/FM Live', hostNames || 'NIX/FM Studio Crew', np.artUrl);
+    syncTransportUi();
   }
 
-  // Smooth live caption + progress sync (4x/sec — super lightweight for MCU2!)
   function tickCaptionSync() {
     if (activeCh !== 1 || !lastSeg) return;
     const dur = Math.max(1, Number(lastSeg.durationSec) || 1);
@@ -1374,7 +1029,7 @@
         if (el) el.scrollIntoView({ behavior: 'smooth', block: curIdx === 0 ? 'start' : 'nearest' });
         const spk = String(lines[curIdx].name || lines[curIdx].speaker || '').toLowerCase();
         const slot = String(lines[curIdx].speaker || '').toLowerCase();
-        document.querySelectorAll('.t-host-badge').forEach((b) => {
+        document.querySelectorAll('.t-host-chip').forEach((b) => {
           b.classList.toggle('speaking', b.getAttribute('data-host') === spk || b.getAttribute('data-slot') === slot);
         });
       }
@@ -1382,136 +1037,111 @@
   }
   setInterval(tickCaptionSync, 250);
 
-  // === CH 2 OMARCHY POLLING & RENDERING ===
+  // === CH 2 OMARCHY RENDERING ===
   let inspectedCh2Item = null;
   function renderCh2Story(item, isInspected) {
     const box = document.getElementById('ch2StoryScroll');
     if (!item) {
-      box.innerHTML = '<div class="ch2-hook">Loading Official Omarchy Radio Behind the Music...</div>';
+      box.innerHTML = '<div class="ch2-hook">Loading Omarchy Radio...</div>';
       return;
     }
     const label = item.bside ? ('B-SIDE #' + String(item.bside).padStart(2, '0')) : ('COUNTDOWN #' + String(item.track || '--').padStart(2, '0'));
-    const fallbackHook = item.djHook ||
+    const hook = item.djHook ||
       (item.bside ? lastCh2Data?.bsides?.find((x) => Number(x.bside) === Number(item.bside))?.djHook : lastCh2Data?.tracks?.find((x) => Number(x.track) === Number(item.track))?.djHook) || '';
     box.innerHTML =
       (isInspected ? '<button type="button" id="ch2LiveReset" class="t-tool-btn" style="align-self:flex-start;border-color:var(--amber);color:var(--amber)">&larr; BACK TO LIVE TRACK</button>' : '') +
-      '<div class="t-sec-hdr"><span>' + esc(label) + ' &middot; ' + esc(item.artist || '') + '</span><span>' + esc(item.style || '') + '</span></div>' +
-      '<div class="ch2-hook">' + esc(item.title || '') + (fallbackHook ? (' — ' + esc(fallbackHook)) : '') + '</div>' +
+      '<div class="t-sec-hdr"><span>' + esc(label) + ' &middot; ' + esc(item.artist || '') + '</span></div>' +
+      '<div class="ch2-hook">' + esc(item.title || '') + (hook ? (' — ' + esc(hook)) : '') + '</div>' +
       (item.lyricHighlight ? '<div class="ch2-lyric">' + esc(item.lyricHighlight) + '</div>' : '') +
-      (item.backstory ? '<div class="ch2-backstory">' + esc(item.backstory) + '</div>' : '') +
-      (item.creatorBio ? '<div class="ch2-backstory"><strong>Creator:</strong> ' + esc(item.creatorBio) + '</div>' : '');
+      (item.backstory ? '<div class="ch2-backstory">' + esc(item.backstory) + '</div>' : '');
     document.getElementById('ch2LiveReset')?.addEventListener('click', () => {
       inspectedCh2Item = null;
       if (lastCh2Data?.now) renderCh2Story(lastCh2Data.now, false);
     });
   }
 
-  let ch2ListsRenderedKey = '';
-  function renderCh2(d) {
-    lastCh2Data = d;
-    const now = d.now;
-    const nxt = d.next;
-    if (nxt) {
-      const nTag = nxt.bside ? ('B-Side #' + nxt.bside) : ('#' + nxt.track);
-      document.getElementById('tCh2NextTxt').textContent = nTag + ' ' + (nxt.title || '') + ' · ' + (nxt.artist || '');
-    }
-    if (activeCh === 2 && now) {
-      const tag = now.bside ? ('CH 2 · B-SIDE #' + now.bside) : ('CH 2 · #' + (now.track || '--'));
-      document.getElementById('tOnAirTxt').textContent = tag;
-      document.getElementById('tTitle').textContent = now.title || 'Official Omarchy Radio';
-      document.getElementById('tSub').textContent = (now.artist || 'DJ nixfred') + (now.theme ? (' · ' + now.theme) : '');
-      const art = now.coverUrl || '/art/bumper-cover-01.jpg';
-      const artEl = document.getElementById('tArt');
-      if (artEl.getAttribute('data-src') !== art) {
-        artEl.setAttribute('data-src', art);
-        artEl.src = art;
-      }
-      document.getElementById('tHostsRow').innerHTML = '<span class="t-host-badge speaking">DJ NIXFRED</span>' + (now.artist ? '<span class="t-host-badge">' + esc(now.artist) + '</span>' : '');
-      document.getElementById('tElapsed').textContent = fmtTime(now.elapsedSec || 0);
-      document.getElementById('tDuration').textContent = fmtTime(now.durationSec || 0);
-      document.getElementById('tProgFill').style.width = Math.min(100, Number(now.progressPct) || 0).toFixed(1) + '%';
-      if (!inspectedCh2Item) renderCh2Story(now, false);
-      updateMediaMeta((now.track ? '#' + now.track + ' ' : '') + (now.title || 'Omarchy Radio'), now.artist || 'DJ nixfred', art);
-      syncLibLiveBar();
-    }
-
-    const listKey = (now?.id || '') + '|' + (d.tracks?.length || 0) + '|' + (d.bsides?.length || 0);
-    if (listKey !== ch2ListsRenderedKey) {
-      ch2ListsRenderedKey = listKey;
-      const cBox = document.getElementById('ch2CountScroll');
-      cBox.innerHTML = (d.tracks || []).map((t) => {
-        const isLive = now && !now.bside && Number(now.track) === Number(t.track);
-        return '<div class="tr-row' + (isLive ? ' live' : '') + '" data-ch2t="' + esc(t.track) + '">' +
-          '<span class="tr-num">#' + String(t.track).padStart(2, '0') + '</span>' +
-          '<img class="tr-thumb" loading="lazy" src="' + esc(t.coverUrl || '/art/bumper-cover-01.jpg') + '" alt="">' +
-          '<div class="tr-info"><div class="tr-t">' + esc(t.title) + '</div><div class="tr-a">' + esc(t.artist) + '</div></div>' +
-          '<span class="q-dur">' + (isLive ? 'ON AIR' : fmtTime(t.totalDurationSec)) + '</span>' +
-          '</div>';
-      }).join('');
-
-      const bBox = document.getElementById('ch2BsidesScroll');
-      bBox.innerHTML = (d.bsides || []).map((b) => {
+  function renderCh2TrackList() {
+    if (!lastCh2Data) return;
+    const now = lastCh2Data.now;
+    const box = document.getElementById('ch2TracksScroll');
+    if (ch2SubView === 'bsides') {
+      box.innerHTML = (lastCh2Data.bsides || []).map((b) => {
         const isLive = now && Number(now.bside) === Number(b.bside);
         return '<div class="tr-row' + (isLive ? ' live' : '') + '" data-ch2b="' + esc(b.bside) + '">' +
           '<span class="tr-num">B' + String(b.bside).padStart(2, '0') + '</span>' +
           '<img class="tr-thumb" loading="lazy" src="' + esc(b.coverUrl || '/art/bside-cover-01.jpg') + '" alt="">' +
           '<div class="tr-info"><div class="tr-t">' + esc(b.title) + '</div><div class="tr-a">' + esc(b.artist) + '</div></div>' +
-          '<span class="q-dur">' + (isLive ? 'ON AIR' : fmtTime(b.totalDurationSec)) + '</span>' +
-          '</div>';
+          '<span class="q-dur">' + (isLive ? 'LIVE' : fmtTime(b.totalDurationSec)) + '</span></div>';
+      }).join('');
+    } else {
+      box.innerHTML = (lastCh2Data.tracks || []).map((t) => {
+        const isLive = now && !now.bside && Number(now.track) === Number(t.track);
+        return '<div class="tr-row' + (isLive ? ' live' : '') + '" data-ch2t="' + esc(t.track) + '">' +
+          '<span class="tr-num">#' + String(t.track).padStart(2, '0') + '</span>' +
+          '<img class="tr-thumb" loading="lazy" src="' + esc(t.coverUrl || '/art/bumper-cover-01.jpg') + '" alt="">' +
+          '<div class="tr-info"><div class="tr-t">' + esc(t.title) + '</div><div class="tr-a">' + esc(t.artist) + '</div></div>' +
+          '<span class="q-dur">' + (isLive ? 'LIVE' : fmtTime(t.totalDurationSec)) + '</span></div>';
       }).join('');
     }
   }
 
-  document.getElementById('ch2CountScroll').addEventListener('click', (e) => {
-    const row = e.target.closest?.('[data-ch2t]');
-    if (!row || !lastCh2Data?.tracks) return;
-    const tr = lastCh2Data.tracks.find((x) => String(x.track) === row.getAttribute('data-ch2t'));
-    if (tr) { inspectedCh2Item = tr; renderCh2Story(tr, true); activatePanel('pCh2Story'); }
+  document.getElementById('subCountBtn').addEventListener('click', () => {
+    ch2SubView = 'countdown';
+    document.getElementById('subCountBtn').classList.add('active');
+    document.getElementById('subBsidesBtn').classList.remove('active');
+    renderCh2TrackList();
   });
-  document.getElementById('ch2BsidesScroll').addEventListener('click', (e) => {
-    const row = e.target.closest?.('[data-ch2b]');
-    if (!row || !lastCh2Data?.bsides) return;
-    const bs = lastCh2Data.bsides.find((x) => String(x.bside) === row.getAttribute('data-ch2b'));
-    if (bs) { inspectedCh2Item = bs; renderCh2Story(bs, true); activatePanel('pCh2Story'); }
+  document.getElementById('subBsidesBtn').addEventListener('click', () => {
+    ch2SubView = 'bsides';
+    document.getElementById('subBsidesBtn').classList.add('active');
+    document.getElementById('subCountBtn').classList.remove('active');
+    renderCh2TrackList();
   });
+  document.getElementById('ch2TracksScroll').addEventListener('click', (e) => {
+    const tRow = e.target.closest?.('[data-ch2t]');
+    if (tRow && lastCh2Data?.tracks) {
+      const tr = lastCh2Data.tracks.find((x) => String(x.track) === tRow.getAttribute('data-ch2t'));
+      if (tr) { inspectedCh2Item = tr; renderCh2Story(tr, true); activatePanel('pCh2Story'); }
+      return;
+    }
+    const bRow = e.target.closest?.('[data-ch2b]');
+    if (bRow && lastCh2Data?.bsides) {
+      const bs = lastCh2Data.bsides.find((x) => String(x.bside) === bRow.getAttribute('data-ch2b'));
+      if (bs) { inspectedCh2Item = bs; renderCh2Story(bs, true); activatePanel('pCh2Story'); }
+    }
+  });
+
+  let ch2TrackKey = '';
+  function renderCh2(d) {
+    lastCh2Data = d;
+    const now = d.now;
+    if (activeCh === 2 && now) {
+      artBadgeBase = now.bside ? ('B-SIDE #' + now.bside) : ('#' + (now.track || '--') + ' OMARCHY');
+      document.getElementById('tTitle').textContent = now.title || 'Official Omarchy Radio';
+      setArtwork(now.coverUrl || '/art/bumper-cover-01.jpg');
+      document.getElementById('tHostsLine').innerHTML =
+        '<span class="t-host-chip speaking">' + esc(now.artist || 'DJ nixfred') + '</span>' +
+        (d.next ? '<span class="t-host-chip">Next: ' + esc(d.next.title) + '</span>' : '');
+      document.getElementById('tElapsed').textContent = fmtTime(now.elapsedSec || 0);
+      document.getElementById('tDuration').textContent = fmtTime(now.durationSec || 0);
+      document.getElementById('tProgFill').style.width = Math.min(100, Number(now.progressPct) || 0).toFixed(1) + '%';
+      if (!inspectedCh2Item) renderCh2Story(now, false);
+      updateMediaMeta((now.track ? '#' + now.track + ' ' : '') + (now.title || 'Omarchy Radio'), now.artist || 'DJ nixfred', now.coverUrl);
+      syncTransportUi();
+    }
+    const k = (now?.id || '') + '|' + (d.tracks?.length || 0);
+    if (k !== ch2TrackKey) { ch2TrackKey = k; renderCh2TrackList(); }
+  }
 
   async function pollCh1() {
-    try {
-      const r = await fetch('/api/now-playing?ch=' + activeCh, { cache: 'no-store' });
-      if (r.ok) renderCh1(await r.json());
-    } catch {}
+    try { const r = await fetch('/api/now-playing?ch=' + activeCh, { cache: 'no-store' }); if (r.ok) renderCh1(await r.json()); } catch {}
   }
   async function pollCh2() {
-    try {
-      const r = await fetch('/api/ch2/state', { cache: 'no-store' });
-      if (r.ok) renderCh2(await r.json());
-    } catch {}
+    try { const r = await fetch('/api/ch2/state', { cache: 'no-store' }); if (r.ok) renderCh2(await r.json()); } catch {}
   }
-  function pollState() {
-    pollCh1();
-    if (activeCh === 2 || !lastCh2Data) pollCh2();
-  }
+  function pollState() { pollCh1(); if (activeCh === 2 || !lastCh2Data) pollCh2(); }
 
-  // === REACTIONS, POLL VOTE, BOOKMARK SAVE ===
-  document.querySelectorAll('[data-react]').forEach((b) => {
-    b.addEventListener('click', async () => {
-      const kind = b.getAttribute('data-react');
-      try {
-        const r = await fetch('/api/react', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ kind, segmentId: lastSegId }),
-        });
-        const d = await r.json();
-        if (d?.reactions) {
-          document.getElementById('rcFire').textContent = String(d.reactions.fire || 0);
-          document.getElementById('rcHot').textContent = String(d.reactions.hottake || 0);
-          document.getElementById('rcFact').textContent = String(d.reactions.factcheck || 0);
-        }
-        toast('Reaction sent to studio!');
-      } catch {}
-    });
-  });
-
+  // === POLL VOTE & BOOKMARK SAVE ===
   document.getElementById('pollGrid').addEventListener('click', async (e) => {
     const btn = e.target.closest?.('[data-vote]');
     if (!btn) return;
@@ -1521,10 +1151,7 @@
         body: JSON.stringify({ optionId: btn.getAttribute('data-vote') }),
       });
       const d = await r.json();
-      if (d?.topicPoll) {
-        if (lastCh1Data) { lastCh1Data.topicPoll = d.topicPoll; renderPollAndQueue(lastCh1Data); }
-        toast('Vote counted for next segment!');
-      }
+      if (d?.topicPoll && lastCh1Data) { lastCh1Data.topicPoll = d.topicPoll; renderPollAndQueue(lastCh1Data); toast('Vote counted!'); }
     } catch {}
   });
 
@@ -1541,27 +1168,23 @@
       document.getElementById('tLibCnt').textContent = String(d.count || bookmarkedIds.size);
       document.getElementById('saveNowBtn').classList.add('saved');
       document.getElementById('saveNowLbl').textContent = 'SAVED';
-      toast(d.alreadySaved ? 'Already in Broadcast Library' : 'Saved to Broadcast Library!');
-    } catch (err) {
-      toast(err?.message || 'Studio Mode required');
-    }
+      toast(d.alreadySaved ? 'Already in Library' : 'Saved to Library!');
+    } catch (err) { toast(err?.message || 'Studio Mode required'); }
   });
 
-  // === NON-INTERRUPTING BROADCAST LIBRARY OVERLAY ===
+  // === NON-INTERRUPTING TESLA LIBRARY OVERLAY (ZERO DOWNLOADS / ZERO POST TO X) ===
   const libOverlay = document.getElementById('tLibOverlay');
   const libFrame = document.getElementById('tLibFrame');
   const libLiveBtn = document.getElementById('tLibLiveBtn');
   const libLiveTxt = document.getElementById('tLibLiveTxt');
-  let libLoaded = false;
-  let libClipPlaying = false;
-  let resumeLiveAfterClip = false;
+  let libLoaded = false, libClipPlaying = false, resumeLiveAfterClip = false;
 
   function syncLibLiveBar() {
     if (!libLiveBtn || !libLiveTxt) return;
     if (playing) {
       libLiveBtn.classList.remove('paused');
       const t = document.getElementById('tTitle')?.textContent || 'NIX/FM LIVE';
-      libLiveTxt.textContent = '● LIVE: ' + t.slice(0, 34) + '  ❚❚';
+      libLiveTxt.textContent = '● LIVE: ' + t.slice(0, 36) + '  ❚❚';
     } else if (libClipPlaying || resumeLiveAfterClip) {
       libLiveBtn.classList.add('paused');
       libLiveTxt.textContent = 'PAUSED FOR CLIP · ▶ RESUME LIVE';
@@ -1570,62 +1193,38 @@
       libLiveTxt.textContent = '▶ LISTEN LIVE';
     }
   }
-
   function postLib(msg) {
     if (!libLoaded || !libFrame.contentWindow) return;
     try { libFrame.contentWindow.postMessage(msg, location.origin); } catch {}
   }
-
   function openLibrary() {
     libOverlay.classList.add('open');
-    if (!libLoaded) {
-      libLoaded = true;
-      libFrame.src = '/library?embed=1';
-    } else {
-      postLib({ type: 'nixfm-lib-refresh' });
-    }
+    if (!libLoaded) { libLoaded = true; libFrame.src = '/library?embed=1&tesla=1'; }
+    else postLib({ type: 'nixfm-lib-refresh' });
     syncLibLiveBar();
   }
-
   function closeLibrary() {
     if (!libOverlay.classList.contains('open')) return;
     libOverlay.classList.remove('open');
     postLib({ type: 'nixfm-lib-pause-clip' });
     libClipPlaying = false;
-    if (resumeLiveAfterClip && !playing) {
-      resumeLiveAfterClip = false;
-      startStream(true);
-    } else {
-      resumeLiveAfterClip = false;
-    }
+    if (resumeLiveAfterClip && !playing) { resumeLiveAfterClip = false; startStream(true); }
+    else resumeLiveAfterClip = false;
     syncLibLiveBar();
   }
-
   document.getElementById('libOpenBtn').addEventListener('click', openLibrary);
   document.getElementById('tLibCloseBtn').addEventListener('click', closeLibrary);
   libLiveBtn.addEventListener('click', () => {
-    if (playing) {
-      resumeLiveAfterClip = false;
-      stopStream(true);
-    } else {
-      postLib({ type: 'nixfm-lib-pause-clip' });
-      libClipPlaying = false;
-      resumeLiveAfterClip = false;
-      startStream(true);
-    }
+    if (playing) { resumeLiveAfterClip = false; stopStream(true); }
+    else { postLib({ type: 'nixfm-lib-pause-clip' }); libClipPlaying = false; resumeLiveAfterClip = false; startStream(true); }
   });
-
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data !== 'object') return;
     if (e.data.type === 'nixfm-lib-close') closeLibrary();
-    else if (e.data.type === 'nixfm-lib-meta' && typeof e.data.count === 'number') {
-      document.getElementById('tLibCnt').textContent = String(e.data.count);
-    } else if (e.data.type === 'nixfm-lib-clip-play') {
+    else if (e.data.type === 'nixfm-lib-meta' && typeof e.data.count === 'number') document.getElementById('tLibCnt').textContent = String(e.data.count);
+    else if (e.data.type === 'nixfm-lib-clip-play') {
       libClipPlaying = true;
-      if (playing) {
-        resumeLiveAfterClip = true;
-        stopStream(true);
-      }
+      if (playing) { resumeLiveAfterClip = true; stopStream(true); }
       syncLibLiveBar();
     } else if (e.data.type === 'nixfm-lib-clip-stop') {
       libClipPlaying = false;
@@ -1633,29 +1232,25 @@
     }
   });
 
-  // === CAR-SAFE QUICK ASK + PARKED VOICE CALL-IN MODAL ===
+  // === QUICK ASK + PARKED VOICE CALL-IN MODAL ===
   const askModal = document.getElementById('tAskModal');
   const askInp = document.getElementById('tAskInp');
   const askStatus = document.getElementById('tAskStatus');
   const voiceBtn = document.getElementById('tVoiceBtn');
   let rec = null, recChunks = [], recStream = null, recTimer = null;
 
-  function openAskModal() {
-    askStatus.textContent = '';
-    askModal.classList.add('open');
-  }
   function closeAskModal() {
     if (rec && rec.state === 'recording') { try { rec.stop(); } catch {} }
     askModal.classList.remove('open');
   }
-  document.getElementById('askOpenBtn').addEventListener('click', openAskModal);
+  document.getElementById('askOpenBtn').addEventListener('click', () => { askStatus.textContent = ''; askModal.classList.add('open'); });
   document.getElementById('tAskClose').addEventListener('click', closeAskModal);
   askModal.addEventListener('click', (e) => { if (e.target === askModal) closeAskModal(); });
 
   async function sendQuestion(qText) {
     const q = String(qText || '').trim();
     if (q.length < 3) { askStatus.textContent = 'Enter a question first.'; return; }
-    askStatus.textContent = 'Sending to Atlanta studio...';
+    askStatus.textContent = 'Sending to studio...';
     try {
       const r = await fetch('/api/ask', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1664,26 +1259,19 @@
       const d = await r.json();
       if (!r.ok || !d.ok) throw new Error(d.error || 'Could not queue question');
       askInp.value = '';
-      askStatus.textContent = d.message || 'Queued! Larry & crew will answer live shortly.';
-      toast('Question sent to Larry on air!');
-      setTimeout(closeAskModal, 1400);
-    } catch (err) {
-      askStatus.textContent = err?.message || 'Error sending question';
-    }
+      askStatus.textContent = d.message || 'Queued for Larry!';
+      toast('Sent to Larry on air!');
+      setTimeout(closeAskModal, 1200);
+    } catch (err) { askStatus.textContent = err?.message || 'Error sending'; }
   }
   document.getElementById('tAskSend').addEventListener('click', () => sendQuestion(askInp.value));
   askInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendQuestion(askInp.value); });
-  document.querySelectorAll('[data-preset]').forEach((b) => {
-    b.addEventListener('click', () => sendQuestion(b.getAttribute('data-preset')));
-  });
+  document.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', () => sendQuestion(b.getAttribute('data-preset'))));
 
   voiceBtn.addEventListener('click', async () => {
-    if (rec && rec.state === 'recording') {
-      rec.stop();
-      return;
-    }
+    if (rec && rec.state === 'recording') { rec.stop(); return; }
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      askStatus.textContent = 'Microphone recording unavailable in this browser mode — use a Quick Send preset!';
+      askStatus.textContent = 'Mic unavailable here — tap a Quick Send chip above!';
       return;
     }
     try {
@@ -1696,12 +1284,12 @@
       rec.onstop = async () => {
         if (recTimer) { clearTimeout(recTimer); recTimer = null; }
         voiceBtn.classList.remove('rec');
-        voiceBtn.innerHTML = SVG_MIC + '<span>TAP TO RECORD VOICE CALL-IN (PARKED)</span>';
+        voiceBtn.innerHTML = SVG_MIC + '<span>RECORD VOICE CALL-IN (PARKED)</span>';
         recStream?.getTracks().forEach((t) => t.stop());
         const blob = new Blob(recChunks, { type: rec.mimeType || 'audio/webm' });
         if (wasPlaying) startStream(true);
         if (blob.size < 1000) { askStatus.textContent = 'Recording too short.'; return; }
-        askStatus.textContent = 'Uploading your voice call-in to studio...';
+        askStatus.textContent = 'Uploading voice call-in...';
         try {
           const fd = new FormData();
           fd.append('audio', blob, 'tesla-callin.webm');
@@ -1709,47 +1297,40 @@
           fd.append('location', 'On the Road');
           const r = await fetch('/api/ask-voice', { method: 'POST', body: fd });
           const d = await r.json();
-          if (!r.ok || !d.ok) throw new Error(d.error || 'Voice call-in failed');
-          askStatus.textContent = d.message || 'Voice call-in queued for Larry!';
+          if (!r.ok || !d.ok) throw new Error(d.error || 'Upload failed');
+          askStatus.textContent = d.message || 'Voice call-in queued!';
           toast('Voice call-in queued!');
-          setTimeout(closeAskModal, 1600);
-        } catch (err) {
-          askStatus.textContent = err?.message || 'Could not upload voice clip';
-        }
+          setTimeout(closeAskModal, 1400);
+        } catch (err) { askStatus.textContent = err?.message || 'Upload error'; }
       };
       rec.start();
       voiceBtn.classList.add('rec');
-      voiceBtn.innerHTML = '<span>RECORDING... TAP TO SEND (MAX 20s)</span>';
-      askStatus.textContent = 'Listening! Speak clearly, then tap the red button to send.';
+      voiceBtn.innerHTML = '<span>RECORDING... TAP TO SEND</span>';
+      askStatus.textContent = 'Speak now, then tap red to send.';
       recTimer = setTimeout(() => { if (rec && rec.state === 'recording') rec.stop(); }, 20000);
-    } catch {
-      askStatus.textContent = 'Mic permission denied in Tesla browser — tap a Quick Send chip above!';
-    }
+    } catch { askStatus.textContent = 'Mic blocked — tap a Quick Send chip above!'; }
   });
 
-  // === GIANT AUTOMOTIVE NUMERIC PIN PAD FOR STUDIO MODE ===
+  // === GIANT NUMERIC PIN PAD ===
   const pinModal = document.getElementById('tPinModal');
   const pinDisplay = document.getElementById('pinDisplay');
   const pinStatus = document.getElementById('tPinStatus');
   let pinBuf = '';
+  const renderPin = () => { pinDisplay.textContent = pinBuf ? '●'.repeat(pinBuf.length) : 'ENTER PIN'; };
+  const closePinModal = () => pinModal.classList.remove('open');
 
-  function renderPin() {
-    pinDisplay.textContent = pinBuf ? '●'.repeat(pinBuf.length) : 'ENTER PIN';
-  }
-  function openPinModal() {
+  studioBtn.addEventListener('click', () => {
     pinBuf = '';
-    pinStatus.textContent = isBossViewer ? 'Studio Mode is currently UNLOCKED.' : '';
+    pinStatus.textContent = isBossViewer ? 'Studio Mode UNLOCKED.' : '';
     renderPin();
     pinModal.classList.add('open');
-  }
-  function closePinModal() { pinModal.classList.remove('open'); }
-  studioBtn.addEventListener('click', openPinModal);
+  });
   document.getElementById('tPinClose').addEventListener('click', closePinModal);
   pinModal.addEventListener('click', (e) => { if (e.target === pinModal) closePinModal(); });
 
   async function submitPin() {
     if (!pinBuf) return;
-    pinStatus.textContent = 'Verifying Studio PIN...';
+    pinStatus.textContent = 'Verifying...';
     try {
       const r = await fetch('/api/studio-unlock', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -1757,28 +1338,21 @@
       });
       const d = await r.json();
       if (!r.ok || !d.ok) throw new Error(d.error || 'Incorrect PIN');
-      pinBuf = '';
-      renderPin();
-      pinStatus.textContent = 'Studio Mode Unlocked (30 days)!';
-      toast('Verified Fred Studio Mode unlocked!');
+      pinBuf = ''; renderPin();
+      pinStatus.textContent = 'Studio Mode Unlocked!';
+      toast('Studio Mode unlocked!');
       pollCh1();
-      setTimeout(closePinModal, 900);
-    } catch (err) {
-      pinBuf = '';
-      renderPin();
-      pinStatus.textContent = err?.message || 'Incorrect PIN';
-    }
+      setTimeout(closePinModal, 800);
+    } catch (err) { pinBuf = ''; renderPin(); pinStatus.textContent = err?.message || 'Incorrect PIN'; }
   }
-
   document.querySelectorAll('[data-pk]').forEach((b) => {
     b.addEventListener('click', () => {
       const k = b.getAttribute('data-pk');
       if (k === 'clr') { pinBuf = ''; renderPin(); pinStatus.textContent = ''; }
-      else if (k === 'go') { submitPin(); }
+      else if (k === 'go') submitPin();
       else if (pinBuf.length < 12) { pinBuf += k; renderPin(); }
     });
   });
-
   document.getElementById('tLockBtn').addEventListener('click', async () => {
     await fetch('/api/studio-lock', { method: 'POST' }).catch(() => {});
     toast('Studio Mode locked');
@@ -1786,16 +1360,10 @@
     closePinModal();
   });
 
-  // ESC closes any modal/overlay
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      closeAskModal();
-      closePinModal();
-      closeLibrary();
-    }
+    if (e.key === 'Escape') { closeAskModal(); closePinModal(); closeLibrary(); }
   });
 
-  // Boot into active channel & start lightweight 3s state poll
   switchChannel(activeCh, false);
   setInterval(pollState, 3000);
 })();
