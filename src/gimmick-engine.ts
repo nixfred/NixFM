@@ -688,6 +688,67 @@ function parseGimmickSfxTag(line: string): SfxKind | null {
   return VALID_SFX_KINDS.has(tag) ? tag : null;
 }
 
+export function parseGimmickDialogue(
+  raw: string,
+  h1: string,
+  h2: string,
+  scrubPrices?: (s: string) => string,
+): Array<{ kind: 'speech'; speaker: 'host1' | 'host2'; name: string; text: string } | { kind: 'sfx'; sfx: SfxKind }> {
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const lead = `^(?:\\s*(?:[-*•]+|#{1,4}|(?:turn\\s*)?\\d+[.):-])\\s*)?(?:\\*\\*|__|\\[)?\\s*`;
+  const trail = `(?:\\s*\\([^)]{1,45}\\))?\\s*(?:\\*\\*|__|\\])?\\s*:\\s*(?:\\*\\*|__|\\])?\\s*(.*)$`;
+  const h1Re = new RegExp(`${lead}(?:${esc(h1)}|HOST\\s*1)${trail}`, 'i');
+  const h2Re = new RegExp(`${lead}(?:${esc(h2)}|HOST\\s*2)${trail}`, 'i');
+  const parsed: Array<
+    { kind: 'speech'; speaker: 'host1' | 'host2'; name: string; text: string } | { kind: 'sfx'; sfx: SfxKind }
+  > = [];
+  let pending: { speaker: 'host1' | 'host2'; name: string } | null = null;
+
+  const pushSpeech = (speaker: 'host1' | 'host2', name: string, rawText: string) => {
+    const stripped = rawText.replace(/\[SFX\s*:\s*[A-Z0-9_]+\]/gi, ' ').replace(/^["']|["']$/g, '');
+    const cleaned = mixUpOverusedAdjectives(cleanDisplay(scrubPrices ? scrubPrices(stripped) : stripped));
+    if (cleaned.length >= 6) {
+      parsed.push({ kind: 'speech', speaker, name, text: cleaned });
+    }
+  };
+
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const sfxTag = parseGimmickSfxTag(trimmed);
+    if (sfxTag) {
+      pending = null;
+      parsed.push({ kind: 'sfx', sfx: sfxTag });
+      continue;
+    }
+    const m1 = h1Re.exec(trimmed);
+    if (m1) {
+      if (m1[1] && m1[1].trim().length >= 4) {
+        pushSpeech('host1', h1, m1[1]);
+        pending = null;
+      } else {
+        pending = { speaker: 'host1', name: h1 };
+      }
+      continue;
+    }
+    const m2 = h2Re.exec(trimmed);
+    if (m2) {
+      if (m2[1] && m2[1].trim().length >= 4) {
+        pushSpeech('host2', h2, m2[1]);
+        pending = null;
+      } else {
+        pending = { speaker: 'host2', name: h2 };
+      }
+      continue;
+    }
+    if (pending) {
+      pushSpeech(pending.speaker, pending.name, trimmed);
+      pending = null;
+    }
+  }
+  return parsed;
+}
+
 export async function buildGimmickSegment(
   seq: number,
   gimmick: StudioGimmick,
@@ -738,37 +799,13 @@ Run NIX/FM Wave ${gimmick.wave} Gimmick #${gimmick.slot}: "${gimmick.title}" wit
 
   try {
     const raw = await deps.ollamaChat(system, user, 1900);
-    const parsedItems: Array<
-      { kind: 'speech'; speaker: 'host1' | 'host2'; name: string; text: string } | { kind: 'sfx'; sfx: SfxKind }
-    > = [];
-    const h1Re = new RegExp(`^\\s*${h1.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*:\\s*(.+)$`, 'i');
-    const h2Re = new RegExp(`^\\s*${h2.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*:\\s*(.+)$`, 'i');
-
-    for (const line of raw.split(/\r?\n/)) {
-      const trimmed = line.trim();
-      if (!trimmed) continue;
-      const sfxTag = parseGimmickSfxTag(trimmed);
-      if (sfxTag) {
-        parsedItems.push({ kind: 'sfx', sfx: sfxTag });
-        continue;
-      }
-      const m1 = h1Re.exec(trimmed);
-      if (m1?.[1]) {
-        const cleaned = mixUpOverusedAdjectives(cleanDisplay(deps.scrubPrices ? deps.scrubPrices(m1[1]) : m1[1]));
-        if (cleaned.length >= 6) parsedItems.push({ kind: 'speech', speaker: 'host1', name: h1, text: cleaned });
-        continue;
-      }
-      const m2 = h2Re.exec(trimmed);
-      if (m2?.[1]) {
-        const cleaned = mixUpOverusedAdjectives(cleanDisplay(deps.scrubPrices ? deps.scrubPrices(m2[1]) : m2[1]));
-        if (cleaned.length >= 6) parsedItems.push({ kind: 'speech', speaker: 'host2', name: h2, text: cleaned });
-      }
-    }
+    const parsedItems = parseGimmickDialogue(raw, h1, h2, deps.scrubPrices);
 
     const speechOnly = parsedItems.filter(
       (i): i is { kind: 'speech'; speaker: 'host1' | 'host2'; name: string; text: string } => i.kind === 'speech',
     );
     if (speechOnly.length < 6) {
+      console.warn(`[gimmick] parse sample (${raw.length}c): ${raw.slice(0, 260).replace(/\n/g, ' \\n ')}`);
       throw new Error(`Gimmick LLM returned too few dialogue turns (${speechOnly.length})`);
     }
 

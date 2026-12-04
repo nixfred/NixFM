@@ -862,8 +862,8 @@ function parseDialogue(
   let turnCount = 0;
   // Tolerate markdown bold (**NAME:** or **NAME**:), bullets/numbers (1. NAME:), headings (### NAME:),
   // optional parenthetical role tags (NAME (Host):), and single-line or next-line speaker bodies!
-  const lead = `^(?:\\s*(?:[-*•]+|#{1,4}|(?:turn\\s*)?\\d+[.):-])\\s*)?(?:\\*\\*|__)?`;
-  const trail = `(?:\\s*\\([^)]{1,45}\\))?(?:\\*\\*|__)?\\s*:\\s*(?:\\*\\*|__)?\\s*(.*)$`;
+  const lead = `^(?:\\s*(?:[-*•]+|#{1,4}|(?:turn\\s*)?\\d+[.):-])\\s*)?(?:\\*\\*|__|\\[)?\\s*`;
+  const trail = `(?:\\s*\\([^)]{1,45}\\))?\\s*(?:\\*\\*|__|\\])?\\s*:\\s*(?:\\*\\*|__|\\])?\\s*(.*)$`;
   const r1 = new RegExp(`${lead}(?:${escapeRe(host1Name)}|HOST\\s*1)${trail}`, 'i');
   const r2 = new RegExp(`${lead}(?:${escapeRe(host2Name)}|HOST\\s*2)${trail}`, 'i');
   const outroRe = /\b(music bumper|omarchy radio (?:music )?bumper|12[- ]second|twelve[- ]second|never ends|coming right back|be right back|right back after)\b/i;

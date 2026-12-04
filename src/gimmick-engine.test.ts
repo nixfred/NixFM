@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { GimmickEngine, WAVE_1_GIMMICKS } from './gimmick-engine.ts';
+import { GimmickEngine, parseGimmickDialogue, WAVE_1_GIMMICKS } from './gimmick-engine.ts';
 
 const tmpDirs: string[] = [];
 afterEach(async () => {
@@ -116,5 +116,25 @@ describe('GimmickEngine (Self-Regenerating 10-Gimmick Deck)', () => {
     for (const title of st.nextUp) {
       expect(w1Set.has(title)).toBe(false);
     }
+  });
+
+  test('parseGimmickDialogue handles bold headers, bracketed prefixes, numbered lines, next-line bodies, and SFX', () => {
+    const raw = [
+      '**NORA:**',
+      'Look behind Rack 2, Devon — port fourteen is blinking amber right now!',
+      '[SFX:KEY_CLACK]',
+      '[DEVON:] Touch that cable and you are banned from the switch closet!',
+      '3. **Nora (Detective):** I already ran lldpctl and you are sweating.',
+      'Devon: That is purely thermal exhaust from the UPS.',
+    ].join('\n');
+    const items = parseGimmickDialogue(raw, 'Nora', 'Devon');
+    const turns = items.filter((i) => i.kind === 'speech');
+    const sfxs = items.filter((i) => i.kind === 'sfx');
+    expect(turns.length).toBe(4);
+    expect(sfxs.length).toBe(1);
+    expect(turns[0]?.name).toBe('Nora');
+    expect(turns[1]?.name).toBe('Devon');
+    expect(turns[2]?.name).toBe('Nora');
+    expect(turns[3]?.name).toBe('Devon');
   });
 });
