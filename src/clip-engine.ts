@@ -1470,6 +1470,13 @@ export function renderLibraryPageHtml(): string {
     background: rgba(255, 184, 77, 0.10); border: 1px solid rgba(255, 184, 77, 0.35); color: var(--amber);
   }
   .bm-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .bm-share-split {
+    display: inline-flex; gap: 6px; flex: 1 1 230px; min-width: 0; align-items: stretch;
+  }
+  .bm-share-split > .btn {
+    flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    overflow: hidden; text-overflow: ellipsis;
+  }
   .btn {
     font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 800;
     padding: 5px 9px; border-radius: 6px; border: 1px solid #264154; background: #0c1722;
@@ -1481,6 +1488,18 @@ export function renderLibraryPageHtml(): string {
     background: linear-gradient(90deg, #ffffff, var(--mint)); color: #04120e; border: none;
   }
   .btn.x-primary:hover:not(:disabled) { filter: brightness(1.06); color: #04120e; }
+  .btn.copy-seg {
+    border-color: rgba(0, 196, 204, 0.58);
+    background: linear-gradient(90deg, rgba(0, 196, 204, 0.16), rgba(0, 245, 160, 0.14));
+    color: #8df5ff;
+  }
+  .btn.copy-seg:hover:not(:disabled) {
+    background: linear-gradient(90deg, rgba(0, 196, 204, 0.30), rgba(0, 245, 160, 0.24));
+    border-color: var(--mint); color: #ffffff;
+  }
+  .btn.copy-seg.copied {
+    background: rgba(0, 245, 160, 0.24); border-color: var(--mint); color: var(--mint);
+  }
   .btn.mp4 { border-color: rgba(255, 184, 77, 0.55); background: rgba(255, 184, 77, 0.13); color: var(--amber); }
   .btn.mp4:hover:not(:disabled) { background: var(--amber); color: #170d00; border-color: #ffffff; }
   .btn.del { border-color: rgba(255, 107, 122, 0.4); color: var(--danger); margin-left: auto; }
@@ -1561,7 +1580,8 @@ export function renderLibraryPageHtml(): string {
     .bm-title { font-size: 14.5px; }
     .bm-actions { gap: 6px; }
     .btn { padding: 9px 11px; font-size: 11px; min-height: 38px; display: inline-flex; align-items: center; justify-content: center; }
-    .bm-actions .btn.x-primary { flex: 1 1 auto; }
+    .bm-actions .bm-share-split { flex: 1 1 220px; }
+    .bm-actions .bm-share-split > .btn { flex: 1 1 0; padding: 9px 8px; }
     .prev-title { font-size: 15px; }
     .x-preview { max-height: 108px; font-size: 11px; }
     .t-line { font-size: 13px; padding: 8px 10px; }
@@ -1775,7 +1795,10 @@ function renderList() {
           <span class="\${b.hasMp4 ? 'tag-mp4' : 'tag-ondemand'}">\${b.hasMp4 ? 'MP4 READY' : 'MP4 ON CLICK'}</span>
         </div>
         <div class="bm-actions">
-          <button type="button" class="btn x-primary" data-postx="\${esc(b.clipId)}">\${b.xStatusId ? '&#8617; REPLY ON &#120143; &nearr;' : '&#9986; POST TO &#120143; &nearr;'}</button>
+          <div class="bm-share-split">
+            <button type="button" class="btn x-primary" data-postx="\${esc(b.clipId)}">\${b.xStatusId ? '&#8617; REPLY ON &#120143; &nearr;' : '&#9986; POST TO &#120143; &nearr;'}</button>
+            <button type="button" class="btn copy-seg" data-copyseg="\${esc(b.clipId)}" title="Copy full segment link to clipboard"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.6"/><path d="M11 5V3.6A1.6 1.6 0 0 0 9.4 2H3.6A1.6 1.6 0 0 0 2 3.6v5.8A1.6 1.6 0 0 0 3.6 11H5"/></svg> COPY SEGMENT</button>
+          </div>
           <button type="button" class="btn mp4" data-mp4="\${esc(b.clipId)}">&darr; MP4</button>
           <a class="btn" href="\${esc(b.shareUrl)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">CLIP &nearr;</a>
           \${canManageBookmarks ? \`<button type="button" class="btn mp4" data-comment="\${esc(b.clipId)}" title="Comment on this past segment live on air (Studio Mode)">&#128172; COMMENT ON AIR</button>\` : ''}
@@ -1837,7 +1860,10 @@ function renderPreview(b, switchOnMobile = true) {
       <div class="prev-sub">\${b.xHandle ? xHandlePill(b.xHandle) + ' &middot; ' : ''}\${linkifyX(b.subtitle)}</div>
       <audio id="prevAudio" controls preload="metadata" src="\${esc(b.mp3Url)}"></audio>
       <div class="bm-actions">
-        <button type="button" class="btn x-primary" id="prevPostX">\${b.xStatusId ? '&#8617; REPLY TO POST ON &#120143; + MP4 &nearr;' : '&#9986; POST TO &#120143; + MP4 &nearr;'}</button>
+        <div class="bm-share-split">
+          <button type="button" class="btn x-primary" id="prevPostX">\${b.xStatusId ? '&#8617; REPLY ON &#120143; + MP4 &nearr;' : '&#9986; POST TO &#120143; + MP4 &nearr;'}</button>
+          <button type="button" class="btn copy-seg" id="prevCopySeg" title="Copy full segment link to clipboard"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.6"/><path d="M11 5V3.6A1.6 1.6 0 0 0 9.4 2H3.6A1.6 1.6 0 0 0 2 3.6v5.8A1.6 1.6 0 0 0 3.6 11H5"/></svg> COPY SEGMENT</button>
+        </div>
         <button type="button" class="btn mp4" id="prevDlMp4">&darr; FULL MP4</button>
         \${b.durationSec > 68 ? '<button type="button" class="btn" id="prevTeaserMp4" title="Download punchy 60-second X autoplay teaser MP4">&#9889; 60s TEASER</button>' : ''}
         <button type="button" class="btn" id="prevCopyX">COPY X TEXT</button>
@@ -1887,6 +1913,7 @@ function renderPreview(b, switchOnMobile = true) {
   });
   document.getElementById('prevPostX')?.addEventListener('click', (e) => postToXWithMp4(b, e.currentTarget));
   document.getElementById('prevReplyX')?.addEventListener('click', (e) => replyToXWithMp4(b, e.currentTarget));
+  document.getElementById('prevCopySeg')?.addEventListener('click', (e) => copySegmentLink(b, e.currentTarget));
   document.getElementById('prevDlMp4')?.addEventListener('click', (e) => downloadMp4(b, e.currentTarget, 0));
   document.getElementById('prevTeaserMp4')?.addEventListener('click', (e) => downloadMp4(b, e.currentTarget, 60));
   document.getElementById('prevCopyX')?.addEventListener('click', async (e) => {
@@ -1928,6 +1955,27 @@ async function downloadMp4(b, btnEl, teaserSec = 0) {
   }
 }
 
+async function copySegmentLink(b, btnEl) {
+  let segUrl = String(b.shareUrl || '');
+  try { segUrl = new URL(segUrl, window.location.origin).href; } catch {}
+  const ok = await copyTextSafe(segUrl);
+  const st = document.getElementById('prevStatus');
+  if (st && b.clipId === selectedClipId) {
+    st.textContent = ok ? ('Copied segment link: ' + segUrl) : 'Clipboard copy blocked by browser.';
+  }
+  if (btnEl) {
+    const origHtml = btnEl.dataset.origHtml || btnEl.innerHTML;
+    btnEl.dataset.origHtml = origHtml;
+    btnEl.classList.toggle('copied', ok);
+    btnEl.innerHTML = ok ? '&#10003; COPIED!' : 'COPY FAILED';
+    clearTimeout(Number(btnEl.dataset.copyTimer || 0));
+    btnEl.dataset.copyTimer = String(setTimeout(() => {
+      btnEl.classList.remove('copied');
+      btnEl.innerHTML = origHtml;
+    }, 1800));
+  }
+}
+
 async function postToXWithMp4(b, btnEl) {
   window.open(b.xShareUrl, '_blank', 'noopener,noreferrer');
   await downloadMp4(b, btnEl);
@@ -1951,6 +1999,13 @@ document.getElementById('bmList').addEventListener('click', async (e) => {
     e.stopPropagation();
     const b = allBookmarks.find((x) => x.clipId === repBtn.getAttribute('data-replyx'));
     if (b) { renderPreview(b, false); replyToXWithMp4(b, repBtn); }
+    return;
+  }
+  const copySegBtn = e.target.closest?.('[data-copyseg]');
+  if (copySegBtn) {
+    e.stopPropagation();
+    const b = allBookmarks.find((x) => x.clipId === copySegBtn.getAttribute('data-copyseg'));
+    if (b) await copySegmentLink(b, copySegBtn);
     return;
   }
   const mp4Btn = e.target.closest?.('[data-mp4]');

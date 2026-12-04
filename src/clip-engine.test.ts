@@ -194,4 +194,20 @@ describe('Global Segment X Share Links (buildClipXShare + /clip/:id)', () => {
     expect(serverTs.slice(delIdx, delIdx + 260)).toContain('!isDirectVerifiedFred(req, peerIp)');
     expect(serverTs.slice(delIdx, delIdx + 260)).toContain('status: 403');
   });
+
+  test('Broadcast Library splits Post-to-X button 50/50 with Copy Segment to Clipboard button and allows iframe clipboard-write', () => {
+    const libHtml = renderLibraryPageHtml();
+    expect(libHtml).toContain('.bm-share-split');
+    expect(libHtml).toContain('data-copyseg=');
+    expect(libHtml).toContain('id="prevCopySeg"');
+    expect(libHtml).toContain('COPY SEGMENT');
+    expect(libHtml).toContain('async function copySegmentLink(b, btnEl)');
+    expect(libHtml).toContain('copyTextSafe(segUrl)');
+    // Verify valid JS syntax across all inline scripts
+    for (const m of libHtml.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)) {
+      if (m[1]?.trim()) expect(() => new Function(m[1]!)).not.toThrow();
+    }
+    const indexHtml = readFileSync(join(import.meta.dir, '../public/v2/index.html'), 'utf8');
+    expect(indexHtml).toContain('id="libFrame" class="lib-frame" allow="clipboard-write; autoplay"');
+  });
 });
