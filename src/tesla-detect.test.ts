@@ -38,19 +38,28 @@ describe('Tesla In-Car Browser Detection & Routing', () => {
     const teslaUa = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/128.0.0.0 Safari/537.36 Tesla/2026.8.9';
     const desktopUa = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36';
 
-    // Real Tesla hits / -> auto Tesla cockpit
+    // Real Tesla hits / -> 302 redirects cleanly to /tesla
     const autoHit = mkReq('https://radio.nixfred.com/', { 'user-agent': teslaUa });
-    expect(decideTeslaRoute(autoHit.req, autoHit.url, autoHit.path).serveTesla).toBe(true);
+    const autoDec = decideTeslaRoute(autoHit.req, autoHit.url, autoHit.path);
+    expect(autoDec.serveTesla).toBe(true);
+    expect(autoDec.redirectTo).toBe('/tesla');
 
-    // Desktop hits / -> standard desktop studio
+    // Real Tesla hits /omarchy -> 302 redirects cleanly to /tesla?ch=2
+    const omHit = mkReq('https://radio.nixfred.com/omarchy', { 'user-agent': teslaUa });
+    expect(decideTeslaRoute(omHit.req, omHit.url, omHit.path).redirectTo).toBe('/tesla?ch=2');
+
+    // Desktop hits / -> standard desktop studio (no redirect)
     const deskHit = mkReq('https://radio.nixfred.com/', { 'user-agent': desktopUa });
     expect(decideTeslaRoute(deskHit.req, deskHit.url, deskHit.path).serveTesla).toBe(false);
+    expect(decideTeslaRoute(deskHit.req, deskHit.url, deskHit.path).redirectTo).toBeUndefined();
 
-    // Desktop previews /tesla or /?tesla=1 -> Tesla cockpit
+    // Desktop previews /tesla directly (200) or /?tesla=1 (302 -> /tesla)
     const previewPath = mkReq('https://radio.nixfred.com/tesla', { 'user-agent': desktopUa });
-    expect(decideTeslaRoute(previewPath.req, previewPath.url, previewPath.path).serveTesla).toBe(true);
+    const prevDec = decideTeslaRoute(previewPath.req, previewPath.url, previewPath.path);
+    expect(prevDec.serveTesla).toBe(true);
+    expect(prevDec.redirectTo).toBeUndefined();
     const previewQuery = mkReq('https://radio.nixfred.com/?tesla=1', { 'user-agent': desktopUa });
-    expect(decideTeslaRoute(previewQuery.req, previewQuery.url, previewQuery.path).serveTesla).toBe(true);
+    expect(decideTeslaRoute(previewQuery.req, previewQuery.url, previewQuery.path).redirectTo).toBe('/tesla');
 
     // Tesla taps DESKTOP (/?tesla=0) -> serves desktop + sets opt-out cookie
     const optOut = mkReq('https://radio.nixfred.com/?tesla=0', { 'user-agent': teslaUa });
@@ -92,9 +101,12 @@ describe('Tesla In-Car Browser Detection & Routing', () => {
     // Direct native HTML5 <audio> with zero AudioContext graph hijacking (survives Tesla MCU throttling)
     expect(html).toContain('id="teslaAudio"');
     expect(html).not.toContain('createMediaElementSource');
-    // Steering wheel scroll-wheel controls + Day/Night toggle + non-interrupting Tesla Library + PIN keypad
+    // Steering wheel scroll-wheel controls (tilt right = voice call-in, tilt left = CH1/CH2) + Day/Night + Tesla Library + PIN keypad
     expect(html).toContain("setActionHandler('nexttrack'");
     expect(html).toContain("setActionHandler('previoustrack'");
+    expect(html).toContain('startVoiceCallIn(true)');
+    expect(html).toContain('id="tRecHud"');
+    expect(html).toContain('MediaTrackNext');
     expect(html).toContain('day-mode');
     expect(html).toContain('id="tLibOverlay"');
     expect(html).toContain('/library?embed=1&tesla=1');

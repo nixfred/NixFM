@@ -3650,6 +3650,21 @@ Bun.serve({
       // hit / without ever executing JS. Real browsers check in immediately via /api/now-playing and /stream.mp3.
       try {
         const teslaDecision = decideTeslaRoute(req, url, path);
+        if (teslaDecision.redirectTo) {
+          const redirHeaders: Record<string, string> = {
+            Location: teslaDecision.redirectTo,
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            Vary: 'User-Agent, Cookie',
+            'X-NixFM-UI': 'tesla-redirect',
+          };
+          if (teslaDecision.detected.isTesla) {
+            redirHeaders['X-NixFM-Tesla-Detected'] = teslaDecision.detected.firmware || '1';
+          }
+          if (teslaDecision.setCookie) {
+            redirHeaders['Set-Cookie'] = teslaDecision.setCookie;
+          }
+          return new Response(null, { status: 302, headers: redirHeaders });
+        }
         const uiFile = teslaDecision.serveTesla ? 'tesla.html' : 'index.html';
         const html = await readFile(join(PUBLIC_DIR, 'v2', uiFile), 'utf8');
         const seg = current.segment;

@@ -44,6 +44,7 @@ export function hasDesktopOptOutCookie(cookieHeader: string | null | undefined):
 
 export interface TeslaRouteDecision {
   serveTesla: boolean;
+  redirectTo?: string;
   detected: TeslaBrowserInfo;
   setCookie?: string;
 }
@@ -73,9 +74,17 @@ export function decideTeslaRoute(req: Request, url: URL, path: string): TeslaRou
     };
   }
 
-  // Explicit opt-in (/tesla or ?tesla=1) works on ANY browser for previewing & bookmarking
   const isTeslaPath = path === '/tesla' || path === '/tesla/';
-  if (isTeslaPath || teslaParam === '1') {
+  const buildTeslaRedirectUrl = (): string => {
+    const sp = new URLSearchParams(url.searchParams);
+    sp.delete('tesla');
+    if (path.startsWith('/omarchy') && !sp.has('ch')) sp.set('ch', '2');
+    const qs = sp.toString();
+    return qs ? `/tesla?${qs}` : '/tesla';
+  };
+
+  // Explicit /tesla route serves the Tesla Cockpit directly (and clears any desktop opt-out cookie)
+  if (isTeslaPath) {
     const hadOptOut = hasDesktopOptOutCookie(req.headers.get('cookie'));
     return {
       serveTesla: true,
@@ -84,9 +93,24 @@ export function decideTeslaRoute(req: Request, url: URL, path: string): TeslaRou
     };
   }
 
-  // Auto-serve Tesla UI when a real Tesla browser hits /, /index.html, /v2, or /omarchy*
+  // Explicit ?tesla=1 redirects cleanly to /tesla (preserving other params like ?ch=2 or ?theme=day)
+  if (teslaParam === '1') {
+    const hadOptOut = hasDesktopOptOutCookie(req.headers.get('cookie'));
+    return {
+      serveTesla: true,
+      redirectTo: buildTeslaRedirectUrl(),
+      detected,
+      setCookie: hadOptOut ? `${TESLA_DESKTOP_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax${secFlag}` : undefined,
+    };
+  }
+
+  // Auto-detect real Tesla browser on /, /index.html, /v2, or /omarchy* -> 302 redirect straight to /tesla!
   if (detected.isTesla && !hasDesktopOptOutCookie(req.headers.get('cookie'))) {
-    return { serveTesla: true, detected };
+    return {
+      serveTesla: true,
+      redirectTo: buildTeslaRedirectUrl(),
+      detected,
+    };
   }
 
   return { serveTesla: false, detected };

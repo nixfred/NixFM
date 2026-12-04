@@ -459,6 +459,41 @@
   }
   .t-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
+  /* FULL-SCREEN HANDS-FREE ROLLER-WHEEL VOICE CALL-IN HUD (ONLY VISIBLE WHILE RECORDING) */
+  .t-rec-hud {
+    position: fixed; inset: 0; z-index: 965;
+    background: rgba(5, 9, 14, 0.90); backdrop-filter: blur(14px);
+    display: none; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+    padding: 24px; text-align: center; cursor: pointer;
+  }
+  .t-rec-hud.open { display: flex; }
+  .t-rec-ring {
+    width: 132px; height: 132px; border-radius: 50%;
+    background: rgba(255, 98, 116, 0.16); border: 3px solid var(--danger); color: var(--danger);
+    display: grid; place-items: center;
+    animation: recPulse 1.15s ease-in-out infinite;
+  }
+  @keyframes recPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255, 98, 116, 0.55); transform: scale(1); }
+    50% { box-shadow: 0 0 0 26px rgba(255, 98, 116, 0); transform: scale(1.04); }
+  }
+  .t-rec-title { font-family: var(--font-mono); font-size: 24px; font-weight: 900; color: #ffffff; letter-spacing: 0.6px; }
+  .t-rec-timer { font-family: var(--font-mono); font-size: 40px; font-weight: 900; color: var(--mint); }
+  .t-rec-sub { font-size: 16px; color: var(--muted); max-width: 520px; line-height: 1.45; }
+  .t-rec-meter-wrap { width: min(420px, 85%); height: 10px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; }
+  .t-rec-meter { height: 100%; width: 8%; border-radius: 999px; background: linear-gradient(90deg, var(--mint), var(--amber), var(--danger)); transition: width 80ms linear; }
+  .t-rec-actions { display: flex; gap: 14px; margin-top: 6px; }
+  .t-rec-send {
+    height: 58px; padding: 0 28px; border-radius: 14px; border: none;
+    background: linear-gradient(90deg, #00f5a0, #00c4cc); color: #04130f;
+    font-family: var(--font-mono); font-size: 16px; font-weight: 900; cursor: pointer;
+  }
+  .t-rec-cancel {
+    height: 58px; padding: 0 22px; border-radius: 14px;
+    border: 1.5px solid rgba(255,255,255,0.24); background: rgba(255,255,255,0.08); color: #ffffff;
+    font-family: var(--font-mono); font-size: 15px; font-weight: 800; cursor: pointer;
+  }
+
   @media (max-width: 980px) {
     .t-shell { padding: 8px 10px; gap: 8px; grid-template-rows: auto auto minmax(0, 1fr); }
     .t-topbar { flex-wrap: wrap; padding: 8px 10px; gap: 8px; }
@@ -523,9 +558,9 @@
             <div id="tHostsLine" class="t-hosts-line"></div>
           </div>
           <div class="t-foot-btns">
-            <button id="askOpenBtn" type="button" class="t-pill-act ask">
+            <button id="askOpenBtn" type="button" class="t-pill-act ask" title="Call in voice (or tilt left roller wheel right)">
               <svg class="ic" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
-              <span>ASK</span>
+              <span>CALL IN</span>
             </button>
             <button id="saveNowBtn" type="button" class="t-pill-act save">
               <svg class="ic" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
@@ -614,10 +649,10 @@
     </div>
     <button id="tVoiceBtn" type="button" class="t-voice-btn">
       <svg class="ic" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
-      <span>RECORD VOICE CALL-IN (PARKED)</span>
+      <span>VOICE CALL-IN (OR TILT LEFT ROLLER RIGHT)</span>
     </button>
     <div class="t-inp-row">
-      <input id="tAskInp" class="t-inp" type="text" maxlength="400" placeholder="Or type a question while parked...">
+      <input id="tAskInp" class="t-inp" type="text" maxlength="400" placeholder="Type or use Right Roller voice dictation...">
       <button id="tAskSend" type="button" class="t-send-btn">SEND &rarr;</button>
     </div>
     <div id="tAskStatus" class="t-status"></div>
@@ -651,6 +686,20 @@
     </div>
     <button id="tLockBtn" type="button" class="t-tool-btn" style="display:none;width:100%;color:var(--danger)">LOCK STUDIO MODE</button>
     <div id="tPinStatus" class="t-status"></div>
+  </div>
+</div>
+
+<div id="tRecHud" class="t-rec-hud" role="dialog" aria-modal="true" aria-label="Recording Voice Call-In">
+  <div class="t-rec-ring">
+    <svg style="width:54px;height:54px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+  </div>
+  <div class="t-rec-title">SPEAK TO LARRY NOW</div>
+  <div id="tRecTimer" class="t-rec-timer">18s</div>
+  <div class="t-rec-meter-wrap"><div id="tRecMeter" class="t-rec-meter"></div></div>
+  <div class="t-rec-sub">Live radio muted while recording. Pause speaking or tilt the left roller wheel right again to send straight to the booth.</div>
+  <div class="t-rec-actions">
+    <button id="tRecSendBtn" type="button" class="t-rec-send">SEND TO LARRY</button>
+    <button id="tRecCancelBtn" type="button" class="t-rec-cancel">CANCEL</button>
   </div>
 </div>
 
@@ -868,14 +917,32 @@
   document.getElementById('ch1Btn').addEventListener('click', () => switchChannel(1));
   document.getElementById('ch2Btn').addEventListener('click', () => switchChannel(2));
 
-  // Steering Wheel Controls: Press = Play/Pause, Tilt Left/Right = Flip CH 1 / CH 2
+  // Steering Wheel Roller Controls:
+  // Press = Play/Pause (or Send if recording voice call-in)
+  // Tilt Right (nexttrack) = Start / Send Hands-Free Voice Call-In to Larry!
+  // Tilt Left (previoustrack) = Flip CH 1 Talk <-> CH 2 Omarchy Radio!
   if ('mediaSession' in navigator) {
     try {
-      navigator.mediaSession.setActionHandler('play', () => startStream(false));
-      navigator.mediaSession.setActionHandler('pause', () => stopStream(true));
-      navigator.mediaSession.setActionHandler('stop', () => stopStream(true));
-      navigator.mediaSession.setActionHandler('nexttrack', () => switchChannel(activeCh === 1 ? 2 : 1));
-      navigator.mediaSession.setActionHandler('previoustrack', () => switchChannel(activeCh === 1 ? 2 : 1));
+      navigator.mediaSession.setActionHandler('play', () => {
+        if (isVoiceRecording()) stopVoiceCallIn(false);
+        else startStream(false);
+      });
+      navigator.mediaSession.setActionHandler('pause', () => {
+        if (isVoiceRecording()) stopVoiceCallIn(false);
+        else stopStream(true);
+      });
+      navigator.mediaSession.setActionHandler('stop', () => {
+        if (isVoiceRecording()) stopVoiceCallIn(true);
+        else stopStream(true);
+      });
+      navigator.mediaSession.setActionHandler('nexttrack', () => {
+        if (isVoiceRecording()) stopVoiceCallIn(false);
+        else startVoiceCallIn(true);
+      });
+      navigator.mediaSession.setActionHandler('previoustrack', () => {
+        if (isVoiceRecording()) stopVoiceCallIn(true);
+        else switchChannel(activeCh === 1 ? 2 : 1);
+      });
     } catch {}
   }
 
@@ -1232,20 +1299,152 @@
     }
   });
 
-  // === QUICK ASK + PARKED VOICE CALL-IN MODAL ===
+  // === ROLLER-WHEEL & TOUCH VOICE CALL-IN + QUICK ASK MODAL ===
   const askModal = document.getElementById('tAskModal');
   const askInp = document.getElementById('tAskInp');
   const askStatus = document.getElementById('tAskStatus');
   const voiceBtn = document.getElementById('tVoiceBtn');
-  let rec = null, recChunks = [], recStream = null, recTimer = null;
+  const recHud = document.getElementById('tRecHud');
+  const recTimerEl = document.getElementById('tRecTimer');
+  const recMeterEl = document.getElementById('tRecMeter');
+  let rec = null, recChunks = [], recStream = null, recTick = null, recCtx = null, recCancelFlag = false, recMutedLive = false;
+
+  function isVoiceRecording() {
+    return Boolean(rec && rec.state === 'recording');
+  }
+
+  function cleanupRecAudio() {
+    if (recTick) { clearInterval(recTick); recTick = null; }
+    try { recCtx?.close(); } catch {}
+    recCtx = null;
+    recStream?.getTracks().forEach((t) => t.stop());
+    recStream = null;
+    recHud.classList.remove('open');
+    voiceBtn.classList.remove('rec');
+    voiceBtn.innerHTML = SVG_MIC + '<span>VOICE CALL-IN (OR TILT LEFT ROLLER RIGHT)</span>';
+    if (recMutedLive) {
+      audio.muted = false;
+      recMutedLive = false;
+    }
+  }
+
+  function stopVoiceCallIn(cancel = false) {
+    recCancelFlag = Boolean(cancel);
+    if (rec && rec.state === 'recording') {
+      try { rec.stop(); } catch { cleanupRecAudio(); }
+    } else {
+      cleanupRecAudio();
+    }
+  }
+
+  async function startVoiceCallIn(fromRoller = false) {
+    if (isVoiceRecording()) { stopVoiceCallIn(false); return; }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      askModal.classList.add('open');
+      askStatus.textContent = 'Cabin mic unavailable here — use Right Roller voice dictation or tap a preset!';
+      setTimeout(() => { try { askInp.focus(); } catch {} }, 60);
+      return;
+    }
+    try {
+      recCancelFlag = false;
+      // Mute live radio WITHOUT tearing down MediaSession focus so left roller wheel stays armed!
+      if (playing && !audio.muted) {
+        audio.muted = true;
+        recMutedLive = true;
+      }
+      recStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      askModal.classList.remove('open');
+      recChunks = [];
+      rec = new MediaRecorder(recStream);
+      rec.ondataavailable = (ev) => { if (ev.data?.size) recChunks.push(ev.data); };
+      rec.onstop = async () => {
+        const canceled = recCancelFlag;
+        const mime = rec?.mimeType || 'audio/webm';
+        const blob = new Blob(recChunks, { type: mime });
+        rec = null;
+        cleanupRecAudio();
+        if (canceled) { toast('Voice call-in canceled'); return; }
+        if (blob.size < 1000) { toast('Voice clip too short — try again'); return; }
+        toast('Sending your voice call-in to Larry...');
+        try {
+          const fd = new FormData();
+          fd.append('audio', blob, 'tesla-callin.webm');
+          fd.append('name', isBossViewer ? 'Fred (in Tesla)' : 'Tesla Driver');
+          fd.append('location', 'From a Tesla');
+          const r = await fetch('/api/ask-voice', { method: 'POST', body: fd });
+          const d = await r.json();
+          if (!r.ok || !d.ok) throw new Error(d.error || 'Upload failed');
+          toast('Voice call-in sent to Larry on air!');
+        } catch (err) {
+          toast(err?.message || 'Could not send voice call-in');
+        }
+      };
+
+      // Lightweight RMS voice-activity monitor (auto-sends 2.6s after driver finishes speaking!)
+      let analyser = null, pcmBuf = null;
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+          recCtx = new AC();
+          const src = recCtx.createMediaStreamSource(recStream);
+          analyser = recCtx.createAnalyser();
+          analyser.fftSize = 512;
+          pcmBuf = new Uint8Array(analyser.fftSize);
+          src.connect(analyser);
+        }
+      } catch {}
+
+      rec.start();
+      recHud.classList.add('open');
+      voiceBtn.classList.add('rec');
+      const startMs = Date.now();
+      let spokeMs = 0;
+      let lastSpeechMs = startMs;
+      recTimerEl.textContent = '18s';
+      recTick = setInterval(() => {
+        const elapsed = (Date.now() - startMs) / 1000;
+        const rem = Math.max(0, Math.ceil(18 - elapsed));
+        recTimerEl.textContent = rem + 's';
+        if (analyser && pcmBuf) {
+          analyser.getByteTimeDomainData(pcmBuf);
+          let sum = 0;
+          for (let i = 0; i < pcmBuf.length; i++) {
+            const v = (pcmBuf[i] - 128) / 128;
+            sum += v * v;
+          }
+          const rms = Math.sqrt(sum / pcmBuf.length);
+          recMeterEl.style.width = Math.min(100, Math.max(8, Math.round(rms * 380))) + '%';
+          if (rms > 0.032) { spokeMs += 120; lastSpeechMs = Date.now(); }
+          if (spokeMs >= 600 && (Date.now() - lastSpeechMs) >= 2600 && elapsed >= 3.2) {
+            stopVoiceCallIn(false);
+            return;
+          }
+        }
+        if (elapsed >= 18) stopVoiceCallIn(false);
+      }, 120);
+      if (fromRoller) toast('Roller wheel call-in active — speak now!');
+    } catch {
+      cleanupRecAudio();
+      askModal.classList.add('open');
+      askStatus.textContent = 'Cabin mic needs Park + Allow once — or use Right Roller dictation / Quick Send below!';
+      setTimeout(() => { try { askInp.focus(); } catch {} }, 60);
+    }
+  }
 
   function closeAskModal() {
-    if (rec && rec.state === 'recording') { try { rec.stop(); } catch {} }
     askModal.classList.remove('open');
   }
-  document.getElementById('askOpenBtn').addEventListener('click', () => { askStatus.textContent = ''; askModal.classList.add('open'); });
+  document.getElementById('askOpenBtn').addEventListener('click', () => {
+    askStatus.textContent = '';
+    askModal.classList.add('open');
+    setTimeout(() => { try { askInp.focus(); } catch {} }, 60);
+  });
   document.getElementById('tAskClose').addEventListener('click', closeAskModal);
   askModal.addEventListener('click', (e) => { if (e.target === askModal) closeAskModal(); });
+  voiceBtn.addEventListener('click', () => startVoiceCallIn(false));
+  document.getElementById('tRecSendBtn').addEventListener('click', (e) => { e.stopPropagation(); stopVoiceCallIn(false); });
+  document.getElementById('tRecCancelBtn').addEventListener('click', (e) => { e.stopPropagation(); stopVoiceCallIn(true); });
+  recHud.addEventListener('click', () => stopVoiceCallIn(false));
 
   async function sendQuestion(qText) {
     const q = String(qText || '').trim();
@@ -1254,7 +1453,7 @@
     try {
       const r = await fetch('/api/ask', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: q, name: isBossViewer ? 'Fred (in Tesla)' : 'Tesla Driver', location: 'On the Road' }),
+        body: JSON.stringify({ question: q, name: isBossViewer ? 'Fred (in Tesla)' : 'Tesla Driver', location: 'From a Tesla' }),
       });
       const d = await r.json();
       if (!r.ok || !d.ok) throw new Error(d.error || 'Could not queue question');
@@ -1267,49 +1466,6 @@
   document.getElementById('tAskSend').addEventListener('click', () => sendQuestion(askInp.value));
   askInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendQuestion(askInp.value); });
   document.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', () => sendQuestion(b.getAttribute('data-preset'))));
-
-  voiceBtn.addEventListener('click', async () => {
-    if (rec && rec.state === 'recording') { rec.stop(); return; }
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      askStatus.textContent = 'Mic unavailable here — tap a Quick Send chip above!';
-      return;
-    }
-    try {
-      const wasPlaying = playing;
-      if (wasPlaying) stopStream(true);
-      recStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      recChunks = [];
-      rec = new MediaRecorder(recStream);
-      rec.ondataavailable = (ev) => { if (ev.data?.size) recChunks.push(ev.data); };
-      rec.onstop = async () => {
-        if (recTimer) { clearTimeout(recTimer); recTimer = null; }
-        voiceBtn.classList.remove('rec');
-        voiceBtn.innerHTML = SVG_MIC + '<span>RECORD VOICE CALL-IN (PARKED)</span>';
-        recStream?.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(recChunks, { type: rec.mimeType || 'audio/webm' });
-        if (wasPlaying) startStream(true);
-        if (blob.size < 1000) { askStatus.textContent = 'Recording too short.'; return; }
-        askStatus.textContent = 'Uploading voice call-in...';
-        try {
-          const fd = new FormData();
-          fd.append('audio', blob, 'tesla-callin.webm');
-          fd.append('name', isBossViewer ? 'Fred' : 'Tesla Caller');
-          fd.append('location', 'On the Road');
-          const r = await fetch('/api/ask-voice', { method: 'POST', body: fd });
-          const d = await r.json();
-          if (!r.ok || !d.ok) throw new Error(d.error || 'Upload failed');
-          askStatus.textContent = d.message || 'Voice call-in queued!';
-          toast('Voice call-in queued!');
-          setTimeout(closeAskModal, 1400);
-        } catch (err) { askStatus.textContent = err?.message || 'Upload error'; }
-      };
-      rec.start();
-      voiceBtn.classList.add('rec');
-      voiceBtn.innerHTML = '<span>RECORDING... TAP TO SEND</span>';
-      askStatus.textContent = 'Speak now, then tap red to send.';
-      recTimer = setTimeout(() => { if (rec && rec.state === 'recording') rec.stop(); }, 20000);
-    } catch { askStatus.textContent = 'Mic blocked — tap a Quick Send chip above!'; }
-  });
 
   // === GIANT NUMERIC PIN PAD ===
   const pinModal = document.getElementById('tPinModal');
@@ -1361,7 +1517,9 @@
   });
 
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { closeAskModal(); closePinModal(); closeLibrary(); }
+    if (e.key === 'Escape') { stopVoiceCallIn(true); closeAskModal(); closePinModal(); closeLibrary(); }
+    else if (e.key === 'MediaTrackNext') { e.preventDefault(); startVoiceCallIn(true); }
+    else if (e.key === 'MediaTrackPrevious') { e.preventDefault(); switchChannel(activeCh === 1 ? 2 : 1); }
   });
 
   switchChannel(activeCh, false);
