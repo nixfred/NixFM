@@ -3318,7 +3318,7 @@ async function main() {
       generateArt: (req) => artEngine.generateSegmentArt(req, ollamaChat),
       freshness: freshnessEngine,
       recentLore: loreJournal.recent(4),
-      liveCities: (await getLiveShoutoutContext()).cities,
+      liveCities: (await fetchListenerShoutoutContext()).cities,
       longTermMemory: gMem,
       continuityContext: gContinuity,
     };
@@ -3680,7 +3680,7 @@ async function main() {
               generateArt: (req) => artEngine.generateSegmentArt(req, ollamaChat),
               freshness: freshnessEngine,
               recentLore: loreJournal.recent(4),
-              liveCities: (await getLiveShoutoutContext()).cities,
+              liveCities: (await fetchListenerShoutoutContext()).cities,
               longTermMemory: gMem,
               continuityContext: gContinuity,
             };
