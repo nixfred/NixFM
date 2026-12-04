@@ -1922,6 +1922,11 @@ interface OmarchyTrack {
   order: number;
 }
 
+// CH1 feeds 24/7 YouTube Live + X Live. Exclude #6 (explicit lyrics) and #30 (Prodigy "Firestarter" parody Content ID risk)
+// from CH1 12s bumpers ONLY — both tracks remain 100% active on CH2 (Official Omarchy Radio)!
+const CH1_BUMPER_EXCLUDED_TRACK_NUMS = new Set<number>([6, 30]);
+const CH1_BUMPER_EXCLUDED_TITLE_RE = /\b(prodimarchy|fucking\s+fork\s+o\s*clock)\b/i;
+
 class OmarchyBumperPicker {
   private tracks: OmarchyTrack[] = [];
   private cursor = 0;
@@ -1947,8 +1952,12 @@ class OmarchyBumperPicker {
           const m =
             byNum ||
             parsed.tracks.find((t) => t.title.toLowerCase().replace(/[<>:"/\\|?*]/g, '-') === cleanStem);
+          const title = m?.title || e.name.replace(/^\d+\s+/, '').replace(/\.mp3$/i, '');
+          if (CH1_BUMPER_EXCLUDED_TRACK_NUMS.has(trackNum) || CH1_BUMPER_EXCLUDED_TITLE_RE.test(title)) {
+            continue;
+          }
           found.push({
-            title: m?.title || e.name.replace(/^\d+\s+/, '').replace(/\.mp3$/i, ''),
+            title,
             artist: m?.artist || 'Omarchy Community',
             file: e.name,
             fullPath: full,
