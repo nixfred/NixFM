@@ -3322,7 +3322,7 @@ async function main() {
         ) {
           const wantsFredRoast = /\b(?:fred|roast|talk(?:ing)?\s+shit|shit\s+about\s+fred)\b/i.test(claim.q.question);
           const minMatch = /\b(\d{1,2})\s*(?:min|minute)/i.exec(claim.q.question);
-          const targetMinutes = minMatch ? Math.max(4, Math.min(10, Number(minMatch[1]))) : 7;
+          const targetMinutes = minMatch ? Math.max(2, Math.min(6, Number(minMatch[1]))) : 3;
           const baseTopic = wantsFredRoast
             ? ROUNDTABLE_TOPICS[0]!
             : {

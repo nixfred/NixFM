@@ -1,8 +1,8 @@
 // NIX/FM 5-Host Studio Roundtable Engine
 // Packs FIVE distinct NIX/FM cast members (e.g. Stuart, Devon, Vera, Claire, and Larry)
-// into the studio booth simultaneously for high-energy 5-to-7-minute multi-voice panels,
-// debates, and Rated-R studio roasts. Rotates every N talks AND triggers on demand from
-// Fred's Direct Studio Line!
+// into the studio booth simultaneously for tight, high-energy 2.5-to-3.5-minute multi-voice
+// panels, debates, and Rated-R studio roasts (with strict turn & word caps so roundtables
+// never ramble or loop). Rotates every N talks AND triggers on demand from Fred's Studio Line!
 
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -31,7 +31,7 @@ export const ROUNDTABLE_TOPICS: RoundtableTopic[] = [
     premise:
       'All five hosts pack into the NIX/FM studio booth to lovingly, hilariously, and brutally talk shit about Fred Nix — his 200 public repos, 3 AM production deploys on hex, Law 17 zero-page-scroll obsession, buying a 128 GB Minisforum monster box just to host an AI lizard and a 24/7 radio station out of Atlanta, breaking his own Call-In button, and making the crew argue on air while he watches from Studio Mode. Real Rated-R late-night roast energy (natural cursing allowed, zero slurs/cruelty — pure hilarious peer-to-peer roasting of a friend who asked for it!).',
     ratedR: true,
-    targetMinutes: 7,
+    targetMinutes: 3,
     preferredHosts: ['Stuart', 'Devon', 'Vera', 'Claire', 'Larry'],
   },
   {
@@ -41,7 +41,7 @@ export const ROUNDTABLE_TOPICS: RoundtableTopic[] = [
     premise:
       'Five NIX/FM hosts square off on whether running local 30B-120B models on owned unified-memory hardware like hex genuinely beats paying cloud API tolls every month, where local models still fall short, and what breaks first in real business deployments.',
     ratedR: false,
-    targetMinutes: 5,
+    targetMinutes: 3,
     preferredHosts: ['Anna', 'Devon', 'Marcus', 'Claire', 'Larry'],
   },
   {
@@ -51,7 +51,7 @@ export const ROUNDTABLE_TOPICS: RoundtableTopic[] = [
     premise:
       'All five hosts sit down in the same booth to hash out every studio grudge at once — Devon vs. Vera over synthwave bass and hex VRAM, Stuart vs. Larry over 2 AM deploys without change tickets, Maya roasting terminal aesthetics, and Claire locking down every open port.',
     ratedR: true,
-    targetMinutes: 5,
+    targetMinutes: 3,
     preferredHosts: ['Devon', 'Vera', 'Stuart', 'Maya', 'Larry'],
   },
   {
@@ -61,7 +61,7 @@ export const ROUNDTABLE_TOPICS: RoundtableTopic[] = [
     premise:
       'Five hosts tear into modern desktop operating systems — Windows telemetry and forced reboots, macOS hardware tax, and whether keyboard-driven Omarchy Linux is genuinely ready for normal humans or just terminal snobs.',
     ratedR: false,
-    targetMinutes: 5,
+    targetMinutes: 3,
     preferredHosts: ['Maya', 'Devon', 'Marcus', 'Nora', 'Larry'],
   },
   {
@@ -71,7 +71,7 @@ export const ROUNDTABLE_TOPICS: RoundtableTopic[] = [
     premise:
       'Five hosts debate the explosion of vibe-coded apps, 12-star weekend repos, real engineering judgment, and how to separate genuinely useful open-source tools from AI-generated noise.',
     ratedR: false,
-    targetMinutes: 5,
+    targetMinutes: 3,
     preferredHosts: ['Nora', 'Vera', 'Claire', 'Anna', 'Larry'],
   },
   {
@@ -81,7 +81,7 @@ export const ROUNDTABLE_TOPICS: RoundtableTopic[] = [
     premise:
       'Five hosts confess the most absurd homelab over-engineering, rack-power bills, loud server fans, and weekend Proxmox migrations that spiraled into 4 AM emergencies.',
     ratedR: false,
-    targetMinutes: 5,
+    targetMinutes: 3,
     preferredHosts: ['Devon', 'Stuart', 'Anna', 'Claire', 'Larry'],
   },
 ];
@@ -291,6 +291,79 @@ export function parseRoundtableDialogue(raw: string, hosts: HostInfo[]): Roundta
   return out;
 }
 
+export function roundtableBudget(targetMinutes: number): {
+  clampedMinutes: number;
+  targetMinTurns: number;
+  targetMaxTurns: number;
+  hardMaxTurns: number;
+  hardMaxWords: number;
+  maxTokens: number;
+} {
+  const clampedMinutes = Math.max(2, Math.min(6, Math.round(Number(targetMinutes) || 3)));
+  if (clampedMinutes <= 3) {
+    return {
+      clampedMinutes,
+      targetMinTurns: 12,
+      targetMaxTurns: 16,
+      hardMaxTurns: 18,
+      hardMaxWords: 460,
+      maxTokens: 1050,
+    };
+  }
+  if (clampedMinutes <= 4) {
+    return {
+      clampedMinutes,
+      targetMinTurns: 16,
+      targetMaxTurns: 20,
+      hardMaxTurns: 22,
+      hardMaxWords: 580,
+      maxTokens: 1300,
+    };
+  }
+  return {
+    clampedMinutes,
+    targetMinTurns: 20,
+    targetMaxTurns: 26,
+    hardMaxTurns: 28,
+    hardMaxWords: 780,
+    maxTokens: 1650,
+  };
+}
+
+/**
+ * Hard mechanical cap on roundtable turns and total spoken words so a chatty
+ * local LLM can NEVER produce a 70-turn, 8-minute rambling loop.
+ */
+export function capRoundtableItems(
+  items: RoundtableStitchItem[],
+  hardMaxTurns: number,
+  hardMaxWords: number,
+): RoundtableStitchItem[] {
+  const out: RoundtableStitchItem[] = [];
+  let keptTurns = 0;
+  let keptWords = 0;
+
+  for (const item of items) {
+    if (item.kind === 'sfx') {
+      if (out.length > 0 && out[out.length - 1]?.kind !== 'sfx') {
+        out.push(item);
+      }
+      continue;
+    }
+    const words = item.text.trim().split(/\s+/).filter(Boolean).length;
+    if (keptTurns >= hardMaxTurns) break;
+    if (keptTurns >= 10 && keptWords + words > hardMaxWords) break;
+    out.push(item);
+    keptTurns += 1;
+    keptWords += words;
+  }
+
+  while (out.length > 0 && out[out.length - 1]?.kind === 'sfx') {
+    out.pop();
+  }
+  return out;
+}
+
 export async function buildRoundtableSegment(
   seq: number,
   topic: RoundtableTopic,
@@ -320,24 +393,26 @@ export async function buildRoundtableSegment(
     })
     .join('\n');
 
-  const isLongSevenMin = topic.targetMinutes >= 7;
+  const budget = roundtableBudget(topic.targetMinutes);
   const ratedRBlock = topic.ratedR
     ? `RATED-R LATE-NIGHT STUDIO HEAT (AUTHORIZED BY FRED):
 - Take the gloves ALL THE WAY OFF! Hosts can curse naturally (bullshit, damn, hell, shit, ass, pissed, fucking, goddamn) like five close friends tearing into each other on uncensored late-night FM radio.
 - Be hilarious, razor-sharp, petty, specific, and affectionate-but-brutal — ZERO slurs, ZERO hate speech, pure authentic comedy roast energy!`
     : `ENERGY: Lively, sharp, fast-moving 5-way late-night FM roundtable with genuine disagreement, quick interruptions, and zero corporate fluff.`;
 
-  const system = `You are writing a high-energy, hilarious 5-HOST LIVE RADIO ROUNDTABLE for NIX/FM (radio.nixfred.com).
+  const system = `You are writing a tight, punchy, high-energy ${budget.clampedMinutes}-MINUTE 5-HOST LIVE RADIO ROUNDTABLE for NIX/FM (radio.nixfred.com).
 
-ALL FIVE HOSTS IN THE STUDIO BOOTH (EVERY SINGLE ONE MUST SPEAK MULTIPLE TIMES!):
+ALL FIVE HOSTS IN THE STUDIO BOOTH (EVERY SINGLE ONE MUST SPEAK 2 TO 4 TIMES!):
 ${bios}
 
 ${ratedRBlock}
 
-FORMAT RULES (STRICT):
+FORMAT & PACING RULES (STRICT — DO NOT RAMBLE!):
+- LENGTH CAP (HARD RULE): Write EXACTLY ${budget.targetMinTurns} to ${budget.targetMaxTurns} short, punchy turns TOTAL (under ${budget.hardMaxWords} words total, roughly ${budget.clampedMinutes} minutes on air!). Keep every turn tight (1 to 2 crisp sentences). NEVER drag on, NEVER pad, NEVER loop!
+- ZERO REPEATED JOKES OR LOOPING LINES: Hit each roast, comeback, or metaphor ONCE and move forward — NEVER recycle the same gag (like repeating "tmux", "packets", "black hole", or "the void") across multiple turns. Build fast to a killer peak, then wrap cleanly!
 - EVERY spoken line MUST start with one of these EXACT 5 prefixes: ${hostLabels.map((l) => `"${l}: "`).join(', ')}.
 - Rotate briskly across ALL FIVE HOSTS so nobody disappears! Let hosts jump on each other's jokes, pile on, disagree, and roast each other AND the main subject.
-- Include 2 to 3 standalone [SFX:...] cues on their own lines per half using ONLY tags from:
+- Include 2 to 3 standalone [SFX:...] cues on their own lines using ONLY tags from:
   ${sfxPalette}
 - NEVER write stage directions like (laughs), (giggles), (excitedly), [chuckles], or *groans*.
 - REAL-WORLD LOGIC: Every everyday analogy or metaphor must make real-world physical sense (toasters make toast, fridges keep food cold).
@@ -346,50 +421,37 @@ FORMAT RULES (STRICT):
 - Current Omarchy Linux version is 4.6rc1. Larry was named January 8, 2026 (under 1 year old).
 - Speak crisp, natural, contractions-heavy spoken radio English with punchy pacing (!, ?, ...).`;
 
-  const actWordGoal = isLongSevenMin ? '560 to 680 words (15 to 18 rapid-fire turns)' : '400 to 500 words (12 to 14 turns)';
-  const minTurnsPerAct = isLongSevenMin ? 12 : 9;
-
-  const generateHalf = async (halfNum: 1 | 2, priorSummary: string): Promise<RoundtableStitchItem[]> => {
-    const prompt = [
-      buildCanonicalFactAnchor(),
-      opts.extraContext ? `\nLIVE STUDIO CONTEXT:\n${opts.extraContext}` : '',
-      `\nROUNDTABLE TITLE: ${topic.title}`,
-      `PREMISE: ${topic.premise}`,
-      opts.customPrompt ? `FRED'S DIRECT STUDIO ORDER: "${opts.customPrompt}"` : '',
-      halfNum === 1
-        ? `\nWRITE PART 1 OF 2 (${actWordGoal}): Open hot with all five hosts (${hosts.map((h) => h.name).join(', ')}) packed around the console! Every single one of the 5 hosts MUST get at least 2-3 killer lines in Part 1. End Part 1 mid-chaos on a cliffhanger joke or jab so Part 2 rolls straight into it with ZERO sign-off yet!`
-        : `\nWRITE PART 2 OF 2 (${actWordGoal}): Pick up IMMEDIATELY where Part 1 left off — DO NOT re-introduce the show! Keep escalating the roast/debate across all 5 hosts (${hosts.map((h) => h.name).join(', ')}), hit the funniest punchlines of the whole night, and on the final 2 turns wrap up with a rowdy 5-host sign-off back into NIX/FM (radio.nixfred.com)!\n\nLAST LINES OF PART 1 (CONTINUE SEAMLESSLY FROM HERE):\n${priorSummary}`,
-    ]
-      .filter(Boolean)
-      .join('\n');
-
-    let best: RoundtableStitchItem[] = [];
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      const raw = await deps.ollamaChat(system, prompt, 2400);
-      const parsed = parseRoundtableDialogue(raw, hosts);
-      const turns = parsed.filter((x) => x.kind === 'turn');
-      if (turns.length > best.filter((x) => x.kind === 'turn').length) best = parsed;
-      if (turns.length >= minTurnsPerAct) return parsed;
-      console.warn(`[roundtable] Part ${halfNum} attempt ${attempt}/3 short (${turns.length} turns) — retrying`);
-    }
-    return best;
-  };
+  const prompt = [
+    buildCanonicalFactAnchor(),
+    opts.extraContext ? `\nLIVE STUDIO CONTEXT:\n${opts.extraContext}` : '',
+    `\nROUNDTABLE TITLE: ${topic.title}`,
+    `PREMISE: ${topic.premise}`,
+    opts.customPrompt ? `FRED'S DIRECT STUDIO ORDER: "${opts.customPrompt}"` : '',
+    `\nWRITE THE COMPLETE, TIGHT ${budget.clampedMinutes}-MINUTE ROUNDTABLE NOW (${budget.targetMinTurns} to ${budget.targetMaxTurns} snappy turns, <= ${budget.hardMaxWords} words TOTAL): Open hot with all five hosts (${hosts.map((h) => h.name).join(', ')}) packed around the console, give EVERY host 2 to 4 sharp lines with ZERO repeated jokes, hit one hilarious climax, and close cleanly on the final 1-2 turns tossing straight back into NIX/FM (radio.nixfred.com)!`,
+  ]
+    .filter(Boolean)
+    .join('\n');
 
   console.log(
-    `[roundtable] Generating ${topic.targetMinutes}-min 5-host roundtable "${topic.title}" (hosts=${hosts.map((h) => `${h.name}:${h.voice}`).join(', ')})`,
+    `[roundtable] Generating tight ${budget.clampedMinutes}-min 5-host roundtable "${topic.title}" (cap=${budget.hardMaxTurns} turns / ${budget.hardMaxWords}w, hosts=${hosts.map((h) => `${h.name}:${h.voice}`).join(', ')})`,
   );
 
-  const part1 = await generateHalf(1, '');
-  const p1Turns = part1.filter((x): x is RoundtableStitchTurn => x.kind === 'turn');
-  const tailSummary = p1Turns
-    .slice(-4)
-    .map((t) => `${t.name.toUpperCase()}: ${t.text}`)
-    .join('\n');
-  const part2 = await generateHalf(2, tailSummary);
+  let best: RoundtableStitchItem[] = [];
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    const raw = await deps.ollamaChat(system, prompt, budget.maxTokens);
+    const parsed = parseRoundtableDialogue(raw, hosts);
+    const turns = parsed.filter((x) => x.kind === 'turn');
+    if (turns.length > best.filter((x) => x.kind === 'turn').length) best = parsed;
+    if (turns.length >= Math.min(10, budget.targetMinTurns)) {
+      best = parsed;
+      break;
+    }
+    console.warn(`[roundtable] Attempt ${attempt}/3 short (${turns.length} turns) — retrying`);
+  }
 
-  const combinedRaw = [...part1, ...part2];
+  const combinedRaw = capRoundtableItems(best, budget.hardMaxTurns, budget.hardMaxWords);
   const rawTurns = combinedRaw.filter((x): x is RoundtableStitchTurn => x.kind === 'turn');
-  if (rawTurns.length < 8) {
+  if (rawTurns.length < 6) {
     throw new Error(`Roundtable produced too few turns (${rawTurns.length})`);
   }
 

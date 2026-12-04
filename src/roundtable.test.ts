@@ -3,10 +3,13 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  capRoundtableItems,
   parseRoundtableDialogue,
   pickFiveRoundtableHosts,
   ROUNDTABLE_TOPICS,
+  roundtableBudget,
   RoundtableScheduler,
+  type RoundtableStitchItem,
 } from './roundtable.ts';
 
 describe('5-Host Studio Roundtable Engine', () => {
@@ -53,5 +56,31 @@ LARRY: I live on his server and even I think he needs a nap.
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+
+  test('roundtableBudget and capRoundtableItems strictly prevent 70-turn rambling roundtables', () => {
+    for (const t of ROUNDTABLE_TOPICS) {
+      expect(t.targetMinutes).toBeLessThanOrEqual(3);
+    }
+    const b = roundtableBudget(3);
+    expect(b.hardMaxTurns).toBe(18);
+    expect(b.hardMaxWords).toBe(460);
+
+    const bloated: RoundtableStitchItem[] = [];
+    for (let i = 0; i < 74; i++) {
+      if (i % 10 === 0) bloated.push({ kind: 'sfx', sfx: 'RADIO_STINGER' });
+      bloated.push({
+        kind: 'turn',
+        speaker: 'host1',
+        name: 'Devon',
+        voice: 'paul',
+        text: `Turn ${i + 1}: Devon grumbles about tmux and server logs across twenty crisp spoken words right here in the Atlanta booth.`,
+      });
+    }
+    const capped = capRoundtableItems(bloated, b.hardMaxTurns, b.hardMaxWords);
+    const keptTurns = capped.filter((x) => x.kind === 'turn');
+    expect(keptTurns.length).toBeLessThanOrEqual(18);
+    expect(keptTurns.length).toBeGreaterThanOrEqual(10);
+    expect(capped[capped.length - 1]?.kind).toBe('turn');
   });
 });
