@@ -129,4 +129,20 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
       expect(spoken).not.toMatch(/\bNAA\b/);
     }
   });
+
+  test('handles newly audited PocketTTS traps (kHz, psql, EQ, DST, MTU, IEEE, tailscale0, rav3ndust, pwned) and algorithmic fallbacks (rc3, Q4_K_M, camelCase, snake_case, *ctl)', () => {
+    const out1 = prepareForTts('Check kHz EQ and DSP over MTU on IEEE with psql and SQLite', 'am_eric');
+    expect(out1).toBe('Check kilohertz E Q and D S P over M T U on I triple E with P sequel and sequel light.');
+
+    const out2 = prepareForTts('Bind tailscale0 and eth0 on rc3 with Q4_K_M and Q80 quant', 'anna');
+    expect(out2).toBe('Bind Tail scale zero and eth zero on R C 3 with Q 4 K M and Q 8 zero quant.');
+
+    const out3 = prepareForTts('rav3ndust and P3N73S7 pwned strictNullChecks via prewarmSfxCache and virtctl plus foo_bar_baz', 'am_eric');
+    expect(out3).toBe('raven dust and pen test poaned strict null checks via prewarm S F X cache and virt control plus foo bar baz.');
+
+    // Known brand CamelCase stays intact & underscore lexicon rules now fire before snake_case cleanup
+    expect(prepareForTts('OpenAI on macOS and iPhone via wpa_supplicant', 'am_eric')).toBe(
+      'OpenAI on mac O S and eye phone via W P A supplicant.',
+    );
+  });
 });

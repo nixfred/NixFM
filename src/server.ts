@@ -932,7 +932,8 @@ async function moveNextSegmentToAiring(srcDir: string): Promise<{ path: string; 
   const oldFiles = (await readdir(AIRING_DIR)).filter((f) => f.endsWith('.mp3')).sort();
   let remaining = oldFiles.length;
   for (const fname of oldFiles) {
-    if (remaining <= 20) break;
+    // Keep ~45 recent airing MP3s (~90 min buffer) so the 10-minute NAS historical archiver never misses a single show
+    if (remaining <= 45) break;
     const stem = fname.replace(/\.mp3$/, '');
     if (protectedIds.has(stem)) continue;
     await rm(join(AIRING_DIR, fname), { force: true });
@@ -3348,12 +3349,23 @@ Bun.serve({
 
     if (path.startsWith('/clips/') && path.endsWith('.mp4')) {
       const rawStem = decodeURIComponent(path.slice('/clips/'.length, -4));
-      const tMatch = /^(.+)(-\d{2}s)$/.exec(rawStem);
+      const tMatch = /^(.+)-(\d{2})s$/.exec(rawStem);
       const baseClipId = tMatch ? tMatch[1]! : rawStem;
-      const suffix = tMatch ? tMatch[2]! : '';
+      const suffix = tMatch ? `-${tMatch[2]!}s` : '';
+      const teaserSec = tMatch ? Number(tMatch[2]!) : 0;
       const clip = await clipEngine.getClip(baseClipId);
-      const mp4Path = await clipEngine.getClipVideoPath(baseClipId, suffix);
-      if (!clip || !mp4Path) return new Response('Clip video not found', { status: 404 });
+      if (!clip) return new Response('Clip video not found', { status: 404 });
+      let mp4Path = await clipEngine.getClipVideoPath(baseClipId, suffix);
+      if (!mp4Path) {
+        // Older MP4 was offloaded to NAS to keep VM disk lean: transparently re-render on demand from cached MP3+JSON!
+        try {
+          const built = await clipEngine.createOrGetClipVideo(baseClipId, teaserSec);
+          mp4Path = built.mp4Path;
+        } catch {
+          mp4Path = null;
+        }
+      }
+      if (!mp4Path) return new Response('Clip video not found', { status: 404 });
       let dlName: string | undefined;
       if (url.searchParams.get('download') === '1') {
         const slug = String(clip.title || clip.clipId)

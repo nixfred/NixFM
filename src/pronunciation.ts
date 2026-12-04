@@ -40,6 +40,13 @@ const UNIT_RULES: Array<[RegExp, string]> = [
   [/\b(\d+(?:\.\d+)?)\s*GB\b/g, '$1 gigabytes'],
   [/\b(\d+(?:\.\d+)?)\s*MB\b/g, '$1 megabytes'],
   [/\b(\d+(?:\.\d+)?)\s*KB\b/g, '$1 kilobytes'],
+  // Bare unit abbreviations without a leading number (prevents PocketTTS saying "cuckerhertz" for kHz!)
+  [/\bkHz\b/g, 'kilohertz'],
+  [/\bMHz\b/g, 'megahertz'],
+  [/\bGHz\b/g, 'gigahertz'],
+  [/\bGbps\b/g, 'gigabits per second'],
+  [/\bMbps\b/g, 'megabits per second'],
+  [/\bkbps\b/g, 'kilobits per second'],
 ];
 
 export const TECH_LEXICON_COUNT = LEXICON_RULES.length;
@@ -314,18 +321,36 @@ const CORRECTIONS: Array<[RegExp, string]> = [
   // lowercase "naah" forces a clean open /ɑː/ ("naa", rhyming with "blah") across all 9 voices without
   // ever triggering ALL-CAPS letter spelling ("N-A-A"), while keeping transcript display intact ("nah").
   [/\bnah+\b/gi, 'naah'],
+  // Audited PocketTTS slang traps (raw "pwned" -> "pond", raw "ugh" -> "o")
+  [/\bpwned\b/gi, 'poaned'],
+  [/\bugh\b/gi, 'uhg'],
   ...UNIT_RULES,
   ...LEXICON_RULES,
 ];
 
 function smoothVersionsAndSymbols(text: string): string {
   let s = text;
-  // Release-candidate version strings: 4.6rc1 / v4.6.0-rc3 -> "4 point 6 R C 3"
+  // Release-candidate version strings: 4.6rc1 / v4.6.0-rc3 -> "4 point 6 R C 3", standalone rc3 -> "R C 3"
   s = s.replace(/\bv?(\d+)\.(\d+)(?:\.(\d+))?[- ]?rc(\d+)\b/gi, (_, maj: string, min: string, patch: string | undefined, rc: string) =>
     patch && patch !== '0'
       ? `${maj} point ${min} point ${patch} R C ${rc}`
       : `${maj} point ${min} R C ${rc}`,
   );
+  s = s.replace(/\brc(\d+)\b/gi, 'R C $1');
+  // Model quantization tags (covers both underscore and squashed forms like Q4_K_M / Q4KM / Q8_0 / Q80)
+  s = s.replace(/\bQ([2-8])_?K(?:_?([SML]|XL|XS))?\b/gi, (_, bits: string, tier: string | undefined) =>
+    tier ? `Q ${bits} K ${tier.toUpperCase()}` : `Q ${bits} K`,
+  );
+  s = s.replace(/\bQ([2-8])_?0\b/gi, 'Q $1 zero');
+  // Linux network interfaces (prevents PocketTTS saying "tailscaliu" for tailscale0!)
+  s = s.replace(/\b(tailscale|eth|wlan|wg|tun|tap|vmbr)(\d+)\b/gi, (_, iface: string, num: string) => {
+    const low = iface.toLowerCase();
+    const spokenNum = num === '0' ? 'zero' : num;
+    if (low === 'wlan') return `W lan ${spokenNum}`;
+    if (low === 'wg') return `wireguard ${spokenNum}`;
+    if (low === 'vmbr') return `V M bridge ${spokenNum}`;
+    return `${low} ${spokenNum}`;
+  });
   // Expand semantic/version strings: v2.14.3 -> "version 2 point 14 point 3", 6.12.1 -> "6 point 12 point 1"
   // (skip 4-octet IPv4 addresses like 127.0.0.1)
   s = s.replace(/\bv(\d+(?:\.\d+){1,2})\b/gi, (_, ver: string) => `version ${ver.replace(/\./g, ' point ')}`);
@@ -500,6 +525,49 @@ export function stripStageDirections(raw: string): string {
   return text;
 }
 
+const CAMEL_BRAND_ALLOWLIST = new Set([
+  'iphone', 'ipad', 'icloud', 'itunes', 'ebay', 'openai', 'github', 'youtube',
+  'javascript', 'typescript', 'postgresql', 'pytorch', 'devops', 'fastapi',
+  'duckdb', 'clickhouse', 'graphql', 'webrtc', 'webgpu', 'nixos', 'macos',
+  'ios', 'pcloud', 'ublock', 'mdns', 'ebpf', 'vllm', 'xai', 'airpods',
+  'blueferry', 'omasheets', 'omavoice', 'omadesign', 'omawrite', 'esphome',
+  'coredns', 'gnupg', 'chacha20', 'poly1305', 'glusterfs', 'system76',
+]);
+
+/**
+ * Algorithmic fallback for unseen tech/code tokens AFTER the main lexicon pass:
+ * - Splits snake_case identifiers ("foo_bar_baz" -> "foo bar baz")
+ * - Splits lower-start camelCase code identifiers ("strictNullChecks" -> "strict null checks")
+ * - Expands unknown Linux *ctl commands ("virtctl" -> "virt control")
+ */
+export function expandUnknownCodeIdentifiers(text: string): string {
+  let s = text;
+  // 1. Unknown snake_case identifiers -> clean spoken words
+  s = s.replace(/\b([A-Za-z0-9]+(?:_[A-Za-z0-9]+)+)\b/g, (m) => m.replace(/_+/g, ' '));
+  // 2. Strip any remaining stray standalone underscores
+  s = s.replace(/_/g, '');
+  // 3. Lowercase-initial camelCase code identifiers (e.g., strictNullChecks, startSec, prewarmSfxCache)
+  s = s.replace(/\b([a-z][a-z0-9]*[A-Z][A-Za-z0-9]*)\b/g, (word) => {
+    if (CAMEL_BRAND_ALLOWLIST.has(word.toLowerCase())) return word;
+    const parts = word
+      .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+      .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+      .split(/\s+/)
+      .map((p) => {
+        const low = p.toLowerCase();
+        if (low === 'sfx') return 'S F X';
+        if (low === 'url' || low === 'urls') return low === 'urls' ? 'U R Ls' : 'U R L';
+        if (low === 'sec') return 'sec';
+        if (low === 'id') return 'I D';
+        return low;
+      });
+    return parts.join(' ');
+  });
+  // 4. Unknown Linux *ctl CLI tools (e.g., virtctl -> "virt control")
+  s = s.replace(/\b([a-z]{3,14})ctl\b/g, '$1 control');
+  return s;
+}
+
 export function prepareForTts(raw: string, _voice = ''): string {
   let text = stripStageDirections(scrubNonLatinForSpeech(sanitizeStaleVersions(stripMarkdownLinks(raw))))
     .replace(/```[\s\S]*?```/g, ' ')
@@ -511,7 +579,9 @@ export function prepareForTts(raw: string, _voice = ''): string {
     .replace(/\s*(?:->|=>)\s*/g, ' to ')
     .replace(/\s*>=\s*/g, ' greater than or equal to ')
     .replace(/\s*<=\s*/g, ' less than or equal to ')
-    .replace(/[*_`#>~|]/g, '')
+    // Strip markdown formatting symbols while preserving internal snake_case underscores until after LEXICON_RULES
+    .replace(/(^|\s)_([^_\s][^_]*?)_(?=\s|$|[.,!?;:])/g, '$1$2')
+    .replace(/[*`#>~|]/g, '')
     .replace(/\[[^\]]{1,40}\]/g, ' ')
     .replace(/[—–]/g, ', ')
     .replace(/\bNIX\/FM\b/gi, 'Nix F M')
@@ -538,6 +608,7 @@ export function prepareForTts(raw: string, _voice = ''): string {
   for (const [re, rep] of CORRECTIONS) {
     text = text.replace(re, rep);
   }
+  text = expandUnknownCodeIdentifiers(text);
   text = fixLiveHomograph(text);
   return smoothBroadcastCadence(text);
 }

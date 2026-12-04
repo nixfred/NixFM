@@ -1,0 +1,11 @@
+[Unit]
+Description=Run NIX/FM automated pronunciation audit nightly at 04:15 ET
+
+[Timer]
+OnCalendar=*-*-* 04:15:00
+RandomizedDelaySec=120
+Persistent=true
+Unit=nixfm-pronunciation-audit.service
+
+[Install]
+WantedBy=timers.target

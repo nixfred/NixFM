@@ -1,0 +1,9 @@
+[Unit]
+Description=Archive ALL NIX/FM aired MP3s, clip MP4s/MP3s, JSONs, and art from VM 130 to ZFS NAS
+After=network-online.target
+
+[Service]
+Type=oneshot
+Nice=10
+IOSchedulingClass=idle
+ExecStart=/home/pi/nas/Projects/nixfm-radio/scripts/nixfm-archive-media.sh

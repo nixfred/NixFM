@@ -1,0 +1,189 @@
+#!/usr/bin/env bash
+# NIX/FM Historical Media Archiver (VM 130 -> ZFS NAS /home/pi/nas/Backups/nixfm-media)
+#
+# Saves ALL aired episodes (.mp3 + .json + .jpg art) and ALL generated clips (.mp4 + .mp3 + .json)
+# permanently onto the NAS in date-partitioned folders (YYYY-MM-DD/), additive-only (NEVER --delete on NAS!).
+#
+# To save VM 130's 24 GB disk space, heavy clip .mp4 videos older than KEEP_MP4_HOURS_VM (default 24h)
+# are reclaimed from VM 130 ONLY AFTER verifying exact byte size AND SHA-256 checksum match on NAS.
+# Lightweight clip .json + .mp3 remain on VM 130 so /library, /clip/:id, /feed.xml stay instant and
+# GET /clips/:id.mp4 transparently re-renders on demand if an older video URL is ever requested.
+
+set -euo pipefail
+
+VM_HOST="${VM_HOST:-pi@10.0.0.46}"
+VM_STATE="${VM_STATE:-/var/lib/nixfm}"
+NAS_ROOT="${NAS_ROOT:-/home/pi/nas}"
+DST_ROOT="${DST_ROOT:-${NAS_ROOT}/Backups/nixfm-media}"
+KEEP_MP4_HOURS_VM="${KEEP_MP4_HOURS_VM:-24}"
+PRUNE_VM_MP4="${PRUNE_VM_MP4:-1}"
+DRY_RUN=0
+
+for arg in "$@"; do
+  case "$arg" in
+    --dry-run) DRY_RUN=1 ;;
+    --no-prune) PRUNE_VM_MP4=0 ;;
+  esac
+done
+
+SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=10)
+
+# Safety guard: ensure NAS is genuinely mounted (never write to an empty local stub!)
+if ! mountpoint -q "${NAS_ROOT}" 2>/dev/null && [[ ! -d "${NAS_ROOT}/Backups" ]]; then
+  echo "[nixfm-archive-media] ERROR: NAS ${NAS_ROOT} not mounted/available" >&2
+  exit 1
+fi
+
+mkdir -p "${DST_ROOT}/episodes" "${DST_ROOT}/clips" "${DST_ROOT}/art" "${DST_ROOT}/.staging"
+LOCK_FILE="${DST_ROOT}/.archive.lock"
+exec 9>"${LOCK_FILE}"
+if ! flock -n 9; then
+  echo "[nixfm-archive-media] another archive run is already active; skipping"
+  exit 0
+fi
+
+# 1. Sync all segment artwork (additive-only, small ~130KB JPGs)
+if [[ "${DRY_RUN}" -eq 0 ]]; then
+  rsync -az --ignore-existing \
+    --include='*.jpg' --include='*.png' --include='*.webp' --exclude='*' \
+    -e "ssh ${SSH_OPTS[*]}" \
+    "${VM_HOST}:${VM_STATE}/art/" "${DST_ROOT}/art/"
+fi
+
+# 2. Archive ALL aired episodes (.mp3 + .json) from /var/lib/nixfm/airing into episodes/YYYY-MM-DD/
+EP_NEW=0
+EP_LIST="$(ssh "${SSH_OPTS[@]}" "${VM_HOST}" \
+  "find '${VM_STATE}/airing' -maxdepth 1 -type f \( -name '*.mp3' -o -name '*.json' \) -mmin +1 -printf '%TY-%Tm-%Td\t%s\t%f\n' 2>/dev/null | sort || true")"
+
+if [[ -n "${EP_LIST}" ]]; then
+  # Group missing files by date to minimize SSH/rsync overhead
+  declare -A EP_BY_DATE=()
+  while IFS=$'\t' read -r fdate fsize fname; do
+    [[ -z "${fname}" ]] && continue
+    target="${DST_ROOT}/episodes/${fdate}/${fname}"
+    if [[ -f "${target}" ]] && [[ "$(stat -c%s "${target}" 2>/dev/null || echo 0)" == "${fsize}" ]]; then
+      continue
+    fi
+    EP_BY_DATE["${fdate}"]+="${fname}"$'\n'
+  done <<< "${EP_LIST}"
+
+  for fdate in "${!EP_BY_DATE[@]}"; do
+    mkdir -p "${DST_ROOT}/episodes/${fdate}"
+    tmp_list="$(mktemp)"
+    printf '%s' "${EP_BY_DATE[${fdate}]}" > "${tmp_list}"
+    n_files="$(wc -l < "${tmp_list}")"
+    if [[ "${DRY_RUN}" -eq 1 ]]; then
+      echo "[nixfm-archive-media] DRY-RUN would archive ${n_files} episode file(s) -> episodes/${fdate}/"
+    else
+      rsync -az --partial --checksum --files-from="${tmp_list}" \
+        -e "ssh ${SSH_OPTS[*]}" \
+        "${VM_HOST}:${VM_STATE}/airing/" "${DST_ROOT}/episodes/${fdate}/"
+      EP_NEW=$((EP_NEW + n_files))
+    fi
+    rm -f "${tmp_list}"
+  done
+fi
+
+# 3. Archive ALL clips (.mp4 + .mp3 + .json) from /var/lib/nixfm/clips into clips/YYYY-MM-DD/
+CLIP_NEW=0
+CLIP_LIST="$(ssh "${SSH_OPTS[@]}" "${VM_HOST}" \
+  "find '${VM_STATE}/clips' -maxdepth 1 -type f \( -name '*.mp4' -o -name '*.mp3' -o -name '*.json' \) -mmin +1 -printf '%TY-%Tm-%Td\t%s\t%f\n' 2>/dev/null | sort || true")"
+
+if [[ -n "${CLIP_LIST}" ]]; then
+  declare -A CLIP_BY_DATE=()
+  while IFS=$'\t' read -r fdate fsize fname; do
+    [[ -z "${fname}" ]] && continue
+    target="${DST_ROOT}/clips/${fdate}/${fname}"
+    if [[ -f "${target}" ]] && [[ "$(stat -c%s "${target}" 2>/dev/null || echo 0)" == "${fsize}" ]]; then
+      continue
+    fi
+    CLIP_BY_DATE["${fdate}"]+="${fname}"$'\n'
+  done <<< "${CLIP_LIST}"
+
+  for fdate in "${!CLIP_BY_DATE[@]}"; do
+    mkdir -p "${DST_ROOT}/clips/${fdate}"
+    tmp_list="$(mktemp)"
+    printf '%s' "${CLIP_BY_DATE[${fdate}]}" > "${tmp_list}"
+    n_files="$(wc -l < "${tmp_list}")"
+    if [[ "${DRY_RUN}" -eq 1 ]]; then
+      echo "[nixfm-archive-media] DRY-RUN would archive ${n_files} clip file(s) -> clips/${fdate}/"
+    else
+      rsync -az --partial --checksum --files-from="${tmp_list}" \
+        -e "ssh ${SSH_OPTS[*]}" \
+        "${VM_HOST}:${VM_STATE}/clips/" "${DST_ROOT}/clips/${fdate}/"
+      CLIP_NEW=$((CLIP_NEW + n_files))
+    fi
+    rm -f "${tmp_list}"
+  done
+fi
+
+# 4. Safely reclaim heavy clip .mp4 files older than KEEP_MP4_HOURS_VM from VM 130
+#    ONLY AFTER verifying BOTH exact byte size AND exact SHA-256 checksum on NAS!
+PRUNED_COUNT=0
+PRUNED_BYTES=0
+if [[ "${PRUNE_VM_MP4}" -eq 1 ]]; then
+  MIN_AGE_MIN=$((KEEP_MP4_HOURS_VM * 60))
+  OLD_MP4S="$(ssh "${SSH_OPTS[@]}" "${VM_HOST}" \
+    "find '${VM_STATE}/clips' -maxdepth 1 -type f -name '*.mp4' -mmin +${MIN_AGE_MIN} -printf '%TY-%Tm-%Td\t%s\t%f\n' 2>/dev/null | sort || true")"
+
+  if [[ -n "${OLD_MP4S}" ]]; then
+    # Compute remote SHA-256 in a single batch SSH call for speed
+    declare -A REMOTE_META=()
+    REMOTE_PATHS=()
+    while IFS=$'\t' read -r fdate fsize fname; do
+      [[ -z "${fname}" ]] && continue
+      nas_file="${DST_ROOT}/clips/${fdate}/${fname}"
+      if [[ ! -f "${nas_file}" ]]; then
+        echo "[nixfm-archive-media] SKIP prune (missing on NAS): ${fname}" >&2
+        continue
+      fi
+      nas_size="$(stat -c%s "${nas_file}" 2>/dev/null || echo 0)"
+      if [[ "${nas_size}" != "${fsize}" ]] || [[ "${nas_size}" -lt 4096 ]]; then
+        echo "[nixfm-archive-media] SKIP prune (size mismatch vm=${fsize} nas=${nas_size}): ${fname}" >&2
+        continue
+      fi
+      REMOTE_META["${fname}"]="${fdate}|${fsize}|${nas_file}"
+      REMOTE_PATHS+=("${VM_STATE}/clips/${fname}")
+    done <<< "${OLD_MP4S}"
+
+    if [[ "${#REMOTE_PATHS[@]}" -gt 0 ]]; then
+      VERIFIED_TO_PRUNE=()
+      while IFS= read -r line; do
+        [[ -z "${line}" ]] && continue
+        r_sha="${line%% *}"
+        r_path="${line#*  }"
+        fname="$(basename "${r_path}")"
+        meta="${REMOTE_META[${fname}]:-}"
+        [[ -z "${meta}" ]] && continue
+        IFS='|' read -r fdate fsize nas_file <<< "${meta}"
+        l_sha="$(sha256sum "${nas_file}" | awk '{print $1}')"
+        if [[ "${r_sha}" == "${l_sha}" ]] && [[ -n "${l_sha}" ]]; then
+          VERIFIED_TO_PRUNE+=("${fname}")
+          PRUNED_BYTES=$((PRUNED_BYTES + fsize))
+          if [[ "${DRY_RUN}" -eq 0 ]]; then
+            printf '{"archivedAt":"%s","kind":"clip-mp4-offloaded","date":"%s","file":"%s","bytes":%s,"sha256":"%s","nasPath":"%s"}\n' \
+              "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${fdate}" "${fname}" "${fsize}" "${l_sha}" "${nas_file}" \
+              >> "${DST_ROOT}/archive-manifest.jsonl"
+          fi
+        else
+          echo "[nixfm-archive-media] ERROR SHA-256 mismatch for ${fname} (vm=${r_sha} nas=${l_sha}); refusing to delete!" >&2
+        fi
+      done < <(printf '%s\0' "${REMOTE_PATHS[@]}" | ssh "${SSH_OPTS[@]}" "${VM_HOST}" "xargs -0 sha256sum")
+
+      if [[ "${#VERIFIED_TO_PRUNE[@]}" -gt 0 ]]; then
+        if [[ "${DRY_RUN}" -eq 1 ]]; then
+          echo "[nixfm-archive-media] DRY-RUN would prune ${#VERIFIED_TO_PRUNE[@]} SHA-256-verified old MP4(s) from VM 130 ($((PRUNED_BYTES / 1048576)) MB)"
+        else
+          printf '%s\0' "${VERIFIED_TO_PRUNE[@]}" | ssh "${SSH_OPTS[@]}" "${VM_HOST}" "cd '${VM_STATE}/clips' && xargs -0 rm -f --"
+          PRUNED_COUNT="${#VERIFIED_TO_PRUNE[@]}"
+        fi
+      fi
+    fi
+  fi
+fi
+
+EP_TOTAL="$(find "${DST_ROOT}/episodes" -type f -name '*.mp3' | wc -l)"
+MP4_TOTAL="$(find "${DST_ROOT}/clips" -type f -name '*.mp4' | wc -l)"
+MP3_CLIP_TOTAL="$(find "${DST_ROOT}/clips" -type f -name '*.mp3' | wc -l)"
+TOTAL_SIZE="$(du -sh "${DST_ROOT}" | awk '{print $1}')"
+echo "[nixfm-archive-media] done: +${EP_NEW} episode files, +${CLIP_NEW} clip files archived | pruned ${PRUNED_COUNT} VM MP4s ($((PRUNED_BYTES / 1048576)) MB freed) | NAS archive totals: ${EP_TOTAL} episodes, ${MP4_TOTAL} MP4s, ${MP3_CLIP_TOTAL} clip MP3s (${TOTAL_SIZE})"

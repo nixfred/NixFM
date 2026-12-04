@@ -1,0 +1,8 @@
+[Unit]
+Description=Run nightly NIX/FM PocketTTS + GPU Whisper Pronunciation Audit and save HTML report to NAS
+After=network-online.target
+
+[Service]
+Type=oneshot
+Nice=10
+ExecStart=/usr/bin/bash -lc 'mkdir -p /home/pi/nas/Backups/nixfm-media/audits && ssh -o BatchMode=yes -o LogLevel=ERROR pi@10.0.0.46 "cd /opt/nixfm/app && /home/pi/.bun/bin/bun run scripts/pronunciation-audit.ts --all --limit 8 --out /var/lib/nixfm/pronunciation-audit-latest.html" && D=$(date +%Y-%m-%d) && scp -q -o BatchMode=yes -o LogLevel=ERROR pi@10.0.0.46:/var/lib/nixfm/pronunciation-audit-latest.html /home/pi/nas/Backups/nixfm-media/audits/$D.html && scp -q -o BatchMode=yes -o LogLevel=ERROR pi@10.0.0.46:/var/lib/nixfm/pronunciation-audit-latest.json /home/pi/nas/Backups/nixfm-media/audits/$D.json && cp /home/pi/nas/Backups/nixfm-media/audits/$D.html /home/pi/nas/Backups/nixfm-media/audits/latest.html'

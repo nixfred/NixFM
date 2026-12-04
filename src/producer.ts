@@ -52,6 +52,11 @@ import {
 } from './station-deepdive.ts';
 import { buildStationIdSegment, StationIdScheduler, type StationIdDeps } from './station-id.ts';
 import {
+  getHostBoothEqFilter,
+  planBroadcastMixTimeline,
+  type MixTurnCandidate,
+} from './studio-mix.ts';
+import {
   buildUpstreamOmarchyQaGrounding,
   formatSpokenOmarchyVersion,
   isUpstreamOmarchyQuestion,
@@ -1049,21 +1054,19 @@ async function stitchSpokenMp3Inner(
   outMp3: string,
 ): Promise<{ durationSec: number; timeline: TranscriptLine[]; sfxCount: number }> {
   await mkdir(workDir, { recursive: true });
-  const gapNormal = join(workDir, 'gap-normal.wav');
-  const gapQuick = join(workDir, 'gap-quick.wav');
-  const gapSnap = join(workDir, 'gap-snap.wav');
-  const gapSfx = join(workDir, 'gap-sfx.wav');
-  // Stereo 24 kHz studio gaps with natural human conversational breathing between turns
-  await Promise.all([
-    runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=stereo', '-t', '0.22', gapNormal]),
-    runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=stereo', '-t', '0.15', gapQuick]),
-    runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=stereo', '-t', '0.09', gapSnap]),
-    runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=24000:cl=stereo', '-t', '0.11', gapSfx]),
-  ]);
 
-  const concatEntries: string[] = [];
-  const timeline: TranscriptLine[] = [];
-  let cursor = 0;
+  interface StagedMixClip {
+    path: string;
+    candidate: MixTurnCandidate;
+    timelineMeta?: {
+      speaker: string;
+      name: string;
+      voice: string;
+      text: string;
+    };
+  }
+
+  const stagedClips: StagedMixClip[] = [];
   let turnIdx = 0;
   let sfxIdx = 0;
 
@@ -1098,25 +1101,19 @@ async function stitchSpokenMp3Inner(
       ]);
       const dur = await probeDuration(ringWav);
       if (dur > 0.1) {
-        concatEntries.push(`file '${ringWav}'`);
-        cursor += dur;
-        concatEntries.push(`file '${gapSfx}'`);
-        cursor += 0.11;
+        stagedClips.push({ path: ringWav, candidate: { kind: 'phoneRing', durationSec: dur } });
       }
       continue;
     }
     if (it.kind === 'rawAudio') {
       // Real FM phone-caller voice clip spliced directly onto the broadcast timeline!
-      // Add a crisp 45ms studio console line-open click right before the caller speaks,
-      // mix subtle authentic FM telephone-hybrid ambience underneath, and keep tight 0.09s handoff into Larry!
       const clickWav = join(workDir, `line-open-${sfxIdx++}.wav`);
       const callerStereo = join(workDir, `caller-${String(turnIdx++).padStart(2, '0')}.wav`);
       const clickDur = await renderSfxWav('MIC_SWITCH', clickWav).catch(() => 0);
       if (clickDur > 0.02) {
         const clickStereo = join(workDir, `line-open-st-${sfxIdx}.wav`);
         await runCmd(['ffmpeg', '-y', '-v', 'error', '-i', clickWav, '-af', 'volume=0.55,pan=stereo|c0=0.50*c0|c1=0.50*c0', '-ar', '24000', '-ac', '2', clickStereo]);
-        concatEntries.push(`file '${clickStereo}'`);
-        cursor += clickDur;
+        stagedClips.push({ path: clickStereo, candidate: { kind: 'sfx', durationSec: clickDur } });
       }
       await runCmd([
         'ffmpeg', '-y', '-v', 'error', '-i', it.audioPath,
@@ -1126,22 +1123,11 @@ async function stitchSpokenMp3Inner(
       const dur = await probeDuration(callerStereo);
       console.log(`[call-in-stitch] spliced caller audio (${it.name}): ${dur.toFixed(2)}s`);
       if (dur > 0.2) {
-        const startSec = Number(cursor.toFixed(2));
-        cursor += dur;
-        timeline.push({
-          speaker: it.speaker,
-          name: it.name,
-          voice: 'caller',
-          text: it.text,
-          startSec,
-          endSec: Number(cursor.toFixed(2)),
+        stagedClips.push({
+          path: callerStereo,
+          candidate: { kind: 'rawAudio', speaker: it.speaker, text: it.text, durationSec: dur },
+          timelineMeta: { speaker: it.speaker, name: it.name, voice: 'caller', text: it.text },
         });
-        concatEntries.push(`file '${callerStereo}'`);
-        if (i < items.length - 1) {
-          // Natural 0.22s studio handoff so Larry never steps on the caller's last syllable
-          concatEntries.push(`file '${gapNormal}'`);
-          cursor += 0.22;
-        }
       }
       continue;
     }
@@ -1150,12 +1136,7 @@ async function stitchSpokenMp3Inner(
       const sfxStereo = join(workDir, `sfx-${String(sfxIdx++).padStart(2, '0')}-${it.sfx}.wav`);
       const dur = await renderSfxWav(it.sfx, sfxMono);
       await runCmd(['ffmpeg', '-y', '-i', sfxMono, '-af', 'pan=stereo|c0=0.50*c0|c1=0.50*c0', '-ar', '24000', '-ac', '2', sfxStereo]);
-      concatEntries.push(`file '${sfxStereo}'`);
-      cursor += dur;
-      if (i < items.length - 1) {
-        concatEntries.push(`file '${gapSfx}'`);
-        cursor += 0.11;
-      }
+      stagedClips.push({ path: sfxStereo, candidate: { kind: 'sfx', durationSec: dur } });
       continue;
     }
 
@@ -1163,64 +1144,106 @@ async function stitchSpokenMp3Inner(
     const turnStereo = join(workDir, `turn-${String(turnIdx++).padStart(2, '0')}.wav`);
     void setPipelineStage('voicing', `Voicing ${it.name} (${turnIdx}/${totalTurns}) + local GPU art...`);
     const dur = await synthesizeTurn(it.text, it.voice, turnMono);
-    // Subtle stereo studio console panning (Host 1 -10% L, Host 2 +10% R) + Kokoro am_eric studio booth EQ match
+    // Subtle stereo studio console panning (Host 1 -10% L, Host 2 +10% R) + per-host Shure SM7B/RE20 booth EQ
     const panFilter =
       it.speaker === 'host1'
         ? 'pan=stereo|c0=0.55*c0|c1=0.45*c0'
         : it.speaker === 'host2'
           ? 'pan=stereo|c0=0.45*c0|c1=0.55*c0'
           : 'pan=stereo|c0=0.50*c0|c1=0.50*c0';
-    // Level-neutral studio broadcast EQ across ALL hosts (every voice enters leveled to Devon at -19.0 LUFS
-    // from tts.py, so uniform gentle de-ess + warmth EQ keeps every host locked at identical on-air volume!)
-    const boothFilter = `highpass=f=70,equalizer=f=200:t=q:w=1.0:g=1.2,equalizer=f=4800:t=q:w=1.8:g=-1.6,equalizer=f=7000:t=q:w=1.6:g=-1.2,${panFilter}`;
+    const boothFilter = getHostBoothEqFilter(it.voice, panFilter);
     await runCmd(['ffmpeg', '-y', '-i', turnMono, '-af', boothFilter, '-ar', '24000', '-ac', '2', turnStereo]);
 
-    const startSec = Number(cursor.toFixed(2));
-    cursor += dur;
-    timeline.push({
-      speaker: it.speaker,
-      name: it.name,
-      voice: it.voice,
-      text: it.text,
-      startSec,
-      endSec: Number(cursor.toFixed(2)),
+    stagedClips.push({
+      path: turnStereo,
+      candidate: { kind: 'turn', speaker: it.speaker, text: it.text, durationSec: dur },
+      timelineMeta: { speaker: it.speaker, name: it.name, voice: it.voice, text: it.text },
     });
-    concatEntries.push(`file '${turnStereo}'`);
-    if (i < items.length - 1) {
-      const nextItem = items[i + 1];
-      const nextIsSfx = nextItem?.kind === 'sfx';
-      const isSnapReaction = nextItem?.kind === 'turn' && nextItem.text.length <= 52;
-      const isQuickCue = it.text.length < 95 || it.text.endsWith('?') || it.text.endsWith('!');
-      if (nextIsSfx) {
-        concatEntries.push(`file '${gapSfx}'`);
-        cursor += 0.11;
-      } else if (isSnapReaction) {
-        concatEntries.push(`file '${gapSnap}'`);
-        cursor += 0.09;
-      } else if (isQuickCue) {
-        concatEntries.push(`file '${gapQuick}'`);
-        cursor += 0.15;
-      } else {
-        concatEntries.push(`file '${gapNormal}'`);
-        cursor += 0.22;
-      }
+  }
+
+  if (stagedClips.length === 0) {
+    throw new Error('stitchSpokenMp3 received zero renderable clips');
+  }
+
+  const { placements, totalDurationSec } = planBroadcastMixTimeline(stagedClips.map((c) => c.candidate));
+  const timeline: TranscriptLine[] = [];
+  for (let i = 0; i < stagedClips.length; i++) {
+    const clip = stagedClips[i]!;
+    const pl = placements[i]!;
+    if (clip.timelineMeta) {
+      timeline.push({
+        speaker: clip.timelineMeta.speaker,
+        name: clip.timelineMeta.name,
+        voice: clip.timelineMeta.voice,
+        text: clip.timelineMeta.text,
+        startSec: Number(pl.startSec.toFixed(2)),
+        endSec: Number(pl.endSec.toFixed(2)),
+      });
     }
   }
 
-  const listFile = join(workDir, 'concat.txt');
-  await writeFile(listFile, concatEntries.join('\n') + '\n');
   const stagedMp3 = join(workDir, 'out.mp3');
-
   void setPipelineStage('mastering', 'Mastering broadcast audio to -16 LUFS stereo...');
-  // Stitch with studio mic warmth/clarity/de-ess EQ + gentle compression + -16 LUFS broadcast loudnorm
+
+  // Timeline mix with continuous ultra-subtle warm studio room tone (-57 dBFS) + natural conversational micro-overlaps!
+  const bedDur = Math.max(0.5, totalDurationSec + 0.14);
+  const ffmpegInputs: string[] = [
+    '-f', 'lavfi', '-i', `anoisesrc=color=pink:r=24000:a=0.0014:d=${bedDur.toFixed(3)}`,
+  ];
+  const filterParts: string[] = [
+    `[0:a]lowpass=f=480,highpass=f=60,aformat=channel_layouts=stereo[room]`,
+  ];
+  const mixInputs: string[] = ['[room]'];
+
+  for (let i = 0; i < stagedClips.length; i++) {
+    const clip = stagedClips[i]!;
+    const pl = placements[i]!;
+    const inIdx = i + 1;
+    const delayMs = Math.max(0, Math.round(pl.startSec * 1000));
+    ffmpegInputs.push('-i', clip.path);
+    filterParts.push(`[${inIdx}:a]adelay=${delayMs}|${delayMs}[c${i}]`);
+    mixInputs.push(`[c${i}]`);
+  }
+
+  filterParts.push(
+    `${mixInputs.join('')}amix=inputs=${mixInputs.length}:duration=first:dropout_transition=0:normalize=0,${BROADCAST_VOICE_MASTER_AF}[out]`,
+  );
+  const filterScript = join(workDir, 'mix.ffm');
+  await writeFile(filterScript, filterParts.join(';\n') + '\n');
+
   const { code, stderr } = await runCmd([
-    'ffmpeg', '-y',
-    '-f', 'concat', '-safe', '0', '-i', listFile,
-    '-af', BROADCAST_VOICE_MASTER_AF,
+    'ffmpeg', '-y', '-v', 'error',
+    ...ffmpegInputs,
+    '-filter_complex_script', filterScript,
+    '-map', '[out]',
     '-ar', '44100', '-ac', '2', '-c:a', 'libmp3lame', '-b:a', '192k',
     stagedMp3,
   ]);
-  if (code !== 0) throw new Error(`ffmpeg stitch failed: ${stderr.slice(-300)}`);
+  if (code !== 0) {
+    console.warn(`[studio-mix] timeline amix failed (${stderr.slice(-180)}), falling back to sequential concat`);
+    const listFile = join(workDir, 'concat.txt');
+    const gapWav = join(workDir, 'gap-fallback.wav');
+    await runCmd([
+      'ffmpeg', '-y', '-v', 'error',
+      '-f', 'lavfi', '-i', 'anoisesrc=color=pink:r=24000:a=0.0014:d=0.16',
+      '-af', 'lowpass=f=480,highpass=f=60,aformat=channel_layouts=stereo',
+      '-ar', '24000', '-ac', '2', gapWav,
+    ]);
+    const concatEntries: string[] = [];
+    for (let i = 0; i < stagedClips.length; i++) {
+      concatEntries.push(`file '${stagedClips[i]!.path}'`);
+      if (i < stagedClips.length - 1) concatEntries.push(`file '${gapWav}'`);
+    }
+    await writeFile(listFile, concatEntries.join('\n') + '\n');
+    const fb = await runCmd([
+      'ffmpeg', '-y', '-v', 'error',
+      '-f', 'concat', '-safe', '0', '-i', listFile,
+      '-af', BROADCAST_VOICE_MASTER_AF,
+      '-ar', '44100', '-ac', '2', '-c:a', 'libmp3lame', '-b:a', '192k',
+      stagedMp3,
+    ]);
+    if (fb.code !== 0) throw new Error(`ffmpeg stitch failed: ${fb.stderr.slice(-300)}`);
+  }
 
   const durationSec = await probeDuration(stagedMp3);
   if (durationSec <= 0) throw new Error('ffmpeg stitch produced unreadable audio');

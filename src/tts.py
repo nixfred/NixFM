@@ -273,42 +273,110 @@ def to_wav(arr: np.ndarray, sr: int) -> bytes:
     return buf.getvalue()
 
 
-def split_sentences_for_prosody(text: str, max_single: int = 125) -> list[str]:
-    """Split multi-sentence turns on sentence boundaries so both PocketTTS and Larry (Kokoro)
-    preserve expressive inflection, dynamic pacing, and natural human breathing."""
+def _estimate_tokens(s: str) -> int:
+    """Conservative BPE token estimate for PocketTTS's 50-token chunk limit
+    (accounts for punctuation, contractions, hyphenated tech words, and numbers)."""
+    words = re.findall(r"[A-Za-z0-9]+|[^\sA-Za-z0-9]", s)
+    return int(len(words) * 1.38)
+
+
+def _split_long_clause(sentence: str, max_tokens: int = 34, max_chars: int = 138) -> list[tuple[str, bool]]:
+    """Recursively split a long sentence at natural human clause boundaries so PocketTTS
+    NEVER hits its 50-token ceiling (where it warns 'generation may skip words').
+    Returns [(chunk_text, is_internal_clause_split), ...]."""
+    s = re.sub(r"\s+", " ", sentence).strip()
+    if not s:
+        return []
+    if _estimate_tokens(s) <= max_tokens and len(s) <= max_chars:
+        return [(s, False)]
+
+    mid = len(s) // 2
+    # Try progressively softer natural break points closest to the middle of the sentence
+    split_patterns = [
+        r"(?<=[;:…])\s+",
+        r"\s+(?:--|—|–|-)\s+",
+        r"(?<=,)\s+",
+        r"\s+(?=(?:and|but|so|because|while|which|though|although|yet|or|when|where|if|unless|while)\b)",
+    ]
+    for pat in split_patterns:
+        matches = list(re.finditer(pat, s))
+        candidates = [m for m in matches if m.start() >= 22 and (len(s) - m.end()) >= 18]
+        if candidates:
+            best = min(candidates, key=lambda m: abs(m.start() - mid))
+            left = s[: best.start()].strip()
+            right = s[best.end() :].strip()
+            if left and right:
+                left_parts = _split_long_clause(left, max_tokens=max_tokens, max_chars=max_chars)
+                right_parts = _split_long_clause(right, max_tokens=max_tokens, max_chars=max_chars)
+                # Mark the boundary between left and right as a short internal clause breath
+                if left_parts:
+                    txt, _ = left_parts[-1]
+                    left_parts[-1] = (txt, True)
+                return left_parts + right_parts
+
+    # Last-resort word-boundary split for totally unpunctuated run-on sentences
+    words = s.split(" ")
+    if len(words) > 6:
+        cut = len(words) // 2
+        left = " ".join(words[:cut]).strip()
+        right = " ".join(words[cut:]).strip()
+        left_parts = _split_long_clause(left, max_tokens=max_tokens, max_chars=max_chars)
+        right_parts = _split_long_clause(right, max_tokens=max_tokens, max_chars=max_chars)
+        if left_parts:
+            txt, _ = left_parts[-1]
+            left_parts[-1] = (txt, True)
+        return left_parts + right_parts
+    return [(s, False)]
+
+
+def split_sentences_for_prosody(text: str, max_single: int = 132, max_tokens: int = 34) -> list[tuple[str, bool]]:
+    """Split multi-sentence turns on sentence boundaries (including Unicode ellipsis …)
+    AND split overly long clauses so both PocketTTS and Kokoro preserve expressive inflection,
+    natural human breathing, and ZERO >50-token skipped-word warnings.
+    Returns list of (chunk_text, is_clause_pause_after)."""
     clean = re.sub(r"\s+", " ", text).strip()
-    if len(clean) <= max_single and not re.search(r"[.!?]\s+\S", clean):
-        return [clean]
-    raw_parts = [p.strip() for p in re.split(r"(?<=[.!?])\s+", clean) if p.strip()]
-    if len(raw_parts) <= 1:
-        return [clean]
+    if not clean:
+        return []
+    # Split on full sentence stops including Unicode ellipsis … (prevents 70-token PocketTTS runs)
+    raw_parts = [p.strip() for p in re.split(r"(?<=[.!?…])\s+", clean) if p.strip()]
+    if not raw_parts:
+        raw_parts = [clean]
+
     merged: list[str] = []
     for part in raw_parts:
         # Keep exclamations, questions, and expressive beats separate so each gets its own prosody contour!
-        prev_expressive = bool(merged and merged[-1].endswith(("?", "!", "...")))
+        prev_expressive = bool(merged and merged[-1].endswith(("?", "!", "...", "…")))
+        cand = f"{merged[-1]} {part}" if merged else part
         if (
             merged
             and not prev_expressive
             and (len(part) < 22 or len(merged[-1]) < 22)
-            and (len(merged[-1]) + 1 + len(part) <= 145)
+            and len(cand) <= max_single
+            and _estimate_tokens(cand) <= max_tokens
         ):
-            merged[-1] = f"{merged[-1]} {part}"
+            merged[-1] = cand
         else:
             merged.append(part)
-    return merged
+
+    final_chunks: list[tuple[str, bool]] = []
+    for sentence in merged:
+        final_chunks.extend(_split_long_clause(sentence, max_tokens=max_tokens, max_chars=max_single + 20))
+    return final_chunks
 
 
-def breath_gap_sec(sentence: str) -> float:
-    """Natural human inter-sentence breath timing driven by punctuation and sentence length."""
+def breath_gap_sec(sentence: str, is_clause_split: bool = False) -> float:
+    """Natural human inter-sentence and inter-clause breath timing driven by punctuation."""
     s = sentence.strip()
-    if s.endswith("..."):
-        return 0.22
+    if is_clause_split:
+        return 0.075 if s.endswith((",", ";", ":")) else 0.065
+    if s.endswith(("...", "…")):
+        return 0.20
     if s.endswith("?"):
-        return 0.185
+        return 0.18
     if s.endswith("!"):
         return 0.125
     if len(s) > 110:
-        return 0.17
+        return 0.165
     return 0.145
 
 
@@ -338,11 +406,11 @@ def render_kokoro_expressive(text: str, kv: str, base_speed: float, lang: str) -
     use_larry_blend = kv == "am_eric" and bool(larry_styles)
     eff_speed = float(street_pack["speed"]) if street_pack else float(base_speed)
     eff_lang = str(street_pack["lang"]) if street_pack else lang
-    chunks = split_sentences_for_prosody(text, max_single=140)
+    chunks = split_sentences_for_prosody(text, max_single=132, max_tokens=34)
     pieces: list[np.ndarray] = []
     sr_out = 24000
 
-    for idx, chunk in enumerate(chunks):
+    for idx, (chunk, is_clause) in enumerate(chunks):
         s_clean = chunk.strip()
         is_excl = s_clean.endswith("!")
         is_q = s_clean.endswith("?")
@@ -392,7 +460,7 @@ def render_kokoro_expressive(text: str, kv: str, base_speed: float, lang: str) -
             chunk_arr = np.clip(chunk_arr * 1.08, -0.94, 0.94)
         pieces.append(chunk_arr)
         if idx < len(chunks) - 1:
-            pieces.append(make_room_breath_gap(sr_out, breath_gap_sec(s_clean)))
+            pieces.append(make_room_breath_gap(sr_out, breath_gap_sec(s_clean, is_clause)))
 
     combined = np.concatenate(pieces) if pieces else np.zeros(int(sr_out * 0.2), dtype=np.float32)
     tag = f"kokoro:{kv}{'+blend' if (use_larry_blend or street_pack) else ''}@{eff_speed:.2f}x(chunks={len(chunks)})"
@@ -422,23 +490,24 @@ def render_wav(text: str, voice: str = "am_eric", speed: float = 0.92, temp: flo
                     state = pocket_model.get_state_for_audio_prompt(pocket_key)
                     pocket_states[pocket_key] = state
                 sr = int(pocket_model.sample_rate)
-                chunks = split_sentences_for_prosody(text, max_single=165)
+                chunks = split_sentences_for_prosody(text, max_single=132, max_tokens=34)
                 if len(chunks) == 1:
-                    pocket_model.temp = adaptive_sentence_temp(chunks[0], temp)
-                    audio = pocket_model.generate_audio(state, chunks[0])
+                    chunk_text = chunks[0][0]
+                    pocket_model.temp = adaptive_sentence_temp(chunk_text, temp)
+                    audio = pocket_model.generate_audio(state, chunk_text)
                     if hasattr(audio, "detach"):
                         audio = audio.detach().cpu().numpy()
                     return to_wav(audio, sr), f"pocket:{pocket_key}@t={pocket_model.temp:.2f}"
 
                 pieces: list[np.ndarray] = []
-                for idx, chunk in enumerate(chunks):
+                for idx, (chunk, is_clause) in enumerate(chunks):
                     pocket_model.temp = adaptive_sentence_temp(chunk, temp)
                     a = pocket_model.generate_audio(state, chunk)
                     if hasattr(a, "detach"):
                         a = a.detach().cpu().numpy()
                     pieces.append(trim_and_polish(a, sr))
                     if idx < len(chunks) - 1:
-                        pieces.append(make_room_breath_gap(sr, breath_gap_sec(chunk)))
+                        pieces.append(make_room_breath_gap(sr, breath_gap_sec(chunk, is_clause)))
                 combined = np.concatenate(pieces) if pieces else np.zeros(int(sr * 0.2), dtype=np.float32)
                 return to_wav(combined, sr), f"pocket:{pocket_key}@chunks={len(chunks)}"
             except Exception as exc:

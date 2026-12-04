@@ -1,0 +1,11 @@
+[Unit]
+Description=Archive NIX/FM MP3/MP4 media from VM 130 to ZFS NAS every 10 minutes
+
+[Timer]
+OnCalendar=*:0/10
+RandomizedDelaySec=20
+Persistent=true
+Unit=nixfm-archive-media.service
+
+[Install]
+WantedBy=timers.target
