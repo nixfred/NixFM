@@ -1,0 +1,20 @@
+name = "nixfm-edge-guard"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+account_id = "b120e63874f8f8e9d75db4c1bf65a766"
+
+routes = [
+  { pattern = "radio.nixfred.com/*", zone_name = "nixfred.com" },
+  { pattern = "nixfm.nixfred.com/*", zone_name = "nixfred.com" },
+]
+
+[vars]
+# "auto"  = transparent pass-through while online; auto-serves upgrade page on 530/52x/502-504/timeout
+# "force" = immediately serves upgrade page from Cloudflare Edge without contacting origin
+MAINTENANCE_MODE = "auto"
+ETA_MINUTES = "15"
+ETA_EPOCH = "0"
+UPGRADE_BADGE = "MODEM & NETWORK UPGRADE"
+UPGRADE_HEADLINE = "We're down for upgrades."
+UPGRADE_SUBHEAD = "Back on air in ~15 minutes."
+UPGRADE_BODY = "Upgrading the Atlanta studio internet modem right now so NIX/FM 2.0, Channel 2 Omarchy Radio, and our live streams run even faster and rock-solid. Leave this tab open and we'll tune you straight back in automatically the second the signal returns."
