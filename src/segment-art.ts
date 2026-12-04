@@ -69,6 +69,63 @@ async function runCmdBytes(args: string[]): Promise<{ code: number; stdout: Uint
   return { code, stdout: new Uint8Array(stdoutBuf), stderr };
 }
 
+export interface MossStatusSnapshot {
+  busy?: boolean;
+  source?: string | null;
+  stage?: string;
+  step?: number;
+  total_steps?: number;
+  elapsed_s?: number;
+  eta_s?: number | null;
+  queue_depth?: number;
+  radio_waiting?: number;
+  radio_priority?: boolean;
+}
+
+/**
+ * Decide whether NIX/FM should yield local MOSS artwork in 0ms rather than stalling the
+ * broadcast producer behind a long interactive Studio render (Crisp HD / HD+ / Ultra 2M).
+ *
+ * When MOSS is idle OR an active Studio render is finishing within <=45s, NIX/FM enters
+ * CT 300's Priority-0 express lane (jumping ahead of every other queued Studio user!).
+ */
+export function shouldYieldMossToStudio(status: MossStatusSnapshot | null | undefined): {
+  yield: boolean;
+  reason: string;
+} {
+  if (!status || !status.busy) {
+    return { yield: false, reason: 'idle' };
+  }
+  if (status.source === 'gradio') {
+    return { yield: false, reason: 'radio-active' };
+  }
+  const stage = String(status.stage || '').toLowerCase();
+  if (stage === 'decode' || stage === 'saving' || stage === 'complete') {
+    return { yield: false, reason: 'studio-finishing-now' };
+  }
+  if (typeof status.eta_s === 'number' && Number.isFinite(status.eta_s) && status.eta_s <= 45) {
+    return { yield: false, reason: 'short-eta-express-lane' };
+  }
+  const totalSteps = Number(status.total_steps || 0);
+  const elapsed = Number(status.elapsed_s || 0);
+  if (totalSteps > 0 && totalSteps <= 20 && elapsed >= 25) {
+    return { yield: false, reason: 'draft-nearly-done' };
+  }
+  return { yield: true, reason: 'studio-long-render' };
+}
+
+async function fetchMossStatus(): Promise<MossStatusSnapshot | null> {
+  try {
+    const res = await fetch(`${MOSS_URL}/image/api/status`, {
+      signal: AbortSignal.timeout(2000),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as MossStatusSnapshot;
+  } catch {
+    return null;
+  }
+}
+
 export interface ArtHealthReport {
   ok: boolean;
   reason: string | null;
@@ -402,6 +459,24 @@ export class SegmentArtEngine {
             };
           }
         }
+      }
+
+      // 5ms preflight check: if an interactive Studio user is mid-flight on a long HD/Ultra render,
+      // yield immediately so we never dead-stall the broadcast producer for 150s; if it's idle or
+      // wrapping up within <=45s, enter CT 300's Priority-0 express lane ahead of all queued web users!
+      const mossStatus = await fetchMossStatus();
+      const yieldDecision = shouldYieldMossToStudio(mossStatus);
+      if (yieldDecision.yield) {
+        const etaTxt = typeof mossStatus?.eta_s === 'number' ? `${Math.round(mossStatus.eta_s)}s` : 'long';
+        console.log(
+          `[art] MOSS busy with studio render (stage=${mossStatus?.stage || 'active'}, step=${mossStatus?.step || 0}/${mossStatus?.total_steps || 0}, eta=${etaTxt}, q=${mossStatus?.queue_depth || 0}) — yielding in 0s so broadcast never stalls`,
+        );
+        return null;
+      }
+      if (mossStatus?.busy && mossStatus.source === 'studio') {
+        console.log(
+          `[art] MOSS studio render finishing (${yieldDecision.reason}, eta=${mossStatus.eta_s ?? '?'}s, q=${mossStatus.queue_depth || 0}) — entering NIX/FM Priority-0 express lane ahead of web queue`,
+        );
       }
 
       const prompt = await buildPromptWithOllama(req, ollamaChat);

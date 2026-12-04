@@ -2,7 +2,13 @@ import { describe, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { analyzeArtPixelsRgb24, bumperCoverId, isPermanentArtId, SegmentArtEngine } from './segment-art.ts';
+import {
+  analyzeArtPixelsRgb24,
+  bumperCoverId,
+  isPermanentArtId,
+  SegmentArtEngine,
+  shouldYieldMossToStudio,
+} from './segment-art.ts';
 
 describe('permanent bumper album cover cache', () => {
   test('bumperCoverId formats deterministic zero-padded track IDs', () => {
@@ -107,5 +113,61 @@ describe('permanent bumper album cover cache', () => {
     const good = analyzeArtPixelsRgb24(clean, w, h);
     expect(good.ok).toBe(true);
     expect(good.reason).toBeNull();
+  });
+
+  test('shouldYieldMossToStudio yields on long Studio renders and takes Priority-0 express lane when idle or finishing', () => {
+    expect(shouldYieldMossToStudio(null).yield).toBe(false);
+    expect(shouldYieldMossToStudio({ busy: false, queue_depth: 0 }).yield).toBe(false);
+    // Long Ultra 2M render in early steps -> yield in 0ms instead of stalling producer 150s
+    expect(
+      shouldYieldMossToStudio({
+        busy: true,
+        source: 'studio',
+        stage: 'denoise',
+        step: 5,
+        total_steps: 55,
+        elapsed_s: 90,
+        eta_s: 610,
+        queue_depth: 3,
+      }).yield,
+    ).toBe(true);
+    // Studio render in early encode of a 36-step Crisp HD job (eta unknown yet) -> yield
+    expect(
+      shouldYieldMossToStudio({
+        busy: true,
+        source: 'studio',
+        stage: 'encode',
+        step: 0,
+        total_steps: 36,
+        elapsed_s: 8,
+        eta_s: null,
+        queue_depth: 1,
+      }).yield,
+    ).toBe(true);
+    // Active Studio render almost done (<=45s left) with 3 other users queued -> DO NOT yield; take Priority-0 express lane!
+    expect(
+      shouldYieldMossToStudio({
+        busy: true,
+        source: 'studio',
+        stage: 'denoise',
+        step: 32,
+        total_steps: 36,
+        elapsed_s: 155,
+        eta_s: 28,
+        queue_depth: 4,
+      }).yield,
+    ).toBe(false);
+    // Decoding final image -> take Priority-0 express lane immediately!
+    expect(
+      shouldYieldMossToStudio({
+        busy: true,
+        source: 'studio',
+        stage: 'decode',
+        step: 36,
+        total_steps: 36,
+        eta_s: 0,
+        queue_depth: 2,
+      }).yield,
+    ).toBe(false);
   });
 });
