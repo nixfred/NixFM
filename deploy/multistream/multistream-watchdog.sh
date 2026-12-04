@@ -137,6 +137,18 @@ if [[ -f "$X_ENV_FILE" ]]; then
   source "$X_ENV_FILE"
 fi
 if [[ "${X_LIVE_ENABLED:-0}" == "1" && -n "${X_STREAM_KEY:-}" ]]; then
-  check_service_stream "nixfm-x-live.service" "xlive" || true
+  xlive_ok=0
+  if check_service_stream "nixfm-x-live.service" "xlive"; then
+    xlive_ok=1
+  fi
   alert_if_stuck "nixfm-x-live.service" "xlive"
+
+  # Hands-free X Live Auto-Go-Live recovery: when nixfm-x-live is actively pumping bytes
+  # to X ingest, check whether X permanently TIMED_OUT/ENDED the old broadcast and auto-recover.
+  if [[ "$xlive_ok" -eq 1 && -f "/etc/nixfm-youtube/x-autogolive.env" && -f "/opt/nixfm-youtube/x-auto-golive.ts" ]]; then
+    BUN_BIN="$(command -v bun || echo /home/pi/.local/share/mise/installs/bun/latest/bin/bun)"
+    if [[ -x "$BUN_BIN" ]]; then
+      "$BUN_BIN" /opt/nixfm-youtube/x-auto-golive.ts watchdog-check || true
+    fi
+  fi
 fi

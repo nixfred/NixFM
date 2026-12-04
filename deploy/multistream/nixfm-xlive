@@ -8,11 +8,15 @@
 #   nixfm-xlive off              # Stop & pause X Live relay (YouTube Live keeps rolling untouched)
 #   nixfm-xlive restart          # Restart X Live relay cleanly
 #   nixfm-xlive logs             # Tail recent X Live + X Chat + Watchdog logs
+#   nixfm-xlive autogolive ...   # Hands-free X Studio auto-Go-Live (status|login|dry-run|on|off|source|now)
 set -euo pipefail
 
 X_ENV="/etc/nixfm-youtube/x-live.env"
 X_CHAT_ENV="/etc/nixfm-youtube/x-chat.env"
+X_AUTO_ENV="/etc/nixfm-youtube/x-autogolive.env"
 STATE_DIR="/var/lib/nixfm-multistream"
+PILOT_SCRIPT="/opt/nixfm-youtube/x-auto-golive.ts"
+BUN_BIN="$(command -v bun || echo /home/pi/.local/share/mise/installs/bun/latest/bin/bun)"
 
 cmd="${1:-status}"
 
@@ -109,6 +113,20 @@ cmd_status() {
   if [[ -f "${STATE_DIR}/x-chat-budget.json" ]]; then
     jq -r '"    budget (" + .dayKey + "): $" + (.estSpendUsd|tostring) + " / $" + (.dailyCapUsd|tostring) + " cap | calls=" + (.callsToday|tostring) + "/" + (.maxCallsPerDay|tostring) + " | tweets=" + (.tweetsReadToday|tostring) + " | sent_to_larry=" + (.forwardedToday|tostring)' "${STATE_DIR}/x-chat-budget.json" 2>/dev/null || true
   fi
+  if [[ -f "$X_AUTO_ENV" ]]; then
+    local ag_en="0" ag_host="gus" ag_src="NIXFM"
+    # shellcheck disable=SC1090
+    source "$X_AUTO_ENV" 2>/dev/null || true
+    ag_en="${X_AUTOGOLIVE_ENABLED:-0}"
+    ag_host="${X_AUTOGOLIVE_HOST:-gus}"
+    ag_src="${X_AUTOGOLIVE_SOURCE:-NIXFM}"
+    echo ""
+    echo "  X Auto-Go-Live (Hands-Free Recovery):"
+    printf "    enabled=%s  host=%s  source=%s\n" "$ag_en" "$ag_host" "$ag_src"
+    if [[ -f "${STATE_DIR}/x-autogolive-state.json" ]]; then
+      jq -r '"    action=" + .lastAction + "  deadChecks=" + (.consecutiveDeadChecks|tostring) + "  attemptsToday=" + (.attemptsToday|tostring) + "  needsLogin=" + (.needsLoginLatched|tostring) + (if .lastError != "" then "\n    lastError=" + .lastError else "" end)' "${STATE_DIR}/x-autogolive-state.json" 2>/dev/null || true
+    fi
+  fi
   if [[ ! -f "$X_ENV" ]]; then
     echo ""
     echo "  Next step: run 'nixfm-xlive setup' to plug in your NIXFM X Live Studio stream key."
@@ -173,6 +191,103 @@ cmd_logs() {
   journalctl -u nixfm-x-live.service -u nixfm-x-chat.service -u nixfm-multistream-watchdog.service -n 45 --no-pager
 }
 
+ensure_autogolive_env() {
+  if [[ -f "$X_AUTO_ENV" ]]; then
+    return 0
+  fi
+  sudo install -d -m 755 /etc/nixfm-youtube
+  sudo tee "$X_AUTO_ENV" >/dev/null <<'EOF'
+X_AUTOGOLIVE_ENABLED=0
+X_AUTOGOLIVE_HOST=gus
+X_AUTOGOLIVE_REMOTE_SCRIPT=/home/pi/.local/share/nixfm-xlive/x-auto-golive.ts
+X_AUTOGOLIVE_PROFILE=/home/pi/.config/nixfm-xstudio-profile
+X_AUTOGOLIVE_SOURCE=NIXFM
+X_AUTOGOLIVE_TITLE="NIX/FM 2.0: 24/7 Local-AI Tech & Omarchy Radio!"
+X_AUTOGOLIVE_POST_TEXT="NIX/FM 2.0: 24/7 Local-AI Tech & Omarchy Radio!"
+X_AUTOGOLIVE_VISIBILITY=public
+X_AUTOGOLIVE_REQUIRED_CHECKS=3
+X_AUTOGOLIVE_COOLDOWN_SEC=1800
+X_AUTOGOLIVE_MAX_PER_DAY=2
+EOF
+  sudo chown pi:pi "$X_AUTO_ENV"
+  sudo chmod 600 "$X_AUTO_ENV"
+}
+
+cmd_autogolive() {
+  local sub="${2:-status}"
+  ensure_autogolive_env
+  # shellcheck disable=SC1090
+  source "$X_AUTO_ENV"
+  local host="${X_AUTOGOLIVE_HOST:-gus}"
+  local profile="${X_AUTOGOLIVE_PROFILE:-/home/pi/.config/nixfm-xstudio-profile}"
+
+  case "$sub" in
+    status)
+      echo "=== NIX/FM X Auto-Go-Live Config ==="
+      printf "  enabled=%s  host=%s  source=%s  visibility=%s\n" \
+        "${X_AUTOGOLIVE_ENABLED:-0}" "$host" "${X_AUTOGOLIVE_SOURCE:-NIXFM}" "${X_AUTOGOLIVE_VISIBILITY:-public}"
+      printf "  title=%s\n" "${X_AUTOGOLIVE_TITLE:-}"
+      printf "  postText=%s\n" "${X_AUTOGOLIVE_POST_TEXT:-}"
+      printf "  profile=%s\n" "$profile"
+      printf "  guards: requiredDeadChecks=%s  cooldown=%ss  maxPerDay=%s\n" \
+        "${X_AUTOGOLIVE_REQUIRED_CHECKS:-3}" "${X_AUTOGOLIVE_COOLDOWN_SEC:-1800}" "${X_AUTOGOLIVE_MAX_PER_DAY:-2}"
+      if [[ -f "${STATE_DIR}/x-autogolive-state.json" ]]; then
+        echo ""
+        echo "  State:"
+        jq . "${STATE_DIR}/x-autogolive-state.json"
+      fi
+      ;;
+    login)
+      echo "Launching Chromium X Studio login window on ${host} (profile=${profile})..."
+      if [[ "$host" == "local" || "$host" == "localhost" ]]; then
+        mkdir -p -m 700 "$profile"
+        systemd-run --user --unit="nixfm-xstudio-login-$(date +%s)" \
+          /usr/bin/chromium --password-store=basic --user-data-dir="$profile" "https://studio.x.com/live"
+      else
+        ssh -o BatchMode=yes -o ConnectTimeout=10 "$host" \
+          "mkdir -p -m 700 '${profile}' && XDG_RUNTIME_DIR=\"/run/user/\$(id -u)\" systemd-run --user --unit='nixfm-xstudio-login-$(date +%s)' /usr/bin/chromium --ozone-platform-hint=auto --password-store=basic --no-first-run --no-default-browser-check --user-data-dir='${profile}' 'https://studio.x.com/live'"
+      fi
+      echo ""
+      echo "Next steps on ${host}:"
+      echo "  1. Sign into X in the Chromium window that just opened."
+      echo "  2. Confirm https://studio.x.com/live loads and note your NIX/FM source name."
+      echo "  3. CLOSE that Chromium window when done (releases profile lock)."
+      echo "  4. Run: nixfm-xlive autogolive dry-run --check-dialog"
+      ;;
+    dry-run)
+      shift 2 || true
+      echo "Running read-only X Studio auto-Go-Live dry run on ${host} (will NOT click Go Live)..."
+      "$BUN_BIN" "$PILOT_SCRIPT" watchdog-check --dry-run "$@"
+      ;;
+    on|enable)
+      sudo sed -i 's/^X_AUTOGOLIVE_ENABLED=.*/X_AUTOGOLIVE_ENABLED=1/' "$X_AUTO_ENV"
+      echo "X Auto-Go-Live ARMED (enabled=1, host=${host}, source=${X_AUTOGOLIVE_SOURCE:-NIXFM})."
+      echo "Tip: verify login + source anytime with: nixfm-xlive autogolive dry-run --check-dialog"
+      ;;
+    off|disable)
+      sudo sed -i 's/^X_AUTOGOLIVE_ENABLED=.*/X_AUTOGOLIVE_ENABLED=0/' "$X_AUTO_ENV"
+      echo "X Auto-Go-Live PAUSED (enabled=0). X Live relay keeps streaming untouched."
+      ;;
+    source)
+      local new_src="${3:-}"
+      if [[ -z "$new_src" ]]; then
+        echo "Usage: nixfm-xlive autogolive source <ExactSourceName>"
+        exit 1
+      fi
+      sudo sed -i "s|^X_AUTOGOLIVE_SOURCE=.*|X_AUTOGOLIVE_SOURCE=${new_src}|" "$X_AUTO_ENV"
+      echo "Updated X_AUTOGOLIVE_SOURCE=${new_src} in ${X_AUTO_ENV}."
+      ;;
+    now|trigger)
+      echo "Running manual auto-Go-Live recovery check on ${host} (still aborts if a broadcast is already LIVE)..."
+      sudo "$BUN_BIN" "$PILOT_SCRIPT" watchdog-check --force
+      ;;
+    *)
+      echo "Usage: nixfm-xlive autogolive {status|login|dry-run [--check-dialog]|on|off|source <name>|now}"
+      exit 1
+      ;;
+  esac
+}
+
 case "$cmd" in
   setup) cmd_setup ;;
   chat) cmd_chat "$@" ;;
@@ -181,8 +296,9 @@ case "$cmd" in
   off|stop) cmd_off ;;
   restart) cmd_restart ;;
   logs) cmd_logs ;;
+  autogolive) cmd_autogolive "$@" ;;
   *)
-    echo "Usage: nixfm-xlive {setup|chat <x-url>|status|on|off|restart|logs}"
+    echo "Usage: nixfm-xlive {setup|chat <x-url>|status|on|off|restart|logs|autogolive <subcmd>}"
     exit 1
     ;;
 esac
