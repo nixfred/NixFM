@@ -1332,7 +1332,7 @@ export function renderLibraryPageHtml(): string {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#070b10">
-<title>Fred's Clip Library | NIX/FM</title>
+<title>Broadcast Library | NIX/FM</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/favicon.svg">
 <link rel="manifest" href="/manifest.json">
@@ -1375,6 +1375,18 @@ export function renderLibraryPageHtml(): string {
     color: var(--mint); background: rgba(0, 245, 160, 0.12); border: 1px solid rgba(0, 245, 160, 0.35);
     padding: 2px 8px; border-radius: 999px; white-space: nowrap; flex-shrink: 0;
   }
+  .hdr-mode {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 700;
+    color: var(--teal); background: rgba(0, 196, 204, 0.12); border: 1px solid rgba(0, 196, 204, 0.35);
+    padding: 2px 8px; border-radius: 999px; white-space: nowrap; flex-shrink: 0;
+  }
+  .hdr-mode.studio {
+    color: var(--amber); background: rgba(255, 184, 77, 0.14); border-color: rgba(255, 184, 77, 0.5);
+  }
+  body.embedded .shell { padding: 8px 12px; gap: 8px; max-width: none; }
+  body.embedded header { padding: 7px 11px; border-color: rgba(255, 184, 77, 0.28); box-shadow: none; }
+  body.embedded .logo, body.embedded .hdr-title, body.embedded .back-btn { display: none; }
+  body.embedded .search-inp { max-width: 480px; }
   .hdr-right { display: flex; align-items: center; gap: 8px; flex: 1; justify-content: flex-end; min-width: 0; }
   .search-inp {
     width: 100%; max-width: 360px; background: #060b10; border: 1px solid #264154; border-radius: 7px;
@@ -1502,6 +1514,7 @@ export function renderLibraryPageHtml(): string {
     .hdr-title { display: none; }
     .logo { font-size: 11.5px; padding: 3px 7px; }
     .hdr-cnt { font-size: 10.5px; }
+    .hdr-mode { font-size: 9.5px; padding: 2px 6px; }
     .hdr-right { width: 100%; justify-content: space-between; gap: 6px; }
     /* 16px font prevents iOS Safari automatic zoom on search focus */
     .search-inp { max-width: none; font-size: 16px; padding: 8px 10px; flex: 1; }
@@ -1549,9 +1562,10 @@ export function renderLibraryPageHtml(): string {
 <div class="shell">
   <header>
     <div class="hdr-left">
-      <span class="logo">&#9733; FRED'S LIBRARY</span>
-      <span class="hdr-title">NIX/FM CLIP LIBRARY</span>
+      <span class="logo">&#9733; NIX/FM LIBRARY</span>
+      <span class="hdr-title">BROADCAST ARCHIVE</span>
       <span id="libCount" class="hdr-cnt">0 saved</span>
+      <span id="libModeBadge" class="hdr-mode">PUBLIC · READ-ONLY</span>
     </div>
     <div class="hdr-right">
       <input id="searchInp" class="search-inp" type="search" placeholder="Filter title, @handle, transcript...">
@@ -1650,11 +1664,29 @@ document.querySelectorAll('.mob-tab').forEach((b) => {
 let allBookmarks = [];
 let selectedClipId = null;
 let canManageBookmarks = false;
+const isEmbed = new URLSearchParams(location.search).get('embed') === '1' && window.parent && window.parent !== window;
+if (isEmbed) {
+  document.body.classList.add('embedded');
+  document.querySelector('.back-btn')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    window.parent.postMessage({ type: 'nixfm-lib-close' }, window.location.origin);
+  });
+}
+function notifyParent(payload) {
+  if (!isEmbed) return;
+  try { window.parent.postMessage(payload, window.location.origin); } catch {}
+}
 
 function updateCounts() {
   document.getElementById('libCount').textContent = allBookmarks.length + ' saved';
   const mt = document.getElementById('mobTabCnt');
   if (mt) mt.textContent = String(allBookmarks.length);
+  const badge = document.getElementById('libModeBadge');
+  if (badge) {
+    badge.classList.toggle('studio', canManageBookmarks);
+    badge.textContent = canManageBookmarks ? 'STUDIO · MANAGE' : 'PUBLIC · READ-ONLY';
+  }
+  notifyParent({ type: 'nixfm-lib-meta', count: allBookmarks.length, canManage: canManageBookmarks });
 }
 
 async function loadBookmarks() {
@@ -1697,7 +1729,7 @@ function renderList() {
   document.getElementById('listMeta').textContent = list.length + ' of ' + allBookmarks.length + ' shown';
   const box = document.getElementById('bmList');
   if (!list.length) {
-    box.innerHTML = '<div class="prev-empty">' + (allBookmarks.length ? 'No saved clips match your filter.' : 'No bookmarks yet. Tap ★ SAVE on any live or aired segment in the NIX/FM studio to freeze it here for MP4 export later.') + '</div>';
+    box.innerHTML = '<div class="prev-empty">' + (allBookmarks.length ? 'No saved clips match your filter.' : (canManageBookmarks ? 'No bookmarks yet. Tap ★ SAVE on any live or aired segment in the NIX/FM studio to freeze it here for MP4 export later.' : 'No saved broadcasts in the Library yet.')) + '</div>';
     return;
   }
   box.innerHTML = list.map((b) => {
@@ -1727,6 +1759,8 @@ function renderList() {
 }
 
 function clearPreview() {
+  const prevA = document.getElementById('prevAudio');
+  if (prevA && !prevA.paused) { try { prevA.pause(); } catch {} notifyParent({ type: 'nixfm-lib-clip-stop' }); }
   selectedClipId = null;
   document.getElementById('previewPane').innerHTML = \`
     <div class="pane-hdr">
@@ -1740,6 +1774,8 @@ function clearPreview() {
 }
 
 function renderPreview(b, switchOnMobile = true) {
+  const prevA = document.getElementById('prevAudio');
+  if (prevA && !prevA.paused) { try { prevA.pause(); } catch {} notifyParent({ type: 'nixfm-lib-clip-stop' }); }
   selectedClipId = b.clipId;
   renderList();
   const hostMap = {};
@@ -1785,6 +1821,15 @@ function renderPreview(b, switchOnMobile = true) {
     tBox.appendChild(div);
   });
   let lastIdx = -1;
+  audio.addEventListener('play', () => {
+    notifyParent({ type: 'nixfm-lib-clip-play', clipId: b.clipId, title: b.title || '' });
+  });
+  audio.addEventListener('pause', () => {
+    notifyParent({ type: 'nixfm-lib-clip-stop', clipId: b.clipId });
+  });
+  audio.addEventListener('ended', () => {
+    notifyParent({ type: 'nixfm-lib-clip-stop', clipId: b.clipId });
+  });
   audio.addEventListener('timeupdate', () => {
     const t = audio.currentTime;
     (b.lines || []).forEach((l, i) => {
@@ -1946,6 +1991,28 @@ document.getElementById('libCommentClose')?.addEventListener('click', closeLibCo
 document.getElementById('libCommentSubmit')?.addEventListener('click', submitLibComment);
 document.getElementById('libCommentInp')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitLibComment(); });
 document.getElementById('libCommentModal')?.addEventListener('click', (e) => { if (e.target.id === 'libCommentModal') closeLibCommentModal(); });
+window.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  const cm = document.getElementById('libCommentModal');
+  if (cm && cm.style.display === 'flex') {
+    e.preventDefault();
+    closeLibCommentModal();
+    return;
+  }
+  if (isEmbed) {
+    e.preventDefault();
+    notifyParent({ type: 'nixfm-lib-close' });
+  }
+});
+window.addEventListener('message', (e) => {
+  if (e.origin !== window.location.origin || !e.data || typeof e.data !== 'object') return;
+  if (e.data.type === 'nixfm-lib-pause-clip') {
+    const a = document.getElementById('prevAudio');
+    if (a && !a.paused) { try { a.pause(); } catch {} }
+  } else if (e.data.type === 'nixfm-lib-refresh') {
+    loadBookmarks();
+  }
+});
 
 loadBookmarks();
 </script>

@@ -889,6 +889,76 @@
     animation: perfIn .18s ease-out;
   }
   .perf-overlay.open { display: flex; }
+  /* === FULL-SCREEN NON-INTERRUPTING BROADCAST LIBRARY OVERLAY (STREAM KEEPS PLAYING!) === */
+  .lib-overlay {
+    position: fixed; inset: 0; z-index: 988; width: 100vw; height: 100vh; height: 100dvh;
+    display: none; flex-direction: column; overflow: hidden;
+    background: radial-gradient(circle at 16% 12%, rgba(255, 184, 77, 0.11) 0%, transparent 42%),
+      radial-gradient(circle at 86% 85%, rgba(0, 245, 160, 0.09) 0%, transparent 45%), #050a10;
+    animation: perfIn .16s ease-out;
+  }
+  .lib-overlay.open { display: flex; }
+  .lib-shell {
+    width: 100%; max-width: 1560px; height: 100%; margin: 0 auto;
+    padding: 10px 14px; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px;
+    overflow: hidden;
+  }
+  .lib-topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 12px; border-radius: 11px;
+    background: rgba(10, 18, 28, 0.94); border: 1.5px solid rgba(255, 184, 77, 0.48);
+    box-shadow: 0 0 24px rgba(255, 184, 77, 0.12); backdrop-filter: blur(12px); min-width: 0;
+  }
+  .lib-tb-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .lib-brand { display: flex; flex-direction: column; min-width: 0; }
+  .lib-brand-main {
+    display: flex; align-items: center; gap: 7px;
+    font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 800; color: var(--amber);
+    letter-spacing: 0.4px; white-space: nowrap;
+  }
+  .lib-cnt-pill {
+    font-size: 10.5px; color: var(--mint); background: rgba(0, 245, 160, 0.12);
+    border: 1px solid rgba(0, 245, 160, 0.4); padding: 1px 7px; border-radius: 999px;
+  }
+  .lib-brand-sub {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--muted);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .lib-tb-right { display: flex; align-items: center; gap: 8px; min-width: 0; flex-shrink: 1; }
+  .lib-live-pill {
+    display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 999px;
+    background: rgba(0, 245, 160, 0.12); border: 1px solid rgba(0, 245, 160, 0.5); color: var(--mint);
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800; cursor: pointer;
+    max-width: 340px; min-width: 0; transition: all .15s;
+  }
+  .lib-live-pill:hover { background: rgba(0, 245, 160, 0.22); border-color: #ffffff; }
+  .lib-live-pill .dot {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--mint); flex-shrink: 0;
+    box-shadow: 0 0 8px var(--mint);
+  }
+  .lib-live-pill.paused-clip {
+    background: rgba(255, 184, 77, 0.16); border-color: rgba(255, 184, 77, 0.65); color: var(--amber);
+  }
+  .lib-live-pill.paused-clip .dot { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+  .lib-live-pill.stopped {
+    background: rgba(140, 168, 190, 0.10); border-color: rgba(140, 168, 190, 0.35); color: var(--muted);
+  }
+  .lib-live-pill.stopped .dot { background: var(--muted); box-shadow: none; }
+  .lib-live-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .lib-live-act { flex-shrink: 0; font-size: 10px; opacity: 0.9; }
+  .lib-popout {
+    display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border-radius: 8px;
+    border: 1px solid #264154; background: rgba(18, 29, 42, 0.9); color: var(--text);
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; text-decoration: none;
+    white-space: nowrap; flex-shrink: 0; transition: all .15s;
+  }
+  .lib-popout:hover { border-color: var(--amber); color: var(--amber); }
+  .lib-frame-wrap {
+    min-height: 0; min-width: 0; border-radius: 11px; overflow: hidden;
+    border: 1px solid rgba(255, 184, 77, 0.24); background: #070b10;
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+  }
+  .lib-frame { width: 100%; height: 100%; border: 0; display: block; background: #070b10; }
   @keyframes perfIn { from { opacity: 0; transform: scale(0.985); } to { opacity: 1; transform: scale(1); } }
   .perf-shell {
     width: 100%; max-width: 2200px; height: 100%; margin: 0 auto;
@@ -1186,6 +1256,14 @@
     .perf-odo-strip .po-card:last-child { grid-column: 1 / -1; }
     .po-v { font-size: 17px; }
     .perf-mob-foot { display: block; flex-shrink: 0; }
+    .lib-shell {
+      padding: max(6px, env(safe-area-inset-top)) 8px max(6px, env(safe-area-inset-bottom));
+      gap: 6px;
+    }
+    .lib-topbar { padding: 6px 8px; gap: 6px; }
+    .lib-brand { display: none; }
+    .lib-live-pill { max-width: 185px; padding: 5px 8px; font-size: 10px; }
+    .lib-popout { padding: 6px 8px; }
   }
 
   /* ZEN / UNFOCUS AMBIENT LISTENING MODE (zero scroll, artwork + audio transport focus) */
@@ -2609,6 +2687,33 @@
   </div>
 </div>
 
+<!-- FULL-SCREEN NON-INTERRUPTING BROADCAST LIBRARY OVERLAY (STREAM KEEPS PLAYING!) -->
+<div id="libOverlay" class="lib-overlay" role="dialog" aria-modal="true" aria-label="NIX/FM Broadcast Library">
+  <div class="lib-shell">
+    <div class="lib-topbar">
+      <div class="lib-tb-left">
+        <button id="libBackTop" type="button" class="perf-back">&larr; <span class="hide-sm">BACK TO </span>STUDIO</button>
+        <div class="lib-brand">
+          <div class="lib-brand-main">&#9733; BROADCAST LIBRARY <span id="libOverlayCnt" class="lib-cnt-pill">0</span></div>
+          <div id="libOverlaySub" class="lib-brand-sub">Live stream stays on air while you browse &middot; Public read-only archive</div>
+        </div>
+      </div>
+      <div class="lib-tb-right">
+        <button id="libLivePill" type="button" class="lib-live-pill stopped" title="Toggle live radio stream without leaving the Library">
+          <span class="dot"></span>
+          <span id="libLiveTxt" class="lib-live-txt">LIVE STREAM</span>
+          <span id="libLiveAct" class="lib-live-act">&#9654;</span>
+        </button>
+        <a class="lib-popout" href="/library" target="_blank" rel="noopener noreferrer" data-new-tab="1" title="Open Broadcast Library in a new browser tab">&#8599;<span class="hide-sm"> NEW TAB</span></a>
+        <button id="libCloseBtn" type="button" class="drawer-close" title="Press ESC to return to studio">CLOSE &#10005; <span class="hide-sm">[ESC]</span></button>
+      </div>
+    </div>
+    <div class="lib-frame-wrap">
+      <iframe id="libFrame" class="lib-frame" title="NIX/FM Broadcast Library"></iframe>
+    </div>
+  </div>
+</div>
+
 <!-- CLIP / STATUS TOAST -->
 <div id="toast" class="toast">
   <div class="toast-hdr">
@@ -2855,6 +2960,7 @@ function syncPlayButtons() {
   if (playBtn) playBtn.innerHTML = glyph;
   const ch2Btn = document.getElementById('ch2PlayBtn');
   if (ch2Btn) ch2Btn.innerHTML = glyph;
+  if (typeof syncLibLivePill === 'function') syncLibLivePill();
 }
 
 function scheduleStreamReconnect() {
@@ -2982,7 +3088,7 @@ window.addEventListener('keydown', (e) => {
   if (tag === 'INPUT' || tag === 'TEXTAREA' || e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === 'Escape' && document.body.classList.contains('zen-mode')) {
     setZenMode(false);
-  } else if ((e.key === 'z' || e.key === 'Z') && !document.getElementById('perfOverlay')?.classList.contains('open')) {
+  } else if ((e.key === 'z' || e.key === 'Z') && !document.getElementById('perfOverlay')?.classList.contains('open') && !document.getElementById('libOverlay')?.classList.contains('open')) {
     setZenMode(!document.body.classList.contains('zen-mode'));
   }
 });
@@ -3453,6 +3559,7 @@ async function refreshPerfCockpit() {
 function openPerfCockpit() {
   hideHoverCard();
   if (drawerBg.classList.contains('open')) closeDrawer(true);
+  if (libOverlay?.classList.contains('open')) closeLibraryCockpit(true);
   const wasOpen = perfOverlay.classList.contains('open');
   perfOverlay.classList.add('open');
   refreshPerfCockpit();
@@ -3490,8 +3597,14 @@ window.addEventListener('resize', () => {
 });
 window.addEventListener('popstate', () => {
   if (perfOverlay.classList.contains('open')) closePerfCockpit(true);
+  if (libOverlay?.classList.contains('open')) closeLibraryCockpit(true);
 });
 window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && libOverlay?.classList.contains('open')) {
+    e.preventDefault();
+    closeLibraryCockpit();
+    return;
+  }
   if (e.key === 'Escape' && perfOverlay.classList.contains('open')) {
     e.preventDefault();
     closePerfCockpit();
@@ -3508,6 +3621,148 @@ perfOverlay.addEventListener('touchend', (e) => {
   if (!t) return;
   if (t.clientX - pTouchX > 85 && Math.abs(t.clientY - pTouchY) < 65) closePerfCockpit();
 }, { passive: true });
+
+// === FULL-SCREEN NON-INTERRUPTING BROADCAST LIBRARY OVERLAY ===
+const libOverlay = document.getElementById('libOverlay');
+const libFrame = document.getElementById('libFrame');
+const libLivePill = document.getElementById('libLivePill');
+const libLiveTxt = document.getElementById('libLiveTxt');
+const libLiveAct = document.getElementById('libLiveAct');
+const libOverlayCnt = document.getElementById('libOverlayCnt');
+const libOverlaySub = document.getElementById('libOverlaySub');
+let libFrameLoaded = false;
+let libHistoryPushed = false;
+let resumeLiveAfterLibClip = false;
+let libClipPlaying = false;
+
+function getLiveStreamTitleBrief() {
+  if (activeChannel === 2) {
+    const t = document.getElementById('ch2TrackTitle')?.textContent?.trim();
+    return t ? ('CH 2: ' + t) : 'CH 2 · OMARCHY';
+  }
+  const t = document.getElementById('segTitle')?.textContent?.trim();
+  return t && t !== 'Tuning into NIX/FM 2.0...' ? t : 'NIX/FM LIVE';
+}
+
+function syncLibLivePill() {
+  if (!libLivePill || !libLiveTxt || !libLiveAct) return;
+  const cnt = document.getElementById('libCnt')?.textContent || '0';
+  if (libOverlayCnt) libOverlayCnt.textContent = cnt;
+  if (libOverlaySub) {
+    libOverlaySub.textContent = isBossViewer
+      ? 'Live stream stays on air while you browse · Verified Studio Mode (Manage Enabled)'
+      : 'Live stream stays on air while you browse · Public read-only archive';
+  }
+  libLivePill.classList.remove('paused-clip', 'stopped');
+  if (playing) {
+    libLiveTxt.textContent = 'LIVE: ' + getLiveStreamTitleBrief();
+    libLiveAct.innerHTML = '&#9646;&#9646;';
+  } else if (libClipPlaying || resumeLiveAfterLibClip) {
+    libLivePill.classList.add('paused-clip');
+    libLiveTxt.textContent = libClipPlaying ? 'CLIP PLAYING · RESUME LIVE' : 'PAUSED FOR CLIP · RESUME LIVE';
+    libLiveAct.innerHTML = '&#9654;';
+  } else {
+    libLivePill.classList.add('stopped');
+    libLiveTxt.textContent = 'LIVE PAUSED · LISTEN LIVE';
+    libLiveAct.innerHTML = '&#9654;';
+  }
+}
+
+function postToLibFrame(payload) {
+  if (!libFrameLoaded || !libFrame?.contentWindow) return;
+  try { libFrame.contentWindow.postMessage(payload, window.location.origin); } catch {}
+}
+
+function openLibraryCockpit() {
+  if (!libOverlay) return;
+  hideHoverCard();
+  if (drawerBg.classList.contains('open')) closeDrawer(true);
+  if (perfOverlay.classList.contains('open')) closePerfCockpit(true);
+  const wasOpen = libOverlay.classList.contains('open');
+  libOverlay.classList.add('open');
+  if (!libFrameLoaded && libFrame) {
+    libFrameLoaded = true;
+    libFrame.src = '/library?embed=1';
+  } else {
+    postToLibFrame({ type: 'nixfm-lib-refresh' });
+  }
+  syncLibLivePill();
+  if (!wasOpen) {
+    try {
+      history.pushState({ nixfmLib: true }, '');
+      libHistoryPushed = true;
+    } catch {}
+  }
+}
+
+function closeLibraryCockpit(fromPopState = false) {
+  if (!libOverlay || !libOverlay.classList.contains('open')) return;
+  libOverlay.classList.remove('open');
+  // Stop any Library preview audio when returning to studio
+  postToLibFrame({ type: 'nixfm-lib-pause-clip' });
+  libClipPlaying = false;
+  if (resumeLiveAfterLibClip && !playing) {
+    resumeLiveAfterLibClip = false;
+    startLiveStream(false);
+  } else {
+    resumeLiveAfterLibClip = false;
+  }
+  syncLibLivePill();
+  if (libHistoryPushed && !fromPopState) {
+    libHistoryPushed = false;
+    try { history.back(); } catch {}
+  } else {
+    libHistoryPushed = false;
+  }
+}
+
+document.getElementById('libBackTop')?.addEventListener('click', () => closeLibraryCockpit());
+document.getElementById('libCloseBtn')?.addEventListener('click', () => closeLibraryCockpit());
+libLivePill?.addEventListener('click', () => {
+  if (playing) {
+    resumeLiveAfterLibClip = false;
+    togglePlay();
+  } else {
+    postToLibFrame({ type: 'nixfm-lib-pause-clip' });
+    libClipPlaying = false;
+    resumeLiveAfterLibClip = false;
+    startLiveStream(false);
+  }
+  syncLibLivePill();
+});
+// Intercept any normal left-click to /library inside the Studio so the live stream NEVER stops!
+document.addEventListener('click', (e) => {
+  const link = e.target?.closest?.('a[href="/library"]');
+  if (!link || link.hasAttribute('data-new-tab')) return;
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+  e.preventDefault();
+  openLibraryCockpit();
+});
+window.addEventListener('message', (e) => {
+  if (e.origin !== window.location.origin || !e.data || typeof e.data !== 'object') return;
+  const msg = e.data;
+  if (msg.type === 'nixfm-lib-close') {
+    closeLibraryCockpit();
+  } else if (msg.type === 'nixfm-lib-meta' && typeof msg.count === 'number') {
+    document.getElementById('libCnt').textContent = String(msg.count);
+    if (libOverlayCnt) libOverlayCnt.textContent = String(msg.count);
+  } else if (msg.type === 'nixfm-lib-clip-play') {
+    libClipPlaying = true;
+    if (playing) {
+      resumeLiveAfterLibClip = true;
+      if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+      userPaused = true;
+      audio.pause();
+      audio.src = '';
+      playing = false;
+      syncPlayButtons();
+    }
+    syncLibLivePill();
+  } else if (msg.type === 'nixfm-lib-clip-stop') {
+    libClipPlaying = false;
+    syncLibLivePill();
+  }
+});
 
 // === LIVE SHOW NOTES & KEY TAKEAWAYS DRAWER ===
 document.getElementById('showNotesBtn')?.addEventListener('click', () => {
@@ -4674,6 +4929,7 @@ async function pollNowPlaying() {
     bookmarkedIds = new Set(Array.isArray(d.bookmarkedSegmentIds) ? d.bookmarkedSegmentIds : []);
     document.getElementById('libBtn').style.display = '';
     document.getElementById('libCnt').textContent = String(d.bookmarkCount || 0);
+    if (typeof syncLibLivePill === 'function') syncLibLivePill();
     const bmBtn = document.getElementById('bmNowBtn');
     bmBtn.style.display = isBossViewer ? '' : 'none';
 
@@ -4746,6 +5002,7 @@ async function pollNowPlaying() {
 
       document.body.classList.toggle('mood-amber', Boolean(np.verifiedFred) || /streets of atl/i.test(np.title || ''));
       document.getElementById('segTitle').innerHTML = linkify(np.title || 'NIX/FM 2.0');
+      if (typeof syncLibLivePill === 'function') syncLibLivePill();
       document.getElementById('segSub').innerHTML = linkify(np.subtitle || '24/7 Local-AI Broadcast Studio', 'sm');
       const creatorRow = document.getElementById('segCreatorRow');
       if (creatorRow) {
@@ -5103,6 +5360,7 @@ loadCast().then(() => {
   const wantCast = qp.get('cast');
   if (wantCast) openCastDossier(wantCast);
   if (qp.get('hud') === '1' || location.pathname.replace(/\/+$/, '') === '/performance') openPerfCockpit();
+  if (qp.get('library') === '1') openLibraryCockpit();
 });
 
 // Edge Maintenance & Live Reboot Countdown Poller (keeps existing web + ?tv=1 YT/X viewers informed during VM reboots AND modem swaps!)
@@ -5874,6 +6132,7 @@ loadCast().then(() => {
     }
     const tag = (ev.target?.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    if (document.getElementById('libOverlay')?.classList.contains('open')) return;
     if (ev.key === '1') switchChannel(1);
     else if (ev.key === '2') switchChannel(2);
   });

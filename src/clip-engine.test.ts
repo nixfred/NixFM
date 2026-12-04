@@ -1,4 +1,6 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   buildClipXShare,
   extractStoryXStatusId,
@@ -160,5 +162,36 @@ describe('Global Segment X Share Links (buildClipXShare + /clip/:id)', () => {
         if (m[1]?.trim()) expect(() => new Function(m[1]!)).not.toThrow();
       }
     }
+  });
+
+  test('Broadcast Library opens in-app without stopping live stream and stays read-only for public listeners', () => {
+    const libHtml = renderLibraryPageHtml();
+    expect(libHtml).toContain('PUBLIC · READ-ONLY');
+    expect(libHtml).toContain("get('embed') === '1'");
+    expect(libHtml).toContain('nixfm-lib-clip-play');
+    expect(libHtml).toContain('nixfm-lib-clip-stop');
+    expect(libHtml).toContain('nixfm-lib-pause-clip');
+    expect(libHtml).toContain('nixfm-lib-close');
+    expect(libHtml).toContain('canManageBookmarks ?');
+    // Library page never exposes bookmark creation (POST /api/bookmarks)
+    expect(libHtml).not.toMatch(/fetch\(['"]\/api\/bookmarks['"][^)]*POST/i);
+
+    const indexHtml = readFileSync(join(import.meta.dir, '../public/v2/index.html'), 'utf8');
+    expect(indexHtml).toContain('id="libOverlay"');
+    expect(indexHtml).toContain('id="libLivePill"');
+    expect(indexHtml).toContain("a[href=\"/library\"]");
+    expect(indexHtml).toContain('openLibraryCockpit()');
+    expect(indexHtml).toContain("bmBtn.style.display = isBossViewer ? '' : 'none'");
+    expect(indexHtml).toContain("if (!isBossViewer || !segId) return;");
+
+    const serverTs = readFileSync(join(import.meta.dir, 'server.ts'), 'utf8');
+    const postIdx = serverTs.indexOf("if (path === '/api/bookmarks' && req.method === 'POST')");
+    const delIdx = serverTs.indexOf("if (path.startsWith('/api/bookmarks/') && req.method === 'DELETE')");
+    expect(postIdx).toBeGreaterThan(0);
+    expect(delIdx).toBeGreaterThan(postIdx);
+    expect(serverTs.slice(postIdx, postIdx + 260)).toContain('!isDirectVerifiedFred(req, peerIp)');
+    expect(serverTs.slice(postIdx, postIdx + 260)).toContain('status: 403');
+    expect(serverTs.slice(delIdx, delIdx + 260)).toContain('!isDirectVerifiedFred(req, peerIp)');
+    expect(serverTs.slice(delIdx, delIdx + 260)).toContain('status: 403');
   });
 });
