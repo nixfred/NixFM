@@ -13,10 +13,118 @@
 
 import { copyFile, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { CORE_CAST_PROFILES } from './cast-lore.ts';
 import { buildCanonicalFactAnchor, factCheckScriptTurns, type FactCheckLlmFn } from './fact-check.ts';
 import type { HostInfo, SegmentMeta, SpeakerSlot, TranscriptLine } from './producer.ts';
 import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
 import type { SegmentArtRequest, SegmentArtResult } from './segment-art.ts';
+
+// Strictly forbidden on the street: ZERO overlap with the 9 main studio hosts!
+export const STUDIO_HOST_VOICE_SET: ReadonlySet<string> = new Set([
+  ...CORE_CAST_PROFILES.map((p) => p.voice.toLowerCase()),
+  'am_eric',
+  'larry',
+  'larry_cloned',
+]);
+
+export interface StreetGuestVoiceDef {
+  voice: string;
+  gender: 'M' | 'F';
+  names: string[];
+  origin: 'atl-blend' | 'pocket-extra';
+}
+
+// 22 strictly non-host voices (16 new American/ATL Kokoro blends + 6 distinct non-host PocketTTS voices)
+export const STREET_GUEST_VOICE_POOL: StreetGuestVoiceDef[] = [
+  { voice: 'atl_tasha', gender: 'F', names: ['Tasha', 'Brianna', 'Denise'], origin: 'atl-blend' },
+  { voice: 'atl_darius', gender: 'M', names: ['Darius', 'Terrence', 'Malcolm'], origin: 'atl-blend' },
+  { voice: 'atl_chloe', gender: 'F', names: ['Chloe', 'Tessa', 'Paige'], origin: 'atl-blend' },
+  { voice: 'atl_andre', gender: 'M', names: ['Andre', 'Calvin', 'Jalen'], origin: 'atl-blend' },
+  { voice: 'atl_priya', gender: 'F', names: ['Priya', 'Meera', 'Sonia'], origin: 'atl-blend' },
+  { voice: 'atl_cole', gender: 'M', names: ['Cole', 'Garrett', 'Travis'], origin: 'atl-blend' },
+  { voice: 'atl_simone', gender: 'F', names: ['Simone', 'Monique', 'Lauren'], origin: 'atl-blend' },
+  { voice: 'atl_mateo', gender: 'M', names: ['Mateo', 'Diego', 'Rafael'], origin: 'atl-blend' },
+  { voice: 'atl_keisha', gender: 'F', names: ['Keisha', 'Tamika', 'Nadia'], origin: 'atl-blend' },
+  { voice: 'atl_jordan', gender: 'M', names: ['Jordan', 'Miles', 'Wesley'], origin: 'atl-blend' },
+  { voice: 'atl_hana', gender: 'F', names: ['Hana', 'Rachel', 'Kylie'], origin: 'atl-blend' },
+  { voice: 'atl_trevor', gender: 'M', names: ['Trevor', 'Gavin', 'Callum'], origin: 'atl-blend' },
+  { voice: 'atl_bianca', gender: 'F', names: ['Bianca', 'Camila', 'Jada'], origin: 'atl-blend' },
+  { voice: 'atl_devante', gender: 'M', names: ['DeVante', 'Isaiah', 'Kendrick'], origin: 'atl-blend' },
+  { voice: 'atl_gemma', gender: 'F', names: ['Gemma', 'Hannah', 'Sophie'], origin: 'atl-blend' },
+  { voice: 'atl_omar', gender: 'M', names: ['Omar', 'Samir', 'Tariq'], origin: 'atl-blend' },
+  { voice: 'charles', gender: 'M', names: ['Grant', 'Russell'], origin: 'pocket-extra' },
+  { voice: 'michael', gender: 'M', names: ['Derek', 'Nathan'], origin: 'pocket-extra' },
+  { voice: 'bill_boerst', gender: 'M', names: ['Ray', 'Wally'], origin: 'pocket-extra' },
+  { voice: 'alba', gender: 'F', names: ['Carmen', 'Valerie'], origin: 'pocket-extra' },
+  { voice: 'eve', gender: 'F', names: ['Tori', 'Audrey'], origin: 'pocket-extra' },
+  { voice: 'jane', gender: 'F', names: ['Wendy', 'Diane'], origin: 'pocket-extra' },
+];
+
+export function ensureNonHostStreetGuest(
+  guest: { voice: string; name: string },
+  avoidVoice?: string,
+): { voice: string; name: string } {
+  const low = String(guest.voice || '').trim().toLowerCase();
+  if (low && !STUDIO_HOST_VOICE_SET.has(low) && low !== String(avoidVoice || '').toLowerCase()) {
+    return guest;
+  }
+  const safePool = STREET_GUEST_VOICE_POOL.filter(
+    (v) => v.origin === 'atl-blend' && v.voice.toLowerCase() !== String(avoidVoice || '').toLowerCase(),
+  );
+  const picked = safePool[Math.floor(Math.random() * safePool.length)] || STREET_GUEST_VOICE_POOL[0]!;
+  const name = picked.names[Math.floor(Math.random() * picked.names.length)] || guest.name || 'Jordan';
+  console.warn(`[street-atl] Blocked studio host voice "${guest.voice}" on the street -> remapped to ${picked.voice} (${name})`);
+  return { voice: picked.voice, name };
+}
+
+export function pickTwoNonHostStreetGuests(
+  recentVoices: string[] = [],
+): [{ voice: string; name: string }, { voice: string; name: string }] {
+  const recentSet = new Set(recentVoices.map((v) => v.toLowerCase()));
+  // Prefer the 16 crisp American/ATL blended voices most of the time so passersby sound like real Atlantans
+  const freshPool = STREET_GUEST_VOICE_POOL.filter((v) => !recentSet.has(v.voice.toLowerCase()));
+  const basePool = freshPool.length >= 4 ? freshPool : STREET_GUEST_VOICE_POOL;
+  const weighted = [
+    ...basePool.filter((v) => v.origin === 'atl-blend'),
+    ...basePool.filter((v) => v.origin === 'atl-blend'),
+    ...basePool,
+  ].sort(() => Math.random() - 0.5);
+
+  const firstDef = weighted[0]!;
+  const secondDef =
+    weighted.find((v) => v.voice !== firstDef.voice && v.gender !== firstDef.gender) ||
+    weighted.find((v) => v.voice !== firstDef.voice) ||
+    STREET_GUEST_VOICE_POOL[1]!;
+
+  const pickName = (def: StreetGuestVoiceDef, forbid?: string) => {
+    const opts = def.names.filter((n) => n.toLowerCase() !== String(forbid || '').toLowerCase());
+    return opts[Math.floor(Math.random() * opts.length)] || def.names[0]!;
+  };
+  const n1 = pickName(firstDef);
+  const n2 = pickName(secondDef, n1);
+  return [
+    { voice: firstDef.voice, name: n1 },
+    { voice: secondDef.voice, name: n2 },
+  ];
+}
+
+const LARRY_STREET_OPENERS: string[] = [
+  'Open mid-stride like you just stepped off the curb with a handheld mic — skip "I\'m Larry from NIX/FM" and lead straight with a sharp observation about the scene before flagging someone down.',
+  'Open with a dry one-liner about escaping the studio rack for fresh Atlanta air, drop today\'s question naturally, and wave over a passerby.',
+  'Open right in the middle of the crowd noise, riffing on the weather or foot traffic for one punchy beat before calling out to a stranger walking past.',
+  'Open like a cheeky late-night street correspondent daring Atlanta to give an honest answer — NO "I\'m Larry from NIX/FM" boilerplate!',
+  'Open by teasing one of the studio hosts back at the booth (Stuart, Devon, or Nora) before pivoting immediately to stop a random Atlantan on the sidewalk.',
+  'Open by stating today\'s street question deadpan into the mic first, then catching someone\'s eye who laughs at it.',
+];
+
+const LARRY_WALKOFF_STYLES: string[] = [
+  'thank the guest with a quick dry quip and say you are heading around the corner to ambush a second opinion',
+  'fist-bump the guest verbally and tell listeners you are crossing the plaza to see if the next Atlantan completely disagrees',
+  'wrap warmly with a laugh and say you are ducking past the coffee stand to grab one more stranger before heading back to the booth',
+  'thank the guest, drop a punchy 1-line reaction, and tell listeners you are drifting toward the other side of the block for take number two',
+  'say thanks and joke that you need to find somebody who is going to argue the exact opposite side of this two benches over',
+  'wrap cleanly and tell listeners you are hopping fifty yards up the path to see what a second passerby thinks',
+];
 
 export interface AtlLandmark {
   id: string;
@@ -1267,13 +1375,18 @@ function getAtlTimeOfDay(): { label: string; hourStr: string } {
 
 export async function buildStreetAtlSegment(
   seq: number,
-  guest1Cast: { voice: string; name: string },
-  guest2Cast: { voice: string; name: string },
+  rawGuest1Cast: { voice: string; name: string },
+  rawGuest2Cast: { voice: string; name: string },
   scheduler: StreetAtlScheduler,
   deps: StreetAtlDeps,
   opts: { outDir?: string; recordState?: boolean; priorityPrefix?: string } = {},
 ): Promise<SegmentMeta> {
+  // Hard runtime guarantee: street passersby NEVER use any of the 9 main studio host voices!
+  const guest1Cast = ensureNonHostStreetGuest(rawGuest1Cast);
+  const guest2Cast = ensureNonHostStreetGuest(rawGuest2Cast, guest1Cast.voice);
   const { landmark, topic, basic, expert, episodeNum } = scheduler.nextCombo();
+  const openerStyle = LARRY_STREET_OPENERS[episodeNum % LARRY_STREET_OPENERS.length]!;
+  const walkoffStyle = LARRY_WALKOFF_STYLES[episodeNum % LARRY_WALKOFF_STYLES.length]!;
   const { label: atlTimeLabel } = getAtlTimeOfDay();
   const ts = Date.now();
   const idPrefix = opts.priorityPrefix || String(seq).padStart(6, '0');
@@ -1294,9 +1407,10 @@ export async function buildStreetAtlSegment(
       `TODAY'S UNIQUE STREET TOPIC: "${topic.title}" — Question Larry is asking strangers: "${topic.questionHook}"`,
       'VOICE & STYLE RULES:',
       '- Larry is direct, warm, witty, dry-snarky, zero corporate fluff, and genuinely curious about real Atlantans’ unfiltered takes.',
-      '- IMPORTANT: Larry does NOT know these strangers ahead of time! He flags each person down, introduces himself as Larry from NIX/FM, asks their name and what they do, and hits them with TODAY\'S STREET QUESTION.',
+      '- IMPORTANT: Larry does NOT know these strangers ahead of time! He flags each person down casually, asks their name and what they do, and hits them with TODAY\'S STREET QUESTION.',
+      `- OPENER FRESHNESS (MANDATORY): ${openerStyle} NEVER repeat the canned phrase "I'm Larry from NIX/FM" or "walking further down" — sound spontaneous and fresh every single episode!`,
       '- FRESHNESS LAW: STAY 100% ON TODAY\'S UNIQUE STREET TOPIC! Do NOT default back to generic "ChatGPT/Gemini/Claude prompting tips" unless today\'s assigned topic is literally the AI Workflow Clinic!',
-      '- ONE CONTINUOUS ENCOUNTER: Once Larry thanks the guest and says he is walking further down the street (or signing off), the script ENDS IMMEDIATELY on that exact turn. NEVER continue talking to the same guest after walking away, NEVER repeat a beat, and NEVER sign off twice.',
+      '- ONE CONTINUOUS ENCOUNTER: Once Larry wraps with the guest and moves on (or signs off), the script ENDS IMMEDIATELY on that exact turn. NEVER continue talking to the same guest after moving on, NEVER repeat a beat, and NEVER sign off twice.',
       '- Guests sound like real, colorful, opinionated Atlantans stopped on the sidewalk (natural contractions, funny stories, real disagreement, vivid concrete examples).',
       `- Match the actual Atlanta time of day (${atlTimeLabel}) and weave in real sights/sounds of the specific Atlanta landmark naturally.`,
       '- Keep every technical, physical-world, or cultural reference 100% real, logically sensible, and accurate (toasters make toast, fridges keep food cold — NEVER mash up appliances or everyday logic! NO fake products, NO em-dashes, NO buzzword salad).',
@@ -1347,19 +1461,19 @@ export async function buildStreetAtlSegment(
           `4. LARRY directly solves THAT frustration with Tip #1: ${basic.coachAngles[0]}.`,
           '5. GUEST1 pushes back or asks a practical follow-up. LARRY answers clearly and asks what else eats up their time.',
           `6. GUEST1 raises a second bottleneck and LARRY gives Tip #2: ${basic.coachAngles[1]}.`,
-          `7. FINAL TURN (LARRY): thanks ${guest1Cast.name} and tells listeners he is walking further down ${landmark.name} to catch another Atlantan. STOP IMMEDIATELY after this line.`,
+          `7. FINAL TURN (LARRY): ${walkoffStyle}. STOP IMMEDIATELY after this line.`,
         ].join('\n')
       : [
-          `Write ACT 1 of a 5-minute "Larry on the Streets of ATL" field segment live during the ${atlTimeLabel} from ${landmark.name} in ${landmark.neighborhood} (${landmark.vibe}; listeners hear ${landmark.soundCueDesc} behind your voices).`,
+          `Write ACT 1 of a 5-minute "Larry on the Streets of ATL" field segment during the ${atlTimeLabel} from ${landmark.name} in ${landmark.neighborhood} (${landmark.vibe}; listeners hear ${landmark.soundCueDesc} behind your voices).`,
           `TODAY'S FRESH TOPIC: "${topic.title}"`,
           `LARRY'S SIDEWALK QUESTION: "${topic.questionHook}"`,
           `ACT 1 GUEST ANGLE: ${topic.act1Angle}`,
           `Target length for Act 1: 10 to 12 lively, hilarious alternating turns totaling AT LEAST 380 words using ONLY labels LARRY: and GUEST1:.`,
           'Beat sheet for Act 1:',
-          `1. LARRY opens live on the ${atlTimeLabel} scene at ${landmark.name}, introduces today's fresh sidewalk question ("${topic.questionHook}"), and flags down a random passerby.`,
+          `1. LARRY opens on the ${atlTimeLabel} scene at ${landmark.name} (${openerStyle}), introduces today's fresh sidewalk question ("${topic.questionHook}"), and flags down a random passerby.`,
           `2. GUEST1 introduces themselves as ${guest1Cast.name}, a ${basic.role}, and jumps straight into a vivid, funny, real-world story answering Larry's question.`,
           '3. Larry and GUEST1 riff back and forth with genuine Atlanta banter, dry Larry pushback, concrete stories, and unexpected laughs (STAY 100% ON THIS TOPIC — do NOT turn it into a generic ChatGPT tutorial!).',
-          `4. FINAL TURN (LARRY): thanks ${guest1Cast.name} warmly and tells listeners he is walking further down ${landmark.name} to see if the next stranger completely disagrees. STOP IMMEDIATELY after this line.`,
+          `4. FINAL TURN (LARRY): ${walkoffStyle}. STOP IMMEDIATELY after this line.`,
         ].join('\n');
 
     const act1Turns = await generateCleanAct(1, act1User, 'GUEST1', guest1Cast.name);
@@ -1370,7 +1484,7 @@ export async function buildStreetAtlSegment(
     if (act1Turns[act1Turns.length - 1]!.speaker !== 'LARRY') {
       act1Turns.push({
         speaker: 'LARRY',
-        text: `Appreciate you stopping to chat, ${guest1Cast.name}. Let us walk further down ${landmark.name} and see what the next Atlantan has to say about this.`,
+        text: `Appreciate the candor, ${guest1Cast.name}. Let's cross over to the other side of ${landmark.name} and see if the next Atlantan completely disagrees.`,
       });
     }
 
@@ -1378,25 +1492,25 @@ export async function buildStreetAtlSegment(
     const act2User = isClassicAiClinic
       ? [
           `Write ACT 2 of the SAME 5-minute "Larry on the Streets of ATL" episode at ${landmark.name} in ${landmark.neighborhood} (${atlTimeLabel}).`,
-          `Larry just walked further down ${landmark.name} after chatting with ${guest1Cast.name} and flags down a second random stranger.`,
+          `Larry just moved down the block at ${landmark.name} after chatting with ${guest1Cast.name} and flags down a second random stranger (do NOT say "walking further down" or "I'm Larry from NIX/FM"!).`,
           `Target length for Act 2: 12 to 14 meaty alternating turns totaling AT LEAST 440 words using ONLY labels LARRY: and GUEST2:.`,
           'Beat sheet for Act 2:',
           `1. LARRY checks back in from ${landmark.name} and flags down a passerby, asking their name and what they build.`,
           `2. GUEST2 introduces themselves as ${guest2Cast.name}, a ${expert.role}, and explains their workflow: ${expert.workflow}.`,
           `3. LARRY and GUEST2 trade two sharp production engineering tips: ${expert.expertAngles[0]} and ${expert.expertAngles[1]}.`,
-          `4. FINAL TURN (LARRY): thanks ${guest2Cast.name}, signs off warmly from ${landmark.name} in Atlanta, reminds listeners to tune in at radio.nixfred.com, and tosses back to Official Omarchy Radio. STOP IMMEDIATELY after this line.`,
+          `4. FINAL TURN (LARRY): thanks ${guest2Cast.name}, signs off warmly from ${landmark.name} in Atlanta, reminds listeners to tune in at radio.nixfred.com and click the graphic to open the link, and tosses back to Official Omarchy Radio. STOP IMMEDIATELY after this line.`,
         ].join('\n')
       : [
           `Write ACT 2 of the SAME 5-minute "Larry on the Streets of ATL" episode at ${landmark.name} in ${landmark.neighborhood} (${atlTimeLabel}).`,
           `TODAY'S FRESH TOPIC: "${topic.title}" — Question: "${topic.questionHook}"`,
           `ACT 2 CONTRASTING GUEST ANGLE: ${topic.act2Angle}`,
-          `Larry just walked further down ${landmark.name} after talking to ${guest1Cast.name} and flags down a second stranger who brings a TOTALLY DIFFERENT, sharper or funnier perspective!`,
+          `Larry just moved across ${landmark.name} after talking to ${guest1Cast.name} and flags down a second stranger who brings a TOTALLY DIFFERENT, sharper or funnier perspective (skip "walking further down" and "I'm Larry from NIX/FM")!`,
           `Target length for Act 2: 10 to 12 lively alternating turns totaling AT LEAST 380 words using ONLY labels LARRY: and GUEST2:.`,
           'Beat sheet for Act 2:',
           `1. LARRY checks back in from ${landmark.name}, briefly mentions what ${guest1Cast.name} just argued, and stops a second passerby.`,
           `2. GUEST2 introduces themselves as ${guest2Cast.name}, a ${expert.role}, and immediately pushes back or takes today's topic in a sharper, unexpected direction.`,
           '3. Larry and GUEST2 go back and forth with real Atlanta energy, dry wit, and concrete real-world receipts (zero generic AI-prompting boilerplate!).',
-          `4. FINAL TURN (LARRY): thanks ${guest2Cast.name}, signs off warmly from ${landmark.name} in Atlanta, reminds listeners to tune in at radio.nixfred.com${topic.sourceUrl ? ` and just click the graphic to open the link for ${topic.sourceUrl.replace(/^https?:\/\//, '')}` : ''}, and tosses back to Official Omarchy Radio. STOP IMMEDIATELY after this line.`,
+          `4. FINAL TURN (LARRY): thanks ${guest2Cast.name}, signs off warmly from ${landmark.name} in Atlanta, reminds listeners to tune in at radio.nixfred.com${topic.sourceUrl ? ` and just click the graphic to open the link for ${topic.sourceUrl.replace(/^https?:\/\//, '')}` : ' and click the graphic to open the link'}, and tosses back to Official Omarchy Radio. STOP IMMEDIATELY after this line.`,
         ].join('\n');
 
     const act2Turns = await generateCleanAct(2, act2User, 'GUEST2', guest2Cast.name);
@@ -1410,7 +1524,7 @@ export async function buildStreetAtlSegment(
     if (lastAct2.speaker !== 'LARRY' && !alreadySignedOff) {
       act2Turns.push({
         speaker: 'LARRY',
-        text: `Appreciate you stopping to talk shop out here at ${landmark.name}, ${guest2Cast.name}. For everyone listening live at radio.nixfred.com, hit that Post Clip to X button if you picked up a new AI trick today, and let us toss it back to Official Omarchy Radio!`,
+        text: `Appreciate you stopping to talk shop out here at ${landmark.name}, ${guest2Cast.name}. For everyone tuned in at radio.nixfred.com, just click the graphic to open the link or tap the Clip button to drop this on X, and let's toss it back to Official Omarchy Radio!`,
       });
     }
     // Run station-wide self-fact-check across both Atlanta field acts before TTS

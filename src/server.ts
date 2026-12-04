@@ -1373,6 +1373,33 @@ Bun.serve({
       return new Response('Not found', { status: 404 });
     }
 
+    if (path === '/api/gimmicks') {
+      try {
+        const raw = JSON.parse(await readFile(join(STATE_DIR, 'gimmick-deck.json'), 'utf8'));
+        const active = Array.isArray(raw?.activeDeck) ? raw.activeDeck : [];
+        return Response.json(
+          {
+            wave: raw?.wave || 1,
+            remainingInWave: active.filter((g: any) => !g?.airedAt).length,
+            totalInWave: active.length,
+            totalAired: raw?.totalAired || 0,
+            talksSinceLast: raw?.talksSinceLast || 0,
+            everyNTalks: raw?.everyNTalks || 3,
+            activeDeck: active.map((g: any) => ({
+              slot: g.slot,
+              title: g.title,
+              format: g.format,
+              airedAt: g.airedAt || null,
+            })),
+            recentRetired: Array.isArray(raw?.retiredHistory) ? raw.retiredHistory.slice(-10) : [],
+          },
+          { headers: { 'Cache-Control': 'no-store' } },
+        );
+      } catch {
+        return Response.json({ wave: 1, remainingInWave: 10, totalInWave: 10, totalAired: 0, activeDeck: [] });
+      }
+    }
+
     if (path === '/api/health') {
       const [fcStats, rgmsHealth] = await Promise.all([
         readFactCheckStatsFromDisk(STATE_DIR),

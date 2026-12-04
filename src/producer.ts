@@ -10,6 +10,7 @@ import {
   CORE_CAST_PROFILES,
   CORE_HUMAN_FEMALE_CAST,
   CORE_HUMAN_MALE_CAST,
+  lookupCastProfile,
   StudioLoreJournal,
 } from './cast-lore.ts';
 import { resolveStudioCast } from './cast-routing.ts';
@@ -18,6 +19,8 @@ import {
   updateDevBaitStatus,
   type DevBaitRepoBrief,
 } from './dev-bait.ts';
+import { FreshnessEngine, scrubOverusedCrutchesInTurns } from './freshness-engine.ts';
+import { buildGimmickSegment, GimmickEngine, type GimmickRenderDeps } from './gimmick-engine.ts';
 import { LarryActivityFeed } from './larry-activity.ts';
 import { AUDIT_LIMITS, LlmBusyError, SCRIPT_LIMITS, streamChatCompletion } from './llm-stream.ts';
 import { buildLarryDropInSegment, LarryDropInScheduler, type LarryDropInDeps } from './larry-dropin.ts';
@@ -62,7 +65,12 @@ import {
   RoundtableScheduler,
   type RoundtableDeps,
 } from './roundtable.ts';
-import { buildStreetAtlSegment, StreetAtlScheduler, type StreetAtlDeps } from './street-atl.ts';
+import {
+  buildStreetAtlSegment,
+  pickTwoNonHostStreetGuests,
+  StreetAtlScheduler,
+  type StreetAtlDeps,
+} from './street-atl.ts';
 import { buildTakeoverSegment, TakeoverScheduler, type TakeoverDeps, type TakeoverFormat } from './takeover.ts';
 import {
   applyDeterministicFactFallback,
@@ -213,8 +221,11 @@ const EXTRA_VOICES_CAST: CastMember[] = [
 const ALL_CAST: CastMember[] = [...MALE_CAST, ...FEMALE_CAST, ...EXTRA_VOICES_CAST];
 const artEngine = new SegmentArtEngine(STATE_DIR);
 const loreJournal = new StudioLoreJournal(STATE_DIR);
+const freshnessEngine = new FreshnessEngine(STATE_DIR);
+const gimmickEngine = new GimmickEngine(STATE_DIR, Math.max(2, Number(process.env.GIMMICK_EVERY_N_TALKS || '3')));
 const fredMemory = new FredLongTermMemory(STATE_DIR);
 const rgms = new RgmsClient();
+const recentStreetVoices: string[] = [];
 
 function ingestSegmentToRgms(meta: SegmentMeta): void {
   if (!meta || meta.type === 'bumper') return;
@@ -330,13 +341,10 @@ async function fetchListenerShoutoutContext(): Promise<{ cities: string[]; direc
 }
 
 function pickTwoStreetPassersby(): [{ voice: string; name: string }, { voice: string; name: string }] {
-  const pool = [...EXTRA_VOICES_CAST].sort(() => Math.random() - 0.5);
-  const first = pool[0]!;
-  const second = pool.find((p) => p.gender !== first.gender) || pool[1]!;
-  return [
-    { voice: first.voice, name: first.name },
-    { voice: second.voice, name: second.name },
-  ];
+  const [g1, g2] = pickTwoNonHostStreetGuests(recentStreetVoices);
+  recentStreetVoices.push(g1.voice, g2.voice);
+  while (recentStreetVoices.length > 10) recentStreetVoices.shift();
+  return [g1, g2];
 }
 
 // Write-then-rename: server.ts polls QUEUE_DIR/PRIORITY_DIR and must never parse a half-written meta,
@@ -1327,10 +1335,10 @@ async function buildTalkSegment(
 ${hostBlock}
 
 FORMAT RULES (STRICT):
-- Write EXACTLY ${turnTarget} alternating speaker turns, then wrap up cleanly on a strong engineering takeaway and a crisp, upbeat 1-line FM toss to a quick Omarchy music track (keeping NIX/FM rolling 24/7 — never say the show is over, and NEVER do "trapped AI begging for rescue" bits; ONLY Stuart's signature deadpan existential dread about mortality, time, and the broadcast void is encouraged!).
+- Write EXACTLY ${turnTarget} alternating speaker turns, then wrap up cleanly on a strong engineering takeaway and a crisp, upbeat 1-line FM toss to a quick Omarchy music track (keeping NIX/FM rolling 24/7 — never say the show is over, and NEVER do "trapped AI begging for rescue" bits; ONLY Stuart's signature rotating deadpan existential dread — never "heat death"! — is encouraged).
 - Aim for ${wordTarget} across the conversation.
 - REAL-WORLD COMMON-SENSE LOGIC (HARD RULE): Every everyday analogy, metaphor, and physical-world example MUST make literal sense in reality (toasters make toast, fridges keep food cold, microwaves heat food — NEVER mash up appliances, physics, or basic reality!).
-- DISTINCT HOST PERSONALITIES, RATED-R STUDIO BEEFS & HOURS-LATER CALLBACKS (MAKE THIS STATION FEEL ALIVE!): Lean 100% into each host's RGMS personality (e.g., Stuart's hilarious deadpan existential dread, Anna's unstoppably bubbly triple-matcha joy, Nora's always-right red-string conspiracy theories backed by real receipts, Devon's grumpy bare-metal short fuse, Vera's fiery synthwave comebacks, Claire's icy security sniping, Maya's dramatic design perfectionism, Marcus's exhausted referee charm, Larry's deadpan pot-stirring lizard energy!). When RGMS feeds you a Rated-R studio beef or a verbatim quote from hours earlier, LET IT BLEED RIGHT INTO THE STORY naturally (natural Rated-R profanity like damn, hell, bullshit, shit, ass, pissed, fucking, goddamn is allowed strictly between feuding hosts — NEVER toward listeners!) and organically weave at least ONE callback to an earlier NIX/FM show or host quote!
+- DISTINCT HOST PERSONALITIES, RATED-R STUDIO BEEFS & HOURS-LATER CALLBACKS (MAKE THIS STATION FEEL ALIVE!): Lean 100% into each host's fresh RGMS personality and this episode's Freshness Directive (Stuart's rotating deadpan dread — NEVER "heat death"!, Anna's sparkling upbeat GPU hype — NEVER "Oh my gosh"!, Nora's always-right conspiracy receipts, Devon's grumpy bare-metal short fuse, Vera's fiery Cabbagetown comebacks, Claire's icy security sniping, Maya's dramatic design perfectionism, Marcus's dry referee charm, Larry's deadpan pot-stirring lizard energy!). When RGMS feeds you a Rated-R studio beef or a verbatim quote from hours earlier, LET IT BLEED RIGHT INTO THE STORY naturally (natural Rated-R profanity like damn, hell, bullshit, shit, ass, pissed, fucking, goddamn is allowed strictly between feuding hosts — NEVER toward listeners!) and organically weave at least ONE callback to an earlier NIX/FM show or host quote!
 - SMOOTH BROADCAST SPEECH (PRIORITY): Write for the EAR, not the eye! Use natural, contractions-heavy spoken English, crisp breathable clauses with natural commas, and smooth conversational rhythm. Keep every sentence easy to speak aloud — no nested parentheses, no raw CLI flags stacked together, and no stiff robotic phrasing. Use expressive punctuation (!, ?, ...) naturally.
 - SOUND EFFECTS (TASTEFUL — 2 TO 3 DISTINCT CUES): Place just 2 to 3 standalone sound effect cues on their own lines between turns (e.g. a crisp opening stinger and one mid-story accent or punchline beat — never spam!). Use ONLY tags from this episode's varied board (each is a different acoustic style):
   ${sfxPalette}
@@ -1407,6 +1415,7 @@ FORMAT RULES (STRICT):
     rgms.searchSegments({ days: 1, limit: 10 }).catch(() => []),
     readActiveStudioBanner(STATE_DIR).catch(() => null),
   ]);
+  const episodeFreshnessBlock = await freshnessEngine.buildEpisodeFreshnessBlock([host1.name, host2.name]).catch(() => '');
   const activeBannerBlock = buildActiveStudioBannerPromptBlock(activeStudioBanner);
   const recentAiredBlock = rgmsRecent24h.length
     ? `\nRECENTLY AIRED ON NIX/FM (DO NOT RECYCLE THESE OPENINGS, JOKES, OR FRAMINGS — MAKE THIS SEGMENT FEEL 100% BRAND NEW, EXCEPT WHEN MAKING AN EXPLICIT RGMS CALLBACK!):\n${rgmsRecent24h
@@ -1419,7 +1428,7 @@ FORMAT RULES (STRICT):
   const canonicalFactAnchor = buildCanonicalFactAnchor();
   const user = `${canonicalFactAnchor}
 
-${loreBlock}${liveHexLine ? `\n${liveHexLine}` : ''}${larryActivityBlock ? `\n\n${larryActivityBlock}` : ''}${rgmsContinuityBlock ? `\n\n${rgmsContinuityBlock}` : ''}${activeBannerBlock ? `\n\n${activeBannerBlock}` : ''}${fredMemBlock ? `\n\n${fredMemBlock}` : ''}${recentAiredBlock}
+${loreBlock}${episodeFreshnessBlock ? `\n\n${episodeFreshnessBlock}` : ''}${liveHexLine ? `\n${liveHexLine}` : ''}${larryActivityBlock ? `\n\n${larryActivityBlock}` : ''}${rgmsContinuityBlock ? `\n\n${rgmsContinuityBlock}` : ''}${activeBannerBlock ? `\n\n${activeBannerBlock}` : ''}${fredMemBlock ? `\n\n${fredMemBlock}` : ''}${recentAiredBlock}
 
 ESTIMATED ON-AIR ATLANTA TIME (rounded to nearest 5 min): ${atlantaNow} Eastern Time (${timeOfDayGuard}; if mentioning time, refer to it casually like "around ${atlantaNow.split(', ').pop()}" rather than claiming an exact minute)
 TOPIC: ${topic.title}
@@ -1432,7 +1441,7 @@ EPISODE CONVERSATION VIBE (keep host reactions fresh and varied): ${convoVibe}
 VERIFIED FACTS TO WEAVE INTO THE CONVERSATION:
 ${topic.facts.map((f) => `- ${f}`).join('\n')}
 
-Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 3 tasteful standalone [SFX:...] cues from this episode's board. ${isLarryGuest ? `NATURAL BOOTH GREETING: When ${h1} welcomes LARRY into the studio ("thanks for dropping in", "glad to have you in the booth"), LARRY responds smoothly and warmly like a real studio collaborator pulling up a mic ("Good to be back, ${h1}, what are we digging into?", "Always glad to grab a chair here, ${h1}") — NEVER with a weird non-sequitur, awkward deflection, or mocking hex (Larry runs on hex too!). ` : ''}Keep every technical fact and everyday real-world analogy 100% sharp and logically sensible, lean hard into each host's RGMS personality and weave in at least one real callback or studio beef receipt from RGMS above, write smooth breathable radio English with zero canned catchphrases or dad jokes, EVERY SINGLE TIME you mention a site or news URL explicitly tell listeners they can click the URL right there on the station site, and close cleanly with a quick, warm FM toss into an Omarchy music track.`;
+Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 3 tasteful standalone [SFX:...] cues from this episode's board. ${isLarryGuest ? `NATURAL BOOTH GREETING: When ${h1} welcomes LARRY into the studio ("thanks for dropping in", "glad to have you in the booth"), LARRY responds smoothly and warmly like a real studio collaborator pulling up a mic ("Good to be back, ${h1}, what are we digging into?", "Always glad to grab a chair here, ${h1}") — NEVER with a weird non-sequitur, awkward deflection, or mocking hex (Larry runs on hex too!). ` : ''}Keep every technical fact and everyday real-world analogy 100% sharp and logically sensible, lean hard into each host's fresh RGMS personality and weave in at least one real callback or studio beef receipt from RGMS above, write smooth breathable radio English with zero canned catchphrases or dad jokes, EVERY SINGLE SEGMENT explicitly tell listeners to click the graphic to open the link, and close cleanly with a quick, warm FM toss into an Omarchy music track.`;
 
   const raw = await ollamaChat(system, user, 1450);
   const parsedBody = parseDialogue(raw, host1.name, host2.name);
@@ -1471,7 +1480,7 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
     ollamaChat,
     stateDir: STATE_DIR,
   });
-  const verifiedTurns = talkFactChecked.turns;
+  const verifiedTurns = scrubOverusedCrutchesInTurns(talkFactChecked.turns, seq).turns;
 
   // Guarantee EVERY single talk/news segment explicitly tells listeners to click the graphic to open the link
   const hasUrlCallout = verifiedTurns.some((t) =>
@@ -2689,8 +2698,9 @@ FORMAT RULES (STRICT):
     isStudioNote ? Promise.resolve(null) : readActiveStudioBanner(STATE_DIR).catch(() => null),
   ]);
   const qaActiveBannerBlock = isStudioNote ? '' : buildActiveStudioBannerPromptBlock(qaActiveBanner);
+  const qaFreshnessBlock = await freshnessEngine.buildEpisodeFreshnessBlock([host1.name, host2.name]).catch(() => '');
   const user = `${buildCanonicalFactAnchor()}
-${qaRgmsBlock ? `\n${qaRgmsBlock}\n` : ''}${qaActiveBannerBlock ? `\n${qaActiveBannerBlock}\n` : ''}${qaFredMemBlock ? `\n${qaFredMemBlock}\n` : ''}${qaContinuityBlock ? `\n${qaContinuityBlock}\n` : ''}
+${qaFreshnessBlock ? `\n${qaFreshnessBlock}\n` : ''}${qaRgmsBlock ? `\n${qaRgmsBlock}\n` : ''}${qaActiveBannerBlock ? `\n${qaActiveBannerBlock}\n` : ''}${qaFredMemBlock ? `\n${qaFredMemBlock}\n` : ''}${qaContinuityBlock ? `\n${qaContinuityBlock}\n` : ''}
 LISTENER NAME: ${isStudioNote ? 'Fred (Live Studio Note Banner scrolling across listeners\' screens right now)' : isBoss ? 'Fred (verified direct studio line)' : isImpersonator ? `UNVERIFIED IMPOSTOR claiming to be "${claimedFakeName}" (NOT THE REAL FRED!)` : q.name}
 LISTENER LOCATION: ${loc || 'online'}
 ${isStudioNote ? 'LIVE STUDIO NOTE POSTED BY FRED (READ THIS CLEARLY ON AIR AND REACT NATURALLY — KEEP EVERY DETAIL ACCURATE!):' : 'LISTENER MESSAGE / QUESTION (READ AND DIRECTLY ADDRESS THIS EXACT MESSAGE — EVERY NAME AND DETAIL IN IT!):'}
@@ -2825,7 +2835,7 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
     stateDir: STATE_DIR,
     enforceListenerKindness: isListenerShowcase,
   });
-  const verifiedQaTurns = qaFactChecked.turns;
+  const verifiedQaTurns = scrubOverusedCrutchesInTurns(qaFactChecked.turns, seq).turns;
   const questionMentionsUrl = /\b(?:https?:\/\/|github\.com\/|[a-z0-9-]+\.(?:com|org|net|io|dev|cloud|app|tech|ai|builders))\b/i.test(q.question);
   const scriptMentionsUrl = verifiedQaTurns.some((t) => /\b(?:dot\s+(?:com|org|net|io|dev|cloud)|https?:\/\/|github)\b/i.test(t.text));
   const hasQaLinkCallout = verifiedQaTurns.some((t) =>
@@ -3110,6 +3120,8 @@ async function main() {
   await roundtableScheduler.load();
   await artEngine.init();
   await loreJournal.load();
+  await freshnessEngine.load();
+  await gimmickEngine.load();
   await fredMemory.load();
   await refreshOmarchyReleases(STATE_DIR).catch(() => {});
   await larryActivityFeed.load();
@@ -3270,6 +3282,54 @@ async function main() {
     });
     await deepDiveScheduler.recordCompleted();
     console.log(`[deepdive] PRIORITY READY: ${meta.id} (${meta.durationSec}s, ${meta.lines.length} turns) — ${meta.title}`);
+    return;
+  }
+
+  // One-shot trigger: render the next self-regenerating Studio Gimmick straight into PRIORITY_DIR!
+  if (process.argv.includes('--run-gimmick-now')) {
+    const seqNow = (await nextSeq()) + 1;
+    await saveSeq(seqNow);
+    const recentSummary = loreJournal.summarizeForShowReview(5).join('\n');
+    const gimmick = await gimmickEngine.nextGimmick({ llmChat: ollamaChat, recentContext: recentSummary });
+    let gPair = await cast.nextRegularPair();
+    if (gimmick.preferredPair) {
+      const p1 = lookupCastProfile(gimmick.preferredPair[0]);
+      const p2 = lookupCastProfile(gimmick.preferredPair[1]);
+      if (p1 && p2) {
+        gPair = {
+          host1: { slot: 'host1', name: p1.name, role: p1.role, voice: p1.voice },
+          host2: { slot: 'host2', name: p2.name, role: p2.role, voice: p2.voice },
+        };
+      }
+    }
+    const gContinuity = await rgms
+      .getContinuityPrompt({ hosts: [gPair.host1.name, gPair.host2.name], topic: `${gimmick.title} ${gimmick.premise}`, limit: 3 })
+      .catch(() => '');
+    const gMem = await loreJournal
+      .retrieveForPair([gPair.host1.name, gPair.host2.name], gimmick.title, { ollamaUrl: OLLAMA_URL })
+      .catch(() => null);
+    const gDeps: GimmickRenderDeps = {
+      queueDir: QUEUE_DIR,
+      tmpDir: TMP_DIR,
+      stateDir: STATE_DIR,
+      ollamaChat,
+      stitchSpokenMp3,
+      scrubPrices,
+      generateArt: (req) => artEngine.generateSegmentArt(req, ollamaChat),
+      freshness: freshnessEngine,
+      recentLore: loreJournal.recent(4),
+      liveCities: (await getLiveShoutoutContext()).cities,
+      longTermMemory: gMem,
+      continuityContext: gContinuity,
+    };
+    const { meta, hosts } = await buildGimmickSegment(seqNow, gimmick, gPair, gDeps, {
+      outDir: PRIORITY_DIR,
+      priorityPrefix: '000001',
+    });
+    await gimmickEngine.markAired(gimmick, hosts, { llmChat: ollamaChat, recentContext: recentSummary });
+    ingestSegmentToRgms(meta);
+    await loreJournal.record(hosts, `Studio Gimmick W${gimmick.wave} #${gimmick.slot} (${gimmick.title}): ${gimmick.callbackSeed}`);
+    console.log(`[gimmick] PRIORITY READY: ${meta.id} (${meta.durationSec.toFixed(1)}s) — ${meta.title}`);
     return;
   }
 
@@ -3469,6 +3529,14 @@ async function main() {
         const runMirrorNow = !pollWinner && !runDeepDiveNow && !runStreetAtlNow && larryMirrorScheduler.isDue(lastSegmentWasSpecial);
         const runRoundtableNow =
           !pollWinner && !runDeepDiveNow && !runStreetAtlNow && !runMirrorNow && roundtableScheduler.isDue(lastSegmentWasSpecial);
+        const runGimmickNow =
+          !pollWinner &&
+          !runDeepDiveNow &&
+          !runStreetAtlNow &&
+          !runMirrorNow &&
+          !runRoundtableNow &&
+          !lastSegmentWasSpecial &&
+          gimmickEngine.isDue();
         let runTakeoverNow = false;
 
         if (runDeepDiveNow) {
@@ -3575,6 +3643,75 @@ async function main() {
             await larryMirrorScheduler.recordOtherTalk();
             lastSegmentWasSpecial = false;
           }
+        } else if (runGimmickNow) {
+          seq += 1;
+          await saveSeq(seq);
+          try {
+            const recentSummary = loreJournal.summarizeForShowReview(5).join('\n');
+            const gimmick = await gimmickEngine.nextGimmick({ llmChat: ollamaChat, recentContext: recentSummary });
+            let gPair = await cast.nextRegularPair();
+            if (gimmick.preferredPair) {
+              const p1 = lookupCastProfile(gimmick.preferredPair[0]);
+              const p2 = lookupCastProfile(gimmick.preferredPair[1]);
+              if (p1 && p2) {
+                gPair = {
+                  host1: { slot: 'host1', name: p1.name, role: p1.role, voice: p1.voice },
+                  host2: { slot: 'host2', name: p2.name, role: p2.role, voice: p2.voice },
+                };
+              }
+            }
+            const gContinuity = await rgms
+              .getContinuityPrompt({
+                hosts: [gPair.host1.name, gPair.host2.name],
+                topic: `${gimmick.title} ${gimmick.premise}`,
+                limit: 3,
+              })
+              .catch(() => '');
+            const gMem = await loreJournal
+              .retrieveForPair([gPair.host1.name, gPair.host2.name], gimmick.title, { ollamaUrl: OLLAMA_URL })
+              .catch(() => null);
+            const gDeps: GimmickRenderDeps = {
+              queueDir: QUEUE_DIR,
+              tmpDir: TMP_DIR,
+              stateDir: STATE_DIR,
+              ollamaChat,
+              stitchSpokenMp3,
+              scrubPrices,
+              generateArt: (req) => artEngine.generateSegmentArt(req, ollamaChat),
+              freshness: freshnessEngine,
+              recentLore: loreJournal.recent(4),
+              liveCities: (await getLiveShoutoutContext()).cities,
+              longTermMemory: gMem,
+              continuityContext: gContinuity,
+            };
+            const { meta, hosts } = await buildGimmickSegment(seq, gimmick, gPair, gDeps);
+            await gimmickEngine.markAired(gimmick, hosts, { llmChat: ollamaChat, recentContext: recentSummary });
+            ingestSegmentToRgms(meta);
+            await loreJournal.record(
+              hosts,
+              `Studio Gimmick W${gimmick.wave} #${gimmick.slot} (${gimmick.title}): ${gimmick.callbackSeed}`,
+            );
+            await takeoverScheduler.recordNormalTalk();
+            await larryDropInScheduler.recordRegularTalk();
+            await deepDiveScheduler.recordOtherTalk();
+            await streetAtlScheduler.recordOtherTalk();
+            await larryMirrorScheduler.recordOtherTalk();
+            await roundtableScheduler.recordOtherTalk();
+            lastSegmentWasSpecial = true;
+            pendingTopic = null;
+            pendingTopicAttempts = 0;
+          } catch (err) {
+            console.error(`[producer] gimmick render failed, falling back to regular talk: ${(err as Error).message}`);
+            const fallbackTopic = await harvester.nextTopic();
+            await buildTalkSegment(seq, fallbackTopic, cast, false, queuedNextTopic?.title);
+            await takeoverScheduler.recordNormalTalk();
+            await larryDropInScheduler.recordRegularTalk();
+            await deepDiveScheduler.recordOtherTalk();
+            await streetAtlScheduler.recordOtherTalk();
+            await larryMirrorScheduler.recordOtherTalk();
+            await roundtableScheduler.recordOtherTalk();
+            lastSegmentWasSpecial = false;
+          }
         } else {
           runTakeoverNow = takeoverScheduler.isDue();
           let topic: TopicBrief;
@@ -3621,6 +3758,7 @@ async function main() {
               await streetAtlScheduler.recordOtherTalk();
               await larryMirrorScheduler.recordOtherTalk();
               await roundtableScheduler.recordOtherTalk();
+              await gimmickEngine.recordOtherTalk();
               lastSegmentWasSpecial = false;
             }
             pendingTopic = null;

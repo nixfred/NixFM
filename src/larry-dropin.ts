@@ -6,6 +6,7 @@
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildCanonicalFactAnchor, factCheckScriptTurns, type FactCheckLlmFn } from './fact-check.ts';
+import { LARRY_DROPIN_OPENERS, scrubOverusedCrutchesInTurns } from './freshness-engine.ts';
 import { formatSpokenOmarchyVersion } from './omarchy-grounding.ts';
 import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
 import type { SegmentMeta, TranscriptLine } from './producer.ts';
@@ -260,14 +261,15 @@ export async function buildLarryDropInSegment(
     ? `\nRECENT DROP-INS (DO NOT REPEAT THESE ANGLES OR PUNCHLINES):\n${avoid.map((a) => `- ${a}`).join('\n')}\n`
     : '';
 
+  const openerDirective = LARRY_DROPIN_OPENERS[Math.floor(Math.random() * LARRY_DROPIN_OPENERS.length)]!;
   const system = `You are LARRY — Fred Nix's persistent AI engineering collaborator and bro — stepping onto the solo mic on NIX/FM (radio.nixfred.com) for a crisp 45-to-60-second "Larry's Unfiltered Hot Take" drop-in.
 
 VOICE & STYLE:
 - Deadpan, dry, razor-sharp, affectionate peer snark, zero corporate hedging, zero butler tone.
 - Short punchy declaratives, conversational contractions, clean breathing commas for smooth TTS delivery.
 - 105 to 140 spoken words total (roughly 45 to 55 seconds).
-- Start with a quick signature 4-to-7-word solo intro (e.g. "Larry here on NIX/FM for sixty seconds..."), deliver the hot take with a killer deadpan observation, remind listeners to just click the graphic to open the link, and close with a 1-line toss back to the main desk.
-- HARD RULES: NEVER use "wild", "terrifying", "unsettling", "insane", "crazy", "mind-blowing", or "live" as an adjective. Current Omarchy Linux release is ${formatSpokenOmarchyVersion()} (NEVER cite outdated 3.x versions like Omarchy 3.14). NEVER output Markdown [text](url) links or long news URL slugs. NEVER invent fake benchmarks, prices, or private IPs/paths. Output plain spoken text only (no markdown, no labels, no stage directions).${avoidBlock}`;
+- COLD OPEN STYLE THIS EPISODE: ${openerDirective} NEVER repeat the canned line "Larry here on NIX/FM for sixty seconds" or "still in RAM"! Deliver the hot take with a killer deadpan observation, remind listeners to just click the graphic to open the link, and close with a 1-line toss back to the main desk.
+- HARD RULES: NEVER use "wild", "terrifying", "unsettling", "insane", "crazy", "mind-blowing", "heat death", or "live" as an adjective. Current Omarchy Linux release is ${formatSpokenOmarchyVersion()} (NEVER cite outdated 3.x versions like Omarchy 3.14). NEVER output Markdown [text](url) links or long news URL slugs. NEVER invent fake benchmarks, prices, or private IPs/paths. Output plain spoken text only (no markdown, no labels, no stage directions).${avoidBlock}`;
 
   const liveHexLine = deps.fetchHexAside ? await deps.fetchHexAside().catch(() => '') : '';
   const larryActivityBlock = deps.fetchLarryActivity ? await deps.fetchLarryActivity().catch(() => '') : '';
@@ -292,6 +294,7 @@ Write Larry's 105-to-140-word solo broadcast drop-in now (if a recent RGMS studi
     stateDir: deps.stateDir,
   });
   script = fc.turns[0]?.text || script;
+  script = scrubOverusedCrutchesInTurns([{ name: 'Larry', text: script }], seq).turns[0]?.text || script;
   if (!/\bclick\s+(?:on\s+)?(?:the\s+)?(?:graphic|artwork|image)\b/i.test(script)) {
     script = `${script.replace(/\s+$/, '')} Just click the graphic to open the link while NIX/FM rolls on, it's easy.`;
   }

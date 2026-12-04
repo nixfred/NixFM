@@ -1,0 +1,120 @@
+import { afterEach, describe, expect, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { GimmickEngine, WAVE_1_GIMMICKS } from './gimmick-engine.ts';
+
+const tmpDirs: string[] = [];
+afterEach(async () => {
+  while (tmpDirs.length > 0) {
+    const d = tmpDirs.pop()!;
+    await rm(d, { recursive: true, force: true }).catch(() => {});
+  }
+});
+
+describe('GimmickEngine (Self-Regenerating 10-Gimmick Deck)', () => {
+  test('deals all 10 Wave 1 gimmicks without repeats and auto-generates Wave 2 via LLM on #10 completion', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'nixfm-gimmick-'));
+    tmpDirs.push(dir);
+    const engine = new GimmickEngine(dir, 3);
+    await engine.load();
+
+    expect(WAVE_1_GIMMICKS.length).toBe(10);
+    expect(engine.isDue()).toBe(false);
+    await engine.recordOtherTalk();
+    await engine.recordOtherTalk();
+    expect(engine.isDue()).toBe(false);
+    await engine.recordOtherTalk();
+    expect(engine.isDue()).toBe(true);
+
+    const distinctMockTitles = [
+      'The Rogue Cron Job Auction House',
+      'Terminal Color Scheme Therapy Session',
+      'Midnight DNS Cache Seance',
+      'ZFS Pool Naming Olympics',
+      'Keyboard Switch Decibel Court Martial',
+      'Reverse Proxy Confession Hour',
+      'Legacy Bash One-Liner Roast Battle',
+      'Kernel Panic Haiku Slam',
+      'USB-C Dongle Swap Meet',
+      'Broken Systemd Timer Murder Mystery',
+    ];
+    let llmRolloverCalls = 0;
+    const mockLlm = async (_sys: string, usr: string) => {
+      llmRolloverCalls += 1;
+      // Confirm all Wave 1 retired titles were passed as forbidden history
+      expect(usr).toContain('PREVIOUSLY AIRED GIMMICKS');
+      const wave2 = [
+        {
+          title: WAVE_1_GIMMICKS[0]!.title, // Duplicate should be auto-rejected!
+          tagline: 'dup',
+          format: 'comedy-bit',
+          premise: 'Duplicate gimmick premise that must be filtered out automatically by Jaccard similarity.',
+          twist: 'Should never be accepted into Wave 2.',
+        },
+        {
+          title: 'Quantum Laser Heat Death Show', // Banned sci-fi/cliché should be auto-rejected!
+          tagline: 'banned',
+          format: 'comedy-bit',
+          premise: 'Banned sci-fi laser heat death premise that must be rejected cleanly by validator.',
+          twist: 'Should never pass validation.',
+        },
+        ...distinctMockTitles.map((title, i) => ({
+          title,
+          tagline: `Fresh chaos #${i + 1}`,
+          format: 'comedy-bit',
+          premise: `A totally fresh grounded studio comedy premise about ${title} with real Linux engineering receipts and host rivalry.`,
+          twist: `Halfway through ${title} another host bursts in with contradictory logs.`,
+          realTechAnchors: 'journalctl, systemd, TCP sockets',
+          callbackSeed: `Hosts tease each other about ${title}`,
+          artCue: `Neon Atlanta broadcast desk for ${title}`,
+        })),
+      ];
+      return JSON.stringify(wave2);
+    };
+
+    const airedIds = new Set<string>();
+    for (let i = 0; i < 10; i++) {
+      const g = await engine.nextGimmick({ llmChat: mockLlm });
+      expect(g.wave).toBe(1);
+      expect(airedIds.has(g.id)).toBe(false);
+      airedIds.add(g.id);
+      await engine.markAired(g, ['Devon', 'Vera'], { llmChat: mockLlm });
+    }
+
+    // On #10 completion, Wave 2 must have been automatically generated!
+    expect(airedIds.size).toBe(10);
+    expect(llmRolloverCalls).toBe(1);
+    const st = engine.getStatus();
+    expect(st.wave).toBe(2);
+    expect(st.remainingInWave).toBe(10);
+    expect(st.totalAired).toBe(10);
+    expect(st.nextUp).toEqual(distinctMockTitles);
+    expect(st.nextUp.some((t) => /heat death|quantum/i.test(t))).toBe(false);
+  });
+
+  test('falls back cleanly to Wave 2 reserve when LLM is unavailable at wave rollover', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'nixfm-gimmick-fb-'));
+    tmpDirs.push(dir);
+    const engine = new GimmickEngine(dir, 2);
+    await engine.load();
+
+    const failingLlm = async () => {
+      throw new Error('Ollama busy');
+    };
+    for (let i = 0; i < 10; i++) {
+      const g = await engine.nextGimmick({ llmChat: failingLlm });
+      await engine.markAired(g, ['Stuart', 'Anna'], { llmChat: failingLlm });
+    }
+
+    const st = engine.getStatus();
+    expect(st.wave).toBe(2);
+    expect(st.remainingInWave).toBe(10);
+    expect(st.nextUp.length).toBe(10);
+    // Zero overlap with Wave 1 titles
+    const w1Set = new Set(WAVE_1_GIMMICKS.map((g) => g.title));
+    for (const title of st.nextUp) {
+      expect(w1Set.has(title)).toBe(false);
+    }
+  });
+});

@@ -37,11 +37,39 @@ KOKORO_FALLBACK_MAP = {
     "jane": "af_jessica", "mary": "af_alloy", "vera": "bf_isabella",
 }
 
+# Strictly reserved for the 9 studio hosts (NEVER handed to Street ATL passersby!)
+STUDIO_HOST_VOICES = frozenset({
+    "am_eric", "larry", "larry_cloned", "stuart_bell", "fantine",
+    "cosette", "vera", "paul", "anna", "jean", "eponine",
+})
+
+# 16 brand-new dedicated Atlanta Street Guest voice blends built from Kokoro's unused voice tensors
+# (0 overlap with studio hosts, diverse American/ATL + expat timbres, < 50 KB total RAM!).
+STREET_VOICE_SPECS = {
+    "atl_tasha":   {"blend": [("af_heart", 0.72), ("af_bella", 0.28)],    "lively": [("af_bella", 0.55), ("af_heart", 0.45)],   "speed": 0.96, "lang": "en-us"},
+    "atl_darius":  {"blend": [("am_onyx", 0.65), ("am_michael", 0.35)],   "lively": [("am_michael", 0.60), ("am_onyx", 0.40)],  "speed": 0.93, "lang": "en-us"},
+    "atl_chloe":   {"blend": [("af_nova", 0.70), ("af_sky", 0.30)],       "lively": [("af_sky", 0.55), ("af_nova", 0.45)],      "speed": 0.99, "lang": "en-us"},
+    "atl_andre":   {"blend": [("am_liam", 0.65), ("am_puck", 0.35)],      "lively": [("am_puck", 0.55), ("am_liam", 0.45)],     "speed": 0.97, "lang": "en-us"},
+    "atl_priya":   {"blend": [("af_aoede", 0.65), ("af_sarah", 0.35)],    "lively": [("af_sarah", 0.55), ("af_aoede", 0.45)],   "speed": 0.96, "lang": "en-us"},
+    "atl_cole":    {"blend": [("am_fenrir", 0.72), ("am_adam", 0.28)],    "lively": [("am_adam", 0.50), ("am_fenrir", 0.50)],   "speed": 0.92, "lang": "en-us"},
+    "atl_simone":  {"blend": [("af_river", 0.70), ("af_nicole", 0.30)],   "lively": [("af_heart", 0.45), ("af_river", 0.55)],   "speed": 0.94, "lang": "en-us"},
+    "atl_mateo":   {"blend": [("am_puck", 0.72), ("am_echo", 0.28)],      "lively": [("am_puck", 0.85), ("am_liam", 0.15)],     "speed": 1.00, "lang": "en-us"},
+    "atl_keisha":  {"blend": [("af_jessica", 0.68), ("af_kore", 0.32)],   "lively": [("af_kore", 0.55), ("af_jessica", 0.45)],  "speed": 0.96, "lang": "en-us"},
+    "atl_jordan":  {"blend": [("am_echo", 0.70), ("am_michael", 0.30)],   "lively": [("am_echo", 0.55), ("am_puck", 0.45)],     "speed": 0.94, "lang": "en-us"},
+    "atl_hana":    {"blend": [("af_sky", 0.70), ("af_bella", 0.30)],      "lively": [("af_bella", 0.55), ("af_sky", 0.45)],     "speed": 0.98, "lang": "en-us"},
+    "atl_trevor":  {"blend": [("bm_daniel", 0.70), ("bm_lewis", 0.30)],   "lively": [("bm_lewis", 0.55), ("bm_daniel", 0.45)],  "speed": 0.95, "lang": "en-gb"},
+    "atl_bianca":  {"blend": [("af_alloy", 0.65), ("af_nova", 0.35)],     "lively": [("af_nova", 0.60), ("af_alloy", 0.40)],    "speed": 0.98, "lang": "en-us"},
+    "atl_devante": {"blend": [("am_adam", 0.65), ("am_onyx", 0.35)],      "lively": [("am_adam", 0.75), ("am_michael", 0.25)],  "speed": 0.92, "lang": "en-us"},
+    "atl_gemma":   {"blend": [("bf_emma", 0.72), ("bf_lily", 0.28)],      "lively": [("bf_lily", 0.55), ("bf_emma", 0.45)],     "speed": 0.96, "lang": "en-gb"},
+    "atl_omar":    {"blend": [("bm_fable", 0.65), ("am_michael", 0.35)],  "lively": [("bm_fable", 0.80), ("am_puck", 0.20)],    "speed": 0.95, "lang": "en-us"},
+}
+
 lock = threading.Lock()
 pocket_model = None
 pocket_states = {}
 kokoro_model = None
 larry_styles = {}
+street_styles = {}
 
 print("[tts] loading Kyutai PocketTTS...", flush=True)
 t0 = time.time()
@@ -104,6 +132,29 @@ try:
         print("[tts] Kokoro armed + Larry expressive voice blends ready", flush=True)
     except Exception as bexc:
         print(f"[tts] Kokoro armed (default am_eric; blend skipped: {bexc!r})", flush=True)
+
+    # Pre-blend 16 distinct non-host Atlanta street guest voice personas (pure 2 KB style tensors)
+    def _blend_style(pairs):
+        acc = None
+        for vname, weight in pairs:
+            vec = kokoro_model.get_voice_style(vname) * float(weight)
+            acc = vec if acc is None else (acc + vec)
+        return acc.astype(np.float32)
+
+    for sid, spec in STREET_VOICE_SPECS.items():
+        try:
+            base_vec = _blend_style(spec["blend"])
+            lively_vec = _blend_style(spec["lively"])
+            street_styles[sid] = {
+                "base": base_vec,
+                "lively": lively_vec,
+                "warm": (base_vec * 0.85 + lively_vec * 0.15).astype(np.float32),
+                "speed": float(spec["speed"]),
+                "lang": str(spec["lang"]),
+            }
+        except Exception as sexc:
+            print(f"[tts] skipped street voice {sid}: {sexc!r}", flush=True)
+    print(f"[tts] Street ATL blended voices ready: {len(street_styles)}/{len(STREET_VOICE_SPECS)}", flush=True)
 except Exception as exc:
     print(f"[tts] Kokoro fallback unavailable: {exc!r}", flush=True)
 
@@ -248,17 +299,21 @@ def split_sentences_for_prosody(text: str, max_single: int = 125) -> list[str]:
 
 
 def breath_gap_sec(sentence: str) -> float:
-    """Natural human inter-sentence breath timing driven by punctuation."""
+    """Natural human inter-sentence breath timing driven by punctuation and sentence length."""
     s = sentence.strip()
-    if s.endswith("...") or s.endswith("?"):
-        return 0.19
+    if s.endswith("..."):
+        return 0.22
+    if s.endswith("?"):
+        return 0.185
     if s.endswith("!"):
-        return 0.13
-    return 0.155
+        return 0.125
+    if len(s) > 110:
+        return 0.17
+    return 0.145
 
 
 EXPRESSIVE_RE = re.compile(
-    r"\b(?:haha|whoa|wait|hold on|honestly|seriously|come on|oh man|man|wild|crazy|insane|love|actually|look|listen|yep|nope|exactly|right|wildest)\b",
+    r"\b(?:haha|heh|whoa|wait|hold on|hang on|honestly|seriously|come on|no way|oh man|dude|bro|brother|love|actually|look|listen|yep|nope|exactly|alright|damn|hell|oof|unreal|plot twist|fair enough|trust me|brilliant|genius|yikes)\b",
     re.IGNORECASE,
 )
 
@@ -277,9 +332,12 @@ def adaptive_sentence_temp(sentence: str, base_temp: float) -> float:
 
 
 def render_kokoro_expressive(text: str, kv: str, base_speed: float, lang: str) -> tuple[bytes, str]:
-    """Render Kokoro voice (especially Larry am_eric) with sentence-level expressive cadence,
-    dynamic voice-vector blending, and natural human breathing instead of flat single-speed readout."""
+    """Render Kokoro voice (Larry am_eric OR dedicated atl_* Street Guest blends) with
+    sentence-level expressive cadence, dynamic voice-vector blending, and natural breathing."""
+    street_pack = street_styles.get(kv)
     use_larry_blend = kv == "am_eric" and bool(larry_styles)
+    eff_speed = float(street_pack["speed"]) if street_pack else float(base_speed)
+    eff_lang = str(street_pack["lang"]) if street_pack else lang
     chunks = split_sentences_for_prosody(text, max_single=140)
     pieces: list[np.ndarray] = []
     sr_out = 24000
@@ -292,7 +350,14 @@ def render_kokoro_expressive(text: str, kv: str, base_speed: float, lang: str) -
         is_expr = bool(EXPRESSIVE_RE.search(s_clean))
 
         # Choose dynamic style blend & conversational speed per sentence
-        if use_larry_blend:
+        if street_pack:
+            if is_excl or (is_q and len(s_clean) < 85) or is_expr:
+                style = street_pack["lively"]
+            elif is_refl:
+                style = street_pack["warm"]
+            else:
+                style = street_pack["base"]
+        elif use_larry_blend:
             if is_excl or (is_q and len(s_clean) < 85) or is_expr:
                 style = larry_styles["lively"]
             elif is_refl:
@@ -302,23 +367,23 @@ def render_kokoro_expressive(text: str, kv: str, base_speed: float, lang: str) -
         else:
             style = kv
 
-        # Natural cadence variation: slightly deliberate on thoughtful/question lines, slightly brighter on punchlines
+        # Natural cadence variation: slightly deliberate on thoughtful/question lines, brighter on punchlines
         if is_refl:
-            spd = max(0.84, min(0.98, base_speed * 0.96))
+            spd = max(0.84, min(1.00, eff_speed * 0.96))
         elif is_q:
-            spd = max(0.85, min(0.98, base_speed * 0.98))
+            spd = max(0.85, min(1.01, eff_speed * 0.98))
         elif is_excl or (len(s_clean) < 42 and is_expr):
-            spd = max(0.88, min(1.00, base_speed * 1.03))
+            spd = max(0.88, min(1.04, eff_speed * 1.03))
         else:
-            spd = max(0.85, min(0.99, base_speed))
+            spd = max(0.85, min(1.02, eff_speed))
 
         samples, sr = kokoro_model.create(
             s_clean,
             voice=style,
             speed=float(spd),
-            lang=lang,
-            sentence_pause=0.26,
-            clause_pause=0.14,
+            lang=eff_lang,
+            sentence_pause=0.25,
+            clause_pause=0.135,
         )
         sr_out = int(sr)
         chunk_arr = trim_and_polish(samples, sr_out)
@@ -330,12 +395,17 @@ def render_kokoro_expressive(text: str, kv: str, base_speed: float, lang: str) -
             pieces.append(make_room_breath_gap(sr_out, breath_gap_sec(s_clean)))
 
     combined = np.concatenate(pieces) if pieces else np.zeros(int(sr_out * 0.2), dtype=np.float32)
-    tag = f"kokoro:{kv}{'+blend' if use_larry_blend else ''}@{base_speed:.2f}x(chunks={len(chunks)})"
+    tag = f"kokoro:{kv}{'+blend' if (use_larry_blend or street_pack) else ''}@{eff_speed:.2f}x(chunks={len(chunks)})"
     return to_wav(combined, sr_out), tag
 
 
 def render_wav(text: str, voice: str = "am_eric", speed: float = 0.92, temp: float = 0.80) -> tuple[bytes, str]:
     with lock:
+        # Dedicated atl_* Street ATL blended voices always route through Kokoro expressive blends
+        # (guaranteed distinct American/eclectic timbres, 0% overlap with the 9 PocketTTS studio hosts!)
+        if voice in street_styles and kokoro_model is not None:
+            return render_kokoro_expressive(text, kv=voice, base_speed=float(speed), lang=street_styles[voice]["lang"])
+
         # If Larry's cloned PocketTTS voice state is armed, route am_eric straight through PocketTTS
         # for fluid autoregressive speech (identical smoothness to George & all other PocketTTS hosts!)
         use_larry_pocket = (
@@ -406,6 +476,7 @@ class Handler(BaseHTTPRequestHandler):
                         "larry_engine": "pocket-tts-cloned" if "larry_cloned" in pocket_states else "kokoro-fallback",
                         "larry_ref_staged": os.path.isfile(LARRY_CLONE_WAV),
                         "voices": sorted(pocket_states.keys()),
+                        "street_voices": sorted(street_styles.keys()),
                     }
                 ).encode(),
             )

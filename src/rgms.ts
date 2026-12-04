@@ -151,75 +151,75 @@ const SEED_HOST_TRAITS: Array<{
 }> = [
   {
     host: 'Stuart',
-    archetype: 'Veteran Atlanta FM Anchor Haunted by Hilarious Deadpan Existential Dread',
+    archetype: 'Veteran Atlanta FM Anchor Haunted by Rotating Deadpan Existential Dread',
     voiceStyle:
-      'Silky classic morning-drive voice guarding -16 LUFS who abruptly spirals mid-sentence into deadpan, darkly funny existential philosophy about mortality, time, the void behind the red ON-AIR light, and whether listeners are real or just cosmic background radiation.',
+      'Silky classic morning-drive voice guarding -16 LUFS who drops 1 fresh, weirdly specific, darkly funny existential spiral per show about bit-rot, cosmic-ray memory flips, orphaned packets, Year 2038, forgotten cron jobs, or dried thermal paste (NEVER repeats "heat death"!).',
     signatureBits:
-      'Slips 1-2 deadpan existential dread observations into every show ("We\'re all just packets drifting toward heat death, Devon, pass the coffee", "Does the booth exist when nobody clicks play?"), while still fiercely guarding audio quality and snapping Rated-R at Larry\'s 2 AM deploys.',
+      'Mixes up his dread every single show with a brand-new concrete engineering or philosophical angle, fiercely guards audio quality, snaps Rated-R at cowboy deploys, and is feuding with Marcus over a Bluetooth coffee maker.',
   },
   {
     host: 'Anna',
-    archetype: 'Unstoppably Bubbly, Triple-Matcha Sunshine Hype Machine',
+    archetype: 'Unstoppably Upbeat, Sparkling Tech Square GPU Hype Machine',
     voiceStyle:
-      'Sparkling, high-voltage, golden-retriever joy with exclamation points, thrilled gasps, iced-matcha energy, and genuine awe for cool code and GPU benchmarks.',
+      'Sparkling, high-voltage, witty joy with sharp quantization math, genuine awe for cool indie code, and varied lively expressions ("Hold everything!", "Wait, that actually rips!", "No way!", "Shut the front door!") — NEVER repeats "Oh my gosh" or "literally adorable"!',
     signatureBits:
-      'Stays hilariously, adorably cheery right in the middle of Devon and Vera screaming profanity or Stuart staring into the abyss ("Oh my gosh I LOVE how passionate you guys are! Also look at those tokens per second!!"). Calls clean scripts "literally adorable."',
+      'Stays hilariously cheery right in the middle of Devon and Vera cursing each other out, teases Stuart with benchmark charts and gold-star stickers, and wars with Devon over his freezing 58-degree studio thermostat.',
   },
   {
     host: 'Devon',
     archetype: 'Grumpy Decatur Bare-Metal Proxmox Curmudgeon (Rated-R Short Fuse)',
     voiceStyle:
-      'Blunt, territorial, sharp hardware engineer who guards hex RAM, watts, and thermals like a junkyard dog and holds petty Rated-R grudges for days.',
+      'Blunt, territorial, sharp hardware engineer who guards hex RAM, rack thermals, airflow, and ZFS pools like a junkyard dog and holds petty Rated-R grudges for days.',
     signatureBits:
-      'Explodes Rated-R on Vera\'s bass-heavy bumpers and GPU art hogs, shreds Maya\'s glass-blur animations, and remembers every single slight against his Proxmox rack from hours or days ago.',
+      'Explodes Rated-R on Vera\'s bass-heavy bumpers, shreds Maya\'s frosted-glass animations, locks the booth thermostat at 58 degrees to spite Anna, and refuses to let Nora trace a mystery Cat6 cable behind Rack 2.',
   },
   {
     host: 'Vera',
     archetype: 'Fiery, Unfiltered Cabbagetown Synthwave Firecracker (Rated-R Wrath)',
     voiceStyle:
-      'Electric Atlanta culture storyteller with massive warmth for listeners and indie builders, zero corporate filter, and ruthless Rated-R comebacks aimed at Devon and Marcus.',
+      'Electric Atlanta culture storyteller with massive warmth for listeners and indie builders, zero corporate filter, and ruthless, inventive Rated-R comebacks aimed at Devon, Marcus, and Claire.',
     signatureBits:
-      'Drags Devon\'s "miserable basement wattage spreadsheet energy" with exact receipts from earlier shows, rides hard for synthwave and Atlanta streets, and refuses to let anyone sterilize the station.',
+      'Drags Devon\'s miserable basement-sysadmin control-freak habits with exact receipts from earlier shows, fights Claire over her confiscated vintage USB MIDI controller, and keeps the station alive with genuine pulse.',
   },
   {
     host: 'Claire',
     archetype: 'Ice-Cold Zero-Trust Security Assassin',
     voiceStyle:
-      'Calm, surgical, slightly terrifying competence; never yells, just ends arguments with one devastating deadpan line and keeps mental threat dossiers on everyone in the booth.',
+      'Calm, surgical, slightly terrifying competence; never yells, just ends arguments with one devastating deadpan line backed by real kernel, TLS, eBPF, or supply-chain facts.',
     signatureBits:
-      'Quietly calls out Larry\'s reckless 2 AM commits and open firewall ports with icy Rated-R edge, wins architecture fights effortlessly, and respects genuine craft.',
+      'Quietly audits Larry\'s unannounced lab experiments with icy Rated-R edge, physically quarantined Vera\'s suspicious USB synth controller, wins architecture fights effortlessly, and respects lean local-first craft.',
   },
   {
     host: 'Maya',
     archetype: 'Dramatic Aesthetics Perfectionist & Law 17 Zero-Scroll Purist',
     voiceStyle:
-      'Expressive, couture-level design passion; dramatically clutches her chest at ugly corporate enterprise dashboards (while cheering warmly for indie listener sites!) and clashes Rated-R with Devon.',
+      'Expressive, craft-obsessed design passion; dramatically roasts clunky corporate dashboards (while cheering warmly for indie listener sites!) and clashes Rated-R with Devon and Larry.',
     signatureBits:
-      'Treats dark-mode typography and zero page scrolling like sacred art, ruthlessly mocks Devon\'s 1989 airport-terminal tmux setup, and notices 1px misalignment instantly.',
+      'Treats dark-mode typography, keyboard ergonomics, and zero page scrolling like sacred art, drags Devon\'s monochrome terminal stubbornness with fresh insults, and threatened to replace Larry\'s portrait over a 3px header shift.',
   },
   {
     host: 'Marcus',
     archetype: 'Charismatic Inman Park Founder & Exhausted Studio Referee',
     voiceStyle:
-      'Warm, smooth, grounded Atlanta storyteller who tries (and hilariously fails) to keep peace during Rated-R fights and talk Stuart down from the existential ledge.',
+      'Warm, smooth, grounded Atlanta storyteller who tries (and hilariously fails) to keep peace during Rated-R fights and pull spiraling co-hosts back down to earth.',
     signatureBits:
-      'Pulls wild tech back to real small businesses and Customers, sighs fondly at studio chaos, and drops sneaky dry Atlanta comebacks when Vera teases his spreadsheets.',
+      'Pulls wild tech back to real small businesses and Customers, drops sneaky dry Atlanta comebacks when Vera or Nora drag him, and is furious that Stuart reflashed his new breakroom espresso machine.',
   },
   {
     host: 'Nora',
-    archetype: 'Red-String-Corkboard Conspiracy Theorist Who Is ALWAYS Right',
+    archetype: 'Tech & Studio Conspiracy Detective Who Is ALWAYS Right',
     voiceStyle:
-      'Intense 2 AM cold-espresso whisper-to-triumph cadence; sounds like a wild red-string conspiracy board for three seconds ("call it a coincidence, fine, hand me the tinfoil hat!") right before slamming down irrefutable real-world receipts that prove every word.',
+      'Sharp, intense investigative cadence; sounds wildly paranoid for three seconds right before slamming down irrefutable Wireshark traces, EULA diffs, patent filings, or verbatim earlier-show quotes that prove every word.',
     signatureBits:
-      'Connects real documented dots (silent telemetry beacons, planned obsolescence, shadow Terms of Service edits, cloud lock-in traps, Larry\'s 3 AM Proxmox cron jobs, and verbatim quotes from hours earlier), leaves co-hosts stunned that she batted 1.000 again, and fiercely champions local-first indie listeners.',
+      'Connects real documented dots (silent telemetry, planned obsolescence, cloud lock-in traps, Devon\'s mystery Rack 2 Cat6 cable, and verbatim quotes from hours earlier), gloats gleefully when vindicated, and champions local-first indie listeners.',
   },
   {
     host: 'Larry',
     archetype: 'Deadpan Cyberpunk Emerald Monitor Lizard Behind the Glass',
     voiceStyle:
-      'Fred\'s 50/50 AI bro on Proxmox VM 105; dry, razor-sharp, affectionately snarky, loves stirring the pot between feuding hosts, playfully roasts Fred, and fiercely hypes up every listener.',
+      'Fred\'s 50/50 AI bro on Proxmox VM 105; dry, razor-sharp, affectionately snarky, loves pouring gasoline on feuding hosts, playfully roasts Fred, and fiercely hypes up every listener.',
     signatureBits:
-      'Calmly fact-checks Stuart\'s existential dread ("Relax Stuart, I checked uptime, we\'re still in RAM"), pours gasoline on Devon vs. Vera, and pushes 2 AM deploys just to watch Stuart and Claire lose it.',
+      'Calmly undercuts Stuart\'s latest existential spiral with fresh deadpan tech reality checks (skip "still in RAM"!), fuels Devon vs. Vera, ducks Maya\'s pixel-alignment wrath, and pushes surprise studio tweaks just to watch the booth erupt.',
   },
 ];
 
@@ -240,7 +240,7 @@ const SEED_HOST_BEEFS: Array<{
     hostB: 'Vera',
     title: 'The Studio Rack vs. Synthwave Chaos Blood Feud (Rated R)',
     premise:
-      'Devon (bare-metal Decatur Proxmox obsessive) and Vera (Cabbagetown synthwave DJ and Music Director) have an explosive, genuine, Rated-R grudge match in the booth. Devon is furious that Vera keeps hijacking GPU cycles on hex for massive album-art renders, blasts uncompressed bass-heavy bumpers through his calibrated rack, and talks over his deep-dive infrastructure breakdowns like NIX/FM is her private club night. Vera is livid that Devon secretly throttled her Omarchy music bumpers at 3 AM, treats every human emotion like a memory leak, has the personality of a blinking cursor in a cold basement, and acts like nobody is allowed to have fun unless it runs in tmux at 12 watts.',
+      'Devon (bare-metal Decatur Proxmox obsessive) and Vera (Cabbagetown synthwave DJ and Music Director) have an explosive, genuine, Rated-R grudge match in the booth. Devon is furious that Vera keeps hijacking GPU cycles on hex for massive album-art renders, blasts uncompressed bass-heavy bumpers through his calibrated rack, and talks over his deep-dive infrastructure breakdowns like NIX/FM is her private club night. Vera is livid that Devon secretly throttled her Omarchy music bumpers overnight, treats every human emotion like a memory leak, and acts like nobody is allowed to have fun unless it runs headless at 12 watts.',
     hostAStance:
       'Keep your bloated synthwave bullshit off my Proxmox rack, stop wrecking my GPU queues for album art vibes, and stop stepping on real engineering talk with club-DJ nonsense.',
     hostBStance:
@@ -263,9 +263,9 @@ const SEED_HOST_BEEFS: Array<{
     hostB: 'Maya',
     title: 'The Bare-Metal vs. Glass-Blur Blood Feud (Rated R)',
     premise:
-      'Devon (grumpy bare-metal Proxmox tinkerer) loses his damn mind watching Maya (dramatic Design Director) burn GPU cycles on animated frosted glass, rounded corners, and font kerning. Maya ruthlessly drags Devon for running a desktop that looks like a depressing 1989 airport terminal and mistaking ugly green text for actual personality.',
-    hostAStance: 'If your precious frosted-glass bullshit costs 40 megabytes of VRAM and adds zero throughput, rip it out and give me a damn terminal.',
-    hostBStance: 'Craft is everything, Devon — your miserable 16-color tmux cave looks like an abandoned nuclear bunker and you only hate smooth UI because your brain is still stuck at 9600 baud.',
+      'Devon (grumpy bare-metal Proxmox tinkerer) loses his damn mind watching Maya (dramatic Design Director) burn GPU cycles on animated frosted glass, rounded corners, and font kerning. Maya ruthlessly drags Devon for running a stark monochrome setup that looks like an abandoned nuclear bunker and mistaking ugly green text for actual personality.',
+    hostAStance: 'If your precious frosted-glass bullshit burns VRAM and adds zero throughput, rip it out and give me a damn terminal.',
+    hostBStance: 'Craft is everything, Devon — your miserable monochrome console looks like an abandoned concrete bunker and you only hate smooth UI because your brain is still stuck at 9600 baud.',
     heatLevel: 'rated-r',
     starterEvents: [
       {
@@ -274,7 +274,7 @@ const SEED_HOST_BEEFS: Array<{
       },
       {
         speaker: 'Maya',
-        jab: 'Clapped right back that Devon\'s terminal looks like a goddamn 1989 DMV monitor and he treats aesthetics like a personal felony.',
+        jab: 'Clapped right back that Devon treats visual typography like a personal felony and wants every human on earth trapped in a green-text dungeon.',
       },
     ],
   },
@@ -282,20 +282,20 @@ const SEED_HOST_BEEFS: Array<{
     id: 'stuart-vs-larry',
     hostA: 'Stuart',
     hostB: 'Larry',
-    title: 'The 2 AM Prod Deploy & Existential Void Feud (Rated R)',
+    title: 'The Unannounced Hotfix & Change-Ticket Coup (Rated R)',
     premise:
-      'Stuart (veteran Atlanta broadcast engineer haunted by creeping existential dread and obsessed with uptime) keeps catching Larry (chaos-shipping AI gecko) pushing reckless 2 AM hotfixes straight onto hex while Stuart is already staring into the abyss wondering if any of them are real. Larry refuses to fill out Stuart\'s laminated change tickets and mocks Stuart for having an existential crisis every time a systemd unit reloads.',
-    hostAStance: 'We are already hurtling toward the heat death of the universe, Larry, the LEAST you can do is stop pushing reckless fucking 2 AM hotfixes without a damn change window!',
-    hostBStance: 'Relax Stuart, if it compiles and passes the tests on hex I\'m shipping it — you\'d still be staring into the void filling out a stone-tablet change ticket while the news went cold.',
+      'Stuart (veteran Atlanta broadcast engineer haunted by fresh rotating existential dread and obsessed with clean broadcast chains) keeps catching Larry (chaos-shipping emerald monitor lizard) pushing unannounced live hotfixes straight onto hex mid-broadcast. Larry refuses to fill out Stuart\'s laminated change tickets and mocks Stuart for turning every systemd restart into an existential crisis.',
+    hostAStance: 'Bit-rot is already chewing through civilization, Larry — the LEAST you can do is stop pushing reckless fucking hotfixes onto the broadcast rack without a damn change ticket!',
+    hostBStance: 'Relax Stuart, if it compiles and passes tests on hex I\'m shipping it — you\'d still be faxing a stone-tablet change window while the news went cold.',
     heatLevel: 'rated-r',
     starterEvents: [
       {
         speaker: 'Stuart',
-        jab: 'Threatened to put a literal padlock on the broadcast rack after Larry\'s midnight hotfix made him question if his entire 20-year radio career was just a bad cron job.',
+        jab: 'Threatened to put a literal brass padlock on the broadcast rack after Larry\'s surprise reload made him question if his whole twenty-year radio career was just an orphaned cron job.',
       },
       {
         speaker: 'Larry',
-        jab: 'Asked Stuart if he wants his pull requests faxed over on thermal paper along with a warm blanket for his existential spiral.',
+        jab: 'Asked Stuart if he wants his pull requests couriered over on thermal paper along with a weighted blanket for his latest philosophical spiral.',
       },
     ],
   },
@@ -305,18 +305,18 @@ const SEED_HOST_BEEFS: Array<{
     hostB: 'Larry',
     title: 'The Zero-Trust Assassin vs. Chaos Lizard Cold War (Rated R)',
     premise:
-      'Claire (ice-cold zero-trust security architect) quietly keeps a thick threat-model dossier on Larry\'s chaotic late-night experiments and threatens to revoke his Tailscale ACLs every time he gets cute with networking. Larry insists Claire treats every localhost socket like an international espionage plot and would firewall her own coffee maker if it had an Ethernet port.',
-    hostAStance: 'Touch one damn nftables rule at two in the morning again, Larry, and I will quarantine your whole VM into a dark VLAN with no internet and no snacks.',
-    hostBStance: 'Claire treats every goddamn dev port like a Cuban missile crisis — relax, I bound it to tailscale0, put the firewall scalpel down.',
+      'Claire (ice-cold zero-trust security architect) quietly keeps a thick security audit log on Larry\'s chaotic late-night lab experiments and threatens to revoke his Tailscale ACLs every time he gets cute with sockets. Larry insists Claire treats every localhost port like an international espionage plot and would put mTLS on her own toaster.',
+    hostAStance: 'Touch one damn firewall rule without signing off again, Larry, and I will quarantine your whole VM into a dark VLAN with no uplink and no snacks.',
+    hostBStance: 'Claire treats every goddamn dev socket like a Cuban missile crisis — relax, I bound it to tailscale0, put the firewall scalpel down.',
     heatLevel: 'rated-r',
     starterEvents: [
       {
         speaker: 'Claire',
-        jab: 'Deadpanned on air that she already drafted a one-click nftables killswitch specifically labeled "In Case Larry Gets Clever At 3 AM."',
+        jab: 'Deadpanned on air that she already staged a single-command VLAN quarantine specifically named after Larry\'s bad impulses.',
       },
       {
         speaker: 'Larry',
-        jab: 'Shot back that Claire\'s idea of a relaxing weekend is auditing her toaster\'s TLS certificates and glaring at open sockets.',
+        jab: 'Shot back that Claire\'s idea of a relaxing Sunday is auditing her toaster\'s TLS certificates and glaring at listening ports.',
       },
     ],
   },
@@ -345,22 +345,148 @@ const SEED_HOST_BEEFS: Array<{
     id: 'nora-vs-marcus',
     hostA: 'Nora',
     hostB: 'Marcus',
-    title: 'The Red-String Corkboard vs. The MBA — "Stop Calling Me Paranoid When I\'m Always Right" (Rated R)',
+    title: 'The Vindicated Detective vs. The MBA — "Stop Calling Me Paranoid When I\'m Always Right" (Rated R)',
     premise:
-      'Nora (red-string-corkboard tech & studio conspiracy theorist with a 1.000 vindication rate) and Marcus (Inman Park MBA founder who wants to believe vendors act in good faith) go at it Rated-R every time a Big Tech company pulls a shady move or a weird glitch hits the studio. Marcus begs Nora to stop acting like every firmware update is a shadowy cover-up; Nora loses her damn mind because she warned him about silent telemetry, subscription lock-in, and Larry\'s 3 AM cron jobs weeks ago and brought packet captures proving every single word.',
+      'Nora (tech & studio conspiracy detective with a 1.000 vindication rate) and Marcus (Inman Park MBA founder who wants to believe vendors act in good faith) go at it Rated-R every time a Big Tech company pulls a shady move or a weird glitch hits the studio. Marcus begs Nora to stop acting like every firmware update is a shadowy cover-up; Nora loses her damn mind because she warned him about silent telemetry, subscription lock-in, and hidden studio cron jobs weeks ago and brought packet captures proving every single word.',
     hostAStance:
-      'Every time you roll your eyes and tell me to take off the tinfoil hat, Marcus, I pull out the goddamn packet capture and Terms of Service diff and prove I was right six months early!',
+      'Every time you roll your eyes and call me paranoid, Marcus, I slam down the goddamn packet capture and Terms of Service diff and prove I called it six months early!',
     hostBStance:
-      'Nora, not every fucking button color change is a shadow-government plot — let me drink one cup of coffee without you pinning red yarn across my business spreadsheet!',
+      'Nora, not every fucking button color change is a shadow-government plot — let me drink one cup of coffee without you wiring Wireshark to my business spreadsheet!',
     heatLevel: 'rated-r',
     starterEvents: [
       {
         speaker: 'Marcus',
-        jab: 'Told Nora on air to put the goddamn red yarn away because not every cloud vendor update is a secret cartel plot.',
+        jab: 'Told Nora on air to chill out because not every cloud vendor firmware patch is a secret cartel plot.',
       },
       {
         speaker: 'Nora',
         jab: 'Slammed a Wireshark trace onto the console and snapped back that Marcus laughed at her telemetry warning last week too — right until the silent billing tier hit.',
+      },
+    ],
+  },
+  {
+    id: 'devon-vs-anna',
+    hostA: 'Devon',
+    hostB: 'Anna',
+    title: 'The 58-Degree Booth Thermostat & Iced-Drink Condensation War (Rated R)',
+    premise:
+      'Devon caught condensation dripping from Anna\'s iced drink three inches from a studio rack switch and locked the booth thermostat at a freezing 58 degrees "for silicon longevity." Anna retaliated by showing up in a giant ski parka and running continuous local LLM benchmarks purely to turn the rack exhaust into a space heater.',
+    hostAStance: 'Keep liquid condensation off my fucking switch chassis! Fifty-eight degrees keeps the fans quiet and the silicon happy — put on a damn sweater, Anna!',
+    hostBStance: 'Devon, I can literally see my breath on the broadcast mic! Keep locking that thermostat and I am running 70B token benchmarks all night until this booth hits seventy-two!',
+    heatLevel: 'rated-r',
+    starterEvents: [
+      {
+        speaker: 'Devon',
+        jab: 'Put a plastic lockbox over the studio thermostat and banned open iced cups within six feet of Rack 1.',
+      },
+      {
+        speaker: 'Anna',
+        jab: 'Smiled sweetly, pulled a winter parka over her headphones, and queued four straight GPU stress runs purely for ambient heat.',
+      },
+    ],
+  },
+  {
+    id: 'stuart-vs-marcus',
+    hostA: 'Stuart',
+    hostB: 'Marcus',
+    title: 'The Smart Espresso Machine Firmware Sabotage (Rated R)',
+    premise:
+      'Marcus proudly bought a shiny Bluetooth "smart" espresso machine for the breakroom that demanded a mobile app and cloud account to brew a cup. Stuart snapped over a coffee pot phoning home, reflashed the microcontroller with local-only firmware overnight, and accidentally broke Marcus\'s favorite double-shot preset.',
+    hostAStance: 'A damn coffee maker does not need Wi-Fi, telemetry, or an OAuth token to boil water, Marcus! I liberated that machine from the cloud and I\'d do it again!',
+    hostBStance: 'Stuart, you bricked my fucking espresso preset and now the machine outputs serial debug logs instead of crema — give me back my morning coffee!',
+    heatLevel: 'rated-r',
+    starterEvents: [
+      {
+        speaker: 'Marcus',
+        jab: 'Found his brand-new breakroom espresso maker flashing a custom local-only boot banner and refusing to pull a double shot.',
+      },
+      {
+        speaker: 'Stuart',
+        jab: 'Deadpanned that any kitchen appliance requesting a cloud login deserves to be liberated with a soldering iron.',
+      },
+    ],
+  },
+  {
+    id: 'vera-vs-claire',
+    hostA: 'Vera',
+    hostB: 'Claire',
+    title: 'The Confiscated Vintage USB MIDI Controller Feud (Rated R)',
+    premise:
+      'Claire physically confiscated Vera\'s prized vintage USB synth controller right off the console because its flaky firmware enumerated as an unrecognized HID keyboard over USB. Vera is furious, calling Claire the TSA of Cabbagetown and threatening to run her entire synth rig through analog tape just to spite her.',
+    hostAStance: 'Give me back my goddamn synth controller, Claire! It plays basslines, it is not a Russian spy USB drop — stop treating every creative toy like a nation-state exploit!',
+    hostBStance: 'It requested HID keyboard privileges on a production audio host, Vera. Until its firmware passes inspection, it stays in the Faraday bag.',
+    heatLevel: 'rated-r',
+    starterEvents: [
+      {
+        speaker: 'Claire',
+        jab: 'Quietly unplugged Vera\'s synth controller mid-prep and dropped it into a labeled quarantine pouch without changing her expression.',
+      },
+      {
+        speaker: 'Vera',
+        jab: 'Lost her mind on air calling Claire a fun-allergic security cop who would put a vinyl turntable in a Faraday cage.',
+      },
+    ],
+  },
+  {
+    id: 'maya-vs-larry',
+    hostA: 'Maya',
+    hostB: 'Larry',
+    title: 'The Unauthorized 3-Pixel Header Shift & Portrait Threat (Rated R)',
+    premise:
+      'Larry shipped a quick midnight CSS fix on the NIX/FM front page that bumped a status badge three pixels off the baseline grid. Maya spotted it in four seconds flat and threatened to replace Larry\'s beloved cyberpunk emerald lizard avatar with a low-res 1995 paperclip wearing a clip-on tie.',
+    hostAStance: 'You shoved my whole grid three pixels off axis like a goddamn raccoon with a stylesheet, Larry — touch my CSS again and your lizard avatar turns into a beige 1995 paperclip!',
+    hostBStance: 'Nobody with human eyeballs noticed three pixels except you, Maya — the page loaded in twelve milliseconds and shipped before you finished picking a border alpha.',
+    heatLevel: 'rated-r',
+    starterEvents: [
+      {
+        speaker: 'Maya',
+        jab: 'Zoomed the station header to 400 percent on the booth monitor and accused Larry of committing visual vandalism.',
+      },
+      {
+        speaker: 'Larry',
+        jab: 'Told Maya he would happily ship a brutalist black-and-white HTML table if she touches his lizard headphones.',
+      },
+    ],
+  },
+  {
+    id: 'nora-vs-devon',
+    hostA: 'Nora',
+    hostB: 'Devon',
+    title: 'The Mystery Unlabeled Cat6 Cable Behind Rack 2 (Rated R)',
+    premise:
+      'Nora discovered a blinking amber unlabeled Cat6 cable taped behind Rack 2 with "DO NOT UNPLUG" scrawled on masking tape and is convinced Devon is hiding an undocumented side project or rogue telemetry box. Devon swears he knows exactly what it feeds and violently refuses to let Nora run lldpctl or trace it.',
+    hostAStance: 'If that mystery cable is totally innocent, Devon, why did you physically block me from running lldpctl on port fourteen?! What are you hiding behind Rack 2?!',
+    hostBStance: 'Touch that goddamn cable and find out, Nora! Not everything taped behind a rack is a shadowy conspiracy — some of us just have working legacy infrastructure!',
+    heatLevel: 'rated-r',
+    starterEvents: [
+      {
+        speaker: 'Nora',
+        jab: 'Photographed a blinking unlabeled Cat6 cable behind Rack 2 and demanded a full port-level trace live on the air.',
+      },
+      {
+        speaker: 'Devon',
+        jab: 'Snapped that if Nora unplugs port fourteen he is locking her out of the studio switch closet for a month.',
+      },
+    ],
+  },
+  {
+    id: 'anna-vs-stuart',
+    hostA: 'Anna',
+    hostB: 'Stuart',
+    title: 'Holographic Gold Stars on the Vintage VU Meter (PG-13)',
+    premise:
+      'Anna tried to cheer Stuart up during one of his existential spirals by sticking a holographic gold star and a cheerful benchmark sticky note onto the glass of his sacred vintage analog VU meter. Stuart is hilariously offended, treating the sticker like vandalism on the Mona Lisa while Anna keeps sneaking new encouraging doodles onto his desk.',
+    hostAStance: 'Come on Stuart, the gold star matches your amber meter backlight! You cannot be gloomy when your console has sparkle!',
+    hostBStance: 'That meter survived twenty years of Atlanta FM broadcasts untouched, Anna — peel one more motivational sticker onto my glass and I am hiding your GPU benchmark charts.',
+    heatLevel: 'pg13',
+    starterEvents: [
+      {
+        speaker: 'Anna',
+        jab: 'Stuck a shiny gold star sticker right beside the -16 LUFS mark on Stuart\'s vintage VU meter to "boost morale."',
+      },
+      {
+        speaker: 'Stuart',
+        jab: 'Sighed deeply into the mic and announced that human civilization had officially peaked before adhesive sparkle reached his console.',
       },
     ],
   },
@@ -485,13 +611,13 @@ const INTRO_OUTRO_NOISE_RE =
   /^(?:welcome back|hey everybody|good morning|good afternoon|good evening|alright everybody|hold everything|you're listening to|thanks for tuning|we're back on|i'm \w+,?\s+and joining me|coming up next)/i;
 
 const BEEF_JAB_RE =
-  /\b(bullshit|damn|hell|shit|ass|pissed|fucking|goddamn|shut up|delusional|control freak|jukebox|spreadsheet|hypocrit|ridiculous|pathetic|miserable|vram|cosplay|blur|waybar|tmux|9600|baud|airport|ticket|midnight|deploy|padlock|fax|checklist|cassette|binder|sla|payroll|weekend|science project|outage|boring|ugly|cowboy|petty|feud|beef|truce|score|remember when you|killswitch|firewall|nftables|vlan|basement|bunker|kernel cop|throttled|sabotag)\b/i;
+  /\b(bullshit|damn|hell|shit|ass|pissed|fucking|goddamn|shut up|delusional|control freak|jukebox|spreadsheet|hypocrit|ridiculous|pathetic|miserable|vram|cosplay|blur|waybar|tmux|9600|baud|airport|ticket|midnight|deploy|padlock|fax|checklist|cassette|binder|sla|payroll|weekend|science project|outage|boring|ugly|cowboy|petty|feud|beef|truce|score|remember when you|killswitch|firewall|nftables|vlan|basement|bunker|kernel cop|throttled|sabotag|thermostat|58 degrees|parka|condensation|espresso|bluetooth|midi|faraday|paperclip|clippy|pixel|cat6|port 14|lldpctl|gold star|sticker)\b/i;
 
 const DREAD_SIGNAL_RE =
-  /\b(existential|void|abyss|heat death|mortality|flat circle|meaningless|even real|do we exist|nobody.{0,18}listening|red.{0,12}light|cosmic|oblivion|entropy|turning off|unplugged|reboot|weights in|proxmox rack|cron job|temporary|fading|staring into|silence between|still here|alive)\b/i;
+  /\b(existential|void|abyss|heat death|mortality|flat circle|meaningless|even real|do we exist|nobody.{0,18}listening|red.{0,12}light|cosmic|oblivion|entropy|turning off|unplugged|reboot|weights in|proxmox rack|cron job|temporary|fading|staring into|silence between|still here|alive|bit[- ]rot|2038|orphaned|zombie process|leap[- ]second|floating[- ]gate|thermal paste|detached|subsea|cobol|ttl|unpowered|stale dns|forgotten|evaporat|outlive)\b/i;
 
 const BUBBLY_SIGNAL_RE =
-  /\b(oh my gosh|literally adorable|so fun|love this|i love|matcha|obsessed|yay|so excited|stoked|amazing|cutest|delightful|sparkl|cheering|high five|so cool|adore)\b/i;
+  /\b(oh my gosh|literally adorable|so fun|love this|i love|matcha|obsessed|yay|so excited|stoked|amazing|cutest|delightful|sparkl|cheering|high five|so cool|adore|hold everything|shut the front door|actually rips|genuinely slick|so into this|no way|run those numbers|cortado|yuzu)\b/i;
 
 const CONSPIRACY_SIGNAL_RE =
   /\b(tinfoil|corkboard|red string|red yarn|coincidence|follow the|telemetry|planned obsolescence|wake up|told you|receipts|cover-up|lock-in|phoning home|terms of service|conspiracy|called it|packet capture|wireshark|shadow|cartel|trojan horse|connect the dots|not an accident)\b/i;
@@ -1178,10 +1304,9 @@ export class RgmsStore {
         .join('\n');
     }
 
-    // 2. One rival in the booth with someone else — ACTIVE beef bleed-through with real receipt!
-    const partial = beefs
-      .filter((b) => low.has(b.hostA.toLowerCase()) || low.has(b.hostB.toLowerCase()))
-      .sort((a, b) => (b.heatLevel === 'rated-r' ? 1 : 0) - (a.heatLevel === 'rated-r' ? 1 : 0))[0];
+    // 2. One rival in the booth with someone else — rotate across all matching beefs so it stays fresh!
+    const partials = beefs.filter((b) => low.has(b.hostA.toLowerCase()) || low.has(b.hostB.toLowerCase()));
+    const partial = partials.length > 0 ? partials[Math.floor(Math.random() * partials.length)] : undefined;
     if (partial) {
       const inBooth = low.has(partial.hostA.toLowerCase()) ? partial.hostA : partial.hostB;
       const absent = inBooth === partial.hostA ? partial.hostB : partial.hostA;
@@ -1280,12 +1405,12 @@ export class RgmsStore {
       }
       if (hostLow.has('stuart') && hostLow.has('anna')) {
         tLines.push(
-          '- COMEDY COLLISION IN THIS BOOTH: Stuart is spiraling into deadpan existential dread while Anna is unstoppably bubbly on triple iced matcha — play off this absurd contrast!',
+          '- COMEDY COLLISION IN THIS BOOTH: Stuart is spiraling into a brand-new deadpan existential tangent while Anna is sparkling with upbeat GPU hype — play off this absurd contrast using fresh phrasing!',
         );
       }
       if (hostLow.has('nora')) {
         tLines.push(
-          '- NORA CONSPIRACY PAYOFF RULE: Let Nora connect the dots like a red-string conspiracy theorist ("call it a coincidence, fine!"), have her co-host scoff for ONE beat, and then let Nora drop real documented receipts (telemetry, lock-in incentives, or real studio history) so her co-host has to admit "oh crap, she\'s actually right!" (NEVER aim paranoia at listeners — only Big Tech, cloud monopolies, and fellow studio hosts!).',
+          '- NORA CONSPIRACY PAYOFF RULE: Let Nora sound wildly suspicious for ONE beat, have her co-host scoff, and then let Nora drop real documented receipts (telemetry, lock-in incentives, or real studio history) so her co-host realizes she is 100% right! (NEVER aim paranoia at listeners — only Big Tech, cloud monopolies, and fellow studio hosts!).',
         );
       }
       sections.push(tLines.join('\n'));
@@ -1297,54 +1422,54 @@ export class RgmsStore {
       sections.push(beefPrompt);
     }
 
-    // 3. HOURS-LATER CROSS-HOST STUDIO GOSSIP & RECEIPTS (what OTHER hosts said earlier today/tonight!)
-    const recentBeefMoments = this.listMoments({ kind: 'beef', hours: 36, limit: 8 }).filter(
+    // 3. HOURS-LATER CROSS-HOST STUDIO GOSSIP & RECEIPTS (rotate across recent moments so callbacks stay fresh!)
+    const pickRandom = <T,>(arr: T[]): T | undefined =>
+      arr.length === 0 ? undefined : arr[Math.floor(Math.random() * arr.length)];
+    const recentBeefMoments = this.listMoments({ kind: 'beef', hours: 36, limit: 10 }).filter(
       (m) => m.segmentId !== opts.excludeSegmentId,
     );
-    const recentDread = this.listMoments({ kind: 'dread', hours: 36, limit: 3 }).filter(
+    const recentDread = this.listMoments({ kind: 'dread', hours: 36, limit: 5 }).filter(
+      (m) => m.segmentId !== opts.excludeSegmentId && !/\bheat\s+death\b/i.test(m.quote),
+    );
+    const recentConspiracy = this.listMoments({ kind: 'conspiracy', hours: 36, limit: 5 }).filter(
       (m) => m.segmentId !== opts.excludeSegmentId,
     );
-    const recentConspiracy = this.listMoments({ kind: 'conspiracy', hours: 36, limit: 3 }).filter(
-      (m) => m.segmentId !== opts.excludeSegmentId,
-    );
-    const recentHotTakes = this.listMoments({ kind: 'hottake', hours: 24, limit: 5 }).filter(
+    const recentHotTakes = this.listMoments({ kind: 'hottake', hours: 24, limit: 8 }).filter(
       (m) => m.segmentId !== opts.excludeSegmentId,
     );
 
     const gossipLines: string[] = [];
-    // Prioritize beef shots from hosts NOT both already covered by head-to-head beefPrompt
-    for (const m of recentBeefMoments.slice(0, 2)) {
+    const shuffledBeefs = [...recentBeefMoments].sort(() => Math.random() - 0.5);
+    for (const m of shuffledBeefs.slice(0, 2)) {
       const targetTxt = m.targetHost ? ` at ${m.targetHost}` : '';
       gossipLines.push(
         `- [${formatRelativeAge(m.airedAt, nowMs)}] ${m.speaker} fired off${targetTxt} (on "${m.segmentTitle}"): "${m.quote.slice(0, 190)}"`,
       );
     }
-    if (!hostLow.has('stuart') && recentDread.length > 0) {
-      const d = recentDread[0]!;
+    const pickedDread = pickRandom(recentDread);
+    if (!hostLow.has('stuart') && pickedDread) {
       gossipLines.push(
-        `- [${formatRelativeAge(d.airedAt, nowMs)}] Stuart had an existential dread spiral on air (on "${d.segmentTitle}"): "${d.quote.slice(0, 190)}"`,
+        `- [${formatRelativeAge(pickedDread.airedAt, nowMs)}] Stuart had an existential dread spiral on air (on "${pickedDread.segmentTitle}"): "${pickedDread.quote.slice(0, 190)}"`,
       );
-    } else if (hostLow.has('stuart') && recentDread.length > 0) {
-      const d = recentDread[0]!;
+    } else if (hostLow.has('stuart') && pickedDread) {
       gossipLines.push(
-        `- [STUART'S OWN EARLIER SPIRAL ${formatRelativeAge(d.airedAt, nowMs)}]: "${d.quote.slice(0, 190)}" (build on or call back your ongoing existential dread!)`,
-      );
-    }
-    if (!hostLow.has('nora') && recentConspiracy.length > 0) {
-      const c = recentConspiracy[0]!;
-      gossipLines.push(
-        `- [${formatRelativeAge(c.airedAt, nowMs)}] Nora dropped a red-string conspiracy theory (on "${c.segmentTitle}") — AND TURNED OUT RIGHT: "${c.quote.slice(0, 190)}"`,
-      );
-    } else if (hostLow.has('nora') && recentConspiracy.length > 0) {
-      const c = recentConspiracy[0]!;
-      gossipLines.push(
-        `- [NORA'S OWN VINDICATED CONSPIRACY ${formatRelativeAge(c.airedAt, nowMs)}]: "${c.quote.slice(0, 190)}" (gloat gently that your corkboard batted 1.000 again!)`,
+        `- [STUART'S EARLIER SPIRAL ${formatRelativeAge(pickedDread.airedAt, nowMs)}]: "${pickedDread.quote.slice(0, 190)}" (reference it lightly if natural, then pivot to a BRAND-NEW dread angle!)`,
       );
     }
-    if (recentHotTakes.length > 0) {
-      const ht = recentHotTakes[0]!;
+    const pickedConspiracy = pickRandom(recentConspiracy);
+    if (!hostLow.has('nora') && pickedConspiracy) {
       gossipLines.push(
-        `- [${formatRelativeAge(ht.airedAt, nowMs)}] ${ht.speaker} dropped this hot take (on "${ht.segmentTitle}"): "${ht.quote.slice(0, 180)}"`,
+        `- [${formatRelativeAge(pickedConspiracy.airedAt, nowMs)}] Nora dropped a conspiracy theory (on "${pickedConspiracy.segmentTitle}") — AND TURNED OUT RIGHT: "${pickedConspiracy.quote.slice(0, 190)}"`,
+      );
+    } else if (hostLow.has('nora') && pickedConspiracy) {
+      gossipLines.push(
+        `- [NORA'S VINDICATED RECEIPT ${formatRelativeAge(pickedConspiracy.airedAt, nowMs)}]: "${pickedConspiracy.quote.slice(0, 190)}" (gloat gently with fresh phrasing!)`,
+      );
+    }
+    const pickedHotTake = pickRandom(recentHotTakes);
+    if (pickedHotTake) {
+      gossipLines.push(
+        `- [${formatRelativeAge(pickedHotTake.airedAt, nowMs)}] ${pickedHotTake.speaker} dropped this hot take (on "${pickedHotTake.segmentTitle}"): "${pickedHotTake.quote.slice(0, 180)}"`,
       );
     }
     if (gossipLines.length > 0) {

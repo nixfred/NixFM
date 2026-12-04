@@ -69,11 +69,12 @@ describe('RGMS — Radio Global Memory System (SQLite FTS5 + vectors + Host Beef
     }
   });
 
-  test('seeds 6 ongoing host beefs (5 Rated-R), captures moments/traits (incl. Nora always-right conspiracies), filters boring intros, and builds hours-later continuity briefs', () => {
+  test('seeds 12 ongoing host beefs (10 Rated-R), captures moments/traits (zero heat-death clichés), filters boring intros, and builds hours-later continuity briefs', () => {
     const store = new RgmsStore(':memory:');
     try {
       const initial = store.listBeefs();
-      expect(initial.length).toBe(6);
+      expect(initial.length).toBe(12);
+      expect(initial.filter((b) => b.heatLevel === 'rated-r').length).toBe(10);
       const dv = initial.find((b) => b.id === 'devon-vs-vera')!;
       expect(dv.heatLevel).toBe('rated-r');
       const dvPrompt = store.buildBeefPromptForHosts(['Devon', 'Vera']);
@@ -83,9 +84,11 @@ describe('RGMS — Radio Global Memory System (SQLite FTS5 + vectors + Host Beef
 
       const traits = store.listHostTraits();
       expect(traits.length).toBe(9);
-      expect(traits.find((t) => t.host === 'Stuart')?.archetype).toContain('Existential Dread');
-      expect(traits.find((t) => t.host === 'Anna')?.archetype).toContain('Bubbly');
-      expect(traits.find((t) => t.host === 'Nora')?.archetype).toContain('Conspiracy Theorist Who Is ALWAYS Right');
+      const stuartTrait = traits.find((t) => t.host === 'Stuart')!;
+      expect(stuartTrait.archetype).toContain('Existential Dread');
+      expect(stuartTrait.voiceStyle.toLowerCase()).not.toContain('drifting toward heat death');
+      expect(traits.find((t) => t.host === 'Anna')?.archetype).toContain('Upbeat');
+      expect(traits.find((t) => t.host === 'Nora')?.archetype).toContain('ALWAYS Right');
 
       const dmBefore = initial.find((b) => b.id === 'devon-vs-maya')!;
       expect(dmBefore.roundsCount).toBe(1);
@@ -113,7 +116,7 @@ describe('RGMS — Radio Global Memory System (SQLite FTS5 + vectors + Host Beef
       const latestEv = dmAfter.recentEvents.find((e) => e.segmentId === '005200-talk-test')!;
       expect(latestEv.jab).not.toContain('Welcome back');
 
-      // Ingest a Stuart + Anna show -> captures Stuart's existential dread AND Anna's bubbly joy!
+      // Ingest a Stuart + Anna show -> captures Stuart's fresh existential dread (bit-rot!) AND Anna's upbeat joy!
       const twoHoursAgo = new Date(Date.now() - 2 * 3_600_000).toISOString();
       store.ingestSegment({
         id: '005201-talk-dread',
@@ -122,9 +125,9 @@ describe('RGMS — Radio Global Memory System (SQLite FTS5 + vectors + Host Beef
         airedAt: twoHoursAgo,
         hosts: ['Stuart', 'Anna'],
         lines: [
-          { name: 'Stuart', text: 'Every time I stare at this red ON-AIR light, Anna, I wonder if we even exist between Icecast packets or if we are just drifting toward heat death.' },
-          { name: 'Anna', text: 'Oh my gosh Stuart, that is SO deep! Take a sip of my iced matcha — look how literally adorable these local benchmark numbers are!' },
-          { name: 'Stuart', text: 'Matcha will not stop entropy, Anna, though the -16 LUFS curve is clean.' },
+          { name: 'Stuart', text: 'Every time I stare at this red ON-AIR light, Anna, I think about silent bit-rot quietly flipping bytes in unverified archives while we talk.' },
+          { name: 'Anna', text: 'Hold everything Stuart, that actually rips! Look how genuinely slick these local benchmark numbers are!' },
+          { name: 'Stuart', text: 'Benchmarks will not stop the Year 2038 cliff, Anna, though the -16 LUFS curve is clean.' },
           { name: 'Anna', text: 'Yay!! I LOVE this studio so much!' },
         ],
       });
@@ -132,7 +135,7 @@ describe('RGMS — Radio Global Memory System (SQLite FTS5 + vectors + Host Beef
       const dreadMoments = store.listMoments({ kind: 'dread' });
       expect(dreadMoments.length).toBeGreaterThanOrEqual(1);
       expect(dreadMoments[0]!.speaker).toBe('Stuart');
-      expect(dreadMoments[0]!.quote).toContain('heat death');
+      expect(dreadMoments[0]!.quote).toContain('bit-rot');
 
       const bubblyMoments = store.listMoments({ kind: 'bubbly' });
       expect(bubblyMoments.length).toBeGreaterThanOrEqual(1);
@@ -143,10 +146,9 @@ describe('RGMS — Radio Global Memory System (SQLite FTS5 + vectors + Host Beef
       expect(headToHead).toContain('RATED-R STUDIO BLOOD FEUD');
       expect(headToHead).toContain('Round 3');
 
-      // Solo rival prompt bleeds through verbatim receipt
-      const solo = store.buildBeefPromptForHosts(['Stuart', 'Anna']);
+      // Solo rival prompt (non-direct pair Maya + Anna) bleeds through an active beef receipt
+      const solo = store.buildBeefPromptForHosts(['Maya', 'Anna']);
       expect(solo).toContain('ACTIVE STUDIO BEEF BLEED-THROUGH');
-      expect(solo).toContain('Larry');
 
       // Ingest a Nora + Marcus show -> captures Nora's always-right conspiracy drop AND feeds hours-later vindication to other hosts!
       const oneHourAgo = new Date(Date.now() - 1 * 3_600_000).toISOString();
@@ -173,13 +175,13 @@ describe('RGMS — Radio Global Memory System (SQLite FTS5 + vectors + Host Beef
       expect(continuity).toContain('NORA CONSPIRACY PAYOFF RULE');
       expect(continuity).toContain('MARCUS');
       expect(continuity).toContain('RGMS LIVE STUDIO RECEIPTS & HOURS-LATER GOSSIP');
-      expect(continuity).toContain('heat death');
+      expect(continuity).toContain('bit-rot');
       expect(continuity).toContain('about 3 hours ago');
       expect(continuity).toContain('RGMS EARLIER BROADCASTS TO TIE THE STATION TOGETHER');
 
       // Completely different hosts hours later (Devon + Vera) hear about Nora's vindicated conspiracy!
       const otherHostsBrief = store.buildContinuityBrief({ hosts: ['Devon', 'Vera'], topic: 'Local-First Tools' });
-      expect(otherHostsBrief).toContain('Nora dropped a red-string conspiracy theory');
+      expect(otherHostsBrief).toContain('Nora dropped a conspiracy theory');
       expect(otherHostsBrief).toContain('AND TURNED OUT RIGHT');
 
       // Stuart + Anna continuity brief triggers the special comedy collision cue!
