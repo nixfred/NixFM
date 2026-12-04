@@ -13,12 +13,25 @@ export interface TeslaBrowserInfo {
 }
 
 export const TESLA_DESKTOP_COOKIE = 'nixfm_desktop';
+export const TESLA_PIN_COOKIE = 'nixfm_tesla';
 
-export function detectTeslaBrowser(userAgent: string | null | undefined, secChUa?: string | null): TeslaBrowserInfo {
+export function hasTeslaPinCookie(cookieHeader: string | null | undefined): boolean {
+  const raw = String(cookieHeader || '');
+  return new RegExp(`(?:^|;\\s*)${TESLA_PIN_COOKIE}=1(?:$|;)`).test(raw);
+}
+
+export function detectTeslaBrowser(
+  userAgent: string | null | undefined,
+  secChUa?: string | null,
+  secChModel?: string | null,
+  secChFullVersionList?: string | null,
+): TeslaBrowserInfo {
   const ua = String(userAgent || '');
   const ch = String(secChUa || '');
+  const model = String(secChModel || '');
+  const fvl = String(secChFullVersionList || '');
 
-  // Modern Tesla Chromium browser: "... Safari/537.36 Tesla/2024.44.25-..." or "Tesla/2026.14.3"
+  // Modern Tesla Chromium browser: "... Safari/537.36 Tesla/2024.44.25-..." or "Tesla/2026.14.100 TESLA_AUTO_..."
   const modern = /\bTesla\/([0-9][A-Za-z0-9._-]*)/i.exec(ua);
   if (modern) {
     return { isTesla: true, firmware: modern[1] || null, engine: 'chromium' };
@@ -29,8 +42,13 @@ export function detectTeslaBrowser(userAgent: string | null | undefined, secChUa
     return { isTesla: true, firmware: null, engine: 'qt' };
   }
 
-  // Fallback token in UA or Client Hints
-  if (/\bTeslaCar\b/i.test(ua) || /"Tesla"/i.test(ch)) {
+  // Fallback token in UA or Client Hints (UA-CH model / full-version-list / brand)
+  if (
+    /\bTeslaCar\b|TESLA_AUTO_/i.test(ua) ||
+    /Tesla/i.test(ch) ||
+    /Tesla|Model\s?[3YSX]|Cybertruck/i.test(model) ||
+    /Tesla/i.test(fvl)
+  ) {
     return { isTesla: true, firmware: null, engine: 'chromium' };
   }
 
@@ -50,7 +68,12 @@ export interface TeslaRouteDecision {
 }
 
 export function decideTeslaRoute(req: Request, url: URL, path: string): TeslaRouteDecision {
-  const detected = detectTeslaBrowser(req.headers.get('user-agent'), req.headers.get('sec-ch-ua'));
+  const detected = detectTeslaBrowser(
+    req.headers.get('user-agent'),
+    req.headers.get('sec-ch-ua'),
+    req.headers.get('sec-ch-ua-model'),
+    req.headers.get('sec-ch-ua-full-version-list'),
+  );
   const teslaParam = url.searchParams.get('tesla');
   const desktopParam = url.searchParams.get('desktop');
   const isTv = url.searchParams.get('tv') === '1';
@@ -65,7 +88,7 @@ export function decideTeslaRoute(req: Request, url: URL, path: string): TeslaRou
     return { serveTesla: false, detected };
   }
 
-  // Explicit opt-out to standard desktop site (sets session cookie so clicks stay desktop)
+  // Explicit opt-out to standard desktop site (sets session cookie and clears any Tesla pin cookie)
   if (teslaParam === '0' || desktopParam === '1') {
     return {
       serveTesla: false,
@@ -104,8 +127,9 @@ export function decideTeslaRoute(req: Request, url: URL, path: string): TeslaRou
     };
   }
 
-  // Auto-detect real Tesla browser on /, /index.html, /v2, or /omarchy* -> 302 redirect straight to /tesla!
-  if (detected.isTesla && !hasDesktopOptOutCookie(req.headers.get('cookie'))) {
+  // Auto-detect real Tesla browser (OR sticky nixfm_tesla=1 cookie set by a real Tesla) -> 302 redirect straight to /tesla!
+  const cookieHeader = req.headers.get('cookie');
+  if ((detected.isTesla || hasTeslaPinCookie(cookieHeader)) && !hasDesktopOptOutCookie(cookieHeader)) {
     return {
       serveTesla: true,
       redirectTo: buildTeslaRedirectUrl(),

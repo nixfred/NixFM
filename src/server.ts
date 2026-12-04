@@ -3750,7 +3750,8 @@ Bun.serve({
         const resHeaders: Record<string, string> = {
           'Content-Type': 'text/html; charset=utf-8',
           'Cache-Control': 'no-cache, no-store, must-revalidate',
-          'Vary': 'User-Agent, Cookie',
+          'Vary': 'User-Agent, Cookie, Sec-CH-UA-Model',
+          'Accept-CH': 'Sec-CH-UA-Model, Sec-CH-UA-Full-Version-List, Sec-CH-UA-Platform',
           'X-Robots-Tag': 'all',
           'X-NixFM-UI': teslaDecision.serveTesla ? 'tesla' : 'desktop',
         };

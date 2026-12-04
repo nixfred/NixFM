@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderLibraryPageHtml } from './clip-engine.ts';
-import { decideTeslaRoute, detectTeslaBrowser, TESLA_DESKTOP_COOKIE } from './tesla-detect.ts';
+import { decideTeslaRoute, detectTeslaBrowser, TESLA_DESKTOP_COOKIE, TESLA_PIN_COOKIE } from './tesla-detect.ts';
 
 function mkReq(urlStr: string, headers: Record<string, string> = {}): { req: Request; url: URL; path: string } {
   const url = new URL(urlStr);
@@ -26,6 +26,12 @@ describe('Tesla In-Car Browser Detection & Routing', () => {
 
     const chHint = detectTeslaBrowser('Mozilla/5.0 (X11; Linux x86_64)', '"Chromium";v="124", "Tesla";v="2026"');
     expect(chHint.isTesla).toBe(true);
+
+    const modelHint = detectTeslaBrowser('Mozilla/5.0 (X11; Linux x86_64) Chrome/148.0.0.0', undefined, '"Model Y"');
+    expect(modelHint.isTesla).toBe(true);
+
+    const autoTag = detectTeslaBrowser('Mozilla/5.0 (X11; Linux x86_64) Chrome/140.0.0.0 TESLA_AUTO_2025_MODELY');
+    expect(autoTag.isTesla).toBe(true);
 
     const desktop = detectTeslaBrowser(
       'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
@@ -83,6 +89,13 @@ describe('Tesla In-Car Browser Detection & Routing', () => {
     expect(backInRes.serveTesla).toBe(true);
     expect(backInRes.setCookie).toContain('Max-Age=0');
 
+    // Reduced Chrome/148 UA with sticky nixfm_tesla=1 cookie redirects 302 straight to /tesla
+    const stickyPin = mkReq('https://radio.nixfred.com/', {
+      'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36',
+      cookie: `${TESLA_PIN_COOKIE}=1`,
+    });
+    expect(decideTeslaRoute(stickyPin.req, stickyPin.url, stickyPin.path).redirectTo).toBe('/tesla');
+
     // Never hijack TV broadcast renderer or /performance
     const tvReq = mkReq('https://radio.nixfred.com/?tv=1', { 'user-agent': teslaUa });
     expect(decideTeslaRoute(tvReq.req, tvReq.url, tvReq.path).serveTesla).toBe(false);
@@ -112,6 +125,12 @@ describe('Tesla In-Car Browser Detection & Routing', () => {
     expect(html).toContain('/library?embed=1&tesla=1');
     expect(html).toContain('id="tPinModal"');
     expect(html).toContain('height: 100dvh; overflow: hidden');
+    // Corner picture + 4-tab right column (ON AIR / LISTENERS / THE CREW / UP NEXT)
+    expect(html).toContain('class="t-art-corner"');
+    expect(html).toContain('id="pOnAir"');
+    expect(html).toContain('id="pListeners"');
+    expect(html).toContain('id="pCrew"');
+    expect(html).toContain('id="pNext"');
     // Minimal car UI: zero download MP4 or X share intents on Tesla cockpit
     expect(html).not.toContain('x.com/intent/tweet');
     expect(html).not.toContain('/api/clip-video');

@@ -14,8 +14,41 @@
     const sp = new URLSearchParams(location.search);
     if (sp.get('tv') === '1' || sp.get('tesla') === '0' || sp.get('desktop') === '1') return;
     if (/(?:^|;\s*)nixfm_desktop=1(?:$|;)/.test(document.cookie || '')) return;
-    if (/\bTesla\/|\bQtCarBrowser\b|\bTeslaCar\b/i.test(navigator.userAgent || '')) {
-      location.replace('/tesla' + location.search);
+    const ua = navigator.userAgent || '';
+    const isExplicitTesla = /\bTesla\/|TESLA_AUTO_|\bQtCarBrowser\b|\bTeslaCar\b/i.test(ua);
+    const isLinuxX64 = /Linux x86_64|X11; GNU\/Linux/i.test(ua) || /Linux x86_64/i.test(navigator.platform || '');
+    const dpr = Number(window.devicePixelRatio || 1);
+    const touchPts = Number(navigator.maxTouchPoints || 0);
+    const coarsePtr = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const noHover = Boolean(window.matchMedia && !window.matchMedia('(hover: hover)').matches);
+    const w = window.innerWidth || screen.width || 0;
+    const h = window.innerHeight || screen.height || 0;
+    // Modern Tesla Chromium 130-148+ often sends a reduced "X11; Linux x86_64 Chrome/148.0.0.0" UA without "Tesla/".
+    // Catch it with zero desktop false positives:
+    //  1) Tesla's signature ~1.53 DPR (strictly >1.505 and <1.56, never normal 1.50 or 1.60 desktop scaling)
+    //  2) Touch-only Linux x86_64 (no mouse / coarse pointer)
+    //  3) Exact Model 3/Y ~773x601 touch viewport
+    const isTeslaDpr = isLinuxX64 && dpr > 1.505 && dpr < 1.56 && w >= 600 && w <= 1450;
+    const isTouchOnlyLinuxCar = isLinuxX64 && touchPts > 0 && (coarsePtr || noHover) && w >= 600 && w <= 1600 && h >= 420 && h <= 1100;
+    const isTeslaViewportTouch = isLinuxX64 && touchPts > 0 && w >= 700 && w <= 860 && h >= 500 && h <= 700;
+    const goTesla = () => {
+      try {
+        document.cookie = 'nixfm_tesla=1; Path=/; Max-Age=' + (30 * 86400) + '; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
+      } catch {}
+      const qs = new URLSearchParams(location.search);
+      if (location.pathname.startsWith('/omarchy') && !qs.has('ch')) qs.set('ch', '2');
+      const s = qs.toString();
+      location.replace('/tesla' + (s ? '?' + s : ''));
+    };
+    if (isExplicitTesla || isTeslaDpr || isTouchOnlyLinuxCar || isTeslaViewportTouch) {
+      goTesla();
+      return;
+    }
+    if (isLinuxX64 && navigator.userAgentData && typeof navigator.userAgentData.getHighEntropyValues === 'function') {
+      navigator.userAgentData.getHighEntropyValues(['model', 'fullVersionList']).then((hVal) => {
+        const joined = JSON.stringify(hVal || {});
+        if (/Tesla|Model\s?[3YSX]|Cybertruck/i.test(joined)) goTesla();
+      }).catch(() => {});
     }
   } catch {}
 })();
@@ -5376,7 +5409,8 @@ loadCast().then(() => {
   if (wantCast) openCastDossier(wantCast);
   if (qp.get('hud') === '1' || location.pathname.replace(/\/+$/, '') === '/performance') openPerfCockpit();
   if (qp.get('library') === '1') openLibraryCockpit();
-  if (/\bTesla\/|\bQtCarBrowser\b|\bTeslaCar\b/i.test(navigator.userAgent || '')) {
+  if (/\bTesla\/|TESLA_AUTO_|\bQtCarBrowser\b|\bTeslaCar\b/i.test(navigator.userAgent || '') ||
+      (/Linux x86_64/i.test(navigator.userAgent || '') && (Number(navigator.maxTouchPoints || 0) > 0 || (Number(window.devicePixelRatio || 1) > 1.505 && Number(window.devicePixelRatio || 1) < 1.56) || window.innerWidth <= 1020))) {
     const trb = document.getElementById('teslaReturnBtn');
     if (trb) trb.style.display = '';
   }
