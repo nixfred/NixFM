@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Hourly sync of NIX/FM text-only transcripts from VM 130 -> ZFS NAS (/home/pi/nas/Backups/nixfm-transcripts).
+# Hourly sync of NIX/FM text-only transcripts from VM 130 -> ZFS NAS (/home/pi/nas/NixFm/transcripts).
 # - Additive only on NAS (NEVER uses --delete): NAS keeps every day forever.
 # - Trims VM 130 transcripts strictly older than 30 days ONLY after verifying the NAS copy exists and is non-empty.
 set -euo pipefail
@@ -7,12 +7,12 @@ set -euo pipefail
 VM_HOST="${VM_HOST:-pi@10.0.0.46}"
 SRC_DIR="/var/lib/nixfm/transcripts/"
 NAS_ROOT="/home/pi/nas"
-DST_DIR="${NAS_ROOT}/Backups/nixfm-transcripts"
+DST_DIR="${NAS_ROOT}/NixFm/transcripts"
 KEEP_DAYS_VM="${KEEP_DAYS_VM:-30}"
 SSH_OPTS=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=8)
 
 # Safety guard: ensure NAS is actually mounted (not an empty local stub directory)
-if ! mountpoint -q "${NAS_ROOT}" 2>/dev/null && [[ ! -d "${NAS_ROOT}/Backups" ]]; then
+if ! mountpoint -q "${NAS_ROOT}" 2>/dev/null && [[ ! -d "${NAS_ROOT}/NixFm" ]] && [[ ! -d "${NAS_ROOT}/Projects" ]]; then
   echo "[nixfm-sync-transcripts] ERROR: NAS ${NAS_ROOT} not mounted/available" >&2
   exit 1
 fi

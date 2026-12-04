@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# NIX/FM Historical Media Archiver (VM 130 -> ZFS NAS /home/pi/nas/Backups/nixfm-media)
+# NIX/FM Historical Media Archiver (VM 130 -> ZFS NAS /home/pi/nas/NixFm)
 #
 # Saves ALL aired episodes (.mp3 + .json + .jpg art) and ALL generated clips (.mp4 + .mp3 + .json)
 # permanently onto the NAS in date-partitioned folders (YYYY-MM-DD/), additive-only (NEVER --delete on NAS!).
@@ -14,7 +14,7 @@ set -euo pipefail
 VM_HOST="${VM_HOST:-pi@10.0.0.46}"
 VM_STATE="${VM_STATE:-/var/lib/nixfm}"
 NAS_ROOT="${NAS_ROOT:-/home/pi/nas}"
-DST_ROOT="${DST_ROOT:-${NAS_ROOT}/Backups/nixfm-media}"
+DST_ROOT="${DST_ROOT:-${NAS_ROOT}/NixFm}"
 KEEP_MP4_HOURS_VM="${KEEP_MP4_HOURS_VM:-24}"
 PRUNE_VM_MP4="${PRUNE_VM_MP4:-1}"
 DRY_RUN=0
@@ -29,7 +29,7 @@ done
 SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=10)
 
 # Safety guard: ensure NAS is genuinely mounted (never write to an empty local stub!)
-if ! mountpoint -q "${NAS_ROOT}" 2>/dev/null && [[ ! -d "${NAS_ROOT}/Backups" ]]; then
+if ! mountpoint -q "${NAS_ROOT}" 2>/dev/null && [[ ! -d "${NAS_ROOT}/NixFm" ]] && [[ ! -d "${NAS_ROOT}/Projects" ]]; then
   echo "[nixfm-archive-media] ERROR: NAS ${NAS_ROOT} not mounted/available" >&2
   exit 1
 fi
