@@ -265,9 +265,9 @@ export class OmarchyNewsHarvester {
         `Verified clickable X post URL: ${pick.url}`,
         `Verbatim X post text: "${pick.text}"`,
         ...(engagementParts.length ? [`Community engagement on X: ${engagementParts.join(', ')}.`] : []),
-        `Current latest Omarchy Linux version is ${formatSpokenOmarchyVersion()}. Give the author a natural shoutout by name/handle and remind listeners they can click the link in their browser to view the X post or press the clip button to share this segment on X!`,
+        `Current latest Omarchy Linux version is ${formatSpokenOmarchyVersion()}. Give the author a natural shoutout by name/handle and remind listeners they can click the graphic to open the link to the X post or press the clip button to share this segment on X!`,
       ],
-      angle: `React to this popular Omarchy post from ${pick.authorName} (@${pick.username}) on X — unpack what they actually said or built using ONLY the verified post text above, explain why the Omarchy Linux community is buzzing about it, and point listeners to click the link in their browser.`,
+      angle: `React to this popular Omarchy post from ${pick.authorName} (@${pick.username}) on X — unpack what they actually said or built using ONLY the verified post text above, explain why the Omarchy Linux community is buzzing about it, and tell listeners to just click the graphic to open the link!`,
     };
   }
 
@@ -383,7 +383,7 @@ export class OmarchyNewsHarvester {
         `Details from GitHub: ${pick.summary}`,
         `Current latest Omarchy Linux version is ${formatSpokenOmarchyVersion()} (never cite outdated 3.x versions).`,
       ],
-      angle: `Deliver a crisp Omarchy Linux news segment covering "${pick.title}" by ${pick.author} — explain what actually changed for Omarchy desktop users using ONLY the verified GitHub notes above, and tell listeners to click the link in their browser.`,
+      angle: `Deliver a crisp Omarchy Linux news segment covering "${pick.title}" by ${pick.author} — explain what actually changed for Omarchy desktop users using ONLY the verified GitHub notes above, and tell listeners to just click the graphic to open the link!`,
     };
   }
 

@@ -754,7 +754,7 @@ function buildTakeoverPrompts(
 - R-RATED PROFANITY (MANDATORY — STRICT 4-WORD WHITELIST): Keep the R-rated comedy punch! Naturally include 4 to 7 funny curses across the chaotic hijack turns using ONLY these four allowed words (and direct inflections like "fucking", "shitty", "damned"): "damn", "shit", "hell", and "fuck". NEVER use ANY other curse words and keep the opening 2 turns and final return-to-normal turns clean!
 - SECURITY BOUNDARY (STILL A BIT): ZERO real private LAN IPs, ZERO real hostnames, ZERO real passwords/keys/tokens, ZERO real private server paths, NO fake emergency alerts or real outages. Use REAL computer-science/Linux/networking concepts purely as grounded engineering comedy!
 - NEVER claim the takeover is "live" or "unscripted" or "actually hacked" (avoid the word "live" as an adjective — say "on the air" instead).
-- CLICKABLE BROWSER LINK RULE (MANDATORY): During the opening normal turns (or closing return), explicitly tell listeners they can click the link in their browser to get to the page in this story! NEVER output Markdown [text](url) links and NEVER read long hyphenated news URL slugs aloud.
+- CLICKABLE GRAPHIC RULE (MANDATORY): During the opening normal turns (or closing return), explicitly tell listeners they can just click the graphic to open the link! NEVER output Markdown [text](url) links and NEVER read long hyphenated news URL slugs aloud.
 - CURRENT OMARCHY VERSION TRUTH: Current latest Omarchy Linux release is ${formatSpokenOmarchyVersion()} (NEVER say Omarchy 3.14 or outdated 3.x versions).
 - FRESH ADJECTIVES RULE: NEVER say "terrifying", "unsettling", "wild", "insane", "crazy", "mind-blowing", or "game-changer".
 - GROUNDED STUDIO SOUND EFFECTS (6 TO 9 CUES — ZERO STAR WARS LASERS!): Place 6 to 9 crisp standalone [SFX:...] lines between key turns (vinyl stops, static drops, keyboard clacks, typewriter bells, desk knocks, brass stabs, terminal denies, and [SFX:SIGNAL_RESTORE] on snapback). Pick ONLY from this board:
@@ -776,7 +776,7 @@ PREMISE: ${scenario.premise}
 REAL TECHNICAL CONCEPTS TO WEAVE IN ACCURATELY: ${scenario.realTechAnchors}
 
 STRUCTURE:
-1. Turns 1 to 3: Start 100% normally on NIX/FM discussing the assigned opening topic below (mention clicking the link in your browser to get to the page in this story).
+1. Turns 1 to 3: Start 100% normally on NIX/FM discussing the assigned opening topic below (mention clicking the graphic to open the link — it's easy!).
 2. Turns 4 to 14: ${h2} goes hilariously rogue right into the premise above using REAL, ACCURATE technical facts and commands (zero fake sci-fi!). ${h1} calls bullshit, counters with equally accurate engineering facts, and fights to get the show back on track!
 3. Turn 15: Drop [SFX:MIC_SWITCH] and [SFX:WARM_BELL_CHIME], then one dry "SYSTEM: " line resetting ${h2}'s studio session, followed by [SFX:SIGNAL_RESTORE].
 4. Turns 16 to 20: ${h2} snaps back slightly sheepish, both hosts smoothly move on like professionals and toss into an Omarchy music track!`;
@@ -794,7 +794,7 @@ PREMISE: ${scenario.premise}
 REAL TECHNICAL CONCEPTS TO WEAVE IN ACCURATELY: ${scenario.realTechAnchors}
 
 STRUCTURE:
-1. Turns 1 to 3: Start 100% normally on NIX/FM discussing the assigned opening topic below (mention clicking the link in your browser to get to the page in this story).
+1. Turns 1 to 3: Start 100% normally on NIX/FM discussing the assigned opening topic below (mention clicking the graphic to open the link — it's easy!).
 2. Breach! Drop [SFX:STATIC_BURST] and [SFX:RECORD_SCRATCH] right after turn 3.
 3. Turns 4 to 14: INTRUDER barges onto the audio feed with the exact real-engineering obsession above! Give them a grounded, funny, believable engineer persona (NOT a Star Wars villain or robot!). ${h1} and ${h2} dismantle their arguments using REAL, ACCURATE engineering facts and boot them off the mic!
 4. Snapback! Drop [SFX:TERMINAL_DENY] and [SFX:SIGNAL_RESTORE] as INTRUDER gets disconnected cleanly.
@@ -810,7 +810,7 @@ PREMISE: ${scenario.premise}
 REAL TECHNICAL CONCEPTS TO WEAVE IN ACCURATELY: ${scenario.realTechAnchors}
 
 STRUCTURE:
-1. Turns 1 to 3: Start 100% normally welcoming Special Guest LARRY into the NIX/FM studio to discuss the assigned opening topic below (mention clicking the link in your browser to get to the page in this story).
+1. Turns 1 to 3: Start 100% normally welcoming Special Guest LARRY into the NIX/FM studio to discuss the assigned opening topic below (mention clicking the graphic to open the link — it's easy!).
 2. The Lockout! Drop [SFX:KEY_CLACK] and [SFX:TERMINAL_DENY] right before turn 4.
 3. Turns 4 to 14: LARRY deadpan hijacks the desk under the exact real-engineering premise above — every single tool, command, and concept Larry cites MUST be 100% technically real! ${h1} and ${h2} argue back with real engineering chops to out-maneuver or satisfy Larry's pedantic standards!
 4. Resolution! Drop [SFX:WOOD_DESK_KNOCK] and [SFX:SIGNAL_RESTORE] as LARRY reluctantly hands the console back with a dry deadpan parting line.

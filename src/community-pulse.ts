@@ -189,7 +189,7 @@ export class CommunityPulseHarvester {
       sourceUrl: picked.url,
       sourceLabel: `github.com/${picked.fullName}`,
       facts,
-      angle: `Give ${picked.owner} a genuine, grounded builder shoutout for shipping ${picked.name}, break down what problem it solves for Omarchy/Linux folks using ONLY the verified summary above, and tell listeners (and the builder!) they can click the link in their browser or press the clip button to share it on X.`,
+      angle: `Give ${picked.owner} a genuine, grounded builder shoutout for shipping ${picked.name}, break down what problem it solves for Omarchy/Linux folks using ONLY the verified summary above, and tell listeners (and the builder!) they can just click the graphic to open the link or press the clip button to share it on X.`,
     };
   }
 }

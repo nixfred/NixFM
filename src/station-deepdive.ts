@@ -85,7 +85,7 @@ export const STATION_DEEPDIVE_SCRIPTS: DeepDiveEpisodeScript[] = [
       {
         kind: 'turn',
         speaker: 'host2',
-        text: 'Exactly. Own the bare metal, virtualize cleanly with Proxmox VE, and suddenly running a 24/7 real-time radio station costs pennies in electricity instead of thousands in cloud bills. Listeners can click the link in your browser to inspect the repo at github.com/nixfred/NixFM.',
+        text: 'Exactly. Own the bare metal, virtualize cleanly with Proxmox VE, and suddenly running a 24/7 real-time radio station costs pennies in electricity instead of thousands in cloud bills. Listeners can just click the graphic to open the link and inspect the repo at github.com/nixfred/NixFM.',
       },
       {
         kind: 'turn',
@@ -157,7 +157,7 @@ export const STATION_DEEPDIVE_SCRIPTS: DeepDiveEpisodeScript[] = [
       {
         kind: 'turn',
         speaker: 'host2',
-        text: 'Plus, for critical architectural breakdowns like this twelve-part series, we bypass the local LLM completely and run authoritative hand-crafted engineering scripts so not a single spec drifts. Click the link in your browser to explore github.com/nixfred/NixFM.',
+        text: 'Plus, for critical architectural breakdowns like this twelve-part series, we bypass the local LLM completely and run authoritative hand-crafted engineering scripts so not a single spec drifts. Just click the graphic to open the link and explore github.com/nixfred/NixFM.',
       },
       {
         kind: 'turn',
@@ -229,7 +229,7 @@ export const STATION_DEEPDIVE_SCRIPTS: DeepDiveEpisodeScript[] = [
       {
         kind: 'turn',
         speaker: 'host2',
-        text: 'And every track switch fires an async thread dot run POST back to slash internal slash on-air so the web cockpit updates transcripts and mic lights in lockstep. Click the link in your browser to read the code at github.com/nixfred/NixFM.',
+        text: 'And every track switch fires an async thread dot run POST back to slash internal slash on-air so the web cockpit updates transcripts and mic lights in lockstep. Click the graphic to open the link and read the code at github.com/nixfred/NixFM.',
       },
       {
         kind: 'turn',
@@ -296,7 +296,7 @@ export const STATION_DEEPDIVE_SCRIPTS: DeepDiveEpisodeScript[] = [
       {
         kind: 'turn',
         speaker: 'host1',
-        text: 'Zero clicks, consistent vocal levels across 21 voices, and rock-solid diction across multi-sentence turns. Click the link in your browser to inspect tts dot py over at github.com/nixfred/NixFM.',
+        text: 'Zero clicks, consistent vocal levels across 21 voices, and rock-solid diction across multi-sentence turns. Just click the graphic to open the link and inspect tts dot py over at github.com/nixfred/NixFM.',
       },
       {
         kind: 'turn',
@@ -368,7 +368,7 @@ export const STATION_DEEPDIVE_SCRIPTS: DeepDiveEpisodeScript[] = [
       {
         kind: 'turn',
         speaker: 'host2',
-        text: 'Check out the entire compiler by clicking the link in your browser to github.com/nixfred/NixFM. If you dug this breakdown, share it on X, just press the clip button! Next up in Part 6: our stereo broadcast DSP mastering chain. Roll the music!',
+        text: 'Check out the entire compiler by clicking the graphic to open the link to github.com/nixfred/NixFM, it is easy! If you dug this breakdown, share it on X, just press the clip button! Next up in Part 6: our stereo broadcast DSP mastering chain. Roll the music!',
       },
     ],
   },
@@ -435,7 +435,7 @@ export const STATION_DEEPDIVE_SCRIPTS: DeepDiveEpisodeScript[] = [
       {
         kind: 'turn',
         speaker: 'host2',
-        text: 'Every talk show, bumper, commercial, station ID, and clip hits that exact minus 16 LUFS target so you never have to touch your volume knob. Click the link in your browser to inspect the DSP chain at github.com/nixfred/NixFM.',
+        text: 'Every talk show, bumper, commercial, station ID, and clip hits that exact minus 16 LUFS target so you never have to touch your volume knob. Click the graphic to open the link and inspect the DSP chain at github.com/nixfred/NixFM.',
       },
       {
         kind: 'turn',
@@ -502,7 +502,7 @@ export const STATION_DEEPDIVE_SCRIPTS: DeepDiveEpisodeScript[] = [
       {
         kind: 'turn',
         speaker: 'host1',
-        text: 'So a segment might open with a Rhodes chord, punctuate mid-story with a wooden desk knock, and close with a soft brush swish without ever sounding repetitive. Click the link in your browser to read sfx-library dot ts on github.com/nixfred/NixFM.',
+        text: 'So a segment might open with a Rhodes chord, punctuate mid-story with a wooden desk knock, and close with a soft brush swish without ever sounding repetitive. Just click the graphic to open the link and read sfx-library dot ts on github.com/nixfred/NixFM.',
       },
       {
         kind: 'turn',
@@ -569,7 +569,7 @@ export const STATION_DEEPDIVE_SCRIPTS: DeepDiveEpisodeScript[] = [
       {
         kind: 'turn',
         speaker: 'host1',
-        text: 'And for comedy takeovers, a strict regex gate blocks fake sci-fi clichés and forces a clean retry so even the comedy stays technically accurate. Click the link in your browser to inspect urlguard dot ts at github.com/nixfred/NixFM.',
+        text: 'And for comedy takeovers, a strict regex gate blocks fake sci-fi clichés and forces a clean retry so even the comedy stays technically accurate. Click the graphic to open the link and inspect urlguard dot ts at github.com/nixfred/NixFM.',
       },
       {
         kind: 'turn',
@@ -636,7 +636,7 @@ export const STATION_DEEPDIVE_SCRIPTS: DeepDiveEpisodeScript[] = [
       {
         kind: 'turn',
         speaker: 'host1',
-        text: 'The producer queries that live queuedLeadSec right before rendering every talk, takeover, and top-of-the-hour Station ID, while keeping the lookahead queue lean at three talks. Click the link in your browser to see the deck math at github.com/nixfred/NixFM.',
+        text: 'The producer queries that live queuedLeadSec right before rendering every talk, takeover, and top-of-the-hour Station ID, while keeping the lookahead queue lean at three talks. Just click the graphic to open the link and see the deck math at github.com/nixfred/NixFM.',
       },
       {
         kind: 'turn',
@@ -703,7 +703,7 @@ export const STATION_DEEPDIVE_SCRIPTS: DeepDiveEpisodeScript[] = [
       {
         kind: 'turn',
         speaker: 'host1',
-        text: 'You can click the link in your browser to inspect the live RSS feed at radio.nixfred.com/feed.xml or try the Clip button right now. Coming up in Part 11: our 70/30 Omarchy News pipeline and live X API v2 integration. Roll the bumper!',
+        text: 'You can just click the graphic to open the link and inspect the live RSS feed at radio.nixfred.com/feed.xml or try the Clip button right now. Coming up in Part 11: our 70/30 Omarchy News pipeline and live X API v2 integration. Roll the bumper!',
       },
     ],
   },
@@ -765,7 +765,7 @@ export const STATION_DEEPDIVE_SCRIPTS: DeepDiveEpisodeScript[] = [
       {
         kind: 'turn',
         speaker: 'host1',
-        text: 'Click the link in your browser at radio.nixfred.com to cast a vote or drop a question right now, and if you liked this deep dive, share it on X, just press the clip button! Next is our grand finale, Part 12 of 12: zero-public-ports networking, Cloudflare Tunnel, Tailscale, and zero-drop ops!',
+        text: 'Just click the graphic to open the link at radio.nixfred.com to cast a vote or drop a question right now, and if you liked this deep dive, share it on X, just press the clip button! Next is our grand finale, Part 12 of 12: zero-public-ports networking, Cloudflare Tunnel, Tailscale, and zero-drop ops!',
       },
     ],
   },
@@ -832,7 +832,7 @@ export const STATION_DEEPDIVE_SCRIPTS: DeepDiveEpisodeScript[] = [
       {
         kind: 'turn',
         speaker: 'host2',
-        text: 'That is the exact philosophy behind NixNet private AI infrastructure too. Click the link in your browser to check out nixfred.cloud, and if you enjoyed this 12-part Inside NIX/FM series, share it on X, just press the clip button! Next cycle we start fresh back at Part 1. Roll an Official Omarchy Radio track!',
+        text: 'That is the exact philosophy behind NixNet private AI infrastructure too. Just click the graphic to open the link and check out nixfred.cloud, and if you enjoyed this 12-part Inside NIX/FM series, share it on X, just press the clip button! Next cycle we start fresh back at Part 1. Roll an Official Omarchy Radio track!',
       },
     ],
   },

@@ -226,7 +226,7 @@ export class GithubTrendingHarvester {
       sourceUrl: fresh.url,
       sourceLabel: `GitHub Trending #${fresh.rank}`,
       facts,
-      angle: `Break down why ${fresh.repo} is #${fresh.rank} on GitHub Trending today — what real problem it solves, what the README shows under the hood, whether the star surge is hype or genuinely useful to builders, and remind listeners to click the link in their browser to inspect the repo!`,
+      angle: `Break down why ${fresh.repo} is #${fresh.rank} on GitHub Trending today — what real problem it solves, what the README shows under the hood, whether the star surge is hype or genuinely useful to builders, and remind listeners to just click the graphic to open the link and inspect the repo!`,
     };
   }
 }

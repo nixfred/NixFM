@@ -1396,7 +1396,7 @@ export async function buildStreetAtlSegment(
           `1. LARRY checks back in from ${landmark.name}, briefly mentions what ${guest1Cast.name} just argued, and stops a second passerby.`,
           `2. GUEST2 introduces themselves as ${guest2Cast.name}, a ${expert.role}, and immediately pushes back or takes today's topic in a sharper, unexpected direction.`,
           '3. Larry and GUEST2 go back and forth with real Atlanta energy, dry wit, and concrete real-world receipts (zero generic AI-prompting boilerplate!).',
-          `4. FINAL TURN (LARRY): thanks ${guest2Cast.name}, signs off warmly from ${landmark.name} in Atlanta, reminds listeners to tune in at radio.nixfred.com${topic.sourceUrl ? ` and click the link to check out ${topic.sourceUrl.replace(/^https?:\/\//, '')}` : ''}, and tosses back to Official Omarchy Radio. STOP IMMEDIATELY after this line.`,
+          `4. FINAL TURN (LARRY): thanks ${guest2Cast.name}, signs off warmly from ${landmark.name} in Atlanta, reminds listeners to tune in at radio.nixfred.com${topic.sourceUrl ? ` and just click the graphic to open the link for ${topic.sourceUrl.replace(/^https?:\/\//, '')}` : ''}, and tosses back to Official Omarchy Radio. STOP IMMEDIATELY after this line.`,
         ].join('\n');
 
     const act2Turns = await generateCleanAct(2, act2User, 'GUEST2', guest2Cast.name);

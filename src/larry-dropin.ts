@@ -266,7 +266,7 @@ VOICE & STYLE:
 - Deadpan, dry, razor-sharp, affectionate peer snark, zero corporate hedging, zero butler tone.
 - Short punchy declaratives, conversational contractions, clean breathing commas for smooth TTS delivery.
 - 105 to 140 spoken words total (roughly 45 to 55 seconds).
-- Start with a quick signature 4-to-7-word solo intro (e.g. "Larry here on NIX/FM for sixty seconds..."), deliver the hot take with a killer deadpan observation, remind listeners they can click the link right there in their browser to check out the page, and close with a 1-line toss back to the main desk.
+- Start with a quick signature 4-to-7-word solo intro (e.g. "Larry here on NIX/FM for sixty seconds..."), deliver the hot take with a killer deadpan observation, remind listeners to just click the graphic to open the link, and close with a 1-line toss back to the main desk.
 - HARD RULES: NEVER use "wild", "terrifying", "unsettling", "insane", "crazy", "mind-blowing", or "live" as an adjective. Current Omarchy Linux release is ${formatSpokenOmarchyVersion()} (NEVER cite outdated 3.x versions like Omarchy 3.14). NEVER output Markdown [text](url) links or long news URL slugs. NEVER invent fake benchmarks, prices, or private IPs/paths. Output plain spoken text only (no markdown, no labels, no stage directions).${avoidBlock}`;
 
   const liveHexLine = deps.fetchHexAside ? await deps.fetchHexAside().catch(() => '') : '';
@@ -292,8 +292,8 @@ Write Larry's 105-to-140-word solo broadcast drop-in now (if a recent RGMS studi
     stateDir: deps.stateDir,
   });
   script = fc.turns[0]?.text || script;
-  if (!/\bclick\b/i.test(script)) {
-    script = `${script.replace(/\s+$/, '')} You can click the link right there in your browser to check out the page while NIX/FM rolls on.`;
+  if (!/\bclick\s+(?:on\s+)?(?:the\s+)?(?:graphic|artwork|image)\b/i.test(script)) {
+    script = `${script.replace(/\s+$/, '')} Just click the graphic to open the link while NIX/FM rolls on, it's easy.`;
   }
 
   const targetDir = opts.outDir || deps.queueDir;
