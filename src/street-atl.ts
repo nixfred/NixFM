@@ -1273,7 +1273,7 @@ HARD CREATIVE RULES:
       'Generate 8 brand-new fresh themes in strict JSON now.',
     ].join('\n\n');
 
-    const raw = await ollamaChat(sys, usr, 1100, {
+    const raw = await ollamaChat(sys, usr, 1600, {
       temperature: 0.85,
       stageLabel: `Inventing Wave #${nextWave} fresh Streets of ATL themes...`,
     });

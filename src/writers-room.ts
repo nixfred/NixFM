@@ -161,7 +161,7 @@ THINK LIKE A GREAT RADIO PRODUCER:
 - Every beat MUST logically follow from the previous beat (cause -> reaction -> escalation -> payoff), with ZERO non-sequiturs and ZERO unexplained name drops.
 - Ground EVERY beat strictly in the verified facts below (never invent benchmarks, years of history, fake tools, or fake listener quotes).
 - Give the segment an actual, earned closing payoff or twist (not a generic "well, technology is cool" fade-out).
-- Write plain, crisp logic notes -- NOT verbatim dialogue scripts.
+- Write concise, punchy logic notes (under 18 words per field) -- NOT verbatim dialogue scripts.
 
 OUTPUT STRICT VALID JSON ONLY (no markdown, no prose before or after):
 {
@@ -188,15 +188,20 @@ OUTPUT STRICT VALID JSON ONLY (no markdown, no prose before or after):
     .join('\n\n');
 
   try {
-    const raw = await input.ollamaChat(system, user, 480, {
+    const raw = await input.ollamaChat(system, user, 900, {
       temperature: 0.3,
       stageLabel: `Writers' Room outlining: ${input.title.slice(0, 42)}...`,
     });
     const sheet = parseBeatSheetJson(raw, hosts);
     if (!sheet) {
-      console.warn(`[writers-room] beat sheet parse failed for "${input.title.slice(0, 50)}" — proceeding directly to script`);
+      console.warn(
+        `[writers-room] beat sheet parse failed for "${input.title.slice(0, 50)}" (chars=${raw.length}) — proceeding directly to script`,
+      );
       return null;
     }
+    console.log(
+      `[writers-room] locked ${sheet.beats.length}-beat plan for "${input.title.slice(0, 50)}" — thesis: "${sheet.thesis.slice(0, 90)}"`,
+    );
     return sheet;
   } catch (err) {
     console.warn(`[writers-room] skipped beat sheet (${(err as Error).message}) — proceeding directly to script`);
