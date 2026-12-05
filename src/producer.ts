@@ -3173,13 +3173,12 @@ async function cleanupAfterUncleanExit(): Promise<void> {
 }
 
 async function main() {
-  const isTestTakeovers = process.argv.includes('--test-takeovers');
-  const isTestWave1 = process.argv.includes('--test-wave1');
+  const isOneShotCli = process.argv.some((a) => /^--(?:test-|run-|once\b)/.test(a));
   await mkdir(QUEUE_DIR, { recursive: true });
   await mkdir(PRIORITY_DIR, { recursive: true });
   await mkdir(TMP_DIR, { recursive: true });
   await mkdir(QUESTIONS_DIR, { recursive: true });
-  if (!isTestTakeovers && !isTestWave1) {
+  if (!isOneShotCli) {
     await cleanupAfterUncleanExit();
     await recoverInflightQuestions();
   }

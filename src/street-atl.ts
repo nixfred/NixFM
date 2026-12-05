@@ -1680,7 +1680,7 @@ export async function buildStreetAtlSegment(
       '- Keep every technical, physical-world, or cultural reference 100% real, logically sensible, and accurate (NO broken analogies, NO fake products, NO clipped sentences).',
       `- Output ONLY dialogue lines in strict format: \`LARRY: ...\` and \`${isSingleGuestStory ? 'GUEST1' : 'GUEST1 / GUEST2'}: ...\`.`,
       '- NEVER include stage directions, brackets like [laughs], (giggles), asterisks, markdown headings, or speaker descriptions.',
-      '- Make each turn rich, substantive spoken radio dialogue (3 to 5 natural sentences, roughly 35 to 60 words per turn).',
+      '- Keep EVERY spoken turn punchy and fast-paced (2 to 3 short spoken sentences, roughly 25 to 45 words per turn) so the banter bounces rapidly for 10 to 12 alternating turns per part (NEVER 4 to 5 giant monologue blocks!).',
     ].join('\n');
 
     const MIN_ACT_WORDS = 300;
@@ -1735,7 +1735,7 @@ export async function buildStreetAtlSegment(
           `FIELD HOOK: "${topic.questionHook}"`,
           `PART 1 FORMAT DIRECTION: ${format.act1Rule}`,
           `STORY ANGLE FOR PART 1: ${topic.act1Angle}`,
-          `Target length for Part 1: 10 to 12 lively, hilarious alternating turns totaling AT LEAST 350 words using ONLY labels LARRY: and GUEST1:.`,
+          `Target length for Part 1: 10 to 12 lively, hilarious alternating turns totaling AT LEAST 350 words using ONLY labels LARRY: and GUEST1:. Keep EVERY individual turn crisp and punchy (2 to 3 short spoken sentences, ~30 to 45 words per turn — NEVER long monologues!).`,
           'Beat sheet for Part 1:',
           `1. LARRY opens on the ${atlTimeLabel} scene at ${landmark.name} (${openerStyle}), introduces today's fresh theme naturally, and brings ${guest1Cast.name} (${basic.role}) onto the mic.`,
           `2. Larry and ${guest1Cast.name} dive deep into Part 1 following "${format.label}" — vivid real specifics, sharp dry Larry wit, every reply locking directly onto what was just said.`,
@@ -1778,7 +1778,7 @@ export async function buildStreetAtlSegment(
           isSingleGuestStory
             ? `SAME GUEST CONTINUES: Keep talking with ${guest1Cast.name} (${basic.role}) using ONLY labels LARRY: and GUEST1: — go deeper into the twist/payoff of their story!`
             : `PART 2 GUEST: ${guest2Cast.name} (${expert.role}), using ONLY labels LARRY: and GUEST2: — DO NOT frame this as "arguing the opposite side"; follow the "${format.label}" format!`,
-          `Target length for Part 2: 10 to 12 lively alternating turns totaling AT LEAST 350 words using ONLY labels LARRY: and ${activeGuest2Label}:.`,
+          `Target length for Part 2: 10 to 12 lively alternating turns totaling AT LEAST 350 words using ONLY labels LARRY: and ${activeGuest2Label}:. Keep EVERY individual turn crisp and punchy (2 to 3 short spoken sentences, ~30 to 45 words per turn — NEVER long monologues!).`,
           'Beat sheet for Part 2:',
           `1. LARRY picks up seamlessly right after the 2-second street walk at ${landmark.name}, connecting smoothly to Part 1.`,
           `2. Larry and ${activeGuest2Cast.name} deliver the twist, reveal, game round, confession, or creative payoff of "${format.label}" with sharp back-and-forth logic.`,
@@ -1796,7 +1796,7 @@ export async function buildStreetAtlSegment(
     if (lastAct2.speaker !== 'LARRY' && !alreadySignedOff) {
       act2Turns.push({
         speaker: 'LARRY',
-        text: `Appreciate you stopping to talk shop out here at ${landmark.name}, ${guest2Cast.name}. For everyone tuned in at radio.nixfred.com, just click the graphic to open the link or tap the Clip button to drop this on X, and let's toss it back to Official Omarchy Radio!`,
+        text: `Appreciate you stopping to talk shop out here at ${landmark.name}, ${activeGuest2Cast.name}. For everyone tuned in at radio.nixfred.com, just click the graphic to open the link or tap the Clip button to drop this on X, and let's toss it back to Official Omarchy Radio!`,
       });
     }
     // Run station-wide self-fact-check across both Atlanta field acts before TTS
