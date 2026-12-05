@@ -1558,6 +1558,7 @@
   body.tv-mode #libBtn,
   body.tv-mode #studioLockBtn,
   body.tv-mode #liveBoothBtn,
+  body.tv-mode #uiRefreshBtn,
   body.tv-mode #bmNowBtn,
   body.tv-mode #autoplayHint,
   body.tv-mode #playBtn,
@@ -4787,6 +4788,17 @@ const lbCamPlaceholder = document.getElementById('lbCamPlaceholder');
 const lbCamPill = document.getElementById('lbCamPill');
 const liveBoothHeroCam = document.getElementById('liveBoothHeroCam');
 const liveBoothHeroCamBadge = document.getElementById('liveBoothHeroCamBadge');
+let lbHeroCamRetryTimer = null;
+if (liveBoothHeroCam) {
+  liveBoothHeroCam.addEventListener('error', () => {
+    if (!lbHeroCamSession || lbHeroCamRetryTimer) return;
+    lbHeroCamRetryTimer = setTimeout(() => {
+      lbHeroCamRetryTimer = null;
+      if (!lbHeroCamSession) return;
+      liveBoothHeroCam.src = `/api/live-booth/cam.mjpg?s=${encodeURIComponent(lbHeroCamSession)}&t=${Date.now()}`;
+    }, 1200);
+  });
+}
 const lbMicTestBtn = document.getElementById('lbMicTestBtn');
 const lbVuDb = document.getElementById('lbVuDb');
 const lbVuBars = document.getElementById('lbVuBars');
@@ -5225,12 +5237,16 @@ function renderLiveBoothTick() {
     if (showCam) {
       if (lbHeroCamSession !== b.sessionId) {
         lbHeroCamSession = b.sessionId;
-        liveBoothHeroCam.src = `/api/live-booth/cam.mjpg?s=${encodeURIComponent(b.sessionId)}`;
+        liveBoothHeroCam.src = `/api/live-booth/cam.mjpg?s=${encodeURIComponent(b.sessionId)}&t=${Date.now()}`;
       }
       liveBoothHeroCam.classList.add('show');
       liveBoothHeroCamBadge.classList.add('show');
     } else if (lbHeroCamSession) {
       lbHeroCamSession = '';
+      if (lbHeroCamRetryTimer) {
+        clearTimeout(lbHeroCamRetryTimer);
+        lbHeroCamRetryTimer = null;
+      }
       liveBoothHeroCam.classList.remove('show');
       liveBoothHeroCamBadge.classList.remove('show');
       liveBoothHeroCam.removeAttribute('src');
@@ -5985,7 +6001,17 @@ async function pollNowPlaying() {
     if (lockLbl) lockLbl.textContent = isBossViewer ? 'FRED' : 'STUDIO';
     if (d.uiVersion) {
       if (!loadedUiVersion) loadedUiVersion = String(d.uiVersion);
-      else if (String(d.uiVersion) !== loadedUiVersion && uiRefreshBtn) uiRefreshBtn.style.display = '';
+      else if (String(d.uiVersion) !== loadedUiVersion) {
+        if (isTvMode) {
+          const lbPhase = (d.liveBooth && d.liveBooth.phase) || (activeLiveBooth && activeLiveBooth.phase) || 'idle';
+          if (lbPhase !== 'live' && lbPhase !== 'countdown') {
+            window.location.reload();
+            return;
+          }
+        } else if (uiRefreshBtn) {
+          uiRefreshBtn.style.display = '';
+        }
+      }
     }
     renderStudioBanner(d.studioBanner || null);
     if (d.liveBooth) renderLiveBoothState(d.liveBooth);
@@ -6389,7 +6415,7 @@ function syncTranscriptHighlight() {
 
 loadCast().then(() => {
   pollNowPlaying();
-  setInterval(pollNowPlaying, 3000);
+  setInterval(pollNowPlaying, isTvMode ? 1000 : 3000);
   setInterval(syncTranscriptHighlight, 150);
   const qp = new URLSearchParams(location.search);
   const wantTab = qp.get('tab');
