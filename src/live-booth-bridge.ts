@@ -30,6 +30,7 @@ export interface LiveBoothBridgeConfig {
     subtitle: string;
     durationSec: number;
   }) => Promise<string | null>;
+  onVideoDrained?: () => void;
 }
 
 export interface LiveBoothIngestMeta {
@@ -142,7 +143,7 @@ export function buildLiveBoothFfmpegArgs(opts: {
 
   if (!opts.rehearsalOnly && opts.harborUrl) {
     // Live broadcast output into Liquidsoap input.harbor (feeds VM 130 + Edge CT 131 + Web + Tesla + YouTube + X Live)
-    args.push('-content_type', 'audio/mpeg', '-f', 'mp3', opts.harborUrl);
+    args.push('-flush_packets', '1', '-content_type', 'audio/mpeg', '-f', 'mp3', opts.harborUrl);
     // Simultaneous clean local recording output for Broadcast Library (/library) + NAS video mux
     args.push('-af', dspFilter, '-ar', '44100', '-ac', '2', '-c:a', 'libmp3lame', '-b:a', '192k', '-y', opts.recordMp3Path);
   } else {
@@ -218,6 +219,21 @@ async function waitProcExit(proc: ReturnType<typeof Bun.spawn>, timeoutMs = 6_00
   } catch {}
 }
 
+interface VideoRingFrame {
+  atMs: number;
+  jpeg: Uint8Array;
+}
+
+interface MjpegSubscriber {
+  controller: ReadableStreamDefaultController<Uint8Array>;
+  boundary: string;
+  getDelayMs: () => number;
+  lastSentAtMs: number;
+}
+
+const MAX_VIDEO_RING_MS = 14_000;
+const MAX_VIDEO_RING_FRAMES = 220;
+
 export class LiveBoothBridge {
   private readonly cfg: LiveBoothBridgeConfig;
   private activeSessionId: string | null = null;
@@ -234,7 +250,11 @@ export class LiveBoothBridge {
   private latestJpeg: Uint8Array | null = null;
   private lastJpegAtMs = 0;
   private bestSnapshotJpeg: Uint8Array | null = null;
-  private videoSubscribers = new Set<ReadableStreamDefaultController<Uint8Array>>();
+  private videoRing: VideoRingFrame[] = [];
+  private videoSubscribers = new Set<MjpegSubscriber>();
+  private delayPumpTimer: ReturnType<typeof setInterval> | null = null;
+  private videoDrainingUntilMs = 0;
+  private videoDrainTimer: ReturnType<typeof setTimeout> | null = null;
   private finishing: Promise<LiveBoothStopResult> | null = null;
 
   constructor(cfg: LiveBoothBridgeConfig) {
@@ -246,7 +266,20 @@ export class LiveBoothBridge {
   }
 
   isVideoActive(nowMs = Date.now()): boolean {
-    return Boolean(this.latestJpeg && nowMs - this.lastJpegAtMs < 6_000);
+    if (this.latestJpeg && nowMs - this.lastJpegAtMs < 6_000) return true;
+    if (this.videoRing.length > 0 && nowMs < this.videoDrainingUntilMs) return true;
+    return false;
+  }
+
+  private pickDelayedFrame(delayMs: number, nowMs = Date.now(), fallbackToEarliest = false): VideoRingFrame | null {
+    if (this.videoRing.length === 0) return null;
+    if (delayMs <= 0) return this.videoRing[this.videoRing.length - 1]!;
+    const cutoff = nowMs - delayMs;
+    for (let i = this.videoRing.length - 1; i >= 0; i--) {
+      const f = this.videoRing[i]!;
+      if (f.atMs <= cutoff) return f;
+    }
+    return fallbackToEarliest ? this.videoRing[0]! : null;
   }
 
   getLatestJpeg(nowMs = Date.now()): Uint8Array | null {
@@ -254,8 +287,17 @@ export class LiveBoothBridge {
     return this.latestJpeg;
   }
 
+  getDelayedJpeg(delayMs = 0, nowMs = Date.now()): Uint8Array | null {
+    if (!this.isVideoActive(nowMs)) return null;
+    return this.pickDelayedFrame(Math.max(0, delayMs), nowMs, true)?.jpeg ?? null;
+  }
+
   getVideoSubscriberCount(): number {
     return this.videoSubscribers.size;
+  }
+
+  getVideoRingLength(): number {
+    return this.videoRing.length;
   }
 
   async startSession(meta: LiveBoothIngestMeta): Promise<void> {
@@ -346,13 +388,67 @@ export class LiveBoothBridge {
     }
   }
 
-  pushJpeg(jpegBytes: Uint8Array): void {
+  private ensureDelayPump(): void {
+    if (this.delayPumpTimer) return;
+    this.delayPumpTimer = setInterval(() => {
+      this.flushDelayedSubscribers(Date.now());
+    }, 50);
+  }
+
+  private stopDelayPumpIfIdle(): void {
+    if (!this.delayPumpTimer) return;
+    let hasDelayed = false;
+    for (const sub of this.videoSubscribers) {
+      if (sub.getDelayMs() > 0) {
+        hasDelayed = true;
+        break;
+      }
+    }
+    if (!hasDelayed || (this.videoRing.length === 0 && Date.now() >= this.videoDrainingUntilMs)) {
+      clearInterval(this.delayPumpTimer);
+      this.delayPumpTimer = null;
+    }
+  }
+
+  flushDelayedSubscribers(nowMs = Date.now()): void {
+    if (this.videoSubscribers.size === 0 || this.videoRing.length === 0) {
+      this.stopDelayPumpIfIdle();
+      return;
+    }
+    for (const sub of Array.from(this.videoSubscribers)) {
+      const delayMs = Math.max(0, sub.getDelayMs());
+      if (delayMs <= 0) continue;
+      const frame = this.pickDelayedFrame(delayMs, nowMs, false);
+      if (!frame || frame.atMs <= sub.lastSentAtMs) continue;
+      try {
+        sub.controller.enqueue(formatMjpegPart(frame.jpeg, sub.boundary));
+        sub.lastSentAtMs = frame.atMs;
+      } catch {
+        this.videoSubscribers.delete(sub);
+      }
+    }
+    this.stopDelayPumpIfIdle();
+  }
+
+  pushJpeg(jpegBytes: Uint8Array, nowMs = Date.now()): void {
+    if (this.videoDrainTimer) {
+      clearTimeout(this.videoDrainTimer);
+      this.videoDrainTimer = null;
+    }
+    this.videoDrainingUntilMs = 0;
+
     const copy = new Uint8Array(jpegBytes.byteLength);
     copy.set(jpegBytes);
     this.latestJpeg = copy;
-    this.lastJpegAtMs = Date.now();
+    this.lastJpegAtMs = nowMs;
+    this.videoRing.push({ atMs: nowMs, jpeg: copy });
+    const ringCutoff = nowMs - MAX_VIDEO_RING_MS;
+    while (this.videoRing.length > 1 && (this.videoRing.length > MAX_VIDEO_RING_FRAMES || this.videoRing[0]!.atMs < ringCutoff)) {
+      this.videoRing.shift();
+    }
+
     // Keep a crisp mid-broadcast snapshot (after ~1.8s auto-exposure settle) for cover art
-    if (!this.bestSnapshotJpeg || (this.startedAtMs && Date.now() - this.startedAtMs > 1800 && Date.now() - this.startedAtMs < 8000)) {
+    if (!this.bestSnapshotJpeg || (this.startedAtMs && nowMs - this.startedAtMs > 1800 && nowMs - this.startedAtMs < 8000)) {
       this.bestSnapshotJpeg = copy;
     }
     // Only begin recording video frames once live audio recording has started (keeps A/V start synced at t=0!)
@@ -366,43 +462,79 @@ export class LiveBoothBridge {
       }
     }
     if (this.videoSubscribers.size === 0) return;
-    const framePart = formatMjpegPart(copy);
-    for (const ctrl of Array.from(this.videoSubscribers)) {
+
+    let framePart: Uint8Array | null = null;
+    let hasDelayed = false;
+    for (const sub of Array.from(this.videoSubscribers)) {
+      const delayMs = Math.max(0, sub.getDelayMs());
+      if (delayMs > 0) {
+        hasDelayed = true;
+        continue;
+      }
+      if (!framePart) framePart = formatMjpegPart(copy, sub.boundary);
       try {
-        ctrl.enqueue(framePart);
+        sub.controller.enqueue(sub.boundary === 'nixfmcam' ? framePart : formatMjpegPart(copy, sub.boundary));
+        sub.lastSentAtMs = nowMs;
       } catch {
-        this.videoSubscribers.delete(ctrl);
+        this.videoSubscribers.delete(sub);
       }
     }
+    if (hasDelayed) this.ensureDelayPump();
   }
 
   clearVideo(): void {
+    if (this.videoDrainTimer) {
+      clearTimeout(this.videoDrainTimer);
+      this.videoDrainTimer = null;
+    }
+    if (this.delayPumpTimer) {
+      clearInterval(this.delayPumpTimer);
+      this.delayPumpTimer = null;
+    }
+    this.videoDrainingUntilMs = 0;
     this.latestJpeg = null;
     this.lastJpegAtMs = 0;
-    for (const ctrl of Array.from(this.videoSubscribers)) {
+    this.videoRing = [];
+    for (const sub of Array.from(this.videoSubscribers)) {
       try {
-        ctrl.close();
+        sub.controller.close();
       } catch {}
     }
     this.videoSubscribers.clear();
   }
 
-  createMjpegResponse(extraHeaders: Record<string, string> = {}): Response {
+  createMjpegResponse(
+    extraHeaders: Record<string, string> = {},
+    opts: { delayMs?: number; getDelayMs?: () => number } = {},
+  ): Response {
     const boundary = 'nixfmcam';
-    let myController: ReadableStreamDefaultController<Uint8Array> | null = null;
+    const fixedDelayMs = Math.max(0, Math.min(10_000, Math.round(Number(opts.delayMs || 0))));
+    const getDelayMs = opts.getDelayMs ?? (() => fixedDelayMs);
+    let mySub: MjpegSubscriber | null = null;
     const stream = new ReadableStream<Uint8Array>({
       start: (controller) => {
-        myController = controller;
-        this.videoSubscribers.add(controller);
-        const snap = this.getLatestJpeg();
-        if (snap) {
+        const sub: MjpegSubscriber = {
+          controller,
+          boundary,
+          getDelayMs,
+          lastSentAtMs: 0,
+        };
+        mySub = sub;
+        this.videoSubscribers.add(sub);
+        const delayMs = Math.max(0, getDelayMs());
+        const nowMs = Date.now();
+        const frame = this.pickDelayedFrame(delayMs, nowMs, true);
+        if (frame) {
           try {
-            controller.enqueue(formatMjpegPart(snap, boundary));
+            controller.enqueue(formatMjpegPart(frame.jpeg, boundary));
+            sub.lastSentAtMs = frame.atMs;
           } catch {}
         }
+        if (delayMs > 0) this.ensureDelayPump();
       },
       cancel: () => {
-        if (myController) this.videoSubscribers.delete(myController);
+        if (mySub) this.videoSubscribers.delete(mySub);
+        this.stopDelayPumpIfIdle();
       },
     });
     return new Response(stream, {
@@ -418,7 +550,7 @@ export class LiveBoothBridge {
     });
   }
 
-  async stopSession(reason = 'ended'): Promise<LiveBoothStopResult> {
+  async stopSession(reason = 'ended', opts: { drainDelayMs?: number } = {}): Promise<LiveBoothStopResult> {
     if (this.finishing) return await this.finishing;
     const proc = this.proc;
     const vproc = this.videoProc;
@@ -440,7 +572,21 @@ export class LiveBoothBridge {
     this.activeRawVideoPath = null;
     this.bestSnapshotJpeg = null;
     this.videoFramesRecorded = 0;
-    this.clearVideo();
+
+    const drainMs = Math.max(0, Math.min(10_000, Math.round(Number(opts.drainDelayMs || 0))));
+    if (drainMs > 0 && this.videoRing.length > 0 && this.videoSubscribers.size > 0) {
+      if (!this.videoDrainTimer) {
+        // Let delayed YouTube/X/Web MJPEG streams finish playing Fred's closing words in lip-sync before closing!
+        this.videoDrainingUntilMs = Date.now() + drainMs + 500;
+        this.ensureDelayPump();
+        this.videoDrainTimer = setTimeout(() => {
+          this.clearVideo();
+          this.cfg.onVideoDrained?.();
+        }, drainMs + 500);
+      }
+    } else if (!this.videoDrainTimer) {
+      this.clearVideo();
+    }
 
     if (!proc && !vproc) {
       return {

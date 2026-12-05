@@ -1218,11 +1218,11 @@
       bn.classList.remove('show', 'booth-live');
     }
     if (tCam) {
-      const showCam = Boolean(lb && lb.phase === 'live' && lb.videoActive && lb.sessionId);
+      const showCam = Boolean(lb && (lb.phase === 'live' || lb.phase === 'wrapping') && lb.videoActive && lb.sessionId);
       if (showCam) {
         if (tCam.dataset.sid !== lb.sessionId) {
           tCam.dataset.sid = lb.sessionId;
-          tCam.src = `/api/live-booth/cam.mjpg?s=${encodeURIComponent(lb.sessionId)}`;
+          tCam.src = `/api/live-booth/cam.mjpg?mode=web&s=${encodeURIComponent(lb.sessionId)}&t=${Date.now()}`;
         }
         tCam.classList.add('show');
       } else if (tCam.dataset.sid) {

@@ -82,6 +82,8 @@ export interface LiveBoothPublicState {
   audioBridgeReady: boolean;
   audioIngestConnected: boolean;
   videoActive: boolean;
+  tvCamDelayMs: number;
+  webCamDelayMs: number;
   lastSavedClipId: string | null;
   peakDb: number | null;
   serverNowMs: number;
@@ -106,6 +108,8 @@ interface PersistedBoothState {
   rehearsalOnly: boolean;
   audioIngestConnected: boolean;
   videoActive: boolean;
+  tvCamDelayMs: number;
+  webCamDelayMs: number;
   lastSavedClipId: string | null;
   peakDb: number | null;
   recentSessions: LiveBoothHistoryEntry[];
@@ -134,6 +138,16 @@ const DEFAULT_HEARTBEAT_TIMEOUT_MS = 15_000;
 const DEFAULT_STANDBY_TIMEOUT_MS = 10 * 60_000;
 const DEFAULT_WRAPPING_DURATION_MS = 4_000;
 const MAX_HISTORY_ENTRIES = 20;
+// Calibrated live against Edge Icecast2 (65KB burst = 2.73s -> ~2.95s to YT/X muxer) +
+// Liquidsoap input.harbor (0.80s) + low-delay FFmpeg MP3 ingest (~0.25s) - video WS/paint (~0.15s).
+export const DEFAULT_TV_CAM_DELAY_MS = 3900;
+export const DEFAULT_WEB_CAM_DELAY_MS = 4500;
+
+export function clampSyncDelayMs(raw: unknown, fallback = DEFAULT_TV_CAM_DELAY_MS): number {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(10_000, Math.max(0, Math.round(n)));
+}
 
 function cleanLine(raw: unknown, maxLen: number): string {
   return String(raw ?? '')
@@ -165,7 +179,10 @@ function safeTokenEq(a: string | null | undefined, b: string | null | undefined)
   return timingSafeEqual(ab, bb);
 }
 
-function emptyState(): PersistedBoothState {
+function emptyState(
+  tvCamDelayMs = clampSyncDelayMs(process.env.LIVE_BOOTH_TV_CAM_DELAY_MS, DEFAULT_TV_CAM_DELAY_MS),
+  webCamDelayMs = clampSyncDelayMs(process.env.LIVE_BOOTH_WEB_CAM_DELAY_MS, DEFAULT_WEB_CAM_DELAY_MS),
+): PersistedBoothState {
   return {
     phase: 'idle',
     sessionId: null,
@@ -184,6 +201,8 @@ function emptyState(): PersistedBoothState {
     rehearsalOnly: true,
     audioIngestConnected: false,
     videoActive: false,
+    tvCamDelayMs,
+    webCamDelayMs,
     lastSavedClipId: null,
     peakDb: null,
     recentSessions: [],
@@ -195,6 +214,7 @@ export class LiveBoothManager {
   private readonly heartbeatTimeoutMs: number;
   private readonly standbyTimeoutMs: number;
   private readonly wrappingDurationMs: number;
+  private readonly customWrappingDuration: boolean;
   private readonly audioBridgeReady: boolean;
   private state: PersistedBoothState = emptyState();
   private persistChain: Promise<void> = Promise.resolve();
@@ -203,6 +223,7 @@ export class LiveBoothManager {
     this.statePath = join(cfg.stateDir, 'live-booth-state.json');
     this.heartbeatTimeoutMs = Math.max(3_000, Number(cfg.heartbeatTimeoutMs ?? DEFAULT_HEARTBEAT_TIMEOUT_MS));
     this.standbyTimeoutMs = Math.max(30_000, Number(cfg.standbyTimeoutMs ?? DEFAULT_STANDBY_TIMEOUT_MS));
+    this.customWrappingDuration = cfg.wrappingDurationMs !== undefined;
     this.wrappingDurationMs = Math.max(500, Number(cfg.wrappingDurationMs ?? DEFAULT_WRAPPING_DURATION_MS));
     this.audioBridgeReady = Boolean(cfg.audioBridgeReady);
   }
@@ -212,9 +233,12 @@ export class LiveBoothManager {
       const raw = await readFile(this.statePath, 'utf8');
       const parsed = JSON.parse(raw) as Partial<PersistedBoothState>;
       if (parsed && typeof parsed === 'object') {
+        const base = emptyState();
         this.state = {
-          ...emptyState(),
+          ...base,
           ...parsed,
+          tvCamDelayMs: clampSyncDelayMs(parsed.tvCamDelayMs, base.tvCamDelayMs),
+          webCamDelayMs: clampSyncDelayMs(parsed.webCamDelayMs, base.webCamDelayMs),
           recentSessions: Array.isArray(parsed.recentSessions)
             ? parsed.recentSessions.slice(0, MAX_HISTORY_ENTRIES)
             : [],
@@ -262,7 +286,9 @@ export class LiveBoothManager {
 
   private resetToIdle(keepHistory = true): void {
     const hist = keepHistory ? this.state.recentSessions : [];
-    this.state = { ...emptyState(), recentSessions: hist };
+    const tvDelay = this.state.tvCamDelayMs;
+    const webDelay = this.state.webCamDelayMs;
+    this.state = { ...emptyState(tvDelay, webDelay), recentSessions: hist };
   }
 
   reconcile(nowMs = Date.now()): boolean {
@@ -486,14 +512,23 @@ export class LiveBoothManager {
     const wasLive = this.state.phase === 'live';
     const endReason = cleanLine(opts.reason, 48) || 'studio-ended';
     if (wasLive) {
+      const prevVideoActive = this.state.videoActive;
+      const prevSessionId = this.state.sessionId;
+      const tvDelay = this.state.tvCamDelayMs;
+      const webDelay = this.state.webCamDelayMs;
+      const wrapMs = this.customWrappingDuration
+        ? this.wrappingDurationMs
+        : Math.max(this.wrappingDurationMs, Math.max(tvDelay, webDelay) + 1_000);
       this.archiveSession(nowMs, endReason);
       const lastSession = this.state.recentSessions[0];
       this.state = {
-        ...emptyState(),
+        ...emptyState(tvDelay, webDelay),
         phase: 'wrapping',
+        sessionId: prevSessionId,
+        videoActive: prevVideoActive,
         title: lastSession?.title || '',
         subtitle: lastSession?.subtitle || '',
-        wrappingUntilMs: nowMs + this.wrappingDurationMs,
+        wrappingUntilMs: nowMs + wrapMs,
         recentSessions: this.state.recentSessions,
       };
       this.queuePersist();
@@ -506,6 +541,27 @@ export class LiveBoothManager {
 
   setVideoActive(active: boolean): void {
     this.state.videoActive = Boolean(active);
+  }
+
+  getSyncConfig(): { tvCamDelayMs: number; webCamDelayMs: number } {
+    return {
+      tvCamDelayMs: this.state.tvCamDelayMs,
+      webCamDelayMs: this.state.webCamDelayMs,
+    };
+  }
+
+  setSyncConfig(
+    opts: { tvCamDelayMs?: number; webCamDelayMs?: number },
+    nowMs = Date.now(),
+  ): LiveBoothPublicState {
+    if (opts.tvCamDelayMs !== undefined) {
+      this.state.tvCamDelayMs = clampSyncDelayMs(opts.tvCamDelayMs, this.state.tvCamDelayMs);
+    }
+    if (opts.webCamDelayMs !== undefined) {
+      this.state.webCamDelayMs = clampSyncDelayMs(opts.webCamDelayMs, this.state.webCamDelayMs);
+    }
+    this.queuePersist();
+    return this.getPublicState(nowMs);
   }
 
   setLastSavedClipId(clipId: string | null): void {
@@ -560,6 +616,8 @@ export class LiveBoothManager {
       audioBridgeReady: this.audioBridgeReady,
       audioIngestConnected: s.audioIngestConnected,
       videoActive: s.videoActive,
+      tvCamDelayMs: s.tvCamDelayMs,
+      webCamDelayMs: s.webCamDelayMs,
       lastSavedClipId: s.lastSavedClipId,
       peakDb: s.peakDb,
       serverNowMs: nowMs,

@@ -58,6 +58,7 @@ describe('LiveBoothBridge (Real-Time PCM Audio DSP + H.264/AAC MP4 Video Recordi
     });
     expect(liveArgs).toContain('icecast://source:secret@127.0.0.1:8005/live-booth');
     expect(liveArgs).toContain('/tmp/live.mp3');
+    expect(liveArgs).toContain('-flush_packets');
     expect(liveArgs.join(' ')).toContain('acompressor=');
 
     const rehArgs = buildLiveBoothFfmpegArgs({
@@ -106,6 +107,71 @@ describe('LiveBoothBridge (Real-Time PCM Audio DSP + H.264/AAC MP4 Video Recordi
       expect(bridge.getVideoSubscriberCount()).toBe(0);
       const end = await reader.read();
       expect(end.done).toBe(true);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('delays MJPEG camera frames via timestamped ring buffer for exact YouTube/X & Web A/V lip-sync', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'nixfm-bridge-sync-'));
+    try {
+      const bridge = new LiveBoothBridge({
+        airingDir: join(dir, 'airing'),
+        artDir: join(dir, 'art'),
+        liveSessionsDir: join(dir, 'live-sessions'),
+        harborUrl: '',
+        publicOrigin: 'https://radio.nixfred.com',
+      });
+      const f0 = new Uint8Array([0xff, 0xd8, 0x00, 0x00, 0xff, 0xd9]);
+      const f1 = new Uint8Array([0xff, 0xd8, 0x11, 0x11, 0xff, 0xd9]);
+      const f2 = new Uint8Array([0xff, 0xd8, 0x22, 0x22, 0xff, 0xd9]);
+      const t0 = Date.now() - 1000;
+
+      bridge.pushJpeg(f0, t0);
+      bridge.pushJpeg(f1, t0 + 200);
+      bridge.pushJpeg(f2, t0 + 400);
+      expect(bridge.getVideoRingLength()).toBe(3);
+
+      // At t0 + 500 with 500ms delay -> cutoff is t0 -> f0
+      expect(bridge.getDelayedJpeg(500, t0 + 500)?.[2]).toBe(0x00);
+      // At t0 + 750 with 500ms delay -> cutoff is t0 + 250 -> f1
+      expect(bridge.getDelayedJpeg(500, t0 + 750)?.[2]).toBe(0x11);
+      // At t0 + 950 with 500ms delay -> cutoff is t0 + 450 -> f2
+      expect(bridge.getDelayedJpeg(500, t0 + 950)?.[2]).toBe(0x22);
+
+      // Dynamic delayed MJPEG subscriber delivers f0 first, then f1 & f2 as cutoff advances
+      let liveDelay = 1200;
+      const res = bridge.createMjpegResponse({}, { getDelayMs: () => liveDelay });
+      const reader = res.body!.getReader();
+      const first = await reader.read();
+      expect(first.done).toBe(false);
+      // On connect, cutoff (now - 1200) is before t0, so it sends earliest frame f0 immediately
+      expect(first.value!.includes(0x00)).toBe(true);
+
+      // Advance logical flush clock past f1 and f2
+      liveDelay = 500;
+      bridge.flushDelayedSubscribers(t0 + 750);
+      const second = await reader.read();
+      expect(second.done).toBe(false);
+      expect(second.value!.includes(0x11)).toBe(true);
+
+      bridge.flushDelayedSubscribers(t0 + 950);
+      const third = await reader.read();
+      expect(third.done).toBe(false);
+      expect(third.value!.includes(0x22)).toBe(true);
+
+      // Tail drain keeps delayed video active until drain timer expires
+      let drained = false;
+      (bridge as any).cfg.onVideoDrained = () => {
+        drained = true;
+      };
+      await bridge.stopSession('test-drain', { drainDelayMs: 120 });
+      expect(bridge.isVideoActive()).toBe(true);
+      await Bun.sleep(720);
+      expect(drained).toBe(true);
+      expect(bridge.isVideoActive()).toBe(false);
+      const done = await reader.read();
+      expect(done.done).toBe(true);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

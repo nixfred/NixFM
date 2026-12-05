@@ -1396,6 +1396,9 @@ const liveBoothBridge = new LiveBoothBridge({
     );
     return saved.bookmark.clipId;
   },
+  onVideoDrained: () => {
+    liveBooth.setVideoActive(false);
+  },
 });
 
 Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
@@ -1758,8 +1761,12 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       if (!res.ok) {
         return Response.json({ ok: false, error: res.error, booth: res.state }, { status: 409, headers: CORS_HEADERS });
       }
-      const stopRes = await liveBoothBridge.stopSession('studio-ended');
-      liveBooth.setVideoActive(false);
+      const syncCfg = liveBooth.getSyncConfig();
+      const drainDelayMs = Math.max(syncCfg.tvCamDelayMs, syncCfg.webCamDelayMs);
+      const stopRes = await liveBoothBridge.stopSession('studio-ended', { drainDelayMs });
+      if (!liveBoothBridge.isVideoActive()) {
+        liveBooth.setVideoActive(false);
+      }
       console.log(
         `[live-booth] Fred ended live session (duration=${res.lastSession?.durationSec ?? 0}s, clip=${stopRes.savedClipId || 'none'}, video=${stopRes.sessionMp4File || 'none'}, nas=${stopRes.nasTargetDir || 'none'}, title="${res.lastSession?.title || ''}")`,
       );
@@ -1774,6 +1781,19 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         },
         { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
       );
+    }
+
+    if (path === '/api/live-booth/sync' && req.method === 'POST') {
+      if (!isDirectVerifiedFred(req, peerIp)) {
+        return Response.json({ ok: false, error: 'Studio Mode required.' }, { status: 403, headers: CORS_HEADERS });
+      }
+      const body = (await req.json().catch(() => ({}))) as Record<string, any>;
+      const booth = liveBooth.setSyncConfig({
+        tvCamDelayMs: body?.tvCamDelayMs !== undefined ? Number(body.tvCamDelayMs) : undefined,
+        webCamDelayMs: body?.webCamDelayMs !== undefined ? Number(body.webCamDelayMs) : undefined,
+      });
+      console.log(`[live-booth] A/V sync updated tvCamDelayMs=${booth.tvCamDelayMs} webCamDelayMs=${booth.webCamDelayMs}`);
+      return Response.json({ ok: true, booth }, { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } });
     }
 
     if (path === '/api/live-booth/ws' && req.method === 'GET') {
@@ -1794,11 +1814,37 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
     }
 
     if (path === '/api/live-booth/cam.mjpg' && req.method === 'GET') {
-      return liveBoothBridge.createMjpegResponse(CORS_HEADERS);
+      const mode = (url.searchParams.get('mode') || '').trim().toLowerCase();
+      const rawDelay = url.searchParams.get('delay_ms');
+      if (rawDelay !== null && Number.isFinite(Number(rawDelay))) {
+        return liveBoothBridge.createMjpegResponse(CORS_HEADERS, { delayMs: Number(rawDelay) });
+      }
+      if (mode === 'raw') {
+        return liveBoothBridge.createMjpegResponse(CORS_HEADERS, { delayMs: 0 });
+      }
+      if (mode === 'tv') {
+        return liveBoothBridge.createMjpegResponse(CORS_HEADERS, {
+          getDelayMs: () => liveBooth.getSyncConfig().tvCamDelayMs,
+        });
+      }
+      return liveBoothBridge.createMjpegResponse(CORS_HEADERS, {
+        getDelayMs: () => liveBooth.getSyncConfig().webCamDelayMs,
+      });
     }
 
     if (path === '/api/live-booth/cam.jpg' && req.method === 'GET') {
-      const jpg = liveBoothBridge.getLatestJpeg();
+      const mode = (url.searchParams.get('mode') || '').trim().toLowerCase();
+      const rawDelay = url.searchParams.get('delay_ms');
+      const syncCfg = liveBooth.getSyncConfig();
+      const delayMs =
+        rawDelay !== null && Number.isFinite(Number(rawDelay))
+          ? Math.max(0, Number(rawDelay))
+          : mode === 'raw'
+            ? 0
+            : mode === 'tv'
+              ? syncCfg.tvCamDelayMs
+              : syncCfg.webCamDelayMs;
+      const jpg = liveBoothBridge.getDelayedJpeg(delayMs);
       if (!jpg) return new Response('Camera inactive', { status: 404, headers: CORS_HEADERS });
       return new Response(jpg, {
         status: 200,
@@ -4115,8 +4161,12 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
     },
     close(ws) {
       console.log(`[live-booth-ws] Fred booth stream disconnected (session=${ws.data.sessionId})`);
-      liveBooth.setVideoActive(false);
-      void liveBoothBridge.stopSession('ws-closed');
+      const syncCfg = liveBooth.getSyncConfig();
+      const drainDelayMs = Math.max(syncCfg.tvCamDelayMs, syncCfg.webCamDelayMs);
+      void liveBoothBridge.stopSession('ws-closed', { drainDelayMs });
+      if (!liveBoothBridge.isVideoActive()) {
+        liveBooth.setVideoActive(false);
+      }
     },
   },
 });

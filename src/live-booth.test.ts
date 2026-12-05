@@ -4,9 +4,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  DEFAULT_TV_CAM_DELAY_MS,
+  DEFAULT_WEB_CAM_DELAY_MS,
   LIVE_BOOTH_PRESETS,
   LiveBoothManager,
   clampCountdownSec,
+  clampSyncDelayMs,
   normalizeLiveBoothMode,
 } from './live-booth.ts';
 
@@ -138,6 +141,46 @@ describe('LiveBoothManager ("Fred\'s Going Live 3... 2... 1..." Core Engine)', (
     expect(normalizeLiveBoothMode('breaking')).toBe('breaking');
     expect(normalizeLiveBoothMode('custom')).toBe('custom');
     expect(normalizeLiveBoothMode('anything-else')).toBe('drop-in');
+    expect(clampSyncDelayMs(-500)).toBe(0);
+    expect(clampSyncDelayMs(99_999)).toBe(10_000);
+    expect(clampSyncDelayMs('bad', 3900)).toBe(3900);
+  });
+
+  test('persists A/V lip-sync delay offsets across endLive, idle transitions, and disk reloads', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'nixfm-booth-sync-'));
+    try {
+      const mgr = new LiveBoothManager({ stateDir: dir });
+      const t0 = 1_800_000_000_000;
+      expect(mgr.getSyncConfig()).toEqual({
+        tvCamDelayMs: DEFAULT_TV_CAM_DELAY_MS,
+        webCamDelayMs: DEFAULT_WEB_CAM_DELAY_MS,
+      });
+
+      const updated = mgr.setSyncConfig({ tvCamDelayMs: 4150, webCamDelayMs: 4750 }, t0);
+      expect(updated.tvCamDelayMs).toBe(4150);
+      expect(updated.webCamDelayMs).toBe(4750);
+
+      // Survives countdown -> live -> endLive -> wrapping -> idle
+      const cd = mgr.startCountdown({ countdownSec: 3 }, t0);
+      mgr.getPublicState(t0 + 3_500);
+      const ended = mgr.endLive({ sessionToken: cd.sessionToken }, t0 + 10_000);
+      expect(ended.state.phase).toBe('wrapping');
+      expect(ended.state.tvCamDelayMs).toBe(4150);
+      expect(ended.state.webCamDelayMs).toBe(4750);
+      // Wrapping window stays open long enough to drain delayed video frames
+      expect(mgr.getPublicState(t0 + 14_000).phase).toBe('wrapping');
+      const idle = mgr.getPublicState(t0 + 17_000);
+      expect(idle.phase).toBe('idle');
+      expect(idle.tvCamDelayMs).toBe(4150);
+      expect(idle.webCamDelayMs).toBe(4750);
+
+      await mgr.flush();
+      const mgr2 = new LiveBoothManager({ stateDir: dir });
+      await mgr2.load(t0 + 18_000);
+      expect(mgr2.getSyncConfig()).toEqual({ tvCamDelayMs: 4150, webCamDelayMs: 4750 });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   test('server routes gate all live-booth mutations behind Verified Fred Studio Mode and UI scripts parse cleanly', () => {
@@ -148,6 +191,7 @@ describe('LiveBoothManager ("Fred\'s Going Live 3... 2... 1..." Core Engine)', (
       '/api/live-booth/heartbeat',
       '/api/live-booth/cancel',
       '/api/live-booth/end',
+      '/api/live-booth/sync',
     ]) {
       const idx = serverTs.indexOf(`if (path === '${ep}' && req.method === 'POST')`);
       expect(idx).toBeGreaterThan(0);

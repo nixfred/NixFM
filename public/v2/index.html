@@ -484,6 +484,21 @@
   .lb-vu-seg.g { background: #00f5a0; box-shadow: 0 0 6px rgba(0, 245, 160, 0.55); }
   .lb-vu-seg.a { background: #ffb84d; box-shadow: 0 0 6px rgba(255, 184, 77, 0.55); }
   .lb-vu-seg.r { background: #ff3b5c; box-shadow: 0 0 8px rgba(255, 59, 92, 0.75); }
+  .lb-sync-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    background: #050a10; border: 1px solid #1b3142; border-radius: 8px; padding: 5px 8px;
+    font-family: 'JetBrains Mono', monospace; font-size: 9.5px; color: #9eb5c7;
+  }
+  .lb-sync-grp { display: inline-flex; align-items: center; gap: 4px; }
+  .lb-sync-lbl { color: #7e98ab; font-weight: 700; letter-spacing: 0.3px; }
+  .lb-sync-val { color: #00f5a0; font-weight: 800; min-width: 34px; text-align: center; }
+  .lb-sync-btn {
+    width: 20px; height: 20px; border-radius: 5px; border: 1px solid #264257;
+    background: #0d1c28; color: #dbe9f4; font-family: 'JetBrains Mono', monospace;
+    font-size: 12px; font-weight: 800; line-height: 1; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; padding: 0;
+  }
+  .lb-sync-btn:hover { border-color: #00f5a0; color: #00f5a0; }
   .lb-phase-note {
     font-family: 'JetBrains Mono', monospace; font-size: 9.5px; line-height: 1.38; color: #b7f5de;
     background: rgba(0, 245, 160, 0.08); border: 1px solid rgba(0, 245, 160, 0.34);
@@ -3166,6 +3181,20 @@
           <div class="lb-vu-hdr"><span>MIC INPUT LEVEL</span><span id="lbVuDb">MIC OFF</span></div>
           <div id="lbVuBars" class="lb-vu-bars"></div>
         </div>
+        <div class="lb-sync-bar" title="Delays live camera frames to match Icecast audio latency on YouTube/X and Web (live-tunable mid-broadcast)">
+          <span class="lb-sync-grp">
+            <span class="lb-sync-lbl">YT/X SYNC</span>
+            <button type="button" class="lb-sync-btn" data-lb-sync="tv" data-lb-delta="-250" aria-label="Decrease YouTube/X camera delay">&minus;</button>
+            <span id="lbTvSyncVal" class="lb-sync-val">3.90s</span>
+            <button type="button" class="lb-sync-btn" data-lb-sync="tv" data-lb-delta="250" aria-label="Increase YouTube/X camera delay">+</button>
+          </span>
+          <span class="lb-sync-grp">
+            <span class="lb-sync-lbl">WEB</span>
+            <button type="button" class="lb-sync-btn" data-lb-sync="web" data-lb-delta="-250" aria-label="Decrease Web camera delay">&minus;</button>
+            <span id="lbWebSyncVal" class="lb-sync-val">4.50s</span>
+            <button type="button" class="lb-sync-btn" data-lb-sync="web" data-lb-delta="250" aria-label="Increase Web camera delay">+</button>
+          </span>
+        </div>
         <div id="lbBridgeNote" class="lb-phase-note">
           Live Audio &amp; Camera Bridge READY: defaults to your system mic, camera &amp; sound output. On 0, Liquidsoap smoothly fades AI hosts out and puts you live on Web, Tesla, YouTube &amp; X.
         </div>
@@ -4788,6 +4817,8 @@ const lbCamPlaceholder = document.getElementById('lbCamPlaceholder');
 const lbCamPill = document.getElementById('lbCamPill');
 const liveBoothHeroCam = document.getElementById('liveBoothHeroCam');
 const liveBoothHeroCamBadge = document.getElementById('liveBoothHeroCamBadge');
+const lbTvSyncVal = document.getElementById('lbTvSyncVal');
+const lbWebSyncVal = document.getElementById('lbWebSyncVal');
 let lbHeroCamRetryTimer = null;
 if (liveBoothHeroCam) {
   liveBoothHeroCam.addEventListener('error', () => {
@@ -4795,10 +4826,36 @@ if (liveBoothHeroCam) {
     lbHeroCamRetryTimer = setTimeout(() => {
       lbHeroCamRetryTimer = null;
       if (!lbHeroCamSession) return;
-      liveBoothHeroCam.src = `/api/live-booth/cam.mjpg?s=${encodeURIComponent(lbHeroCamSession)}&t=${Date.now()}`;
+      const camMode = isTvMode ? 'tv' : 'web';
+      liveBoothHeroCam.src = `/api/live-booth/cam.mjpg?mode=${camMode}&s=${encodeURIComponent(lbHeroCamSession)}&t=${Date.now()}`;
     }, 1200);
   });
 }
+document.querySelectorAll('[data-lb-sync]').forEach((btn) => {
+  btn.addEventListener('click', async () => {
+    const kind = btn.getAttribute('data-lb-sync');
+    const delta = Number(btn.getAttribute('data-lb-delta') || 0);
+    const curTv = Number(activeLiveBooth?.tvCamDelayMs ?? 3900);
+    const curWeb = Number(activeLiveBooth?.webCamDelayMs ?? 4500);
+    const body = kind === 'tv'
+      ? { tvCamDelayMs: Math.max(0, Math.min(10000, curTv + delta)) }
+      : { webCamDelayMs: Math.max(0, Math.min(10000, curWeb + delta)) };
+    try {
+      const r = await fetch('/api/live-booth/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const d = await r.json();
+      if (d?.booth) {
+        renderLiveBoothState(d.booth);
+        if (lbConsoleStatus) {
+          lbConsoleStatus.textContent = `A/V sync live: YT/X ${(d.booth.tvCamDelayMs / 1000).toFixed(2)}s · Web ${(d.booth.webCamDelayMs / 1000).toFixed(2)}s`;
+        }
+      }
+    } catch {}
+  });
+});
 const lbMicTestBtn = document.getElementById('lbMicTestBtn');
 const lbVuDb = document.getElementById('lbVuDb');
 const lbVuBars = document.getElementById('lbVuBars');
@@ -5232,12 +5289,14 @@ function renderLiveBoothTick() {
   }
 
   // Live Camera Feed overlay inside Studio Hero Stage (Web + ?tv=1 YouTube/X Live)
-  const showCam = phase === 'live' && Boolean(b?.videoActive) && Boolean(b?.sessionId);
+  // Stays visible through 'wrapping' while the delayed camera ring drains Fred's final words in lip-sync!
+  const showCam = (phase === 'live' || phase === 'wrapping') && Boolean(b?.videoActive) && Boolean(b?.sessionId);
   if (liveBoothHeroCam && liveBoothHeroCamBadge) {
     if (showCam) {
       if (lbHeroCamSession !== b.sessionId) {
         lbHeroCamSession = b.sessionId;
-        liveBoothHeroCam.src = `/api/live-booth/cam.mjpg?s=${encodeURIComponent(b.sessionId)}&t=${Date.now()}`;
+        const camMode = isTvMode ? 'tv' : 'web';
+        liveBoothHeroCam.src = `/api/live-booth/cam.mjpg?mode=${camMode}&s=${encodeURIComponent(b.sessionId)}&t=${Date.now()}`;
       }
       liveBoothHeroCam.classList.add('show');
       liveBoothHeroCamBadge.classList.add('show');
@@ -5251,6 +5310,12 @@ function renderLiveBoothTick() {
       liveBoothHeroCamBadge.classList.remove('show');
       liveBoothHeroCam.removeAttribute('src');
     }
+  }
+  if (lbTvSyncVal && typeof b?.tvCamDelayMs === 'number') {
+    lbTvSyncVal.textContent = `${(b.tvCamDelayMs / 1000).toFixed(2)}s`;
+  }
+  if (lbWebSyncVal && typeof b?.webCamDelayMs === 'number') {
+    lbWebSyncVal.textContent = `${(b.webCamDelayMs / 1000).toFixed(2)}s`;
   }
 
   // 3. Studio Modal Controls State
