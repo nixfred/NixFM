@@ -51,6 +51,7 @@ import {
   type StudioBannerRecord,
 } from './studio-note.ts';
 import { LIVE_BOOTH_PRESETS, LiveBoothManager } from './live-booth.ts';
+import { LiveBoothBridge, parseLiveBoothBinaryFrame } from './live-booth-bridge.ts';
 import { checkUrlLive } from './urlguard.ts';
 
 const PORT = Number(process.env.NIXFM_PORT || '7700');
@@ -66,9 +67,13 @@ const STUDIO_BANNER_FILE = join(STATE_DIR, 'studio-banner.json');
 const UI_BOOT_VERSION = String(Date.now());
 const serverFredMemory = new FredLongTermMemory(STATE_DIR);
 const rgms = new RgmsClient();
+const ICECAST_SOURCE_PASSWORD = (process.env.ICECAST_SOURCE_PASSWORD || '').trim();
+const LIVE_BOOTH_HARBOR_PORT = Number(process.env.LIVE_BOOTH_HARBOR_PORT || '8005');
+const LIVE_BOOTH_HARBOR_ENABLED =
+  process.env.LIVE_BOOTH_HARBOR_ENABLED !== '0' && ICECAST_SOURCE_PASSWORD.length > 0;
 const liveBooth = new LiveBoothManager({
   stateDir: STATE_DIR,
-  audioBridgeReady: process.env.LIVE_BOOTH_HARBOR_ENABLED === '1',
+  audioBridgeReady: LIVE_BOOTH_HARBOR_ENABLED,
 });
 
 let cachedStudioBanner: StudioBannerRecord | null = null;
@@ -117,7 +122,15 @@ void liveBooth.load();
 void serverFredMemory.load();
 void refreshOmarchyReleases(STATE_DIR);
 setInterval(() => {
+  const before = liveBooth.getPublicState().phase;
   liveBooth.reconcile();
+  const after = liveBooth.getPublicState();
+  liveBooth.setVideoActive(liveBoothBridge.isVideoActive());
+  if ((before === 'live' || before === 'countdown') && (after.phase === 'idle' || after.phase === 'wrapping')) {
+    if (liveBoothBridge.isStreamingAudio() || liveBoothBridge.isVideoActive()) {
+      void liveBoothBridge.stopSession('watchdog-idle');
+    }
+  }
 }, 2000);
 const ART_DIR = join(STATE_DIR, 'art');
 const ICECAST_URL = process.env.ICECAST_URL || 'http://127.0.0.1:8000';
@@ -1342,7 +1355,48 @@ async function researchXHandleForSpotlight(
   };
 }
 
-Bun.serve({
+const liveBoothHarborUrl = LIVE_BOOTH_HARBOR_ENABLED
+  ? `icecast://source:${encodeURIComponent(ICECAST_SOURCE_PASSWORD)}@127.0.0.1:${LIVE_BOOTH_HARBOR_PORT}/live-booth`
+  : '';
+const liveBoothBridge = new LiveBoothBridge({
+  airingDir: AIRING_DIR,
+  artDir: ART_DIR,
+  harborUrl: liveBoothHarborUrl,
+  publicOrigin: (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, ''),
+  onAutoArchive: async ({ segmentId, artPath, title, subtitle, durationSec }) => {
+    const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
+    const meta: SegmentMeta = {
+      id: segmentId,
+      seq: 0,
+      type: 'talk',
+      title: title || 'Fred Live in the NIX/FM Booth',
+      subtitle: subtitle || 'Live Studio Booth Drop-In · Atlanta, GA',
+      sourceUrl: `${publicOrigin}/`,
+      sourceLabel: 'NIX/FM Live Studio Booth',
+      durationSec,
+      createdAt: new Date().toISOString(),
+      artUrl: artPath ? `/art/${encodeURIComponent(segmentId)}.jpg` : '/v2/studio-hero-default.jpg',
+      hosts: [{ slot: 'fred', name: 'Fred', role: 'Station Founder · Live in Booth' }],
+      lines: [
+        {
+          speaker: 'Fred',
+          text: `${title || 'Fred Live in the NIX/FM Booth'}${subtitle ? ` — ${subtitle}` : ''}`,
+          startSec: 0,
+          endSec: durationSec,
+        },
+      ],
+    };
+    await writeFileAtomic(join(AIRING_DIR, `${segmentId}.json`), JSON.stringify(meta, null, 2));
+    const saved = await clipEngine.addBookmark(segmentId, publicOrigin);
+    liveBooth.setLastSavedClipId(saved.bookmark.clipId);
+    console.log(
+      `[live-booth] auto-saved live broadcast to Broadcast Library: ${saved.bookmark.clipId} (${durationSec}s, "${meta.title}")`,
+    );
+    return saved.bookmark.clipId;
+  },
+});
+
+Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
   port: PORT,
   hostname: BIND_HOST,
   idleTimeout: 0,
@@ -1683,6 +1737,8 @@ Bun.serve({
       if (!res.ok) {
         return Response.json({ ok: false, error: res.error, booth: res.state }, { status: 409, headers: CORS_HEADERS });
       }
+      void liveBoothBridge.stopSession('canceled');
+      liveBooth.setVideoActive(false);
       console.log('[live-booth] countdown/standby canceled by Fred');
       return Response.json({ ok: true, booth: res.state }, { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } });
     }
@@ -1700,13 +1756,49 @@ Bun.serve({
       if (!res.ok) {
         return Response.json({ ok: false, error: res.error, booth: res.state }, { status: 409, headers: CORS_HEADERS });
       }
+      const savedClipId = await liveBoothBridge.stopSession('studio-ended');
+      liveBooth.setVideoActive(false);
       console.log(
-        `[live-booth] Fred ended live session (duration=${res.lastSession?.durationSec ?? 0}s, title="${res.lastSession?.title || ''}")`,
+        `[live-booth] Fred ended live session (duration=${res.lastSession?.durationSec ?? 0}s, clip=${savedClipId || 'none'}, title="${res.lastSession?.title || ''}")`,
       );
       return Response.json(
-        { ok: true, lastSession: res.lastSession ?? null, booth: res.state },
+        { ok: true, lastSession: res.lastSession ?? null, savedClipId, booth: liveBooth.getPublicState() },
         { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
       );
+    }
+
+    if (path === '/api/live-booth/ws' && req.method === 'GET') {
+      const token = (url.searchParams.get('token') || '').trim();
+      if (!isDirectVerifiedFred(req, peerIp) || !liveBooth.verifySessionToken(token)) {
+        return Response.json(
+          { ok: false, error: 'Verified Fred Studio Mode and valid session token required.' },
+          { status: 403, headers: CORS_HEADERS },
+        );
+      }
+      const st = liveBooth.getPublicState();
+      const sampleRate = Math.max(16000, Math.min(96000, Number(url.searchParams.get('sr') || '48000') || 48000));
+      const upgraded = server.upgrade(req, {
+        data: { kind: 'live-booth', sessionId: st.sessionId || `booth-${Date.now()}`, sampleRate },
+      });
+      if (upgraded) return undefined as unknown as Response;
+      return new Response('WebSocket upgrade required', { status: 426, headers: CORS_HEADERS });
+    }
+
+    if (path === '/api/live-booth/cam.mjpg' && req.method === 'GET') {
+      return liveBoothBridge.createMjpegResponse(CORS_HEADERS);
+    }
+
+    if (path === '/api/live-booth/cam.jpg' && req.method === 'GET') {
+      const jpg = liveBoothBridge.getLatestJpeg();
+      if (!jpg) return new Response('Camera inactive', { status: 404, headers: CORS_HEADERS });
+      return new Response(jpg, {
+        status: 200,
+        headers: {
+          'Content-Type': 'image/jpeg',
+          'Cache-Control': 'no-cache, no-store',
+          ...CORS_HEADERS,
+        },
+      });
     }
 
     if (path === '/internal/live-booth/harbor' && req.method === 'POST') {
@@ -3949,6 +4041,72 @@ Bun.serve({
     }
 
     return new Response('Not found', { status: 404 });
+  },
+  websocket: {
+    maxPayloadLength: 512 * 1024,
+    idleTimeout: 30,
+    open(ws) {
+      console.log(`[live-booth-ws] Fred booth stream connected (session=${ws.data.sessionId}, sr=${ws.data.sampleRate})`);
+      try {
+        ws.send(JSON.stringify({ type: 'ready', booth: liveBooth.getPublicState() }));
+      } catch {}
+    },
+    async message(ws, raw) {
+      if (typeof raw === 'string') {
+        try {
+          const msg = JSON.parse(raw) as Record<string, any>;
+          if (msg.type === 'audio-start') {
+            const st = liveBooth.getPublicState();
+            const sr = Number(msg.sampleRate || ws.data.sampleRate || 48000);
+            ws.data.sampleRate = sr;
+            await liveBoothBridge.startSession({
+              sessionId: st.sessionId || ws.data.sessionId,
+              title: st.title || 'Fred Live in the NIX/FM Booth',
+              subtitle: st.subtitle || 'Live Studio Booth Drop-In · Atlanta, GA',
+              autoSaveToLibrary: st.autoSaveToLibrary,
+              rehearsalOnly: st.rehearsalOnly,
+              sampleRate: sr,
+            });
+            try {
+              ws.send(JSON.stringify({ type: 'audio-live', rehearsalOnly: st.rehearsalOnly }));
+            } catch {}
+          } else if (msg.type === 'cam-off') {
+            liveBoothBridge.clearVideo();
+            liveBooth.setVideoActive(false);
+          } else if (msg.type === 'ping') {
+            try {
+              ws.send(JSON.stringify({ type: 'pong', ts: Date.now() }));
+            } catch {}
+          }
+        } catch {}
+        return;
+      }
+      const parsed = parseLiveBoothBinaryFrame(raw instanceof Uint8Array ? raw : new Uint8Array(raw));
+      if (parsed.kind === 'pcm') {
+        if (!liveBoothBridge.isStreamingAudio()) {
+          const st = liveBooth.getPublicState();
+          if (st.phase === 'live') {
+            await liveBoothBridge.startSession({
+              sessionId: st.sessionId || ws.data.sessionId,
+              title: st.title || 'Fred Live in the NIX/FM Booth',
+              subtitle: st.subtitle || 'Live Studio Booth Drop-In · Atlanta, GA',
+              autoSaveToLibrary: st.autoSaveToLibrary,
+              rehearsalOnly: st.rehearsalOnly,
+              sampleRate: ws.data.sampleRate || 48000,
+            });
+          }
+        }
+        liveBoothBridge.pushPcm(parsed.payload);
+      } else if (parsed.kind === 'jpeg') {
+        liveBoothBridge.pushJpeg(parsed.payload);
+        liveBooth.setVideoActive(true);
+      }
+    },
+    close(ws) {
+      console.log(`[live-booth-ws] Fred booth stream disconnected (session=${ws.data.sessionId})`);
+      liveBooth.setVideoActive(false);
+      void liveBoothBridge.stopSession('ws-closed');
+    },
   },
 });
 

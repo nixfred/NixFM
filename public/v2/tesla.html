@@ -177,6 +177,11 @@
     width: 100%; height: 100%; object-fit: contain; display: block;
     filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.55));
   }
+  .t-live-cam {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+    display: none; z-index: 3; background: #050a10;
+  }
+  .t-live-cam.show { display: block; }
   .t-art-pill {
     position: absolute; top: 8px; left: 8px; z-index: 2;
     display: inline-flex; align-items: center; gap: 6px;
@@ -599,6 +604,7 @@
       <div class="t-art-corner">
         <img id="tArtBg" class="t-art-bg" src="/v2/studio-hero-default.jpg" alt="" aria-hidden="true">
         <img id="tArt" class="t-art-img" src="/v2/studio-hero-default.jpg" alt="On Air Artwork">
+        <img id="tLiveCam" class="t-live-cam" alt="Fred Live in Booth">
         <span id="tArtPill" class="t-art-pill"><span class="dot"></span><span id="tArtPillTxt">ON AIR</span></span>
       </div>
 
@@ -1197,6 +1203,7 @@
 
     const bn = document.getElementById('tBanner');
     const lb = d.liveBooth;
+    const tCam = document.getElementById('tLiveCam');
     if (lb && (lb.phase === 'countdown' || lb.phase === 'live')) {
       const lbl = lb.phase === 'countdown'
         ? `FRED'S GOING LIVE IN ${Math.max(1, Number(lb.countdownRemainingSec || 3))}... — ${lb.title || 'Live in the Booth'}`
@@ -1209,6 +1216,20 @@
       bn.classList.add('show');
     } else {
       bn.classList.remove('show', 'booth-live');
+    }
+    if (tCam) {
+      const showCam = Boolean(lb && lb.phase === 'live' && lb.videoActive && lb.sessionId);
+      if (showCam) {
+        if (tCam.dataset.sid !== lb.sessionId) {
+          tCam.dataset.sid = lb.sessionId;
+          tCam.src = `/api/live-booth/cam.mjpg?s=${encodeURIComponent(lb.sessionId)}`;
+        }
+        tCam.classList.add('show');
+      } else if (tCam.dataset.sid) {
+        delete tCam.dataset.sid;
+        tCam.classList.remove('show');
+        tCam.removeAttribute('src');
+      }
     }
 
     renderListeners(d);

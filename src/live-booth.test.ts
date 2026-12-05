@@ -156,12 +156,34 @@ describe('LiveBoothManager ("Fred\'s Going Live 3... 2... 1..." Core Engine)', (
     }
     expect(serverTs).toContain('liveBooth: liveBooth.getPublicState()');
     expect(serverTs).toContain("if (path === '/internal/live-booth/harbor' && req.method === 'POST')");
+    expect(serverTs).toContain("if (path === '/api/live-booth/ws' && req.method === 'GET')");
+    expect(serverTs).toContain('!isDirectVerifiedFred(req, peerIp) || !liveBooth.verifySessionToken(token)');
+    expect(serverTs).toContain("if (path === '/api/live-booth/cam.mjpg' && req.method === 'GET')");
+    expect(serverTs).toContain("if (path === '/api/live-booth/cam.jpg' && req.method === 'GET')");
+
+    const radioLiq = readFileSync(join(import.meta.dir, '../radio.liq'), 'utf8');
+    expect(radioLiq).toContain('settings.harbor.bind_addrs.set(["127.0.0.1"])');
+    expect(radioLiq).toContain('live_booth = input.harbor(');
+    expect(radioLiq).toContain('[live_booth, shows, buffer_music, fallback_bumpers, blank(duration=2.0)]');
+
+    const edgeNginx = readFileSync(join(import.meta.dir, '../deploy/edge/nginx-nixfm-edge.conf'), 'utf8');
+    expect(edgeNginx).toContain('location = /api/live-booth/ws');
+    expect(edgeNginx).toContain('proxy_set_header Upgrade $http_upgrade;');
+    expect(edgeNginx).toContain('location = /api/live-booth/cam.mjpg');
 
     const indexHtml = readFileSync(join(import.meta.dir, '../public/v2/index.html'), 'utf8');
     expect(indexHtml).toContain('id="liveBoothBtn"');
     expect(indexHtml).toContain('id="liveBoothModal"');
     expect(indexHtml).toContain('id="liveBoothCountdownStage"');
     expect(indexHtml).toContain('id="liveBoothOnAirBar"');
+    expect(indexHtml).toContain('id="lbMicSelect"');
+    expect(indexHtml).toContain('id="lbCamSelect"');
+    expect(indexHtml).toContain('id="lbOutSelect"');
+    expect(indexHtml).toContain('System Default Microphone');
+    expect(indexHtml).toContain('System Default Camera');
+    expect(indexHtml).toContain('System Default Sound Output');
+    expect(indexHtml).toContain('id="liveBoothHeroCam"');
+    expect(indexHtml).toContain('setSinkId');
     expect(indexHtml).toContain('body.tv-mode #liveBoothBtn');
     expect(indexHtml).toContain('body.has-live-booth .shell');
     for (const m of indexHtml.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)) {
@@ -170,6 +192,7 @@ describe('LiveBoothManager ("Fred\'s Going Live 3... 2... 1..." Core Engine)', (
 
     const teslaHtml = readFileSync(join(import.meta.dir, '../public/v2/tesla.html'), 'utf8');
     expect(teslaHtml).toContain("FRED'S GOING LIVE IN");
+    expect(teslaHtml).toContain('id="tLiveCam"');
     expect(teslaHtml).toContain('d.liveBooth');
     for (const m of teslaHtml.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)) {
       if (m[1]?.trim()) expect(() => new Function(m[1]!)).not.toThrow();

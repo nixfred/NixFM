@@ -81,6 +81,8 @@ export interface LiveBoothPublicState {
   rehearsalOnly: boolean;
   audioBridgeReady: boolean;
   audioIngestConnected: boolean;
+  videoActive: boolean;
+  lastSavedClipId: string | null;
   peakDb: number | null;
   serverNowMs: number;
   recentSessions: LiveBoothHistoryEntry[];
@@ -103,6 +105,8 @@ interface PersistedBoothState {
   autoSaveToLibrary: boolean;
   rehearsalOnly: boolean;
   audioIngestConnected: boolean;
+  videoActive: boolean;
+  lastSavedClipId: string | null;
   peakDb: number | null;
   recentSessions: LiveBoothHistoryEntry[];
 }
@@ -179,6 +183,8 @@ function emptyState(): PersistedBoothState {
     autoSaveToLibrary: true,
     rehearsalOnly: true,
     audioIngestConnected: false,
+    videoActive: false,
+    lastSavedClipId: null,
     peakDb: null,
     recentSessions: [],
   };
@@ -417,6 +423,8 @@ export class LiveBoothManager {
       lastHeartbeatMs: nowMs,
       autoSaveToLibrary,
       rehearsalOnly,
+      videoActive: false,
+      lastSavedClipId: null,
     };
     this.queuePersist();
     return { ok: true, sessionToken, state: this.getPublicState(nowMs) };
@@ -496,6 +504,15 @@ export class LiveBoothManager {
     return { ok: true, state: this.getPublicState(nowMs) };
   }
 
+  setVideoActive(active: boolean): void {
+    this.state.videoActive = Boolean(active);
+  }
+
+  setLastSavedClipId(clipId: string | null): void {
+    this.state.lastSavedClipId = clipId;
+    this.queuePersist();
+  }
+
   setHarborConnected(connected: boolean, nowMs = Date.now()): LiveBoothPublicState {
     this.reconcile(nowMs);
     this.state.audioIngestConnected = Boolean(connected);
@@ -542,6 +559,8 @@ export class LiveBoothManager {
       rehearsalOnly: s.rehearsalOnly,
       audioBridgeReady: this.audioBridgeReady,
       audioIngestConnected: s.audioIngestConnected,
+      videoActive: s.videoActive,
+      lastSavedClipId: s.lastSavedClipId,
       peakDb: s.peakDb,
       serverNowMs: nowMs,
       recentSessions: s.recentSessions.slice(0, 8),
