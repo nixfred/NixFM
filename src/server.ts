@@ -18,7 +18,7 @@ import {
 } from './dev-bait.ts';
 import { readFactCheckStatsFromDisk } from './fact-check.ts';
 import { FredLongTermMemory } from './fred-memory.ts';
-import { ListenerChatStore } from './listener-chat.ts';
+import { ListenerChatStore, makeViewerHash } from './listener-chat.ts';
 import { isInternalNonListener, ListenerGeoAtlas } from './listener-geo.ts';
 import { extractPublicMentionedSite } from './qa-identity.ts';
 import { RgmsClient } from './rgms-client.ts';
@@ -1871,11 +1871,14 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       return Response.json({ ok: true, booth: state });
     }
 
-    // === LIVE LISTENER CHAT (CHAT tab in Right Console — flashes on new unread messages!) ===
+    // === LIVE LISTENER CHAT (CHAT tab — tapbacks, replies, edit/unsend, pins, typing, mobile-ready!) ===
     if (path === '/api/chat' && req.method === 'GET') {
       const since = Number(url.searchParams.get('since') || '0') || 0;
       const limit = Number(url.searchParams.get('limit') || '80') || 80;
-      const data = listenerChat.list({ since, limit });
+      const clientId = url.searchParams.get('cid') || req.headers.get('x-chat-client') || '';
+      const clientKey = getTrustedClientIp(req, peerIp);
+      const viewerHash = makeViewerHash(clientKey, clientId);
+      const data = listenerChat.list({ since, limit, viewerHash });
       return Response.json(
         { ok: true, ...data },
         { headers: { 'Cache-Control': 'no-cache, no-store', ...CORS_HEADERS } },
@@ -1888,9 +1891,12 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         city?: string;
         text?: string;
         source?: string;
+        replyToId?: number;
+        clientId?: string;
       };
       const verifiedFred = isDirectVerifiedFred(req, peerIp);
       const clientKey = getTrustedClientIp(req, peerIp);
+      const clientId = String(body?.clientId || req.headers.get('x-chat-client') || '');
       const rawAuthor = String(body?.author || '').trim();
       const rawText = String(body?.text || '').trim();
       if (!verifiedFred) {
@@ -1920,17 +1926,133 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         source: verifiedFred ? (body?.source as any) || 'studio' : 'web',
         verifiedFred,
         clientKey,
+        clientId,
+        replyToId: Number(body?.replyToId || 0) || undefined,
       });
       if (!res.ok) {
         return Response.json({ ok: false, error: res.error }, { status: res.status, headers: CORS_HEADERS });
       }
       console.log(
-        `[chat] #${res.message.id} ${res.message.verifiedFred ? '[FRED] ' : ''}${res.message.author}${res.message.city ? ` (${res.message.city})` : ''}: ${res.message.text.slice(0, 120)}`,
+        `[chat] #${res.message.id}${res.message.replyTo ? ` -> #${res.message.replyTo.id}` : ''} ${res.message.verifiedFred ? '[FRED] ' : ''}${res.message.author}${res.message.city ? ` (${res.message.city})` : ''}: ${res.message.text.slice(0, 120)}`,
       );
       return Response.json(
-        { ok: true, message: res.message, latestId: res.latestId },
+        { ok: true, message: res.message, latestId: res.latestId, rev: res.rev },
         { headers: { 'Cache-Control': 'no-cache, no-store', ...CORS_HEADERS } },
       );
+    }
+
+    if (path === '/api/chat/react' && req.method === 'POST') {
+      const body = (await req.json().catch(() => ({}))) as {
+        id?: number;
+        emoji?: string;
+        clientId?: string;
+      };
+      const verifiedFred = isDirectVerifiedFred(req, peerIp);
+      const clientKey = getTrustedClientIp(req, peerIp);
+      const clientId = String(body?.clientId || req.headers.get('x-chat-client') || '');
+      const res = listenerChat.toggleReaction({
+        id: Number(body?.id || 0),
+        emoji: String(body?.emoji || ''),
+        clientKey,
+        clientId,
+        verifiedFred,
+      });
+      if (!res.ok) {
+        return Response.json({ ok: false, error: res.error }, { status: res.status, headers: CORS_HEADERS });
+      }
+      return Response.json(
+        { ok: true, added: res.added, message: res.message, rev: res.rev },
+        { headers: { 'Cache-Control': 'no-cache, no-store', ...CORS_HEADERS } },
+      );
+    }
+
+    if (path === '/api/chat/edit' && req.method === 'POST') {
+      const body = (await req.json().catch(() => ({}))) as {
+        id?: number;
+        text?: string;
+        clientId?: string;
+      };
+      const verifiedFred = isDirectVerifiedFred(req, peerIp);
+      const clientKey = getTrustedClientIp(req, peerIp);
+      const clientId = String(body?.clientId || req.headers.get('x-chat-client') || '');
+      const rawText = String(body?.text || '').trim();
+      if (!verifiedFred) {
+        const imp = detectFredImpersonator('', rawText);
+        if (imp.isImpersonator) {
+          return Response.json(
+            { ok: false, error: 'Nice try! Only Verified Fred can post as Fred Nix / @nixfred.' },
+            { status: 400, headers: CORS_HEADERS },
+          );
+        }
+      }
+      const res = listenerChat.editMessage({
+        id: Number(body?.id || 0),
+        text: rawText,
+        clientKey,
+        clientId,
+        verifiedFred,
+      });
+      if (!res.ok) {
+        return Response.json({ ok: false, error: res.error }, { status: res.status, headers: CORS_HEADERS });
+      }
+      return Response.json(
+        { ok: true, message: res.message, rev: res.rev },
+        { headers: { 'Cache-Control': 'no-cache, no-store', ...CORS_HEADERS } },
+      );
+    }
+
+    if (path === '/api/chat/unsend' && req.method === 'POST') {
+      const body = (await req.json().catch(() => ({}))) as { id?: number; clientId?: string };
+      const verifiedFred = isDirectVerifiedFred(req, peerIp);
+      const clientKey = getTrustedClientIp(req, peerIp);
+      const clientId = String(body?.clientId || req.headers.get('x-chat-client') || '');
+      const res = listenerChat.unsendOwnMessage({
+        id: Number(body?.id || 0),
+        clientKey,
+        clientId,
+        verifiedFred,
+      });
+      if (!res.ok) {
+        return Response.json({ ok: false, error: res.error }, { status: res.status, headers: CORS_HEADERS });
+      }
+      return Response.json(
+        { ok: true, deleted: res.deleted, rev: res.rev, summary: listenerChat.getSummary() },
+        { headers: { 'Cache-Control': 'no-cache, no-store', ...CORS_HEADERS } },
+      );
+    }
+
+    if (path === '/api/chat/pin' && req.method === 'POST') {
+      if (!isDirectVerifiedFred(req, peerIp)) {
+        return Response.json({ ok: false, error: 'Studio Mode required.' }, { status: 403, headers: CORS_HEADERS });
+      }
+      const body = (await req.json().catch(() => ({}))) as { id?: number; clientId?: string };
+      const clientKey = getTrustedClientIp(req, peerIp);
+      const viewerHash = makeViewerHash(clientKey, String(body?.clientId || req.headers.get('x-chat-client') || ''));
+      const res = listenerChat.togglePin(Number(body?.id || 0), viewerHash);
+      if (!res.ok) {
+        return Response.json({ ok: false, error: res.error }, { status: res.status, headers: CORS_HEADERS });
+      }
+      return Response.json(
+        { ok: true, pinned: res.pinned, rev: res.rev },
+        { headers: { 'Cache-Control': 'no-cache, no-store', ...CORS_HEADERS } },
+      );
+    }
+
+    if (path === '/api/chat/typing' && req.method === 'POST') {
+      const body = (await req.json().catch(() => ({}))) as { author?: string; clientId?: string };
+      const verifiedFred = isDirectVerifiedFred(req, peerIp);
+      const clientKey = getTrustedClientIp(req, peerIp);
+      const clientId = String(body?.clientId || req.headers.get('x-chat-client') || '');
+      const rawAuthor = String(body?.author || '').trim();
+      if (!verifiedFred && detectFredImpersonator(rawAuthor, '').isImpersonator) {
+        return Response.json({ ok: true }, { headers: CORS_HEADERS });
+      }
+      listenerChat.recordTyping({
+        author: rawAuthor || (verifiedFred ? 'Fred' : ''),
+        clientKey,
+        clientId,
+      });
+      return Response.json({ ok: true }, { headers: { 'Cache-Control': 'no-cache, no-store', ...CORS_HEADERS } });
     }
 
     if (path === '/api/chat/delete' && req.method === 'POST') {
@@ -1940,7 +2062,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       const body = (await req.json().catch(() => ({}))) as { id?: number };
       const deleted = listenerChat.deleteMessage(Number(body?.id || 0));
       return Response.json(
-        { ok: true, deleted, summary: listenerChat.getSummary() },
+        { ok: true, deleted, rev: listenerChat.getRevision(), summary: listenerChat.getSummary() },
         { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
       );
     }
@@ -1952,7 +2074,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       const removed = listenerChat.clear();
       console.log(`[chat] Verified Fred cleared listener chat (${removed} messages removed)`);
       return Response.json(
-        { ok: true, removed, summary: listenerChat.getSummary() },
+        { ok: true, removed, rev: listenerChat.getRevision(), summary: listenerChat.getSummary() },
         { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
       );
     }
@@ -2885,6 +3007,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           studioBanner: getActiveStudioBanner(),
           liveBooth: liveBooth.getPublicState(),
           chat: listenerChat.getSummary(),
+          chatRev: listenerChat.getRevision(),
           bookmarkCount: bmSummary ? bmSummary.count : 0,
           bookmarkedSegmentIds: verifiedFred && bmSummary ? bmSummary.segmentIds : [],
           geo: geoAtlas.getSnapshot(),

@@ -131,5 +131,165 @@ describe('ListenerChatStore (NIX/FM 2.0 Live Listener Chat)', () => {
     expect(html).toContain('id="chatFeed"');
     expect(html).toContain('id="chatMsgInput"');
     expect(html).toContain('chat-flash');
+    expect(html).toContain('/api/chat/react');
+    expect(html).toContain('/api/chat/edit');
+    expect(html).toContain('/api/chat/unsend');
+    expect(html).toContain('/api/chat/pin');
+    expect(html).toContain('data-chat-reply');
+    expect(html).toContain('data-chat-tapback');
+
+    // Pin endpoint MUST also stay gated behind Verified Fred
+    const pinIdx = serverTs.indexOf("if (path === '/api/chat/pin' && req.method === 'POST')");
+    expect(pinIdx).toBeGreaterThan(0);
+    expect(serverTs.slice(pinIdx, pinIdx + 220)).toContain('!isDirectVerifiedFred(req, peerIp)');
+    expect(serverTs.slice(pinIdx, pinIdx + 220)).toContain('status: 403');
+  });
+
+  test('supports emoji tapbacks, threaded replies, own-message edit/unsend, host pinning, typing TTL, and disk persistence', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'nixfm-chat-full-'));
+    try {
+      const store = new ListenerChatStore(dir);
+      const t0 = 1_800_000_000_000;
+
+      const p1 = store.post({
+        author: 'Alice',
+        city: 'Atlanta, GA',
+        text: 'Streets of ATL just cracked me up!',
+        verifiedFred: false,
+        clientKey: '203.0.113.10',
+        clientId: 'client_alice_001',
+        nowMs: t0,
+      });
+      expect(p1.ok).toBe(true);
+      if (!p1.ok) throw new Error('expected ok');
+      expect(p1.message.isMine).toBe(true);
+
+      // Threaded reply referencing message #1
+      const p2 = store.post({
+        author: 'Bob',
+        city: 'Austin, TX',
+        text: 'That bucket of water kill-switch was wild!',
+        verifiedFred: false,
+        clientKey: '203.0.113.20',
+        clientId: 'client_bob_002',
+        replyToId: p1.message.id,
+        nowMs: t0 + 4000,
+      });
+      expect(p2.ok).toBe(true);
+      if (!p2.ok) throw new Error('expected ok');
+      expect(p2.message.replyTo).toEqual({
+        id: p1.message.id,
+        author: 'Alice',
+        text: 'Streets of ATL just cracked me up!',
+      });
+
+      // Emoji tapback add + second user +1 + toggle off + unsupported emoji rejection
+      const rxBad = store.toggleReaction({
+        id: p1.message.id,
+        emoji: '<script>alert(1)</script>',
+        clientKey: '203.0.113.20',
+        clientId: 'client_bob_002',
+        verifiedFred: false,
+        nowMs: t0 + 5000,
+      });
+      expect(rxBad.ok).toBe(false);
+
+      const rx1 = store.toggleReaction({
+        id: p1.message.id,
+        emoji: '🔥',
+        clientKey: '203.0.113.20',
+        clientId: 'client_bob_002',
+        verifiedFred: false,
+        nowMs: t0 + 5000,
+      });
+      expect(rx1.ok && rx1.added).toBe(true);
+
+      const rx2 = store.toggleReaction({
+        id: p1.message.id,
+        emoji: '🔥',
+        clientKey: '203.0.113.10',
+        clientId: 'client_alice_001',
+        verifiedFred: false,
+        nowMs: t0 + 6000,
+      });
+      expect(rx2.ok && rx2.added).toBe(true);
+      if (rx2.ok) {
+        expect(rx2.message.reactions).toEqual([{ emoji: '🔥', count: 2, mine: true }]);
+      }
+
+      // Toggle off for Bob -> count drops to 1, mine=false for Bob
+      const rx3 = store.toggleReaction({
+        id: p1.message.id,
+        emoji: '🔥',
+        clientKey: '203.0.113.20',
+        clientId: 'client_bob_002',
+        verifiedFred: false,
+        nowMs: t0 + 7000,
+      });
+      expect(rx3.ok && !rx3.added).toBe(true);
+      if (rx3.ok) {
+        expect(rx3.message.reactions).toEqual([{ emoji: '🔥', count: 1, mine: false }]);
+      }
+
+      // Non-owner cannot edit Alice's message; Alice CAN edit within 5 minutes and reply quote updates
+      const badEdit = store.editMessage({
+        id: p1.message.id,
+        text: 'Hacked',
+        clientKey: '203.0.113.20',
+        clientId: 'client_bob_002',
+        verifiedFred: false,
+        nowMs: t0 + 8000,
+      });
+      expect(badEdit.ok).toBe(false);
+      if (!badEdit.ok) expect(badEdit.status).toBe(403);
+
+      const goodEdit = store.editMessage({
+        id: p1.message.id,
+        text: 'Streets of ATL just cracked me up so hard!',
+        clientKey: '203.0.113.10',
+        clientId: 'client_alice_001',
+        verifiedFred: false,
+        nowMs: t0 + 9000,
+      });
+      expect(goodEdit.ok).toBe(true);
+      if (goodEdit.ok) {
+        expect(goodEdit.message.editedAt).toBeTruthy();
+      }
+
+      // Pin + typing + disk persistence round-trip
+      const pinRes = store.togglePin(p1.message.id);
+      expect(pinRes.ok && pinRes.pinned?.id === p1.message.id).toBe(true);
+
+      store.recordTyping({ author: 'Charlie', clientKey: '203.0.113.30', clientId: 'client_charlie', nowMs: t0 + 10_000 });
+      expect(store.getActiveTypers('', t0 + 11_000)).toEqual(['Charlie']);
+      expect(store.getActiveTypers('', t0 + 16_000)).toEqual([]); // TTL expired
+
+      await store.flush();
+      const reloaded = new ListenerChatStore(dir);
+      await reloaded.load();
+      const listed = reloaded.list();
+      expect(listed.pinned?.id).toBe(p1.message.id);
+      expect(listed.messages[0]!.reactions).toEqual([{ emoji: '🔥', count: 1, mine: false }]);
+      expect(listed.messages[1]!.replyTo?.text).toContain('so hard!');
+
+      // Non-owner cannot unsend; Bob can unsend his own message
+      const badUnsend = reloaded.unsendOwnMessage({
+        id: p2.message.id,
+        clientKey: '203.0.113.10',
+        clientId: 'client_alice_001',
+        verifiedFred: false,
+      });
+      expect(badUnsend.ok).toBe(false);
+      const goodUnsend = reloaded.unsendOwnMessage({
+        id: p2.message.id,
+        clientKey: '203.0.113.20',
+        clientId: 'client_bob_002',
+        verifiedFred: false,
+      });
+      expect(goodUnsend.ok && goodUnsend.deleted).toBe(true);
+      expect(reloaded.list().messages.length).toBe(1);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

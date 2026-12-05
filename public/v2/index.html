@@ -788,23 +788,84 @@
     font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 800; color: var(--mint);
     letter-spacing: 0.4px;
   }
+  .chat-head-right {
+    display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+  }
   .chat-live-dot {
     width: 7px; height: 7px; border-radius: 50%; background: var(--mint);
     box-shadow: 0 0 8px var(--mint); flex-shrink: 0;
   }
   .chat-head-meta { color: var(--muted); font-weight: 700; font-size: 9.5px; }
-  .chat-msg {
-    background: rgba(11, 18, 28, 0.72); border: 1px solid rgba(36, 62, 86, 0.52);
-    border-radius: 9px; padding: 7px 10px; display: flex; flex-direction: column; gap: 3px;
+  .chat-handle-chip {
+    display: none; align-items: center; gap: 4px;
+    border: 1px solid rgba(0, 196, 204, 0.38); background: rgba(0, 196, 204, 0.1);
+    color: #9ff0f5; font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 700;
+    padding: 3px 8px; border-radius: 999px; cursor: pointer; max-width: 140px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
+  .chat-handle-chip:hover { border-color: var(--mint); color: var(--mint); }
+  .chat-pinned-bar {
+    display: none; align-items: center; gap: 7px; flex-shrink: 0;
+    background: rgba(255, 184, 77, 0.1); border: 1px solid rgba(255, 184, 77, 0.42);
+    border-radius: 8px; padding: 5px 9px; font-size: 11px; color: #ffe3b0; cursor: pointer;
+  }
+  .chat-pinned-bar.show { display: flex; }
+  .chat-pinned-lbl {
+    font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 900;
+    color: var(--amber); letter-spacing: 0.4px; flex-shrink: 0;
+  }
+  .chat-pinned-txt {
+    flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    color: #eaf6ff; font-size: 11px;
+  }
+  .chat-pinned-unpin {
+    border: none; background: transparent; color: #ffb84d; cursor: pointer; font-size: 13px;
+    padding: 0 3px; line-height: 1; flex-shrink: 0;
+  }
+  .chat-feed-wrap {
+    position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0;
+  }
+  .chat-jump-btn {
+    position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); z-index: 8;
+    display: none; align-items: center; gap: 5px;
+    border: 1px solid rgba(0, 245, 160, 0.65); background: rgba(7, 17, 26, 0.94); color: var(--mint);
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 800;
+    padding: 5px 12px; border-radius: 999px; cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  }
+  .chat-jump-btn.show { display: inline-flex; }
+  .chat-msg {
+    position: relative;
+    background: rgba(11, 18, 28, 0.76); border: 1px solid rgba(36, 62, 86, 0.52);
+    border-radius: 10px; padding: 7px 10px; display: flex; flex-direction: column; gap: 4px;
+    transition: border-color 0.16s, background 0.16s, box-shadow 0.25s;
+  }
+  .chat-msg:hover { border-color: rgba(0, 196, 204, 0.45); }
   .chat-msg.boss {
-    background: rgba(255, 184, 77, 0.09); border-color: rgba(255, 184, 77, 0.48);
+    background: rgba(255, 184, 77, 0.09); border-color: rgba(255, 184, 77, 0.5);
+  }
+  .chat-msg.mention-me {
+    border-left: 3px solid var(--mint);
+    background: rgba(0, 245, 160, 0.07);
+  }
+  .chat-msg.jump-flash {
+    border-color: var(--mint) !important;
+    box-shadow: 0 0 0 2px rgba(0, 245, 160, 0.38), 0 0 18px rgba(0, 245, 160, 0.25);
   }
   .chat-msg-top {
     display: flex; align-items: center; gap: 6px; min-width: 0;
     font-family: 'JetBrains Mono', monospace; font-size: 10px;
   }
-  .chat-author { font-weight: 800; color: #e8f5ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chat-av {
+    width: 18px; height: 18px; border-radius: 50%; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 9px; font-weight: 900; color: #051018; letter-spacing: -0.3px;
+  }
+  .chat-author {
+    font-weight: 800; color: #e8f5ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    cursor: pointer;
+  }
+  .chat-author:hover { text-decoration: underline; }
   .chat-msg.boss .chat-author { color: var(--amber); }
   .chat-badge {
     font-size: 8.5px; font-weight: 900; padding: 1px 5px; border-radius: 4px;
@@ -813,32 +874,156 @@
   .chat-badge.host { background: rgba(255, 184, 77, 0.22); color: #ffd485; border: 1px solid rgba(255, 184, 77, 0.55); }
   .chat-badge.yt { background: rgba(255, 77, 106, 0.2); color: #ff8fa3; border: 1px solid rgba(255, 77, 106, 0.45); }
   .chat-badge.x { background: rgba(0, 196, 204, 0.16); color: #7ceeff; border: 1px solid rgba(0, 196, 204, 0.4); }
+  .chat-badge.pin { background: rgba(255, 184, 77, 0.14); color: var(--amber); border: 1px solid rgba(255, 184, 77, 0.4); }
   .chat-city { color: var(--muted); font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .chat-ts { margin-left: auto; color: #6e889e; font-size: 9px; flex-shrink: 0; }
+  .chat-edited { color: #6e889e; font-size: 9.5px; font-style: italic; margin-left: 5px; }
+  .chat-actions {
+    position: absolute; top: 5px; right: 7px; z-index: 3;
+    display: inline-flex; align-items: center; gap: 2px;
+    padding: 2px 4px; border-radius: 7px;
+    background: rgba(8, 16, 25, 0.94); border: 1px solid rgba(56, 92, 122, 0.55);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    opacity: 0; pointer-events: none; transition: opacity 0.14s;
+  }
+  .chat-msg:hover .chat-actions,
+  .chat-msg:focus-within .chat-actions,
+  .chat-msg.tapback-open .chat-actions { opacity: 1; pointer-events: auto; }
+  .chat-act-btn {
+    border: 1px solid transparent; background: transparent; color: #8ba8be; cursor: pointer;
+    font-size: 11px; line-height: 1; padding: 2px 5px; border-radius: 5px; flex-shrink: 0;
+    transition: background 0.12s, color 0.12s, border-color 0.12s;
+  }
+  .chat-act-btn:hover { background: rgba(0, 196, 204, 0.14); color: #e8f8ff; border-color: rgba(0, 196, 204, 0.35); }
+  .chat-act-btn.danger:hover { color: #ff6b81; background: rgba(255, 77, 106, 0.16); border-color: rgba(255, 77, 106, 0.35); }
   .chat-del-btn {
     border: none; background: transparent; color: #7c95aa; cursor: pointer; font-size: 11px;
-    line-height: 1; padding: 0 3px; border-radius: 4px; flex-shrink: 0;
+    line-height: 1; padding: 2px 4px; border-radius: 4px; flex-shrink: 0;
   }
   .chat-del-btn:hover { color: #ff6b81; background: rgba(255, 77, 106, 0.15); }
-  .chat-body {
-    font-size: 12.5px; line-height: 1.38; color: #dcebf7; word-break: break-word;
+  .chat-reply-quote {
+    display: flex; align-items: baseline; gap: 5px; min-width: 0;
+    padding: 3px 8px; border-left: 2px solid var(--teal); border-radius: 4px;
+    background: rgba(0, 196, 204, 0.08); cursor: pointer; font-size: 11px; line-height: 1.3;
+    transition: background 0.14s;
   }
+  .chat-reply-quote:hover { background: rgba(0, 196, 204, 0.16); }
+  .chat-reply-who {
+    font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 800;
+    color: var(--teal); flex-shrink: 0;
+  }
+  .chat-reply-snip {
+    color: #9cb6cb; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+  }
+  .chat-body {
+    font-size: 12.5px; line-height: 1.4; color: #dcebf7; word-break: break-word;
+  }
+  .chat-body.jumbo-emoji { font-size: 24px; line-height: 1.25; letter-spacing: 2px; }
   .chat-body a { color: var(--teal); text-decoration: underline; }
+  .chat-reactions {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-top: 2px;
+  }
+  .chat-rx-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    border: 1px solid rgba(56, 92, 122, 0.55); background: rgba(15, 27, 40, 0.86);
+    color: #d7ebf9; border-radius: 999px; padding: 2px 7px; font-size: 11.5px; line-height: 1.2;
+    cursor: pointer; user-select: none; transition: transform 0.1s, border-color 0.14s, background 0.14s;
+  }
+  .chat-rx-pill:hover { border-color: var(--teal); background: rgba(0, 196, 204, 0.16); transform: translateY(-1px); }
+  .chat-rx-pill:active { transform: scale(0.94); }
+  .chat-rx-pill.mine {
+    border-color: rgba(0, 245, 160, 0.7); background: rgba(0, 245, 160, 0.16); color: var(--mint);
+    box-shadow: 0 0 8px rgba(0, 245, 160, 0.16);
+  }
+  .chat-rx-cnt { font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 800; }
+  .chat-rx-add {
+    border: 1px dashed rgba(94, 130, 158, 0.45); background: transparent; color: #7f9bb2;
+    border-radius: 999px; padding: 2px 7px; font-size: 11px; line-height: 1.2; cursor: pointer;
+  }
+  .chat-rx-add:hover { border-color: var(--mint); color: var(--mint); background: rgba(0, 245, 160, 0.08); }
+  .tapback-bar {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 3px;
+    margin-top: 3px; padding: 4px 6px; border-radius: 10px;
+    background: rgba(7, 15, 24, 0.96); border: 1px solid rgba(0, 245, 160, 0.42);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+  }
+  .tapback-emo {
+    border: 1px solid transparent; background: transparent; cursor: pointer;
+    font-size: 16px; line-height: 1; padding: 4px 5px; border-radius: 7px;
+    transition: transform 0.1s, background 0.12s;
+  }
+  .tapback-emo:hover { background: rgba(0, 245, 160, 0.18); transform: scale(1.18); }
+  .tapback-emo.mine { background: rgba(0, 245, 160, 0.22); border-color: rgba(0, 245, 160, 0.65); }
+  .tapback-more-btn {
+    border: 1px solid rgba(72, 108, 138, 0.5); background: rgba(18, 32, 46, 0.9); color: #9fc2da;
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 800;
+    padding: 4px 7px; border-radius: 7px; cursor: pointer;
+  }
+  .tapback-more-btn:hover { color: var(--mint); border-color: var(--mint); }
   .chat-empty {
     margin: auto; text-align: center; padding: 24px 16px; color: var(--muted);
     font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 1.55;
   }
+  .chat-typing-bar {
+    display: none; align-items: center; gap: 6px; flex-shrink: 0;
+    font-family: 'JetBrains Mono', monospace; font-size: 9.5px; color: var(--teal);
+    padding: 0 2px; min-height: 14px;
+  }
+  .chat-typing-bar.show { display: flex; }
+  .chat-context-bar {
+    display: none; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0;
+    padding: 5px 9px; border-radius: 8px;
+    background: rgba(0, 196, 204, 0.12); border: 1px solid rgba(0, 196, 204, 0.45);
+    font-size: 11px; color: #d5f4ff;
+  }
+  .chat-context-bar.show { display: flex; }
+  .chat-context-bar.editing {
+    background: rgba(255, 184, 77, 0.12); border-color: rgba(255, 184, 77, 0.5); color: #ffe5b3;
+  }
+  .chat-context-txt {
+    flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .chat-context-cancel {
+    border: none; background: transparent; color: #9cb9cf; cursor: pointer; font-size: 14px;
+    padding: 0 4px; line-height: 1; flex-shrink: 0;
+  }
+  .chat-context-cancel:hover { color: #fff; }
+  .chat-composer-wrap {
+    position: relative; display: flex; flex-direction: column; gap: 5px; flex-shrink: 0;
+  }
+  .chat-emoji-drawer {
+    display: none; flex-wrap: wrap; gap: 4px; padding: 6px 8px; border-radius: 9px;
+    background: rgba(7, 14, 22, 0.97); border: 1px solid rgba(0, 196, 204, 0.42);
+    box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.45);
+  }
+  .chat-emoji-drawer.show { display: flex; }
+  .chat-emoji-pick {
+    border: none; background: transparent; cursor: pointer; font-size: 17px; line-height: 1;
+    padding: 4px 5px; border-radius: 6px; transition: background 0.12s, transform 0.1s;
+  }
+  .chat-emoji-pick:hover { background: rgba(0, 245, 160, 0.18); transform: scale(1.15); }
   .chat-composer {
     display: flex; align-items: center; gap: 6px; flex-shrink: 0;
     padding-top: 6px; border-top: 1px solid rgba(36, 62, 86, 0.55);
   }
+  .chat-emoji-btn {
+    border: 1px solid var(--border); background: rgba(7, 12, 18, 0.85); color: #d8ecf8;
+    border-radius: 7px; padding: 6px 8px; font-size: 14px; line-height: 1; cursor: pointer; flex-shrink: 0;
+    transition: border-color 0.14s, background 0.14s;
+  }
+  .chat-emoji-btn:hover, .chat-emoji-btn.open { border-color: var(--mint); background: rgba(0, 245, 160, 0.12); }
   .chat-inp {
     background: rgba(7, 12, 18, 0.85); border: 1px solid var(--border); border-radius: 7px;
     color: #eaf6ff; font-family: inherit; font-size: 12px; padding: 7px 9px; outline: none; min-width: 0;
   }
   .chat-inp:focus { border-color: var(--mint); box-shadow: 0 0 0 2px rgba(0, 245, 160, 0.14); }
-  .chat-name-inp { width: 112px; flex-shrink: 0; font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+  .chat-name-inp { width: 108px; flex-shrink: 0; font-family: 'JetBrains Mono', monospace; font-size: 11px; }
   .chat-msg-inp { flex: 1; }
+  .chat-char-cnt {
+    display: none; font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--amber);
+    flex-shrink: 0;
+  }
+  .chat-char-cnt.show { display: inline; }
   .chat-send-btn {
     border: 1px solid rgba(0, 245, 160, 0.5); background: rgba(0, 245, 160, 0.16); color: var(--mint);
     font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 800;
@@ -2389,19 +2574,43 @@
     .t-line { padding: 10px 11px; gap: 9px; }
     .t-txt { font-size: 14px; line-height: 1.48; }
 
-    /* CHAT tab — full readable message window + clean 2-row no-zoom composer */
+    /* CHAT tab — full-featured touch chat (tapbacks, replies, emoji picker, collapsible handle!) */
     #chatFeed.scroll-box {
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
-      min-height: 280px;
-      max-height: 54dvh;
+      min-height: 300px;
+      max-height: 58dvh;
       padding-right: 2px;
     }
-    .chat-msg { padding: 9px 11px; gap: 4px; }
-    .chat-body { font-size: 14px; line-height: 1.44; }
+    .chat-msg { padding: 10px 11px; gap: 5px; }
+    .chat-body { font-size: 14.5px; line-height: 1.44; }
+    .chat-actions {
+      position: static;
+      opacity: 1;
+      pointer-events: auto;
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      padding: 2px 0 0;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .chat-act-btn {
+      font-size: 12px;
+      padding: 4px 9px;
+      min-height: 30px;
+      border-color: rgba(56, 88, 114, 0.42);
+      background: rgba(13, 24, 36, 0.72);
+    }
+    .chat-rx-pill { padding: 4px 10px; font-size: 13px; min-height: 30px; }
+    .chat-rx-add { padding: 4px 9px; font-size: 12px; min-height: 30px; }
+    .tapback-bar { gap: 5px; padding: 6px 8px; }
+    .tapback-emo { font-size: 20px; padding: 6px 7px; min-width: 36px; min-height: 36px; }
+    .chat-emoji-pick { font-size: 21px; padding: 6px 7px; min-width: 38px; min-height: 38px; }
+    .chat-handle-chip.has-name { display: inline-flex; }
     .chat-composer {
       flex-wrap: wrap;
-      gap: 7px;
+      gap: 6px;
       padding-top: 8px;
     }
     .chat-name-inp {
@@ -2411,6 +2620,16 @@
       padding: 8px 11px;
       min-height: 38px;
     }
+    .chat-name-inp.mobile-collapsed { display: none; }
+    .chat-emoji-btn {
+      min-height: 42px;
+      min-width: 42px;
+      font-size: 18px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+    }
     .chat-msg-inp {
       flex: 1 1 0;
       font-size: 16px;
@@ -2419,7 +2638,7 @@
     }
     .chat-send-btn {
       min-height: 42px;
-      padding: 0 16px;
+      padding: 0 15px;
       font-size: 11.5px;
       border-radius: 8px;
       background: linear-gradient(110deg, var(--teal), var(--mint));
@@ -2861,7 +3080,7 @@
         <div id="transcriptList" class="scroll-box"></div>
       </div>
 
-      <!-- TAB 2: LIVE LISTENER CHAT (SCROLLS IN PLACE; TAB FLASHES ON UNREAD MESSAGES!) -->
+      <!-- TAB 2: FULL-FEATURED LIVE LISTENER CHAT (TAPBACKS, REPLIES, MENTIONS, EMOJI PICKER, MOBILE-READY!) -->
       <div id="tab-chat" class="tab-panel">
         <div class="chat-head">
           <div class="chat-head-left">
@@ -2869,17 +3088,38 @@
             <span>LISTENER CHAT</span>
             <span id="chatCountMeta" class="chat-head-meta">LIVE ROOM</span>
           </div>
-          <button type="button" id="chatClearBtn" class="pill-btn" style="display:none;padding:3px 8px;font-size:9.5px" title="Clear chat room (Studio Mode only)">CLEAR</button>
+          <div class="chat-head-right">
+            <button type="button" id="chatHandleChip" class="chat-handle-chip" title="Tap to edit your chat handle"></button>
+            <button type="button" id="chatClearBtn" class="pill-btn" style="display:none;padding:3px 8px;font-size:9.5px" title="Clear chat room (Studio Mode only)">CLEAR</button>
+          </div>
         </div>
-        <div id="chatFeed" class="scroll-box">
-          <div class="chat-empty">Listener chat is live. Say hey to the room — your message flashes the CHAT tab for everyone tuned in.</div>
+        <div id="chatPinnedBar" class="chat-pinned-bar" role="button" tabindex="0" title="Jump to pinned message">
+          <span class="chat-pinned-lbl">PINNED</span>
+          <span id="chatPinnedText" class="chat-pinned-txt"></span>
+          <button type="button" id="chatUnpinBtn" class="chat-pinned-unpin" style="display:none" title="Unpin message">&times;</button>
         </div>
+        <div class="chat-feed-wrap">
+          <div id="chatFeed" class="scroll-box">
+            <div class="chat-empty">Listener chat is live. Say hey, tapback with emojis, or hit Reply on any message.</div>
+          </div>
+          <button type="button" id="chatJumpBtn" class="chat-jump-btn">&darr; New messages</button>
+        </div>
+        <div id="chatTypingBar" class="chat-typing-bar" aria-live="polite"></div>
         <div id="chatStatus" class="chat-status" role="status" aria-live="polite"></div>
-        <form id="chatForm" class="chat-composer" autocomplete="off">
-          <input id="chatNameInput" class="chat-inp chat-name-inp" type="text" maxlength="28" placeholder="Your handle" aria-label="Chat handle">
-          <input id="chatMsgInput" class="chat-inp chat-msg-inp" type="text" maxlength="240" placeholder="Drop a message in listener chat..." aria-label="Chat message">
-          <button id="chatSendBtn" type="submit" class="chat-send-btn">SEND</button>
-        </form>
+        <div class="chat-composer-wrap">
+          <div id="chatContextBar" class="chat-context-bar">
+            <span id="chatContextText" class="chat-context-txt"></span>
+            <button type="button" id="chatContextCancel" class="chat-context-cancel" title="Cancel (Esc)" aria-label="Cancel">&times;</button>
+          </div>
+          <div id="chatEmojiDrawer" class="chat-emoji-drawer" role="listbox" aria-label="Insert emoji"></div>
+          <form id="chatForm" class="chat-composer" autocomplete="off">
+            <input id="chatNameInput" class="chat-inp chat-name-inp" type="text" maxlength="28" placeholder="Your handle" aria-label="Chat handle">
+            <button type="button" id="chatEmojiBtn" class="chat-emoji-btn" title="Add emoji" aria-label="Add emoji">&#128512;</button>
+            <input id="chatMsgInput" class="chat-inp chat-msg-inp" type="text" maxlength="240" placeholder="Drop a message in listener chat..." aria-label="Chat message">
+            <span id="chatCharCnt" class="chat-char-cnt"></span>
+            <button id="chatSendBtn" type="submit" class="chat-send-btn">SEND</button>
+          </form>
+        </div>
       </div>
 
       <!-- TAB 2: GLOBAL LISTENER ATLAS (LIVE + PREVIOUS!) -->
@@ -3895,14 +4135,46 @@ const chatUnreadBadge = document.getElementById('chatUnreadBadge');
 const chatFeedEl = document.getElementById('chatFeed');
 const chatCountMetaEl = document.getElementById('chatCountMeta');
 const chatClearBtn = document.getElementById('chatClearBtn');
+const chatHandleChip = document.getElementById('chatHandleChip');
+const chatPinnedBar = document.getElementById('chatPinnedBar');
+const chatPinnedText = document.getElementById('chatPinnedText');
+const chatUnpinBtn = document.getElementById('chatUnpinBtn');
+const chatJumpBtn = document.getElementById('chatJumpBtn');
+const chatTypingBar = document.getElementById('chatTypingBar');
+const chatContextBar = document.getElementById('chatContextBar');
+const chatContextText = document.getElementById('chatContextText');
+const chatContextCancel = document.getElementById('chatContextCancel');
+const chatEmojiDrawer = document.getElementById('chatEmojiDrawer');
+const chatEmojiBtn = document.getElementById('chatEmojiBtn');
+const chatCharCnt = document.getElementById('chatCharCnt');
 const chatStatusEl = document.getElementById('chatStatus');
 const chatForm = document.getElementById('chatForm');
 const chatNameInput = document.getElementById('chatNameInput');
 const chatMsgInput = document.getElementById('chatMsgInput');
 const chatSendBtn = document.getElementById('chatSendBtn');
 
+const CHAT_QUICK_TAPBACKS = ['🔥', '😂', '❤️', '👍', '🤯', '⚡', '👏', '💀', '🦎'];
+const CHAT_EXTRA_TAPBACKS = ['🎸', '📻', '🚀', '👀', '💯', '🙌', '🎉', '🤔', '😮', '☕', '🐧', '👎', '🤝', '🫡', '🫶', '✨'];
+const CHAT_AVATAR_COLORS = ['#00f5a0', '#00c4cc', '#ffb84d', '#ff7b9c', '#9b87ff', '#5cc8ff', '#a8ff60', '#ff9f68'];
+
+const chatClientId = (() => {
+  try {
+    let cid = localStorage.getItem('nixfm_chat_cid') || '';
+    if (!/^[a-zA-Z0-9_-]{8,40}$/.test(cid)) {
+      cid = 'c_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-6);
+      localStorage.setItem('nixfm_chat_cid', cid);
+    }
+    return cid;
+  } catch {
+    return 'c_ephemeral_' + Math.random().toString(36).slice(2, 10);
+  }
+})();
+
 let chatMessages = [];
+let chatPinnedMsg = null;
+let chatTypers = [];
 let chatLoadedLatestId = 0;
+let chatLoadedRev = 0;
 let chatSeenInit = false;
 let chatLastSeenId = (() => {
   try {
@@ -3913,17 +4185,145 @@ let chatLastSeenId = (() => {
   }
 })();
 let chatFetchInFlight = false;
+let chatReplyTo = null;      // { id, author, text }
+let chatEditingId = null;    // message id being edited
+let chatOpenTapbackId = 0;   // message id with tapback bar open
+let chatTapbackExpanded = false;
+let chatUnseenBelow = 0;
+let chatLastTypingPing = 0;
+let chatLiveTimer = null;
+let chatHandleEditingMobile = false;
+
+function chatAuthorColor(name, isBoss) {
+  if (isBoss) return '#ffb84d';
+  const s = String(name || 'Listener').toLowerCase();
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return CHAT_AVATAR_COLORS[h % CHAT_AVATAR_COLORS.length];
+}
+
+function chatAuthorInitials(name, isBoss) {
+  if (isBoss) return 'FN';
+  const parts = String(name || 'L').replace(/^@+/, '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return (parts[0] || 'L').slice(0, 2).toUpperCase();
+}
+
+function isPureJumboEmoji(text) {
+  const s = String(text || '').trim();
+  if (!s || s.length > 14) return false;
+  const stripped = s.replace(/[\s\uFE0F\u200D]/g, '');
+  if (!stripped) return false;
+  return /^[\p{Extended_Pictographic}]+$/u.test(stripped);
+}
+
+function syncMobileHandleUi() {
+  const name = (chatNameInput?.value || '').trim();
+  if (chatHandleChip) {
+    chatHandleChip.textContent = name ? `@${name.replace(/^@+/, '')} ✎` : 'Set handle ✎';
+    chatHandleChip.classList.toggle('has-name', Boolean(name));
+  }
+  if (chatNameInput) {
+    const collapse = Boolean(name) && !chatHandleEditingMobile;
+    chatNameInput.classList.toggle('mobile-collapsed', collapse);
+  }
+}
 
 try {
   const savedHandle = localStorage.getItem('nixfm_chat_name') || '';
   if (savedHandle && chatNameInput && !chatNameInput.value) chatNameInput.value = savedHandle;
 } catch {}
+syncMobileHandleUi();
+
 chatNameInput?.addEventListener('change', () => {
   try {
     const v = chatNameInput.value.trim();
     if (v) localStorage.setItem('nixfm_chat_name', v);
   } catch {}
+  chatHandleEditingMobile = false;
+  syncMobileHandleUi();
 });
+chatNameInput?.addEventListener('blur', () => {
+  if ((chatNameInput?.value || '').trim()) {
+    chatHandleEditingMobile = false;
+    syncMobileHandleUi();
+  }
+});
+chatHandleChip?.addEventListener('click', () => {
+  chatHandleEditingMobile = !chatHandleEditingMobile;
+  syncMobileHandleUi();
+  if (chatHandleEditingMobile) chatNameInput?.focus();
+});
+
+// Populate composer emoji picker drawer once
+if (chatEmojiDrawer) {
+  const allEmojis = [...CHAT_QUICK_TAPBACKS, ...CHAT_EXTRA_TAPBACKS];
+  chatEmojiDrawer.innerHTML = allEmojis
+    .map((em) => `<button type="button" class="chat-emoji-pick" data-insert-emoji="${em}" title="Insert ${em}">${em}</button>`)
+    .join('');
+}
+
+chatEmojiBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const next = !chatEmojiDrawer?.classList.contains('show');
+  chatEmojiDrawer?.classList.toggle('show', next);
+  chatEmojiBtn.classList.toggle('open', next);
+});
+
+chatEmojiDrawer?.addEventListener('click', (e) => {
+  const btn = e.target?.closest?.('[data-insert-emoji]');
+  if (!btn || !chatMsgInput) return;
+  const em = btn.getAttribute('data-insert-emoji') || '';
+  const start = chatMsgInput.selectionStart ?? chatMsgInput.value.length;
+  const end = chatMsgInput.selectionEnd ?? chatMsgInput.value.length;
+  const cur = chatMsgInput.value;
+  const pad = start > 0 && cur[start - 1] !== ' ' ? ' ' : '';
+  const nextVal = (cur.slice(0, start) + pad + em + ' ' + cur.slice(end)).slice(0, 240);
+  chatMsgInput.value = nextVal;
+  chatMsgInput.focus();
+  const pos = Math.min(nextVal.length, start + pad.length + em.length + 1);
+  try { chatMsgInput.setSelectionRange(pos, pos); } catch {}
+  updateChatCharCounter();
+  chatEmojiDrawer.classList.remove('show');
+  chatEmojiBtn?.classList.remove('open');
+});
+
+function updateChatCharCounter() {
+  if (!chatCharCnt || !chatMsgInput) return;
+  const len = chatMsgInput.value.length;
+  chatCharCnt.textContent = `${len}/240`;
+  chatCharCnt.classList.toggle('show', len >= 160);
+  chatCharCnt.style.color = len >= 225 ? '#ff6b81' : '#ffb84d';
+}
+
+function updateChatContextBar() {
+  if (!chatContextBar || !chatContextText) return;
+  if (chatEditingId) {
+    chatContextBar.classList.add('show', 'editing');
+    chatContextText.textContent = `Editing message #${chatEditingId} (press Esc to cancel)`;
+    if (chatSendBtn) chatSendBtn.textContent = 'SAVE';
+  } else if (chatReplyTo) {
+    chatContextBar.classList.add('show');
+    chatContextBar.classList.remove('editing');
+    chatContextText.textContent = `Replying to ${chatReplyTo.author}: "${chatReplyTo.text.slice(0, 72)}"`;
+    if (chatSendBtn) chatSendBtn.textContent = 'REPLY';
+  } else {
+    chatContextBar.classList.remove('show', 'editing');
+    chatContextText.textContent = '';
+    if (chatSendBtn) chatSendBtn.textContent = 'SEND';
+  }
+}
+
+function clearChatComposerContext() {
+  const wasEditing = Boolean(chatEditingId);
+  chatReplyTo = null;
+  chatEditingId = null;
+  if (wasEditing && chatMsgInput) chatMsgInput.value = '';
+  updateChatContextBar();
+  updateChatCharCounter();
+}
+
+chatContextCancel?.addEventListener('click', () => clearChatComposerContext());
 
 function saveChatSeenId(id) {
   const n = Math.max(chatLastSeenId, Math.floor(Number(id || 0) || 0));
@@ -3935,7 +4335,6 @@ function updateChatFlashState(serverLatestId) {
   const latest = Math.max(chatLoadedLatestId, Math.floor(Number(serverLatestId || 0) || 0));
   if (!chatSeenInit) {
     chatSeenInit = true;
-    // First-time visitor: seed seen marker at current room head so only NEW incoming messages flash the tab!
     if (chatLastSeenId === 0 && latest > 0) saveChatSeenId(latest);
   }
   if (activeTab === 'chat') {
@@ -3966,19 +4365,90 @@ function fmtChatTime(iso) {
   }
 }
 
+function renderChatPinned() {
+  if (!chatPinnedBar || !chatPinnedText) return;
+  if (!chatPinnedMsg) {
+    chatPinnedBar.classList.remove('show');
+    return;
+  }
+  chatPinnedBar.classList.add('show');
+  chatPinnedBar.setAttribute('data-jump-id', String(chatPinnedMsg.id));
+  chatPinnedText.textContent = `${chatPinnedMsg.author}: ${chatPinnedMsg.text}`;
+  if (chatUnpinBtn) chatUnpinBtn.style.display = isBossViewer ? '' : 'none';
+}
+
+function renderChatTyping() {
+  if (!chatTypingBar) return;
+  if (!chatTypers.length) {
+    chatTypingBar.classList.remove('show');
+    chatTypingBar.textContent = '';
+    return;
+  }
+  const label =
+    chatTypers.length === 1
+      ? `${chatTypers[0]} is typing...`
+      : chatTypers.length === 2
+        ? `${chatTypers[0]} & ${chatTypers[1]} are typing...`
+        : `${chatTypers[0]}, ${chatTypers[1]} +${chatTypers.length - 2} are typing...`;
+  chatTypingBar.textContent = label;
+  chatTypingBar.classList.add('show');
+}
+
+function jumpToChatMessage(id) {
+  const el = chatFeedEl?.querySelector(`[data-msg-id="${id}"]`);
+  if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.classList.remove('jump-flash');
+  void el.offsetWidth;
+  el.classList.add('jump-flash');
+  setTimeout(() => el.classList.remove('jump-flash'), 1700);
+}
+
+chatPinnedBar?.addEventListener('click', (e) => {
+  if (e.target?.closest?.('#chatUnpinBtn')) return;
+  const id = Number(chatPinnedBar.getAttribute('data-jump-id') || 0);
+  if (id) jumpToChatMessage(id);
+});
+
+chatUnpinBtn?.addEventListener('click', async (e) => {
+  e.stopPropagation();
+  if (!isBossViewer) return;
+  try {
+    const r = await fetch('/api/chat/pin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: 0, clientId: chatClientId }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok && d?.ok) {
+      chatPinnedMsg = null;
+      chatMessages.forEach((m) => { m.pinned = false; });
+      if (d.rev) chatLoadedRev = Math.max(chatLoadedRev, Number(d.rev));
+      renderChatFeed(false);
+    }
+  } catch {}
+});
+
 function renderChatFeed(forceBottom = false) {
   if (!chatFeedEl) return;
   if (chatClearBtn) chatClearBtn.style.display = isBossViewer ? '' : 'none';
+  renderChatPinned();
+  renderChatTyping();
   if (chatCountMetaEl) {
     chatCountMetaEl.textContent = chatMessages.length
       ? `${chatMessages.length} msg${chatMessages.length === 1 ? '' : 's'}`
       : 'LIVE ROOM';
   }
   if (!chatMessages.length) {
-    chatFeedEl.innerHTML = '<div class="chat-empty">Listener chat is live. Say hey to the room — your message flashes the CHAT tab for everyone tuned in.</div>';
+    chatFeedEl.innerHTML = '<div class="chat-empty">Listener chat is live. Say hey, tapback with emojis, or hit Reply on any message.</div>';
+    if (chatJumpBtn) chatJumpBtn.classList.remove('show');
     return;
   }
-  const nearBottom = forceBottom || (chatFeedEl.scrollHeight - chatFeedEl.scrollTop - chatFeedEl.clientHeight < 64);
+
+  const nearBottom = forceBottom || (chatFeedEl.scrollHeight - chatFeedEl.scrollTop - chatFeedEl.clientHeight < 76);
+  const myHandle = (chatNameInput?.value || '').trim().replace(/^@+/, '').toLowerCase();
+  const nowMs = Date.now();
+
   chatFeedEl.innerHTML = chatMessages
     .map((m) => {
       const badge = m.verifiedFred
@@ -3988,47 +4458,147 @@ function renderChatFeed(forceBottom = false) {
           : m.source === 'x'
             ? '<span class="chat-badge x">X</span>'
             : '';
+      const pinBadge = m.pinned ? '<span class="chat-badge pin">PIN</span>' : '';
       const city = m.city ? `<span class="chat-city">&middot; ${esc(m.city)}</span>` : '';
-      const del = isBossViewer
-        ? `<button type="button" class="chat-del-btn" data-chat-del="${m.id}" title="Delete message">&times;</button>`
+      const avBg = chatAuthorColor(m.author, m.verifiedFred);
+      const avTxt = chatAuthorInitials(m.author, m.verifiedFred);
+
+      const ageMs = nowMs - (Date.parse(m.ts) || nowMs);
+      const canEdit = Boolean(isBossViewer || (m.isMine && ageMs < 5 * 60_000));
+      const canUnsend = Boolean(m.isMine && !isBossViewer);
+      const isTapbackOpen = chatOpenTapbackId === m.id;
+      const myNameMentioned =
+        Boolean(myHandle && myHandle.length >= 2) &&
+        !m.isMine &&
+        (String(m.text || '').toLowerCase().includes('@' + myHandle) ||
+          (m.replyTo && String(m.replyTo.author || '').replace(/^@+/, '').toLowerCase() === myHandle));
+
+      const replyQuoteHtml = m.replyTo
+        ? `<div class="chat-reply-quote" data-jump-parent="${m.replyTo.id}" title="Jump to original message">
+            <span class="chat-reply-who">&#8617; ${esc(m.replyTo.author)}</span>
+            <span class="chat-reply-snip">${esc(m.replyTo.text)}</span>
+          </div>`
         : '';
-      return `<div class="chat-msg${m.verifiedFred ? ' boss' : ''}" data-msg-id="${m.id}">
+
+      const rxList = Array.isArray(m.reactions) ? m.reactions : [];
+      const rxMineSet = new Set(rxList.filter((r) => r.mine).map((r) => r.emoji));
+      const rxHtml = rxList.length
+        ? `<div class="chat-reactions">${rxList
+            .map(
+              (rx) =>
+                `<button type="button" class="chat-rx-pill${rx.mine ? ' mine' : ''}" data-chat-react="${m.id}" data-emoji="${esc(rx.emoji)}" title="Toggle ${esc(rx.emoji)} tapback"><span>${rx.emoji}</span><span class="chat-rx-cnt">${rx.count}</span></button>`,
+            )
+            .join('')}<button type="button" class="chat-rx-add" data-chat-tapback="${m.id}" title="Add emoji tapback">+</button></div>`
+        : '';
+
+      const tapbackBarHtml = isTapbackOpen
+        ? `<div class="tapback-bar" role="toolbar" aria-label="Emoji tapbacks">${(chatTapbackExpanded
+            ? [...CHAT_QUICK_TAPBACKS, ...CHAT_EXTRA_TAPBACKS]
+            : CHAT_QUICK_TAPBACKS
+          )
+            .map(
+              (em) =>
+                `<button type="button" class="tapback-emo${rxMineSet.has(em) ? ' mine' : ''}" data-chat-react="${m.id}" data-emoji="${em}" title="Tapback ${em}">${em}</button>`,
+            )
+            .join('')}${
+            chatTapbackExpanded
+              ? ''
+              : `<button type="button" class="tapback-more-btn" data-tapback-more="${m.id}" title="More emojis">+</button>`
+          }</div>`
+        : '';
+
+      const actionsHtml = `<div class="chat-actions">
+        <button type="button" class="chat-act-btn" data-chat-tapback="${m.id}" title="Tapback emoji">&#128578; React</button>
+        <button type="button" class="chat-act-btn" data-chat-reply="${m.id}" title="Reply">&#8617; Reply</button>
+        ${canEdit ? `<button type="button" class="chat-act-btn" data-chat-edit="${m.id}" title="Edit message">&#9998;</button>` : ''}
+        ${isBossViewer ? `<button type="button" class="chat-act-btn" data-chat-pin="${m.id}" title="${m.pinned ? 'Unpin' : 'Pin message'}">&#128204;</button>` : ''}
+        ${canUnsend ? `<button type="button" class="chat-act-btn danger" data-chat-unsend="${m.id}" title="Unsend your message">&times;</button>` : ''}
+        ${isBossViewer ? `<button type="button" class="chat-del-btn" data-chat-del="${m.id}" title="Delete message">&times;</button>` : ''}
+      </div>`;
+
+      const editedTag = m.editedAt ? '<span class="chat-edited">(edited)</span>' : '';
+      const jumbo = isPureJumboEmoji(m.text) ? ' jumbo-emoji' : '';
+
+      return `<div class="chat-msg${m.verifiedFred ? ' boss' : ''}${myNameMentioned ? ' mention-me' : ''}${isTapbackOpen ? ' tapback-open' : ''}" data-msg-id="${m.id}">
         <div class="chat-msg-top">
-          <span class="chat-author">${esc(m.author || 'Listener')}</span>
-          ${badge}${city}
+          <span class="chat-av" style="background:${avBg}">${esc(avTxt)}</span>
+          <span class="chat-author" data-mention-author="${esc(m.author || 'Listener')}" title="Click to @mention">${esc(m.author || 'Listener')}</span>
+          ${badge}${pinBadge}${city}
           <span class="chat-ts">${esc(fmtChatTime(m.ts))}</span>
-          ${del}
         </div>
-        <div class="chat-body">${linkify(m.text || '', 'sm')}</div>
+        ${replyQuoteHtml}
+        <div class="chat-body${jumbo}">${linkify(m.text || '', 'sm')}${editedTag}</div>
+        ${rxHtml}
+        ${tapbackBarHtml}
+        ${actionsHtml}
       </div>`;
     })
     .join('');
+
   if (nearBottom) {
     chatFeedEl.scrollTop = chatFeedEl.scrollHeight;
+    chatUnseenBelow = 0;
+    if (chatJumpBtn) chatJumpBtn.classList.remove('show');
+  } else if (chatUnseenBelow > 0 && chatJumpBtn) {
+    chatJumpBtn.textContent = `↓ ${chatUnseenBelow} new message${chatUnseenBelow === 1 ? '' : 's'}`;
+    chatJumpBtn.classList.add('show');
   }
 }
+
+chatFeedEl?.addEventListener('scroll', () => {
+  if (!chatFeedEl || !chatJumpBtn) return;
+  if (chatFeedEl.scrollHeight - chatFeedEl.scrollTop - chatFeedEl.clientHeight < 64) {
+    chatUnseenBelow = 0;
+    chatJumpBtn.classList.remove('show');
+  }
+});
+
+chatJumpBtn?.addEventListener('click', () => {
+  if (!chatFeedEl) return;
+  chatFeedEl.scrollTop = chatFeedEl.scrollHeight;
+  chatUnseenBelow = 0;
+  chatJumpBtn.classList.remove('show');
+});
 
 async function fetchChatMessages(fullReload = false) {
   if (chatFetchInFlight) return;
   chatFetchInFlight = true;
   try {
     const since = fullReload ? 0 : chatLoadedLatestId;
-    const r = await fetch(`/api/chat?since=${since}&limit=80`, { cache: 'no-store' });
+    const r = await fetch(`/api/chat?since=${since}&limit=80&cid=${encodeURIComponent(chatClientId)}`, {
+      cache: 'no-store',
+    });
     if (!r.ok) return;
     const d = await r.json();
     if (!d?.ok) return;
     const incoming = Array.isArray(d.messages) ? d.messages : [];
+    const prevMaxId = chatLoadedLatestId;
+    const nearBottomBefore =
+      !chatFeedEl || chatFeedEl.scrollHeight - chatFeedEl.scrollTop - chatFeedEl.clientHeight < 76;
+
     if (fullReload || since === 0) {
       chatMessages = incoming;
     } else if (incoming.length > 0) {
-      const seen = new Set(chatMessages.map((m) => m.id));
+      const idxById = new Map(chatMessages.map((m, i) => [m.id, i]));
       for (const m of incoming) {
-        if (!seen.has(m.id)) chatMessages.push(m);
+        const existingIdx = idxById.get(m.id);
+        if (existingIdx !== undefined) {
+          chatMessages[existingIdx] = m;
+        } else {
+          chatMessages.push(m);
+        }
       }
       if (chatMessages.length > 120) chatMessages = chatMessages.slice(-120);
     }
-    chatLoadedLatestId = Math.max(chatLoadedLatestId, Number(d.latestId || 0) || 0);
-    renderChatFeed(fullReload);
+    chatPinnedMsg = d.pinned || null;
+    chatTypers = Array.isArray(d.typing) ? d.typing : [];
+    const newLatestId = Math.max(chatLoadedLatestId, Number(d.latestId || 0) || 0);
+    if (!fullReload && !nearBottomBefore && newLatestId > prevMaxId) {
+      chatUnseenBelow += Math.max(1, incoming.filter((m) => m.id > prevMaxId).length);
+    }
+    chatLoadedLatestId = newLatestId;
+    chatLoadedRev = Math.max(chatLoadedRev, Number(d.rev || 0) || 0);
+    renderChatFeed(fullReload && prevMaxId === 0);
     updateChatFlashState(chatLoadedLatestId);
   } catch {
   } finally {
@@ -4036,10 +4606,11 @@ async function fetchChatMessages(fullReload = false) {
   }
 }
 
-function syncChatFromNowPlaying(summary) {
+function syncChatFromNowPlaying(summary, chatRev = 0) {
   if (!summary || typeof summary !== 'object') return;
   const latestId = Math.floor(Number(summary.latestId || 0) || 0);
   const count = Math.floor(Number(summary.count || 0) || 0);
+  const rev = Math.floor(Number(chatRev || 0) || 0);
   if (chatClearBtn) chatClearBtn.style.display = isBossViewer ? '' : 'none';
   if (chatNameInput && isBossViewer && !chatNameInput.value) {
     chatNameInput.placeholder = 'Fred (HOST)';
@@ -4047,11 +4618,16 @@ function syncChatFromNowPlaying(summary) {
   updateChatFlashState(latestId);
   if (count === 0 && chatMessages.length > 0) {
     chatMessages = [];
+    chatPinnedMsg = null;
+    chatLoadedRev = Math.max(chatLoadedRev, rev);
     renderChatFeed(true);
     return;
   }
-  // Only fetch incremental messages when new messages arrived or a message was deleted while viewing chat
-  if (latestId > chatLoadedLatestId || (activeTab === 'chat' && count !== chatMessages.length)) {
+  // Full refresh when reactions/edits/pins/deletes bumped chatRev without changing latestId,
+  // or incremental fetch when only new messages arrived.
+  if (rev > chatLoadedRev && activeTab === 'chat') {
+    void fetchChatMessages(true);
+  } else if (latestId > chatLoadedLatestId || (activeTab === 'chat' && count !== chatMessages.length)) {
     void fetchChatMessages(count < chatMessages.length);
   }
 }
@@ -4063,22 +4639,251 @@ function showChatStatus(msg, isErr = true) {
   chatStatusEl.classList.toggle('show', Boolean(msg));
 }
 
-chatFeedEl?.addEventListener('click', async (e) => {
-  const btn = e.target?.closest?.('[data-chat-del]');
-  if (!btn || !isBossViewer) return;
-  const id = Number(btn.getAttribute('data-chat-del') || 0);
-  if (!id) return;
+async function toggleChatTapback(msgId, emoji) {
+  // Optimistic local toggle for instant 0ms tapback feel on desktop + mobile!
+  const target = chatMessages.find((m) => m.id === msgId);
+  if (target) {
+    const rx = Array.isArray(target.reactions) ? [...target.reactions] : [];
+    const idx = rx.findIndex((r) => r.emoji === emoji);
+    if (idx >= 0) {
+      if (rx[idx].mine) {
+        if (rx[idx].count <= 1) rx.splice(idx, 1);
+        else rx[idx] = { ...rx[idx], count: rx[idx].count - 1, mine: false };
+      } else {
+        rx[idx] = { ...rx[idx], count: rx[idx].count + 1, mine: true };
+      }
+    } else {
+      rx.push({ emoji, count: 1, mine: true });
+    }
+    target.reactions = rx;
+  }
+  chatOpenTapbackId = 0;
+  chatTapbackExpanded = false;
+  renderChatFeed(false);
+
   try {
-    const r = await fetch('/api/chat/delete', {
+    const r = await fetch('/api/chat/react', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id }),
+      body: JSON.stringify({ id: msgId, emoji, clientId: chatClientId }),
     });
-    if (r.ok) {
-      chatMessages = chatMessages.filter((m) => m.id !== id);
-      renderChatFeed(false);
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d?.ok) {
+      showChatStatus(d?.error || 'Could not toggle tapback.', true);
+      setTimeout(() => showChatStatus(''), 2500);
+      void fetchChatMessages(true);
+      return;
     }
-  } catch {}
+    if (d.message) {
+      const i = chatMessages.findIndex((m) => m.id === msgId);
+      if (i >= 0) chatMessages[i] = d.message;
+    }
+    if (d.rev) chatLoadedRev = Math.max(chatLoadedRev, Number(d.rev));
+    renderChatFeed(false);
+  } catch {
+    void fetchChatMessages(true);
+  }
+}
+
+chatFeedEl?.addEventListener('click', async (e) => {
+  // 1. Toggle tapback bar on message
+  const tapBtn = e.target?.closest?.('[data-chat-tapback]');
+  if (tapBtn) {
+    e.stopPropagation();
+    const id = Number(tapBtn.getAttribute('data-chat-tapback') || 0);
+    chatOpenTapbackId = chatOpenTapbackId === id ? 0 : id;
+    chatTapbackExpanded = false;
+    renderChatFeed(false);
+    return;
+  }
+
+  // 2. Expand extra tapback emojis
+  const moreBtn = e.target?.closest?.('[data-tapback-more]');
+  if (moreBtn) {
+    e.stopPropagation();
+    chatTapbackExpanded = true;
+    renderChatFeed(false);
+    return;
+  }
+
+  // 3. Apply / toggle an emoji reaction
+  const reactBtn = e.target?.closest?.('[data-chat-react]');
+  if (reactBtn) {
+    e.stopPropagation();
+    const id = Number(reactBtn.getAttribute('data-chat-react') || 0);
+    const emoji = reactBtn.getAttribute('data-emoji') || '';
+    if (id && emoji) void toggleChatTapback(id, emoji);
+    return;
+  }
+
+  // 4. Reply to message
+  const replyBtn = e.target?.closest?.('[data-chat-reply]');
+  if (replyBtn) {
+    e.stopPropagation();
+    const id = Number(replyBtn.getAttribute('data-chat-reply') || 0);
+    const m = chatMessages.find((x) => x.id === id);
+    if (!m) return;
+    chatEditingId = null;
+    chatReplyTo = { id: m.id, author: m.author || 'Listener', text: m.text || '' };
+    chatOpenTapbackId = 0;
+    updateChatContextBar();
+    chatMsgInput?.focus();
+    return;
+  }
+
+  // 5. Jump to quoted parent message
+  const quoteEl = e.target?.closest?.('[data-jump-parent]');
+  if (quoteEl) {
+    const pid = Number(quoteEl.getAttribute('data-jump-parent') || 0);
+    if (pid) jumpToChatMessage(pid);
+    return;
+  }
+
+  // 6. Click author name -> @mention
+  const authorEl = e.target?.closest?.('[data-mention-author]');
+  if (authorEl && chatMsgInput) {
+    const rawName = (authorEl.getAttribute('data-mention-author') || '').replace(/^@+/, '').replace(/\s+/g, '');
+    if (rawName) {
+      const cur = chatMsgInput.value;
+      const prefix = cur && !cur.endsWith(' ') ? ' ' : '';
+      chatMsgInput.value = `${cur}${prefix}@${rawName} `.slice(0, 240);
+      chatMsgInput.focus();
+      updateChatCharCounter();
+    }
+    return;
+  }
+
+  // 7. Edit own message (or Host edit)
+  const editBtn = e.target?.closest?.('[data-chat-edit]');
+  if (editBtn) {
+    const id = Number(editBtn.getAttribute('data-chat-edit') || 0);
+    const m = chatMessages.find((x) => x.id === id);
+    if (!m || !chatMsgInput) return;
+    chatReplyTo = null;
+    chatEditingId = m.id;
+    chatMsgInput.value = m.text || '';
+    updateChatContextBar();
+    updateChatCharCounter();
+    chatMsgInput.focus();
+    return;
+  }
+
+  // 8. Unsend own message
+  const unsendBtn = e.target?.closest?.('[data-chat-unsend]');
+  if (unsendBtn) {
+    const id = Number(unsendBtn.getAttribute('data-chat-unsend') || 0);
+    if (!id) return;
+    try {
+      const r = await fetch('/api/chat/unsend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, clientId: chatClientId }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && d?.ok) {
+        chatMessages = chatMessages.filter((m) => m.id !== id);
+        if (chatPinnedMsg?.id === id) chatPinnedMsg = null;
+        if (d.rev) chatLoadedRev = Math.max(chatLoadedRev, Number(d.rev));
+        renderChatFeed(false);
+      } else {
+        showChatStatus(d?.error || 'Could not unsend message.', true);
+      }
+    } catch {}
+    return;
+  }
+
+  // 9. Pin / Unpin (Verified Fred)
+  const pinBtn = e.target?.closest?.('[data-chat-pin]');
+  if (pinBtn && isBossViewer) {
+    const id = Number(pinBtn.getAttribute('data-chat-pin') || 0);
+    if (!id) return;
+    try {
+      const r = await fetch('/api/chat/pin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, clientId: chatClientId }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && d?.ok) {
+        chatPinnedMsg = d.pinned || null;
+        chatMessages.forEach((m) => { m.pinned = Boolean(d.pinned && m.id === d.pinned.id); });
+        if (d.rev) chatLoadedRev = Math.max(chatLoadedRev, Number(d.rev));
+        renderChatFeed(false);
+      }
+    } catch {}
+    return;
+  }
+
+  // 10. Host delete (Studio Mode)
+  const delBtn = e.target?.closest?.('[data-chat-del]');
+  if (delBtn && isBossViewer) {
+    const id = Number(delBtn.getAttribute('data-chat-del') || 0);
+    if (!id) return;
+    try {
+      const r = await fetch('/api/chat/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id }),
+      });
+      if (r.ok) {
+        chatMessages = chatMessages.filter((m) => m.id !== id);
+        if (chatPinnedMsg?.id === id) chatPinnedMsg = null;
+        renderChatFeed(false);
+      }
+    } catch {}
+  }
+});
+
+// Close open tapback bar or emoji drawer when clicking outside
+document.addEventListener('click', (e) => {
+  if (chatEmojiDrawer?.classList.contains('show') && !e.target?.closest?.('#chatEmojiDrawer, #chatEmojiBtn')) {
+    chatEmojiDrawer.classList.remove('show');
+    chatEmojiBtn?.classList.remove('open');
+  }
+  if (chatOpenTapbackId && !e.target?.closest?.('.tapback-bar, [data-chat-tapback]')) {
+    chatOpenTapbackId = 0;
+    chatTapbackExpanded = false;
+    renderChatFeed(false);
+  }
+});
+
+chatMsgInput?.addEventListener('input', () => {
+  updateChatCharCounter();
+  const now = Date.now();
+  const author = (chatNameInput?.value || '').trim() || (isBossViewer ? 'Fred' : '');
+  if (author && chatMsgInput.value.trim().length > 0 && now - chatLastTypingPing > 3000) {
+    chatLastTypingPing = now;
+    void fetch('/api/chat/typing', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ author, clientId: chatClientId }),
+    }).catch(() => {});
+  }
+});
+
+chatMsgInput?.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    clearChatComposerContext();
+    chatEmojiDrawer?.classList.remove('show');
+    chatEmojiBtn?.classList.remove('open');
+    return;
+  }
+  // Up Arrow in empty composer quick-edits your latest editable message
+  if (e.key === 'ArrowUp' && !chatMsgInput.value.trim() && !chatEditingId) {
+    const nowMs = Date.now();
+    for (let i = chatMessages.length - 1; i >= 0; i--) {
+      const m = chatMessages[i];
+      if (m.isMine && nowMs - (Date.parse(m.ts) || nowMs) < 5 * 60_000) {
+        e.preventDefault();
+        chatReplyTo = null;
+        chatEditingId = m.id;
+        chatMsgInput.value = m.text || '';
+        updateChatContextBar();
+        updateChatCharCounter();
+        break;
+      }
+    }
+  }
 });
 
 chatClearBtn?.addEventListener('click', async () => {
@@ -4087,6 +4892,7 @@ chatClearBtn?.addEventListener('click', async () => {
     const r = await fetch('/api/chat/clear', { method: 'POST' });
     if (r.ok) {
       chatMessages = [];
+      chatPinnedMsg = null;
       renderChatFeed(true);
       showChatStatus('Chat cleared.', false);
       setTimeout(() => showChatStatus(''), 2500);
@@ -4098,20 +4904,62 @@ chatForm?.addEventListener('submit', async (e) => {
   e.preventDefault();
   const text = (chatMsgInput?.value || '').trim();
   if (!text) return;
+
+  // Edit existing message flow
+  if (chatEditingId) {
+    const editId = chatEditingId;
+    if (chatSendBtn) chatSendBtn.disabled = true;
+    showChatStatus('');
+    try {
+      const r = await fetch('/api/chat/edit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: editId, text, clientId: chatClientId }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d?.ok) {
+        showChatStatus(d?.error || 'Could not edit message.', true);
+        return;
+      }
+      if (d.message) {
+        const idx = chatMessages.findIndex((m) => m.id === editId);
+        if (idx >= 0) chatMessages[idx] = d.message;
+        if (chatPinnedMsg?.id === editId) chatPinnedMsg = d.message;
+      }
+      if (d.rev) chatLoadedRev = Math.max(chatLoadedRev, Number(d.rev));
+      clearChatComposerContext();
+      renderChatFeed(false);
+    } catch {
+      showChatStatus('Network error — try again.', true);
+    } finally {
+      if (chatSendBtn) chatSendBtn.disabled = false;
+    }
+    return;
+  }
+
   const fallbackName = (document.getElementById('askName')?.value || '').trim();
   const author = (chatNameInput?.value || '').trim() || fallbackName || (isBossViewer ? 'Fred' : '');
   const city = (document.getElementById('askLoc')?.value || '').trim();
   if (author && chatNameInput) {
     chatNameInput.value = author;
     try { localStorage.setItem('nixfm_chat_name', author); } catch {}
+    chatHandleEditingMobile = false;
+    syncMobileHandleUi();
   }
   if (chatSendBtn) chatSendBtn.disabled = true;
   showChatStatus('');
   try {
+    const payload = {
+      author,
+      city,
+      text,
+      clientId: chatClientId,
+      ...(chatReplyTo ? { replyToId: chatReplyTo.id } : {}),
+    };
     const r = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ author, city, text }),
+      body: JSON.stringify(payload),
     });
     const d = await r.json().catch(() => ({}));
     if (!r.ok || !d?.ok) {
@@ -4119,11 +4967,15 @@ chatForm?.addEventListener('submit', async (e) => {
       return;
     }
     if (chatMsgInput) chatMsgInput.value = '';
+    chatReplyTo = null;
+    updateChatContextBar();
+    updateChatCharCounter();
     if (d.message && !chatMessages.some((m) => m.id === d.message.id)) {
       chatMessages.push(d.message);
       if (chatMessages.length > 120) chatMessages = chatMessages.slice(-120);
     }
     chatLoadedLatestId = Math.max(chatLoadedLatestId, Number(d.latestId || d.message?.id || 0));
+    chatLoadedRev = Math.max(chatLoadedRev, Number(d.rev || 0));
     saveChatSeenId(chatLoadedLatestId);
     renderChatFeed(true);
     updateChatFlashState(chatLoadedLatestId);
@@ -4134,18 +4986,29 @@ chatForm?.addEventListener('submit', async (e) => {
   }
 });
 
+function syncChatLiveTimer() {
+  if (chatLiveTimer) {
+    clearInterval(chatLiveTimer);
+    chatLiveTimer = null;
+  }
+  if (activeTab === 'chat' && !isTvMode) {
+    chatLiveTimer = setInterval(() => {
+      if (activeTab === 'chat' && !document.hidden) {
+        void fetchChatMessages(true);
+      }
+    }, 3500);
+  }
+}
+
 function setTab(name) {
   activeTab = name || 'onair';
   document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.getAttribute('data-tab') === activeTab));
   document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + activeTab));
   if (activeTab === 'listeners' && lastGeo) drawWorldMap(lastGeo);
+  syncChatLiveTimer();
   if (activeTab === 'chat') {
     updateChatFlashState(chatLoadedLatestId);
-    if (chatMessages.length === 0) {
-      void fetchChatMessages(true);
-    } else {
-      renderChatFeed(true);
-    }
+    void fetchChatMessages(true);
     setTimeout(() => { if (!isTvMode && !window.matchMedia('(max-width: 920px)').matches) chatMsgInput?.focus(); }, 30);
   }
 }
@@ -6700,7 +7563,7 @@ async function pollNowPlaying() {
     }
     renderStudioBanner(d.studioBanner || null);
     if (d.liveBooth) renderLiveBoothState(d.liveBooth);
-    if (d.chat) syncChatFromNowPlaying(d.chat);
+    if (d.chat) syncChatFromNowPlaying(d.chat, d.chatRev);
 
     if (d.geo) renderGeoPanel(d.geo, d.listeners, d.channelListeners);
 
