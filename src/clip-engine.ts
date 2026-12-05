@@ -1110,6 +1110,36 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
   .t-spk { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; color: var(--mint); margin-bottom: 2px; }
   .t-spk.host2 { color: var(--amber); }
 
+  /* X / iOS In-App Browser Web Audio Engine (bypasses WKWebView AVPlayer 0.25s audio cutoff!) */
+  .wa-player {
+    display: flex; align-items: center; gap: 10px; padding: 6px 10px;
+    border-radius: 999px; background: rgba(7, 13, 20, 0.92);
+    border: 1px solid rgba(0, 245, 160, 0.42); min-height: 44px;
+  }
+  .wa-play-btn {
+    width: 34px; height: 34px; border-radius: 50%; border: none; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--mint), #00c4cc); color: #04120e;
+    font-size: 14px; font-weight: 900; cursor: pointer; display: inline-flex;
+    align-items: center; justify-content: center; box-shadow: 0 0 12px rgba(0, 245, 160, 0.35);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .wa-play-btn:disabled { opacity: 0.55; cursor: wait; }
+  .wa-mid { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+  .wa-seek {
+    width: 100%; height: 6px; accent-color: var(--mint); cursor: pointer; margin: 0;
+  }
+  .wa-meta {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--muted);
+  }
+  .wa-status { color: var(--mint); font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .inapp-tip {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 4px 9px; border-radius: 7px; background: rgba(255, 184, 77, 0.09);
+    border: 1px solid rgba(255, 184, 77, 0.32); color: #ffd996;
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; line-height: 1.3;
+  }
+
   /* Mobile Portrait (iPhone SE 375px -> iPhone 16 Pro Max 430px -> tablets) */
   @media (max-width: 720px) {
     .shell {
@@ -1184,7 +1214,20 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
       </div>
     </div>
     ${clip.outroBumperTitle ? `<div class="bumpers"><span class="b-pill"><strong>OUTRO:</strong> ${linkifyXHandlesHtml(clip.outroBumperTitle)}</span></div>` : ''}
-    <audio id="clipAudio" controls playsinline preload="metadata" src="${mp3Url}"></audio>
+    <audio id="clipAudio" controls playsinline webkit-playsinline preload="none" src="${mp3Url}"></audio>
+    <div id="waPlayer" class="wa-player" style="display:none">
+      <button type="button" id="waPlayBtn" class="wa-play-btn" aria-label="Play or pause clip">&#9654;</button>
+      <div class="wa-mid">
+        <input type="range" id="waSeek" class="wa-seek" min="0" max="${Math.max(1, Math.round(clip.durationSec * 10) / 10)}" step="0.1" value="0" aria-label="Seek clip playback">
+        <div class="wa-meta">
+          <span id="waTime">0:00 / ${Math.floor(clip.durationSec / 60)}:${String(Math.floor(clip.durationSec % 60)).padStart(2, '0')}</span>
+          <span id="waStatus" class="wa-status">X BROWSER AUDIO READY</span>
+        </div>
+      </div>
+    </div>
+    <div id="inAppTip" class="inapp-tip" style="display:none">
+      <span>X in-app browser mode &middot; For lock-screen play, tap <strong>&middot;&middot;&middot; &rarr; Open in Safari</strong></span>
+    </div>
     <div class="actions">
       <a class="btn primary" href="${escHtml(xShareHref)}" target="_blank" rel="noopener noreferrer">${xPrimaryLabel}</a>
       ${xStatusId ? `<a class="btn" href="${escHtml(xStandaloneUrl)}" target="_blank" rel="noopener noreferrer" title="Open as a standalone X post instead of a reply">NEW POST &#120143;</a>` : ''}
@@ -1206,9 +1249,21 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
 </div>
 <script>
 const lines = ${linesJson};
+const mp3Src = ${JSON.stringify(mp3Url)};
+const expectedDurationSec = ${JSON.stringify(Math.max(1, Number(clip.durationSec) || 1))};
 const audio = document.getElementById('clipAudio');
+const waPlayer = document.getElementById('waPlayer');
+const waPlayBtn = document.getElementById('waPlayBtn');
+const waSeek = document.getElementById('waSeek');
+const waTime = document.getElementById('waTime');
+const waStatus = document.getElementById('waStatus');
+const inAppTip = document.getElementById('inAppTip');
 const tList = document.getElementById('tList');
 const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtClipTime = (sec) => {
+  const n = Math.max(0, Math.floor(Number(sec) || 0));
+  return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+};
 const linkifyX = (raw) => String(raw || '').split(/(https?:\\/\\/[^\\s"'<>]+)/gi).map((part) => {
   if (/^https?:\\/\\//i.test(part)) {
     const u = part.replace(/[.,!?;:)\\]]+$/, '');
@@ -1232,15 +1287,41 @@ if (nativeShareBtn && typeof navigator.share === 'function') {
     navigator.share({ title: ${JSON.stringify(clip.title)}, url: ${JSON.stringify(shareUrl)} }).catch(() => {});
   });
 }
-tList.querySelectorAll('.t-line').forEach((el) => {
-  el.addEventListener('click', () => {
-    audio.currentTime = Number(el.getAttribute('data-start') || 0);
-    audio.play().catch(() => {});
-  });
+
+// Keep all Web Audio state globally anchored so iOS WKWebView never garbage-collects active playback!
+const ua = navigator.userAgent || '';
+const isIos = /iPhone|iPad|iPod/i.test(ua);
+const isInAppWebView =
+  /Twitter|X\\/|FBAN|FBAV|Instagram|TikTok|LinkedInApp|Line\\/|Snapchat/i.test(ua) ||
+  (isIos && !/Safari\\//i.test(ua));
+const clipState = (window.__nixfmClipState = {
+  mode: 'native',
+  ctx: null,
+  rawPromise: null,
+  rawBytes: null,
+  buffer: null,
+  source: null,
+  playing: false,
+  offsetSec: 0,
+  startedAtCtxSec: 0,
+  durationSec: expectedDurationSec,
+  rafId: 0,
+  seeking: false,
+  nativePlayStartedAt: 0,
+  nativeLastUserPauseAt: 0,
+  nativeAutoSwitchCount: 0,
 });
+
+function setIosPlaybackAudioSession() {
+  try {
+    if ('audioSession' in navigator && navigator.audioSession) {
+      navigator.audioSession.type = 'playback';
+    }
+  } catch {}
+}
+
 let lastIdx = -1;
-audio.addEventListener('timeupdate', () => {
-  const t = audio.currentTime;
+function syncTranscriptAt(t) {
   lines.forEach((l, i) => {
     const el = document.getElementById('cl-' + i);
     if (!el) return;
@@ -1248,9 +1329,254 @@ audio.addEventListener('timeupdate', () => {
     el.classList.toggle('active', act);
     if (act && i !== lastIdx) {
       lastIdx = i;
-      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      // Scroll ONLY inside #tList (never el.scrollIntoView, which hijacks X's bottom-sheet WebView!)
+      const top = Math.max(0, el.offsetTop - tList.offsetTop - Math.max(0, (tList.clientHeight - el.clientHeight) * 0.35));
+      try { tList.scrollTo({ top, behavior: 'smooth' }); } catch { tList.scrollTop = top; }
     }
   });
+}
+
+function prefetchClipBytes() {
+  if (!clipState.rawPromise) {
+    clipState.rawPromise = fetch(mp3Src, { credentials: 'same-origin' })
+      .then((r) => {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.arrayBuffer();
+      })
+      .then((ab) => {
+        clipState.rawBytes = ab;
+        if (waStatus && !clipState.playing && !clipState.buffer) {
+          waStatus.textContent = 'TAP PLAY';
+        }
+        return ab;
+      })
+      .catch((err) => {
+        clipState.rawPromise = null;
+        throw err;
+      });
+  }
+  return clipState.rawPromise;
+}
+
+function ensureClipAudioCtxSync() {
+  setIosPlaybackAudioSession();
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  if (!clipState.ctx) {
+    clipState.ctx = new AC();
+    clipState.ctx.onstatechange = () => {
+      if (clipState.playing && clipState.ctx && (clipState.ctx.state === 'suspended' || clipState.ctx.state === 'interrupted')) {
+        clipState.ctx.resume().catch(() => {});
+      }
+    };
+  }
+  if (clipState.ctx.state === 'suspended' || clipState.ctx.state === 'interrupted') {
+    clipState.ctx.resume().catch(() => {});
+  }
+  // 1-sample silent prime buffer synchronously inside the tap gesture unlocks iOS WKWebView audio hardware!
+  try {
+    const silent = clipState.ctx.createBuffer(1, 1, 22050);
+    const pSrc = clipState.ctx.createBufferSource();
+    pSrc.buffer = silent;
+    pSrc.connect(clipState.ctx.destination);
+    pSrc.start(0);
+  } catch {}
+  return clipState.ctx;
+}
+
+function currentWaTime() {
+  if (!clipState.playing || !clipState.ctx) return clipState.offsetSec;
+  return Math.min(clipState.durationSec, Math.max(0, clipState.offsetSec + (clipState.ctx.currentTime - clipState.startedAtCtxSec)));
+}
+
+function updateWaUi(t) {
+  const cur = Math.max(0, Math.min(clipState.durationSec, t));
+  if (waSeek && !clipState.seeking) {
+    waSeek.max = String(Math.max(1, Number(clipState.durationSec.toFixed(1))));
+    waSeek.value = String(Number(cur.toFixed(1)));
+  }
+  if (waTime) waTime.textContent = fmtClipTime(cur) + ' / ' + fmtClipTime(clipState.durationSec);
+  if (waPlayBtn) waPlayBtn.innerHTML = clipState.playing ? '&#9646;&#9646;' : '&#9654;';
+}
+
+function stopWaSource() {
+  if (clipState.rafId) { cancelAnimationFrame(clipState.rafId); clipState.rafId = 0; }
+  if (clipState.source) {
+    try { clipState.source.onended = null; clipState.source.stop(); } catch {}
+    try { clipState.source.disconnect(); } catch {}
+    clipState.source = null;
+  }
+}
+
+function tickWaLoop() {
+  if (!clipState.playing) return;
+  const t = currentWaTime();
+  updateWaUi(t);
+  syncTranscriptAt(t);
+  clipState.rafId = requestAnimationFrame(tickWaLoop);
+}
+
+async function startWaAt(offsetSec) {
+  const ctx = ensureClipAudioCtxSync();
+  if (!ctx) {
+    if (waStatus) waStatus.textContent = 'TAP ··· -> OPEN IN SAFARI';
+    return;
+  }
+  stopWaSource();
+  clipState.offsetSec = Math.max(0, Number(offsetSec) || 0);
+  if (waPlayBtn) waPlayBtn.disabled = true;
+  if (waStatus) waStatus.textContent = clipState.buffer ? 'STARTING...' : 'LOADING AUDIO...';
+  try {
+    if (!clipState.buffer) {
+      const ab = clipState.rawBytes || (await prefetchClipBytes());
+      clipState.buffer = await new Promise((resolve, reject) => {
+        const res = ctx.decodeAudioData(ab.slice(0), resolve, reject);
+        if (res && typeof res.then === 'function') res.then(resolve, reject);
+      });
+      clipState.durationSec = clipState.buffer.duration || expectedDurationSec;
+    }
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+      await ctx.resume();
+    }
+    const startOff = Math.min(Math.max(0, clipState.offsetSec), Math.max(0, clipState.durationSec - 0.05));
+    const src = ctx.createBufferSource();
+    src.buffer = clipState.buffer;
+    src.connect(ctx.destination);
+    src.onended = () => {
+      if (clipState.source !== src) return;
+      clipState.playing = false;
+      clipState.source = null;
+      clipState.offsetSec = 0;
+      if (clipState.rafId) { cancelAnimationFrame(clipState.rafId); clipState.rafId = 0; }
+      if (waStatus) waStatus.textContent = 'FINISHED · TAP TO REPLAY';
+      updateWaUi(0);
+    };
+    clipState.source = src;
+    clipState.offsetSec = startOff;
+    clipState.startedAtCtxSec = ctx.currentTime;
+    clipState.playing = true;
+    src.start(0, startOff);
+    if (waStatus) waStatus.textContent = 'PLAYING';
+    updateWaUi(startOff);
+    tickWaLoop();
+  } catch (err) {
+    clipState.playing = false;
+    if (waStatus) waStatus.textContent = 'TAP ··· -> OPEN IN SAFARI';
+  } finally {
+    if (waPlayBtn) waPlayBtn.disabled = false;
+  }
+}
+
+function pauseWa() {
+  if (!clipState.playing) return;
+  clipState.offsetSec = currentWaTime();
+  clipState.playing = false;
+  stopWaSource();
+  if (waStatus) waStatus.textContent = 'PAUSED';
+  updateWaUi(clipState.offsetSec);
+}
+
+function activateWebAudioMode(autoStartSec = null, reasonNote = '') {
+  if (clipState.mode === 'webaudio') {
+    if (autoStartSec !== null) void startWaAt(autoStartSec);
+    return;
+  }
+  clipState.mode = 'webaudio';
+  try {
+    audio.pause();
+    audio.preload = 'none';
+    audio.removeAttribute('src');
+    audio.load();
+  } catch {}
+  audio.style.display = 'none';
+  if (waPlayer) waPlayer.style.display = 'flex';
+  if (inAppTip) inAppTip.style.display = 'flex';
+  if (reasonNote && waStatus) waStatus.textContent = reasonNote;
+  updateWaUi(autoStartSec !== null ? autoStartSec : 0);
+  void prefetchClipBytes().catch(() => {});
+  if (autoStartSec !== null) {
+    void startWaAt(autoStartSec);
+  }
+}
+
+if (isInAppWebView) {
+  activateWebAudioMode(null, 'LOADING FOR X BROWSER...');
+} else {
+  // Desktop & Safari: load metadata cleanly so duration & scrub bar populate immediately
+  audio.preload = 'metadata';
+}
+
+waPlayBtn?.addEventListener('click', () => {
+  if (clipState.playing) pauseWa();
+  else void startWaAt(clipState.offsetSec);
+});
+waSeek?.addEventListener('input', () => {
+  clipState.seeking = true;
+  const v = Number(waSeek.value || 0);
+  if (waTime) waTime.textContent = fmtClipTime(v) + ' / ' + fmtClipTime(clipState.durationSec);
+});
+waSeek?.addEventListener('change', () => {
+  clipState.seeking = false;
+  const v = Number(waSeek.value || 0);
+  if (clipState.playing) void startWaAt(v);
+  else {
+    clipState.offsetSec = v;
+    updateWaUi(v);
+    syncTranscriptAt(v);
+  }
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && clipState.mode === 'webaudio' && clipState.playing && clipState.ctx) {
+    if (clipState.ctx.state === 'suspended' || clipState.ctx.state === 'interrupted') {
+      clipState.ctx.resume().catch(() => {});
+    }
+  }
+});
+
+tList.querySelectorAll('.t-line').forEach((el) => {
+  el.addEventListener('click', () => {
+    const sec = Number(el.getAttribute('data-start') || 0);
+    if (clipState.mode === 'webaudio') {
+      void startWaAt(sec);
+    } else {
+      setIosPlaybackAudioSession();
+      audio.currentTime = sec;
+      audio.play().catch(() => activateWebAudioMode(sec, 'SWITCHED TO WEB AUDIO'));
+    }
+  });
+});
+
+audio.addEventListener('play', () => {
+  setIosPlaybackAudioSession();
+  clipState.nativePlayStartedAt = Date.now();
+});
+audio.addEventListener('pause', () => {
+  // If native <audio> gets killed by an unrecognized in-app WebView within 1.5s of pressing play,
+  // seamlessly fall back to the Web Audio engine!
+  const elapsedMs = Date.now() - clipState.nativePlayStartedAt;
+  const nearEnd = Number.isFinite(audio.duration) && audio.duration > 2 && audio.currentTime >= audio.duration - 1;
+  if (
+    clipState.mode === 'native' &&
+    isIos &&
+    !nearEnd &&
+    elapsedMs > 40 &&
+    elapsedMs < 1500 &&
+    audio.currentTime < 1.5 &&
+    clipState.nativeAutoSwitchCount === 0
+  ) {
+    clipState.nativeAutoSwitchCount += 1;
+    activateWebAudioMode(null, 'TAP PLAY (COMPAT MODE)');
+  }
+});
+audio.addEventListener('error', () => {
+  if (clipState.mode === 'native') {
+    activateWebAudioMode(null, 'TAP PLAY (COMPAT MODE)');
+  }
+});
+audio.addEventListener('timeupdate', () => {
+  if (clipState.mode !== 'native') return;
+  syncTranscriptAt(audio.currentTime);
 });
 document.getElementById('copyBtn').addEventListener('click', async () => {
   const txt = ${JSON.stringify(shareUrl)};

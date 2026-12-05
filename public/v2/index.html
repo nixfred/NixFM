@@ -3840,7 +3840,7 @@
   </div>
 </div>
 
-<audio id="radioAudio" crossorigin="anonymous" preload="none"></audio>
+<audio id="radioAudio" crossorigin="anonymous" playsinline webkit-playsinline preload="none"></audio>
 
 <script>
 const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
@@ -3889,7 +3889,19 @@ const autoplayHint = document.getElementById('autoplayHint');
 let userPaused = false;
 let unlockArmed = false;
 
+const isIosWebKit =
+  /iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
+  (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+
 function ensureAudioContext() {
+  try {
+    if ('audioSession' in navigator && navigator.audioSession) {
+      navigator.audioSession.type = 'playback';
+    }
+  } catch {}
+  // Never wrap live streaming <audio> in createMediaElementSource on iOS WebKit / X in-app browser:
+  // WebKit suspends/silences MediaElementAudioSourceNode on streams & breaks background/lock-screen audio!
+  if (isIosWebKit) return;
   try {
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -4109,7 +4121,7 @@ function drawViz() {
     let v = 0;
     if (playing && freqData) {
       v = (freqData[i % freqData.length] || 0) / 255;
-    } else if (isTvMode) {
+    } else if (isTvMode || (playing && !freqData)) {
       // Smooth dynamic broadcast meter for headless TV capture (real audio muxed from Icecast)
       const speechGate = 0.55 + 0.45 * Math.sin(tNow * 2.7 + Math.sin(tNow * 1.1));
       const shape = Math.sin((i / bars) * Math.PI);

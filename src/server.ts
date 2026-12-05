@@ -209,10 +209,15 @@ async function serveRangeMediaFile(
   const st = await stat(filePath).catch(() => null);
   if (!st || !st.isFile()) return new Response('Media not found', { status: 404 });
   const size = st.size;
+  const isHead = req.method === 'HEAD';
+  const strongEtag = `"${size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
   const baseHeaders: Record<string, string> = {
     'Content-Type': contentType,
     'Accept-Ranges': 'bytes',
-    'Cache-Control': 'public, max-age=86400',
+    'Cache-Control': 'public, max-age=86400, no-transform',
+    'Content-Encoding': 'identity',
+    ETag: strongEtag,
+    'Last-Modified': st.mtime.toUTCString(),
     'Access-Control-Allow-Origin': '*',
   };
   if (downloadFilename) {
@@ -220,7 +225,7 @@ async function serveRangeMediaFile(
   }
   const rangeResult = computeRangeSlice(req.headers.get('range'), size);
   if (rangeResult.status === 416) {
-    return new Response('Range Not Satisfiable', {
+    return new Response(isHead ? null : 'Range Not Satisfiable', {
       status: 416,
       headers: {
         ...baseHeaders,
@@ -230,7 +235,7 @@ async function serveRangeMediaFile(
   }
   if (rangeResult.status === 206) {
     const { start, end } = rangeResult;
-    return new Response(Bun.file(filePath).slice(start, end + 1), {
+    return new Response(isHead ? null : Bun.file(filePath).slice(start, end + 1), {
       status: 206,
       headers: {
         ...baseHeaders,
@@ -239,7 +244,7 @@ async function serveRangeMediaFile(
       },
     });
   }
-  return new Response(Bun.file(filePath), {
+  return new Response(isHead ? null : Bun.file(filePath), {
     status: 200,
     headers: { ...baseHeaders, 'Content-Length': String(size) },
   });

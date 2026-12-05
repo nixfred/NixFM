@@ -157,11 +157,23 @@ describe('Global Segment X Share Links (buildClipXShare + /clip/:id)', () => {
     expect(html).toContain('href="https://x.com/ArunVPP"');
     expect(html).toContain('<meta name="twitter:creator" content="@ArunVPP">');
     expect((html.match(/const linkifyX\s*=/g) || []).length).toBe(1);
+    // X / iOS in-app browser Web Audio playback engine + iOS silent-switch playback session + container-only scroll
+    expect(html).toContain('id="waPlayer"');
+    expect(html).toContain('isInAppWebView');
+    expect(html).toContain("navigator.audioSession.type = 'playback'");
+    expect(html).toContain('decodeAudioData');
+    expect(html).toContain('tList.scrollTo(');
+    expect(html).not.toContain('el.scrollIntoView(');
     for (const rendered of [html, libHtml]) {
       for (const m of rendered.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)) {
         if (m[1]?.trim()) expect(() => new Function(m[1]!)).not.toThrow();
       }
     }
+    const srv = readFileSync(join(import.meta.dir, 'server.ts'), 'utf8');
+    expect(srv).toContain('ETag: strongEtag');
+    expect(srv).toContain("'Content-Encoding': 'identity'");
+    const idxHtml = readFileSync(join(import.meta.dir, '../public/v2/index.html'), 'utf8');
+    expect(idxHtml).toContain('if (isIosWebKit) return;');
   });
 
   test('Broadcast Library opens in-app without stopping live stream and stays read-only for public listeners', () => {
