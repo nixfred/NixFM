@@ -14,6 +14,7 @@ import {
   StudioLoreJournal,
 } from './cast-lore.ts';
 import { resolveStudioCast } from './cast-routing.ts';
+import { ChatAirTracker } from './chat-air-integration.ts';
 import {
   DEV_BAIT_PROMO_ANGLES,
   updateDevBaitStatus,
@@ -235,6 +236,7 @@ const gimmickEngine = new GimmickEngine(STATE_DIR, Math.max(2, Number(process.en
 const storyArcEngine = new StoryArcEngine(STATE_DIR);
 let storyArcTalkTick = 0;
 const fredMemory = new FredLongTermMemory(STATE_DIR);
+const chatAirTracker = new ChatAirTracker(STATE_DIR);
 const rgms = new RgmsClient();
 const recentStreetVoices: string[] = [];
 
@@ -1429,7 +1431,7 @@ FORMAT RULES (STRICT):
   );
   const liveHexLine = await buildLiveHexPromptLine();
   const larryActivityBlock = isLarryGuest ? await larryActivityFeed.buildPromptBlock('talk').catch(() => '') : '';
-  const [fredMemBlock, rgmsContinuityBlock, rgmsRecent24h, activeStudioBanner] = await Promise.all([
+  const [fredMemBlock, rgmsContinuityBlock, rgmsRecent24h, activeStudioBanner, liveChatWeave] = await Promise.all([
     fredMemory
       .buildPromptBlock(`${topic.title} ${topic.subtitle} ${topic.angle}`, {
         ollamaUrl: OLLAMA_URL,
@@ -1443,6 +1445,9 @@ FORMAT RULES (STRICT):
     }).catch(() => ''),
     rgms.searchSegments({ days: 1, limit: 10 }).catch(() => []),
     readActiveStudioBanner(STATE_DIR).catch(() => null),
+    topic.kind === 'chat-buzz'
+      ? Promise.resolve(null)
+      : chatAirTracker.selectLiveWeaveForTopic(topic).catch(() => null),
   ]);
   const episodeFreshnessBlock = await freshnessEngine.buildEpisodeFreshnessBlock([host1.name, host2.name]).catch(() => '');
   const advanceArcThisShow = storyArcTalkTick % 2 === 0;
@@ -1451,6 +1456,7 @@ FORMAT RULES (STRICT):
     includeArcAdvance: advanceArcThisShow,
   });
   const activeBannerBlock = buildActiveStudioBannerPromptBlock(activeStudioBanner);
+  const liveChatWeaveBlock = liveChatWeave?.promptBlock || '';
   const recentAiredBlock = rgmsRecent24h.length
     ? `\nRECENTLY AIRED ON NIX/FM (DO NOT RECYCLE THESE OPENINGS, JOKES, OR FRAMINGS — MAKE THIS SEGMENT FEEL 100% BRAND NEW, EXCEPT WHEN MAKING AN EXPLICIT RGMS CALLBACK!):\n${rgmsRecent24h
         .slice(0, 8)
@@ -1462,7 +1468,7 @@ FORMAT RULES (STRICT):
   const canonicalFactAnchor = buildCanonicalFactAnchor();
   const user = `${canonicalFactAnchor}
 
-${loreBlock}${arcPacket.promptBlock ? `\n\n${arcPacket.promptBlock}` : ''}${episodeFreshnessBlock ? `\n\n${episodeFreshnessBlock}` : ''}${liveHexLine ? `\n${liveHexLine}` : ''}${larryActivityBlock ? `\n\n${larryActivityBlock}` : ''}${rgmsContinuityBlock ? `\n\n${rgmsContinuityBlock}` : ''}${activeBannerBlock ? `\n\n${activeBannerBlock}` : ''}${fredMemBlock ? `\n\n${fredMemBlock}` : ''}${recentAiredBlock}
+${loreBlock}${arcPacket.promptBlock ? `\n\n${arcPacket.promptBlock}` : ''}${episodeFreshnessBlock ? `\n\n${episodeFreshnessBlock}` : ''}${liveHexLine ? `\n${liveHexLine}` : ''}${larryActivityBlock ? `\n\n${larryActivityBlock}` : ''}${rgmsContinuityBlock ? `\n\n${rgmsContinuityBlock}` : ''}${activeBannerBlock ? `\n\n${activeBannerBlock}` : ''}${liveChatWeaveBlock ? `\n\n${liveChatWeaveBlock}` : ''}${fredMemBlock ? `\n\n${fredMemBlock}` : ''}${recentAiredBlock}
 
 ESTIMATED ON-AIR ATLANTA TIME (rounded to nearest 5 min): ${atlantaNow} Eastern Time (${timeOfDayGuard}; if mentioning time, refer to it casually like "around ${atlantaNow.split(', ').pop()}" rather than claiming an exact minute)
 TOPIC: ${topic.title}
@@ -1529,6 +1535,14 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
     void storyArcEngine
       .recordArcBeatAired(arcPacket.selectedArc.id, [host1.name, host2.name], topic.title, { llmChat: ollamaChat })
       .catch((err) => console.warn(`[story-arc] advance failed: ${(err as Error).message}`));
+  }
+  if (topic.kind !== 'chat-buzz') {
+    await chatAirTracker.recordWovenMessages(liveChatWeave).catch(() => {});
+    if (liveChatWeave?.messages.length) {
+      console.log(
+        `[chat-air] wove ${liveChatWeave.messages.length} live chat comment(s) (${liveChatWeave.matchKind}) into "${topic.title}"`,
+      );
+    }
   }
 
   // Guarantee EVERY single talk/news segment explicitly tells listeners to click the graphic to open the link
@@ -3182,6 +3196,7 @@ async function main() {
   await gimmickEngine.load();
   await storyArcEngine.load();
   await fredMemory.load();
+  await chatAirTracker.load();
   await refreshOmarchyReleases(STATE_DIR).catch(() => {});
   await larryActivityFeed.load();
   await loadShoutoutState();
@@ -3627,6 +3642,7 @@ async function main() {
           await larryMirrorScheduler.recordOtherTalk();
           await roundtableScheduler.recordOtherTalk();
           await gimmickEngine.recordOtherTalk();
+          await chatAirTracker.recordNonTalkSegment();
           lastSegmentWasSpecial = true;
           pendingTopic = null;
           pendingTopicAttempts = 0;
@@ -3637,8 +3653,18 @@ async function main() {
             const rtTopic = roundtableScheduler.nextTopic();
             const rtHosts = rtTopic.preferredHosts || ['Stuart', 'Anna', 'Devon', 'Vera', 'Larry'];
             const rtArcBlock = storyArcEngine.buildMandatoryShowrunnerPacket(rtHosts, { includeArcAdvance: true }).promptBlock;
+            const rtRawWeave = await chatAirTracker
+              .selectLiveWeaveForTopic({
+                title: rtTopic.title,
+                subtitle: rtTopic.premise,
+                angle: rtTopic.premise,
+                facts: rtTopic.angles || [],
+              })
+              .catch(() => null);
+            const rtChatWeave = rtRawWeave?.matchKind === 'topic-related' ? rtRawWeave : null;
             const rtContinuity = [
               rtArcBlock,
+              rtChatWeave?.promptBlock || '',
               await rgms.getContinuityPrompt({
                 hosts: rtHosts,
                 topic: `${rtTopic.title} ${rtTopic.premise}`,
@@ -3652,6 +3678,10 @@ async function main() {
               recordScheduler: roundtableScheduler,
               extraContext: rtContinuity,
             });
+            await chatAirTracker.recordWovenMessages(rtChatWeave).catch(() => {});
+            if (rtChatWeave?.messages.length) {
+              console.log(`[chat-air] wove ${rtChatWeave.messages.length} related chat comment(s) into roundtable "${rtTopic.title}"`);
+            }
             ingestSegmentToRgms(rtMeta);
             await takeoverScheduler.recordNormalTalk();
             await larryDropInScheduler.recordRegularTalk();
@@ -3685,6 +3715,7 @@ async function main() {
             await larryDropInScheduler.recordRegularTalk();
             await deepDiveScheduler.recordOtherTalk();
             await streetAtlScheduler.recordOtherTalk();
+            await chatAirTracker.recordNonTalkSegment();
             lastSegmentWasSpecial = true;
             pendingTopic = null;
             pendingTopicAttempts = 0;
@@ -3714,6 +3745,7 @@ async function main() {
             await larryDropInScheduler.recordRegularTalk();
             await deepDiveScheduler.recordOtherTalk();
             await larryMirrorScheduler.recordOtherTalk();
+            await chatAirTracker.recordNonTalkSegment();
             lastSegmentWasSpecial = false;
             pendingTopic = null;
             pendingTopicAttempts = 0;
@@ -3748,8 +3780,18 @@ async function main() {
             const gArcBlock = storyArcEngine.buildMandatoryShowrunnerPacket([gPair.host1.name, gPair.host2.name], {
               includeArcAdvance: false,
             }).promptBlock;
+            const gRawWeave = await chatAirTracker
+              .selectLiveWeaveForTopic({
+                title: gimmick.title,
+                subtitle: gimmick.premise,
+                angle: gimmick.premise,
+                facts: [gimmick.premise],
+              })
+              .catch(() => null);
+            const gChatWeave = gRawWeave?.matchKind === 'topic-related' ? gRawWeave : null;
             const gContinuity = [
               gArcBlock,
+              gChatWeave?.promptBlock || '',
               await rgms
                 .getContinuityPrompt({
                   hosts: [gPair.host1.name, gPair.host2.name],
@@ -3799,6 +3841,7 @@ async function main() {
             await streetAtlScheduler.recordOtherTalk();
             await larryMirrorScheduler.recordOtherTalk();
             await roundtableScheduler.recordOtherTalk();
+            await chatAirTracker.recordWovenMessages(gChatWeave).catch(() => {});
             lastSegmentWasSpecial = true;
             pendingTopic = null;
             pendingTopicAttempts = 0;
@@ -3816,8 +3859,19 @@ async function main() {
           }
         } else {
           runTakeoverNow = takeoverScheduler.isDue();
+          // Rare juicy-chat segment check: only when eligible (>=10 talks & >=90m cooldown), not after a special,
+          // no poll winner/takeover due, and the showrunner judge scores the live chat >= 8/10!
+          const juicyChat =
+            !pollWinner && !runTakeoverNow && !lastSegmentWasSpecial && chatAirTracker.isJuicySegmentEligible()
+              ? await chatAirTracker.maybeBuildJuicyChatTopic({ ollamaChat }).catch(() => null)
+              : null;
           let topic: TopicBrief;
-          if (pollWinner) {
+          if (juicyChat) {
+            topic = juicyChat.topic;
+            console.log(
+              `[chat-air] RARE JUICY CHAT SEGMENT (score=${juicyChat.score}/10, msgs=${juicyChat.messageIds.length}): "${topic.title}"`,
+            );
+          } else if (pollWinner) {
             console.log(`[poll] listener vote winner: ${pollWinner.label} (${pollWinner.votes} votes)`);
             topic = await harvester.nextTopic(pollWinner.id);
           } else {
@@ -3827,10 +3881,10 @@ async function main() {
               await rm(NEXT_TOPIC_FILE, { force: true }).catch(() => {});
             }
           }
-          pendingTopic = topic;
+          if (!juicyChat) pendingTopic = topic;
           seq += 1;
           await saveSeq(seq);
-          if (!runTakeoverNow && !queuedNextTopic) {
+          if (!runTakeoverNow && !juicyChat && !queuedNextTopic) {
             queuedNextTopic = await harvester.nextTopic().catch(() => null);
             if (queuedNextTopic) {
               await writeFileAtomic(NEXT_TOPIC_FILE, JSON.stringify(queuedNextTopic, null, 2)).catch(() => {});
@@ -3851,9 +3905,13 @@ async function main() {
               await deepDiveScheduler.recordOtherTalk();
               await streetAtlScheduler.recordOtherTalk();
               await larryMirrorScheduler.recordOtherTalk();
+              await chatAirTracker.recordNonTalkSegment();
               lastSegmentWasSpecial = true;
             } else {
               await buildTalkSegment(seq, topic, cast, false, queuedNextTopic?.title, pollWinner?.label);
+              if (juicyChat) {
+                await chatAirTracker.recordJuicySegmentAired(juicyChat.messageIds);
+              }
               await takeoverScheduler.recordNormalTalk();
               await larryDropInScheduler.recordRegularTalk();
               await deepDiveScheduler.recordOtherTalk();
@@ -3861,10 +3919,12 @@ async function main() {
               await larryMirrorScheduler.recordOtherTalk();
               await roundtableScheduler.recordOtherTalk();
               await gimmickEngine.recordOtherTalk();
-              lastSegmentWasSpecial = false;
+              lastSegmentWasSpecial = Boolean(juicyChat);
             }
-            pendingTopic = null;
-            pendingTopicAttempts = 0;
+            if (!juicyChat) {
+              pendingTopic = null;
+              pendingTopicAttempts = 0;
+            }
           } catch (err) {
             if (runTakeoverNow) {
               // Never stall the air queue on a takeover failure; fall back cleanly to normal talk on next tick

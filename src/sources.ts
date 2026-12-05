@@ -118,7 +118,7 @@ function extractSubjectKeys(
 
 export interface TopicBrief {
   id: string;
-  kind: 'portal-website' | 'app-spotlight' | 'cogmesh' | 'github-live' | 'nixnet' | 'b-side' | 'news';
+  kind: 'portal-website' | 'app-spotlight' | 'cogmesh' | 'github-live' | 'nixnet' | 'b-side' | 'news' | 'chat-buzz';
   title: string;
   subtitle: string;
   sourceUrl: string;
