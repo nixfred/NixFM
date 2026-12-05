@@ -17,12 +17,18 @@ NAS_ROOT="${NAS_ROOT:-/home/pi/nas}"
 DST_ROOT="${DST_ROOT:-${NAS_ROOT}/NixFm}"
 KEEP_MP4_HOURS_VM="${KEEP_MP4_HOURS_VM:-24}"
 PRUNE_VM_MP4="${PRUNE_VM_MP4:-1}"
+SYNC_GDRIVE="${SYNC_GDRIVE:-1}"
+NAS_HOST="${NAS_HOST:-nas}"
+NAS_LOCAL_NIXFM="${NAS_LOCAL_NIXFM:-/vol1/1000/NixFm}"
+NAS_RCLONE_CONF="${NAS_RCLONE_CONF:-/data/nas-migration/rclone/rclone.conf}"
+GDRIVE_DEST="${GDRIVE_DEST:-gdrive:NixFm}"
 DRY_RUN=0
 
 for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY_RUN=1 ;;
     --no-prune) PRUNE_VM_MP4=0 ;;
+    --no-gdrive) SYNC_GDRIVE=0 ;;
   esac
 done
 
@@ -303,3 +309,26 @@ MP3_CLIP_TOTAL="$(find "${DST_ROOT}/clips" -type f -name '*.mp3' | wc -l)"
 LIVE_MP4_TOTAL="$(find "${DST_ROOT}/live-sessions" -type f -name '*.mp4' | wc -l)"
 TOTAL_SIZE="$(du -sh "${DST_ROOT}" | awk '{print $1}')"
 echo "[nixfm-archive-media] done: +${EP_NEW} episode files, +${CLIP_NEW} clip files, +${LIVE_NEW} live-session files archived | pruned ${PRUNED_COUNT} VM MP4s ($((PRUNED_BYTES / 1048576)) MB freed) | NAS archive totals: ${EP_TOTAL} episodes, ${MP4_TOTAL} clip MP4s, ${MP3_CLIP_TOTAL} clip MP3s, ${LIVE_MP4_TOTAL} live video sessions (${TOTAL_SIZE})"
+
+# 5. Additive rate-limit-proof mirror from NAS -> Google Drive (gdrive:NixFm, 30 TB Ultra storage).
+#    Runs directly on NAS via rclone copy (bypasses NFS + FUSE VFS 10G cache!) with gentle
+#    4 TPS pacing, 64M chunks, 2 concurrent transfers, 25 MB/s cap, and stop-on-upload-limit.
+#    Non-fatal if Google Drive has a transient WAN blip; retries automatically on the next tick.
+if [[ "${SYNC_GDRIVE}" -eq 1 ]]; then
+  GDRIVE_EXTRA=""
+  [[ "${DRY_RUN}" -eq 1 ]] && GDRIVE_EXTRA="--dry-run"
+  if ssh "${SSH_OPTS[@]}" "${NAS_HOST}" \
+    "flock -n -E 0 /tmp/nixfm-gdrive-copy.lock rclone copy '${NAS_LOCAL_NIXFM}' '${GDRIVE_DEST}' \
+      --config '${NAS_RCLONE_CONF}' \
+      --fast-list --transfers 2 --checkers 4 \
+      --tpslimit 4 --tpslimit-burst 8 \
+      --drive-chunk-size 64M --bwlimit 25M \
+      --drive-stop-on-upload-limit \
+      --exclude '.archive.lock' --exclude '.staging/**' --exclude '.tmp*' \
+      --stats-one-line --stats=30s ${GDRIVE_EXTRA}"; then
+    echo "[nixfm-archive-media] gdrive mirror OK -> ${GDRIVE_DEST} (visible at smb://nas/google/NixFm)"
+  else
+    rc=$?
+    echo "[nixfm-archive-media] WARNING: gdrive mirror exited rc=${rc} (local NAS archive is safe; will retry next cycle)" >&2
+  fi
+fi
