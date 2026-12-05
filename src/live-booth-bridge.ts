@@ -182,13 +182,72 @@ export function buildLiveBoothVideoFfmpegArgs(rawVideoPath: string): string[] {
     'veryfast',
     '-crf',
     '22',
+    // Zero B-frames + constant 15fps CFR eliminates VFR r_frame_rate=25/1 & elst/ctts player desync
+    '-bf',
+    '0',
     '-pix_fmt',
     'yuv420p',
     '-fps_mode',
-    'vfr',
+    'cfr',
+    '-r',
+    '15',
     '-y',
     rawVideoPath,
   ];
+}
+
+export function buildLiveBoothMuxArgs(opts: {
+  rawVideoPath: string;
+  recordMp3Path: string;
+  stagedMp4: string;
+  hasValidAudio: boolean;
+  videoOffsetMs?: number;
+}): string[] {
+  if (!opts.hasValidAudio) {
+    return [
+      'ffmpeg',
+      '-hide_banner',
+      '-loglevel',
+      'warning',
+      '-y',
+      '-i',
+      opts.rawVideoPath,
+      '-c:v',
+      'copy',
+      '-movflags',
+      '+faststart',
+      opts.stagedMp4,
+    ];
+  }
+  const rawOffset = Number(opts.videoOffsetMs || 0);
+  const offsetMs = Number.isFinite(rawOffset) ? Math.max(-2_000, Math.min(2_000, Math.round(rawOffset))) : 0;
+  const args = ['ffmpeg', '-hide_banner', '-loglevel', 'warning', '-y'];
+  if (offsetMs >= 20) {
+    args.push('-itsoffset', (offsetMs / 1000).toFixed(3));
+  }
+  args.push('-i', opts.rawVideoPath);
+  if (offsetMs <= -20) {
+    args.push('-itsoffset', (-offsetMs / 1000).toFixed(3));
+  }
+  args.push(
+    '-i',
+    opts.recordMp3Path,
+    '-map',
+    '0:v:0',
+    '-map',
+    '1:a:0',
+    '-c:v',
+    'copy',
+    '-c:a',
+    'aac',
+    '-b:a',
+    '192k',
+    '-movflags',
+    '+faststart',
+    '-shortest',
+    opts.stagedMp4,
+  );
+  return args;
 }
 
 export function formatMjpegPart(jpeg: Uint8Array, boundary = 'nixfmcam'): Uint8Array {
@@ -237,8 +296,8 @@ interface MjpegSubscriber {
   lastSentAtMs: number;
 }
 
-const MAX_VIDEO_RING_MS = 14_000;
-const MAX_VIDEO_RING_FRAMES = 220;
+const MAX_VIDEO_RING_MS = 16_000;
+const MAX_VIDEO_RING_FRAMES = 240;
 
 export class LiveBoothBridge {
   private readonly cfg: LiveBoothBridgeConfig;
@@ -250,6 +309,8 @@ export class LiveBoothBridge {
   private proc: ReturnType<typeof Bun.spawn> | null = null;
   private videoProc: ReturnType<typeof Bun.spawn> | null = null;
   private startedAtMs = 0;
+  private firstAudioAtMs = 0;
+  private firstVideoAtMs = 0;
   private audioBytesIn = 0;
   private videoFramesRecorded = 0;
   private lastAudioAtMs = 0;
@@ -342,6 +403,8 @@ export class LiveBoothBridge {
     this.proc = proc;
     this.videoProc = null;
     this.startedAtMs = Date.now();
+    this.firstAudioAtMs = 0;
+    this.firstVideoAtMs = 0;
     this.audioBytesIn = 0;
     this.videoFramesRecorded = 0;
     this.lastAudioAtMs = Date.now();
@@ -387,7 +450,9 @@ export class LiveBoothBridge {
     try {
       this.proc.stdin.write(pcmBytes);
       this.audioBytesIn += pcmBytes.byteLength;
-      this.lastAudioAtMs = Date.now();
+      const now = Date.now();
+      if (!this.firstAudioAtMs) this.firstAudioAtMs = now;
+      this.lastAudioAtMs = now;
       return true;
     } catch {
       return false;
@@ -462,6 +527,7 @@ export class LiveBoothBridge {
       this.ensureVideoRecorder();
       if (this.videoProc && this.videoProc.stdin && typeof this.videoProc.stdin !== 'number') {
         try {
+          if (!this.firstVideoAtMs) this.firstVideoAtMs = nowMs;
           this.videoProc.stdin.write(copy);
           this.videoFramesRecorded += 1;
         } catch {}
@@ -568,6 +634,8 @@ export class LiveBoothBridge {
     const audioBytes = this.audioBytesIn;
     const videoFrames = this.videoFramesRecorded;
     const startedMs = this.startedAtMs;
+    const videoOffsetMs =
+      this.firstAudioAtMs && this.firstVideoAtMs ? this.firstVideoAtMs - this.firstAudioAtMs : 0;
 
     this.proc = null;
     this.videoProc = null;
@@ -578,6 +646,8 @@ export class LiveBoothBridge {
     this.activeRawVideoPath = null;
     this.bestSnapshotJpeg = null;
     this.videoFramesRecorded = 0;
+    this.firstAudioAtMs = 0;
+    this.firstVideoAtMs = 0;
 
     const drainMs = Math.max(0, Math.min(10_000, Math.round(Number(opts.drainDelayMs || 0))));
     if (drainMs > 0 && this.videoRing.length > 0 && this.videoSubscribers.size > 0) {
@@ -657,25 +727,13 @@ export class LiveBoothBridge {
         if (hasValidVideo && rawVideoPath) {
           const finalMp4 = join(this.cfg.liveSessionsDir, `${stem}.mp4`);
           const stagedMp4 = join(this.cfg.liveSessionsDir, `.tmp-mux-${stem}.mp4`);
-          const muxArgs = hasValidAudio
-            ? [
-                'ffmpeg', '-hide_banner', '-loglevel', 'warning', '-y',
-                '-i', rawVideoPath,
-                '-i', recordMp3Path,
-                '-map', '0:v:0', '-map', '1:a:0',
-                '-c:v', 'copy',
-                '-c:a', 'aac', '-b:a', '192k',
-                '-movflags', '+faststart',
-                '-shortest',
-                stagedMp4,
-              ]
-            : [
-                'ffmpeg', '-hide_banner', '-loglevel', 'warning', '-y',
-                '-i', rawVideoPath,
-                '-c:v', 'copy',
-                '-movflags', '+faststart',
-                stagedMp4,
-              ];
+          const muxArgs = buildLiveBoothMuxArgs({
+            rawVideoPath,
+            recordMp3Path,
+            stagedMp4,
+            hasValidAudio,
+            videoOffsetMs,
+          });
           const muxProc = Bun.spawn(muxArgs, { stdout: 'ignore', stderr: 'pipe' });
           const [muxCode, muxErr] = await Promise.all([
             muxProc.exited,

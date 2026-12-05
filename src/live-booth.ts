@@ -138,10 +138,11 @@ const DEFAULT_HEARTBEAT_TIMEOUT_MS = 15_000;
 const DEFAULT_STANDBY_TIMEOUT_MS = 10 * 60_000;
 const DEFAULT_WRAPPING_DURATION_MS = 4_000;
 const MAX_HISTORY_ENTRIES = 20;
-// Calibrated live: Browser PCM+WS (~110ms) + low-latency FFmpeg harbor push (50ms) +
-// Liquidsoap input.harbor (800ms) + Edge Icecast 65KB burst->YT/X muxer (2950ms) - video WS/paint (160ms) = 3750ms.
+// Calibrated live:
+//   - YT/X (?tv=1): Liquidsoap input.harbor (1450ms) + Edge Icecast -> nixfm-youtube FFmpeg (2400ms) - video paint (~100ms) = 3750ms.
+//   - Web (radio.nixfred.com): harbor (1450ms) + Edge Icecast 65KB burst (2730ms) + Chrome <audio> buffer (2310ms) + ingest/playback (~510ms) = 7000ms.
 export const DEFAULT_TV_CAM_DELAY_MS = 3750;
-export const DEFAULT_WEB_CAM_DELAY_MS = 4350;
+export const DEFAULT_WEB_CAM_DELAY_MS = 7000;
 
 export function clampSyncDelayMs(raw: unknown, fallback = DEFAULT_TV_CAM_DELAY_MS): number {
   const n = Number(raw);

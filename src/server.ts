@@ -18,6 +18,7 @@ import {
 } from './dev-bait.ts';
 import { readFactCheckStatsFromDisk } from './fact-check.ts';
 import { FredLongTermMemory } from './fred-memory.ts';
+import { ListenerChatStore } from './listener-chat.ts';
 import { isInternalNonListener, ListenerGeoAtlas } from './listener-geo.ts';
 import { extractPublicMentionedSite } from './qa-identity.ts';
 import { RgmsClient } from './rgms-client.ts';
@@ -390,6 +391,8 @@ await mkdir(ART_DIR, { recursive: true });
 
 const geoAtlas = new ListenerGeoAtlas(STATE_DIR);
 await geoAtlas.load();
+const listenerChat = new ListenerChatStore(STATE_DIR);
+await listenerChat.load();
 // Track internal audio relays (e.g. nixfm-youtube FFmpeg Lavf) proxied through /stream.mp3
 // so Icecast's raw listener count doesn't count our own YouTube broadcast relay as a listener.
 let activeInternalStreamRelays = 0;
@@ -1867,6 +1870,92 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       return Response.json({ ok: true, booth: state });
     }
 
+    // === LIVE LISTENER CHAT (CHAT tab in Right Console — flashes on new unread messages!) ===
+    if (path === '/api/chat' && req.method === 'GET') {
+      const since = Number(url.searchParams.get('since') || '0') || 0;
+      const limit = Number(url.searchParams.get('limit') || '80') || 80;
+      const data = listenerChat.list({ since, limit });
+      return Response.json(
+        { ok: true, ...data },
+        { headers: { 'Cache-Control': 'no-cache, no-store', ...CORS_HEADERS } },
+      );
+    }
+
+    if (path === '/api/chat' && req.method === 'POST') {
+      const body = (await req.json().catch(() => ({}))) as {
+        author?: string;
+        city?: string;
+        text?: string;
+        source?: string;
+      };
+      const verifiedFred = isDirectVerifiedFred(req, peerIp);
+      const clientKey = getTrustedClientIp(req, peerIp);
+      const rawAuthor = String(body?.author || '').trim();
+      const rawText = String(body?.text || '').trim();
+      if (!verifiedFred) {
+        const imp = detectFredImpersonator(rawAuthor, rawText);
+        if (imp.isImpersonator) {
+          return Response.json(
+            { ok: false, error: 'Nice try! Only Verified Fred can post as Fred Nix / @nixfred.' },
+            { status: 400, headers: CORS_HEADERS },
+          );
+        }
+      }
+      let city = String(body?.city || '').trim();
+      if (!city) {
+        const cfCity = (req.headers.get('cf-ipcity') || '').trim();
+        const cfReg = (req.headers.get('cf-region-code') || '').trim();
+        const cfCtry = (req.headers.get('cf-ipcountry') || '').trim();
+        if (cfCity) {
+          city = cfCtry === 'US' && cfReg ? `${cfCity}, ${cfReg}` : cfCtry ? `${cfCity}, ${cfCtry}` : cfCity;
+        } else if (verifiedFred) {
+          city = 'Atlanta, GA';
+        }
+      }
+      const res = listenerChat.post({
+        author: rawAuthor,
+        city,
+        text: rawText,
+        source: verifiedFred ? (body?.source as any) || 'studio' : 'web',
+        verifiedFred,
+        clientKey,
+      });
+      if (!res.ok) {
+        return Response.json({ ok: false, error: res.error }, { status: res.status, headers: CORS_HEADERS });
+      }
+      console.log(
+        `[chat] #${res.message.id} ${res.message.verifiedFred ? '[FRED] ' : ''}${res.message.author}${res.message.city ? ` (${res.message.city})` : ''}: ${res.message.text.slice(0, 120)}`,
+      );
+      return Response.json(
+        { ok: true, message: res.message, latestId: res.latestId },
+        { headers: { 'Cache-Control': 'no-cache, no-store', ...CORS_HEADERS } },
+      );
+    }
+
+    if (path === '/api/chat/delete' && req.method === 'POST') {
+      if (!isDirectVerifiedFred(req, peerIp)) {
+        return Response.json({ ok: false, error: 'Studio Mode required.' }, { status: 403, headers: CORS_HEADERS });
+      }
+      const body = (await req.json().catch(() => ({}))) as { id?: number };
+      const deleted = listenerChat.deleteMessage(Number(body?.id || 0));
+      return Response.json(
+        { ok: true, deleted, summary: listenerChat.getSummary() },
+        { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
+      );
+    }
+
+    if (path === '/api/chat/clear' && req.method === 'POST') {
+      if (!isDirectVerifiedFred(req, peerIp)) {
+        return Response.json({ ok: false, error: 'Studio Mode required.' }, { status: 403, headers: CORS_HEADERS });
+      }
+      const removed = listenerChat.clear();
+      console.log(`[chat] Verified Fred cleared listener chat (${removed} messages removed)`);
+      return Response.json(
+        { ok: true, removed, summary: listenerChat.getSummary() },
+        { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
+      );
+    }
+
     // RGMS Public Read-Only Archive Search (search past broadcasts from days ago!)
     if (path === '/api/rgms/search' && req.method === 'GET') {
       const q = (url.searchParams.get('q') || '').trim();
@@ -2794,6 +2883,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           uiVersion: UI_BOOT_VERSION,
           studioBanner: getActiveStudioBanner(),
           liveBooth: liveBooth.getPublicState(),
+          chat: listenerChat.getSummary(),
           bookmarkCount: bmSummary ? bmSummary.count : 0,
           bookmarkedSegmentIds: verifiedFred && bmSummary ? bmSummary.segmentIds : [],
           geo: geoAtlas.getSnapshot(),

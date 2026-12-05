@@ -7,6 +7,8 @@ import {
   FRAME_TYPE_PCM,
   LiveBoothBridge,
   buildLiveBoothFfmpegArgs,
+  buildLiveBoothMuxArgs,
+  buildLiveBoothVideoFfmpegArgs,
   buildLiveSessionStem,
   formatMjpegPart,
   parseLiveBoothBinaryFrame,
@@ -76,6 +78,29 @@ describe('LiveBoothBridge (Real-Time PCM Audio DSP + H.264/AAC MP4 Video Recordi
     const { dateStr, stem } = buildLiveSessionStem('Sunday Builders Club — Live!', 'booth-17964-a1b2c3', new Date('2026-12-05T02:50:00Z'));
     expect(dateStr).toBe('2026-12-04');
     expect(stem).toBe('2026-12-04_2150_sunday-builders-club-live_64a1b2c3');
+
+    // Video recorder must emit universal CFR 15fps with zero B-frames (prevents VFR player desync)
+    const vidArgs = buildLiveBoothVideoFfmpegArgs('/tmp/raw.mp4');
+    expect(vidArgs).toContain('-fps_mode');
+    expect(vidArgs[vidArgs.indexOf('-fps_mode') + 1]).toBe('cfr');
+    expect(vidArgs).toContain('-bf');
+    expect(vidArgs[vidArgs.indexOf('-bf') + 1]).toBe('0');
+    expect(vidArgs).toContain('-r');
+    expect(vidArgs[vidArgs.indexOf('-r') + 1]).toBe('15');
+
+    // Mux applies exact -itsoffset when video starts slightly after audio
+    const muxPos = buildLiveBoothMuxArgs({
+      rawVideoPath: '/tmp/v.mp4',
+      recordMp3Path: '/tmp/a.mp3',
+      stagedMp4: '/tmp/out.mp4',
+      hasValidAudio: true,
+      videoOffsetMs: 140,
+    });
+    const offIdx = muxPos.indexOf('-itsoffset');
+    expect(offIdx).toBeGreaterThan(0);
+    expect(muxPos[offIdx + 1]).toBe('0.140');
+    expect(muxPos[offIdx + 2]).toBe('-i');
+    expect(muxPos[offIdx + 3]).toBe('/tmp/v.mp4');
   });
 
   test('streams MJPEG camera frames to live subscribers and clears cleanly on stop', async () => {
@@ -243,9 +268,9 @@ describe('LiveBoothBridge (Real-Time PCM Audio DSP + H.264/AAC MP4 Video Recordi
       const mp4Stat = await stat(join(sessionsDir, res.sessionMp4File!));
       expect(mp4Stat.size).toBeGreaterThan(2_000);
 
-      // Verify muxed MP4 genuinely contains BOTH an H.264 video stream and an AAC audio stream!
+      // Verify muxed MP4 genuinely contains BOTH a CFR 15fps H.264 video stream and an AAC audio stream!
       const probe = Bun.spawn(
-        ['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type,codec_name', '-of', 'json', join(sessionsDir, res.sessionMp4File!)],
+        ['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type,codec_name,r_frame_rate,avg_frame_rate', '-of', 'json', join(sessionsDir, res.sessionMp4File!)],
         { stdout: 'pipe', stderr: 'ignore' },
       );
       const probeJson = JSON.parse(await new Response(probe.stdout).text());
@@ -253,6 +278,8 @@ describe('LiveBoothBridge (Real-Time PCM Audio DSP + H.264/AAC MP4 Video Recordi
       const codecs = (probeJson.streams || []).map((s: any) => `${s.codec_type}:${s.codec_name}`);
       expect(codecs).toContain('video:h264');
       expect(codecs).toContain('audio:aac');
+      const vStream = (probeJson.streams || []).find((s: any) => s.codec_type === 'video');
+      expect(vStream?.r_frame_rate).toBe('15/1');
 
       const metaFile = files.find((f) => f.endsWith('.json'))!;
       const meta = JSON.parse(await readFile(join(sessionsDir, metaFile), 'utf8'));

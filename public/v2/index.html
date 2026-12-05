@@ -742,20 +742,116 @@
     min-height: 0; min-width: 0; overflow: hidden; backdrop-filter: blur(12px);
   }
   .tab-bar {
-    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px;
     background: rgba(7, 11, 16, 0.65); border: 1px solid var(--border);
     border-radius: 9px; padding: 4px; flex-shrink: 0;
   }
   .tab-btn {
     border: none; border-radius: 6px; background: transparent; color: var(--muted);
-    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 800;
-    padding: 7px 6px; cursor: pointer; letter-spacing: 0.3px; white-space: nowrap;
-    transition: background .15s, color .15s;
+    font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 800;
+    padding: 7px 4px; cursor: pointer; letter-spacing: 0.25px; white-space: nowrap;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    transition: background .15s, color .15s, box-shadow .15s;
   }
   .tab-btn.active {
     background: rgba(0, 245, 160, 0.15); color: var(--mint);
     box-shadow: inset 0 0 0 1px rgba(0, 245, 160, 0.38);
   }
+  @keyframes chatTabFlash {
+    0%, 100% {
+      background: rgba(0, 245, 160, 0.12);
+      color: #d7fff0;
+      box-shadow: inset 0 0 0 1px rgba(0, 245, 160, 0.45), 0 0 6px rgba(0, 245, 160, 0.22);
+    }
+    50% {
+      background: rgba(255, 184, 77, 0.32);
+      color: #fff6dc;
+      box-shadow: inset 0 0 0 1px rgba(255, 184, 77, 0.92), 0 0 14px rgba(255, 184, 77, 0.55);
+    }
+  }
+  .tab-btn.chat-flash {
+    animation: chatTabFlash 1.1s ease-in-out infinite;
+  }
+  .chat-unread-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 16px; height: 15px; padding: 0 4px; border-radius: 999px;
+    background: var(--amber); color: #071017;
+    font-family: 'JetBrains Mono', monospace; font-size: 9.5px; font-weight: 900; line-height: 1;
+    box-shadow: 0 0 8px rgba(255, 184, 77, 0.6);
+  }
+  .chat-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0;
+    padding-bottom: 5px; border-bottom: 1px solid rgba(36, 62, 86, 0.55);
+  }
+  .chat-head-left {
+    display: flex; align-items: center; gap: 7px; min-width: 0;
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 800; color: var(--mint);
+    letter-spacing: 0.4px;
+  }
+  .chat-live-dot {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--mint);
+    box-shadow: 0 0 8px var(--mint); flex-shrink: 0;
+  }
+  .chat-head-meta { color: var(--muted); font-weight: 700; font-size: 9.5px; }
+  .chat-msg {
+    background: rgba(11, 18, 28, 0.72); border: 1px solid rgba(36, 62, 86, 0.52);
+    border-radius: 9px; padding: 7px 10px; display: flex; flex-direction: column; gap: 3px;
+  }
+  .chat-msg.boss {
+    background: rgba(255, 184, 77, 0.09); border-color: rgba(255, 184, 77, 0.48);
+  }
+  .chat-msg-top {
+    display: flex; align-items: center; gap: 6px; min-width: 0;
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+  }
+  .chat-author { font-weight: 800; color: #e8f5ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chat-msg.boss .chat-author { color: var(--amber); }
+  .chat-badge {
+    font-size: 8.5px; font-weight: 900; padding: 1px 5px; border-radius: 4px;
+    letter-spacing: 0.4px; flex-shrink: 0;
+  }
+  .chat-badge.host { background: rgba(255, 184, 77, 0.22); color: #ffd485; border: 1px solid rgba(255, 184, 77, 0.55); }
+  .chat-badge.yt { background: rgba(255, 77, 106, 0.2); color: #ff8fa3; border: 1px solid rgba(255, 77, 106, 0.45); }
+  .chat-badge.x { background: rgba(0, 196, 204, 0.16); color: #7ceeff; border: 1px solid rgba(0, 196, 204, 0.4); }
+  .chat-city { color: var(--muted); font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chat-ts { margin-left: auto; color: #6e889e; font-size: 9px; flex-shrink: 0; }
+  .chat-del-btn {
+    border: none; background: transparent; color: #7c95aa; cursor: pointer; font-size: 11px;
+    line-height: 1; padding: 0 3px; border-radius: 4px; flex-shrink: 0;
+  }
+  .chat-del-btn:hover { color: #ff6b81; background: rgba(255, 77, 106, 0.15); }
+  .chat-body {
+    font-size: 12.5px; line-height: 1.38; color: #dcebf7; word-break: break-word;
+  }
+  .chat-body a { color: var(--teal); text-decoration: underline; }
+  .chat-empty {
+    margin: auto; text-align: center; padding: 24px 16px; color: var(--muted);
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 1.55;
+  }
+  .chat-composer {
+    display: flex; align-items: center; gap: 6px; flex-shrink: 0;
+    padding-top: 6px; border-top: 1px solid rgba(36, 62, 86, 0.55);
+  }
+  .chat-inp {
+    background: rgba(7, 12, 18, 0.85); border: 1px solid var(--border); border-radius: 7px;
+    color: #eaf6ff; font-family: inherit; font-size: 12px; padding: 7px 9px; outline: none; min-width: 0;
+  }
+  .chat-inp:focus { border-color: var(--mint); box-shadow: 0 0 0 2px rgba(0, 245, 160, 0.14); }
+  .chat-name-inp { width: 112px; flex-shrink: 0; font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+  .chat-msg-inp { flex: 1; }
+  .chat-send-btn {
+    border: 1px solid rgba(0, 245, 160, 0.5); background: rgba(0, 245, 160, 0.16); color: var(--mint);
+    font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 800;
+    padding: 7px 12px; border-radius: 7px; cursor: pointer; flex-shrink: 0; letter-spacing: 0.3px;
+    transition: background .15s, border-color .15s;
+  }
+  .chat-send-btn:hover { background: rgba(0, 245, 160, 0.28); border-color: var(--mint); }
+  .chat-send-btn:disabled { opacity: 0.5; cursor: wait; }
+  .chat-status {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--amber);
+    min-height: 0; line-height: 1.25; flex-shrink: 0; display: none;
+  }
+  .chat-status.show { display: block; }
   .tab-panel { display: none; flex-direction: column; gap: 9px; flex: 1; min-height: 0; min-width: 0; overflow: hidden; }
   .tab-panel.active { display: flex; }
 
@@ -1467,7 +1563,8 @@
     .pipe-ticker { display: none; }
 
     .stage-right { flex: 1; padding: 8px; gap: 7px; }
-    .tab-btn { font-size: 10px; padding: 6px 4px; }
+    .tab-btn { font-size: 9.5px; padding: 6px 2px; gap: 3px; }
+    .chat-name-inp { width: 84px; }
     .booth-label { display: none; }
     .host-av { width: 28px; height: 28px; }
     .host-chip-role { display: none; }
@@ -1584,6 +1681,8 @@
   body.tv-mode .vol-wrap,
   body.tv-mode .vol-box,
   body.tv-mode .action-dock,
+  body.tv-mode .chat-composer,
+  body.tv-mode #chatClearBtn,
   body.tv-mode .react-row { display: none !important; }
   body.tv-mode .tv-cta-pill { display: inline-flex !important; }
   .tv-cta-pill {
@@ -2527,8 +2626,9 @@
     <section class="stage-right">
       <nav class="tab-bar" role="tablist">
         <button type="button" class="tab-btn active" data-tab="onair">ON AIR</button>
+        <button type="button" class="tab-btn" data-tab="chat" id="chatTabBtn">CHAT<span id="chatUnreadBadge" class="chat-unread-badge" style="display:none">0</span></button>
         <button type="button" class="tab-btn" data-tab="listeners">LISTENERS</button>
-        <button type="button" class="tab-btn" data-tab="crew">THE CREW (9)</button>
+        <button type="button" class="tab-btn" data-tab="crew">CREW (9)</button>
         <button type="button" class="tab-btn" data-tab="upnext">UP NEXT</button>
       </nav>
 
@@ -2540,6 +2640,27 @@
           <button type="button" id="showNotesBtn" class="pill-btn" style="padding:4px 9px;font-size:10px" title="Key takeaways &amp; links mentioned in this segment">NOTES</button>
         </div>
         <div id="transcriptList" class="scroll-box"></div>
+      </div>
+
+      <!-- TAB 2: LIVE LISTENER CHAT (SCROLLS IN PLACE; TAB FLASHES ON UNREAD MESSAGES!) -->
+      <div id="tab-chat" class="tab-panel">
+        <div class="chat-head">
+          <div class="chat-head-left">
+            <span class="chat-live-dot"></span>
+            <span>LISTENER CHAT</span>
+            <span id="chatCountMeta" class="chat-head-meta">LIVE ROOM</span>
+          </div>
+          <button type="button" id="chatClearBtn" class="pill-btn" style="display:none;padding:3px 8px;font-size:9.5px" title="Clear chat room (Studio Mode only)">CLEAR</button>
+        </div>
+        <div id="chatFeed" class="scroll-box">
+          <div class="chat-empty">Listener chat is live. Say hey to the room — your message flashes the CHAT tab for everyone tuned in.</div>
+        </div>
+        <div id="chatStatus" class="chat-status" role="status" aria-live="polite"></div>
+        <form id="chatForm" class="chat-composer" autocomplete="off">
+          <input id="chatNameInput" class="chat-inp chat-name-inp" type="text" maxlength="28" placeholder="Your handle" aria-label="Chat handle">
+          <input id="chatMsgInput" class="chat-inp chat-msg-inp" type="text" maxlength="240" placeholder="Drop a message in listener chat..." aria-label="Chat message">
+          <button id="chatSendBtn" type="submit" class="chat-send-btn">SEND</button>
+        </form>
       </div>
 
       <!-- TAB 2: GLOBAL LISTENER ATLAS (LIVE + PREVIOUS!) -->
@@ -3548,11 +3669,266 @@ function drawViz() {
 }
 drawViz();
 
-// === TABS ===
+// === TABS & LIVE LISTENER CHAT ===
+let activeTab = 'onair';
+const chatTabBtn = document.getElementById('chatTabBtn');
+const chatUnreadBadge = document.getElementById('chatUnreadBadge');
+const chatFeedEl = document.getElementById('chatFeed');
+const chatCountMetaEl = document.getElementById('chatCountMeta');
+const chatClearBtn = document.getElementById('chatClearBtn');
+const chatStatusEl = document.getElementById('chatStatus');
+const chatForm = document.getElementById('chatForm');
+const chatNameInput = document.getElementById('chatNameInput');
+const chatMsgInput = document.getElementById('chatMsgInput');
+const chatSendBtn = document.getElementById('chatSendBtn');
+
+let chatMessages = [];
+let chatLoadedLatestId = 0;
+let chatSeenInit = false;
+let chatLastSeenId = (() => {
+  try {
+    const v = Number(localStorage.getItem('nixfm_chat_seen_id') || '0');
+    return Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+  } catch {
+    return 0;
+  }
+})();
+let chatFetchInFlight = false;
+
+try {
+  const savedHandle = localStorage.getItem('nixfm_chat_name') || '';
+  if (savedHandle && chatNameInput && !chatNameInput.value) chatNameInput.value = savedHandle;
+} catch {}
+chatNameInput?.addEventListener('change', () => {
+  try {
+    const v = chatNameInput.value.trim();
+    if (v) localStorage.setItem('nixfm_chat_name', v);
+  } catch {}
+});
+
+function saveChatSeenId(id) {
+  const n = Math.max(chatLastSeenId, Math.floor(Number(id || 0) || 0));
+  chatLastSeenId = n;
+  try { localStorage.setItem('nixfm_chat_seen_id', String(n)); } catch {}
+}
+
+function updateChatFlashState(serverLatestId) {
+  const latest = Math.max(chatLoadedLatestId, Math.floor(Number(serverLatestId || 0) || 0));
+  if (!chatSeenInit) {
+    chatSeenInit = true;
+    // First-time visitor: seed seen marker at current room head so only NEW incoming messages flash the tab!
+    if (chatLastSeenId === 0 && latest > 0) saveChatSeenId(latest);
+  }
+  if (activeTab === 'chat') {
+    if (latest > chatLastSeenId) saveChatSeenId(latest);
+    chatTabBtn?.classList.remove('chat-flash');
+    if (chatUnreadBadge) chatUnreadBadge.style.display = 'none';
+    return;
+  }
+  const unread = Math.max(0, latest - chatLastSeenId);
+  if (unread > 0) {
+    chatTabBtn?.classList.add('chat-flash');
+    if (chatUnreadBadge) {
+      chatUnreadBadge.textContent = unread > 99 ? '99+' : String(unread);
+      chatUnreadBadge.style.display = 'inline-flex';
+    }
+  } else {
+    chatTabBtn?.classList.remove('chat-flash');
+    if (chatUnreadBadge) chatUnreadBadge.style.display = 'none';
+  }
+}
+
+function fmtChatTime(iso) {
+  try {
+    const d = new Date(iso);
+    return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  } catch {
+    return '';
+  }
+}
+
+function renderChatFeed(forceBottom = false) {
+  if (!chatFeedEl) return;
+  if (chatClearBtn) chatClearBtn.style.display = isBossViewer ? '' : 'none';
+  if (chatCountMetaEl) {
+    chatCountMetaEl.textContent = chatMessages.length
+      ? `${chatMessages.length} msg${chatMessages.length === 1 ? '' : 's'}`
+      : 'LIVE ROOM';
+  }
+  if (!chatMessages.length) {
+    chatFeedEl.innerHTML = '<div class="chat-empty">Listener chat is live. Say hey to the room — your message flashes the CHAT tab for everyone tuned in.</div>';
+    return;
+  }
+  const nearBottom = forceBottom || (chatFeedEl.scrollHeight - chatFeedEl.scrollTop - chatFeedEl.clientHeight < 64);
+  chatFeedEl.innerHTML = chatMessages
+    .map((m) => {
+      const badge = m.verifiedFred
+        ? '<span class="chat-badge host">HOST</span>'
+        : m.source === 'yt'
+          ? '<span class="chat-badge yt">YT</span>'
+          : m.source === 'x'
+            ? '<span class="chat-badge x">X</span>'
+            : '';
+      const city = m.city ? `<span class="chat-city">&middot; ${esc(m.city)}</span>` : '';
+      const del = isBossViewer
+        ? `<button type="button" class="chat-del-btn" data-chat-del="${m.id}" title="Delete message">&times;</button>`
+        : '';
+      return `<div class="chat-msg${m.verifiedFred ? ' boss' : ''}" data-msg-id="${m.id}">
+        <div class="chat-msg-top">
+          <span class="chat-author">${esc(m.author || 'Listener')}</span>
+          ${badge}${city}
+          <span class="chat-ts">${esc(fmtChatTime(m.ts))}</span>
+          ${del}
+        </div>
+        <div class="chat-body">${linkify(m.text || '', 'sm')}</div>
+      </div>`;
+    })
+    .join('');
+  if (nearBottom) {
+    chatFeedEl.scrollTop = chatFeedEl.scrollHeight;
+  }
+}
+
+async function fetchChatMessages(fullReload = false) {
+  if (chatFetchInFlight) return;
+  chatFetchInFlight = true;
+  try {
+    const since = fullReload ? 0 : chatLoadedLatestId;
+    const r = await fetch(`/api/chat?since=${since}&limit=80`, { cache: 'no-store' });
+    if (!r.ok) return;
+    const d = await r.json();
+    if (!d?.ok) return;
+    const incoming = Array.isArray(d.messages) ? d.messages : [];
+    if (fullReload || since === 0) {
+      chatMessages = incoming;
+    } else if (incoming.length > 0) {
+      const seen = new Set(chatMessages.map((m) => m.id));
+      for (const m of incoming) {
+        if (!seen.has(m.id)) chatMessages.push(m);
+      }
+      if (chatMessages.length > 120) chatMessages = chatMessages.slice(-120);
+    }
+    chatLoadedLatestId = Math.max(chatLoadedLatestId, Number(d.latestId || 0) || 0);
+    renderChatFeed(fullReload);
+    updateChatFlashState(chatLoadedLatestId);
+  } catch {
+  } finally {
+    chatFetchInFlight = false;
+  }
+}
+
+function syncChatFromNowPlaying(summary) {
+  if (!summary || typeof summary !== 'object') return;
+  const latestId = Math.floor(Number(summary.latestId || 0) || 0);
+  const count = Math.floor(Number(summary.count || 0) || 0);
+  if (chatClearBtn) chatClearBtn.style.display = isBossViewer ? '' : 'none';
+  if (chatNameInput && isBossViewer && !chatNameInput.value) {
+    chatNameInput.placeholder = 'Fred (HOST)';
+  }
+  updateChatFlashState(latestId);
+  if (count === 0 && chatMessages.length > 0) {
+    chatMessages = [];
+    renderChatFeed(true);
+    return;
+  }
+  // Only fetch incremental messages when new messages arrived or a message was deleted while viewing chat
+  if (latestId > chatLoadedLatestId || (activeTab === 'chat' && count !== chatMessages.length)) {
+    void fetchChatMessages(count < chatMessages.length);
+  }
+}
+
+function showChatStatus(msg, isErr = true) {
+  if (!chatStatusEl) return;
+  chatStatusEl.textContent = msg || '';
+  chatStatusEl.style.color = isErr ? '#ffb84d' : '#00f5a0';
+  chatStatusEl.classList.toggle('show', Boolean(msg));
+}
+
+chatFeedEl?.addEventListener('click', async (e) => {
+  const btn = e.target?.closest?.('[data-chat-del]');
+  if (!btn || !isBossViewer) return;
+  const id = Number(btn.getAttribute('data-chat-del') || 0);
+  if (!id) return;
+  try {
+    const r = await fetch('/api/chat/delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id }),
+    });
+    if (r.ok) {
+      chatMessages = chatMessages.filter((m) => m.id !== id);
+      renderChatFeed(false);
+    }
+  } catch {}
+});
+
+chatClearBtn?.addEventListener('click', async () => {
+  if (!isBossViewer) return;
+  try {
+    const r = await fetch('/api/chat/clear', { method: 'POST' });
+    if (r.ok) {
+      chatMessages = [];
+      renderChatFeed(true);
+      showChatStatus('Chat cleared.', false);
+      setTimeout(() => showChatStatus(''), 2500);
+    }
+  } catch {}
+});
+
+chatForm?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = (chatMsgInput?.value || '').trim();
+  if (!text) return;
+  const fallbackName = (document.getElementById('askName')?.value || '').trim();
+  const author = (chatNameInput?.value || '').trim() || fallbackName || (isBossViewer ? 'Fred' : '');
+  const city = (document.getElementById('askLoc')?.value || '').trim();
+  if (author && chatNameInput) {
+    chatNameInput.value = author;
+    try { localStorage.setItem('nixfm_chat_name', author); } catch {}
+  }
+  if (chatSendBtn) chatSendBtn.disabled = true;
+  showChatStatus('');
+  try {
+    const r = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ author, city, text }),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d?.ok) {
+      showChatStatus(d?.error || 'Could not send message.', true);
+      return;
+    }
+    if (chatMsgInput) chatMsgInput.value = '';
+    if (d.message && !chatMessages.some((m) => m.id === d.message.id)) {
+      chatMessages.push(d.message);
+      if (chatMessages.length > 120) chatMessages = chatMessages.slice(-120);
+    }
+    chatLoadedLatestId = Math.max(chatLoadedLatestId, Number(d.latestId || d.message?.id || 0));
+    saveChatSeenId(chatLoadedLatestId);
+    renderChatFeed(true);
+    updateChatFlashState(chatLoadedLatestId);
+  } catch {
+    showChatStatus('Network error — try again.', true);
+  } finally {
+    if (chatSendBtn) chatSendBtn.disabled = false;
+  }
+});
+
 function setTab(name) {
-  document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.getAttribute('data-tab') === name));
-  document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + name));
-  if (name === 'listeners' && lastGeo) drawWorldMap(lastGeo);
+  activeTab = name || 'onair';
+  document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b.getAttribute('data-tab') === activeTab));
+  document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === 'tab-' + activeTab));
+  if (activeTab === 'listeners' && lastGeo) drawWorldMap(lastGeo);
+  if (activeTab === 'chat') {
+    updateChatFlashState(chatLoadedLatestId);
+    if (chatMessages.length === 0) {
+      void fetchChatMessages(true);
+    } else {
+      renderChatFeed(true);
+    }
+    setTimeout(() => { if (!isTvMode) chatMsgInput?.focus(); }, 30);
+  }
 }
 document.querySelectorAll('.tab-btn').forEach((b) => {
   b.addEventListener('click', () => setTab(b.getAttribute('data-tab') || 'onair'));
@@ -4840,7 +5216,7 @@ document.querySelectorAll('[data-lb-sync]').forEach((btn) => {
     const kind = btn.getAttribute('data-lb-sync');
     const delta = Number(btn.getAttribute('data-lb-delta') || 0);
     const curTv = Number(activeLiveBooth?.tvCamDelayMs ?? 3750);
-    const curWeb = Number(activeLiveBooth?.webCamDelayMs ?? 4350);
+    const curWeb = Number(activeLiveBooth?.webCamDelayMs ?? 7000);
     const body = kind === 'tv'
       ? { tvCamDelayMs: Math.max(0, Math.min(10000, curTv + delta)) }
       : { webCamDelayMs: Math.max(0, Math.min(10000, curWeb + delta)) };
@@ -4892,6 +5268,7 @@ let lbLastPeakDb = -60;
 let lbWs = null;
 let lbAudioPumping = false;
 let lbCamTimer = null;
+let lbCamWorker = null;
 let lbCamCanvas = null;
 let lbCamBusy = false;
 let lbSavedRadioMuted = null;
@@ -4949,6 +5326,10 @@ function renderVuSegments(db) {
 
 function stopCamPump() {
   if (lbCamTimer) { clearInterval(lbCamTimer); lbCamTimer = null; }
+  if (lbCamWorker) {
+    try { lbCamWorker.terminate(); } catch {}
+    lbCamWorker = null;
+  }
   lbCamBusy = false;
 }
 
@@ -5125,7 +5506,7 @@ function startCamPump() {
   }
   const ctx2d = lbCamCanvas.getContext('2d');
   if (!ctx2d) return;
-  lbCamTimer = setInterval(() => {
+  const pumpOneCamFrame = () => {
     if (lbCamBusy || !lbWs || lbWs.readyState !== WebSocket.OPEN || !lbCamPreview.videoWidth) return;
     lbCamBusy = true;
     try {
@@ -5142,7 +5523,17 @@ function startCamPump() {
     } catch {
       lbCamBusy = false;
     }
-  }, 100);
+  };
+  // Use a Web Worker ticker so Chrome never throttles the live booth camera down to 1 fps on tab switch!
+  try {
+    const wBlob = new Blob(['setInterval(() => postMessage(1), 100);'], { type: 'application/javascript' });
+    const wUrl = URL.createObjectURL(wBlob);
+    lbCamWorker = new Worker(wUrl);
+    URL.revokeObjectURL(wUrl);
+    lbCamWorker.onmessage = pumpOneCamFrame;
+  } catch {
+    lbCamTimer = setInterval(pumpOneCamFrame, 100);
+  }
 }
 
 function connectBoothWs(token) {
@@ -5292,9 +5683,10 @@ function renderLiveBoothTick() {
     document.body.classList.remove('has-live-booth');
   }
 
-  // Live Camera Feed overlay inside Studio Hero Stage (Web + ?tv=1 YouTube/X Live)
+  // Live Camera Feed overlay inside Studio Hero Stage (Web + ?tv=1 YouTube/X Live; CH 1 only!)
   // Stays visible through 'wrapping' while the delayed camera ring drains Fred's final words in lip-sync!
-  const showCam = (phase === 'live' || phase === 'wrapping') && Boolean(b?.videoActive) && Boolean(b?.sessionId);
+  const showCam =
+    activeChannel === 1 && (phase === 'live' || phase === 'wrapping') && Boolean(b?.videoActive) && Boolean(b?.sessionId);
   if (liveBoothHeroCam && liveBoothHeroCamBadge) {
     if (showCam) {
       if (lbHeroCamSession !== b.sessionId) {
@@ -6084,6 +6476,7 @@ async function pollNowPlaying() {
     }
     renderStudioBanner(d.studioBanner || null);
     if (d.liveBooth) renderLiveBoothState(d.liveBooth);
+    if (d.chat) syncChatFromNowPlaying(d.chat);
 
     if (d.geo) renderGeoPanel(d.geo, d.listeners, d.channelListeners);
 
