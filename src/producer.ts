@@ -3173,6 +3173,7 @@ async function cleanupAfterUncleanExit(): Promise<void> {
 }
 
 async function main() {
+  const isTestWave1 = process.argv.includes('--test-wave1');
   const isOneShotCli = process.argv.some((a) => /^--(?:test-|run-|once\b)/.test(a));
   await mkdir(QUEUE_DIR, { recursive: true });
   await mkdir(PRIORITY_DIR, { recursive: true });
