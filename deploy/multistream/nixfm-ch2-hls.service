@@ -1,0 +1,19 @@
+[Unit]
+Description=NIX/FM CH 2 Official Omarchy Radio Live HLS Encoder (Uber TV / IPTV)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+Nice=10
+MemoryMax=1536M
+ExecStart=/opt/nixfm-youtube/hls-ch2.sh
+Restart=always
+RestartSec=5
+KillMode=control-group
+
+[Install]
+WantedBy=multi-user.target

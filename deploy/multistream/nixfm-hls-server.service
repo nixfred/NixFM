@@ -1,0 +1,18 @@
+[Unit]
+Description=NIX/FM Live HLS Origin Server (CH 1 & CH 2 for Edge Proxy + Uber TV)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+Nice=5
+MemoryMax=256M
+ExecStart=/home/pi/.local/share/mise/installs/bun/latest/bin/bun run /opt/nixfm-youtube/hls-server.ts
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

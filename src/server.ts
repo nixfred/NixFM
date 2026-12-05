@@ -52,6 +52,7 @@ import {
 } from './studio-note.ts';
 import { LIVE_BOOTH_PRESETS, LiveBoothManager } from './live-booth.ts';
 import { LiveBoothBridge, parseLiveBoothBinaryFrame } from './live-booth-bridge.ts';
+import { buildIptvPlaylist, buildXmltvEpg } from './iptv.ts';
 import { checkUrlLive } from './urlguard.ts';
 
 const PORT = Number(process.env.NIXFM_PORT || '7700');
@@ -3089,6 +3090,93 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         headers: {
           'Content-Type': 'application/rss+xml; charset=utf-8',
           'Cache-Control': 'public, max-age=120',
+          ...CORS_HEADERS,
+        },
+      });
+    }
+
+    if (
+      (path === '/iptv/nixfm.m3u8' ||
+        path === '/iptv/nixfm.m3u' ||
+        path === '/iptv/playlist.m3u8' ||
+        path === '/iptv/playlist.m3u') &&
+      req.method === 'GET'
+    ) {
+      const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
+      return new Response(buildIptvPlaylist(publicOrigin), {
+        headers: {
+          'Content-Type': 'application/vnd.apple.mpegurl; charset=utf-8',
+          'Cache-Control': 'no-cache, max-age=60',
+          ...CORS_HEADERS,
+        },
+      });
+    }
+
+    if (path === '/iptv/epg.xml' && req.method === 'GET') {
+      const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
+      const nowMs = Date.now();
+      const heard = getListenerHeardState(nowMs);
+      const [prioMetas, queueMetas, ch2Assets] = await Promise.all([
+        listDirMetas(PRIORITY_DIR).catch(() => []),
+        listDirMetas(QUEUE_DIR).catch(() => []),
+        getCh2Assets().catch(() => null),
+      ]);
+      const ch1Upcoming = [...prioMetas, ...queueMetas]
+        .filter((m) => m.id !== heard.segment?.id)
+        .slice(0, 6)
+        .map((m) => ({
+          title: m.title,
+          subtitle: m.subtitle,
+          durationSec: m.durationSec,
+        }));
+      const ch2State =
+        ch2Assets?.manifest
+          ? computeLiveCh2State(
+              ch2Assets.manifest,
+              ch2Assets.lore,
+              ch2Assets.clock,
+              publicOrigin,
+              nowMs,
+              ch2Assets.bsidesManifest,
+              ch2Assets.bsidesLore,
+            )
+          : null;
+      const xml = buildXmltvEpg({
+        publicOrigin,
+        nowMs,
+        ch1Now: heard.segment
+          ? {
+              title: heard.segment.title,
+              subtitle: heard.segment.subtitle,
+              elapsedSec: heard.elapsedSec,
+              durationSec: heard.segment.durationSec,
+            }
+          : null,
+        ch1Upcoming,
+        ch2Now: ch2State?.now
+          ? {
+              title: ch2State.now.title,
+              artist: ch2State.now.artist,
+              track: ch2State.now.track,
+              bside: ch2State.now.bside,
+              backstory: ch2State.now.backstory,
+              elapsedSec: ch2State.now.elapsedSec,
+              durationSec: ch2State.now.durationSec,
+            }
+          : null,
+        ch2Next: ch2State?.next
+          ? {
+              title: ch2State.next.title,
+              artist: ch2State.next.artist,
+              track: ch2State.next.track,
+              bside: ch2State.next.bside,
+            }
+          : null,
+      });
+      return new Response(xml, {
+        headers: {
+          'Content-Type': 'application/xml; charset=utf-8',
+          'Cache-Control': 'no-cache, max-age=60',
           ...CORS_HEADERS,
         },
       });
