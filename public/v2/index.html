@@ -5257,10 +5257,10 @@ function renderLiveBoothTick() {
   }
   if (lbAbortBtn) lbAbortBtn.style.display = phase === 'countdown' ? '' : 'none';
   if (lbEndLiveBtn) lbEndLiveBtn.style.display = phase === 'live' ? '' : 'none';
-  if (lbBridgeNote && b) {
+    if (lbBridgeNote && b) {
     lbBridgeNote.textContent = b.audioBridgeReady
-      ? 'Live Audio & Camera Bridge READY: defaults to your system mic, camera & sound output. On 0, Liquidsoap smoothly fades AI hosts out and broadcasts live across Web, Tesla, YouTube & X.'
-      : 'Harbor Audio Bridge disabled on server (rehearsal visual mode only).';
+      ? 'Live Audio & Camera Bridge READY: defaults to system mic, camera & output. Every video session records to H.264 MP4 and archives automatically to nas:/NixFm/live-sessions/.'
+      : 'Harbor Audio Bridge disabled on server (rehearsal visual mode only; video still archives to nas:/NixFm/live-sessions/).';
   }
 }
 
@@ -5407,10 +5407,13 @@ async function endLiveBoothSession() {
     if (d?.booth) renderLiveBoothState(d.booth);
     if (lbConsoleStatus) {
       const dur = d?.lastSession?.durationSec;
-      const savedTxt = d?.savedClipId ? ' · Saved to Broadcast Library!' : '';
+      const parts = [];
+      if (d?.sessionMp4File) parts.push(`Video saved -> ${d.nasTargetDir || 'nas:/NixFm/live-sessions/'}`);
+      if (d?.savedClipId) parts.push('Saved to Broadcast Library');
+      const extra = parts.length ? ' · ' + parts.join(' · ') : '';
       lbConsoleStatus.textContent = dur != null
-        ? `Live booth ended (${fmtTime(dur)})${savedTxt} Handed back to Larry & crew.`
-        : `Handed back to Larry & crew.${savedTxt}`;
+        ? `Live booth ended (${fmtTime(dur)})${extra}. Handed back to Larry & crew.`
+        : `Handed back to Larry & crew.${extra}`;
     }
   } catch {}
 }

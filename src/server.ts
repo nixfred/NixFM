@@ -59,6 +59,7 @@ const STATE_DIR = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
 const QUEUE_DIR = join(STATE_DIR, 'queue');
 const PRIORITY_DIR = join(STATE_DIR, 'priority');
 const AIRING_DIR = join(STATE_DIR, 'airing');
+const LIVE_SESSIONS_DIR = join(STATE_DIR, 'live-sessions');
 const FALLBACK_DIR = join(STATE_DIR, 'fallback');
 const MUSIC_DIR = process.env.NIXFM_MUSIC_DIR || join(STATE_DIR, 'omarchy-music');
 const QUESTIONS_DIR = join(STATE_DIR, 'questions');
@@ -1361,6 +1362,7 @@ const liveBoothHarborUrl = LIVE_BOOTH_HARBOR_ENABLED
 const liveBoothBridge = new LiveBoothBridge({
   airingDir: AIRING_DIR,
   artDir: ART_DIR,
+  liveSessionsDir: LIVE_SESSIONS_DIR,
   harborUrl: liveBoothHarborUrl,
   publicOrigin: (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, ''),
   onAutoArchive: async ({ segmentId, artPath, title, subtitle, durationSec }) => {
@@ -1756,13 +1758,20 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       if (!res.ok) {
         return Response.json({ ok: false, error: res.error, booth: res.state }, { status: 409, headers: CORS_HEADERS });
       }
-      const savedClipId = await liveBoothBridge.stopSession('studio-ended');
+      const stopRes = await liveBoothBridge.stopSession('studio-ended');
       liveBooth.setVideoActive(false);
       console.log(
-        `[live-booth] Fred ended live session (duration=${res.lastSession?.durationSec ?? 0}s, clip=${savedClipId || 'none'}, title="${res.lastSession?.title || ''}")`,
+        `[live-booth] Fred ended live session (duration=${res.lastSession?.durationSec ?? 0}s, clip=${stopRes.savedClipId || 'none'}, video=${stopRes.sessionMp4File || 'none'}, nas=${stopRes.nasTargetDir || 'none'}, title="${res.lastSession?.title || ''}")`,
       );
       return Response.json(
-        { ok: true, lastSession: res.lastSession ?? null, savedClipId, booth: liveBooth.getPublicState() },
+        {
+          ok: true,
+          lastSession: res.lastSession ?? null,
+          savedClipId: stopRes.savedClipId,
+          sessionMp4File: stopRes.sessionMp4File,
+          nasTargetDir: stopRes.nasTargetDir,
+          booth: liveBooth.getPublicState(),
+        },
         { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
       );
     }
@@ -4061,6 +4070,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
             ws.data.sampleRate = sr;
             await liveBoothBridge.startSession({
               sessionId: st.sessionId || ws.data.sessionId,
+              mode: st.mode,
               title: st.title || 'Fred Live in the NIX/FM Booth',
               subtitle: st.subtitle || 'Live Studio Booth Drop-In · Atlanta, GA',
               autoSaveToLibrary: st.autoSaveToLibrary,
@@ -4088,6 +4098,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           if (st.phase === 'live') {
             await liveBoothBridge.startSession({
               sessionId: st.sessionId || ws.data.sessionId,
+              mode: st.mode,
               title: st.title || 'Fred Live in the NIX/FM Booth',
               subtitle: st.subtitle || 'Live Studio Booth Drop-In · Atlanta, GA',
               autoSaveToLibrary: st.autoSaveToLibrary,

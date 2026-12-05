@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdtemp, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -7,11 +7,22 @@ import {
   FRAME_TYPE_PCM,
   LiveBoothBridge,
   buildLiveBoothFfmpegArgs,
+  buildLiveSessionStem,
   formatMjpegPart,
   parseLiveBoothBinaryFrame,
 } from './live-booth-bridge.ts';
 
-describe('LiveBoothBridge (Real-Time PCM Audio DSP + Liquidsoap Harbor + Live MJPEG Camera)', () => {
+async function makeRealJpegBytes(color: string): Promise<Uint8Array> {
+  const proc = Bun.spawn(
+    ['ffmpeg', '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', `color=c=${color}:s=320x180:d=0.1`, '-frames:v', '1', '-f', 'mjpeg', 'pipe:1'],
+    { stdout: 'pipe', stderr: 'ignore' },
+  );
+  const buf = await new Response(proc.stdout).arrayBuffer();
+  await proc.exited;
+  return new Uint8Array(buf);
+}
+
+describe('LiveBoothBridge (Real-Time PCM Audio DSP + H.264/AAC MP4 Video Recording + MJPEG Camera)', () => {
   test('parses valid PCM & JPEG binary frames and rejects malformed or oversized packets', () => {
     const pcm = new Uint8Array(1 + 64);
     pcm[0] = FRAME_TYPE_PCM;
@@ -38,7 +49,7 @@ describe('LiveBoothBridge (Real-Time PCM Audio DSP + Liquidsoap Harbor + Live MJ
     expect(parseLiveBoothBinaryFrame(new Uint8Array([0x99, 1, 2, 3])).kind).toBe('unknown');
   });
 
-  test('builds dual-output FFmpeg args for live harbor + archive MP3 and single-output for rehearsal', () => {
+  test('builds dual-output FFmpeg args for live harbor + archive MP3 and clean NAS session filenames', () => {
     const liveArgs = buildLiveBoothFfmpegArgs({
       sampleRate: 48000,
       harborUrl: 'icecast://source:secret@127.0.0.1:8005/live-booth',
@@ -57,6 +68,10 @@ describe('LiveBoothBridge (Real-Time PCM Audio DSP + Liquidsoap Harbor + Live MJ
     });
     expect(rehArgs).not.toContain('icecast://source:secret@127.0.0.1:8005/live-booth');
     expect(rehArgs).toContain('/tmp/reh.mp3');
+
+    const { dateStr, stem } = buildLiveSessionStem('Sunday Builders Club — Live!', 'booth-17964-a1b2c3', new Date('2026-12-05T02:50:00Z'));
+    expect(dateStr).toBe('2026-12-04');
+    expect(stem).toBe('2026-12-04_2150_sunday-builders-club-live_64a1b2c3');
   });
 
   test('streams MJPEG camera frames to live subscribers and clears cleanly on stop', async () => {
@@ -65,6 +80,7 @@ describe('LiveBoothBridge (Real-Time PCM Audio DSP + Liquidsoap Harbor + Live MJ
       const bridge = new LiveBoothBridge({
         airingDir: join(dir, 'airing'),
         artDir: join(dir, 'art'),
+        liveSessionsDir: join(dir, 'live-sessions'),
         harborUrl: '',
         publicOrigin: 'https://radio.nixfred.com',
       });
@@ -95,13 +111,15 @@ describe('LiveBoothBridge (Real-Time PCM Audio DSP + Liquidsoap Harbor + Live MJ
     }
   });
 
-  test('real FFmpeg ingest encodes 48kHz PCM to valid broadcast MP3 and triggers Library auto-archive', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'nixfm-bridge-ff-'));
+  test('real FFmpeg ingest records BOTH mastered MP3 and full H.264/AAC MP4 video session for nas:/NixFm/live-sessions/', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'nixfm-bridge-vid-'));
     try {
       let archived: any = null;
+      const sessionsDir = join(dir, 'live-sessions');
       const bridge = new LiveBoothBridge({
         airingDir: join(dir, 'airing'),
         artDir: join(dir, 'art'),
+        liveSessionsDir: sessionsDir,
         harborUrl: '',
         publicOrigin: 'https://radio.nixfred.com',
         onAutoArchive: async (info) => {
@@ -111,15 +129,16 @@ describe('LiveBoothBridge (Real-Time PCM Audio DSP + Liquidsoap Harbor + Live MJ
       });
 
       await bridge.startSession({
-        sessionId: 'booth-test-123',
-        title: 'Fred Test Drop-In',
-        subtitle: 'Unit test live audio',
+        sessionId: 'booth-vid-999',
+        mode: 'builders-club',
+        title: 'Sunday Builders Club Video Test',
+        subtitle: 'Live camera + mic test',
         autoSaveToLibrary: true,
         rehearsalOnly: true,
         sampleRate: 48000,
       });
 
-      // Push 3.5 seconds of 440Hz sine wave Int16LE PCM + synthetic JPEG cover
+      // Push 3.5 seconds of 440Hz sine wave Int16LE PCM + real JPEG camera frames
       const totalSamples = 48000 * 3 + 24000;
       const pcmBuf = new ArrayBuffer(totalSamples * 2);
       const view = new DataView(pcmBuf);
@@ -129,23 +148,48 @@ describe('LiveBoothBridge (Real-Time PCM Audio DSP + Liquidsoap Harbor + Live MJ
       }
       expect(bridge.pushPcm(new Uint8Array(pcmBuf))).toBe(true);
 
-      const fakeJpeg = new Uint8Array(512);
-      fakeJpeg[0] = 0xff;
-      fakeJpeg[1] = 0xd8;
-      fakeJpeg[510] = 0xff;
-      fakeJpeg[511] = 0xd9;
-      bridge.pushJpeg(fakeJpeg);
+      const frameA = await makeRealJpegBytes('0x102840');
+      const frameB = await makeRealJpegBytes('0x00a878');
+      expect(frameA.byteLength).toBeGreaterThan(200);
+      for (let f = 0; f < 6; f++) {
+        bridge.pushJpeg(f % 2 === 0 ? frameA : frameB);
+        await Bun.sleep(60);
+      }
 
       // Simulate >= 3s wall duration for archive threshold
       (bridge as any).startedAtMs = Date.now() - 4000;
-      const clipId = await bridge.stopSession('test-done');
-      expect(clipId).toBe('clip-test-live');
-      expect(archived).not.toBeNull();
-      const st = await stat(archived.mp3Path);
-      expect(st.size).toBeGreaterThan(32_000);
-      expect(archived.artPath).toBeTruthy();
-      const artSt = await stat(archived.artPath);
-      expect(artSt.size).toBe(512);
+      const res = await bridge.stopSession('test-done');
+      expect(res.savedClipId).toBe('clip-test-live');
+      expect(res.sessionMp4File).toMatch(/\.mp4$/);
+      expect(res.sessionMp3File).toMatch(/\.mp3$/);
+      expect(res.nasTargetDir).toMatch(/^nas:\/NixFm\/live-sessions\/\d{4}-\d{2}-\d{2}$/);
+      expect(res.videoFrames).toBe(6);
+
+      const files = await readdir(sessionsDir);
+      expect(files.some((f) => f.endsWith('.mp4') && !f.startsWith('.tmp'))).toBe(true);
+      expect(files.some((f) => f.endsWith('.mp3'))).toBe(true);
+      expect(files.some((f) => f.endsWith('.jpg'))).toBe(true);
+      expect(files.some((f) => f.endsWith('.json'))).toBe(true);
+
+      const mp4Stat = await stat(join(sessionsDir, res.sessionMp4File!));
+      expect(mp4Stat.size).toBeGreaterThan(2_000);
+
+      // Verify muxed MP4 genuinely contains BOTH an H.264 video stream and an AAC audio stream!
+      const probe = Bun.spawn(
+        ['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type,codec_name', '-of', 'json', join(sessionsDir, res.sessionMp4File!)],
+        { stdout: 'pipe', stderr: 'ignore' },
+      );
+      const probeJson = JSON.parse(await new Response(probe.stdout).text());
+      await probe.exited;
+      const codecs = (probeJson.streams || []).map((s: any) => `${s.codec_type}:${s.codec_name}`);
+      expect(codecs).toContain('video:h264');
+      expect(codecs).toContain('audio:aac');
+
+      const metaFile = files.find((f) => f.endsWith('.json'))!;
+      const meta = JSON.parse(await readFile(join(sessionsDir, metaFile), 'utf8'));
+      expect(meta.hasVideo).toBe(true);
+      expect(meta.nasTargetDir).toBe(res.nasTargetDir);
+      expect(archived?.sessionMp4Path).toBe(join(sessionsDir, res.sessionMp4File!));
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

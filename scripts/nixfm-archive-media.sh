@@ -34,7 +34,7 @@ if ! mountpoint -q "${NAS_ROOT}" 2>/dev/null && [[ ! -d "${NAS_ROOT}/NixFm" ]] &
   exit 1
 fi
 
-mkdir -p "${DST_ROOT}/episodes" "${DST_ROOT}/clips" "${DST_ROOT}/art" "${DST_ROOT}/.staging"
+mkdir -p "${DST_ROOT}/episodes" "${DST_ROOT}/clips" "${DST_ROOT}/live-sessions" "${DST_ROOT}/art" "${DST_ROOT}/.staging"
 LOCK_FILE="${DST_ROOT}/.archive.lock"
 exec 9>"${LOCK_FILE}"
 if ! flock -n 9; then
@@ -117,6 +117,58 @@ if [[ -n "${CLIP_LIST}" ]]; then
   done
 fi
 
+# 3b. Archive ALL Fred Live Booth video sessions (.mp4 + .mp3 + .jpg + .json) from
+#     /var/lib/nixfm/live-sessions into nas:/NixFm/live-sessions/YYYY-MM-DD/ (additive-only!).
+LIVE_NEW=0
+LIVE_LIST="$(ssh "${SSH_OPTS[@]}" "${VM_HOST}" \
+  "find '${VM_STATE}/live-sessions' -maxdepth 1 -type f ! -name '.tmp*' \( -name '*.mp4' -o -name '*.mp3' -o -name '*.jpg' -o -name '*.json' \) -mmin +1 -printf '%TY-%Tm-%Td\t%s\t%f\n' 2>/dev/null | sort || true")"
+
+if [[ -n "${LIVE_LIST}" ]]; then
+  declare -A LIVE_BY_DATE=()
+  while IFS=$'\t' read -r mdate fsize fname; do
+    [[ -z "${fname}" ]] && continue
+    # Prefer the Atlanta ET YYYY-MM-DD prefix baked into the session filename when present
+    if [[ "${fname}" =~ ^([0-9]{4}-[0-9]{2}-[0-9]{2})_ ]]; then
+      fdate="${BASH_REMATCH[1]}"
+    else
+      fdate="${mdate}"
+    fi
+    target="${DST_ROOT}/live-sessions/${fdate}/${fname}"
+    if [[ -f "${target}" ]] && [[ "$(stat -c%s "${target}" 2>/dev/null || echo 0)" == "${fsize}" ]]; then
+      continue
+    fi
+    LIVE_BY_DATE["${fdate}"]+="${fname}"$'\n'
+  done <<< "${LIVE_LIST}"
+
+  for fdate in "${!LIVE_BY_DATE[@]}"; do
+    mkdir -p "${DST_ROOT}/live-sessions/${fdate}"
+    tmp_list="$(mktemp)"
+    printf '%s' "${LIVE_BY_DATE[${fdate}]}" > "${tmp_list}"
+    n_files="$(wc -l < "${tmp_list}")"
+    if [[ "${DRY_RUN}" -eq 1 ]]; then
+      echo "[nixfm-archive-media] DRY-RUN would archive ${n_files} live video session file(s) -> live-sessions/${fdate}/"
+    else
+      rsync -az --partial --checksum --files-from="${tmp_list}" \
+        -e "ssh ${SSH_OPTS[*]}" \
+        "${VM_HOST}:${VM_STATE}/live-sessions/" "${DST_ROOT}/live-sessions/${fdate}/"
+      LIVE_NEW=$((LIVE_NEW + n_files))
+      while IFS= read -r lfname; do
+        [[ -z "${lfname}" ]] && continue
+        [[ "${lfname}" == *.mp4 ]] || continue
+        nas_v="${DST_ROOT}/live-sessions/${fdate}/${lfname}"
+        if [[ -f "${nas_v}" ]]; then
+          v_bytes="$(stat -c%s "${nas_v}" 2>/dev/null || echo 0)"
+          v_sha="$(sha256sum "${nas_v}" | awk '{print $1}')"
+          printf '{"archivedAt":"%s","kind":"live-session-mp4","date":"%s","file":"%s","bytes":%s,"sha256":"%s","nasPath":"%s"}\n' \
+            "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${fdate}" "${lfname}" "${v_bytes}" "${v_sha}" "${nas_v}" \
+            >> "${DST_ROOT}/archive-manifest.jsonl"
+        fi
+      done < "${tmp_list}"
+    fi
+    rm -f "${tmp_list}"
+  done
+fi
+
 # 4. Safely reclaim heavy clip .mp4 files older than KEEP_MP4_HOURS_VM from VM 130
 #    ONLY AFTER verifying BOTH exact byte size AND exact SHA-256 checksum on NAS!
 PRUNED_COUNT=0
@@ -180,10 +232,74 @@ if [[ "${PRUNE_VM_MP4}" -eq 1 ]]; then
       fi
     fi
   fi
+
+  # 4b. Reclaim heavy live-session .mp4 files older than KEEP_MP4_HOURS_VM from VM 130
+  #     ONLY AFTER verifying exact byte size AND SHA-256 match in nas:/NixFm/live-sessions/YYYY-MM-DD/!
+  OLD_LIVE_MP4S="$(ssh "${SSH_OPTS[@]}" "${VM_HOST}" \
+    "find '${VM_STATE}/live-sessions' -maxdepth 1 -type f ! -name '.tmp*' -name '*.mp4' -mmin +${MIN_AGE_MIN} -printf '%TY-%Tm-%Td\t%s\t%f\n' 2>/dev/null | sort || true")"
+  if [[ -n "${OLD_LIVE_MP4S}" ]]; then
+    declare -A REMOTE_LIVE_META=()
+    REMOTE_LIVE_PATHS=()
+    while IFS=$'\t' read -r mdate fsize fname; do
+      [[ -z "${fname}" ]] && continue
+      if [[ "${fname}" =~ ^([0-9]{4}-[0-9]{2}-[0-9]{2})_ ]]; then
+        fdate="${BASH_REMATCH[1]}"
+      else
+        fdate="${mdate}"
+      fi
+      nas_file="${DST_ROOT}/live-sessions/${fdate}/${fname}"
+      if [[ ! -f "${nas_file}" ]]; then
+        echo "[nixfm-archive-media] SKIP live-session prune (missing on NAS): ${fname}" >&2
+        continue
+      fi
+      nas_size="$(stat -c%s "${nas_file}" 2>/dev/null || echo 0)"
+      if [[ "${nas_size}" != "${fsize}" ]] || [[ "${nas_size}" -lt 512 ]]; then
+        echo "[nixfm-archive-media] SKIP live-session prune (size mismatch vm=${fsize} nas=${nas_size}): ${fname}" >&2
+        continue
+      fi
+      REMOTE_LIVE_META["${fname}"]="${fdate}|${fsize}|${nas_file}"
+      REMOTE_LIVE_PATHS+=("${VM_STATE}/live-sessions/${fname}")
+    done <<< "${OLD_LIVE_MP4S}"
+
+    if [[ "${#REMOTE_LIVE_PATHS[@]}" -gt 0 ]]; then
+      VERIFIED_LIVE_PRUNE=()
+      while IFS= read -r line; do
+        [[ -z "${line}" ]] && continue
+        r_sha="${line%% *}"
+        r_path="${line#*  }"
+        fname="$(basename "${r_path}")"
+        meta="${REMOTE_LIVE_META[${fname}]:-}"
+        [[ -z "${meta}" ]] && continue
+        IFS='|' read -r fdate fsize nas_file <<< "${meta}"
+        l_sha="$(sha256sum "${nas_file}" | awk '{print $1}')"
+        if [[ "${r_sha}" == "${l_sha}" ]] && [[ -n "${l_sha}" ]]; then
+          VERIFIED_LIVE_PRUNE+=("${fname}")
+          PRUNED_BYTES=$((PRUNED_BYTES + fsize))
+          if [[ "${DRY_RUN}" -eq 0 ]]; then
+            printf '{"archivedAt":"%s","kind":"live-session-mp4-offloaded","date":"%s","file":"%s","bytes":%s,"sha256":"%s","nasPath":"%s"}\n' \
+              "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${fdate}" "${fname}" "${fsize}" "${l_sha}" "${nas_file}" \
+              >> "${DST_ROOT}/archive-manifest.jsonl"
+          fi
+        else
+          echo "[nixfm-archive-media] ERROR SHA-256 mismatch for live session ${fname}; refusing to delete!" >&2
+        fi
+      done < <(printf '%s\0' "${REMOTE_LIVE_PATHS[@]}" | ssh "${SSH_OPTS[@]}" "${VM_HOST}" "xargs -0 sha256sum")
+
+      if [[ "${#VERIFIED_LIVE_PRUNE[@]}" -gt 0 ]]; then
+        if [[ "${DRY_RUN}" -eq 1 ]]; then
+          echo "[nixfm-archive-media] DRY-RUN would prune ${#VERIFIED_LIVE_PRUNE[@]} SHA-256-verified old live-session MP4(s) from VM 130"
+        else
+          printf '%s\0' "${VERIFIED_LIVE_PRUNE[@]}" | ssh "${SSH_OPTS[@]}" "${VM_HOST}" "cd '${VM_STATE}/live-sessions' && xargs -0 rm -f --"
+          PRUNED_COUNT=$((PRUNED_COUNT + ${#VERIFIED_LIVE_PRUNE[@]}))
+        fi
+      fi
+    fi
+  fi
 fi
 
 EP_TOTAL="$(find "${DST_ROOT}/episodes" -type f -name '*.mp3' | wc -l)"
 MP4_TOTAL="$(find "${DST_ROOT}/clips" -type f -name '*.mp4' | wc -l)"
 MP3_CLIP_TOTAL="$(find "${DST_ROOT}/clips" -type f -name '*.mp3' | wc -l)"
+LIVE_MP4_TOTAL="$(find "${DST_ROOT}/live-sessions" -type f -name '*.mp4' | wc -l)"
 TOTAL_SIZE="$(du -sh "${DST_ROOT}" | awk '{print $1}')"
-echo "[nixfm-archive-media] done: +${EP_NEW} episode files, +${CLIP_NEW} clip files archived | pruned ${PRUNED_COUNT} VM MP4s ($((PRUNED_BYTES / 1048576)) MB freed) | NAS archive totals: ${EP_TOTAL} episodes, ${MP4_TOTAL} MP4s, ${MP3_CLIP_TOTAL} clip MP3s (${TOTAL_SIZE})"
+echo "[nixfm-archive-media] done: +${EP_NEW} episode files, +${CLIP_NEW} clip files, +${LIVE_NEW} live-session files archived | pruned ${PRUNED_COUNT} VM MP4s ($((PRUNED_BYTES / 1048576)) MB freed) | NAS archive totals: ${EP_TOTAL} episodes, ${MP4_TOTAL} clip MP4s, ${MP3_CLIP_TOTAL} clip MP3s, ${LIVE_MP4_TOTAL} live video sessions (${TOTAL_SIZE})"
