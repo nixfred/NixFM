@@ -135,6 +135,9 @@
     font-size: 13px; font-weight: 700; min-width: 0;
   }
   .t-banner.show { display: flex; }
+  .t-banner.booth-live {
+    background: rgba(255, 46, 85, 0.24); border-color: rgba(255, 77, 106, 0.85); color: #ffd4dc;
+  }
   .t-banner-tag { font-family: var(--font-mono); font-size: 10.5px; font-weight: 900; color: var(--amber); flex-shrink: 0; }
   .t-banner-msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
 
@@ -1193,8 +1196,20 @@
     document.getElementById('tLibCnt').textContent = String(d.bookmarkCount || 0);
 
     const bn = document.getElementById('tBanner');
-    if (d.studioBanner?.text) { document.getElementById('tBannerMsg').textContent = d.studioBanner.text; bn.classList.add('show'); }
-    else bn.classList.remove('show');
+    const lb = d.liveBooth;
+    if (lb && (lb.phase === 'countdown' || lb.phase === 'live')) {
+      const lbl = lb.phase === 'countdown'
+        ? `FRED'S GOING LIVE IN ${Math.max(1, Number(lb.countdownRemainingSec || 3))}... — ${lb.title || 'Live in the Booth'}`
+        : `● FRED LIVE IN BOOTH — ${lb.title || 'Live Drop-In'}`;
+      document.getElementById('tBannerMsg').textContent = lbl;
+      bn.classList.add('show', 'booth-live');
+    } else if (d.studioBanner?.text) {
+      document.getElementById('tBannerMsg').textContent = d.studioBanner.text;
+      bn.classList.remove('booth-live');
+      bn.classList.add('show');
+    } else {
+      bn.classList.remove('show', 'booth-live');
+    }
 
     renderListeners(d);
     renderNextAndPoll(d);

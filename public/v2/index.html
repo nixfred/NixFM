@@ -306,6 +306,159 @@
     box-shadow: 0 0 14px rgba(255, 184, 77, 0.32);
     color: #fff;
   }
+  .pill-btn.go-live {
+    border-color: rgba(255, 77, 106, 0.72); color: #ff8ea1;
+    background: rgba(255, 59, 92, 0.14);
+  }
+  .pill-btn.go-live:hover {
+    background: rgba(255, 59, 92, 0.28); border-color: #ff4d6a; color: #fff;
+  }
+  .pill-btn.go-live.live {
+    background: linear-gradient(135deg, #ff2e55, #ff6b4a);
+    border-color: #fff; color: #fff;
+    box-shadow: 0 0 18px rgba(255, 46, 85, 0.65);
+    animation: lbBtnPulse 1.2s ease-in-out infinite;
+  }
+  @keyframes lbBtnPulse {
+    0%, 100% { box-shadow: 0 0 12px rgba(255, 46, 85, 0.55); }
+    50% { box-shadow: 0 0 24px rgba(255, 46, 85, 0.95); }
+  }
+
+  /* "FRED'S GOING LIVE 3... 2... 1..." Broadcast Stage Overlay (Web + ?tv=1 YouTube/X Live) */
+  .lb-countdown-stage {
+    position: fixed; inset: 0; z-index: 120; pointer-events: none;
+    display: none; align-items: center; justify-content: center; padding: 24px;
+    background: radial-gradient(circle at center, rgba(32, 6, 14, 0.86) 0%, rgba(5, 9, 14, 0.92) 78%);
+    backdrop-filter: blur(8px);
+  }
+  .lb-countdown-stage.show { display: flex; }
+  .lb-cd-card {
+    width: min(760px, 94vw); text-align: center;
+    background: linear-gradient(180deg, rgba(24, 10, 18, 0.96), rgba(9, 14, 22, 0.96));
+    border: 2px solid rgba(255, 59, 92, 0.85); border-radius: 18px;
+    padding: 26px 28px; display: flex; flex-direction: column; align-items: center; gap: 10px;
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.82), 0 0 60px rgba(255, 46, 85, 0.35);
+  }
+  .lb-cd-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 800; letter-spacing: 1.4px;
+    color: #fff; background: rgba(255, 46, 85, 0.24); border: 1px solid rgba(255, 77, 106, 0.8);
+    padding: 5px 14px; border-radius: 999px; text-transform: uppercase;
+  }
+  .lb-cd-dot {
+    width: 9px; height: 9px; border-radius: 50%; background: #ff3b5c;
+    box-shadow: 0 0 12px #ff3b5c; animation: lbBtnPulse 0.9s infinite;
+  }
+  .lb-cd-headline {
+    font-family: 'JetBrains Mono', monospace; font-size: clamp(24px, 3.8vw, 40px); font-weight: 900;
+    letter-spacing: 1.5px; color: #fff; text-transform: uppercase; line-height: 1.1;
+  }
+  .lb-cd-num {
+    font-family: 'JetBrains Mono', monospace; font-size: clamp(86px, 14vw, 152px); font-weight: 900;
+    line-height: 0.95; color: #ff4d6a;
+    text-shadow: 0 0 36px rgba(255, 46, 85, 0.85), 0 0 80px rgba(255, 184, 77, 0.35);
+    animation: lbNumPop 0.95s ease-out;
+  }
+  @keyframes lbNumPop {
+    0% { transform: scale(1.28); opacity: 0.35; }
+    35% { transform: scale(1.0); opacity: 1; }
+    100% { transform: scale(0.96); opacity: 0.95; }
+  }
+  .lb-cd-title { font-size: clamp(16px, 2.2vw, 22px); font-weight: 800; color: #ffffff; }
+  .lb-cd-sub { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #b7ccd9; }
+  .lb-cd-tag {
+    font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 800;
+    color: var(--amber); background: rgba(255, 184, 77, 0.14); border: 1px solid rgba(255, 184, 77, 0.45);
+    padding: 3px 10px; border-radius: 999px;
+  }
+  .lb-cd-abort {
+    pointer-events: auto; margin-top: 6px;
+    font-family: 'JetBrains Mono', monospace; font-size: 11.5px; font-weight: 800;
+    padding: 8px 18px; border-radius: 9px; cursor: pointer;
+    background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 107, 122, 0.65); color: #ffd4db;
+  }
+  .lb-cd-abort:hover { background: rgba(255, 59, 92, 0.35); color: #fff; }
+
+  /* Persistent ON-AIR Fred Live Booth Ribbon (top bar across Web + ?tv=1, zero layout scroll) */
+  .lb-onair-bar {
+    display: none; align-items: center; justify-content: space-between; gap: 12px;
+    height: 40px; width: 100%; min-width: 0;
+    padding: 0 14px; border-radius: 10px; flex-shrink: 0;
+    background: linear-gradient(90deg, rgba(255, 34, 74, 0.28), rgba(20, 12, 22, 0.94) 48%, rgba(255, 136, 48, 0.22));
+    border: 1.5px solid rgba(255, 59, 92, 0.85);
+    box-shadow: 0 0 24px rgba(255, 46, 85, 0.28);
+  }
+  .lb-onair-bar.show { display: flex; }
+  body.has-live-booth .shell { grid-template-rows: 50px 40px minmax(0, 1fr) 54px; }
+  body.has-live-booth.has-studio-note .shell { grid-template-rows: 50px 40px 36px minmax(0, 1fr) 54px; }
+  body.tv-mode.has-live-booth .shell { grid-template-rows: auto 40px minmax(0, 1fr); }
+  body.tv-mode.has-live-booth.has-studio-note .shell { grid-template-rows: auto 40px 36px minmax(0, 1fr); }
+  .lb-onair-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+  .lb-onair-badge {
+    display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 900; letter-spacing: 0.7px;
+    background: #ff2e55; color: #fff; padding: 3px 10px; border-radius: 999px;
+  }
+  .lb-onair-title { font-size: 13.5px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lb-onair-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+  .lb-onair-vu { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; }
+  .lb-onair-vu i { width: 3px; border-radius: 2px; background: var(--mint); transition: height 0.12s linear; }
+  .lb-onair-clock { font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 800; color: #ff9cb0; }
+
+  /* Studio Go-Live Cockpit Modal (Law 17: 2-column compact cockpit, zero scroll!) */
+  .studio-modal.booth-wide { width: min(740px, 96vw); max-height: 92vh; overflow: hidden; border-color: rgba(255, 59, 92, 0.75); }
+  .lb-grid { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr); gap: 12px; align-items: stretch; }
+  .lb-col {
+    background: rgba(7, 13, 20, 0.78); border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px; padding: 11px 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0;
+  }
+  .lb-sec-lbl {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 800;
+    letter-spacing: 0.7px; color: #8da9bc; text-transform: uppercase;
+  }
+  .lb-preset-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .lb-preset-btn, .lb-cd-btn {
+    padding: 7px 8px; border-radius: 8px; cursor: pointer;
+    border: 1px solid rgba(255, 77, 106, 0.34); background: rgba(255, 255, 255, 0.04);
+    color: #d4e3ee; font-family: 'JetBrains Mono', monospace; font-size: 10.5px; font-weight: 800;
+    text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .lb-preset-btn.active, .lb-cd-btn.active {
+    background: rgba(255, 46, 85, 0.24); border-color: #ff4d6a; color: #fff;
+  }
+  .lb-cd-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .lb-mic-row { display: flex; gap: 6px; align-items: center; }
+  .lb-mic-sel {
+    flex: 1; min-width: 0; background: #060c13; border: 1px solid #264154; border-radius: 8px;
+    color: #eaf4fb; font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 7px 8px; outline: none;
+  }
+  .lb-vu-wrap {
+    display: flex; flex-direction: column; gap: 4px;
+    background: #050a10; border: 1px solid #1b3142; border-radius: 8px; padding: 8px 10px;
+  }
+  .lb-vu-hdr { display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #9eb5c7; }
+  .lb-vu-bars { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 2px; height: 18px; }
+  .lb-vu-seg { border-radius: 2px; background: rgba(255, 255, 255, 0.08); transition: background 0.06s; }
+  .lb-vu-seg.g { background: #00f5a0; box-shadow: 0 0 6px rgba(0, 245, 160, 0.55); }
+  .lb-vu-seg.a { background: #ffb84d; box-shadow: 0 0 6px rgba(255, 184, 77, 0.55); }
+  .lb-vu-seg.r { background: #ff3b5c; box-shadow: 0 0 8px rgba(255, 59, 92, 0.75); }
+  .lb-phase-note {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px; line-height: 1.4; color: #ffd080;
+    background: rgba(255, 184, 77, 0.10); border: 1px solid rgba(255, 184, 77, 0.34);
+    border-radius: 8px; padding: 7px 9px;
+  }
+  .lb-trigger-btn {
+    width: 100%; padding: 12px 14px; border: none; border-radius: 10px; cursor: pointer;
+    font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 900; letter-spacing: 0.6px;
+    background: linear-gradient(90deg, #ff2e55, #ff6b3d); color: #fff;
+    box-shadow: 0 8px 24px rgba(255, 46, 85, 0.42);
+  }
+  .lb-trigger-btn:hover:not(:disabled) { filter: brightness(1.08); }
+  .lb-trigger-btn.end { background: linear-gradient(90deg, #334a5c, #1d2c3a); border: 1px solid rgba(255, 107, 122, 0.65); box-shadow: none; }
+  @media (max-width: 760px) {
+    .lb-grid { grid-template-columns: 1fr; }
+    .studio-modal.booth-wide { max-height: 94vh; overflow-y: auto; }
+  }
   .ttl-row { display: flex; align-items: center; gap: 8px; }
   .ttl-btn {
     flex: 1; padding: 7px 10px; border-radius: 8px; cursor: pointer;
@@ -1362,6 +1515,7 @@
   body.tv-mode #hdrPerfBtn,
   body.tv-mode #libBtn,
   body.tv-mode #studioLockBtn,
+  body.tv-mode #liveBoothBtn,
   body.tv-mode #bmNowBtn,
   body.tv-mode #autoplayHint,
   body.tv-mode #playBtn,
@@ -2132,6 +2286,9 @@
       <button id="uiRefreshBtn" type="button" class="pill-btn studio-note live" style="display:none" title="New station update deployed — click to refresh UI">
         <span>&#8635;</span><span>UPDATE</span>
       </button>
+      <button id="liveBoothBtn" type="button" class="pill-btn go-live" style="display:none" title="Fred's Going Live 3... 2... 1... Studio Booth Console (Studio Mode only)">
+        <span>&#9679;</span><span class="hide-sm">GO LIVE</span>
+      </button>
       <button id="studioBannerBtn" type="button" class="pill-btn studio-note" style="display:none" title="Post a live timed message banner to all listeners (Studio Mode only)">
         <span>&#128226;</span><span class="hide-sm">NOTE</span>
       </button>
@@ -2141,6 +2298,19 @@
       </button>
     </div>
   </header>
+
+  <div id="liveBoothOnAirBar" class="lb-onair-bar" role="status" aria-live="polite">
+    <div class="lb-onair-left">
+      <span id="lbOnAirBadge" class="lb-onair-badge"><span class="lb-cd-dot" style="background:#fff;box-shadow:0 0 8px #fff"></span>FRED LIVE IN BOOTH</span>
+      <span id="lbOnAirTitle" class="lb-onair-title">Fred Live in the NIX/FM Booth</span>
+      <span id="lbOnAirTag" class="lb-cd-tag" style="display:none">STAGE REHEARSAL</span>
+    </div>
+    <div class="lb-onair-right">
+      <div id="lbOnAirVu" class="lb-onair-vu" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <span id="lbOnAirClock" class="lb-onair-clock">0:00</span>
+      <button id="lbBarEndBtn" type="button" class="sn-btn" style="display:none;border-color:rgba(255,77,106,0.7);color:#ffd0d8;background:rgba(255,46,85,0.22)">END LIVE</button>
+    </div>
+  </div>
 
   <div id="edgeMaintBanner" class="edge-maint-banner" role="status" aria-live="polite">
     <div class="emb-left">
@@ -2871,6 +3041,78 @@
     <button id="studioUnlockSubmit" type="button" class="sm-rec-btn" style="background:linear-gradient(90deg,#ff9900,var(--amber));color:#170d00">UNLOCK STUDIO LINE &rarr;</button>
     <button id="studioLockSubmit" type="button" class="drawer-close" style="display:none;width:100%">LOCK / SIGN OUT OF STUDIO LINE</button>
     <div id="unlockStatus" style="font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--amber);min-height:16px;text-align:center"></div>
+  </div>
+</div>
+
+<div id="liveBoothCountdownStage" class="lb-countdown-stage" role="alert" aria-live="assertive">
+  <div class="lb-cd-card">
+    <span id="lbCdPill" class="lb-cd-pill"><span class="lb-cd-dot"></span>STUDIO BOOTH OPENING</span>
+    <div class="lb-cd-headline">FRED'S GOING LIVE</div>
+    <div id="lbCdNum" class="lb-cd-num">3</div>
+    <div id="lbCdTitle" class="lb-cd-title">Fred Live in the NIX/FM Booth</div>
+    <div id="lbCdSub" class="lb-cd-sub">Live Studio Mic Drop-In · Atlanta, GA</div>
+    <span id="lbCdTag" class="lb-cd-tag" style="display:none">STAGE REHEARSAL · PHASE 2 AUDIO HARBOR NEXT</span>
+    <button id="lbCdAbortBtn" type="button" class="lb-cd-abort" style="display:none">&#10005; ABORT COUNTDOWN</button>
+  </div>
+</div>
+
+<div id="liveBoothModal" class="studio-modal-bg" role="dialog" aria-modal="true" aria-label="Fred's Going Live Studio Booth Console">
+  <div class="studio-modal booth-wide">
+    <div class="sm-hdr">
+      <span class="sm-title" style="color:#ff7b93">&#9679; FRED'S GOING LIVE 3... 2... 1... (STUDIO BOOTH)</span>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span id="lbPhasePill" class="lb-cd-tag">IDLE</span>
+        <button type="button" class="drawer-close" id="liveBoothModalClose">&#10005;</button>
+      </div>
+    </div>
+    <div class="lb-grid">
+      <div class="lb-col">
+        <div class="lb-sec-lbl">1. Broadcast Format</div>
+        <div class="lb-preset-grid" id="lbPresetGrid">
+          <button type="button" class="lb-preset-btn active" data-lb-mode="drop-in">DROP-IN (3s)</button>
+          <button type="button" class="lb-preset-btn" data-lb-mode="builders-club">BUILDERS CLUB</button>
+          <button type="button" class="lb-preset-btn" data-lb-mode="breaking">BREAKING (3s)</button>
+          <button type="button" class="lb-preset-btn" data-lb-mode="custom">CUSTOM</button>
+        </div>
+        <div class="lb-sec-lbl">Show Title &amp; Lower-Third</div>
+        <input id="lbTitleInp" class="ask-inp" type="text" maxlength="120" value="Fred Live in the NIX/FM Booth" placeholder="Show title shown on Web, Tesla, YouTube &amp; X">
+        <input id="lbSubInp" class="ask-inp" type="text" maxlength="180" value="Live Studio Mic Drop-In · Atlanta, GA" placeholder="Subtitle / co-hosts / simulcast line">
+        <div class="lb-sec-lbl">Countdown Lead-In</div>
+        <div class="lb-cd-row" id="lbCdRow">
+          <button type="button" class="lb-cd-btn active" data-lb-cd="3">3s (3-2-1)</button>
+          <button type="button" class="lb-cd-btn" data-lb-cd="10">10s HYPE</button>
+          <button type="button" class="lb-cd-btn" data-lb-cd="30">30s WARN</button>
+        </div>
+        <label class="note-air-toggle" for="lbAutoSaveChk">
+          <input id="lbAutoSaveChk" type="checkbox" checked>
+          <span>Auto-save live drop-in clip to Broadcast Library</span>
+        </label>
+        <label class="note-air-toggle" for="lbPipsChk">
+          <input id="lbPipsChk" type="checkbox" checked>
+          <span>Play local 3-2-1 studio countdown pips (headphones only)</span>
+        </label>
+      </div>
+      <div class="lb-col">
+        <div class="lb-sec-lbl">2. Booth Mic Check &amp; Level</div>
+        <div class="lb-mic-row">
+          <select id="lbMicSelect" class="lb-mic-sel" aria-label="Studio Microphone"><option value="">Default System Microphone</option></select>
+          <button id="lbMicTestBtn" type="button" class="sn-btn" style="padding:7px 10px;white-space:nowrap">TEST MIC</button>
+        </div>
+        <div class="lb-vu-wrap">
+          <div class="lb-vu-hdr"><span>INPUT LEVEL</span><span id="lbVuDb">MIC OFF</span></div>
+          <div id="lbVuBars" class="lb-vu-bars"></div>
+        </div>
+        <div id="lbBridgeNote" class="lb-phase-note">
+          Phase 1 Active: 3...2...1... Countdown, On-Air Visual Takeover (Web + YouTube/X + Tesla), Mic VU &amp; Dead-Man Watchdog. Phase 2 wires Liquidsoap harbor live mic audio into /stream.mp3.
+        </div>
+        <div style="margin-top:auto;display:flex;flex-direction:column;gap:7px">
+          <button id="lbGoLiveBtn" type="button" class="lb-trigger-btn">&#9679; GO LIVE (3... 2... 1...)</button>
+          <button id="lbAbortBtn" type="button" class="drawer-close" style="display:none;width:100%">&#10005; ABORT COUNTDOWN</button>
+          <button id="lbEndLiveBtn" type="button" class="lb-trigger-btn end" style="display:none">&#9632; END LIVE &amp; HAND BACK TO LARRY</button>
+        </div>
+        <div id="lbConsoleStatus" style="font-family:'JetBrains Mono',monospace;font-size:10.5px;color:var(--mint);min-height:15px;text-align:center"></div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -4450,6 +4692,422 @@ setInterval(() => {
   if (activeStudioBanner) renderStudioBanner(activeStudioBanner);
 }, 1000);
 
+// === "FRED'S GOING LIVE 3... 2... 1..." STUDIO BOOTH CONSOLE & BROADCAST TAKEOVER ===
+const liveBoothBtn = document.getElementById('liveBoothBtn');
+const liveBoothModal = document.getElementById('liveBoothModal');
+const liveBoothCountdownStage = document.getElementById('liveBoothCountdownStage');
+const liveBoothOnAirBar = document.getElementById('liveBoothOnAirBar');
+const lbCdNum = document.getElementById('lbCdNum');
+const lbCdTitle = document.getElementById('lbCdTitle');
+const lbCdSub = document.getElementById('lbCdSub');
+const lbCdTag = document.getElementById('lbCdTag');
+const lbCdAbortBtn = document.getElementById('lbCdAbortBtn');
+const lbOnAirBadge = document.getElementById('lbOnAirBadge');
+const lbOnAirTitle = document.getElementById('lbOnAirTitle');
+const lbOnAirTag = document.getElementById('lbOnAirTag');
+const lbOnAirClock = document.getElementById('lbOnAirClock');
+const lbOnAirVu = document.getElementById('lbOnAirVu');
+const lbBarEndBtn = document.getElementById('lbBarEndBtn');
+const lbPhasePill = document.getElementById('lbPhasePill');
+const lbTitleInp = document.getElementById('lbTitleInp');
+const lbSubInp = document.getElementById('lbSubInp');
+const lbAutoSaveChk = document.getElementById('lbAutoSaveChk');
+const lbPipsChk = document.getElementById('lbPipsChk');
+const lbMicSelect = document.getElementById('lbMicSelect');
+const lbMicTestBtn = document.getElementById('lbMicTestBtn');
+const lbVuDb = document.getElementById('lbVuDb');
+const lbVuBars = document.getElementById('lbVuBars');
+const lbBridgeNote = document.getElementById('lbBridgeNote');
+const lbGoLiveBtn = document.getElementById('lbGoLiveBtn');
+const lbAbortBtn = document.getElementById('lbAbortBtn');
+const lbEndLiveBtn = document.getElementById('lbEndLiveBtn');
+const lbConsoleStatus = document.getElementById('lbConsoleStatus');
+
+const LB_PRESETS = {
+  'drop-in': { title: 'Fred Live in the NIX/FM Booth', subtitle: 'Live Studio Mic Drop-In · Atlanta, GA', cd: 3 },
+  'builders-club': { title: 'Sunday Builders Club — LIVE Simulcast', subtitle: 'Fred & Builders Live on NIX/FM · YouTube & X Simulcast', cd: 10 },
+  breaking: { title: 'BREAKING: Fred Stepping Into the Booth', subtitle: 'Live Emergency Tech & Station Update', cd: 3 },
+  custom: { title: 'Fred Live on NIX/FM', subtitle: 'Live from the Nix Universe Studio', cd: 3 },
+};
+
+let activeLiveBooth = null;
+let lbServerOffsetMs = 0;
+let lbSessionToken = '';
+let lbSelectedMode = 'drop-in';
+let lbSelectedCountdown = 3;
+let lbLastPipNum = null;
+let lbHbTimer = null;
+let lbMicStream = null;
+let lbMicCtx = null;
+let lbMicAnalyser = null;
+let lbMicRaf = 0;
+let lbLastPeakDb = -60;
+
+if (lbVuBars) {
+  lbVuBars.innerHTML = Array.from({ length: 24 }, () => '<span class="lb-vu-seg"></span>').join('');
+}
+
+function playStudioPip(freq = 880, durMs = 110) {
+  if (!lbPipsChk?.checked || !isBossViewer) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.14, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + durMs / 1000);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + durMs / 1000);
+    setTimeout(() => { ctx.close().catch(() => {}); }, durMs + 80);
+  } catch {}
+}
+
+function renderVuSegments(db) {
+  if (!lbVuBars) return;
+  const segs = lbVuBars.children;
+  const norm = Math.max(0, Math.min(1, (db + 54) / 54));
+  const lit = Math.round(norm * segs.length);
+  for (let i = 0; i < segs.length; i++) {
+    const el = segs[i];
+    el.className = 'lb-vu-seg' + (i < lit ? (i >= 20 ? ' r' : i >= 15 ? ' a' : ' g') : '');
+  }
+  if (lbVuDb) {
+    lbVuDb.textContent = db <= -55 ? '-inf dB' : `${db.toFixed(1)} dB`;
+    lbVuDb.style.color = db >= -3 ? '#ff4d6a' : db >= -12 ? '#ffb84d' : '#00f5a0';
+  }
+}
+
+function stopBoothMic() {
+  if (lbMicRaf) { cancelAnimationFrame(lbMicRaf); lbMicRaf = 0; }
+  if (lbMicStream) { lbMicStream.getTracks().forEach((t) => { try { t.stop(); } catch {} }); lbMicStream = null; }
+  if (lbMicCtx) { try { lbMicCtx.close(); } catch {} lbMicCtx = null; lbMicAnalyser = null; }
+  if (lbMicTestBtn) lbMicTestBtn.textContent = 'TEST MIC';
+  if (lbVuDb) { lbVuDb.textContent = 'MIC OFF'; lbVuDb.style.color = '#9eb5c7'; }
+  renderVuSegments(-60);
+}
+
+async function populateMicDevices() {
+  if (!lbMicSelect || !navigator.mediaDevices?.enumerateDevices) return;
+  try {
+    const devs = await navigator.mediaDevices.enumerateDevices();
+    const mics = devs.filter((d) => d.kind === 'audioinput');
+    const prev = lbMicSelect.value;
+    lbMicSelect.innerHTML = '<option value="">Default System Microphone</option>';
+    mics.forEach((m, i) => {
+      const opt = document.createElement('option');
+      opt.value = m.deviceId;
+      opt.textContent = m.label || `Microphone ${i + 1}`;
+      lbMicSelect.appendChild(opt);
+    });
+    if (prev) lbMicSelect.value = prev;
+  } catch {}
+}
+
+async function startBoothMic() {
+  stopBoothMic();
+  if (!navigator.mediaDevices?.getUserMedia) {
+    if (lbConsoleStatus) lbConsoleStatus.textContent = 'Microphone API unavailable in this browser context.';
+    return;
+  }
+  try {
+    const devId = lbMicSelect?.value;
+    const constraints = {
+      audio: {
+        ...(devId ? { deviceId: { exact: devId } } : {}),
+        echoCancellation: false,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
+    };
+    lbMicStream = await navigator.mediaDevices.getUserMedia(constraints);
+    await populateMicDevices();
+    const AC = window.AudioContext || window.webkitAudioContext;
+    lbMicCtx = new AC();
+    const src = lbMicCtx.createMediaStreamSource(lbMicStream);
+    lbMicAnalyser = lbMicCtx.createAnalyser();
+    lbMicAnalyser.fftSize = 1024;
+    src.connect(lbMicAnalyser);
+    if (lbMicTestBtn) lbMicTestBtn.textContent = 'STOP MIC';
+    const buf = new Float32Array(lbMicAnalyser.fftSize);
+    const loop = () => {
+      if (!lbMicAnalyser) return;
+      lbMicAnalyser.getFloatTimeDomainData(buf);
+      let peak = 0;
+      for (let i = 0; i < buf.length; i++) {
+        const a = Math.abs(buf[i]);
+        if (a > peak) peak = a;
+      }
+      lbLastPeakDb = peak > 0.00001 ? Math.max(-60, Math.min(0, 20 * Math.log10(peak))) : -60;
+      renderVuSegments(lbLastPeakDb);
+      lbMicRaf = requestAnimationFrame(loop);
+    };
+    loop();
+  } catch (err) {
+    if (lbConsoleStatus) lbConsoleStatus.textContent = 'Mic check blocked: ' + (err?.message || 'permission denied');
+  }
+}
+
+function stopBoothHeartbeat() {
+  if (lbHbTimer) { clearInterval(lbHbTimer); lbHbTimer = null; }
+}
+
+function startBoothHeartbeat() {
+  stopBoothHeartbeat();
+  if (!lbSessionToken) return;
+  lbHbTimer = setInterval(async () => {
+    if (!lbSessionToken) { stopBoothHeartbeat(); return; }
+    try {
+      const r = await fetch('/api/live-booth/heartbeat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessionToken: lbSessionToken,
+          peakDb: lbMicStream ? Number(lbLastPeakDb.toFixed(1)) : undefined,
+        }),
+      });
+      const d = await r.json();
+      if (d?.booth) renderLiveBoothState(d.booth);
+      if (!r.ok || d?.booth?.phase === 'idle' || d?.booth?.phase === 'wrapping') {
+        stopBoothHeartbeat();
+      }
+    } catch {}
+  }, 2500);
+}
+
+function renderLiveBoothTick() {
+  const b = activeLiveBooth;
+  const phase = b?.phase || 'idle';
+  if (liveBoothBtn) {
+    liveBoothBtn.style.display = isBossViewer ? '' : 'none';
+    liveBoothBtn.classList.toggle('live', phase === 'countdown' || phase === 'live');
+  }
+  const nowServer = Date.now() + lbServerOffsetMs;
+
+  // 1. Dramatic 3... 2... 1... Countdown Overlay (Web + ?tv=1 YouTube/X Live!)
+  if (phase === 'countdown' && b.goLiveAt) {
+    const remMs = Math.max(0, Date.parse(b.goLiveAt) - nowServer);
+    const remSec = Math.ceil(remMs / 1000);
+    if (liveBoothCountdownStage) liveBoothCountdownStage.classList.add('show');
+    if (lbCdNum) {
+      const nextTxt = remSec > 0 ? String(remSec) : 'LIVE!';
+      if (lbCdNum.textContent !== nextTxt) {
+        lbCdNum.textContent = nextTxt;
+        lbCdNum.style.animation = 'none';
+        void lbCdNum.offsetWidth;
+        lbCdNum.style.animation = '';
+        if (remSec >= 1 && remSec <= 3 && lbLastPipNum !== remSec) {
+          lbLastPipNum = remSec;
+          playStudioPip(880, 110);
+        } else if (remSec === 0 && lbLastPipNum !== 0) {
+          lbLastPipNum = 0;
+          playStudioPip(1320, 220);
+        }
+      }
+    }
+    if (lbCdTitle) lbCdTitle.textContent = b.title || "Fred Live in the NIX/FM Booth";
+    if (lbCdSub) lbCdSub.textContent = b.subtitle || 'Live Studio Mic Drop-In · Atlanta, GA';
+    if (lbCdTag) lbCdTag.style.display = b.rehearsalOnly ? '' : 'none';
+    if (lbCdAbortBtn) lbCdAbortBtn.style.display = isBossViewer ? '' : 'none';
+  } else {
+    lbLastPipNum = null;
+    if (liveBoothCountdownStage) liveBoothCountdownStage.classList.remove('show');
+  }
+
+  // 2. Persistent ON-AIR Fred Live Booth Ribbon (Web + ?tv=1)
+  if (phase === 'live' || phase === 'wrapping') {
+    if (liveBoothOnAirBar) liveBoothOnAirBar.classList.add('show');
+    document.body.classList.add('has-live-booth');
+    if (lbOnAirBadge) {
+      lbOnAirBadge.innerHTML = phase === 'wrapping'
+        ? '<span class="lb-cd-dot" style="background:#ffb84d;box-shadow:0 0 8px #ffb84d"></span>WRAPPING · BACK TO LARRY'
+        : '<span class="lb-cd-dot" style="background:#fff;box-shadow:0 0 8px #fff"></span>FRED LIVE IN BOOTH';
+    }
+    if (lbOnAirTitle) lbOnAirTitle.textContent = b.title || 'Fred Live in the NIX/FM Booth';
+    if (lbOnAirTag) lbOnAirTag.style.display = b.rehearsalOnly ? '' : 'none';
+    const elSec = phase === 'live' && b.liveStartedAt
+      ? Math.max(0, Math.floor((nowServer - Date.parse(b.liveStartedAt)) / 1000))
+      : Number(b.liveElapsedSec || 0);
+    if (lbOnAirClock) lbOnAirClock.textContent = fmtTime(elSec);
+    if (lbBarEndBtn) lbBarEndBtn.style.display = (isBossViewer && phase === 'live') ? '' : 'none';
+    if (lbOnAirVu) {
+      const db = typeof b.peakDb === 'number' ? b.peakDb : -24;
+      const lvl = Math.max(0.15, Math.min(1, (db + 52) / 52));
+      Array.from(lbOnAirVu.children).forEach((bar, i) => {
+        const wobble = 0.65 + 0.35 * Math.sin(Date.now() / 130 + i * 1.4);
+        bar.style.height = Math.max(3, Math.round(16 * lvl * wobble)) + 'px';
+      });
+    }
+  } else {
+    if (liveBoothOnAirBar) liveBoothOnAirBar.classList.remove('show');
+    document.body.classList.remove('has-live-booth');
+  }
+
+  // 3. Studio Modal Controls State
+  if (lbPhasePill) {
+    lbPhasePill.textContent = phase === 'live'
+      ? 'ON AIR LIVE'
+      : phase === 'countdown'
+        ? 'COUNTDOWN'
+        : phase === 'standby'
+          ? 'MIC ARMED'
+          : phase === 'wrapping'
+            ? 'WRAPPING'
+            : 'IDLE';
+  }
+  if (lbGoLiveBtn) {
+    lbGoLiveBtn.style.display = (phase === 'idle' || phase === 'standby' || phase === 'wrapping') ? '' : 'none';
+    lbGoLiveBtn.textContent = lbSelectedCountdown === 3
+      ? '● GO LIVE (3... 2... 1...)'
+      : `● GO LIVE (${lbSelectedCountdown}s COUNTDOWN)`;
+  }
+  if (lbAbortBtn) lbAbortBtn.style.display = phase === 'countdown' ? '' : 'none';
+  if (lbEndLiveBtn) lbEndLiveBtn.style.display = phase === 'live' ? '' : 'none';
+  if (lbBridgeNote && b) {
+    lbBridgeNote.textContent = b.audioBridgeReady
+      ? 'Audio Harbor READY: Liquidsoap smoothly fades AI hosts out on 0 and broadcasts your live mic across Web, Tesla, YouTube & X.'
+      : 'Phase 1 Active: 3...2...1... Countdown, On-Air Visual Takeover (Web + YouTube/X + Tesla), Mic VU & Dead-Man Watchdog. Phase 2 wires Liquidsoap harbor live mic audio into /stream.mp3.';
+  }
+}
+
+function renderLiveBoothState(booth) {
+  if (!booth || typeof booth !== 'object') return;
+  if (typeof booth.serverNowMs === 'number') {
+    lbServerOffsetMs = booth.serverNowMs - Date.now();
+  }
+  activeLiveBooth = booth;
+  renderLiveBoothTick();
+}
+
+setInterval(() => {
+  if (activeLiveBooth && (activeLiveBooth.phase === 'countdown' || activeLiveBooth.phase === 'live' || activeLiveBooth.phase === 'wrapping')) {
+    renderLiveBoothTick();
+  }
+}, 200);
+
+function openLiveBoothModal() {
+  if (!isBossViewer) return;
+  if (lbConsoleStatus) lbConsoleStatus.textContent = '';
+  populateMicDevices();
+  liveBoothModal?.classList.add('open');
+  renderLiveBoothTick();
+}
+function closeLiveBoothModal() {
+  liveBoothModal?.classList.remove('open');
+  if (!activeLiveBooth || activeLiveBooth.phase === 'idle' || activeLiveBooth.phase === 'standby') {
+    stopBoothMic();
+  }
+}
+
+liveBoothBtn?.addEventListener('click', openLiveBoothModal);
+document.getElementById('liveBoothModalClose')?.addEventListener('click', closeLiveBoothModal);
+liveBoothModal?.addEventListener('click', (e) => { if (e.target === liveBoothModal) closeLiveBoothModal(); });
+lbMicTestBtn?.addEventListener('click', () => {
+  if (lbMicStream) stopBoothMic();
+  else startBoothMic();
+});
+lbMicSelect?.addEventListener('change', () => {
+  if (lbMicStream) startBoothMic();
+});
+document.querySelectorAll('[data-lb-mode]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const mode = btn.getAttribute('data-lb-mode') || 'drop-in';
+    lbSelectedMode = mode;
+    document.querySelectorAll('[data-lb-mode]').forEach((b) => b.classList.toggle('active', b === btn));
+    const p = LB_PRESETS[mode];
+    if (p) {
+      if (lbTitleInp) lbTitleInp.value = p.title;
+      if (lbSubInp) lbSubInp.value = p.subtitle;
+      lbSelectedCountdown = p.cd;
+      document.querySelectorAll('[data-lb-cd]').forEach((c) => {
+        c.classList.toggle('active', Number(c.getAttribute('data-lb-cd')) === p.cd);
+      });
+    }
+    renderLiveBoothTick();
+  });
+});
+document.querySelectorAll('[data-lb-cd]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    lbSelectedCountdown = Number(btn.getAttribute('data-lb-cd')) || 3;
+    document.querySelectorAll('[data-lb-cd]').forEach((b) => b.classList.toggle('active', b === btn));
+    renderLiveBoothTick();
+  });
+});
+
+async function triggerBoothCountdown() {
+  if (!isBossViewer) return;
+  if (lbConsoleStatus) lbConsoleStatus.textContent = 'Arming countdown...';
+  try {
+    const r = await fetch('/api/live-booth/countdown', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mode: lbSelectedMode,
+        title: (lbTitleInp?.value || '').trim(),
+        subtitle: (lbSubInp?.value || '').trim(),
+        countdownSec: lbSelectedCountdown,
+        autoSaveToLibrary: Boolean(lbAutoSaveChk?.checked),
+        sessionToken: lbSessionToken || undefined,
+      }),
+    });
+    const d = await r.json();
+    if (!r.ok || !d.ok) {
+      if (lbConsoleStatus) lbConsoleStatus.textContent = d.error || 'Could not start Go-Live countdown.';
+      return;
+    }
+    if (d.sessionToken) lbSessionToken = d.sessionToken;
+    liveBoothModal?.classList.remove('open');
+    renderLiveBoothState(d.booth);
+    startBoothHeartbeat();
+  } catch {
+    if (lbConsoleStatus) lbConsoleStatus.textContent = 'Network error starting countdown.';
+  }
+}
+
+async function abortBoothCountdown() {
+  try {
+    const r = await fetch('/api/live-booth/cancel', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionToken: lbSessionToken || undefined, force: true }),
+    });
+    const d = await r.json();
+    stopBoothHeartbeat();
+    lbSessionToken = '';
+    if (d?.booth) renderLiveBoothState(d.booth);
+    if (lbConsoleStatus) lbConsoleStatus.textContent = 'Countdown aborted cleanly.';
+  } catch {}
+}
+
+async function endLiveBoothSession() {
+  try {
+    const r = await fetch('/api/live-booth/end', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionToken: lbSessionToken || undefined, force: true }),
+    });
+    const d = await r.json();
+    stopBoothHeartbeat();
+    stopBoothMic();
+    lbSessionToken = '';
+    if (d?.booth) renderLiveBoothState(d.booth);
+    if (lbConsoleStatus) {
+      const dur = d?.lastSession?.durationSec;
+      lbConsoleStatus.textContent = dur != null ? `Live booth ended (${fmtTime(dur)}). Handed back to Larry & crew.` : 'Handed back to Larry & crew.';
+    }
+  } catch {}
+}
+
+lbGoLiveBtn?.addEventListener('click', triggerBoothCountdown);
+lbAbortBtn?.addEventListener('click', abortBoothCountdown);
+lbCdAbortBtn?.addEventListener('click', abortBoothCountdown);
+lbEndLiveBtn?.addEventListener('click', endLiveBoothSession);
+lbBarEndBtn?.addEventListener('click', endLiveBoothSession);
+
 function openBannerModal() {
   if (!isBossViewer) return;
   bannerStatusEl.textContent = '';
@@ -5014,6 +5672,7 @@ async function pollNowPlaying() {
       else if (String(d.uiVersion) !== loadedUiVersion && uiRefreshBtn) uiRefreshBtn.style.display = '';
     }
     renderStudioBanner(d.studioBanner || null);
+    if (d.liveBooth) renderLiveBoothState(d.liveBooth);
 
     if (d.geo) renderGeoPanel(d.geo, d.listeners, d.channelListeners);
 
@@ -6216,6 +6875,9 @@ loadCast().then(() => {
       }
       if ('studioBanner' in ch2State) {
         renderStudioBanner(ch2State.studioBanner || null);
+      }
+      if (ch2State?.liveBooth) {
+        renderLiveBoothState(ch2State.liveBooth);
       }
       renderCh2HeroAndStory();
       renderCh2Vault();

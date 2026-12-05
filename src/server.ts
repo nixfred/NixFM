@@ -50,6 +50,7 @@ import {
   shouldSkipDuplicateStudioNoteReadout,
   type StudioBannerRecord,
 } from './studio-note.ts';
+import { LIVE_BOOTH_PRESETS, LiveBoothManager } from './live-booth.ts';
 import { checkUrlLive } from './urlguard.ts';
 
 const PORT = Number(process.env.NIXFM_PORT || '7700');
@@ -65,6 +66,10 @@ const STUDIO_BANNER_FILE = join(STATE_DIR, 'studio-banner.json');
 const UI_BOOT_VERSION = String(Date.now());
 const serverFredMemory = new FredLongTermMemory(STATE_DIR);
 const rgms = new RgmsClient();
+const liveBooth = new LiveBoothManager({
+  stateDir: STATE_DIR,
+  audioBridgeReady: process.env.LIVE_BOOTH_HARBOR_ENABLED === '1',
+});
 
 let cachedStudioBanner: StudioBannerRecord | null = null;
 async function loadStudioBannerFromDisk(): Promise<void> {
@@ -108,8 +113,12 @@ async function saveStudioBanner(rec: StudioBannerRecord | null): Promise<void> {
   } catch {}
 }
 void loadStudioBannerFromDisk();
+void liveBooth.load();
 void serverFredMemory.load();
 void refreshOmarchyReleases(STATE_DIR);
+setInterval(() => {
+  liveBooth.reconcile();
+}, 2000);
 const ART_DIR = join(STATE_DIR, 'art');
 const ICECAST_URL = process.env.ICECAST_URL || 'http://127.0.0.1:8000';
 const PUBLIC_DIR = join(import.meta.dir, '..', 'public');
@@ -1573,6 +1582,140 @@ Bun.serve({
       return Response.json({ ok: true, banner: null }, { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } });
     }
 
+    // "Fred's Going Live 3... 2... 1..." Live Booth API (Verified Fred Studio Mode only for mutations!)
+    if (path === '/api/live-booth' && req.method === 'GET') {
+      const verifiedFred = isDirectVerifiedFred(req, peerIp);
+      return Response.json(
+        {
+          ok: true,
+          booth: liveBooth.getPublicState(),
+          presets: LIVE_BOOTH_PRESETS,
+          canControl: verifiedFred,
+        },
+        { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
+      );
+    }
+
+    if (path === '/api/live-booth/arm' && req.method === 'POST') {
+      if (!isDirectVerifiedFred(req, peerIp)) {
+        return Response.json(
+          { ok: false, error: 'Studio Mode required. Unlock Fred Studio Line first.' },
+          { status: 403, headers: CORS_HEADERS },
+        );
+      }
+      const body = (await req.json().catch(() => ({}))) as Record<string, any>;
+      const res = liveBooth.arm({
+        mode: body?.mode,
+        title: body?.title,
+        subtitle: body?.subtitle,
+        countdownSec: body?.countdownSec,
+        autoSaveToLibrary: body?.autoSaveToLibrary,
+        rehearsalOnly: body?.rehearsalOnly,
+        sessionToken: body?.sessionToken,
+        force: Boolean(body?.force),
+      });
+      if (!res.ok) {
+        return Response.json({ ok: false, error: res.error, booth: res.state }, { status: 409, headers: CORS_HEADERS });
+      }
+      console.log(`[live-booth] Fred armed booth (${res.state.mode}): "${res.state.title}"`);
+      return Response.json(
+        { ok: true, sessionToken: res.sessionToken, booth: res.state },
+        { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
+      );
+    }
+
+    if (path === '/api/live-booth/countdown' && req.method === 'POST') {
+      if (!isDirectVerifiedFred(req, peerIp)) {
+        return Response.json(
+          { ok: false, error: 'Studio Mode required. Unlock Fred Studio Line first.' },
+          { status: 403, headers: CORS_HEADERS },
+        );
+      }
+      const body = (await req.json().catch(() => ({}))) as Record<string, any>;
+      const res = liveBooth.startCountdown({
+        mode: body?.mode,
+        title: body?.title,
+        subtitle: body?.subtitle,
+        countdownSec: body?.countdownSec,
+        autoSaveToLibrary: body?.autoSaveToLibrary,
+        rehearsalOnly: body?.rehearsalOnly,
+        sessionToken: body?.sessionToken,
+        force: Boolean(body?.force),
+      });
+      if (!res.ok) {
+        return Response.json({ ok: false, error: res.error, booth: res.state }, { status: 409, headers: CORS_HEADERS });
+      }
+      console.log(
+        `[live-booth] FRED GOING LIVE IN ${res.state.countdownSec}s (${res.state.mode}, rehearsal=${res.state.rehearsalOnly}): "${res.state.title}"`,
+      );
+      return Response.json(
+        { ok: true, sessionToken: res.sessionToken, booth: res.state },
+        { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
+      );
+    }
+
+    if (path === '/api/live-booth/heartbeat' && req.method === 'POST') {
+      if (!isDirectVerifiedFred(req, peerIp)) {
+        return Response.json({ ok: false, error: 'Studio Mode required.' }, { status: 403, headers: CORS_HEADERS });
+      }
+      const body = (await req.json().catch(() => ({}))) as Record<string, any>;
+      const res = liveBooth.heartbeat({
+        sessionToken: typeof body?.sessionToken === 'string' ? body.sessionToken : undefined,
+        peakDb: typeof body?.peakDb === 'number' ? body.peakDb : undefined,
+        audioIngestConnected:
+          typeof body?.audioIngestConnected === 'boolean' ? body.audioIngestConnected : undefined,
+      });
+      return Response.json(
+        { ok: res.ok, error: res.error, booth: res.state },
+        { status: res.ok ? 200 : 409, headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
+      );
+    }
+
+    if (path === '/api/live-booth/cancel' && req.method === 'POST') {
+      if (!isDirectVerifiedFred(req, peerIp)) {
+        return Response.json({ ok: false, error: 'Studio Mode required.' }, { status: 403, headers: CORS_HEADERS });
+      }
+      const body = (await req.json().catch(() => ({}))) as Record<string, any>;
+      const res = liveBooth.cancel({
+        sessionToken: typeof body?.sessionToken === 'string' ? body.sessionToken : undefined,
+        force: Boolean(body?.force),
+      });
+      if (!res.ok) {
+        return Response.json({ ok: false, error: res.error, booth: res.state }, { status: 409, headers: CORS_HEADERS });
+      }
+      console.log('[live-booth] countdown/standby canceled by Fred');
+      return Response.json({ ok: true, booth: res.state }, { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } });
+    }
+
+    if (path === '/api/live-booth/end' && req.method === 'POST') {
+      if (!isDirectVerifiedFred(req, peerIp)) {
+        return Response.json({ ok: false, error: 'Studio Mode required.' }, { status: 403, headers: CORS_HEADERS });
+      }
+      const body = (await req.json().catch(() => ({}))) as Record<string, any>;
+      const res = liveBooth.endLive({
+        sessionToken: typeof body?.sessionToken === 'string' ? body.sessionToken : undefined,
+        force: Boolean(body?.force),
+        reason: typeof body?.reason === 'string' ? body.reason : 'studio-ended',
+      });
+      if (!res.ok) {
+        return Response.json({ ok: false, error: res.error, booth: res.state }, { status: 409, headers: CORS_HEADERS });
+      }
+      console.log(
+        `[live-booth] Fred ended live session (duration=${res.lastSession?.durationSec ?? 0}s, title="${res.lastSession?.title || ''}")`,
+      );
+      return Response.json(
+        { ok: true, lastSession: res.lastSession ?? null, booth: res.state },
+        { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
+      );
+    }
+
+    if (path === '/internal/live-booth/harbor' && req.method === 'POST') {
+      const body = (await req.json().catch(() => ({}))) as { connected?: boolean };
+      const state = liveBooth.setHarborConnected(Boolean(body?.connected));
+      console.log(`[live-booth] Liquidsoap harbor connected=${Boolean(body?.connected)} phase=${state.phase}`);
+      return Response.json({ ok: true, booth: state });
+    }
+
     // RGMS Public Read-Only Archive Search (search past broadcasts from days ago!)
     if (path === '/api/rgms/search' && req.method === 'GET') {
       const q = (url.searchParams.get('q') || '').trim();
@@ -2498,6 +2641,7 @@ Bun.serve({
           verifiedFredViewer: verifiedFred,
           uiVersion: UI_BOOT_VERSION,
           studioBanner: getActiveStudioBanner(),
+          liveBooth: liveBooth.getPublicState(),
           bookmarkCount: bmSummary ? bmSummary.count : 0,
           bookmarkedSegmentIds: verifiedFred && bmSummary ? bmSummary.segmentIds : [],
           geo: geoAtlas.getSnapshot(),
@@ -3090,7 +3234,7 @@ Bun.serve({
       }
       const state = computeLiveCh2State(manifest, lore, clock, publicOrigin, Date.now(), bsidesManifest, bsidesLore);
       return Response.json(
-        { ...state, channelListeners, geo: geoSnap, studioBanner: getActiveStudioBanner() },
+        { ...state, channelListeners, geo: geoSnap, studioBanner: getActiveStudioBanner(), liveBooth: liveBooth.getPublicState() },
         { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
       );
     }
