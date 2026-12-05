@@ -58,7 +58,10 @@ describe('LiveBoothBridge (Real-Time PCM Audio DSP + H.264/AAC MP4 Video Recordi
     });
     expect(liveArgs).toContain('icecast://source:secret@127.0.0.1:8005/live-booth');
     expect(liveArgs).toContain('/tmp/live.mp3');
+    expect(liveArgs).toContain('-probesize');
+    expect(liveArgs).toContain('-analyzeduration');
     expect(liveArgs).toContain('-flush_packets');
+    expect(liveArgs).toContain('-write_xing');
     expect(liveArgs.join(' ')).toContain('acompressor=');
 
     const rehArgs = buildLiveBoothFfmpegArgs({

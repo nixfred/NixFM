@@ -512,11 +512,11 @@ let current: NowPlayingState = {
   ch2Listeners: 0,
 };
 
-// Audio pipeline latency compensation: Icecast2 burst-size=131072 bytes @ 192 kbps (24 KB/s) = 5.46s
-// + ~0.44s Liquidsoap MP3 frame & browser playout jitter = ~5.9s between Liquidsoap on_track and
-// the listener's speakers. Keeping a short rolling airingTimeline ensures the UI shows the EXACT
-// segment, host glow, and transcript line the listener is hearing right now (on web AND YouTube Live!).
+// Audio pipeline latency compensation:
+// - Web listeners (Edge Icecast 65KB burst + browser <audio> jitter buffer): ~5.9s default
+// - ?tv=1 YouTube/X encoder (measured directly via loopback UDP cross-correlation r=0.998): ~2.95s
 const STREAM_PLAYOUT_DELAY_MS = Math.max(0, Number(process.env.NIXFM_STREAM_DELAY_MS || '5900'));
+const TV_STREAM_PLAYOUT_DELAY_MS = Math.max(0, Number(process.env.NIXFM_TV_STREAM_DELAY_MS || '2950'));
 const airingTimeline: Array<{ segment: SegmentMeta; startedAtMs: number }> = [];
 
 function recordAiringTimeline(segment: SegmentMeta, startedAtMs: number): void {
@@ -526,8 +526,11 @@ function recordAiringTimeline(segment: SegmentMeta, startedAtMs: number): void {
   if (airingTimeline.length > 6) airingTimeline.shift();
 }
 
-function getListenerHeardState(nowMs = Date.now()): { segment: SegmentMeta | null; elapsedSec: number } {
-  const heardAtMs = nowMs - STREAM_PLAYOUT_DELAY_MS;
+function getListenerHeardState(
+  nowMs = Date.now(),
+  delayMs = STREAM_PLAYOUT_DELAY_MS,
+): { segment: SegmentMeta | null; elapsedSec: number } {
+  const heardAtMs = nowMs - delayMs;
   for (let i = airingTimeline.length - 1; i >= 0; i--) {
     const entry = airingTimeline[i]!;
     if (entry.startedAtMs <= heardAtMs) {
@@ -2752,7 +2755,8 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       const prioOnDeck = prefetchedPriority && prefetchedPriority.id !== current.segment?.id ? 1 : 0;
       const rawElapsedSec = current.segment ? Math.max(0, (Date.now() - current.startedAtMs) / 1000) : 0;
       const remCurrentSec = current.segment ? Math.max(0, (current.segment.durationSec || 0) - rawElapsedSec) : 0;
-      const heard = getListenerHeardState();
+      const isTvQuery = url.searchParams.get('tv') === '1';
+      const heard = getListenerHeardState(Date.now(), isTvQuery ? TV_STREAM_PLAYOUT_DELAY_MS : STREAM_PLAYOUT_DELAY_MS);
       const heardSeg = heard.segment;
       const elapsedSec = heard.elapsedSec;
       const prioOrdered: SegmentMeta[] = [];

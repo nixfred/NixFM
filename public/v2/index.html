@@ -3189,13 +3189,13 @@
           <span class="lb-sync-grp">
             <span class="lb-sync-lbl">YT/X SYNC</span>
             <button type="button" class="lb-sync-btn" data-lb-sync="tv" data-lb-delta="-250" aria-label="Decrease YouTube/X camera delay">&minus;</button>
-            <span id="lbTvSyncVal" class="lb-sync-val">3.90s</span>
+            <span id="lbTvSyncVal" class="lb-sync-val">3.75s</span>
             <button type="button" class="lb-sync-btn" data-lb-sync="tv" data-lb-delta="250" aria-label="Increase YouTube/X camera delay">+</button>
           </span>
           <span class="lb-sync-grp">
             <span class="lb-sync-lbl">WEB</span>
             <button type="button" class="lb-sync-btn" data-lb-sync="web" data-lb-delta="-250" aria-label="Decrease Web camera delay">&minus;</button>
-            <span id="lbWebSyncVal" class="lb-sync-val">4.50s</span>
+            <span id="lbWebSyncVal" class="lb-sync-val">4.35s</span>
             <button type="button" class="lb-sync-btn" data-lb-sync="web" data-lb-delta="250" aria-label="Increase Web camera delay">+</button>
           </span>
         </div>
@@ -4839,8 +4839,8 @@ document.querySelectorAll('[data-lb-sync]').forEach((btn) => {
   btn.addEventListener('click', async () => {
     const kind = btn.getAttribute('data-lb-sync');
     const delta = Number(btn.getAttribute('data-lb-delta') || 0);
-    const curTv = Number(activeLiveBooth?.tvCamDelayMs ?? 3900);
-    const curWeb = Number(activeLiveBooth?.webCamDelayMs ?? 4500);
+    const curTv = Number(activeLiveBooth?.tvCamDelayMs ?? 3750);
+    const curWeb = Number(activeLiveBooth?.webCamDelayMs ?? 4350);
     const body = kind === 'tv'
       ? { tvCamDelayMs: Math.max(0, Math.min(10000, curTv + delta)) }
       : { webCamDelayMs: Math.max(0, Math.min(10000, curWeb + delta)) };

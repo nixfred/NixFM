@@ -121,6 +121,12 @@ export function buildLiveBoothFfmpegArgs(opts: {
     '-hide_banner',
     '-loglevel',
     'warning',
+    // Raw s16le PCM needs zero container probing; without probesize=32 analyzeduration=0,
+    // FFmpeg stalls ~4.2s buffering pipe:0 and then dumps a burst that overflows Liquidsoap harbor!
+    '-probesize',
+    '32',
+    '-analyzeduration',
+    '0',
     '-f',
     's16le',
     '-ar',
@@ -143,7 +149,7 @@ export function buildLiveBoothFfmpegArgs(opts: {
 
   if (!opts.rehearsalOnly && opts.harborUrl) {
     // Live broadcast output into Liquidsoap input.harbor (feeds VM 130 + Edge CT 131 + Web + Tesla + YouTube + X Live)
-    args.push('-flush_packets', '1', '-content_type', 'audio/mpeg', '-f', 'mp3', opts.harborUrl);
+    args.push('-flush_packets', '1', '-write_xing', '0', '-id3v2_version', '0', '-content_type', 'audio/mpeg', '-f', 'mp3', opts.harborUrl);
     // Simultaneous clean local recording output for Broadcast Library (/library) + NAS video mux
     args.push('-af', dspFilter, '-ar', '44100', '-ac', '2', '-c:a', 'libmp3lame', '-b:a', '192k', '-y', opts.recordMp3Path);
   } else {

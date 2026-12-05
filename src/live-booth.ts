@@ -138,10 +138,10 @@ const DEFAULT_HEARTBEAT_TIMEOUT_MS = 15_000;
 const DEFAULT_STANDBY_TIMEOUT_MS = 10 * 60_000;
 const DEFAULT_WRAPPING_DURATION_MS = 4_000;
 const MAX_HISTORY_ENTRIES = 20;
-// Calibrated live against Edge Icecast2 (65KB burst = 2.73s -> ~2.95s to YT/X muxer) +
-// Liquidsoap input.harbor (0.80s) + low-delay FFmpeg MP3 ingest (~0.25s) - video WS/paint (~0.15s).
-export const DEFAULT_TV_CAM_DELAY_MS = 3900;
-export const DEFAULT_WEB_CAM_DELAY_MS = 4500;
+// Calibrated live: Browser PCM+WS (~110ms) + low-latency FFmpeg harbor push (50ms) +
+// Liquidsoap input.harbor (800ms) + Edge Icecast 65KB burst->YT/X muxer (2950ms) - video WS/paint (160ms) = 3750ms.
+export const DEFAULT_TV_CAM_DELAY_MS = 3750;
+export const DEFAULT_WEB_CAM_DELAY_MS = 4350;
 
 export function clampSyncDelayMs(raw: unknown, fallback = DEFAULT_TV_CAM_DELAY_MS): number {
   const n = Number(raw);
