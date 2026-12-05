@@ -89,6 +89,7 @@ import {
 import { FredLongTermMemory } from './fred-memory.ts';
 import { RgmsClient } from './rgms-client.ts';
 import { checkUrlLive, verifyAndSanitizeTextUrls, verifyDialogueTurns } from './urlguard.ts';
+import { formatBeatSheetForPrompt, planSegmentBeatSheet } from './writers-room.ts';
 
 const STATE_DIR = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
 const QUEUE_DIR = join(STATE_DIR, 'queue');
@@ -101,8 +102,8 @@ const QUESTIONS_DIR = join(STATE_DIR, 'questions');
 const WEB_INTERNAL_URL = process.env.NIXFM_WEB_URL || 'http://127.0.0.1:7700';
 const MUSIC_DIR = process.env.NIXFM_MUSIC_DIR || '/var/lib/nixfm/omarchy-music';
 const OLLAMA_URL = process.env.OLLAMA_URL || 'http://10.0.0.201:11434';
-const PRIMARY_MODEL = process.env.OLLAMA_MODEL || 'qwen3-coder:30b';
-const FALLBACK_MODEL = process.env.OLLAMA_FALLBACK_MODEL || 'gemma3:27b';
+const PRIMARY_MODEL = process.env.OLLAMA_MODEL || 'gemma4:26b-a4b-it-qat';
+const FALLBACK_MODEL = process.env.OLLAMA_FALLBACK_MODEL || 'gemma4:31b';
 const KOKORO_URL = process.env.KOKORO_URL || 'http://127.0.0.1:8881';
 const TARGET_QUEUED_TALKS = Number(process.env.TARGET_QUEUED_TALKS || '4');
 const BUMPER_SEC = Number(process.env.BUMPER_SEC || '12');
@@ -730,7 +731,7 @@ async function ollamaChat(
   maxTokens = 1800,
   opts?: { temperature?: number; stageLabel?: string },
 ): Promise<string> {
-  const baseModels = [PRIMARY_MODEL, FALLBACK_MODEL, 'gpt-oss:20b'].filter((m, i, a) => Boolean(m) && a.indexOf(m) === i);
+  const baseModels = [PRIMARY_MODEL, FALLBACK_MODEL, 'gemma4:26b-a4b-it-qat'].filter((m, i, a) => Boolean(m) && a.indexOf(m) === i);
   // Check which model is ALREADY warm in VRAM on hex so we avoid slow 30-40GB VRAM swaps when hex is busy!
   let models = [...baseModels];
   try {
@@ -760,6 +761,7 @@ async function ollamaChat(
         {
           model,
           temperature,
+          reasoning_effort: 'none',
           presence_penalty: isStrictAudit ? 0 : 0.35,
           frequency_penalty: isStrictAudit ? 0 : 0.35,
           max_tokens: maxTokens,
@@ -1466,9 +1468,23 @@ FORMAT RULES (STRICT):
 
   const convoVibe = nextConvoVibe();
   const canonicalFactAnchor = buildCanonicalFactAnchor();
+
+  // Stage 1: Writers' Room Beat Sheet locks one clear thesis + logical turn progression before dialogue
+  const talkBeatSheet = await planSegmentBeatSheet({
+    format: isDeepDive ? 'deepdive' : isDebate ? 'debate' : isNews ? 'news' : 'talk',
+    title: topic.title,
+    hosts: [host1.name, host2.name],
+    angle: `${topic.angle} (${isDebate ? 'Steel-man two-sided engineering debate' : convoVibe})`,
+    facts: topic.facts,
+    avoid: rgmsRecent24h.slice(0, 5).map((s) => s.title),
+    beatCount: isThinFactTopic ? 3 : 4,
+    ollamaChat,
+  });
+  const talkBeatSheetBlock = formatBeatSheetForPrompt(talkBeatSheet);
+
   const user = `${canonicalFactAnchor}
 
-${loreBlock}${arcPacket.promptBlock ? `\n\n${arcPacket.promptBlock}` : ''}${episodeFreshnessBlock ? `\n\n${episodeFreshnessBlock}` : ''}${liveHexLine ? `\n${liveHexLine}` : ''}${larryActivityBlock ? `\n\n${larryActivityBlock}` : ''}${rgmsContinuityBlock ? `\n\n${rgmsContinuityBlock}` : ''}${activeBannerBlock ? `\n\n${activeBannerBlock}` : ''}${liveChatWeaveBlock ? `\n\n${liveChatWeaveBlock}` : ''}${fredMemBlock ? `\n\n${fredMemBlock}` : ''}${recentAiredBlock}
+${talkBeatSheetBlock ? `${talkBeatSheetBlock}\n\n` : ''}${loreBlock}${arcPacket.promptBlock ? `\n\n${arcPacket.promptBlock}` : ''}${episodeFreshnessBlock ? `\n\n${episodeFreshnessBlock}` : ''}${liveHexLine ? `\n${liveHexLine}` : ''}${larryActivityBlock ? `\n\n${larryActivityBlock}` : ''}${rgmsContinuityBlock ? `\n\n${rgmsContinuityBlock}` : ''}${activeBannerBlock ? `\n\n${activeBannerBlock}` : ''}${liveChatWeaveBlock ? `\n\n${liveChatWeaveBlock}` : ''}${fredMemBlock ? `\n\n${fredMemBlock}` : ''}${recentAiredBlock}
 
 ESTIMATED ON-AIR ATLANTA TIME (rounded to nearest 5 min): ${atlantaNow} Eastern Time (${timeOfDayGuard}; if mentioning time, refer to it casually like "around ${atlantaNow.split(', ').pop()}" rather than claiming an exact minute)
 TOPIC: ${topic.title}

@@ -279,7 +279,11 @@ function isLarryTurn(t: FactCheckTurn): boolean {
 export function cleanStrayQuotes(text: string): string {
   if (!text) return text;
   // Normalize curly quotes to straight quotes for clean counting & display
-  let out = text.replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
+  let out = text.replace(/[“”]/g, '"').replace(/[‘’]/g, "'").trim();
+  // Strip orphan leading punctuation left behind when a bracketed stage direction was removed (e.g. ". You're not even close")
+  out = out.replace(/^(?:[.,;:!?]+\s+)+/, '').trim();
+  // Trim clipped trailing preposition before a bare period (e.g. "I'm mad at." left by regex stripping)
+  out = out.replace(/\s+(?:at|to|of|for|with|from|into|about|by)\s*\.$/i, '.');
   // Fix obvious dangling single-opening quote right before a single word + sentence punctuation: `named "Larry.` -> `named Larry.`
   out = out.replace(/(^|\s)"([A-Za-z0-9][A-Za-z0-9'_-]{0,24})([.!?])(?=\s|$)/g, (match, pre, word, punct) => {
     // Only strip if the full string has an odd number of double quotes
@@ -809,7 +813,11 @@ Your ONLY job is to audit a radio script right before it goes to TTS voice synth
 2. Wrong canonical dates, ages, names, versions, or attributions against the Canonical Fact Sheet below.
 3. Within-script self-contradictions between earlier and later turns.
 4. Invented facts, fake benchmarks, wrong attributions, or claims contradicting the Episode Grounding Context below.
-5. COMMON-SENSE & REAL-WORLD LOGIC BLUNDERS (CRITICAL!): Catch ANY absurd, physically impossible, or mixed-up real-world analogy, appliance mix-up, or broken everyday logic (for example: saying a fridge makes toast, a toaster keeps milk cold, a microwave freezes ice, a keyboard displays 4K pixels, or contradictory cause-and-effect). Surgically fix ONLY the broken phrase into a sensible real-world equivalent (e.g. "my toaster doesn't need Wi-Fi to make toast") while preserving the speaker's voice!${kindnessAuditRule}
+5. COMMON-SENSE & REAL-WORLD LOGIC BLUNDERS (CRITICAL!): Catch ANY absurd, physically impossible, or mixed-up real-world analogy, appliance mix-up, or broken everyday logic (for example: saying a fridge makes toast, a toaster keeps milk cold, a microwave freezes ice, a keyboard displays 4K pixels, or contradictory cause-and-effect). Surgically fix ONLY the broken phrase into a sensible real-world equivalent (e.g. "my toaster doesn't need Wi-Fi to make toast") while preserving the speaker's voice!
+6. TURN-TO-TURN COHERENCE & NON-SEQUITURS (CRITICAL!): Verify that EVERY turn logically responds to the turn immediately before it. Catch and surgically repair:
+   - Unexplained non-sequiturs or out-of-nowhere drops (e.g. Speaker A drops a random author name or git fragment with zero context and Speaker B replies with an unrelated "codebase audit" punchline that makes no sense).
+   - Broken/clipped fragments or stray leading punctuation (e.g. ". You're not even close" or "I'm mad at.").
+   - Speaker mix-ups (calling a co-host the wrong name or contradicting what they themselves just said two turns ago).${kindnessAuditRule}
 
 RULES:
 - PRESERVE ALL PERSONALITY, CAST BANTER & STORY ARCS: NEVER sanitize or remove Stuart's deadpan existential dread, Anna's bubbly joy, Rated-R host-vs-host beef banter or profanity, mentions of any of the 9 NIX/FM studio hosts (Marcus, Anna, Devon, Vera, Stuart, Maya, Claire, Nora, Larry), serialized studio story arcs, or callbacks to earlier NIX/FM gimmicks/shows! Rewrite ONLY the specific turn(s) that contain a genuine factual error, common-sense logic blunder${opts.enforceListenerKindness ? ', or harsh/dismissive tone toward a listener' : ''}.

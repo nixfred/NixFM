@@ -832,6 +832,7 @@ export class StudioLoreJournal {
         body: JSON.stringify({
           model: opts.model,
           temperature: 0.25,
+          reasoning_effort: 'none',
           max_tokens: 340,
           messages: [
             { role: 'system', content: sys },

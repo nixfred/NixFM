@@ -18,6 +18,7 @@ import { buildCanonicalFactAnchor, factCheckScriptTurns, type FactCheckLlmFn } f
 import type { HostInfo, SegmentMeta, SpeakerSlot, TranscriptLine } from './producer.ts';
 import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
 import type { SegmentArtRequest, SegmentArtResult } from './segment-art.ts';
+import { extractJsonObject, formatBeatSheetForPrompt, planSegmentBeatSheet } from './writers-room.ts';
 
 // Strictly forbidden on the street: ZERO overlap with the 9 main studio hosts!
 export const STUDIO_HOST_VOICE_SET: ReadonlySet<string> = new Set([
@@ -117,13 +118,105 @@ const LARRY_STREET_OPENERS: string[] = [
   'Open by stating today\'s street question deadpan into the mic first, then catching someone\'s eye who laughs at it.',
 ];
 
+export type StreetFormatId =
+  | 'one-deep-story'
+  | 'sidewalk-game-show'
+  | 'unlikely-duo'
+  | 'neighborhood-field-mystery'
+  | 'open-mic-confession'
+  | 'sidewalk-pitch-challenge';
+
+export interface StreetFormatDef {
+  id: StreetFormatId;
+  label: string;
+  singleGuest: boolean;
+  summary: string;
+  act1Rule: string;
+  act2Rule: string;
+  transitionLine: (guest1Name: string, landmarkName: string) => string;
+}
+
+// 6 genuinely different field-radio formats — kills the tired "find someone to argue the other side" rut!
+export const STREET_FORMATS: StreetFormatDef[] = [
+  {
+    id: 'one-deep-story',
+    label: 'Deep Sidewalk Portrait',
+    singleGuest: true,
+    summary: 'Walk-and-talk documentary portrait with ONE fascinating Atlantan across both parts — zero guest swap, zero artificial debate.',
+    act1Rule:
+      'Spend Part 1 getting to know this ONE guest deeply: how they ended up at this landmark, the wild or funny personal story tied to today\'s theme, and vivid real-world details.',
+    act2Rule:
+      'Continue walking with the EXACT SAME guest (GUEST1) a block further along the landmark — dig into the unexpected twist, what they learned the hard way, or the weirdest real artifact/habit they swear by, and close warmly with them.',
+    transitionLine: (g1, lm) =>
+      `Hold that thought, ${g1} — let's step out of the foot traffic right past the corner of ${lm} because I need to hear how the second half of this story actually ended.`,
+  },
+  {
+    id: 'sidewalk-game-show',
+    label: 'Sidewalk Trivia Game Show',
+    singleGuest: false,
+    summary: 'Cheeky 2-round street quiz show ("Real Tech/ATL Story or Total Nonsense?") with playful stakes and live scorekeeping.',
+    act1Rule:
+      'Play Round 1 of a lively sidewalk quiz game tied to today\'s theme: Larry pitches 2 bizarre-but-real (or one real, one fake) quick trivia/gut-check scenarios, lets GUEST1 reason out loud hilariously, reveals the answer, and awards a ridiculous bragging-rights score.',
+    act2Rule:
+      'Play Round 2 with a brand-new contestant (GUEST2) on a DIFFERENT fresh puzzle from today\'s theme, compare their score playfully against GUEST1, and crown a sidewalk champion at sign-off.',
+    transitionLine: (g1, lm) =>
+      `Solid Round 1 score, ${g1}! Keep your imaginary trophy warm — I'm sliding over by the bench at ${lm} to see who wants Round 2 of the quiz.`,
+  },
+  {
+    id: 'unlikely-duo',
+    label: 'Two Friends / Co-Workers Caught Together',
+    singleGuest: false,
+    summary: 'Larry flags down two people who ALREADY know each other (co-workers, siblings, roommates, or coffee regulars) and lets them playfully fact-check each other\'s story.',
+    act1Rule:
+      'Larry flags down a pair walking together (tell listeners they are already hanging out together!) and puts GUEST1 on the mic first to tell their side of a hilarious shared story on today\'s theme.',
+    act2Rule:
+      'Larry swings the handheld mic straight to GUEST2 standing RIGHT NEXT TO GUEST1 (they already know each other!). GUEST2 immediately calls out the funny detail GUEST1 conveniently left out and adds the real punchline to their shared story.',
+    transitionLine: (g1) =>
+      `Wait a second, ${g1}, your friend standing right beside you has been shaking their head this whole time — slide the mic over, let's get the unedited version.`,
+  },
+  {
+    id: 'neighborhood-field-mystery',
+    label: 'Atlanta Neighborhood Field Investigation',
+    singleGuest: false,
+    summary: 'On-location field report investigating a fun, quirky local tech/culture mystery at that landmark where two locals each add a different piece of the puzzle.',
+    act1Rule:
+      'Larry plays curious field investigator at this landmark, asking GUEST1 for their firsthand local observation, rumor, or lived experience with today\'s theme — build intrigue and vivid local color.',
+    act2Rule:
+      'Larry follows GUEST1\'s lead over to a second local (GUEST2) who brings a completely different piece of the puzzle (e.g. a behind-the-scenes craft, history, or unexpected detail) that clicks the whole story together.',
+    transitionLine: (g1, lm) =>
+      `That's clue number one, ${g1} — appreciate the intel. Let's wander fifty feet deeper into ${lm} and see who knows the rest of the story.`,
+  },
+  {
+    id: 'open-mic-confession',
+    label: 'Sidewalk Open-Mic Confession Booth',
+    singleGuest: false,
+    summary: 'Two totally unrelated Atlantans step up to Larry\'s sidewalk mic to drop candid, laugh-out-loud confessions on today\'s theme — zero contrived argument.',
+    act1Rule:
+      'Larry sets up an impromptu sidewalk confession mic on today\'s theme. GUEST1 steps up with a hilariously specific, relatable personal story or guilty habit; Larry riffs with dry empathy and zero judgment.',
+    act2Rule:
+      'Next stranger steps up to the open mic (GUEST2) with a completely different, even wilder or funnier confession on the SAME theme — NOT arguing with GUEST1, just topping the comedy with their own lived story.',
+    transitionLine: (g1, lm) =>
+      `You are officially absolved on Atlanta radio, ${g1}. Next spot at the ${lm} confession mic is open — let's see who else wants to come clean.`,
+  },
+  {
+    id: 'sidewalk-pitch-challenge',
+    label: '60-Second Sidewalk Fix-It Challenge',
+    singleGuest: false,
+    summary: 'Larry challenges two passersby to pitch an inventive, funny, or genuinely clever real-world fix for today\'s theme on the spot and stress-tests each pitch.',
+    act1Rule:
+      'Larry hands GUEST1 the mic for a spontaneous 60-second pitch: invent a real or delightfully clever fix for today\'s theme. Larry pokes at the engineering edge cases with dry humor while cheering the best spark of the idea.',
+    act2Rule:
+      'Larry gives GUEST2 the same pitch challenge on today\'s theme (a totally different creative angle, NOT just arguing against GUEST1), stress-tests their pitch playfully, and announces which idea Atlanta should fund first.',
+    transitionLine: (g1, lm) =>
+      `Not a bad first pitch, ${g1} — rough edges and all. Let's grab contestant number two here at ${lm} and see if anyone can top it.`,
+  },
+];
+
 const LARRY_WALKOFF_STYLES: string[] = [
-  'thank the guest with a quick dry quip and say you are heading around the corner to ambush a second opinion',
-  'fist-bump the guest verbally and tell listeners you are crossing the plaza to see if the next Atlantan completely disagrees',
-  'wrap warmly with a laugh and say you are ducking past the coffee stand to grab one more stranger before heading back to the booth',
-  'thank the guest, drop a punchy 1-line reaction, and tell listeners you are drifting toward the other side of the block for take number two',
-  'say thanks and joke that you need to find somebody who is going to argue the exact opposite side of this two benches over',
-  'wrap cleanly and tell listeners you are hopping fifty yards up the path to see what a second passerby thinks',
+  'thank the guest with a quick dry quip and smoothly cue up the next beat of today\'s format',
+  'wrap warmly with a laugh and tell listeners you are shifting a few steps over for part two of today\'s story',
+  'drop a crisp 1-line reaction and slide the handheld mic cleanly into the next encounter',
+  'thank the guest and bridge naturally into the second half of today\'s landmark segment',
 ];
 
 export interface AtlLandmark {
@@ -953,6 +1046,11 @@ interface StreetDeckState {
   topicDeck: string[];
   recentTopics: string[];
   topicCatalogSize?: number;
+  formatDeck?: StreetFormatId[];
+  recentFormats?: StreetFormatId[];
+  dynamicTopics?: StreetTopic[];
+  retiredDynamicTitles?: string[];
+  dynamicWave?: number;
   basicDeck: string[];
   expertDeck: string[];
 }
@@ -989,6 +1087,11 @@ export class StreetAtlScheduler {
     topicDeck: [],
     recentTopics: [],
     topicCatalogSize: STREET_TOPICS.length,
+    formatDeck: [],
+    recentFormats: [],
+    dynamicTopics: [],
+    retiredDynamicTitles: [],
+    dynamicWave: 0,
     basicDeck: [],
     expertDeck: [],
   };
@@ -1005,6 +1108,7 @@ export class StreetAtlScheduler {
       if (raw && typeof raw === 'object') {
         const validIds = new Set(ATL_LANDMARKS.map((l) => l.id));
         const validTopicIds = new Set(STREET_TOPICS.map((t) => t.id));
+        const validFormatIds = new Set<StreetFormatId>(STREET_FORMATS.map((f) => f.id));
         this.state = {
           talksSinceLast: Number(raw.talksSinceLast) || 0,
           totalProduced: Number(raw.totalProduced) || 0,
@@ -1014,6 +1118,21 @@ export class StreetAtlScheduler {
           topicDeck: Array.isArray(raw.topicDeck) ? raw.topicDeck.filter((id: string) => validTopicIds.has(id)) : [],
           recentTopics: Array.isArray(raw.recentTopics) ? raw.recentTopics.filter((id: string) => validTopicIds.has(id)).slice(-12) : [],
           topicCatalogSize: Number(raw.topicCatalogSize) || 0,
+          formatDeck: Array.isArray(raw.formatDeck)
+            ? raw.formatDeck.filter((id: StreetFormatId) => validFormatIds.has(id))
+            : [],
+          recentFormats: Array.isArray(raw.recentFormats)
+            ? raw.recentFormats.filter((id: StreetFormatId) => validFormatIds.has(id)).slice(-6)
+            : [],
+          dynamicTopics: Array.isArray(raw.dynamicTopics)
+            ? raw.dynamicTopics.filter(
+                (t: any) => t && typeof t.id === 'string' && typeof t.title === 'string' && typeof t.questionHook === 'string',
+              )
+            : [],
+          retiredDynamicTitles: Array.isArray(raw.retiredDynamicTitles)
+            ? raw.retiredDynamicTitles.filter((s: unknown) => typeof s === 'string').slice(-60)
+            : [],
+          dynamicWave: Number(raw.dynamicWave) || 0,
           basicDeck: Array.isArray(raw.basicDeck) ? raw.basicDeck : [],
           expertDeck: Array.isArray(raw.expertDeck) ? raw.expertDeck : [],
         };
@@ -1073,6 +1192,15 @@ export class StreetAtlScheduler {
       this.state.topicDeck = [...fresh, ...cooled];
       this.state.topicCatalogSize = STREET_TOPICS.length;
     }
+    if (!this.state.formatDeck || this.state.formatDeck.length === 0) {
+      const lastFmt = (this.state.recentFormats || []).slice(-1)[0];
+      const allFmt = shuffle(STREET_FORMATS.map((f) => f.id));
+      // Avoid dealing the exact same field format back-to-back across deck refill boundaries
+      if (lastFmt && allFmt.length > 1 && allFmt[0] === lastFmt) {
+        allFmt.push(allFmt.shift()!);
+      }
+      this.state.formatDeck = allFmt;
+    }
     if (this.state.basicDeck.length === 0) {
       this.state.basicDeck = shuffle(BASIC_PERSONAS.map((b) => b.id));
     }
@@ -1094,27 +1222,137 @@ export class StreetAtlScheduler {
     await this.save();
   }
 
-  nextCombo(): { landmark: AtlLandmark; topic: StreetTopic; basic: BasicUserPersona; expert: ExpertUserPersona; episodeNum: number } {
+  /**
+   * Auto-regenerating fresh Street ATL story/theme deck (mirrors gimmick-engine.ts).
+   * Whenever dynamicTopics empties, invents 8 brand-new Atlanta field themes deduplicated
+   * against all 20 static themes and all previously aired dynamic themes!
+   */
+  async resolveFreshTopic(
+    ollamaChat: FactCheckLlmFn,
+    landmarkName?: string,
+  ): Promise<{ topic: StreetTopic; isDynamic: boolean }> {
+    this.refillDecksIfEmpty();
+    if (!this.state.dynamicTopics || this.state.dynamicTopics.length === 0) {
+      await this.generateDynamicTopicWave(ollamaChat, landmarkName).catch((err) => {
+        console.warn(`[street-atl] dynamic theme wave skipped (${(err as Error).message}); using curated deck`);
+      });
+    }
+    if (this.state.dynamicTopics && this.state.dynamicTopics.length > 0) {
+      return { topic: this.state.dynamicTopics[0]!, isDynamic: true };
+    }
+    const fallbackId = this.state.topicDeck[0]!;
+    return { topic: STREET_TOPICS.find((t) => t.id === fallbackId) || STREET_TOPICS[0]!, isDynamic: false };
+  }
+
+  private async generateDynamicTopicWave(ollamaChat: FactCheckLlmFn, landmarkHint?: string): Promise<void> {
+    const nextWave = (this.state.dynamicWave || 0) + 1;
+    const retiredSet = new Set(
+      [
+        ...STREET_TOPICS.map((t) => t.title.toLowerCase()),
+        ...(this.state.retiredDynamicTitles || []).map((s) => s.toLowerCase()),
+      ].map((s) => s.replace(/[^a-z0-9]+/g, ' ').trim()),
+    );
+    const avoidSample = [
+      ...STREET_TOPICS.map((t) => t.title),
+      ...(this.state.retiredDynamicTitles || []).slice(-20),
+    ];
+
+    const sys = `You are the creative field producer for "Larry on the Streets of ATL" on NIX/FM (Atlanta tech + everyday culture talk radio).
+Generate 8 BRAND-NEW, wildly original, funny, vivid Atlanta street-radio story themes.
+
+HARD CREATIVE RULES:
+- ZERO "debate" or "find someone to argue the other side" framing! Design themes that unlock hilarious personal stories, local Atlanta oddities, clever trivia/games, weird confessions, creative inventions, or genuine human moments.
+- Mix everyday Atlanta life, modern tech quirks, hardware/maker culture, neighborhood lore, commuter absurdity, music, food, and nostalgic gear — NEVER generic "ChatGPT prompting tips".
+- Every title must be crisp (3 to 7 words) and 100% distinct from the retired list below.
+- Return STRICT JSON ONLY:
+{"topics":[{"title":"...","questionHook":"...","act1Angle":"...","act2Angle":"..."}]}`;
+
+    const usr = [
+      `WAVE #${nextWave} (context hint: ${landmarkHint || 'Atlanta neighborhoods'})`,
+      `ALREADY USED THEMES (DO NOT REPEAT OR CLOSELY PARAPHRASE ANY OF THESE):\n${avoidSample.map((t) => `- ${t}`).join('\n')}`,
+      'Generate 8 brand-new fresh themes in strict JSON now.',
+    ].join('\n\n');
+
+    const raw = await ollamaChat(sys, usr, 1100, {
+      temperature: 0.85,
+      stageLabel: `Inventing Wave #${nextWave} fresh Streets of ATL themes...`,
+    });
+    const parsed = extractJsonObject(raw);
+    const rawList = Array.isArray(parsed?.topics) ? parsed.topics : [];
+    const fresh: StreetTopic[] = [];
+    for (let i = 0; i < rawList.length && fresh.length < 8; i++) {
+      const item = rawList[i];
+      if (!item || typeof item !== 'object') continue;
+      const rec = item as Record<string, unknown>;
+      const title = String(rec.title || '').replace(/\s+/g, ' ').trim().slice(0, 72);
+      const questionHook = String(rec.questionHook || rec.question || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+      const act1Angle = String(rec.act1Angle || rec.angle1 || '').replace(/\s+/g, ' ').trim().slice(0, 260);
+      const act2Angle = String(rec.act2Angle || rec.angle2 || '').replace(/\s+/g, ' ').trim().slice(0, 260);
+      if (title.length < 6 || questionHook.length < 15) continue;
+      const norm = title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      if (retiredSet.has(norm)) continue;
+      retiredSet.add(norm);
+      fresh.push({
+        id: `dyn-w${nextWave}-${i + 1}-${norm.replace(/\s+/g, '-').slice(0, 24)}`,
+        title,
+        questionHook,
+        act1Angle: act1Angle || `Candid local Atlantan sharing a vivid real-world story about "${title}".`,
+        act2Angle: act2Angle || `Second fresh angle, twist, or creative take advancing "${title}" without contrived debating.`,
+      });
+    }
+    if (fresh.length >= 3) {
+      this.state.dynamicWave = nextWave;
+      this.state.dynamicTopics = shuffle(fresh);
+      await this.save();
+      console.log(`[street-atl] Generated Wave #${nextWave} fresh themes (${fresh.length} brand-new stories): ${fresh.map((t) => t.title).join(' | ')}`);
+    }
+  }
+
+  nextCombo(): {
+    landmark: AtlLandmark;
+    topic: StreetTopic;
+    format: StreetFormatDef;
+    basic: BasicUserPersona;
+    expert: ExpertUserPersona;
+    episodeNum: number;
+  } {
     this.refillDecksIfEmpty();
     const lId = this.state.landmarkDeck[0]!;
     const tId = this.state.topicDeck[0]!;
+    const fId = this.state.formatDeck![0]!;
     const bId = this.state.basicDeck[0]!;
     const eId = this.state.expertDeck[0]!;
     const landmark = ATL_LANDMARKS.find((l) => l.id === lId) || ATL_LANDMARKS[0]!;
     const topic = STREET_TOPICS.find((t) => t.id === tId) || STREET_TOPICS[0]!;
+    const format = STREET_FORMATS.find((f) => f.id === fId) || STREET_FORMATS[0]!;
     const basic = BASIC_PERSONAS.find((b) => b.id === bId) || BASIC_PERSONAS[0]!;
     const expert = EXPERT_PERSONAS.find((e) => e.id === eId) || EXPERT_PERSONAS[0]!;
-    return { landmark, topic, basic, expert, episodeNum: this.state.totalProduced + 1 };
+    return { landmark, topic, format, basic, expert, episodeNum: this.state.totalProduced + 1 };
   }
 
-  async recordCompleted(): Promise<void> {
+  async recordCompleted(usedDynamicTopicId?: string): Promise<void> {
     const doneLandmark = this.state.landmarkDeck.shift();
     if (doneLandmark) {
       this.state.recentLandmarks = [...this.state.recentLandmarks.filter((id) => id !== doneLandmark), doneLandmark].slice(-15);
     }
-    const doneTopic = this.state.topicDeck.shift();
-    if (doneTopic) {
-      this.state.recentTopics = [...this.state.recentTopics.filter((id) => id !== doneTopic), doneTopic].slice(-12);
+    const doneFormat = this.state.formatDeck?.shift();
+    if (doneFormat) {
+      this.state.recentFormats = [...(this.state.recentFormats || []).filter((id) => id !== doneFormat), doneFormat].slice(-6);
+    }
+    if (usedDynamicTopicId && this.state.dynamicTopics?.length) {
+      const idx = this.state.dynamicTopics.findIndex((t) => t.id === usedDynamicTopicId);
+      const removed = idx >= 0 ? this.state.dynamicTopics.splice(idx, 1)[0] : this.state.dynamicTopics.shift();
+      if (removed?.title) {
+        this.state.retiredDynamicTitles = [
+          ...(this.state.retiredDynamicTitles || []).filter((t) => t !== removed.title),
+          removed.title,
+        ].slice(-60);
+      }
+    } else {
+      const doneTopic = this.state.topicDeck.shift();
+      if (doneTopic) {
+        this.state.recentTopics = [...this.state.recentTopics.filter((id) => id !== doneTopic), doneTopic].slice(-12);
+      }
     }
     this.state.basicDeck.shift();
     this.state.expertDeck.shift();
@@ -1384,7 +1622,8 @@ export async function buildStreetAtlSegment(
   // Hard runtime guarantee: street passersby NEVER use any of the 9 main studio host voices!
   const guest1Cast = ensureNonHostStreetGuest(rawGuest1Cast);
   const guest2Cast = ensureNonHostStreetGuest(rawGuest2Cast, guest1Cast.voice);
-  const { landmark, topic, basic, expert, episodeNum } = scheduler.nextCombo();
+  const { landmark, format, basic, expert, episodeNum } = scheduler.nextCombo();
+  const { topic, isDynamic } = await scheduler.resolveFreshTopic(deps.ollamaChat, landmark.name);
   const openerStyle = LARRY_STREET_OPENERS[episodeNum % LARRY_STREET_OPENERS.length]!;
   const walkoffStyle = LARRY_WALKOFF_STYLES[episodeNum % LARRY_WALKOFF_STYLES.length]!;
   const { label: atlTimeLabel } = getAtlTimeOfDay();
@@ -1395,31 +1634,56 @@ export async function buildStreetAtlSegment(
   const workDir = join(deps.tmpDir, `street-atl-${ts}`);
   await mkdir(workDir, { recursive: true });
   const isClassicAiClinic = topic.id === 'ai-workflow-clinic';
+  const isSingleGuestStory = !isClassicAiClinic && format.singleGuest;
+  const activeGuest2Cast = isSingleGuestStory ? guest1Cast : guest2Cast;
+  const activeGuest2Label: 'GUEST1' | 'GUEST2' = isSingleGuestStory ? 'GUEST1' : 'GUEST2';
 
   console.log(
-    `[street-atl] Generating Ep #${episodeNum} via LOCAL Ollama (${atlTimeLabel}): [${topic.title}] @ ${landmark.name} | Guest1=${guest1Cast.name} (${basic.role}) | Guest2=${guest2Cast.name} (${expert.role})`,
+    `[street-atl] Generating Ep #${episodeNum} via LOCAL Ollama (${atlTimeLabel}, fmt=${format.id}, ${isDynamic ? 'FRESH-WAVE' : 'CURATED'}): [${topic.title}] @ ${landmark.name} | Guest1=${guest1Cast.name} (${basic.role})${isSingleGuestStory ? ' [SOLO PORTRAIT]' : ` | Guest2=${guest2Cast.name} (${expert.role})`}`,
   );
+
+  // Stage 1 Writers' Room: lock down a tight, original story outline before generating dialogue!
+  const beatSheet = await planSegmentBeatSheet({
+    format: 'street-atl',
+    title: `${topic.title} (${format.label} @ ${landmark.name})`,
+    hosts: isSingleGuestStory ? ['Larry', guest1Cast.name] : ['Larry', guest1Cast.name, guest2Cast.name],
+    angle: `${format.summary} Landmark: ${landmark.name} (${landmark.neighborhood}, ${atlTimeLabel}). Question: ${topic.questionHook}`,
+    facts: [
+      `Landmark setting: ${landmark.name} in ${landmark.neighborhood} (${landmark.vibe}; ambient sounds: ${landmark.soundCueDesc}).`,
+      `Part 1 focus (${guest1Cast.name}, ${basic.role}): ${format.act1Rule} Topic nuance: ${topic.act1Angle}`,
+      `Part 2 focus (${activeGuest2Cast.name}, ${isSingleGuestStory ? basic.role : expert.role}): ${format.act2Rule} Topic nuance: ${topic.act2Angle}`,
+      topic.sourceUrl ? `Clickable link on station site: ${topic.sourceUrl}` : 'Station URL: radio.nixfred.com',
+    ],
+    avoid: [
+      'NEVER say "find someone to argue the other side" or "see if the next person completely disagrees"',
+      'NEVER default back to generic ChatGPT prompting tips',
+      'NEVER use "I\'m Larry from NIX/FM" or "walking further down"',
+    ],
+    beatCount: 4,
+    ollamaChat: deps.ollamaChat,
+  });
+  const beatSheetBlock = formatBeatSheetForPrompt(beatSheet);
 
   try {
     const sysPrompt = [
-      'You are writing a lively, funny, unpredictable, realistic NIX/FM Man-on-the-Street radio field segment.',
-      'Larry is out walking in Atlanta, Georgia with a handheld broadcast mic, stopping RANDOM STRANGERS on the sidewalk.',
-      `TODAY'S UNIQUE STREET TOPIC: "${topic.title}" — Question Larry is asking strangers: "${topic.questionHook}"`,
+      `You are writing a lively, funny, unpredictable NIX/FM Atlanta field-radio episode in the "${format.label}" format.`,
+      `FORMAT MISSION: ${format.summary}`,
+      `TODAY'S FRESH STORY THEME: "${topic.title}" — Field hook: "${topic.questionHook}"`,
       'VOICE & STYLE RULES:',
-      '- Larry is direct, warm, witty, dry-snarky, zero corporate fluff, and genuinely curious about real Atlantans’ unfiltered takes.',
-      '- IMPORTANT: Larry does NOT know these strangers ahead of time! He flags each person down casually, asks their name and what they do, and hits them with TODAY\'S STREET QUESTION.',
-      `- OPENER FRESHNESS (MANDATORY): ${openerStyle} NEVER repeat the canned phrase "I'm Larry from NIX/FM" or "walking further down" — sound spontaneous and fresh every single episode!`,
-      '- FRESHNESS LAW: STAY 100% ON TODAY\'S UNIQUE STREET TOPIC! Do NOT default back to generic "ChatGPT/Gemini/Claude prompting tips" unless today\'s assigned topic is literally the AI Workflow Clinic!',
-      '- ONE CONTINUOUS ENCOUNTER: Once Larry wraps with the guest and moves on (or signs off), the script ENDS IMMEDIATELY on that exact turn. NEVER continue talking to the same guest after moving on, NEVER repeat a beat, and NEVER sign off twice.',
-      '- Guests sound like real, colorful, opinionated Atlantans stopped on the sidewalk (natural contractions, funny stories, real disagreement, vivid concrete examples).',
-      `- Match the actual Atlanta time of day (${atlTimeLabel}) and weave in real sights/sounds of the specific Atlanta landmark naturally.`,
-      '- Keep every technical, physical-world, or cultural reference 100% real, logically sensible, and accurate (toasters make toast, fridges keep food cold — NEVER mash up appliances or everyday logic! NO fake products, NO em-dashes, NO buzzword salad).',
-      '- Output ONLY dialogue lines in strict format: `LARRY: ...` or `GUEST1: ...` / `GUEST2: ...`.',
-      '- NEVER include stage directions, brackets like [laughs], (giggles), (excitedly), asterisks, markdown headings, or speaker descriptions.',
-      '- Make each turn rich, substantive spoken radio dialogue (3 to 5 conversational sentences, roughly 40 to 65 words per turn, NOT tiny one-liners!).',
+      '- Larry is direct, warm, witty, dry-snarky, genuinely curious, and reacts specifically to every single detail the Atlantan says (zero generic follow-up questions!).',
+      `- OPENER FRESHNESS (MANDATORY): ${openerStyle} NEVER repeat "I'm Larry from NIX/FM" or "walking further down".`,
+      '- ANTI-FORMULA LAW (STRICT): NEVER say "let\'s find someone to argue the other side", "see if the next person completely disagrees", or turn this into a canned two-sided debate! Follow TODAY\'S FORMAT cleanly so every Streets of ATL episode feels like a brand-new show.',
+      '- FRESHNESS LAW: STAY 100% ON TODAY\'S FRESH STORY THEME! Do NOT default back to generic AI-prompting tips unless today\'s topic is literally the AI Workflow Clinic.',
+      '- ONE CONTINUOUS ENCOUNTER: Once Larry delivers the part transition or sign-off, STOP IMMEDIATELY on that exact turn.',
+      '- Guests sound like real, colorful Atlantans (vivid concrete details, natural contractions, funny specifics, zero wooden clichés).',
+      `- Match the actual Atlanta time of day (${atlTimeLabel}) and weave in real sights/sounds of ${landmark.name}.`,
+      '- Keep every technical, physical-world, or cultural reference 100% real, logically sensible, and accurate (NO broken analogies, NO fake products, NO clipped sentences).',
+      `- Output ONLY dialogue lines in strict format: \`LARRY: ...\` and \`${isSingleGuestStory ? 'GUEST1' : 'GUEST1 / GUEST2'}: ...\`.`,
+      '- NEVER include stage directions, brackets like [laughs], (giggles), asterisks, markdown headings, or speaker descriptions.',
+      '- Make each turn rich, substantive spoken radio dialogue (3 to 5 natural sentences, roughly 35 to 60 words per turn).',
     ].join('\n');
 
-    const MIN_ACT_WORDS = 320;
+    const MIN_ACT_WORDS = 300;
     const MIN_ACT_TURNS = 8;
 
     const generateCleanAct = async (
@@ -1433,8 +1697,12 @@ export async function buildStreetAtlSegment(
         const extraNudge =
           attempt === 1
             ? ''
-            : '\n\nIMPORTANT RETRY NOTE: Write ONE complete, rich, continuous 12-turn conversation of at least 420 words in a single pass. Every tip MUST directly answer what the guest just brought up, with zero repeated tips and exactly ONE clean ending.';
-        const raw = await deps.ollamaChat(sysPrompt, `${buildCanonicalFactAnchor()}\n\n${userPrompt}${extraNudge}`, 2600);
+            : '\n\nIMPORTANT RETRY NOTE: Write ONE complete, rich, continuous 10-to-12-turn conversation of at least 360 words in a single pass. Every turn must directly answer the turn before it, with zero repeated beats and exactly ONE clean ending.';
+        const raw = await deps.ollamaChat(
+          sysPrompt,
+          `${buildCanonicalFactAnchor()}${beatSheetBlock ? `\n\n${beatSheetBlock}` : ''}\n\n${userPrompt}${extraNudge}`,
+          2400,
+        );
         const candidate = sanitizeStreetActTurns(parseStreetTurns(raw, allowedGuest, guestName), actNum);
         if (countWords(candidate) > countWords(best)) {
           best = candidate;
@@ -1449,71 +1717,75 @@ export async function buildStreetAtlSegment(
       return best;
     };
 
-    // === ACT 1: First Sidewalk Encounter on Today's Unique Street Topic ===
+    // === PART 1 ===
     const act1User = isClassicAiClinic
       ? [
-          `Write ACT 1 of a 5-minute "Larry on the Streets of ATL" field segment live during the ${atlTimeLabel} from ${landmark.name} in ${landmark.neighborhood} (${landmark.vibe}; listeners hear ${landmark.soundCueDesc} behind your voices).`,
-          `Target length for Act 1: 12 to 14 meaty alternating turns totaling AT LEAST 440 words using ONLY labels LARRY: and GUEST1:.`,
-          'Beat sheet for Act 1:',
-          `1. LARRY opens live on the ${atlTimeLabel} scene at ${landmark.name}, paints the Atlanta landmark vividly, and flags down a random passerby.`,
+          `Write PART 1 of a 5-minute "Larry on the Streets of ATL" field segment live during the ${atlTimeLabel} from ${landmark.name} in ${landmark.neighborhood} (${landmark.vibe}; listeners hear ${landmark.soundCueDesc} behind your voices).`,
+          `Target length for Part 1: 10 to 12 meaty alternating turns totaling AT LEAST 380 words using ONLY labels LARRY: and GUEST1:.`,
+          'Beat sheet for Part 1:',
+          `1. LARRY opens on the ${atlTimeLabel} scene at ${landmark.name} (${openerStyle}) and flags down a random passerby.`,
           `2. LARRY asks their name and what they do. GUEST1 introduces themselves as ${guest1Cast.name}, a ${basic.role}.`,
-          `3. LARRY asks their biggest AI annoyance. GUEST1 uses ${basic.tool} and explains their real frustration: ${basic.currentHabit}.`,
-          `4. LARRY directly solves THAT frustration with Tip #1: ${basic.coachAngles[0]}.`,
-          '5. GUEST1 pushes back or asks a practical follow-up. LARRY answers clearly and asks what else eats up their time.',
-          `6. GUEST1 raises a second bottleneck and LARRY gives Tip #2: ${basic.coachAngles[1]}.`,
-          `7. FINAL TURN (LARRY): ${walkoffStyle}. STOP IMMEDIATELY after this line.`,
+          `3. GUEST1 shares their real workflow frustration using ${basic.tool}: ${basic.currentHabit}.`,
+          `4. LARRY directly solves THAT frustration with two concrete tips: ${basic.coachAngles[0]} and ${basic.coachAngles[1]}.`,
+          `5. FINAL TURN (LARRY): ${walkoffStyle}. STOP IMMEDIATELY after this line.`,
         ].join('\n')
       : [
-          `Write ACT 1 of a 5-minute "Larry on the Streets of ATL" field segment during the ${atlTimeLabel} from ${landmark.name} in ${landmark.neighborhood} (${landmark.vibe}; listeners hear ${landmark.soundCueDesc} behind your voices).`,
-          `TODAY'S FRESH TOPIC: "${topic.title}"`,
-          `LARRY'S SIDEWALK QUESTION: "${topic.questionHook}"`,
-          `ACT 1 GUEST ANGLE: ${topic.act1Angle}`,
-          `Target length for Act 1: 10 to 12 lively, hilarious alternating turns totaling AT LEAST 380 words using ONLY labels LARRY: and GUEST1:.`,
-          'Beat sheet for Act 1:',
-          `1. LARRY opens on the ${atlTimeLabel} scene at ${landmark.name} (${openerStyle}), introduces today's fresh sidewalk question ("${topic.questionHook}"), and flags down a random passerby.`,
-          `2. GUEST1 introduces themselves as ${guest1Cast.name}, a ${basic.role}, and jumps straight into a vivid, funny, real-world story answering Larry's question.`,
-          '3. Larry and GUEST1 riff back and forth with genuine Atlanta banter, dry Larry pushback, concrete stories, and unexpected laughs (STAY 100% ON THIS TOPIC — do NOT turn it into a generic ChatGPT tutorial!).',
-          `4. FINAL TURN (LARRY): ${walkoffStyle}. STOP IMMEDIATELY after this line.`,
+          `Write PART 1 of a 5-minute "Larry on the Streets of ATL" episode (${format.label}) during the ${atlTimeLabel} at ${landmark.name} in ${landmark.neighborhood} (${landmark.vibe}; listeners hear ${landmark.soundCueDesc}).`,
+          `TODAY'S FRESH STORY THEME: "${topic.title}"`,
+          `FIELD HOOK: "${topic.questionHook}"`,
+          `PART 1 FORMAT DIRECTION: ${format.act1Rule}`,
+          `STORY ANGLE FOR PART 1: ${topic.act1Angle}`,
+          `Target length for Part 1: 10 to 12 lively, hilarious alternating turns totaling AT LEAST 350 words using ONLY labels LARRY: and GUEST1:.`,
+          'Beat sheet for Part 1:',
+          `1. LARRY opens on the ${atlTimeLabel} scene at ${landmark.name} (${openerStyle}), introduces today's fresh theme naturally, and brings ${guest1Cast.name} (${basic.role}) onto the mic.`,
+          `2. Larry and ${guest1Cast.name} dive deep into Part 1 following "${format.label}" — vivid real specifics, sharp dry Larry wit, every reply locking directly onto what was just said.`,
+          `3. FINAL TURN (LARRY): Wrap Part 1 cleanly in character for "${format.label}" (example energy: "${format.transitionLine(guest1Cast.name, landmark.name)}" — NEVER say "find someone to argue the other side" or "completely disagrees"!). STOP IMMEDIATELY after this line.`,
         ].join('\n');
 
     const act1Turns = await generateCleanAct(1, act1User, 'GUEST1', guest1Cast.name);
     if (act1Turns.length < 6) {
       throw new Error(`Local Ollama produced too few Act 1 turns (${act1Turns.length})`);
     }
-    // Ensure Act 1 ends with Larry's walk-off transition if model stopped on Guest 1
+    // Ensure Part 1 ends with Larry's format-matched transition if model stopped on Guest 1
     if (act1Turns[act1Turns.length - 1]!.speaker !== 'LARRY') {
       act1Turns.push({
         speaker: 'LARRY',
-        text: `Appreciate the candor, ${guest1Cast.name}. Let's cross over to the other side of ${landmark.name} and see if the next Atlantan completely disagrees.`,
+        text: format.transitionLine(guest1Cast.name, landmark.name),
       });
     }
 
-    // === ACT 2: Second Contrasting Sidewalk Encounter on Today's Topic ===
+    const act1Summary = act1Turns
+      .slice(-4)
+      .map((t) => `${t.speaker === 'LARRY' ? 'Larry' : guest1Cast.name}: ${t.text.slice(0, 140)}`)
+      .join('\n');
+
+    // === PART 2 ===
     const act2User = isClassicAiClinic
       ? [
-          `Write ACT 2 of the SAME 5-minute "Larry on the Streets of ATL" episode at ${landmark.name} in ${landmark.neighborhood} (${atlTimeLabel}).`,
-          `Larry just moved down the block at ${landmark.name} after chatting with ${guest1Cast.name} and flags down a second random stranger (do NOT say "walking further down" or "I'm Larry from NIX/FM"!).`,
-          `Target length for Act 2: 12 to 14 meaty alternating turns totaling AT LEAST 440 words using ONLY labels LARRY: and GUEST2:.`,
-          'Beat sheet for Act 2:',
-          `1. LARRY checks back in from ${landmark.name} and flags down a passerby, asking their name and what they build.`,
-          `2. GUEST2 introduces themselves as ${guest2Cast.name}, a ${expert.role}, and explains their workflow: ${expert.workflow}.`,
-          `3. LARRY and GUEST2 trade two sharp production engineering tips: ${expert.expertAngles[0]} and ${expert.expertAngles[1]}.`,
-          `4. FINAL TURN (LARRY): thanks ${guest2Cast.name}, signs off warmly from ${landmark.name} in Atlanta, reminds listeners to tune in at radio.nixfred.com and click the graphic to open the link, and tosses back to Official Omarchy Radio. STOP IMMEDIATELY after this line.`,
+          `Write PART 2 of the SAME 5-minute "Larry on the Streets of ATL" episode at ${landmark.name} in ${landmark.neighborhood} (${atlTimeLabel}).`,
+          `Target length for Part 2: 10 to 12 meaty alternating turns totaling AT LEAST 380 words using ONLY labels LARRY: and GUEST2:.`,
+          'Beat sheet for Part 2:',
+          `1. LARRY checks back in from ${landmark.name} and meets ${guest2Cast.name}, a ${expert.role} (${expert.workflow}).`,
+          `2. LARRY and ${guest2Cast.name} trade two sharp production engineering tips: ${expert.expertAngles[0]} and ${expert.expertAngles[1]}.`,
+          `3. FINAL TURN (LARRY): thanks ${guest2Cast.name}, signs off warmly from ${landmark.name} in Atlanta, reminds listeners to tune in at radio.nixfred.com and click the graphic to open the link, and tosses back to Official Omarchy Radio. STOP IMMEDIATELY after this line.`,
         ].join('\n')
       : [
-          `Write ACT 2 of the SAME 5-minute "Larry on the Streets of ATL" episode at ${landmark.name} in ${landmark.neighborhood} (${atlTimeLabel}).`,
-          `TODAY'S FRESH TOPIC: "${topic.title}" — Question: "${topic.questionHook}"`,
-          `ACT 2 CONTRASTING GUEST ANGLE: ${topic.act2Angle}`,
-          `Larry just moved across ${landmark.name} after talking to ${guest1Cast.name} and flags down a second stranger who brings a TOTALLY DIFFERENT, sharper or funnier perspective (skip "walking further down" and "I'm Larry from NIX/FM")!`,
-          `Target length for Act 2: 10 to 12 lively alternating turns totaling AT LEAST 380 words using ONLY labels LARRY: and GUEST2:.`,
-          'Beat sheet for Act 2:',
-          `1. LARRY checks back in from ${landmark.name}, briefly mentions what ${guest1Cast.name} just argued, and stops a second passerby.`,
-          `2. GUEST2 introduces themselves as ${guest2Cast.name}, a ${expert.role}, and immediately pushes back or takes today's topic in a sharper, unexpected direction.`,
-          '3. Larry and GUEST2 go back and forth with real Atlanta energy, dry wit, and concrete real-world receipts (zero generic AI-prompting boilerplate!).',
-          `4. FINAL TURN (LARRY): thanks ${guest2Cast.name}, signs off warmly from ${landmark.name} in Atlanta, reminds listeners to tune in at radio.nixfred.com${topic.sourceUrl ? ` and just click the graphic to open the link for ${topic.sourceUrl.replace(/^https?:\/\//, '')}` : ' and click the graphic to open the link'}, and tosses back to Official Omarchy Radio. STOP IMMEDIATELY after this line.`,
+          `Write PART 2 of the SAME 5-minute "Larry on the Streets of ATL" episode (${format.label}) at ${landmark.name} in ${landmark.neighborhood} (${atlTimeLabel}).`,
+          `TODAY'S FRESH STORY THEME: "${topic.title}" — Hook: "${topic.questionHook}"`,
+          `WHAT JUST HAPPENED AT THE END OF PART 1 (BUILD LOGICALLY ON THIS):\n${act1Summary}`,
+          `PART 2 FORMAT DIRECTION: ${format.act2Rule}`,
+          `STORY ANGLE FOR PART 2: ${topic.act2Angle}`,
+          isSingleGuestStory
+            ? `SAME GUEST CONTINUES: Keep talking with ${guest1Cast.name} (${basic.role}) using ONLY labels LARRY: and GUEST1: — go deeper into the twist/payoff of their story!`
+            : `PART 2 GUEST: ${guest2Cast.name} (${expert.role}), using ONLY labels LARRY: and GUEST2: — DO NOT frame this as "arguing the opposite side"; follow the "${format.label}" format!`,
+          `Target length for Part 2: 10 to 12 lively alternating turns totaling AT LEAST 350 words using ONLY labels LARRY: and ${activeGuest2Label}:.`,
+          'Beat sheet for Part 2:',
+          `1. LARRY picks up seamlessly right after the 2-second street walk at ${landmark.name}, connecting smoothly to Part 1.`,
+          `2. Larry and ${activeGuest2Cast.name} deliver the twist, reveal, game round, confession, or creative payoff of "${format.label}" with sharp back-and-forth logic.`,
+          `3. FINAL TURN (LARRY): wraps the whole episode's payoff cleanly, thanks ${isSingleGuestStory ? guest1Cast.name : `${guest1Cast.name} and ${guest2Cast.name}`}, reminds listeners to tune in at radio.nixfred.com${topic.sourceUrl ? ` and just click the graphic to open the link for ${topic.sourceUrl.replace(/^https?:\/\//, '')}` : ' and click the graphic to open the link'}, and tosses back to Official Omarchy Radio. STOP IMMEDIATELY after this line.`,
         ].join('\n');
 
-    const act2Turns = await generateCleanAct(2, act2User, 'GUEST2', guest2Cast.name);
+    const act2Turns = await generateCleanAct(2, act2User, activeGuest2Label, activeGuest2Cast.name);
     if (act2Turns.length < 6) {
       throw new Error(`Local Ollama produced too few Act 2 turns (${act2Turns.length})`);
     }
@@ -1530,13 +1802,13 @@ export async function buildStreetAtlSegment(
     // Run station-wide self-fact-check across both Atlanta field acts before TTS
     const combinedStreet = [
       ...act1Turns.map((t) => ({ ...t, name: t.speaker === 'LARRY' ? 'Larry' : guest1Cast.name })),
-      ...act2Turns.map((t) => ({ ...t, name: t.speaker === 'LARRY' ? 'Larry' : guest2Cast.name })),
+      ...act2Turns.map((t) => ({ ...t, name: t.speaker === 'LARRY' ? 'Larry' : activeGuest2Cast.name })),
     ];
     const streetFc = await factCheckScriptTurns({
       turns: combinedStreet,
       segmentType: 'street-atl',
-      title: `Larry on the Streets of ATL: ${landmark.name}`,
-      groundingContext: `LANDMARK: ${landmark.name} (${landmark.neighborhood})\nACT 1 GUEST: ${guest1Cast.name} (${basic.role}, ${basic.tool})\nACT 2 GUEST: ${guest2Cast.name} (${expert.role})`,
+      title: `Streets of ATL (${topic.title}): ${landmark.name}`,
+      groundingContext: `FORMAT: ${format.label} (${format.summary})\nTHEME: ${topic.title}\nLANDMARK: ${landmark.name} (${landmark.neighborhood})\nPART 1 GUEST: ${guest1Cast.name} (${basic.role})\nPART 2 GUEST: ${activeGuest2Cast.name} (${isSingleGuestStory ? basic.role : expert.role})`,
       ollamaChat: deps.ollamaChat,
       stateDir: deps.stateDir,
     });
@@ -1685,11 +1957,16 @@ export async function buildStreetAtlSegment(
       }
     });
 
-    const hosts: HostInfo[] = [
-      { slot: 'larry', name: 'Larry', role: 'ATL Field Reporter · am_eric', voice: deps.larryVoice },
-      { slot: 'host1', name: guest1Cast.name, role: basic.role, voice: guest1Cast.voice },
-      { slot: 'host2', name: guest2Cast.name, role: expert.role, voice: guest2Cast.voice },
-    ];
+    const hosts: HostInfo[] = isSingleGuestStory
+      ? [
+          { slot: 'larry', name: 'Larry', role: 'ATL Field Reporter · am_eric', voice: deps.larryVoice },
+          { slot: 'host1', name: guest1Cast.name, role: basic.role, voice: guest1Cast.voice },
+        ]
+      : [
+          { slot: 'larry', name: 'Larry', role: 'ATL Field Reporter · am_eric', voice: deps.larryVoice },
+          { slot: 'host1', name: guest1Cast.name, role: basic.role, voice: guest1Cast.voice },
+          { slot: 'host2', name: guest2Cast.name, role: expert.role, voice: guest2Cast.voice },
+        ];
 
     const artRes = await artPromise.catch(() => null);
     const meta: SegmentMeta = {
@@ -1697,7 +1974,9 @@ export async function buildStreetAtlSegment(
       seq,
       type: 'talk',
       title: segTitle,
-      subtitle: `${topic.title} · Larry with ${guest1Cast.name} & ${guest2Cast.name} · ${landmark.neighborhood}`,
+      subtitle: isSingleGuestStory
+        ? `${topic.title} · ${format.label} with ${guest1Cast.name} · ${landmark.neighborhood}`
+        : `${topic.title} · ${format.label} with ${guest1Cast.name} & ${guest2Cast.name} · ${landmark.neighborhood}`,
       sourceUrl: topic.sourceUrl || 'https://radio.nixfred.com',
       sourceLabel: `ATL Field · ${landmark.neighborhood}`,
       durationSec: finalDur,
@@ -1710,7 +1989,7 @@ export async function buildStreetAtlSegment(
 
     await writeFileAtomic(finalJson, JSON.stringify(meta, null, 2));
     if (opts.recordState !== false) {
-      await scheduler.recordCompleted();
+      await scheduler.recordCompleted(isDynamic ? topic.id : undefined);
     }
     const sz = await stat(finalMp3).then((s) => (s.size / 1048576).toFixed(2)).catch(() => '?');
     console.log(

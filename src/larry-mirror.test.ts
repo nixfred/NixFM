@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -8,6 +8,7 @@ import {
   finalizeMirrorTurns,
   isLarryMirrorEnabled,
   LarryMirrorScheduler,
+  MIRROR_LENSES,
   sanitizeMirrorSpokenLine,
 } from './larry-mirror.ts';
 import { expandSpokenGeoAbbreviations, prepareForTts } from './pronunciation.ts';
@@ -127,6 +128,68 @@ describe('Geo Shoutout Pronunciation & Larry Looks in the Mirror', () => {
       const endsOnLarry = sixteen.slice(0, 15);
       const fin2 = finalizeMirrorTurns(endsOnLarry);
       expect(fin2[fin2.length - 1]!.speaker).toBe('host1');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('rotates 6 Mirror critique lenses, builds contextual 2-turn summaries, avoids repeating weaknesses, and scrubs stray leading punctuation', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'nixfm-mirror-v2-'));
+    try {
+      // 1. Leading stray punctuation left after stripping [chuckles] must vanish
+      expect(sanitizeMirrorSpokenLine("[chuckles]. You're not even close, AI.", (s) => s)).toBe(
+        "You're not even close, AI.",
+      );
+      expect(sanitizeMirrorSpokenLine('... Wait a minute, Larry.', (s) => s)).toBe('Wait a minute, Larry.');
+
+      // 2. Old verbatim parroted prompt example must be gone from larry-mirror.ts
+      const mirrorSrc = await readFile(join(import.meta.dir, 'larry-mirror.ts'), 'utf8');
+      expect(mirrorSrc).not.toContain('if this segment sounds smoother than yesterday');
+
+      // 3. All 6 critique lenses rotate without repeats before reshuffle
+      const sched = new LarryMirrorScheduler(dir);
+      await sched.load();
+      const seenLenses: string[] = [];
+      for (let i = 0; i < MIRROR_LENSES.length; i++) {
+        const lens = sched.nextLens();
+        seenLenses.push(lens.id);
+        await sched.recordCompleted('Claire', `Opener ${i}`, { lensId: lens.id, weaknessKey: `w${i}` });
+      }
+      expect(MIRROR_LENSES.length).toBe(6);
+      expect(new Set(seenLenses).size).toBe(6);
+
+      // 4. Contextual 2-turn summary + weakness rotation past avoidWeaknessKey
+      await mkdir(join(dir, 'transcripts'), { recursive: true });
+      const nowIso = new Date().toISOString();
+      await writeFile(
+        join(dir, 'transcripts', '2026-12-05.jsonl'),
+        JSON.stringify({
+          id: '008100-talk-1',
+          type: 'talk',
+          title: 'Local Bare-Metal Inference',
+          startedAt: nowIso,
+          durationSec: 205,
+          hosts: [
+            { slot: 'host1', name: 'Devon' },
+            { slot: 'host2', name: 'Vera' },
+          ],
+          lines: [
+            { speaker: 'host1', text: 'You know what, running local weights beats renting cloud GPUs every single week.' },
+            { speaker: 'host2', text: 'You know what, agreed, unless your thermal paste turns into chalk.' },
+            { speaker: 'host1', text: 'You know what, our box stays cool because we tune batch size and keep one model warm.' },
+            { speaker: 'host2', text: 'You know what, fair point Devon, local latency wins when you stop swapping models.' },
+          ],
+        }) + '\n',
+      );
+      const first = await collectRecentShowMoments(join(dir, 'transcripts'));
+      expect(first.moments[0]!.contextSummary).toContain('Devon');
+      expect(first.moments[0]!.contextSummary).toContain('Vera');
+      expect(first.weaknessKey).toBe('phrase:you know what');
+
+      // Next run passing avoidWeaknessKey rotates to the next real weakness (long segment duration)
+      const second = await collectRecentShowMoments(join(dir, 'transcripts'), Date.now(), first.weaknessKey);
+      expect(second.weaknessKey).not.toBe('phrase:you know what');
+      expect(second.weakness).toContain('205s');
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

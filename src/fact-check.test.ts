@@ -52,6 +52,12 @@ describe('cleanStrayQuotes', () => {
       'still figuring out how to pronounce "Omarchy."',
     );
   });
+
+  test('strips orphan leading punctuation and clipped trailing prepositions', () => {
+    expect(cleanStrayQuotes(". You're not even close, AI.")).toBe("You're not even close, AI.");
+    expect(cleanStrayQuotes(', Honestly that makes sense.')).toBe('Honestly that makes sense.');
+    expect(cleanStrayQuotes("You're mad at.")).toBe("You're mad.");
+  });
 });
 
 describe('detectDeterministicFactErrors', () => {

@@ -357,8 +357,9 @@ async function moderatePublicVoiceTranscript(transcript: string): Promise<boolea
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ollama' },
       body: JSON.stringify({
-        model: 'qwen3-coder:30b',
+        model: process.env.OLLAMA_MODEL || 'gemma4:26b-a4b-it-qat',
         temperature: 0.0,
+        reasoning_effort: 'none',
         max_tokens: 12,
         messages: [
           {
