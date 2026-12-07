@@ -143,8 +143,8 @@ HB_FILE="$STATE_DIR/last-hb"
 LAST_HB=$([ -f "$HB_FILE" ] && cat "$HB_FILE" || echo 0)
 if (( NOW - LAST_HB >= 900 )); then
   LISTENERS=$(curl -sf --max-time 3 http://127.0.0.1:8000/status-json.xsl | jq -r '(.icestats.source | if type=="array" then .[0] else . end | .listeners) // 0' 2>/dev/null || echo "?")
-  Q_CNT=$(ls /var/lib/nixfm/queue/*.json 2>/dev/null | wc -l)
-  CLIPS_SZ=$(du -sh /var/lib/nixfm/clips 2>/dev/null | awk '{print $1}')
+  Q_CNT=$({ find /var/lib/nixfm/queue -maxdepth 1 -name '*.json' 2>/dev/null || true; } | wc -l)
+  CLIPS_SZ=$({ du -sh /var/lib/nixfm/clips 2>/dev/null || true; } | awk 'END{print ($1 ? $1 : "?")}')
   echo "[watchdog] OK all 7 checks green (listeners=${LISTENERS}, queue=${Q_CNT}, disk=${DISK_PCT}%, clips=${CLIPS_SZ}, mem_avail=${MEM_AVAIL_MB}MiB)"
   echo "$NOW" > "$HB_FILE"
 fi
