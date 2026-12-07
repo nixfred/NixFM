@@ -3174,7 +3174,7 @@ async function cleanupAfterUncleanExit(): Promise<void> {
 
 async function main() {
   const isTestWave1 = process.argv.includes('--test-wave1');
-  const isOneShotCli = process.argv.some((a) => /^--(?:test-|run-|once\b)/.test(a));
+  const isOneShotCli = process.argv.some((a) => /^--(?:test-|run-|render-|once\b)/.test(a));
   await mkdir(QUEUE_DIR, { recursive: true });
   await mkdir(PRIORITY_DIR, { recursive: true });
   await mkdir(TMP_DIR, { recursive: true });
@@ -3494,6 +3494,145 @@ async function main() {
     }
     console.log('=== END MIRROR TRANSCRIPT ===');
     await rm(testOutDir, { recursive: true, force: true }).catch(() => {});
+    return;
+  }
+
+  // One-shot direct hand-written priority special renderer: voices verbatim through PocketTTS +
+  // booth EQ + stereo pan + broadcast SFX + EBU R128 -16 LUFS mastering + bespoke local GPU art,
+  // queues IMMEDIATELY into PRIORITY_DIR (000000-boss-*), ingests into RGMS, bookmarks in /library,
+  // and optionally pre-renders 60s Teaser + Full 1280x720 X Audiogram MP4.
+  const renderScriptIdx = process.argv.indexOf('--render-script');
+  if (renderScriptIdx >= 0) {
+    const scriptPath = process.argv[renderScriptIdx + 1];
+    if (!scriptPath) throw new Error('Usage: --render-script <path/to/script.json>');
+    const skipMp4 = process.argv.includes('--skip-mp4');
+    const spec = JSON.parse(await readFile(scriptPath, 'utf8')) as {
+      slug: string;
+      priorityPrefix?: string;
+      title: string;
+      subtitle: string;
+      sourceUrl: string;
+      sourceLabel: string;
+      topicSummary?: string;
+      host1Name: string;
+      host2Name: string;
+      host1Role?: string;
+      host2Role?: string;
+      artKind?: 'talk' | 'news' | 'larry' | 'deepdive' | 'qa';
+      saveToLibrary?: boolean;
+      items: Array<{ kind: 'turn'; speaker: 'host1' | 'host2'; text: string } | { kind: 'sfx'; sfx: SfxKind }>;
+    };
+    const resolveHost = (name: string, slot: 'host1' | 'host2', roleOverride?: string): HostInfo => {
+      if (name.trim().toLowerCase() === 'larry') {
+        return { slot, name: 'Larry', role: roleOverride || 'Special Guest Architect', voice: LARRY_GUEST_VOICE };
+      }
+      const match = ALL_CAST.find((c) => c.name.toLowerCase() === name.trim().toLowerCase()) || MALE_CAST[0]!;
+      return { slot, name: match.name, role: roleOverride || match.role || 'Co-Host', voice: match.voice };
+    };
+    const host1 = resolveHost(spec.host1Name, 'host1', spec.host1Role);
+    const host2 = resolveHost(spec.host2Name, 'host2', spec.host2Role);
+    const safeSlug =
+      String(spec.slug || 'special')
+        .toLowerCase()
+        .replace(/[^a-z0-9-]+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 36) || 'special';
+    const prefix = String(spec.priorityPrefix || '000000-boss').replace(/[^a-zA-Z0-9-]+/g, '');
+    const seqNow = await nextSeq();
+    await saveSeq(seqNow);
+    const id = `${prefix}-${safeSlug}-${Date.now()}`;
+    const stitchItems: StitchItem[] = [];
+    let turnCount = 0;
+    for (const item of spec.items) {
+      if (item.kind === 'sfx') {
+        if (VALID_SFX_KINDS.has(item.sfx)) stitchItems.push({ kind: 'sfx', sfx: item.sfx });
+      } else {
+        const h = item.speaker === 'host1' ? host1 : host2;
+        const text = cleanDisplay(item.text);
+        if (text.length >= 2) {
+          stitchItems.push({ kind: 'turn', speaker: h.slot, name: h.name, voice: h.voice, text });
+          turnCount += 1;
+        }
+      }
+    }
+    await mkdir(PRIORITY_DIR, { recursive: true });
+    const outMp3 = join(PRIORITY_DIR, `${id}.mp3`);
+    const [{ durationSec, timeline, sfxCount }, artRes] = await Promise.all([
+      stitchSpokenMp3(stitchItems, join(TMP_DIR, id), outMp3),
+      artEngine
+        .generateSegmentArt(
+          {
+            segmentId: id,
+            title: spec.title,
+            subtitle: spec.subtitle,
+            topicSummary: spec.topicSummary || spec.subtitle,
+            sourceUrl: spec.sourceUrl,
+            hosts: [host1.name, host2.name],
+            kind: spec.artKind || 'deepdive',
+          },
+          ollamaChat,
+        )
+        .catch(() => null),
+    ]);
+    const meta: SegmentMeta = {
+      id,
+      seq: seqNow,
+      type: 'talk',
+      title: spec.title,
+      subtitle: spec.subtitle,
+      sourceUrl: spec.sourceUrl,
+      sourceLabel: spec.sourceLabel,
+      durationSec: Number(durationSec.toFixed(1)),
+      audioPath: outMp3,
+      createdAt: new Date().toISOString(),
+      ...(artRes
+        ? { artUrl: artRes.artUrl, artRenderSec: artRes.renderSec, artModel: artRes.model, artStamp: artRes.stampLabel }
+        : {}),
+      verifiedFred: true,
+      hosts: [host1, host2],
+      lines: timeline,
+    };
+    await writeFileAtomic(join(PRIORITY_DIR, `${id}.json`), JSON.stringify(meta, null, 2));
+    ingestSegmentToRgms(meta);
+    const { stderr } = await runCmd([
+      'ffmpeg', '-i', outMp3,
+      '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json',
+      '-f', 'null', '-',
+    ]);
+    const lufs = stderr.match(/"input_i"\s*:\s*"([^"]+)"/)?.[1] || '?';
+    const tp = stderr.match(/"input_tp"\s*:\s*"([^"]+)"/)?.[1] || '?';
+    console.log(
+      `[render-script] PRIORITY QUEUED: ${id} | dur=${durationSec.toFixed(1)}s (${(durationSec / 60).toFixed(2)}m) | turns=${turnCount} | sfx=${sfxCount} | I=${lufs} LUFS | TP=${tp} dBTP | art=${artRes?.artUrl || 'none'}`,
+    );
+    if (spec.saveToLibrary !== false) {
+      const bmRes = await fetch(`${WEB_INTERNAL_URL}/api/bookmarks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ segmentId: id }),
+        signal: AbortSignal.timeout(45_000),
+      });
+      const bmData = (await bmRes.json().catch(() => null)) as any;
+      const clipId = bmData?.bookmark?.clipId || '';
+      console.log(`[render-script] LIBRARY BOOKMARK: ok=${bmRes.ok} clipId=${clipId} count=${bmData?.count ?? '?'}`);
+      if (clipId && !skipMp4) {
+        if (durationSec > 68) {
+          const tRes = await fetch(`${WEB_INTERNAL_URL}/api/clip-video`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ clipId, teaserSec: 60 }),
+            signal: AbortSignal.timeout(180_000),
+          }).catch(() => null);
+          console.log(`[render-script] 60s TEASER MP4: ok=${Boolean(tRes?.ok)} clipId=${clipId}`);
+        }
+        const fRes = await fetch(`${WEB_INTERNAL_URL}/api/clip-video`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ clipId }),
+          signal: AbortSignal.timeout(420_000),
+        }).catch(() => null);
+        console.log(`[render-script] FULL AUDIOGRAM MP4: ok=${Boolean(fRes?.ok)} clipId=${clipId}`);
+      }
+    }
     return;
   }
 
