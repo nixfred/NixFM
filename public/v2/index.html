@@ -4011,6 +4011,13 @@ audio.addEventListener('ended', () => {
   scheduleStreamReconnect();
 });
 audio.addEventListener('stalled', () => { if (!userPaused && playing && audio.readyState < 3 && !(activeChannel === 2 && ch2OnDemand)) scheduleStreamReconnect(); });
+audio.addEventListener('waiting', () => {
+  if (userPaused || isTvMode || (activeChannel === 2 && ch2OnDemand)) return;
+  setTimeout(() => { if (!userPaused && audio.readyState < 3 && !(activeChannel === 2 && ch2OnDemand)) scheduleStreamReconnect(); }, 8000);
+});
+window.addEventListener('online', () => {
+  if (!userPaused && !isTvMode && !playing && !(activeChannel === 2 && ch2OnDemand)) startLiveStream(true);
+});
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && !userPaused && !isTvMode) {
     if (playing && (audio.paused || audio.ended || audio.error) && !(activeChannel === 2 && ch2OnDemand)) {
@@ -4063,13 +4070,17 @@ function startLiveStream(isAuto = false) {
     autoplayHint?.classList.remove('show');
     if (isAuto && !audioCtx) armAudioCtxAttach();
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
-  }).catch(() => {
+  }).catch((err) => {
+    if (err?.name === 'AbortError') return;
     playing = false;
     syncPlayButtons();
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
-    if (isAuto) {
+    const isPolicyBlock = err?.name === 'NotAllowedError';
+    if (isAuto && isPolicyBlock) {
       autoplayHint?.classList.add('show');
       armFirstGestureUnlock();
+    } else if (!userPaused && !isTvMode && !(activeChannel === 2 && ch2OnDemand)) {
+      scheduleStreamReconnect();
     } else {
       document.getElementById('timeTxt').textContent = 'TAP PLAY AGAIN TO START AUDIO';
     }

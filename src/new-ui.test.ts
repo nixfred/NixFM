@@ -51,6 +51,16 @@ describe('NIX/FM /new Broadcast Transmission Monitor preview', () => {
     expect(html).toContain('resumeLiveAfterLibClip');
   });
 
+  test('browser players keep reconnecting through router/503 outages instead of trapping on autoplayBlocked', () => {
+    expect(html).toContain("const isPolicyBlock = err?.name === 'NotAllowedError';");
+    expect(html).toContain("'RECONNECTING...'");
+    expect(html).toContain('armStallWatch');
+    expect(indexHtml).toContain("const isPolicyBlock = err?.name === 'NotAllowedError';");
+    expect(indexHtml).toContain('scheduleStreamReconnect()');
+    expect(teslaHtml).toContain("if (isAuto && err?.name === 'NotAllowedError')");
+    expect(teslaHtml).toContain('scheduleReconnect()');
+  });
+
   test('attempts live autoplay on arrival without suspended AudioContext trap and auto-plays on station switch across all UIs', () => {
     expect(html).toContain('autoplay crossorigin="anonymous"');
     expect(html).toContain('if (!fromGesture && !audioCtx) return;');

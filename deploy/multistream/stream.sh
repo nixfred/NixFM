@@ -38,6 +38,25 @@ trap cleanup EXIT INT TERM
 rm -rf "$PROFILE_DIR" /tmp/.X42-lock /tmp/.X11-unix/X42 2>/dev/null || true
 mkdir -p "$PROFILE_DIR"
 
+# Pre-flight WAN/RTMP reachability wait: during a router reboot/code update,
+# wait cleanly instead of crash-looping Xvfb + Chromium every 5s.
+RTMP_HOST="$(echo "$YOUTUBE_RTMP_URL" | sed -E 's#^[a-zA-Z]+://([^/:]+).*#\1#')"
+RTMP_PORT="$(echo "$YOUTUBE_RTMP_URL" | sed -nE 's#^[a-zA-Z]+://[^/:]+:([0-9]+).*#\1#p')"
+if [[ -z "$RTMP_PORT" ]]; then
+  [[ "$YOUTUBE_RTMP_URL" == rtmps://* ]] && RTMP_PORT=443 || RTMP_PORT=1935
+fi
+WAN_WAIT_LOGGED=0
+while [[ -n "$RTMP_HOST" ]] && ! timeout 3 bash -c "exec 3<>/dev/tcp/${RTMP_HOST}/${RTMP_PORT}" 2>/dev/null; do
+  if [[ "$WAN_WAIT_LOGGED" -eq 0 ]]; then
+    echo "[nixfm-youtube] Waiting for WAN / ${RTMP_HOST}:${RTMP_PORT} (router reboot or WAN blip)..."
+    WAN_WAIT_LOGGED=1
+  fi
+  sleep 5
+done
+if [[ "$WAN_WAIT_LOGGED" -eq 1 ]]; then
+  echo "[nixfm-youtube] WAN / ${RTMP_HOST}:${RTMP_PORT} is reachable again — starting encoder!"
+fi
+
 Xvfb "$DISP" -screen 0 1280x720x24 -ac -nolisten tcp >/dev/null 2>&1 &
 XVFB_PID=$!
 sleep 1.5

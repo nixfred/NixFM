@@ -2937,6 +2937,7 @@
         chat: { messages: [], pinned: null, rev: 0 },
         elapsedFetchedAt: performance.now(),
         reconnectTimer: null,
+        waitingTimer: null,
         reconnectAttempts: 0
       };
 
@@ -3148,24 +3149,29 @@
       }
 
       function syncTransportUi() {
+        const isReconnecting = !state.playing && !state.userPaused && (Boolean(state.reconnectTimer) || state.reconnectAttempts > 0);
         el.onAirPill.classList.toggle('is-live', state.playing);
-        el.onAirPill.classList.toggle('is-blocked', !state.playing && !state.connecting && state.autoplayBlocked);
+        el.onAirPill.classList.toggle('is-blocked', !state.playing && !state.connecting && (state.autoplayBlocked || isReconnecting));
         el.onAirLabel.textContent = state.playing
           ? 'ON AIR LIVE'
-          : state.connecting
-            ? 'TUNING...'
-            : state.autoplayBlocked
-              ? 'CLICK FOR AUDIO'
-              : 'STANDBY';
+          : isReconnecting
+            ? 'RECONNECTING...'
+            : state.connecting
+              ? 'TUNING...'
+              : state.autoplayBlocked
+                ? 'CLICK FOR AUDIO'
+                : 'STANDBY';
         el.tuneMasterBtn.classList.toggle('is-tuned', state.playing);
         el.tuneMasterBtn.setAttribute('aria-pressed', String(state.playing));
         el.tuneMasterLabel.textContent = state.playing
           ? 'On Air · Stop'
-          : state.connecting
-            ? 'Tuning In...'
-            : state.autoplayBlocked
-              ? 'Tap Anywhere · Audio'
-              : 'Tune In Live';
+          : isReconnecting
+            ? 'Reconnecting...'
+            : state.connecting
+              ? 'Tuning In...'
+              : state.autoplayBlocked
+                ? 'Tap Anywhere · Audio'
+                : 'Tune In Live';
         el.tuneIcon.innerHTML = state.playing
           ? '<rect x="5" y="5" width="14" height="14"></rect>'
           : '<polygon points="6 4 20 12 6 20 6 4"></polygon>';
@@ -3224,6 +3230,10 @@
           clearTimeout(state.reconnectTimer);
           state.reconnectTimer = null;
         }
+        if (state.waitingTimer) {
+          clearTimeout(state.waitingTimer);
+          state.waitingTimer = null;
+        }
         if (!isAuto) {
           state.userPaused = false;
           state.autoplayBlocked = false;
@@ -3255,9 +3265,14 @@
             if (mySeq !== channelSwitchSeq || err?.name === 'AbortError') return;
             state.connecting = false;
             state.playing = false;
-            if (isAuto) {
+            const isPolicyBlock = err?.name === 'NotAllowedError';
+            if (isAuto && isPolicyBlock) {
               state.autoplayBlocked = true;
               armFirstGestureUnlock();
+            } else if (!state.userPaused && !isTvMode) {
+              // Network / 503 / router-reboot outage: never trap on autoplayBlocked — keep retrying!
+              state.autoplayBlocked = false;
+              scheduleReconnect();
             }
             syncTransportUi();
             if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
@@ -3269,9 +3284,14 @@
         state.userPaused = true;
         state.connecting = false;
         state.autoplayBlocked = false;
+        state.reconnectAttempts = 0;
         if (state.reconnectTimer) {
           clearTimeout(state.reconnectTimer);
           state.reconnectTimer = null;
+        }
+        if (state.waitingTimer) {
+          clearTimeout(state.waitingTimer);
+          state.waitingTimer = null;
         }
         try {
           audio.pause();
@@ -3289,13 +3309,26 @@
       }
 
       function scheduleReconnect() {
-        if (state.userPaused || state.reconnectTimer) return;
+        if (state.userPaused || state.reconnectTimer || isTvMode) return;
         const delay = Math.min(8000, 1200 + state.reconnectAttempts * 1500);
-        state.reconnectAttempts++;
+        state.reconnectAttempts = Math.min(10, state.reconnectAttempts + 1);
+        state.playing = false;
+        state.connecting = false;
         state.reconnectTimer = setTimeout(() => {
           state.reconnectTimer = null;
           if (!state.userPaused) startLiveStream(true, true);
         }, delay);
+        syncTransportUi();
+      }
+
+      function armStallWatch() {
+        if (state.userPaused || state.autoplayBlocked || state.waitingTimer || isTvMode) return;
+        state.waitingTimer = setTimeout(() => {
+          state.waitingTimer = null;
+          if (!state.userPaused && !state.autoplayBlocked && audio.readyState < 3) {
+            scheduleReconnect();
+          }
+        }, 8000);
       }
 
       audio.addEventListener('playing', () => {
@@ -3303,9 +3336,13 @@
         state.playing = true;
         state.autoplayBlocked = false;
         state.reconnectAttempts = 0;
+        if (state.waitingTimer) { clearTimeout(state.waitingTimer); state.waitingTimer = null; }
+        if (state.reconnectTimer) { clearTimeout(state.reconnectTimer); state.reconnectTimer = null; }
         syncTransportUi();
       });
       audio.addEventListener('pause', () => { if (state.userPaused) { state.playing = false; syncTransportUi(); } });
+      audio.addEventListener('waiting', armStallWatch);
+      audio.addEventListener('stalled', armStallWatch);
       audio.addEventListener('error', () => { if (!state.userPaused && !state.autoplayBlocked) scheduleReconnect(); });
       audio.addEventListener('ended', () => { if (!state.userPaused && !state.autoplayBlocked) scheduleReconnect(); });
       window.addEventListener('online', () => {

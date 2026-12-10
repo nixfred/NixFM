@@ -1392,14 +1392,16 @@
       reconnectAttempt = 0;
       syncTransportUi();
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
-    }).catch(() => {
-      if (myGen !== streamGen) return;
+    }).catch((err) => {
+      if (myGen !== streamGen || err?.name === 'AbortError') return;
       playing = false;
       syncTransportUi();
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
-      if (isAuto) {
+      if (isAuto && err?.name === 'NotAllowedError') {
         armAutoPlayUnlock();
         toast('Tap LISTEN or press wheel for live audio');
+      } else if (!userPaused) {
+        scheduleReconnect();
       }
     });
   }

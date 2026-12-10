@@ -11,6 +11,18 @@ STATE_DIR="/var/lib/nixfm-multistream"
 mkdir -p "$STATE_DIR"
 X_ENV_FILE="/etc/nixfm-youtube/x-live.env"
 
+# Router-reboot / WAN-outage guard: if WAN (1.1.1.1:443 & 8.8.8.8:443) is unreachable,
+# likely a UDM7 router firmware/code update reboot is in progress. Hold destructive
+# restarts and alert spam cleanly; streams will auto-heal on the first tick once WAN returns.
+wan_is_up() {
+  timeout 3 bash -c 'exec 3<>/dev/tcp/1.1.1.1/443' 2>/dev/null \
+    || timeout 3 bash -c 'exec 3<>/dev/tcp/8.8.8.8/443' 2>/dev/null
+}
+if ! wan_is_up; then
+  echo "[watchdog] WAN/router unreachable (router reboot or code update in progress) — holding restarts & alerts until WAN returns"
+  exit 0
+fi
+
 check_service_stream() {
   local svc="$1"
   local tag="$2"

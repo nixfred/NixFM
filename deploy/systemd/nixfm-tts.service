@@ -1,6 +1,7 @@
 [Unit]
 Description=NIX/FM Kokoro-82M & PocketTTS Local Voice Server
 After=network.target
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple

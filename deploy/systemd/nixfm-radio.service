@@ -2,6 +2,7 @@
 Description=NIX/FM Liquidsoap Broadcaster
 After=network.target icecast2.service nixfm-web.service
 Requires=icecast2.service
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple

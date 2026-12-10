@@ -2,6 +2,7 @@
 Description=NIX/FM 2.0 YouTube Live Chat to On-Air Q&A Bridge
 After=network-online.target
 Wants=network-online.target
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple

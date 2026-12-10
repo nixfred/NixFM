@@ -1,6 +1,7 @@
 [Unit]
 Description=NIX/FM Web Player, API, and Stream Coordinator
 After=network.target icecast2.service
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple

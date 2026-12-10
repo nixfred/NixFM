@@ -1,6 +1,7 @@
 [Unit]
 Description=NIX/FM RGMS (Radio Global Memory System - SQLite FTS5 + Vector Broadcast Brain)
 After=network.target
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple

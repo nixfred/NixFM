@@ -1,6 +1,7 @@
 [Unit]
 Description=NIX/FM 24/7 Talk Show Producer (Rotating Hosts + Larry + Commercials + Omarchy Bumpers)
 After=network.target nixfm-tts.service nixfm-web.service
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple

@@ -66,7 +66,7 @@ while true; do
     -i "udp://127.0.0.1:${X_LOCAL_UDP_PORT}?fifo_size=5000000&overrun_nonfatal=1&timeout=10000000" \
     -map 0:v:0 -map 0:a:0 \
     -c copy -bsf:a aac_adtstoasc -flvflags no_duration_filesize \
-    -f flv "${X_RTMP_URL%/}/${X_STREAM_KEY}"
+    -rw_timeout 15000000 -f flv "${X_RTMP_URL%/}/${X_STREAM_KEY}"
   RC=$?
   set -e
 
