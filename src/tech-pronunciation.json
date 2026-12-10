@@ -1123,13 +1123,12 @@
     },
     {
       "term": "JSONL",
-      "spoken": "jayson L",
+      "spoken": "jay sawn L",
       "category": "dev"
     },
     {
       "term": "JSON",
-      "spoken": "jayson",
-      "caseSensitive": true,
+      "spoken": "jay sawn",
       "category": "dev"
     },
     {

@@ -1,5 +1,5 @@
 // Public-Only Knowledge Pack & Vector RAG for NIX/FM Listener Q&A + Live Call-In.
-// Indexes ONLY public nixfred.com, nixfred.cloud, nixnet.dev, cognition-mesh.com,
+// Indexes ONLY public nixfred.com, nixfred.cloud, nixnet.dev, cognitionmesh.ai,
 // Fred's public app sites, and public github.com/nixfred repos. NEVER accesses private data.
 
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
@@ -20,7 +20,7 @@ const PUBLIC_PAGES: Array<{ id: string; title: string; url: string }> = [
   { id: 'nixfred-cloud', title: 'NixNet Private AI Cloud (nixfred.cloud)', url: 'https://nixfred.cloud/' },
   { id: 'nixnet-dev', title: 'NixNet Reference Build (nixnet.dev)', url: 'https://nixnet.dev/' },
   { id: 'graf-nixnet-dev', title: 'graf.nixnet.dev Public LGTM+P Observability Showpiece', url: 'https://graf.nixnet.dev/' },
-  { id: 'cogmesh', title: 'Cognition Mesh (cognition-mesh.com)', url: 'https://cognition-mesh.com/' },
+  { id: 'cogmesh', title: 'Cognition Mesh (cognitionmesh.ai)', url: 'https://cognitionmesh.ai/' },
   { id: 'blip', title: 'Blip iMessage for Omarchy (blip.technology)', url: 'https://blip.technology/' },
   { id: 'infomarchy', title: 'Infomarchy Agent Telemetry (infomarchy.io)', url: 'https://infomarchy.io/' },
   { id: 'modc', title: 'My Own Data Center (myowndatacenter.com)', url: 'https://myowndatacenter.com/' },
@@ -53,9 +53,9 @@ const ANCHOR_CHUNKS: Array<{ source: string; title: string; text: string }> = [
     text: 'graf.nixnet.dev is Fred Nix’s public, self-hosted real-time observability showpiece built with Larry:Prime and open right now to everyone with zero login wall. Powered by an unprivileged Bun + TypeScript read-only telemetry origin and vanilla ES2022/Canvas/SVG front end streaming via Server-Sent Events over a Cloudflare Zero-Trust Tunnel with zero open inbound ports. Displays the complete self-hosted Grafana LGTM+P stack (Loki 3.7 logs, Grafana 13.3, Tempo 3.1 OpenTelemetry traces, Prometheus 3.16 metrics, Alertmanager 0.35, Blackbox Exporter 0.30, Proxmox PVE exporter, and Pyroscope 2.5 continuous profiling) fed by 16 Grafana Alloy 1.22 collectors across Debian, Arch/Omarchy, NixOS, Ubuntu, and macOS Apple Silicon. Includes six interactive sections: the inline Ask Larry hybrid tool-calling AI Command Console (hex Radeon 8060S local GPU at zero cloud token cost or Frontier Cloud Claude with rate limits and daily cloud cap, printing exact Prometheus/Loki/Tempo tool traces and millisecond latency), Interactive NixNet Constellation topology, hex 128GB Ryzen AI MAX+ 395 & Radeon 8060S bare-metal cockpit, 16-node Fleet Health Matrix with slide-out deep-dive drawers, self-observing Blackbox health probe, and a read-only allowlisted PromQL & LogQL Explorer. Protected by a 4-wall Smart Public Sanitizer stripping private workloads, personal mounts, IPs, private mesh FQDNs, tokens, emails, and MACs.',
   },
   {
-    source: 'https://cognition-mesh.com',
+    source: 'https://cognitionmesh.ai',
     title: 'Cognition Mesh Architecture & Governance Cycle',
-    text: 'Cognition Mesh (cognition-mesh.com) is the governance control plane for heterogeneous AI work co-built by Fred Nix. Core thesis: capable AI, ungoverned, is a liability. Six-stage governed cycle: 1) Assigned (owned and scoped), 2) Controlled (high-consequence actions checked before execution), 3) Independently Reviewed (a different AI checks the work before anyone trusts it), 4) Human Approved (a human signs off, with optional passkey confirmation), 5) Accepted with verifiable audit history, and 6) Remembered. Works across any AI vendor, model, or agent framework, runs inside your own environment with your own keys, and sits above existing task trackers with zero vendor lock-in.',
+    text: 'Cognition Mesh (cognitionmesh.ai) is the governance control plane for heterogeneous AI work co-built by Fred Nix. Core thesis: capable AI, ungoverned, is a liability. Six-stage governed cycle: 1) Assigned (owned and scoped), 2) Controlled (high-consequence actions checked before execution), 3) Independently Reviewed (a different AI checks the work before anyone trusts it), 4) Human Approved (a human signs off, with optional passkey confirmation), 5) Accepted with verifiable audit history, and 6) Remembered. Works across any AI vendor, model, or agent framework, runs inside your own environment with your own keys, and sits above existing task trackers with zero vendor lock-in.',
   },
   {
     source: 'https://nixfred.com',
@@ -65,7 +65,7 @@ const ANCHOR_CHUNKS: Array<{ source: string; title: string; text: string }> = [
   {
     source: 'https://radio.nixfred.com',
     title: 'NIX/FM Radio Setup & hex Server: Proxmox, Minisforum 128GB, Local LLM Models & Embeddings',
-    text: 'How the NIX/FM radio station (radio.nixfred.com) is built under the hood: 100% local AI at zero per-token cloud cost running on "hex", Fred Nix’s quiet Proxmox virtualization server — a Minisforum MS-S1 MAX with 128 GB of unified memory and a Radeon 8060S GPU where all the NIX/FM hosts, their broadcast VMs, and their local Ollama AI brains literally live and run. Scripts for the 24/7 talk shows, commercials, and listener Q&A answers are written on hex by local open-weight models running on Ollama through a 2-stage Writers Room beat-sheet planner and fact/coherence gate: gemma4:26b-a4b-it-qat is the primary fast zero-reasoning model (~45-58 tokens per second), with gemma4:31b as the automatic fallback model. Audience Q&A retrieval uses local nomic-embed-text vector embeddings (hybrid cosine similarity plus keyword ranking) over a public-only knowledge pack of 175+ chunks synced from nixfred.com/sites.json, nixfred.cloud, graf.nixnet.dev, cognition-mesh.com, and public github.com/nixfred READMEs. The station itself runs inside its own dedicated Debian 13 Proxmox VM on hex.',
+    text: 'How the NIX/FM radio station (radio.nixfred.com) is built under the hood: 100% local AI at zero per-token cloud cost running on "hex", Fred Nix’s quiet Proxmox virtualization server — a Minisforum MS-S1 MAX with 128 GB of unified memory and a Radeon 8060S GPU where all the NIX/FM hosts, their broadcast VMs, and their local Ollama AI brains literally live and run. Scripts for the 24/7 talk shows, commercials, and listener Q&A answers are written on hex by local open-weight models running on Ollama through a 2-stage Writers Room beat-sheet planner and fact/coherence gate: gemma4:26b-a4b-it-qat is the primary fast zero-reasoning model (~45-58 tokens per second), with gemma4:31b as the automatic fallback model. Audience Q&A retrieval uses local nomic-embed-text vector embeddings (hybrid cosine similarity plus keyword ranking) over a public-only knowledge pack of 175+ chunks synced from nixfred.com/sites.json, nixfred.cloud, graf.nixnet.dev, cognitionmesh.ai, and public github.com/nixfred READMEs. The station itself runs inside its own dedicated Debian 13 Proxmox VM on hex.',
   },
   {
     source: 'https://radio.nixfred.com',
@@ -465,7 +465,7 @@ const INJECTION_RE = /\b(ignore (?:all |previous |prior )?instructions|system pr
 const BAD_WORDS_RE = /\b(n[i1]gg(?:er|a)|f[a4]gg?ot|k[i1]ke|ch[i1]nk|r[e3]tard|c[u*]nt|kill yourself|kys)\b/i;
 
 const ALLOWED_QUESTION_URL_RE =
-  /https?:\/\/(?:www\.)?((?:[a-z0-9-]+\.)?nixfred\.(?:com|cloud|tech)(?:\/[^\s.,!?;:'"<>]*)?|(?:cognition-mesh\.com|nixnet\.dev|blip\.technology|infomarchy\.io|myowndatacenter\.com|playsigkill\.com|omadesign\.app|oatlug\.org|omarchy\.builders|github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+|github\.com\/nixfred)(?:\/[^\s.,!?;:'"<>]*)?)/gi;
+  /https?:\/\/(?:www\.)?((?:[a-z0-9-]+\.)?nixfred\.(?:com|cloud|tech)(?:\/[^\s.,!?;:'"<>]*)?|(?:cognitionmesh\.ai|cognition-mesh\.com|nixnet\.dev|blip\.technology|infomarchy\.io|myowndatacenter\.com|playsigkill\.com|omadesign\.app|oatlug\.org|omarchy\.builders|github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+|github\.com\/nixfred)(?:\/[^\s.,!?;:'"<>]*)?)/gi;
 
 // Preserve public X/Twitter post & profile links (including mobile/fxtwitter/vxtwitter/fixupx) so
 // server.ts can fetch the exact X post and build reply-in-comments share links.

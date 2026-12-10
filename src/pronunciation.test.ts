@@ -184,4 +184,15 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
     expect(tech).toContain('wizzy wig');
     expect(tech).toContain('lobsters');
   });
+
+  test('pronounces JSON and JSONL as "jay sawn" / "jay sawn L" (never "jayson"/"Jason") while preserving the name Jason', () => {
+    expect(cleanDisplay('Jason parsed the JSON and json configs into a JSONL log.')).toBe(
+      'Jason parsed the JSON and json configs into a JSONL log.',
+    );
+    for (const voice of ['am_eric', 'alba', 'jean']) {
+      const spoken = prepareForTts('Jason parsed the JSON and json configs into a JSONL log.', voice);
+      expect(spoken).toBe('Jason parsed the jay sawn and jay sawn configs into a jay sawn L log.');
+      expect(spoken).not.toMatch(/\bjayson\b/i);
+    }
+  });
 });

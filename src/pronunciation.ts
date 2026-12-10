@@ -80,6 +80,7 @@ const LABEL_MAP: Record<string, string> = {
   murder: 'murder',
   jamestown: 'james town',
   substack: 'sub stack',
+  cognitionmesh: 'cognition mesh',
   'cognition-mesh': 'cognition dash mesh',
   io: 'I O',
   ai: 'AI',

@@ -154,7 +154,7 @@ const EXCLUDED_SITE_IDS = new Set([
   'shemon',
 ]);
 
-const B_SIDE_EXCLUDE_RE = /\b(dad\.nixfred|crystalmnix|masonnix|dianajosephhamlin|houseinaround|caregiving|\/ella\b|nixfredos|buildlarry|asknix|shemon\.live|cognition-mesh|\/resume\b|\/links\b|\/jump\b|artemis\.nixfred|news\.nixfred|sites\.json)\b/i;
+const B_SIDE_EXCLUDE_RE = /\b(dad\.nixfred|crystalmnix|masonnix|dianajosephhamlin|houseinaround|caregiving|\/ella\b|nixfredos|buildlarry|asknix|shemon\.live|cognition-mesh|cognitionmesh|\/resume\b|\/links\b|\/jump\b|artemis\.nixfred|news\.nixfred|sites\.json)\b/i;
 
 const COGMESH_TOPICS: TopicBrief[] = [
   {
@@ -162,10 +162,10 @@ const COGMESH_TOPICS: TopicBrief[] = [
     kind: 'cogmesh',
     title: 'Cognition Mesh: Governance for the Whole of AI Work',
     subtitle: 'Assigned, Controlled, Reviewed, Approved, Accepted & Remembered',
-    sourceUrl: 'https://cognition-mesh.com',
-    sourceLabel: 'cognition-mesh.com',
+    sourceUrl: 'https://cognitionmesh.ai',
+    sourceLabel: 'cognitionmesh.ai',
     facts: [
-      'Fred Nix co-builds Cognition Mesh (cognition-mesh.com), the control plane for heterogeneous AI work across any AI vendor or model.',
+      'Fred Nix co-builds Cognition Mesh (cognitionmesh.ai), the control plane for heterogeneous AI work across any AI vendor or model.',
       'Core thesis: capable AI, ungoverned, is a liability. Governing one slice like tool permissions is not enough; Cognition Mesh governs the entire piece of work from assignment to accepted result.',
       'The six-stage governed cycle: 1) Assigned (owned and scoped so two AIs never quietly grab the same task), 2) Controlled (high-consequence actions checked before they run), 3) Independently Reviewed (a different AI checks the work before anyone trusts it), 4) Human Approved (a person decides what matters, with optional passkey confirmation), 5) Accepted with verifiable audit history, and 6) Remembered (lessons carry forward cleanly).',
       'Runs in your own environment with your own keys and sits right above your existing task trackers, boards, and agent frameworks — no vendor lock-in.',
@@ -177,10 +177,10 @@ const COGMESH_TOPICS: TopicBrief[] = [
     kind: 'cogmesh',
     title: 'Cognition Mesh: Why a Different AI Reviews the Work First',
     subtitle: 'Independent checks, passkey approvals, and verifiable audit trails',
-    sourceUrl: 'https://cognition-mesh.com',
-    sourceLabel: 'cognition-mesh.com',
+    sourceUrl: 'https://cognitionmesh.ai',
+    sourceLabel: 'cognitionmesh.ai',
     facts: [
-      'On Cognition Mesh (cognition-mesh.com), work produced by one AI agent is independently reviewed by a different AI before anyone relies on it.',
+      'On Cognition Mesh (cognitionmesh.ai), work produced by one AI agent is independently reviewed by a different AI before anyone relies on it.',
       'On Pro and Enterprise plans, high-consequence actions are checked before they execute, and a human approves the critical steps with optional passkey confirmation.',
       'On Solo, builders see exactly what would have been stopped so they can tighten guardrails without losing speed.',
       'Every accepted outcome carries a verifiable record: who did the work, which AI reviewed it, who approved it, and what memory carried forward.',
@@ -192,10 +192,10 @@ const COGMESH_TOPICS: TopicBrief[] = [
     kind: 'cogmesh',
     title: 'Cognition Mesh: One Control Plane Over Your Existing Stack',
     subtitle: 'BYO-AI, your keys, your infrastructure, zero platform swap',
-    sourceUrl: 'https://cognition-mesh.com',
-    sourceLabel: 'cognition-mesh.com',
+    sourceUrl: 'https://cognitionmesh.ai',
+    sourceLabel: 'cognitionmesh.ai',
     facts: [
-      'Cognition Mesh (cognition-mesh.com) does not force teams to throw away their task trackers, boards, pipelines, or favorite models.',
+      'Cognition Mesh (cognitionmesh.ai) does not force teams to throw away their task trackers, boards, pipelines, or favorite models.',
       'Instead it sits as one governance control plane above the whole stack: any AI vendor, any model, any agent framework, running inside your own environment so workflow data never leaves your control.',
       'While ordinary task trackers only log work after the fact, Cognition Mesh enforces scope, pre-flight checks, cross-AI review, and human sign-off while the work is happening.',
     ],
@@ -1493,9 +1493,9 @@ export class UniverseHarvester {
 
   private async nextCogMeshTopic(): Promise<TopicBrief> {
     const base = this.pickFrom(COGMESH_TOPICS) || COGMESH_TOPICS[Math.floor(Math.random() * COGMESH_TOPICS.length)]!;
-    // Live-check cognition-mesh.com to pull any fresh headline/section updates
+    // Live-check cognitionmesh.ai to pull any fresh headline/section updates
     try {
-      const res = await fetch('https://cognition-mesh.com', {
+      const res = await fetch('https://cognitionmesh.ai', {
         headers: { 'User-Agent': 'NIX-FM/1.0' },
         signal: AbortSignal.timeout(5000),
       });
@@ -1510,7 +1510,7 @@ export class UniverseHarvester {
         if (headings.length) {
           return {
             ...base,
-            facts: [...base.facts, `Live headlines on cognition-mesh.com right now: ${headings.join(' | ')}`],
+            facts: [...base.facts, `Live headlines on cognitionmesh.ai right now: ${headings.join(' | ')}`],
           };
         }
       }
@@ -1540,6 +1540,7 @@ export class UniverseHarvester {
           && !s.host.includes('/links')
           && !s.host.includes('aiwatch')
           && !s.host.includes('cognition-mesh')
+          && !s.host.includes('cognitionmesh')
           && !String(s.url).includes('nixfred.com/links')
           && !BLOCKED_BRAND_RE.test(`${s.id} ${s.host} ${s.url} ${s.title} ${s.desc?.card || ''} ${s.desc?.long || ''}`)
           && s.section !== 'Personal',
@@ -1716,6 +1717,7 @@ export class UniverseHarvester {
           'myowndatacenter.com',
           'buildlarry.com',
           'cognition-mesh.com',
+          'cognitionmesh.ai',
         ]);
         const ownRepoNames = new Set<string>();
         const repos = repoRes.ok ? ((await repoRes.json()) as any[]) : [];
