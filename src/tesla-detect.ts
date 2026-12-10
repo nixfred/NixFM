@@ -83,8 +83,8 @@ export function decideTeslaRoute(req: Request, url: URL, path: string): TeslaRou
     Boolean(req.headers.get('cf-ray'));
   const secFlag = isSecure ? '; Secure' : '';
 
-  // Never hijack YouTube/X TV broadcast mode or Performance Cockpit
-  if (isTv || path === '/performance' || path === '/performance/') {
+  // Never hijack YouTube/X TV broadcast mode, Performance Cockpit, or explicit /classic opt-in
+  if (isTv || path === '/performance' || path === '/performance/' || path === '/classic' || path.startsWith('/classic/')) {
     return { serveTesla: false, detected };
   }
 

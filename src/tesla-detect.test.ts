@@ -125,16 +125,33 @@ describe('Tesla In-Car Browser Detection & Routing', () => {
     expect(html).toContain('/library?embed=1&tesla=1');
     expect(html).toContain('id="tPinModal"');
     expect(html).toContain('height: 100dvh; overflow: hidden');
-    // Corner picture + 4-tab right column (ON AIR / LISTENERS / THE CREW / UP NEXT)
+    // Corner picture + 5-tab right column (ON AIR / CHAT / LISTENERS / CREW / UP NEXT)
     expect(html).toContain('class="t-art-corner"');
     expect(html).toContain('id="pOnAir"');
+    expect(html).toContain('id="pChat"');
     expect(html).toContain('id="pListeners"');
     expect(html).toContain('id="pCrew"');
     expect(html).toContain('id="pNext"');
+    expect(html).toContain('resolveSpeakerName');
     // Minimal car UI: zero download MP4 or X share intents on Tesla cockpit
     expect(html).not.toContain('x.com/intent/tweet');
     expect(html).not.toContain('/api/clip-video');
     expect(html).not.toContain('download.mp4');
+    // Never auto-focus the Call-In or Chat text boxes (keeps Tesla OS keyboard from covering the app!)
+    expect(html).not.toContain('askInp.focus()');
+    expect(html).not.toContain('chatInp.focus()');
+    expect(html).toContain('suppressAskKeyboard()');
+    expect(html).toContain('suppressChatKeyboard()');
+    expect(html).toContain('readonly inputmode="none"');
+    // Explicit START VOICE RECORDING -> prominent STOP & SEND TO LARRY (no bogus roller-tilt promise)
+    expect(html).toContain('START VOICE RECORDING');
+    expect(html).toContain('STOP &amp; SEND TO LARRY');
+    expect(html).not.toContain('TILT LEFT ROLLER RIGHT');
+    // Top-docked typing mode (keeps input + SEND above Tesla's bottom-half OS keyboard) + cross-tab audio mutex
+    expect(html).toContain('typing-active');
+    expect(html).toContain('chat-typing');
+    expect(html).toContain('nixfm-audio-owner');
+    expect(html).toContain('hardResetAudio()');
     // Library supports clean Tesla car mode (artwork + audio + captions, no X/MP4 clutter)
     const libHtml = renderLibraryPageHtml();
     expect(libHtml).toContain('isTeslaLib');

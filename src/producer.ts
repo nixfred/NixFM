@@ -27,6 +27,12 @@ import { AUDIT_LIMITS, LlmBusyError, SCRIPT_LIMITS, streamChatCompletion } from 
 import { buildLarryDropInSegment, LarryDropInScheduler, type LarryDropInDeps } from './larry-dropin.ts';
 import { buildLarryMirrorSegment, LarryMirrorScheduler, type LarryMirrorDeps } from './larry-mirror.ts';
 import {
+  ensureAndEnqueueNewLookSpecial,
+  NEW_LOOK_META,
+  NewLookSpecialScheduler,
+  type NewLookRenderDeps,
+} from './new-look-special.ts';
+import {
   buildPublicListenerIdentityBlock,
   detectHarshListenerTone,
   detectMisaddressedAsFred,
@@ -3192,6 +3198,7 @@ async function main() {
   const cast = new VoiceCastRotator();
   const takeoverScheduler = new TakeoverScheduler(STATE_DIR);
   const stationIdScheduler = new StationIdScheduler(STATE_DIR);
+  const newLookSpecialScheduler = new NewLookSpecialScheduler(STATE_DIR);
   const larryDropInScheduler = new LarryDropInScheduler(STATE_DIR);
   const larryMirrorScheduler = new LarryMirrorScheduler(STATE_DIR);
   const deepDiveScheduler = new StationDeepDiveScheduler(STATE_DIR);
@@ -3201,6 +3208,7 @@ async function main() {
   await cast.load();
   await takeoverScheduler.load();
   await stationIdScheduler.load();
+  await newLookSpecialScheduler.load();
   await larryDropInScheduler.load();
   await larryMirrorScheduler.load();
   await deepDiveScheduler.load();
@@ -3240,6 +3248,27 @@ async function main() {
     probeDuration,
     runCmd,
     generateArt: (req) => artEngine.generateSegmentArt(req, ollamaChat),
+  };
+  const newLookSpecialDeps: NewLookRenderDeps = {
+    stateDir: STATE_DIR,
+    tmpDir: TMP_DIR,
+    queueDir: QUEUE_DIR,
+    priorityDir: PRIORITY_DIR,
+    stitchItems: (items, workDir, outMp3) => stitchSpokenMp3(items, workDir, outMp3),
+    generateArt: (segmentId) =>
+      artEngine.generateSegmentArt(
+        {
+          segmentId,
+          title: NEW_LOOK_META.title,
+          subtitle: NEW_LOOK_META.subtitle,
+          topicSummary:
+            'Sleek matte obsidian broadcast master control room console with glowing emerald stereo PPM level meters, glowing world continent radar map beaming from Atlanta, crimson ON AIR tally light, and three studio condenser microphones',
+          sourceUrl: NEW_LOOK_META.sourceUrl,
+          hosts: ['Maya', 'Stuart', 'Larry'],
+          kind: 'deepdive',
+        },
+        ollamaChat,
+      ),
   };
   const roundtableDeps: RoundtableDeps = {
     stateDir: STATE_DIR,
@@ -3750,6 +3779,19 @@ async function main() {
       // 0. Instant priority lane: slide listener questions straight to the front of the air queue!
       if (await drainListenerQuestions()) continue;
 
+      // 0a. One-time immediate launch premiere for the 5-min New Look Broadcast Control Wall Special
+      const newLookPremiere = newLookSpecialScheduler.getDue(Date.now(), 0);
+      if (newLookPremiere.due && newLookPremiere.reason === 'premiere') {
+        try {
+          seq += 1;
+          await saveSeq(seq);
+          const spMeta = await ensureAndEnqueueNewLookSpecial(seq, newLookPremiere, newLookSpecialScheduler, newLookSpecialDeps);
+          ingestSegmentToRgms(spMeta);
+        } catch (err) {
+          console.warn(`[new-look-special] premiere deferred cleanly: ${(err as Error).message}`);
+        }
+      }
+
       const queuedTalks = await listQueuedTalks();
       if (queuedTalks < TARGET_QUEUED_TALKS) {
         // 0b. Top-of-the-Hour Station ID + Live Atlanta Weather + Event Countdowns (using exact live queue lead time!)
@@ -3764,6 +3806,17 @@ async function main() {
             await buildStationIdSegment(seq, idVoice, stationIdScheduler, stationIdDeps);
           } catch (err) {
             console.warn(`[station-id] skipped cleanly: ${(err as Error).message}`);
+          }
+        }
+        // 0c. Top-of-the-Hour 5-Min New Look Broadcast Control Wall Intro (runs hourly through 12:00 AM ET 2026-12-10!)
+        const newLookHourly = newLookSpecialScheduler.getDue(Date.now(), liveLeadMin);
+        if (newLookHourly.due && newLookHourly.reason === 'top-of-hour') {
+          try {
+            seq += 1;
+            await saveSeq(seq);
+            await ensureAndEnqueueNewLookSpecial(seq, newLookHourly, newLookSpecialScheduler, newLookSpecialDeps);
+          } catch (err) {
+            console.warn(`[new-look-special] top-of-hour skipped cleanly: ${(err as Error).message}`);
           }
         }
 

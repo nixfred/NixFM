@@ -1,0 +1,103 @@
+import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+describe('NIX/FM /new Broadcast Transmission Monitor preview', () => {
+  const html = readFileSync(join(import.meta.dir, '../public/v2/new.html'), 'utf8');
+  const indexHtml = readFileSync(join(import.meta.dir, '../public/v2/index.html'), 'utf8');
+  const teslaHtml = readFileSync(join(import.meta.dir, '../public/v2/tesla.html'), 'utf8');
+  const serverSrc = readFileSync(join(import.meta.dir, './server.ts'), 'utf8');
+
+  test('server.ts cuts / and /omarchy over to new.html while keeping /classic, ?tv=1, /performance, and /tesla intact', () => {
+    expect(serverSrc).toContain("path === '/classic'");
+    expect(serverSrc).toContain("const useClassicUi = isClassicPath || isPerfPath || isTvCapture || url.searchParams.get('ui') === 'classic';");
+    expect(serverSrc).toContain("const uiFile = teslaDecision.serveTesla ? 'tesla.html' : (useClassicUi ? 'index.html' : 'new.html');");
+    expect(serverSrc).toContain("readFile(join(PUBLIC_DIR, 'v2', uiFile), 'utf8')");
+    expect(serverSrc).toContain("'X-NixFM-UI': teslaDecision.serveTesla ? 'tesla' : (useClassicUi ? 'classic' : 'broadcast-monitor')");
+  });
+
+  test('new.html includes full Share Sheet, NOTE FROM FRED banner, clickable @handles, and Classic button', () => {
+    expect(html).toContain('id="shareBackdrop"');
+    expect(html).toContain('id="sharePostXBtn"');
+    expect(html).toContain('id="shareMp4Btn"');
+    expect(html).toContain('id="shareCopyClipBtn"');
+    expect(html).toContain('navigator.share');
+    expect(html).toContain('NOTE FROM FRED');
+    expect(html).toContain('href="/classic"');
+    expect(html).toContain('https://x.com/${handle}');
+  });
+
+  test('new.html integrates chat-native DEV BAIT! (drop GitHub repo in chat, Ask Larry, or modal + auto-MP4 tracker)', () => {
+    expect(html).toContain('id="devBaitOpenBtn"');
+    expect(html).toContain('id="devBaitLiveBar"');
+    expect(html).toContain('id="devBaitBackdrop"');
+    expect(html).toContain('/api/dev-bait');
+    expect(html).toContain('/api/dev-bait/status/');
+    expect(html).toContain('extractGithubRepoUrl');
+    expect(html).toContain('nixfm_devbait_job');
+    expect(html).toContain('nixfm_devbait_dl_');
+    expect(html).toContain('gh-repo-link');
+  });
+
+  test('new.html opens Broadcast Library in a non-interrupting embedded overlay so live stream never drops', () => {
+    expect(html).toContain('id="libOverlay"');
+    expect(html).toContain('id="libFrame"');
+    expect(html).toContain("el.libFrame.src = '/library?embed=1';");
+    expect(html).toContain('a[href="/library"]');
+    expect(html).toContain('nixfm-lib-clip-play');
+    expect(html).toContain('nixfm-lib-clip-stop');
+    expect(html).toContain('nixfm-lib-pause-clip');
+    expect(html).toContain('nixfm-lib-close');
+    expect(html).toContain('resumeLiveAfterLibClip');
+  });
+
+  test('attempts live autoplay on arrival without suspended AudioContext trap and auto-plays on station switch across all UIs', () => {
+    expect(html).toContain('autoplay crossorigin="anonymous"');
+    expect(html).toContain('if (!fromGesture && !audioCtx) return;');
+    expect(html).toContain('armFirstGestureUnlock()');
+    expect(html).toContain('armAudioCtxAttach()');
+    expect(html).toContain('if (fromUser && (changed || !state.playing))');
+    expect(html).toContain('startLiveStream(true, true)');
+    expect(indexHtml).toContain('if (!fromGesture && !audioCtx) return;');
+    expect(indexHtml).toContain('armAudioCtxAttach()');
+    expect(indexHtml).toContain('else if (!opts.skipUrl && !playing)');
+    expect(teslaHtml).toContain('if (autoPlayIfPlaying && (changed || !playing)) startStream(true, false);');
+  });
+
+  test('shares the exact same CH 1 and CH 2 Icecast streams and live API endpoints', () => {
+    for (const endpoint of [
+      '/stream.mp3',
+      '/omarchy.mp3',
+      '/api/now-playing',
+      '/api/ch2/state',
+      '/api/v2/cast',
+      '/api/v2/geo',
+      '/api/chat',
+      '/api/chat/react',
+      '/api/ask',
+      '/api/clip',
+      '/api/react',
+      '/api/vote',
+    ]) {
+      expect(html).toContain(endpoint);
+    }
+  });
+
+  test('preserves iOS WebKit audio safety guard, desktop zero-scroll, and mobile vertical scroll override', () => {
+    expect(html).toContain('if (isIosWebKit) return;');
+    expect(html).toContain('createMediaElementSource(audio)');
+    expect(html).toContain('height: 100dvh;');
+    expect(html).toContain('@media (max-width: 920px)');
+    expect(html).toContain('overflow-y: auto;');
+  });
+
+  test('offers one-click toggle to /classic and back, and avoids untrusted innerHTML interpolation', () => {
+    expect(html).toContain('href="/classic"');
+    expect(indexHtml).toContain('id="newLookReturnBtn"');
+    expect(html).toContain('href="/library"');
+    expect(html).toContain('href="/tesla"');
+    expect(html).not.toContain('chatList.innerHTML');
+    expect(html).not.toContain('scriptFeed.innerHTML');
+    expect(html).not.toContain('scriptPane.innerHTML');
+  });
+});

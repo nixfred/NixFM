@@ -1,0 +1,5041 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NIX/FM — Broadcast Control Wall</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Barlow+Condensed:wght@600;700;800&family=Chivo+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --void: #07090d;
+      --chassis: #0d1117;
+      --bay: #11161f;
+      --bay-raised: #171e2a;
+      --mullion: #202836;
+      --mullion-strong: #2d384b;
+      --signal: #10d981;
+      --signal-dim: #0a3d29;
+      --signal-ink: #041910;
+      --tally: #dc2626;
+      --tally-bright: #ef4444;
+      --amber: #f59e0b;
+      --amber-dim: #3d2807;
+      --ink: #f2f5f9;
+      --ink-sec: #a6b4c8;
+      --ink-dim: #7b8ba1;
+      --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+      --font-ui: "Archivo", system-ui, -apple-system, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+      --font-mono: "Chivo Mono", ui-monospace, SFMono-Regular, Menlo, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", monospace;
+      color-scheme: dark;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--void);
+      color: var(--ink);
+      font-family: var(--font-ui);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      overflow-x: clip;
+    }
+
+    ::selection {
+      background: var(--signal);
+      color: var(--signal-ink);
+    }
+
+    input, textarea {
+      caret-color: var(--signal);
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--signal);
+      outline-offset: 2px;
+    }
+
+    button, a {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    a {
+      text-decoration: none;
+    }
+
+    .tab-num {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* =====================================================================
+       DESKTOP 70/30 BROADCAST STAGE + SLIM RIGHT RAIL — LOCKED 100dvh
+       ===================================================================== */
+    .mcr-shell {
+      display: grid;
+      grid-template-areas:
+        "top top"
+        "note note"
+        "left rail"
+        "transport transport";
+      grid-template-columns: minmax(0, 1fr) clamp(380px, 30vw, 560px);
+      grid-template-rows: 46px auto minmax(0, 1fr) 58px;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    /* FULL-WIDTH TOP STUDIO NOTE BANNER FROM FRED */
+    .studio-banner-bar {
+      grid-area: note;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 14px;
+      background: var(--amber-dim);
+      border-bottom: 2px solid var(--amber);
+      color: #fef3c7;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 22;
+    }
+
+    .studio-banner-bar.is-open {
+      display: flex;
+    }
+
+    .studio-banner-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .studio-banner-badge {
+      padding: 2px 7px;
+      background: var(--amber);
+      color: #160d00;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      flex: none;
+    }
+
+    .studio-banner-text {
+      color: #fef3c7;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .studio-banner-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: none;
+    }
+
+    .studio-banner-btn {
+      min-height: 26px;
+      padding: 0 10px;
+      background: var(--signal);
+      border: 1px solid var(--signal);
+      color: var(--signal-ink);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .studio-banner-close {
+      min-height: 26px;
+      padding: 0 8px;
+      background: var(--void);
+      border: 1px solid var(--amber);
+      color: #fde68a;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    /* CLICKABLE HIGHLIGHTED X @HANDLES */
+    .x-handle {
+      display: inline-block;
+      padding: 0 4px;
+      background: var(--signal-dim);
+      border: 1px solid rgba(16, 217, 129, 0.55);
+      color: var(--signal);
+      font-family: var(--font-mono);
+      font-size: 0.92em;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .x-handle:hover {
+      background: var(--signal);
+      color: var(--signal-ink);
+    }
+
+    .gh-repo-link {
+      display: inline-block;
+      padding: 0 4px;
+      background: var(--amber-dim);
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      color: #fde68a;
+      font-family: var(--font-mono);
+      font-size: 0.9em;
+      font-weight: 700;
+      text-decoration: none;
+    }
+
+    .gh-repo-link:hover {
+      background: var(--amber);
+      color: #160d00;
+    }
+
+    /* SHARE SHEET MODAL */
+    .share-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 7, 11, 0.84);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 120;
+    }
+
+    .share-backdrop.is-open {
+      display: flex;
+    }
+
+    .share-sheet {
+      width: min(500px, 100%);
+      background: var(--chassis);
+      border: 1px solid var(--signal);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .share-sheet-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      background: var(--void);
+      border-bottom: 1px solid var(--mullion-strong);
+    }
+
+    .share-sheet-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+
+    .share-sheet-close {
+      min-width: 32px;
+      min-height: 32px;
+      background: var(--bay-raised);
+      border: 1px solid var(--mullion-strong);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .share-sheet-body {
+      padding: 14px 16px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .share-now-card {
+      padding: 10px 12px;
+      background: var(--bay);
+      border: 1px solid var(--mullion-strong);
+      border-left: 3px solid var(--signal);
+    }
+
+    .share-now-kicker {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--signal);
+      text-transform: uppercase;
+    }
+
+    .share-now-name {
+      margin-top: 3px;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--ink);
+      line-height: 1.35;
+    }
+
+    .share-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .share-act {
+      min-height: 44px;
+      padding: 8px 12px;
+      background: var(--bay-raised);
+      border: 1px solid var(--mullion-strong);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      text-align: center;
+    }
+
+    .share-act:hover {
+      border-color: var(--signal);
+      color: var(--signal);
+    }
+
+    .share-act.is-primary {
+      grid-column: 1 / -1;
+      background: var(--signal);
+      border-color: var(--signal);
+      color: var(--signal-ink);
+      font-size: 13px;
+    }
+
+    .share-act.is-primary:hover {
+      background: #34e69a;
+      color: var(--signal-ink);
+    }
+
+    .share-act:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .share-status {
+      min-height: 18px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--amber);
+    }
+
+    .share-status a {
+      color: var(--signal);
+      text-decoration: underline;
+    }
+
+    .share-streams {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--mullion);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-sec);
+    }
+
+    .share-stream-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .share-mini-link {
+      padding: 3px 7px;
+      background: var(--void);
+      border: 1px solid var(--mullion-strong);
+      color: var(--ink-sec);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .share-mini-link:hover {
+      border-color: var(--signal);
+      color: var(--signal);
+    }
+
+    /* CHAT-NATIVE DEV BAIT PILL, INLINE TRACKER & MODAL */
+    .devbait-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 22px;
+      padding: 3px 8px;
+      background: var(--amber-dim);
+      border: 1px solid var(--amber);
+      color: #fde68a;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .devbait-pill-btn:hover {
+      background: var(--amber);
+      color: #160d00;
+    }
+
+    .devbait-pill-btn.is-active {
+      background: var(--amber);
+      color: #160d00;
+    }
+
+    .devbait-pill-btn.is-ready {
+      background: var(--signal);
+      border-color: var(--signal);
+      color: var(--signal-ink);
+    }
+
+    .devbait-live-bar {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px 10px;
+      background: var(--bay);
+      border: 1px solid var(--amber);
+      border-left: 3px solid var(--amber);
+    }
+
+    .devbait-live-bar.is-open {
+      display: flex;
+    }
+
+    .devbait-live-bar.is-ready {
+      border-color: var(--signal);
+      border-left-color: var(--signal);
+    }
+
+    .devbait-live-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .devbait-live-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: #fde68a;
+      text-transform: uppercase;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .devbait-live-bar.is-ready .devbait-live-label {
+      color: var(--signal);
+    }
+
+    .devbait-live-ctrls {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex: none;
+    }
+
+    .devbait-mini-btn {
+      min-height: 22px;
+      padding: 2px 7px;
+      background: var(--void);
+      border: 1px solid var(--mullion-strong);
+      color: var(--ink-sec);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .devbait-mini-btn:hover {
+      border-color: var(--amber);
+      color: #fde68a;
+    }
+
+    .devbait-live-sub {
+      font-size: 12px;
+      line-height: 1.35;
+      color: var(--ink-sec);
+    }
+
+    .devbait-live-acts {
+      display: none;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .devbait-live-acts.is-open {
+      display: flex;
+    }
+
+    .devbait-act-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 26px;
+      padding: 4px 9px;
+      background: var(--bay-raised);
+      border: 1px solid var(--mullion-strong);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      text-decoration: none;
+    }
+
+    .devbait-act-link:hover {
+      border-color: var(--signal);
+      color: var(--signal);
+    }
+
+    .devbait-act-link.is-primary {
+      background: var(--signal);
+      border-color: var(--signal);
+      color: var(--signal-ink);
+    }
+
+    .devbait-act-link.is-primary:hover {
+      background: #34e69a;
+      color: var(--signal-ink);
+    }
+
+    .devbait-sheet {
+      width: min(540px, 100%);
+      border-color: var(--amber);
+    }
+
+    .devbait-pitch {
+      padding: 10px 12px;
+      background: var(--bay);
+      border: 1px solid var(--mullion-strong);
+      border-left: 3px solid var(--amber);
+    }
+
+    .devbait-pitch-kicker {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--amber);
+      text-transform: uppercase;
+    }
+
+    .devbait-pitch-copy {
+      margin: 5px 0 0;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--ink-sec);
+    }
+
+    .devbait-modal-form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+    }
+
+    .devbait-submit-btn {
+      min-height: 38px;
+      padding: 0 14px;
+      background: var(--amber);
+      border: 1px solid var(--amber);
+      color: #160d00;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .devbait-submit-btn:hover {
+      background: #fbbf24;
+    }
+
+    .devbait-submit-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .devbait-progress {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 12px;
+      background: var(--bay);
+      border: 1px solid var(--mullion-strong);
+    }
+
+    .devbait-progress.is-open {
+      display: flex;
+    }
+
+    .devbait-prog-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .devbait-prog-repo {
+      color: #fde68a;
+    }
+
+    .devbait-prog-hint {
+      color: var(--signal);
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+
+    .devbait-steps {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .devbait-step {
+      padding: 6px 6px;
+      background: var(--void);
+      border: 1px solid var(--mullion-strong);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-dim);
+      text-align: center;
+      text-transform: uppercase;
+    }
+
+    .devbait-step.is-active {
+      background: var(--amber-dim);
+      border-color: var(--amber);
+      color: #fde68a;
+    }
+
+    .devbait-step.is-done {
+      background: var(--signal-dim);
+      border-color: var(--signal);
+      color: var(--signal);
+    }
+
+    .devbait-prog-label {
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--ink-sec);
+    }
+
+    /* NON-INTERRUPTING BROADCAST LIBRARY OVERLAY (STREAM STAYS LIVE) */
+    .lib-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 110;
+      background: var(--void);
+      display: none;
+      flex-direction: column;
+    }
+
+    .lib-overlay.is-open {
+      display: flex;
+    }
+
+    .lib-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 14px;
+      background: var(--chassis);
+      border-bottom: 1px solid var(--mullion-strong);
+      flex: none;
+    }
+
+    .lib-tb-left,
+    .lib-tb-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .lib-back-btn {
+      min-height: 34px;
+      padding: 6px 12px;
+      background: var(--bay-raised);
+      border: 1px solid var(--signal);
+      color: var(--signal);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .lib-back-btn:hover {
+      background: var(--signal);
+      color: var(--signal-ink);
+    }
+
+    .lib-brand {
+      min-width: 0;
+    }
+
+    .lib-brand-main {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-display);
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ink);
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .lib-cnt-pill {
+      padding: 3px 7px;
+      background: var(--amber-dim);
+      border: 1px solid var(--amber);
+      color: #fde68a;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .lib-brand-sub {
+      margin-top: 2px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-sec);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lib-live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 34px;
+      padding: 6px 12px;
+      background: var(--tally);
+      border: 1px solid var(--tally-bright);
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .lib-live-pill.is-stopped {
+      background: var(--bay-raised);
+      border-color: var(--mullion-strong);
+      color: var(--ink-sec);
+    }
+
+    .lib-live-pill.is-stopped:hover {
+      border-color: var(--signal);
+      color: var(--signal);
+    }
+
+    .lib-live-pill.is-clip {
+      background: var(--amber-dim);
+      border-color: var(--amber);
+      color: #fde68a;
+    }
+
+    .lib-live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #ffffff;
+      flex: none;
+    }
+
+    .lib-live-pill.is-stopped .lib-live-dot {
+      background: var(--ink-dim);
+    }
+
+    .lib-live-pill.is-clip .lib-live-dot {
+      background: var(--amber);
+    }
+
+    .lib-popout,
+    .lib-close-btn {
+      display: inline-flex;
+      align-items: center;
+      min-height: 34px;
+      padding: 6px 10px;
+      background: var(--bay);
+      border: 1px solid var(--mullion-strong);
+      color: var(--ink-sec);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .lib-popout:hover,
+    .lib-close-btn:hover {
+      border-color: var(--ink);
+      color: var(--ink);
+    }
+
+    .lib-frame-wrap {
+      flex: 1;
+      min-height: 0;
+      position: relative;
+      background: var(--void);
+    }
+
+    .lib-frame {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+      background: var(--void);
+    }
+
+    /* TOP ROUTING BUS */
+    .top-bus {
+      grid-area: top;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 1px;
+      align-items: stretch;
+      background: var(--mullion-strong);
+      border-bottom: 1px solid var(--mullion-strong);
+      z-index: 20;
+    }
+
+    .station-id {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 14px;
+      background: var(--void);
+    }
+
+    .station-mark {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-family: var(--font-display);
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      line-height: 1;
+      color: var(--ink);
+    }
+
+    .station-slash {
+      color: var(--signal);
+    }
+
+    .tally-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 8px;
+      background: var(--bay-raised);
+      border: 1px solid var(--mullion-strong);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--ink-sec);
+      white-space: nowrap;
+    }
+
+    .tally-pill.is-live {
+      background: var(--tally);
+      border-color: var(--tally-bright);
+      color: #ffffff;
+    }
+
+    .tally-pill.is-blocked {
+      background: var(--amber-dim);
+      border-color: var(--amber);
+      color: #fde68a;
+      cursor: pointer;
+    }
+
+    .tally-pill.is-blocked .tally-dot {
+      background: var(--amber);
+      animation: tallyPulse 1.4s ease-in-out infinite;
+    }
+
+    .tally-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ink-dim);
+      flex: none;
+    }
+
+    .tally-pill.is-live .tally-dot {
+      background: #ffffff;
+      animation: tallyPulse 1.4s ease-in-out infinite;
+    }
+
+    @keyframes tallyPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    .routing-bus {
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) repeat(4, minmax(0, 0.68fr));
+      gap: 1px;
+      align-items: stretch;
+      min-width: 0;
+      background: var(--mullion);
+    }
+
+    .bus-key {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 12px;
+      border: 0;
+      border-bottom: 2px solid transparent;
+      background: var(--chassis);
+      text-align: left;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+      min-width: 0;
+    }
+
+    .bus-key:hover {
+      background: var(--bay-raised);
+    }
+
+    .bus-key.is-active {
+      background: var(--bay-raised);
+      border-bottom-color: var(--signal);
+    }
+
+    .bus-key-main {
+      display: flex;
+      align-items: baseline;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .bus-k-code {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-dim);
+      flex: none;
+    }
+
+    .bus-key.is-active .bus-k-code {
+      color: var(--signal);
+    }
+
+    .bus-k-name {
+      font-family: var(--font-display);
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      line-height: 1;
+      text-transform: uppercase;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .bus-k-count {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink-sec);
+      flex: none;
+    }
+
+    .bus-key.is-active .bus-k-count {
+      color: var(--signal);
+    }
+
+    .timecode-bay {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 14px;
+      background: var(--void);
+      white-space: nowrap;
+    }
+
+    .hex-pill {
+      padding: 4px 8px;
+      background: var(--chassis);
+      border: 1px solid var(--mullion-strong);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--signal);
+    }
+
+    .saved-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--amber);
+    }
+
+    .smpte-readout {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--ink);
+    }
+
+    .smpte-prefix {
+      color: var(--ink-dim);
+      margin-right: 4px;
+      font-size: 11px;
+    }
+
+    /* =====================================================================
+       LEFT BROADCAST STAGE (~70%): MONITOR + PPM + CITIES | CHYRON | POLL/ASK + QUEUE
+       ===================================================================== */
+    .left-col {
+      grid-area: left;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(250px, 1.38fr) auto minmax(195px, 0.72fr);
+      min-width: 0;
+      min-height: 0;
+      border-right: 1px solid var(--mullion-strong);
+      overflow: hidden;
+    }
+
+    /* TOP ROW: COMMANDING 16:9 PROGRAM FEED + PPM L/R + LIVE CITIES RADAR */
+    .monitor-unit {
+      display: grid;
+      grid-template-columns: minmax(0, 1.68fr) 66px minmax(270px, 0.92fr);
+      min-height: 0;
+      background: var(--void);
+      border-bottom: 1px solid var(--mullion-strong);
+      overflow: hidden;
+    }
+
+    .geo-bay {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      min-height: 0;
+      min-width: 0;
+      border-left: 1px solid var(--mullion-strong);
+      overflow: hidden;
+    }
+
+    .monitor-viewport {
+      position: relative;
+      min-height: 0;
+      min-width: 0;
+      background: #05070a;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .art-link {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      padding: 40px 8px 34px;
+      z-index: 2;
+    }
+
+    .art-img {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      border: 1px solid var(--mullion-strong);
+      background: var(--chassis);
+      transition: opacity 0.25s ease;
+    }
+
+    #spectrumCanvas {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      height: 30px;
+      z-index: 4;
+      pointer-events: none;
+    }
+
+    .cut-wipe {
+      position: absolute;
+      inset: 0;
+      background: var(--signal);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(-100%);
+      z-index: 15;
+    }
+
+    .cut-wipe.is-wiping {
+      animation: broadcastWipe 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes broadcastWipe {
+      0% { opacity: 0.35; transform: translateX(-100%); }
+      45% { opacity: 0.35; transform: translateX(0%); }
+      100% { opacity: 0; transform: translateX(100%); }
+    }
+
+    .mon-hud-top {
+      position: absolute;
+      top: 8px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      z-index: 8;
+      pointer-events: none;
+    }
+
+    .hud-plate {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px;
+      background: rgba(13, 17, 23, 0.94);
+      border: 1px solid var(--mullion-strong);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--ink);
+      pointer-events: auto;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 60%;
+    }
+
+    .hud-accent {
+      color: var(--signal);
+    }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+      flex: none;
+    }
+
+    .hud-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 30px;
+      padding: 0 9px;
+      background: rgba(13, 17, 23, 0.94);
+      border: 1px solid var(--mullion-strong);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      color: var(--ink-sec);
+    }
+
+    .hud-btn:hover {
+      border-color: var(--ink);
+      color: var(--ink);
+    }
+
+    .hud-btn.is-active {
+      border-color: var(--signal);
+      color: var(--signal);
+    }
+
+    .hud-btn-x {
+      background: var(--bay-raised);
+      border-color: var(--ink);
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .hud-btn-x:hover {
+      background: var(--ink);
+      color: var(--void);
+    }
+
+    /* INLINE PPM STRIP BESIDE MONITOR */
+    .ppm-bay {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      background: var(--chassis);
+      border-left: 1px solid var(--mullion-strong);
+      padding: 8px 6px;
+      gap: 6px;
+      min-height: 0;
+    }
+
+    .ppm-head {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .ppm-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-sec);
+    }
+
+    .clip-led {
+      width: 100%;
+      padding: 2px 0;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--bay);
+      border: 1px solid var(--mullion);
+      color: var(--ink-dim);
+    }
+
+    .clip-led.is-peak {
+      background: var(--tally);
+      border-color: var(--tally-bright);
+      color: #ffffff;
+    }
+
+    .ppm-canvas-wrap {
+      position: relative;
+      min-height: 0;
+      width: 100%;
+      background: var(--void);
+      border: 1px solid var(--mullion);
+    }
+
+    #ppmCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* TIGHT OBSIDIAN CHYRON STRIP (ZERO BLUE FLOOD!) */
+    .chyron-strip {
+      background: var(--chassis);
+      border-bottom: 1px solid var(--mullion-strong);
+      border-top: 2px solid var(--signal);
+      padding: 10px 14px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .chyron-top-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .chyron-title-block {
+      min-width: 0;
+    }
+
+    .seg-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: clamp(22px, 1.9vw, 30px);
+      font-weight: 800;
+      line-height: 1.06;
+      letter-spacing: -0.005em;
+      text-transform: uppercase;
+      color: var(--ink);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .seg-subline {
+      margin-top: 4px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 8px;
+      font-size: 13px;
+      color: var(--ink-sec);
+    }
+
+    .source-link {
+      color: var(--signal);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      font-weight: 600;
+    }
+
+    .chyron-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .act-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 32px;
+      padding: 0 10px;
+      background: var(--bay-raised);
+      border: 1px solid var(--mullion-strong);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .act-btn:hover {
+      border-color: var(--signal);
+      color: var(--signal);
+    }
+
+    .act-btn-primary {
+      background: var(--signal);
+      border-color: var(--signal);
+      color: var(--signal-ink);
+    }
+
+    .act-btn-primary:hover {
+      background: #34e69a;
+      color: var(--signal-ink);
+    }
+
+    .progress-row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-sec);
+    }
+
+    .progress-track {
+      height: 6px;
+      background: var(--void);
+      border: 1px solid var(--mullion);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--signal);
+      transition: width 0.4s linear;
+    }
+
+    .clip-status {
+      color: var(--amber);
+      font-weight: 600;
+    }
+
+    .clip-status a {
+      color: var(--signal);
+      text-decoration: underline;
+    }
+
+    /* BOTTOM DECK OF LEFT STAGE: POLL + ASK LARRY | UP NEXT & CLIPS */
+    .lower-deck {
+      display: grid;
+      grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .sub-bay {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      min-height: 0;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .poll-ask-body {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 0;
+      overflow-y: auto;
+      background: var(--bay);
+    }
+
+    .sub-bay + .sub-bay {
+      border-left: 1px solid var(--mullion-strong);
+    }
+
+    .sub-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--chassis);
+      border-bottom: 1px solid var(--mullion);
+    }
+
+    .sub-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+
+    .sub-meta {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-sec);
+    }
+
+    /* LIVE CITIES SUB-BAY (BESIDE MONITOR) */
+    .geo-split {
+      display: grid;
+      grid-template-rows: minmax(140px, 1.05fr) minmax(110px, 0.95fr);
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .geo-canvas-wrap {
+      position: relative;
+      min-height: 120px;
+      background: var(--void);
+      border-bottom: 1px solid var(--mullion);
+    }
+
+    #geoCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .city-strip {
+      min-height: 0;
+      overflow-y: auto;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      background: var(--bay);
+    }
+
+    .city-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-bottom: 1px solid var(--mullion);
+      font-size: 12px;
+    }
+
+    .city-name {
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .city-live {
+      padding: 1px 6px;
+      background: var(--tally);
+      color: #ffffff;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      flex: none;
+    }
+
+    .city-recent {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-dim);
+      flex: none;
+    }
+
+    /* UP NEXT + TOPIC POLL + RECENT CLIPS SUB-BAY */
+    .queue-poll-body {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow-y: auto;
+      background: var(--bay);
+    }
+
+    .poll-inline {
+      padding: 8px 12px;
+      background: var(--chassis);
+      border-bottom: 1px solid var(--mullion);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex: none;
+    }
+
+    .poll-row-head {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--amber);
+      text-transform: uppercase;
+    }
+
+    .poll-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 5px;
+    }
+
+    .poll-chip {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      padding: 5px 7px;
+      background: var(--bay);
+      border: 1px solid var(--mullion-strong);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ink);
+      text-align: left;
+    }
+
+    .poll-chip:hover {
+      border-color: var(--signal);
+      color: var(--signal);
+    }
+
+    .poll-v {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-dim);
+    }
+
+    .log-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .log-row {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+      padding: 7px 12px;
+      border-bottom: 1px solid var(--mullion);
+    }
+
+    .log-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-dim);
+    }
+
+    .log-tag.is-next {
+      color: var(--signal);
+    }
+
+    .log-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .log-clip-btn {
+      min-height: 24px;
+      padding: 0 7px;
+      background: var(--bay-raised);
+      border: 1px solid var(--mullion-strong);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-sec);
+      text-transform: uppercase;
+    }
+
+    .log-clip-btn:hover {
+      border-color: var(--signal);
+      color: var(--signal);
+    }
+
+    /* =====================================================================
+       RIGHT LIVE RAIL (~30%): STACKED SYNCED SCRIPT (TOP) + LISTENER CHAT (BOTTOM)
+       ===================================================================== */
+    .right-rail {
+      grid-area: rail;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1.12fr) minmax(0, 0.88fr);
+      min-width: 0;
+      min-height: 0;
+      background: var(--bay);
+      overflow: hidden;
+    }
+
+    .script-panel {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .col-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 42px;
+      padding: 6px 12px;
+      background: var(--chassis);
+      border-bottom: 1px solid var(--mullion-strong);
+    }
+
+    .host-cluster {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .host-pic {
+      width: 32px;
+      height: 32px;
+      object-fit: cover;
+      border: 1px solid var(--signal);
+      background: var(--void);
+      flex: none;
+    }
+
+    .col-heading {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .seg-toggle-group {
+      display: inline-flex;
+      gap: 4px;
+      flex: none;
+    }
+
+    .seg-toggle-btn {
+      min-height: 28px;
+      padding: 4px 10px;
+      border: 1px solid var(--mullion-strong);
+      background: var(--void);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--ink-sec);
+    }
+
+    .seg-toggle-btn.is-active {
+      background: var(--bay-raised);
+      border-color: var(--signal);
+      color: var(--signal);
+    }
+
+    .feed-scroll {
+      min-height: 0;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--mullion-strong) var(--chassis);
+    }
+
+    .feed-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .feed-scroll::-webkit-scrollbar-track {
+      background: var(--chassis);
+    }
+
+    .feed-scroll::-webkit-scrollbar-thumb {
+      background: var(--mullion-strong);
+    }
+
+    .script-feed {
+      position: relative;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .script-line {
+      padding: 9px 11px;
+      background: var(--chassis);
+      border: 1px solid var(--mullion);
+    }
+
+    .script-line.is-speaking {
+      background: var(--bay-raised);
+      border-color: var(--signal);
+    }
+
+    .line-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--amber);
+    }
+
+    .script-line.is-speaking .line-head {
+      color: var(--signal);
+    }
+
+    .line-time {
+      color: var(--ink-dim);
+      font-weight: 500;
+    }
+
+    .line-body {
+      margin: 0;
+      font-size: 14px;
+      line-height: 1.46;
+      color: var(--ink);
+    }
+
+    .crew-list {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .crew-row {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1fr);
+      gap: 10px;
+      padding: 9px 10px;
+      background: var(--chassis);
+      border: 1px solid var(--mullion);
+    }
+
+    .crew-pic {
+      width: 44px;
+      height: 44px;
+      object-fit: cover;
+      border: 1px solid var(--mullion-strong);
+    }
+
+    .crew-name {
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 800;
+      line-height: 1;
+      text-transform: uppercase;
+    }
+
+    .crew-role {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--signal);
+      margin-top: 2px;
+    }
+
+    .crew-tagline {
+      margin: 4px 0 0;
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--ink-sec);
+    }
+
+    /* DOCKED FORM BOXES (ASK LARRY + CHAT POST) */
+    .dock-form-box {
+      padding: 10px 14px 12px;
+      background: var(--void);
+      border-top: 1px solid var(--mullion-strong);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .dock-form-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+
+    .line-open {
+      color: var(--signal);
+    }
+
+    .inline-form {
+      display: grid;
+      grid-template-columns: 82px minmax(0, 1fr) auto;
+      gap: 6px;
+    }
+
+    .field-input {
+      min-height: 36px;
+      padding: 0 9px;
+      background: var(--bay);
+      border: 1px solid var(--mullion-strong);
+      color: var(--ink);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      min-width: 0;
+    }
+
+    .field-input::placeholder {
+      color: var(--ink-dim);
+    }
+
+    .field-input:focus {
+      border-color: var(--signal);
+    }
+
+    .field-input.is-invalid {
+      border-color: var(--tally-bright);
+    }
+
+    .field-submit {
+      min-height: 36px;
+      padding: 0 12px;
+      background: var(--signal);
+      border: 1px solid var(--signal);
+      color: var(--signal-ink);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+
+    .field-submit:hover {
+      background: #34e69a;
+    }
+
+    .field-submit:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .form-feedback {
+      min-height: 16px;
+      font-size: 12px;
+      line-height: 1.35;
+      color: var(--ink-sec);
+    }
+
+    .form-feedback:empty {
+      display: none;
+      min-height: 0;
+    }
+
+    .form-feedback.is-ok {
+      color: var(--signal);
+    }
+
+    .form-feedback.is-err {
+      color: #ff8585;
+    }
+
+    /* LISTENER CHAT PANEL (BOTTOM OF RIGHT RAIL) */
+    .chat-panel {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto minmax(0, 1fr) auto;
+      min-width: 0;
+      min-height: 0;
+      background: var(--bay);
+      border-top: 2px solid var(--mullion-strong);
+      overflow: hidden;
+    }
+
+    .chat-panel .dock-form-box {
+      padding: 8px 12px 9px;
+    }
+
+    .chat-pinned {
+      padding: 6px 12px;
+      background: var(--amber-dim);
+      border-bottom: 1px solid var(--amber);
+      font-size: 12px;
+      color: #fde68a;
+      display: none;
+    }
+
+    .chat-pinned.is-open {
+      display: block;
+    }
+
+    .chat-list {
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .chat-msg {
+      padding: 7px 9px;
+      background: var(--chassis);
+      border: 1px solid var(--mullion);
+    }
+
+    .chat-msg.is-fred {
+      border-color: var(--signal);
+    }
+
+    .chat-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 3px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-dim);
+    }
+
+    .chat-author {
+      font-weight: 700;
+      color: var(--amber);
+    }
+
+    .chat-msg.is-fred .chat-author {
+      color: var(--signal);
+    }
+
+    .chat-text {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.42;
+      color: var(--ink);
+      word-break: break-word;
+    }
+
+    .chat-reacts {
+      margin-top: 6px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .chat-react-btn {
+      min-height: 22px;
+      padding: 0 6px;
+      background: var(--bay-raised);
+      border: 1px solid var(--mullion);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-sec);
+    }
+
+    .chat-react-btn:hover {
+      border-color: var(--ink);
+      color: var(--ink);
+    }
+
+    /* =====================================================================
+       BOTTOM HARDWARE TRANSPORT BUS
+       ===================================================================== */
+    .transport-bus {
+      grid-area: transport;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 1px;
+      align-items: stretch;
+      background: var(--mullion-strong);
+      border-top: 1px solid var(--mullion-strong);
+      z-index: 20;
+    }
+
+    .tune-group {
+      display: flex;
+      align-items: stretch;
+      gap: 1px;
+      background: var(--mullion-strong);
+    }
+
+    .btn-tune-master {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 22px;
+      background: var(--tally);
+      border: 0;
+      color: #ffffff;
+      font-family: var(--font-display);
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .btn-tune-master:hover {
+      background: var(--tally-bright);
+    }
+
+    .btn-tune-master.is-tuned {
+      background: var(--bay-raised);
+      color: var(--ink);
+    }
+
+    .btn-tune-master.is-tuned:hover {
+      background: #20293a;
+    }
+
+    .btn-ch-swap {
+      display: inline-flex;
+      align-items: center;
+      padding: 8px 14px;
+      background: var(--void);
+      border: 0;
+      color: var(--ink-sec);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .btn-ch-swap:hover {
+      background: var(--bay-raised);
+      color: var(--signal);
+    }
+
+    .wire-bay {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      padding: 8px 16px;
+      background: var(--void);
+      overflow: hidden;
+    }
+
+    .wire-flag {
+      flex: none;
+      padding: 4px 8px;
+      background: var(--signal-dim);
+      border: 1px solid var(--signal);
+      color: var(--signal);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .wire-readout {
+      margin: 0;
+      min-width: 0;
+      flex: 1 1 auto;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink-sec);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .wire-readout strong {
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .wire-cycle-btn {
+      flex: none;
+      min-height: 28px;
+      padding: 0 9px;
+      background: var(--chassis);
+      border: 1px solid var(--mullion-strong);
+      color: var(--ink-sec);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+
+    .wire-cycle-btn:hover {
+      color: var(--ink);
+      border-color: var(--ink);
+    }
+
+    .gain-bay {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 8px 16px;
+      background: var(--chassis);
+      white-space: nowrap;
+    }
+
+    .listener-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .gain-control {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-left: 14px;
+      border-left: 1px solid var(--mullion);
+    }
+
+    .gain-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 96px;
+      height: 22px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .gain-slider::-webkit-slider-runnable-track {
+      height: 6px;
+      background: var(--void);
+      border: 1px solid var(--mullion-strong);
+      border-radius: 0;
+    }
+
+    .gain-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 11px;
+      height: 20px;
+      margin-top: -8px;
+      background: var(--ink);
+      border: 2px solid var(--signal);
+      border-radius: 0;
+    }
+
+    .gain-slider::-moz-range-track {
+      height: 6px;
+      background: var(--void);
+      border: 1px solid var(--mullion-strong);
+      border-radius: 0;
+    }
+
+    .gain-slider::-moz-range-thumb {
+      width: 11px;
+      height: 20px;
+      background: var(--ink);
+      border: 2px solid var(--signal);
+      border-radius: 0;
+    }
+
+    .gain-readout {
+      min-width: 56px;
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .ios-vol-note {
+      display: none;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-sec);
+    }
+
+    .is-ios .gain-slider,
+    .is-ios .gain-readout {
+      display: none;
+    }
+
+    .is-ios .ios-vol-note {
+      display: inline;
+    }
+
+    .btn-mute {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      background: var(--bay);
+      border: 1px solid var(--mullion-strong);
+      color: var(--ink);
+    }
+
+    .btn-mute:hover {
+      border-color: var(--ink);
+    }
+
+    .btn-mute.is-muted {
+      background: var(--tally);
+      border-color: var(--tally-bright);
+      color: #ffffff;
+    }
+
+    /* Mobile tab bar hidden on desktop */
+    .mobile-deck-nav {
+      display: none;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tally-pill.is-live .tally-dot,
+      .cut-wipe.is-wiping {
+        animation: none;
+      }
+      .progress-fill {
+        transition: none;
+      }
+    }
+
+    /* =====================================================================
+       MOBILE (<= 920px): NATURAL VERTICAL SCROLL + CLUTTER STRIPPED
+       ===================================================================== */
+    @media (max-width: 920px) {
+      html, body {
+        height: auto;
+        overflow-y: auto;
+      }
+
+      .mcr-shell {
+        grid-template-areas:
+          "top"
+          "note"
+          "left"
+          "rail";
+        grid-template-columns: 1fr;
+        grid-template-rows: auto auto auto auto;
+        height: auto;
+        min-height: 100dvh;
+        overflow: visible;
+        padding-bottom: 62px;
+      }
+
+      .studio-banner-bar {
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .studio-banner-text {
+        white-space: normal;
+      }
+
+      .top-bus {
+        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-rows: auto auto;
+      }
+
+      .station-id {
+        grid-row: 1;
+        grid-column: 1;
+        padding: 9px 12px;
+      }
+
+      .station-mark {
+        font-size: 20px;
+      }
+
+      .timecode-bay {
+        grid-row: 1;
+        grid-column: 2;
+        padding: 9px 12px;
+      }
+
+      .hex-pill,
+      .saved-pill,
+      .smpte-prefix,
+      .bus-desktop-only,
+      .desktop-only-reacts,
+      .ppm-bay,
+      .wire-bay,
+      .listener-pill {
+        display: none;
+      }
+
+      .routing-bus {
+        grid-row: 2;
+        grid-column: 1 / -1;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .left-col {
+        display: flex;
+        flex-direction: column;
+        border-right: 0;
+        overflow: visible;
+      }
+
+      .monitor-unit {
+        display: contents;
+      }
+
+      .monitor-viewport {
+        order: 1;
+        height: 220px;
+      }
+
+      .chyron-strip {
+        order: 2;
+      }
+
+      .chyron-top-row {
+        grid-template-columns: 1fr;
+      }
+
+      .geo-bay {
+        order: 3;
+        border-left: 0;
+        border-top: 1px solid var(--mullion-strong);
+      }
+
+      .geo-split {
+        grid-template-rows: 150px auto;
+      }
+
+      .lower-deck {
+        order: 4;
+        grid-template-columns: 1fr;
+        overflow: visible;
+      }
+
+      .sub-bay + .sub-bay {
+        border-left: 0;
+        border-top: 1px solid var(--mullion-strong);
+      }
+
+      .poll-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .transport-bus {
+        grid-area: auto;
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 40;
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
+
+      .tune-group {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+      }
+
+      .btn-tune-master {
+        justify-content: center;
+        min-height: 54px;
+        font-size: 19px;
+      }
+
+      .gain-bay {
+        padding: 8px 10px;
+      }
+
+      .gain-control {
+        padding-left: 0;
+        border-left: 0;
+      }
+
+      .gain-slider,
+      .gain-readout {
+        display: none;
+      }
+
+      .right-rail {
+        border-top: 1px solid var(--mullion-strong);
+        grid-template-rows: auto auto;
+        overflow: visible;
+      }
+
+      .script-panel,
+      .chat-panel {
+        overflow: visible;
+      }
+
+      .feed-scroll,
+      .city-strip,
+      .queue-poll-body {
+        max-height: 300px;
+        overflow-y: auto;
+      }
+
+      .inline-form {
+        grid-template-columns: 1fr auto;
+      }
+
+      .name-col-input {
+        grid-column: 1 / -1;
+      }
+
+      .lib-brand-sub,
+      .lib-hide-sm {
+        display: none;
+      }
+
+      .lib-topbar {
+        padding: 8px 10px;
+        gap: 6px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <audio id="liveAudio" preload="auto" autoplay crossorigin="anonymous" playsinline></audio>
+
+  <div class="mcr-shell">
+    <!-- TOP ROUTING BUS -->
+    <header class="top-bus" aria-label="NIX/FM channel routing">
+      <div class="station-id">
+        <span class="station-mark">NIX<span class="station-slash">/</span>FM</span>
+        <span id="onAirPill" class="tally-pill" role="status" aria-live="polite">
+          <span class="tally-dot" aria-hidden="true"></span>
+          <span id="onAirLabel">STANDBY</span>
+        </span>
+      </div>
+
+      <nav class="routing-bus" aria-label="Channels and routes">
+        <button type="button" id="ch1Btn" class="bus-key is-active" aria-pressed="true">
+          <span class="bus-key-main">
+            <span class="bus-k-code">CH 01</span>
+            <span class="bus-k-name">NIX/FM Talk</span>
+          </span>
+          <span id="ch1Count" class="bus-k-count tab-num">0 LIVE</span>
+        </button>
+
+        <button type="button" id="ch2Btn" class="bus-key" aria-pressed="false">
+          <span class="bus-key-main">
+            <span class="bus-k-code">CH 02</span>
+            <span class="bus-k-name">Omarchy Radio</span>
+          </span>
+          <span id="ch2Count" class="bus-k-count tab-num">0 LIVE</span>
+        </button>
+
+        <a href="/library" class="bus-key bus-desktop-only">
+          <span class="bus-key-main"><span class="bus-k-name">Library</span></span>
+        </a>
+        <a href="/performance" class="bus-key bus-desktop-only">
+          <span class="bus-key-main"><span class="bus-k-name">Hex Perf</span></span>
+        </a>
+        <a href="/tesla" class="bus-key bus-desktop-only">
+          <span class="bus-key-main"><span class="bus-k-name">Tesla</span></span>
+        </a>
+        <a href="/classic" class="bus-key bus-desktop-only" title="Switch back to Classic NIX/FM 2.0 layout anytime">
+          <span class="bus-key-main"><span class="bus-k-name">Classic</span></span>
+        </a>
+      </nav>
+
+      <div class="timecode-bay">
+        <span id="hexPill" class="hex-pill tab-num">LOCAL AI</span>
+        <span id="savedPill" class="saved-pill tab-num">$0 SAVED</span>
+        <span class="smpte-readout tab-num" aria-label="Broadcast timecode">
+          <span class="smpte-prefix">TC</span><span id="smpteClock">00:00:00:00</span>
+        </span>
+      </div>
+    </header>
+
+    <!-- FULL-WIDTH TOP STUDIO NOTE BANNER FROM FRED -->
+    <div id="studioBannerBar" class="studio-banner-bar" role="status" aria-live="polite">
+      <div class="studio-banner-left">
+        <span class="studio-banner-badge">NOTE FROM FRED</span>
+        <span id="studioBannerText" class="studio-banner-text"></span>
+      </div>
+      <div class="studio-banner-actions">
+        <button type="button" id="studioBannerRefreshBtn" class="studio-banner-btn" style="display:none">Refresh Now</button>
+        <button type="button" id="studioBannerCloseBtn" class="studio-banner-close" aria-label="Dismiss note">&#10005;</button>
+      </div>
+    </div>
+
+    <!-- LEFT BROADCAST STAGE (~70%): PROGRAM MONITOR + PPM + CITIES | CHYRON | POLL/ASK + QUEUE -->
+    <main class="left-col" aria-label="Live broadcast monitor, cities radar, topic poll, and queue">
+      <div class="monitor-unit">
+        <div class="monitor-viewport">
+          <div class="mon-hud-top">
+            <div class="hud-plate">
+              <span id="channelHudTag" class="hud-accent">CH 01</span>
+              <span id="channelHudHosts">NIX/FM STUDIO</span>
+            </div>
+            <div class="hud-actions">
+              <button type="button" id="scopeModeBtn" class="hud-btn" aria-label="Audio visualizer mode: Spectrum">
+                <span id="scopeModeLabel">Spectrum</span>
+              </button>
+              <button type="button" id="shareXBtn" class="hud-btn hud-btn-x" title="Open Share Sheet (Post Clip to X, Download MP4, Copy Link)">
+                <span>Share</span>
+              </button>
+            </div>
+          </div>
+
+          <a id="artLink" class="art-link" href="https://radio.nixfred.com" target="_blank" rel="noopener noreferrer" title="Click artwork to open featured story">
+            <img id="programArt" class="art-img" src="/v2/studio-hero-default.jpg" alt="Current broadcast artwork" />
+          </a>
+
+          <canvas id="spectrumCanvas" aria-hidden="true"></canvas>
+          <div id="cutWipe" class="cut-wipe" aria-hidden="true"></div>
+        </div>
+
+        <aside class="ppm-bay" aria-label="Broadcast stereo PPM level meters">
+          <div class="ppm-head">
+            <span class="ppm-label">PPM L/R</span>
+            <span id="clipLed" class="clip-led">CLIP</span>
+          </div>
+          <div class="ppm-canvas-wrap">
+            <canvas id="ppmCanvas" aria-hidden="true"></canvas>
+          </div>
+        </aside>
+
+        <section class="geo-bay" aria-label="Live listener cities radar">
+          <div class="sub-head">
+            <h2 class="sub-title">Live Cities</h2>
+            <span id="geoSummary" class="sub-meta tab-num">0 cities · 0 countries</span>
+          </div>
+          <div class="geo-split">
+            <div class="geo-canvas-wrap">
+              <canvas id="geoCanvas" aria-label="Global listener cities radar"></canvas>
+            </div>
+            <ul id="cityList" class="city-strip feed-scroll"></ul>
+          </div>
+        </section>
+      </div>
+
+      <!-- FULL-WIDTH DARK CHYRON BAR -->
+      <div class="chyron-strip">
+        <div class="chyron-top-row">
+          <div class="chyron-title-block">
+            <h1 id="segTitle" class="seg-title">CONNECTING TO NIX/FM STUDIO</h1>
+            <div class="seg-subline">
+              <span id="segSubtitle">24/7 Local-AI Tech Talk Radio · Atlanta, GA</span>
+              <span aria-hidden="true">·</span>
+              <a id="segSourceLink" class="source-link" href="https://radio.nixfred.com" target="_blank" rel="noopener noreferrer">radio.nixfred.com</a>
+              <span id="clipStatusLine" class="clip-status" role="status" aria-live="polite"></span>
+            </div>
+          </div>
+
+          <div id="ch1Reacts" class="chyron-actions desktop-only-reacts">
+            <button type="button" class="act-btn" data-react="fire">Fire <span id="reactFireCount" class="tab-num">0</span></button>
+            <button type="button" class="act-btn" data-react="hottake">Hot Take <span id="reactHotCount" class="tab-num">0</span></button>
+            <button type="button" class="act-btn" data-react="factcheck">Fact Check <span id="reactFactCount" class="tab-num">0</span></button>
+          </div>
+
+          <div id="ch2Actions" class="chyron-actions" style="display:none">
+            <a id="ch2Mp4Link" class="act-btn act-btn-primary" href="#" download>Download MP4</a>
+          </div>
+        </div>
+
+        <div
+          class="progress-row"
+          role="progressbar"
+          aria-label="Broadcast segment progress"
+          aria-valuemin="0"
+          aria-valuemax="180"
+          aria-valuenow="0"
+          id="progressBar"
+        >
+          <span id="elapsedLabel" class="tab-num">00:00 / 00:00</span>
+          <div class="progress-track">
+            <div id="progressFill" class="progress-fill"></div>
+          </div>
+          <span class="tab-num">SHARED STREAM · NO SKIP</span>
+        </div>
+      </div>
+
+      <!-- LOWER STAGE DECK: VOTE + ASK LARRY ON AIR | UP NEXT & CLIPS -->
+      <div class="lower-deck">
+        <section class="sub-bay" aria-label="Topic poll and ask Larry on air">
+          <div class="sub-head">
+            <h2 class="sub-title">Vote &amp; Call In</h2>
+            <span id="pollTotal" class="sub-meta tab-num">0 votes</span>
+          </div>
+          <div class="poll-ask-body">
+            <div class="poll-inline">
+              <div class="poll-row-head">
+                <span>Vote Next Show Topic</span>
+              </div>
+              <div id="pollOpts" class="poll-grid"></div>
+            </div>
+            <div class="dock-form-box">
+              <div class="dock-form-head">
+                <label for="askQuestion">Ask Larry On Air</label>
+                <span class="line-open">CALLER LINE OPEN</span>
+              </div>
+              <form id="askForm" class="inline-form" novalidate>
+                <input id="askName" class="field-input name-col-input" type="text" maxlength="32" placeholder="Name" autocomplete="nickname" />
+                <input id="askQuestion" class="field-input" type="text" maxlength="240" placeholder="Ask Larry & the crew anything..." autocomplete="off" />
+                <button type="submit" id="askSubmitBtn" class="field-submit">Ask</button>
+              </form>
+              <div id="askFeedback" class="form-feedback" role="status" aria-live="polite">
+                Questions enter the priority studio lane and air on CH 01.
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="sub-bay" aria-label="Upcoming queue and recent clips">
+          <div class="sub-head">
+            <h2 class="sub-title">Up Next &amp; Clips</h2>
+            <span class="sub-meta tab-num">LIVE QUEUE</span>
+          </div>
+          <div class="queue-poll-body feed-scroll">
+            <ul id="logList" class="log-list"></ul>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- SLIM RIGHT LIVE RAIL (~30%): SYNCED SCRIPT (TOP) + LISTENER CHAT (BOTTOM) -->
+    <aside class="right-rail" aria-label="Live broadcast transcript and listener chat">
+      <section class="script-panel" aria-label="Live broadcast transcript">
+        <div class="col-header">
+          <div class="host-cluster">
+            <img id="hostPic" class="host-pic" src="/v2/cast/larry.jpg" alt="" />
+            <h2 id="hostNames" class="col-heading">NIX/FM Booth</h2>
+          </div>
+          <div class="seg-toggle-group" role="tablist" aria-label="Script or crew view">
+            <button type="button" role="tab" id="btnModeScript" class="seg-toggle-btn is-active" aria-selected="true">Script</button>
+            <button type="button" role="tab" id="btnModeCrew" class="seg-toggle-btn" aria-selected="false">Crew</button>
+          </div>
+        </div>
+
+        <div id="scriptPane" class="script-feed feed-scroll" aria-live="polite"></div>
+        <div id="crewPane" class="crew-list feed-scroll" style="display:none"></div>
+      </section>
+
+      <section class="chat-panel" aria-label="Live listener chat">
+        <div class="col-header">
+          <h2 class="col-heading">Listener Chat</h2>
+          <span id="chatCountMeta" class="sub-meta tab-num">0 msgs</span>
+        </div>
+
+        <div id="chatPinned" class="chat-pinned"></div>
+        <div id="chatList" class="chat-list feed-scroll" aria-live="polite"></div>
+
+        <div class="dock-form-box">
+          <div class="dock-form-head">
+            <label for="chatInput">Live Room</label>
+            <button type="button" id="devBaitOpenBtn" class="devbait-pill-btn" title="Drop a public github.com/owner/repo URL right in chat or click here for a 4-5 min Larry review + auto-MP4">DEV BAIT · DROP REPO</button>
+          </div>
+          <div id="devBaitLiveBar" class="devbait-live-bar" role="status" aria-live="polite">
+            <div class="devbait-live-top">
+              <span id="devBaitLiveLabel" class="devbait-live-label">DEV BAIT</span>
+              <div class="devbait-live-ctrls">
+                <button type="button" id="devBaitLiveOpenBtn" class="devbait-mini-btn">Track</button>
+                <button type="button" id="devBaitLiveDismissBtn" class="devbait-mini-btn" aria-label="Dismiss Dev Bait status">&#10005;</button>
+              </div>
+            </div>
+            <div id="devBaitLiveSub" class="devbait-live-sub"></div>
+            <div id="devBaitLiveActs" class="devbait-live-acts"></div>
+          </div>
+          <form id="chatForm" class="inline-form" novalidate>
+            <input id="chatAuthor" class="field-input name-col-input" type="text" maxlength="24" placeholder="Handle" autocomplete="nickname" />
+            <input id="chatInput" class="field-input" type="text" maxlength="280" placeholder="Say hello or drop github.com/owner/repo..." autocomplete="off" />
+            <button type="submit" id="chatSubmitBtn" class="field-submit">Post</button>
+          </form>
+          <div id="chatFeedback" class="form-feedback" role="status" aria-live="polite"></div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- BOTTOM HARDWARE TRANSPORT BUS -->
+    <footer class="transport-bus" aria-label="Broadcast transport and audio gain">
+      <div class="tune-group">
+        <button type="button" id="tuneMasterBtn" class="btn-tune-master" aria-pressed="false">
+          <svg id="tuneIcon" width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <polygon points="6 4 20 12 6 20 6 4"></polygon>
+          </svg>
+          <span id="tuneMasterLabel">Tune In Live</span>
+        </button>
+
+        <button type="button" id="chSwapBtn" class="btn-ch-swap" title="Switch between CH 01 Talk and CH 02 Omarchy Radio (Shortcut: C)">
+          <span id="chSwapLabel">Go CH 02</span>
+        </button>
+      </div>
+
+      <div class="wire-bay" aria-label="Live station wire">
+        <span class="wire-flag">Live Wire</span>
+        <p id="wireReadout" class="wire-readout">
+          <strong>STREAM:</strong> SHARED ICECAST CH 01 + CH 02 · LOCAL AI ON HEX (128GB)
+        </p>
+        <button type="button" id="wireCycleBtn" class="wire-cycle-btn">Next</button>
+      </div>
+
+      <div class="gain-bay">
+        <span class="listener-pill tab-num" aria-label="Live listener count">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+            <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+          </svg>
+          <span id="totalListeners">1 TUNED</span>
+        </span>
+
+        <div class="gain-control">
+          <input
+            type="range"
+            id="gainSlider"
+            class="gain-slider"
+            min="0"
+            max="100"
+            value="90"
+            aria-label="Master audio gain in decibels"
+          />
+          <span id="gainReadout" class="gain-readout tab-num">-0.9 dB</span>
+          <span class="ios-vol-note">HW VOL</span>
+          <button type="button" id="muteBtn" class="btn-mute" aria-pressed="false" aria-label="Mute audio">
+            <svg id="muteIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- BROADCAST SHARE SHEET MODAL -->
+  <div id="shareBackdrop" class="share-backdrop" role="dialog" aria-modal="true" aria-labelledby="shareSheetHeading">
+    <div class="share-sheet">
+      <div class="share-sheet-head">
+        <h2 id="shareSheetHeading" class="share-sheet-title">Share NIX/FM</h2>
+        <button type="button" id="shareCloseBtn" class="share-sheet-close" aria-label="Close share sheet">&#10005;</button>
+      </div>
+      <div class="share-sheet-body">
+        <div class="share-now-card">
+          <div id="shareNowKicker" class="share-now-kicker">CH 01 · NIX/FM TALK</div>
+          <div id="shareNowName" class="share-now-name">Live 24/7 Local AI Radio</div>
+        </div>
+        <div class="share-grid">
+          <button type="button" id="sharePostXBtn" class="share-act is-primary">Post Clip to 𝕏</button>
+          <button type="button" id="shareMp4Btn" class="share-act">Download MP4</button>
+          <button type="button" id="shareCopyClipBtn" class="share-act">Copy Clip Link</button>
+          <button type="button" id="shareCopyLiveBtn" class="share-act">Copy Station URL</button>
+          <button type="button" id="shareNativeBtn" class="share-act" style="display:none">System Share</button>
+        </div>
+        <div id="shareSheetStatus" class="share-status" role="status" aria-live="polite"></div>
+        <div class="share-streams">
+          <span>DIRECT STREAMS</span>
+          <div class="share-stream-links">
+            <a class="share-mini-link" href="/stream.mp3" target="_blank" rel="noopener noreferrer">CH 1 MP3</a>
+            <a class="share-mini-link" href="/omarchy.mp3" target="_blank" rel="noopener noreferrer">CH 2 MP3</a>
+            <a class="share-mini-link" href="/listen.pls">PLS</a>
+            <a class="share-mini-link" href="/library">Library</a>
+            <a class="share-mini-link" href="/classic">Classic UI</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DEV BAIT! DROP YOUR REPO MODAL -->
+  <div id="devBaitBackdrop" class="share-backdrop" role="dialog" aria-modal="true" aria-labelledby="devBaitHeading">
+    <div class="share-sheet devbait-sheet">
+      <div class="share-sheet-head">
+        <h2 id="devBaitHeading" class="share-sheet-title">DEV BAIT! · Drop Your Repo</h2>
+        <button type="button" id="devBaitCloseBtn" class="share-sheet-close" aria-label="Close Dev Bait modal">&#10005;</button>
+      </div>
+      <div class="share-sheet-body">
+        <div class="devbait-pitch">
+          <div class="devbait-pitch-kicker">Shameless Mutual-Benefit Developer Bait</div>
+          <p class="devbait-pitch-copy">
+            Paste any public GitHub repo URL here, or drop it right into Listener Chat. Larry &amp; co-host read your real README and commits, air a 4-5 min review on CH 01, archive it in /library, and auto-download your X-ready 1280x720 MP4.
+          </p>
+        </div>
+        <form id="devBaitModalForm" class="devbait-modal-form" novalidate>
+          <input id="dbRepoInput" class="field-input" type="text" maxlength="260" placeholder="https://github.com/owner/repo or owner/repo" autocomplete="off" />
+          <button type="submit" id="dbSubmitBtn" class="devbait-submit-btn">Drop Repo</button>
+        </form>
+        <div id="dbModalStatus" class="share-status" role="status" aria-live="polite"></div>
+        <div id="dbProgressBox" class="devbait-progress">
+          <div class="devbait-prog-head">
+            <span id="dbProgRepo" class="devbait-prog-repo">GitHub Repo</span>
+            <span id="dbProgHint" class="devbait-prog-hint">Queued</span>
+          </div>
+          <div class="devbait-steps">
+            <div id="dbSt1" class="devbait-step">1. Queued</div>
+            <div id="dbSt2" class="devbait-step">2. Larry Live</div>
+            <div id="dbSt3" class="devbait-step">3. MP4 Render</div>
+            <div id="dbSt4" class="devbait-step">4. Ready</div>
+          </div>
+          <div id="dbProgLabel" class="devbait-prog-label"></div>
+          <div id="dbReadyActs" class="devbait-live-acts"></div>
+        </div>
+        <div class="share-streams">
+          <span>DROP REPO IN CHAT ANYTIME</span>
+          <div class="share-stream-links">
+            <a class="share-mini-link" href="/library">Broadcast Library</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NON-INTERRUPTING BROADCAST LIBRARY OVERLAY (LIVE STREAM STAYS ON AIR) -->
+  <div id="libOverlay" class="lib-overlay" role="dialog" aria-modal="true" aria-label="NIX/FM Broadcast Library">
+    <div class="lib-topbar">
+      <div class="lib-tb-left">
+        <button type="button" id="libBackTop" class="lib-back-btn">&larr; <span class="lib-hide-sm">Back to </span>Studio</button>
+        <div class="lib-brand">
+          <div class="lib-brand-main">Broadcast Library <span id="libOverlayCnt" class="lib-cnt-pill tab-num">0</span></div>
+          <div class="lib-brand-sub">Live stream stays on air while you browse · Audio, transcripts &amp; X MP4s</div>
+        </div>
+      </div>
+      <div class="lib-tb-right">
+        <button type="button" id="libLivePill" class="lib-live-pill is-stopped" title="Toggle live radio stream without leaving the Library">
+          <span class="lib-live-dot" aria-hidden="true"></span>
+          <span id="libLiveTxt">LIVE PAUSED · TUNE IN</span>
+        </button>
+        <a class="lib-popout" href="/library" target="_blank" rel="noopener noreferrer" data-new-tab="1" title="Open Broadcast Library in a new browser tab">&#8599; <span class="lib-hide-sm">New Tab</span></a>
+        <button type="button" id="libCloseBtn" class="lib-close-btn" aria-label="Close Broadcast Library">&#10005;</button>
+      </div>
+    </div>
+    <div class="lib-frame-wrap">
+      <iframe id="libFrame" class="lib-frame" allow="clipboard-write; autoplay" title="NIX/FM Broadcast Library"></iframe>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const isIosWebKit =
+        /iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
+        (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+      if (isIosWebKit) document.body.classList.add('is-ios');
+
+      const audio = document.getElementById('liveAudio');
+      const clientId = (() => {
+        try {
+          let id = localStorage.getItem('nixfm_chat_client_id');
+          if (!id) {
+            id = 'web-' + Math.random().toString(36).slice(2, 10);
+            localStorage.setItem('nixfm_chat_client_id', id);
+          }
+          return id;
+        } catch {
+          return 'web-' + Math.random().toString(36).slice(2, 10);
+        }
+      })();
+
+      const isTvMode = new URLSearchParams(location.search).get('tv') === '1';
+      const startsOnCh2 =
+        new URLSearchParams(location.search).get('ch') === '2' ||
+        /^\/(?:new\/)?omarchy(?:\/|$)/i.test(location.pathname);
+
+      const state = {
+        channel: startsOnCh2 ? 2 : 1,
+        playing: false,
+        connecting: false,
+        userPaused: false,
+        autoplayBlocked: false,
+        dismissedBannerId: null,
+        shareSegId: null,
+        shareClipCache: null,
+        muted: false,
+        volume: 0.9,
+        scopeMode: 0, // 0: Spectrum, 1: Clean
+        centerMode: 'script',
+        wireIdx: 0,
+        lastSegId: null,
+        lastCh2Id: null,
+        ch1: null,
+        ch2: null,
+        geo: null,
+        cast: [],
+        chat: { messages: [], pinned: null, rev: 0 },
+        elapsedFetchedAt: performance.now(),
+        reconnectTimer: null,
+        reconnectAttempts: 0
+      };
+
+      // =====================================================================
+      // WEB AUDIO ANALYSER (Desktop/Android only; never wraps iOS WebKit streams)
+      // Never wrap <audio> before a user gesture so autoplay never routes into a
+      // suspended AudioContext; attach seamlessly on the first gesture instead.
+      // =====================================================================
+      let audioCtx = null;
+      let analyserL = null;
+      let analyserR = null;
+      let freqL = new Uint8Array(64);
+      let freqR = new Uint8Array(64);
+      let unlockArmed = false;
+      let ctxAttachArmed = false;
+      let channelSwitchSeq = 0;
+
+      function ensureAudioContext(fromGesture = false) {
+        try {
+          if ('audioSession' in navigator && navigator.audioSession) {
+            navigator.audioSession.type = 'playback';
+          }
+        } catch {}
+        if (isIosWebKit) return;
+        if (!fromGesture && !audioCtx) return;
+        try {
+          if (!audioCtx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            audioCtx = new AC();
+            const src = audioCtx.createMediaElementSource(audio);
+            const splitter = audioCtx.createChannelSplitter(2);
+            analyserL = audioCtx.createAnalyser();
+            analyserR = audioCtx.createAnalyser();
+            analyserL.fftSize = 128;
+            analyserR.fftSize = 128;
+            analyserL.smoothingTimeConstant = 0.78;
+            analyserR.smoothingTimeConstant = 0.78;
+            freqL = new Uint8Array(analyserL.frequencyBinCount);
+            freqR = new Uint8Array(analyserR.frequencyBinCount);
+            src.connect(splitter);
+            splitter.connect(analyserL, 0);
+            splitter.connect(analyserR, 1);
+            src.connect(audioCtx.destination);
+          }
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+          }
+        } catch {}
+      }
+
+      function armAudioCtxAttach() {
+        if (ctxAttachArmed || isIosWebKit || audioCtx) return;
+        ctxAttachArmed = true;
+        const attach = () => {
+          ctxAttachArmed = false;
+          window.removeEventListener('pointerdown', attach, true);
+          window.removeEventListener('keydown', attach, true);
+          if (state.playing) ensureAudioContext(true);
+        };
+        window.addEventListener('pointerdown', attach, { capture: true });
+        window.addEventListener('keydown', attach, { capture: true });
+      }
+
+      const el = {
+        onAirPill: document.getElementById('onAirPill'),
+        onAirLabel: document.getElementById('onAirLabel'),
+        ch1Btn: document.getElementById('ch1Btn'),
+        ch2Btn: document.getElementById('ch2Btn'),
+        ch1Count: document.getElementById('ch1Count'),
+        ch2Count: document.getElementById('ch2Count'),
+        hexPill: document.getElementById('hexPill'),
+        savedPill: document.getElementById('savedPill'),
+        smpteClock: document.getElementById('smpteClock'),
+        channelHudTag: document.getElementById('channelHudTag'),
+        channelHudHosts: document.getElementById('channelHudHosts'),
+        scopeModeBtn: document.getElementById('scopeModeBtn'),
+        scopeModeLabel: document.getElementById('scopeModeLabel'),
+        shareXBtn: document.getElementById('shareXBtn'),
+        studioBannerBar: document.getElementById('studioBannerBar'),
+        studioBannerText: document.getElementById('studioBannerText'),
+        studioBannerRefreshBtn: document.getElementById('studioBannerRefreshBtn'),
+        studioBannerCloseBtn: document.getElementById('studioBannerCloseBtn'),
+        shareBackdrop: document.getElementById('shareBackdrop'),
+        shareCloseBtn: document.getElementById('shareCloseBtn'),
+        shareNowKicker: document.getElementById('shareNowKicker'),
+        shareNowName: document.getElementById('shareNowName'),
+        sharePostXBtn: document.getElementById('sharePostXBtn'),
+        shareMp4Btn: document.getElementById('shareMp4Btn'),
+        shareCopyClipBtn: document.getElementById('shareCopyClipBtn'),
+        shareCopyLiveBtn: document.getElementById('shareCopyLiveBtn'),
+        shareNativeBtn: document.getElementById('shareNativeBtn'),
+        shareSheetStatus: document.getElementById('shareSheetStatus'),
+        artLink: document.getElementById('artLink'),
+        programArt: document.getElementById('programArt'),
+        cutWipe: document.getElementById('cutWipe'),
+        clipLed: document.getElementById('clipLed'),
+        segTitle: document.getElementById('segTitle'),
+        segSubtitle: document.getElementById('segSubtitle'),
+        segSourceLink: document.getElementById('segSourceLink'),
+        clipStatusLine: document.getElementById('clipStatusLine'),
+        ch1Reacts: document.getElementById('ch1Reacts'),
+        ch2Actions: document.getElementById('ch2Actions'),
+        ch2Mp4Link: document.getElementById('ch2Mp4Link'),
+        reactFireCount: document.getElementById('reactFireCount'),
+        reactHotCount: document.getElementById('reactHotCount'),
+        reactFactCount: document.getElementById('reactFactCount'),
+        elapsedLabel: document.getElementById('elapsedLabel'),
+        progressFill: document.getElementById('progressFill'),
+        progressBar: document.getElementById('progressBar'),
+        geoSummary: document.getElementById('geoSummary'),
+        cityList: document.getElementById('cityList'),
+        pollTotal: document.getElementById('pollTotal'),
+        pollOpts: document.getElementById('pollOpts'),
+        logList: document.getElementById('logList'),
+        hostPic: document.getElementById('hostPic'),
+        hostNames: document.getElementById('hostNames'),
+        btnModeScript: document.getElementById('btnModeScript'),
+        btnModeCrew: document.getElementById('btnModeCrew'),
+        scriptPane: document.getElementById('scriptPane'),
+        crewPane: document.getElementById('crewPane'),
+        askForm: document.getElementById('askForm'),
+        askName: document.getElementById('askName'),
+        askQuestion: document.getElementById('askQuestion'),
+        askSubmitBtn: document.getElementById('askSubmitBtn'),
+        askFeedback: document.getElementById('askFeedback'),
+        chatCountMeta: document.getElementById('chatCountMeta'),
+        chatPinned: document.getElementById('chatPinned'),
+        chatList: document.getElementById('chatList'),
+        chatForm: document.getElementById('chatForm'),
+        chatAuthor: document.getElementById('chatAuthor'),
+        chatInput: document.getElementById('chatInput'),
+        chatSubmitBtn: document.getElementById('chatSubmitBtn'),
+        chatFeedback: document.getElementById('chatFeedback'),
+        devBaitOpenBtn: document.getElementById('devBaitOpenBtn'),
+        devBaitLiveBar: document.getElementById('devBaitLiveBar'),
+        devBaitLiveLabel: document.getElementById('devBaitLiveLabel'),
+        devBaitLiveOpenBtn: document.getElementById('devBaitLiveOpenBtn'),
+        devBaitLiveDismissBtn: document.getElementById('devBaitLiveDismissBtn'),
+        devBaitLiveSub: document.getElementById('devBaitLiveSub'),
+        devBaitLiveActs: document.getElementById('devBaitLiveActs'),
+        devBaitBackdrop: document.getElementById('devBaitBackdrop'),
+        devBaitCloseBtn: document.getElementById('devBaitCloseBtn'),
+        devBaitModalForm: document.getElementById('devBaitModalForm'),
+        dbRepoInput: document.getElementById('dbRepoInput'),
+        dbSubmitBtn: document.getElementById('dbSubmitBtn'),
+        dbModalStatus: document.getElementById('dbModalStatus'),
+        dbProgressBox: document.getElementById('dbProgressBox'),
+        dbProgRepo: document.getElementById('dbProgRepo'),
+        dbProgHint: document.getElementById('dbProgHint'),
+        dbProgLabel: document.getElementById('dbProgLabel'),
+        dbReadyActs: document.getElementById('dbReadyActs'),
+        dbSt1: document.getElementById('dbSt1'),
+        dbSt2: document.getElementById('dbSt2'),
+        dbSt3: document.getElementById('dbSt3'),
+        dbSt4: document.getElementById('dbSt4'),
+        libOverlay: document.getElementById('libOverlay'),
+        libFrame: document.getElementById('libFrame'),
+        libBackTop: document.getElementById('libBackTop'),
+        libCloseBtn: document.getElementById('libCloseBtn'),
+        libLivePill: document.getElementById('libLivePill'),
+        libLiveTxt: document.getElementById('libLiveTxt'),
+        libOverlayCnt: document.getElementById('libOverlayCnt'),
+        tuneMasterBtn: document.getElementById('tuneMasterBtn'),
+        tuneMasterLabel: document.getElementById('tuneMasterLabel'),
+        tuneIcon: document.getElementById('tuneIcon'),
+        chSwapBtn: document.getElementById('chSwapBtn'),
+        chSwapLabel: document.getElementById('chSwapLabel'),
+        wireReadout: document.getElementById('wireReadout'),
+        wireCycleBtn: document.getElementById('wireCycleBtn'),
+        totalListeners: document.getElementById('totalListeners'),
+        gainSlider: document.getElementById('gainSlider'),
+        gainReadout: document.getElementById('gainReadout'),
+        muteBtn: document.getElementById('muteBtn'),
+        muteIcon: document.getElementById('muteIcon')
+      };
+
+      try {
+        const savedName = localStorage.getItem('nixfm_listener_name') || '';
+        if (savedName) {
+          el.askName.value = savedName;
+          el.chatAuthor.value = savedName;
+        }
+      } catch {}
+
+      function fmtMMSS(sec) {
+        const s = Math.max(0, Math.floor(Number(sec) || 0));
+        return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      }
+
+      function fmtDb(vol) {
+        if (state.muted || vol <= 0.01) return '-INF dB';
+        const db = 20 * Math.log10(vol);
+        return `${db >= -0.05 ? '0.0' : db.toFixed(1)} dB`;
+      }
+
+      function triggerCutWipe() {
+        if (reducedMotion) return;
+        el.cutWipe.classList.remove('is-wiping');
+        void el.cutWipe.offsetWidth;
+        el.cutWipe.classList.add('is-wiping');
+      }
+
+      // =====================================================================
+      // LIVE ICECAST STREAM ENGINE (/stream.mp3 & /omarchy.mp3)
+      // =====================================================================
+      function activeStreamUrl() {
+        return state.channel === 2 ? '/omarchy.mp3' : '/stream.mp3';
+      }
+
+      function syncTransportUi() {
+        el.onAirPill.classList.toggle('is-live', state.playing);
+        el.onAirPill.classList.toggle('is-blocked', !state.playing && !state.connecting && state.autoplayBlocked);
+        el.onAirLabel.textContent = state.playing
+          ? 'ON AIR LIVE'
+          : state.connecting
+            ? 'TUNING...'
+            : state.autoplayBlocked
+              ? 'CLICK FOR AUDIO'
+              : 'STANDBY';
+        el.tuneMasterBtn.classList.toggle('is-tuned', state.playing);
+        el.tuneMasterBtn.setAttribute('aria-pressed', String(state.playing));
+        el.tuneMasterLabel.textContent = state.playing
+          ? 'On Air · Stop'
+          : state.connecting
+            ? 'Tuning In...'
+            : state.autoplayBlocked
+              ? 'Tap Anywhere · Audio'
+              : 'Tune In Live';
+        el.tuneIcon.innerHTML = state.playing
+          ? '<rect x="5" y="5" width="14" height="14"></rect>'
+          : '<polygon points="6 4 20 12 6 20 6 4"></polygon>';
+        if (typeof syncLibLivePill === 'function') syncLibLivePill();
+      }
+
+      function armFirstGestureUnlock() {
+        if (unlockArmed) return;
+        unlockArmed = true;
+        const unlock = (ev) => {
+          unlockArmed = false;
+          window.removeEventListener('pointerdown', unlock, true);
+          window.removeEventListener('keydown', unlock, true);
+          if (state.userPaused || state.playing) return;
+          const t = ev && ev.target;
+          if (t && (
+            t === el.tuneMasterBtn || el.tuneMasterBtn.contains(t) ||
+            t === el.ch1Btn || el.ch1Btn.contains(t) ||
+            t === el.ch2Btn || el.ch2Btn.contains(t) ||
+            t === el.chSwapBtn || el.chSwapBtn.contains(t) ||
+            t === el.libLivePill || el.libLivePill.contains(t)
+          )) return;
+          if (ev.type === 'keydown' && t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+          startLiveStream(false, false);
+        };
+        window.addEventListener('pointerdown', unlock, { capture: true });
+        window.addEventListener('keydown', unlock, { capture: true });
+      }
+
+      // Cross-tab audio mutex: ensures only one NIX/FM tab/window plays at a time (never CH 1 + CH 2 overlap)
+      const AUDIO_TAB_ID = 'web-' + Math.random().toString(36).slice(2, 10) + '-' + Date.now();
+      const audioBus = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('nixfm-audio-owner') : null;
+      function claimAudioOwnership() {
+        const payload = { type: 'claim', owner: AUDIO_TAB_ID, ch: state.channel, ts: Date.now() };
+        try { audioBus?.postMessage(payload); } catch {}
+        try { localStorage.setItem('nixfm_audio_owner', JSON.stringify(payload)); } catch {}
+      }
+      function handleOtherTabAudio(ownerId) {
+        if (!ownerId || ownerId === AUDIO_TAB_ID) return;
+        if (state.playing || audio.src) stopLiveStream();
+      }
+      if (audioBus) {
+        audioBus.onmessage = (ev) => { if (ev?.data?.type === 'claim') handleOtherTabAudio(ev.data.owner); };
+      }
+      window.addEventListener('storage', (ev) => {
+        if (ev.key !== 'nixfm_audio_owner' || !ev.newValue) return;
+        try { const m = JSON.parse(ev.newValue); if (m?.type === 'claim') handleOtherTabAudio(m.owner); } catch {}
+      });
+      window.addEventListener('pagehide', () => {
+        try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch {}
+      });
+
+      function startLiveStream(forceReload = false, isAuto = false) {
+        if (isAuto && state.userPaused) return;
+        if (state.reconnectTimer) {
+          clearTimeout(state.reconnectTimer);
+          state.reconnectTimer = null;
+        }
+        if (!isAuto) {
+          state.userPaused = false;
+          state.autoplayBlocked = false;
+        }
+        claimAudioOwnership();
+        state.connecting = true;
+        syncTransportUi();
+        ensureAudioContext(!isAuto);
+        const mySeq = ++channelSwitchSeq;
+        const streamPath = activeStreamUrl();
+        if (forceReload || !audio.src || !audio.src.includes(streamPath) || audio.ended || audio.error) {
+          try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch {}
+          audio.src = `${streamPath}?ts=${Date.now()}`;
+        }
+        audio.muted = state.muted;
+        if (!isIosWebKit) audio.volume = state.volume;
+        const p = audio.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            if (mySeq !== channelSwitchSeq) return;
+            state.connecting = false;
+            state.playing = true;
+            state.autoplayBlocked = false;
+            state.reconnectAttempts = 0;
+            syncTransportUi();
+            if (isAuto && !audioCtx) armAudioCtxAttach();
+            if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
+          }).catch((err) => {
+            if (mySeq !== channelSwitchSeq || err?.name === 'AbortError') return;
+            state.connecting = false;
+            state.playing = false;
+            if (isAuto) {
+              state.autoplayBlocked = true;
+              armFirstGestureUnlock();
+            }
+            syncTransportUi();
+            if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+          });
+        }
+      }
+
+      function stopLiveStream() {
+        state.userPaused = true;
+        state.connecting = false;
+        state.autoplayBlocked = false;
+        if (state.reconnectTimer) {
+          clearTimeout(state.reconnectTimer);
+          state.reconnectTimer = null;
+        }
+        try {
+          audio.pause();
+          audio.removeAttribute('src');
+          audio.load();
+        } catch {}
+        state.playing = false;
+        syncTransportUi();
+        if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+      }
+
+      function toggleTuneIn() {
+        if (state.playing) stopLiveStream();
+        else startLiveStream(true, false);
+      }
+
+      function scheduleReconnect() {
+        if (state.userPaused || state.reconnectTimer) return;
+        const delay = Math.min(8000, 1200 + state.reconnectAttempts * 1500);
+        state.reconnectAttempts++;
+        state.reconnectTimer = setTimeout(() => {
+          state.reconnectTimer = null;
+          if (!state.userPaused) startLiveStream(true, true);
+        }, delay);
+      }
+
+      audio.addEventListener('playing', () => {
+        state.connecting = false;
+        state.playing = true;
+        state.autoplayBlocked = false;
+        state.reconnectAttempts = 0;
+        syncTransportUi();
+      });
+      audio.addEventListener('pause', () => { if (state.userPaused) { state.playing = false; syncTransportUi(); } });
+      audio.addEventListener('error', () => { if (!state.userPaused && !state.autoplayBlocked) scheduleReconnect(); });
+      audio.addEventListener('ended', () => { if (!state.userPaused && !state.autoplayBlocked) scheduleReconnect(); });
+      window.addEventListener('online', () => {
+        if (!state.userPaused && !state.autoplayBlocked && !state.playing) startLiveStream(true, true);
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && !state.userPaused && !state.autoplayBlocked && !isTvMode) {
+          if (audio.paused || audio.ended || audio.error) startLiveStream(true, true);
+        }
+      });
+
+      function switchChannel(ch, opts = {}) {
+        if (ch !== 1 && ch !== 2) return;
+        const fromUser = opts.fromUser !== false;
+        const changed = state.channel !== ch;
+        state.channel = ch;
+        el.ch1Btn.classList.toggle('is-active', ch === 1);
+        el.ch1Btn.setAttribute('aria-pressed', String(ch === 1));
+        el.ch2Btn.classList.toggle('is-active', ch === 2);
+        el.ch2Btn.setAttribute('aria-pressed', String(ch === 2));
+        el.chSwapLabel.textContent = ch === 1 ? 'Go CH 02' : 'Go CH 01';
+        if (!opts.skipUrl) {
+          try {
+            const onNewAlias = /^\/new(?:\/|$)/i.test(location.pathname);
+            const targetUrl = onNewAlias
+              ? (ch === 2 ? '/new?ch=2' : '/new')
+              : (ch === 2 ? '/omarchy' : '/');
+            history.replaceState(null, '', targetUrl);
+          } catch {}
+        }
+        if (changed) {
+          triggerCutWipe();
+          renderActiveChannel();
+        }
+        // Selecting any station starts playing that station immediately.
+        if (fromUser && (changed || !state.playing)) {
+          startLiveStream(true, false);
+        }
+      }
+
+      function castAvatarFor(name) {
+        const low = String(name || '').toLowerCase().trim();
+        const hit = state.cast.find(c => c.id === low || c.name.toLowerCase() === low);
+        return hit?.portraitUrl || '/v2/cast/larry.jpg';
+      }
+
+      function updateMediaSession(title, artist, artUrl) {
+        if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return;
+        try {
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: title || 'NIX/FM Live',
+            artist: artist || 'NIX/FM Studio',
+            album: state.channel === 2 ? 'CH 02 · Omarchy Radio' : 'CH 01 · Local AI Talk',
+            artwork: artUrl ? [{ src: artUrl, sizes: '512x512', type: 'image/jpeg' }] : []
+          });
+          navigator.mediaSession.setActionHandler('play', () => startLiveStream(false));
+          navigator.mediaSession.setActionHandler('pause', () => stopLiveStream());
+        } catch {}
+      }
+
+      const GITHUB_RESERVED_OWNERS = new Set([
+        'settings', 'explore', 'notifications', 'marketplace', 'sponsors', 'login',
+        'signup', 'logout', 'orgs', 'organizations', 'topics', 'search', 'trending',
+        'features', 'pricing', 'enterprise', 'security', 'about', 'contact', 'site',
+        'issues', 'pulls', 'codespaces', 'collections', 'events', 'new', 'users',
+        'apps', 'blog'
+      ]);
+      const GITHUB_SEG_RE = /^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,98}[A-Za-z0-9])?$/;
+
+      function parseGithubOwnerRepo(ownerRaw, repoRaw) {
+        const owner = String(ownerRaw || '').trim();
+        const repo = String(repoRaw || '').trim().replace(/[),.;:!?]+$/g, '').replace(/\.git$/i, '');
+        if (!owner || !repo) return null;
+        if (GITHUB_RESERVED_OWNERS.has(owner.toLowerCase())) return null;
+        if (!GITHUB_SEG_RE.test(owner) || !GITHUB_SEG_RE.test(repo)) return null;
+        return {
+          owner,
+          repo,
+          fullName: `${owner}/${repo}`,
+          canonicalUrl: `https://github.com/${owner}/${repo}`
+        };
+      }
+
+      function extractGithubRepoUrl(rawText, allowBarePair = false) {
+        const str = String(rawText || '').trim();
+        if (!str) return null;
+        const cmdMatch = str.match(/^(?:\/|!)?dev-?bait\s+(?:https?:\/\/)?(?:www\.)?(?:github\.com\/)?([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)/i);
+        if (cmdMatch) {
+          const parsed = parseGithubOwnerRepo(cmdMatch[1], cmdMatch[2]);
+          if (parsed) return parsed.canonicalUrl;
+        }
+        const urlRe = /(?:https?:\/\/)?(?:www\.)?github\.com\/([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)/gi;
+        let m;
+        while ((m = urlRe.exec(str)) !== null) {
+          const parsed = parseGithubOwnerRepo(m[1], m[2]);
+          if (parsed) return parsed.canonicalUrl;
+        }
+        if (allowBarePair) {
+          const bare = str.match(/^([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)$/);
+          if (bare) {
+            const parsed = parseGithubOwnerRepo(bare[1], bare[2]);
+            if (parsed) return parsed.canonicalUrl;
+          }
+        }
+        return null;
+      }
+
+      function isStandaloneGithubRepo(rawText) {
+        const str = String(rawText || '').trim();
+        if (!str) return false;
+        if (/^(?:\/|!)?dev-?bait\s+/i.test(str)) return Boolean(extractGithubRepoUrl(str, true));
+        return /^(?:https?:\/\/)?(?:www\.)?github\.com\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+(?:\/[^\s]*)?$/i.test(str)
+          && Boolean(extractGithubRepoUrl(str, false));
+      }
+
+      // Safe DOM linkifier for @handles and GitHub repo URLs (never uses innerHTML)
+      function appendRichText(container, text) {
+        container.textContent = '';
+        const str = String(text || '');
+        const re = /((?:^|[^A-Za-z0-9_.])@([A-Za-z0-9_]{1,15})\b)|((?:https?:\/\/)?(?:www\.)?github\.com\/([A-Za-z0-9._-]+)\/([A-Za-z0-9._-]+)(?:\/[^\s<>"']*)?)/gi;
+        let lastIdx = 0;
+        let m;
+        while ((m = re.exec(str)) !== null) {
+          if (m[1]) {
+            const full = m[1];
+            const handle = m[2];
+            const atOffset = full.lastIndexOf('@');
+            const start = m.index + atOffset;
+            if (start > lastIdx) {
+              container.appendChild(document.createTextNode(str.slice(lastIdx, start)));
+            }
+            const a = document.createElement('a');
+            a.className = 'x-handle';
+            a.href = `https://x.com/${handle}`;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.textContent = `@${handle}`;
+            container.appendChild(a);
+            lastIdx = start + handle.length + 1;
+          } else if (m[3]) {
+            const rawUrl = m[3];
+            const parsed = parseGithubOwnerRepo(m[4], m[5]);
+            if (!parsed) continue;
+            const trimmedUrl = rawUrl.replace(/[),.;:!?]+$/g, '');
+            const start = m.index;
+            if (start > lastIdx) {
+              container.appendChild(document.createTextNode(str.slice(lastIdx, start)));
+            }
+            const a = document.createElement('a');
+            a.className = 'gh-repo-link';
+            a.href = parsed.canonicalUrl;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.textContent = `github.com/${parsed.fullName}`;
+            container.appendChild(a);
+            lastIdx = start + trimmedUrl.length;
+          }
+        }
+        if (lastIdx < str.length) {
+          container.appendChild(document.createTextNode(str.slice(lastIdx)));
+        }
+      }
+
+      function renderStudioBanner(banner) {
+        const bText = banner && banner.text ? String(banner.text).trim() : '';
+        const active = Boolean(bText && banner.id !== state.dismissedBannerId);
+        if (active) {
+          appendRichText(el.studioBannerText, bText);
+          el.studioBannerBar.dataset.bannerId = banner.id || '';
+          el.studioBannerRefreshBtn.style.display = /refresh|reload|new look|update/i.test(bText) ? '' : 'none';
+        }
+        el.studioBannerBar.classList.toggle('is-open', active);
+      }
+
+      // =====================================================================
+      // RENDERERS
+      // =====================================================================
+      function renderActiveChannel() {
+        el.clipStatusLine.textContent = '';
+        renderStudioBanner(state.ch1?.studioBanner || state.ch2?.studioBanner || null);
+
+        if (state.channel === 1) {
+          el.ch1Reacts.style.display = '';
+          el.ch2Actions.style.display = 'none';
+          const d = state.ch1;
+          if (!d) return;
+
+          const seg = d.nowPlaying || {};
+          if (seg.id && state.lastSegId && seg.id !== state.lastSegId) triggerCutWipe();
+          state.lastSegId = seg.id || null;
+
+          const hosts = Array.isArray(seg.hosts) ? seg.hosts : [];
+          const hostStr = hosts.map(h => h.name).filter(Boolean).join(' & ') || 'NIX/FM Studio';
+          el.channelHudTag.textContent = 'CH 01';
+          el.channelHudHosts.textContent = hostStr.toUpperCase();
+
+          el.segTitle.textContent = seg.title || 'Live 24/7 Local AI Broadcast';
+          el.segTitle.title = el.segTitle.textContent;
+          appendRichText(el.segSubtitle, seg.subtitle || `${hostStr} · Local AI Studio`);
+
+          const srcUrl = seg.sourceUrl || 'https://radio.nixfred.com';
+          const safeUrl = /^https?:\/\//i.test(srcUrl) ? srcUrl : 'https://radio.nixfred.com';
+          el.segSourceLink.href = safeUrl;
+          el.segSourceLink.textContent = seg.sourceLabel || safeUrl.replace(/^https?:\/\//i, '').slice(0, 34);
+          el.artLink.href = safeUrl;
+
+          const art = seg.artUrl || '/v2/studio-hero-default.jpg';
+          if (el.programArt.getAttribute('data-src') !== art) {
+            el.programArt.setAttribute('data-src', art);
+            el.programArt.src = art;
+          }
+
+          const rx = d.reactions || {};
+          el.reactFireCount.textContent = String(rx.fire || 0);
+          el.reactHotCount.textContent = String(rx.hottake || 0);
+          el.reactFactCount.textContent = String(rx.factcheck || 0);
+
+          el.hostNames.textContent = hostStr;
+          el.hostPic.src = hosts[0] ? castAvatarFor(hosts[0].name) : '/v2/cast/larry.jpg';
+
+          renderScriptLines(seg.lines || [], d.elapsedSec || 0, d.streamDelaySec || 0);
+          renderPoll(d.topicPoll);
+          renderCh1Log(d.upcoming || [], d.history || []);
+          updateMediaSession(seg.title, hostStr, art);
+        } else {
+          el.ch1Reacts.style.display = 'none';
+          el.ch2Actions.style.display = '';
+          const d = state.ch2;
+          if (!d || !d.now) return;
+
+          const now = d.now;
+          if (now.id && state.lastCh2Id && now.id !== state.lastCh2Id) triggerCutWipe();
+          state.lastCh2Id = now.id || null;
+
+          const numLabel = now.bside
+            ? `B-SIDE #${String(now.bside).padStart(2, '0')}`
+            : now.track
+              ? `COUNTDOWN #${String(now.track).padStart(2, '0')}`
+              : 'OMARCHY';
+
+          el.channelHudTag.textContent = 'CH 02';
+          el.channelHudHosts.textContent = `${numLabel} · ${String(d.host || 'DJ NIXFRED').toUpperCase()}`;
+
+          el.segTitle.textContent = now.title || 'Official Omarchy Radio';
+          el.segTitle.title = el.segTitle.textContent;
+          appendRichText(el.segSubtitle, `${now.artist || 'Community Artist'} · ${now.style || now.theme || 'Omarchy Radio'}`);
+
+          const link = (Array.isArray(now.creatorLinks) && now.creatorLinks[0]) || 'https://radio.omarchy.org';
+          el.segSourceLink.href = link;
+          el.segSourceLink.textContent = link.replace(/^https?:\/\//i, '').slice(0, 36);
+          el.artLink.href = link;
+
+          const cover = now.coverUrl || '/art/bumper-cover-01.jpg';
+          if (el.programArt.getAttribute('data-src') !== cover) {
+            el.programArt.setAttribute('data-src', cover);
+            el.programArt.src = cover;
+          }
+
+          if (now.downloadMp4Url) {
+            el.ch2Mp4Link.href = now.downloadMp4Url;
+            el.ch2Mp4Link.style.display = '';
+          } else {
+            el.ch2Mp4Link.style.display = 'none';
+          }
+
+          el.hostNames.textContent = d.host || 'DJ nixfred';
+          el.hostPic.src = '/v2/cast/larry.jpg';
+
+          el.scriptPane.textContent = '';
+          [
+            { head: 'DJ Intro', text: now.captionText },
+            { head: 'Lyric Highlight', text: now.lyricHighlight },
+            { head: 'Backstory', text: now.backstory },
+            { head: 'Creator', text: now.creatorBio }
+          ].filter(b => b.text).forEach((b, idx) => {
+            const box = document.createElement('article');
+            box.className = 'script-line' + (idx === 0 ? ' is-speaking' : '');
+            const h = document.createElement('div');
+            h.className = 'line-head';
+            h.textContent = b.head;
+            const p = document.createElement('p');
+            p.className = 'line-body';
+            p.textContent = b.text;
+            box.append(h, p);
+            el.scriptPane.appendChild(box);
+          });
+
+          renderCh2Log(d.next, d.tracks || []);
+          updateMediaSession(now.title, now.artist, cover);
+        }
+
+        renderWire();
+        renderProgress();
+      }
+
+      function renderScriptLines(lines, elapsedSec, delaySec) {
+        const effectiveSec = Math.max(0, (Number(elapsedSec) || 0) - (Number(delaySec) || 0));
+        el.scriptPane.textContent = '';
+
+        if (!lines.length) {
+          const box = document.createElement('article');
+          box.className = 'script-line';
+          const h = document.createElement('div');
+          h.className = 'line-head';
+          h.textContent = 'LIVE TRANSITION';
+          const p = document.createElement('p');
+          p.className = 'line-body';
+          p.textContent = state.ch1?.nowPlaying?.subtitle || 'Music bumper or station transition airing now.';
+          box.append(h, p);
+          el.scriptPane.appendChild(box);
+          return;
+        }
+
+        let activeLine = lines[0];
+        lines.forEach(line => {
+          if (typeof line.startSec === 'number' && effectiveSec >= line.startSec) activeLine = line;
+        });
+
+        let activeEl = null;
+        lines.forEach(line => {
+          const isNow = line === activeLine;
+          const box = document.createElement('article');
+          box.className = 'script-line' + (isNow ? ' is-speaking' : '');
+          const head = document.createElement('div');
+          head.className = 'line-head';
+          const nm = document.createElement('span');
+          nm.textContent = line.name || line.speaker || 'Host';
+          const tm = document.createElement('span');
+          tm.className = 'line-time tab-num';
+          tm.textContent = typeof line.startSec === 'number' ? fmtMMSS(line.startSec) : '';
+          head.append(nm, tm);
+          const p = document.createElement('p');
+          p.className = 'line-body';
+          appendRichText(p, line.text || '');
+          box.append(head, p);
+          el.scriptPane.appendChild(box);
+          if (isNow) activeEl = box;
+        });
+
+        if (activeEl && state.centerMode === 'script') {
+          const targetTop = activeEl.offsetTop - el.scriptPane.clientHeight * 0.42;
+          el.scriptPane.scrollTop = Math.max(0, targetTop);
+        }
+      }
+
+      function renderProgress() {
+        const dt = (performance.now() - state.elapsedFetchedAt) / 1000;
+        let elapsed = 0, duration = 0;
+        if (state.channel === 1 && state.ch1) {
+          elapsed = (Number(state.ch1.elapsedSec) || 0) + dt;
+          duration = Number(state.ch1.nowPlaying?.durationSec) || 0;
+        } else if (state.channel === 2 && state.ch2?.now) {
+          elapsed = (Number(state.ch2.now.elapsedSec) || 0) + dt;
+          duration = Number(state.ch2.now.durationSec) || 0;
+        }
+        const clamped = duration > 0 ? Math.min(duration, Math.max(0, elapsed)) : Math.max(0, elapsed);
+        const pct = duration > 0 ? Math.min(100, (clamped / duration) * 100) : 0;
+        el.elapsedLabel.textContent = duration > 0 ? `${fmtMMSS(clamped)} / ${fmtMMSS(duration)}` : `${fmtMMSS(clamped)} · LIVE`;
+        el.progressFill.style.width = `${pct.toFixed(1)}%`;
+        el.progressBar.setAttribute('aria-valuemax', String(Math.round(duration || 100)));
+        el.progressBar.setAttribute('aria-valuenow', String(Math.round(clamped)));
+      }
+
+      function renderPoll(poll) {
+        if (!poll || !Array.isArray(poll.options)) return;
+        el.pollTotal.textContent = `${poll.totalVotes || 0} votes`;
+        el.pollOpts.textContent = '';
+        poll.options.forEach(opt => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'poll-chip';
+          const lbl = document.createElement('span');
+          lbl.textContent = opt.label;
+          const v = document.createElement('span');
+          v.className = 'poll-v tab-num';
+          v.textContent = `${opt.votes || 0} votes`;
+          btn.append(lbl, v);
+          btn.addEventListener('click', () => voteTopic(opt.id));
+          el.pollOpts.appendChild(btn);
+        });
+      }
+
+      function renderCh1Log(upcoming, history) {
+        el.logList.textContent = '';
+        const rows = [];
+        const upCap = history.length ? 4 : 6;
+        upcoming.slice(0, upCap).forEach(u => rows.push({ tag: 'NEXT', title: u.title, id: u.id, isNext: true, clippable: false }));
+        history.slice(0, 8).forEach(h => rows.push({ tag: 'PAST', title: h.title, id: h.id, isNext: false, clippable: h.type !== 'bumper' }));
+
+        rows.forEach(r => {
+          const li = document.createElement('li');
+          li.className = 'log-row';
+          const tEl = document.createElement('span');
+          tEl.className = 'log-tag tab-num' + (r.isNext ? ' is-next' : '');
+          tEl.textContent = r.tag;
+          const ti = document.createElement('span');
+          ti.className = 'log-title';
+          ti.textContent = r.title;
+          ti.title = r.title;
+          li.append(tEl, ti);
+          if (r.clippable && r.id) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'log-clip-btn';
+            btn.textContent = 'Clip';
+            btn.addEventListener('click', () => triggerClipAndShare(r.id));
+            li.appendChild(btn);
+          } else {
+            li.appendChild(document.createElement('span'));
+          }
+          el.logList.appendChild(li);
+        });
+      }
+
+      function renderCh2Log(next, tracks) {
+        el.logList.textContent = '';
+        const rows = [];
+        if (next) rows.push({ tag: 'NEXT', title: `${next.title} · ${next.artist}`, isNext: true });
+        (tracks || []).slice(0, 8).forEach(tr => {
+          rows.push({ tag: `#${String(tr.track || '').padStart(2, '0')}`, title: `${tr.title} · ${tr.artist}`, isNext: false });
+        });
+        rows.forEach(r => {
+          const li = document.createElement('li');
+          li.className = 'log-row';
+          const tEl = document.createElement('span');
+          tEl.className = 'log-tag tab-num' + (r.isNext ? ' is-next' : '');
+          tEl.textContent = r.tag;
+          const ti = document.createElement('span');
+          ti.className = 'log-title';
+          ti.textContent = r.title;
+          li.append(tEl, ti, document.createElement('span'));
+          el.logList.appendChild(li);
+        });
+      }
+
+      function renderChat() {
+        const msgs = state.chat.messages || [];
+        el.chatCountMeta.textContent = `${msgs.length} msgs`;
+
+        if (state.chat.pinned && state.chat.pinned.text) {
+          el.chatPinned.textContent = `PINNED · ${state.chat.pinned.author}: ${state.chat.pinned.text}`;
+          el.chatPinned.classList.add('is-open');
+        } else {
+          el.chatPinned.classList.remove('is-open');
+        }
+
+        el.chatList.textContent = '';
+        if (!msgs.length) {
+          const empty = document.createElement('p');
+          empty.className = 'form-feedback';
+          empty.textContent = 'Room is quiet. Say hello from your city.';
+          el.chatList.appendChild(empty);
+          return;
+        }
+
+        msgs.slice(-40).reverse().forEach(m => {
+          const card = document.createElement('article');
+          card.className = 'chat-msg' + (m.verifiedFred ? ' is-fred' : '');
+          const meta = document.createElement('div');
+          meta.className = 'chat-meta';
+          const author = document.createElement('span');
+          author.className = 'chat-author';
+          author.textContent = m.verifiedFred ? `${m.author} [VERIFIED]` : (m.author || 'Listener');
+          const right = document.createElement('span');
+          right.className = 'tab-num';
+          const tStr = m.ts ? new Date(m.ts).toTimeString().slice(0, 5) : '';
+          right.textContent = m.city ? `${m.city} · ${tStr}` : tStr;
+          meta.append(author, right);
+
+          const body = document.createElement('p');
+          body.className = 'chat-text';
+          appendRichText(body, m.text || '');
+
+          const reacts = document.createElement('div');
+          reacts.className = 'chat-reacts';
+          ['🔥', '👏', '⚡'].forEach(em => {
+            const existing = Array.isArray(m.reactions) ? m.reactions.find(r => r.emoji === em) : null;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'chat-react-btn tab-num';
+            btn.textContent = existing && existing.count ? `${em} ${existing.count}` : em;
+            btn.addEventListener('click', () => reactChat(m.id, em));
+            reacts.appendChild(btn);
+          });
+
+          card.append(meta, body, reacts);
+          el.chatList.appendChild(card);
+        });
+      }
+
+      function renderGeo() {
+        const g = state.geo;
+        if (!g) return;
+        el.geoSummary.textContent = `${g.stats?.uniqueCities || 0} cities · ${g.stats?.uniqueCountries || 0} countries`;
+
+        el.cityList.textContent = '';
+        const live = Array.isArray(g.liveCities) ? g.liveCities : [];
+        const recent = Array.isArray(g.recentCities) ? g.recentCities : [];
+        const seen = new Set();
+
+        live.forEach(c => {
+          seen.add(c.key || c.label);
+          const li = document.createElement('li');
+          li.className = 'city-row';
+          const nm = document.createElement('span');
+          nm.className = 'city-name';
+          nm.textContent = c.label || c.city;
+          const bd = document.createElement('span');
+          bd.className = 'city-live tab-num';
+          bd.textContent = `LIVE · ${c.listeners || 1}`;
+          li.append(nm, bd);
+          el.cityList.appendChild(li);
+        });
+
+        recent.filter(c => !seen.has(c.key || c.label)).slice(0, 12).forEach(c => {
+          const li = document.createElement('li');
+          li.className = 'city-row';
+          const nm = document.createElement('span');
+          nm.className = 'city-name';
+          nm.textContent = c.label || c.city;
+          const bd = document.createElement('span');
+          bd.className = 'city-recent tab-num';
+          bd.textContent = `${c.sessions || 1} sess`;
+          li.append(nm, bd);
+          el.cityList.appendChild(li);
+        });
+      }
+
+      function renderCrew() {
+        el.crewPane.textContent = '';
+        state.cast.forEach(c => {
+          const row = document.createElement('article');
+          row.className = 'crew-row';
+          const img = document.createElement('img');
+          img.className = 'crew-pic';
+          img.src = c.portraitUrl || '/v2/cast/larry.jpg';
+          img.alt = c.name || 'Host';
+          img.loading = 'lazy';
+          const info = document.createElement('div');
+          const nm = document.createElement('div');
+          nm.className = 'crew-name';
+          nm.textContent = c.name;
+          const role = document.createElement('div');
+          role.className = 'crew-role';
+          role.textContent = `${c.role || 'Host'} · ${c.voice || 'PocketTTS'}`;
+          const tag = document.createElement('p');
+          tag.className = 'crew-tagline';
+          tag.textContent = c.tagline || '';
+          info.append(nm, role, tag);
+          row.append(img, info);
+          el.crewPane.appendChild(row);
+        });
+      }
+
+      function renderWire() {
+        const hm = state.ch1?.hexMetrics || {};
+        const od = state.ch1?.odometer || {};
+        const ch1L = state.ch1?.channelListeners?.ch1 ?? state.geo?.ch1Count ?? 0;
+        const ch2L = state.ch1?.channelListeners?.ch2 ?? state.geo?.ch2Count ?? 0;
+        const tot = Math.max(state.ch1?.listeners || 0, state.geo?.liveCount || 0, ch1L + ch2L);
+
+        el.ch1Count.textContent = `${ch1L} LIVE`;
+        el.ch2Count.textContent = `${ch2L} LIVE`;
+        el.totalListeners.textContent = `${tot} TUNED`;
+
+        if (typeof od.cloudDollarsSaved === 'number') {
+          el.savedPill.textContent = `$${Math.round(od.cloudDollarsSaved).toLocaleString()} SAVED`;
+        }
+        if (hm.vramUsedGb != null || hm.gpuTempC != null) {
+          const temp = hm.gpuTempC != null ? `${Math.round(hm.gpuTempC)}°C` : 'LOCAL';
+          const vram = hm.vramUsedGb != null ? `${hm.vramUsedGb.toFixed(0)}G` : '';
+          el.hexPill.textContent = `HEX ${temp}${vram ? ' · ' + vram : ''}`;
+        }
+
+        const bulletins = [
+          { lead: 'STREAM:', body: 'SHARED ICECAST CH 01 + CH 02 · LOCAL AI ON HEX (128GB)' },
+          { lead: 'ODOMETER:', body: `${Math.round((od.totalTokens || 0) / 1e6)}M TOKENS · ${od.totalSegmentsBuilt || 0} SHOWS · $${Math.round(od.cloudDollarsSaved || 0)} SAVED` },
+          { lead: 'KEYS:', body: 'SPACE TUNE · C SWITCH CH 1/2 · M MUTE' }
+        ];
+        const b = bulletins[state.wireIdx % bulletins.length];
+        el.wireReadout.textContent = '';
+        const strong = document.createElement('strong');
+        strong.textContent = b.lead + ' ';
+        el.wireReadout.append(strong, document.createTextNode(b.body));
+      }
+
+      // =====================================================================
+      // LIVE API POLLING + MUTATIONS
+      // =====================================================================
+      async function pollNowPlaying() {
+        try {
+          const r = await fetch('/api/now-playing', { cache: 'no-store' });
+          if (!r.ok) return;
+          state.ch1 = await r.json();
+          state.elapsedFetchedAt = performance.now();
+          if (state.ch1.geo) {
+            state.geo = state.ch1.geo;
+            renderGeo();
+          }
+          renderActiveChannel();
+        } catch {}
+      }
+
+      async function pollCh2() {
+        try {
+          const r = await fetch('/api/ch2/state', { cache: 'no-store' });
+          if (!r.ok) return;
+          state.ch2 = await r.json();
+          if (state.channel === 2) {
+            state.elapsedFetchedAt = performance.now();
+            renderActiveChannel();
+          }
+        } catch {}
+      }
+
+      async function pollChat() {
+        try {
+          const r = await fetch('/api/chat', { cache: 'no-store' });
+          if (!r.ok) return;
+          const d = await r.json();
+          if (d.rev !== state.chat.rev || !state.chat.messages.length) {
+            state.chat = d;
+            renderChat();
+          }
+        } catch {}
+      }
+
+      async function pollGeo() {
+        try {
+          const r = await fetch('/api/v2/geo', { cache: 'no-store' });
+          if (!r.ok) return;
+          state.geo = await r.json();
+          renderGeo();
+          renderWire();
+        } catch {}
+      }
+
+      async function loadCast() {
+        try {
+          const r = await fetch('/api/v2/cast', { cache: 'no-store' });
+          if (!r.ok) return;
+          const d = await r.json();
+          state.cast = Array.isArray(d.cast) ? d.cast : [];
+          renderCrew();
+          renderActiveChannel();
+        } catch {}
+      }
+
+      async function sendReaction(kind) {
+        const segId = state.ch1?.nowPlaying?.id;
+        if (!segId) return;
+        try {
+          const r = await fetch('/api/react', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ kind, segmentId: segId })
+          });
+          const d = await r.json();
+          if (d.ok && d.reactions) {
+            el.reactFireCount.textContent = String(d.reactions.fire || 0);
+            el.reactHotCount.textContent = String(d.reactions.hottake || 0);
+            el.reactFactCount.textContent = String(d.reactions.factcheck || 0);
+          }
+        } catch {}
+      }
+
+      async function voteTopic(optionId) {
+        try {
+          const r = await fetch('/api/vote', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ optionId })
+          });
+          const d = await r.json();
+          if (d.ok && d.topicPoll) renderPoll(d.topicPoll);
+        } catch {}
+      }
+
+      async function ensureClipRecord(explicitSegId = null) {
+        const targetId = explicitSegId || state.ch1?.nowPlaying?.id || '';
+        if (state.shareClipCache && state.shareClipCache.targetId === targetId) {
+          return state.shareClipCache.data;
+        }
+        const r = await fetch('/api/clip', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(targetId ? { segmentId: targetId } : {})
+        });
+        const d = await r.json();
+        if (!r.ok || !d.ok) throw new Error(d.error || 'Could not clip right now.');
+        state.shareClipCache = { targetId, data: d };
+        return d;
+      }
+
+      function openShareSheet(explicitSegId = null) {
+        state.shareSegId = explicitSegId;
+        state.shareClipCache = null;
+        el.shareSheetStatus.textContent = '';
+        const isCh2Live = state.channel === 2 && !explicitSegId;
+        if (isCh2Live && state.ch2?.now) {
+          el.shareNowKicker.textContent = 'CH 02 · OMARCHY RADIO';
+          el.shareNowName.textContent = `${state.ch2.now.title || 'Omarchy Radio'} — ${state.ch2.now.artist || 'DJ nixfred'}`;
+          el.sharePostXBtn.textContent = 'Post Track to 𝕏';
+          el.shareCopyClipBtn.textContent = 'Copy Track Link';
+          el.shareMp4Btn.style.display = state.ch2.now.downloadMp4Url ? '' : 'none';
+        } else {
+          const matchHist = explicitSegId
+            ? (state.ch1?.history || []).find(h => h.id === explicitSegId)
+            : null;
+          const title = matchHist?.title || state.ch1?.nowPlaying?.title || 'NIX/FM Live Broadcast';
+          el.shareNowKicker.textContent = explicitSegId ? 'RECENT SEGMENT CLIP' : 'CH 01 · NIX/FM TALK';
+          el.shareNowName.textContent = title;
+          el.sharePostXBtn.textContent = 'Post Clip to 𝕏';
+          el.shareCopyClipBtn.textContent = 'Copy Clip Link';
+          el.shareMp4Btn.style.display = '';
+        }
+        el.shareNativeBtn.style.display = typeof navigator.share === 'function' ? '' : 'none';
+        el.shareBackdrop.classList.add('is-open');
+        el.sharePostXBtn.focus();
+      }
+
+      function closeShareSheet() {
+        el.shareBackdrop.classList.remove('is-open');
+      }
+
+      async function copyText(str) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(str);
+          return;
+        }
+        const ta = document.createElement('textarea');
+        ta.value = str;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+
+      async function triggerClipAndShare(explicitSegId = null) {
+        openShareSheet(explicitSegId);
+      }
+
+      el.sharePostXBtn.addEventListener('click', async () => {
+        if (state.channel === 2 && !state.shareSegId) {
+          const xUrl = state.ch2?.now?.xShareUrl || 'https://x.com/intent/tweet?text=' + encodeURIComponent('Listening to Official Omarchy Radio on NIX/FM: https://radio.nixfred.com/omarchy');
+          window.open(xUrl, '_blank', 'noopener,noreferrer');
+          el.shareSheetStatus.textContent = 'Opened pre-filled X post.';
+          return;
+        }
+        el.sharePostXBtn.disabled = true;
+        el.shareSheetStatus.textContent = 'Building shareable clip link...';
+        try {
+          const d = await ensureClipRecord(state.shareSegId);
+          el.shareSheetStatus.textContent = '';
+          const a = document.createElement('a');
+          a.href = d.shareUrl;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.textContent = d.shareUrl;
+          el.shareSheetStatus.append(document.createTextNode('Clip ready: '), a);
+          if (d.xShareUrl) window.open(d.xShareUrl, '_blank', 'noopener,noreferrer');
+        } catch (err) {
+          el.shareSheetStatus.textContent = err?.message || 'Clip failed.';
+        } finally {
+          el.sharePostXBtn.disabled = false;
+        }
+      });
+
+      el.shareMp4Btn.addEventListener('click', async () => {
+        if (state.channel === 2 && !state.shareSegId && state.ch2?.now?.downloadMp4Url) {
+          window.open(state.ch2.now.downloadMp4Url, '_blank', 'noopener,noreferrer');
+          el.shareSheetStatus.textContent = 'Downloading Omarchy Radio track MP4...';
+          return;
+        }
+        el.shareMp4Btn.disabled = true;
+        el.shareSheetStatus.textContent = 'Rendering 1280x720 audiogram MP4...';
+        try {
+          const clip = await ensureClipRecord(state.shareSegId);
+          const vr = await fetch('/api/clip-video', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ clipId: clip.clipId })
+          });
+          const vd = await vr.json();
+          if (!vr.ok || !vd.ok || !vd.downloadUrl) throw new Error(vd.error || 'MP4 render failed');
+          const dl = document.createElement('a');
+          dl.href = vd.downloadUrl;
+          dl.download = `nixfm-${clip.clipId}.mp4`;
+          document.body.appendChild(dl);
+          dl.click();
+          dl.remove();
+          el.shareSheetStatus.textContent = 'MP4 ready and downloading! Drop it right into X.';
+        } catch (err) {
+          el.shareSheetStatus.textContent = err?.message || 'MP4 export failed.';
+        } finally {
+          el.shareMp4Btn.disabled = false;
+        }
+      });
+
+      el.shareCopyClipBtn.addEventListener('click', async () => {
+        if (state.channel === 2 && !state.shareSegId) {
+          const url = state.ch2?.now?.bside
+            ? `https://radio.nixfred.com/omarchy/bside/${state.ch2.now.bside}`
+            : state.ch2?.now?.track
+              ? `https://radio.nixfred.com/omarchy/${state.ch2.now.track}`
+              : 'https://radio.nixfred.com/omarchy';
+          await copyText(url).catch(() => {});
+          el.shareSheetStatus.textContent = `Copied ${url}`;
+          return;
+        }
+        el.shareCopyClipBtn.disabled = true;
+        el.shareSheetStatus.textContent = 'Minting clip URL...';
+        try {
+          const d = await ensureClipRecord(state.shareSegId);
+          await copyText(d.shareUrl);
+          el.shareSheetStatus.textContent = `Copied ${d.shareUrl}`;
+        } catch (err) {
+          el.shareSheetStatus.textContent = err?.message || 'Could not copy clip link.';
+        } finally {
+          el.shareCopyClipBtn.disabled = false;
+        }
+      });
+
+      el.shareCopyLiveBtn.addEventListener('click', async () => {
+        const liveUrl = state.channel === 2 ? 'https://radio.nixfred.com/omarchy' : 'https://radio.nixfred.com/';
+        await copyText(liveUrl).catch(() => {});
+        el.shareSheetStatus.textContent = `Copied ${liveUrl}`;
+      });
+
+      el.shareNativeBtn.addEventListener('click', async () => {
+        if (typeof navigator.share !== 'function') return;
+        try {
+          let shareUrl = state.channel === 2 ? 'https://radio.nixfred.com/omarchy' : 'https://radio.nixfred.com/';
+          let title = el.shareNowName.textContent || 'NIX/FM Live';
+          if (state.channel === 1 || state.shareSegId) {
+            const d = await ensureClipRecord(state.shareSegId);
+            shareUrl = d.shareUrl;
+            title = d.title || title;
+          }
+          await navigator.share({ title: `NIX/FM: ${title}`, text: `Listen live on NIX/FM: ${title}`, url: shareUrl });
+          el.shareSheetStatus.textContent = 'Shared via system share sheet.';
+        } catch {}
+      });
+
+      el.shareCloseBtn.addEventListener('click', closeShareSheet);
+      el.shareBackdrop.addEventListener('click', e => { if (e.target === el.shareBackdrop) closeShareSheet(); });
+      el.studioBannerRefreshBtn.addEventListener('click', () => location.reload());
+      el.studioBannerCloseBtn.addEventListener('click', () => {
+        state.dismissedBannerId = el.studioBannerBar.dataset.bannerId || '__dismissed__';
+        el.studioBannerBar.classList.remove('is-open');
+      });
+
+      // =====================================================================
+      // CHAT-NATIVE DEV BAIT! (Drop GitHub repo in Chat, Ask Larry, or Modal)
+      // =====================================================================
+      let dbPollTimer = null;
+      let dbActiveJobId = null;
+
+      function openDevBaitModal() {
+        el.devBaitBackdrop.classList.add('is-open');
+        el.dbRepoInput.focus();
+      }
+
+      function closeDevBaitModal() {
+        el.devBaitBackdrop.classList.remove('is-open');
+      }
+
+      function triggerFileDownload(url, filename) {
+        if (!url) return;
+        const dl = document.createElement('a');
+        dl.href = url;
+        dl.download = filename || 'nixfm-dev-bait.mp4';
+        document.body.appendChild(dl);
+        dl.click();
+        dl.remove();
+      }
+
+      function buildDevBaitReadyLinks(container, job) {
+        container.textContent = '';
+        const dlUrl = job.downloadUrl || job.mp4Url || '';
+        const dlName = `nixfm-dev-bait-${job.slug || 'repo'}.mp4`;
+        const links = [
+          dlUrl ? { label: 'Download MP4', href: dlUrl, download: dlName, primary: true } : null,
+          { label: 'Post to 𝕏', href: job.xShareUrl || 'https://x.com/intent/post', external: true },
+          job.clipUrl ? { label: 'Clip Page', href: job.clipUrl, external: true } : null,
+          { label: 'Library', href: '/library', external: false }
+        ].filter(Boolean);
+        links.forEach(item => {
+          const a = document.createElement('a');
+          a.className = 'devbait-act-link' + (item.primary ? ' is-primary' : '');
+          a.href = item.href;
+          a.textContent = item.label;
+          if (item.download) a.setAttribute('download', item.download);
+          if (item.external) {
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+          }
+          container.appendChild(a);
+        });
+        container.classList.add('is-open');
+      }
+
+      function dismissDevBaitBar() {
+        if (dbActiveJobId) {
+          try { localStorage.setItem(`nixfm_devbait_dismissed_${dbActiveJobId}`, '1'); } catch {}
+        }
+        el.devBaitLiveBar.classList.remove('is-open', 'is-ready');
+        el.devBaitOpenBtn.classList.remove('is-active', 'is-ready');
+        el.devBaitOpenBtn.textContent = 'DEV BAIT · DROP REPO';
+      }
+
+      function renderDevBaitJob(job) {
+        if (!job || !job.id) return;
+        dbActiveJobId = job.id;
+        const repoName = job.repoFullName || 'GitHub Repo';
+        el.dbProgressBox.classList.add('is-open');
+        el.dbProgRepo.textContent = repoName;
+        el.dbProgLabel.textContent = job.stageLabel || '';
+
+        [el.dbSt1, el.dbSt2, el.dbSt3, el.dbSt4].forEach(s => {
+          if (s) s.className = 'devbait-step';
+        });
+
+        const dismissedKey = `nixfm_devbait_dismissed_${job.id}`;
+        let alreadyDismissed = false;
+        try { alreadyDismissed = Boolean(localStorage.getItem(dismissedKey)); } catch {}
+
+        if (job.status === 'queued') {
+          el.dbSt1.classList.add('is-active');
+          el.dbProgHint.textContent = 'Keep tab open for auto-MP4';
+          el.dbReadyActs.classList.remove('is-open');
+          el.devBaitLiveActs.classList.remove('is-open');
+          el.devBaitLiveBar.classList.remove('is-ready');
+          if (!alreadyDismissed) el.devBaitLiveBar.classList.add('is-open');
+          el.devBaitLiveLabel.textContent = `DEV BAIT · ${repoName} · QUEUED`;
+          el.devBaitLiveSub.textContent = job.stageLabel || 'Queued on Priority Line. Keep tab open for auto-MP4 download.';
+          el.devBaitOpenBtn.classList.add('is-active');
+          el.devBaitOpenBtn.classList.remove('is-ready');
+          el.devBaitOpenBtn.textContent = 'DEV BAIT · QUEUED';
+        } else if (job.status === 'producing') {
+          el.dbSt1.classList.add('is-done');
+          el.dbSt2.classList.add('is-active');
+          el.dbProgHint.textContent = 'Larry recording 4-5 min review';
+          el.dbReadyActs.classList.remove('is-open');
+          el.devBaitLiveActs.classList.remove('is-open');
+          el.devBaitLiveBar.classList.remove('is-ready');
+          if (!alreadyDismissed) el.devBaitLiveBar.classList.add('is-open');
+          el.devBaitLiveLabel.textContent = `DEV BAIT · ${repoName} · RECORDING`;
+          el.devBaitLiveSub.textContent = job.stageLabel || 'Larry & co-host recording your review now...';
+          el.devBaitOpenBtn.classList.add('is-active');
+          el.devBaitOpenBtn.classList.remove('is-ready');
+          el.devBaitOpenBtn.textContent = 'DEV BAIT · LIVE';
+        } else if (job.status === 'rendering_mp4') {
+          el.dbSt1.classList.add('is-done');
+          el.dbSt2.classList.add('is-done');
+          el.dbSt3.classList.add('is-active');
+          el.dbProgHint.textContent = 'Saved to /library · Rendering MP4';
+          el.dbReadyActs.classList.remove('is-open');
+          el.devBaitLiveActs.classList.remove('is-open');
+          el.devBaitLiveBar.classList.remove('is-ready');
+          if (!alreadyDismissed) el.devBaitLiveBar.classList.add('is-open');
+          el.devBaitLiveLabel.textContent = `DEV BAIT · ${repoName} · MP4`;
+          el.devBaitLiveSub.textContent = job.stageLabel || 'Saved to Broadcast Library! Rendering 1280x720 MP4...';
+          el.devBaitOpenBtn.classList.add('is-active');
+          el.devBaitOpenBtn.classList.remove('is-ready');
+          el.devBaitOpenBtn.textContent = 'DEV BAIT · MP4';
+        } else if (job.status === 'ready') {
+          [el.dbSt1, el.dbSt2, el.dbSt3, el.dbSt4].forEach(s => s.classList.add('is-done'));
+          el.dbProgHint.textContent = 'Saved to /library & MP4 Ready';
+          buildDevBaitReadyLinks(el.dbReadyActs, job);
+          buildDevBaitReadyLinks(el.devBaitLiveActs, job);
+          try { localStorage.removeItem('nixfm_devbait_job'); } catch {}
+
+          const dlUrl = job.downloadUrl || job.mp4Url || '';
+          const dlName = `nixfm-dev-bait-${job.slug || 'repo'}.mp4`;
+          const doneKey = `nixfm_devbait_dl_${job.id}`;
+          let alreadyDone = false;
+          try { alreadyDone = Boolean(localStorage.getItem(doneKey)); } catch {}
+
+          if (!alreadyDismissed) {
+            el.devBaitLiveBar.classList.add('is-open', 'is-ready');
+            el.devBaitLiveLabel.textContent = `DEV BAIT READY · ${repoName}`;
+            el.devBaitLiveSub.textContent = `Saved to /library${job.durationSec ? ` (${Math.round(job.durationSec / 60)} min)` : ''}. Grab your X-ready MP4 below!`;
+            el.devBaitOpenBtn.classList.remove('is-active');
+            el.devBaitOpenBtn.classList.add('is-ready');
+            el.devBaitOpenBtn.textContent = 'DEV BAIT · READY';
+          }
+          if (!alreadyDone && dlUrl) {
+            try { localStorage.setItem(doneKey, '1'); } catch {}
+            triggerFileDownload(dlUrl, dlName);
+          }
+          if (dbPollTimer) { clearInterval(dbPollTimer); dbPollTimer = null; }
+        } else if (job.status === 'failed') {
+          el.dbProgHint.textContent = 'Hit a snag · check /library or retry';
+          el.dbReadyActs.classList.remove('is-open');
+          el.devBaitLiveActs.classList.remove('is-open');
+          el.devBaitLiveBar.classList.remove('is-ready');
+          el.devBaitLiveLabel.textContent = `DEV BAIT · ${repoName} · FAILED`;
+          el.devBaitLiveSub.textContent = job.error || job.stageLabel || 'Could not produce review. Check /library or try again.';
+          el.devBaitOpenBtn.classList.remove('is-active', 'is-ready');
+          el.devBaitOpenBtn.textContent = 'DEV BAIT · DROP REPO';
+          try { localStorage.removeItem('nixfm_devbait_job'); } catch {}
+          if (dbPollTimer) { clearInterval(dbPollTimer); dbPollTimer = null; }
+        }
+      }
+
+      async function pollDevBaitStatus(jobId) {
+        if (!jobId) return;
+        try {
+          const r = await fetch(`/api/dev-bait/status/${encodeURIComponent(jobId)}`, { cache: 'no-store' });
+          if (r.status === 404) {
+            if (dbPollTimer) { clearInterval(dbPollTimer); dbPollTimer = null; }
+            try { localStorage.removeItem('nixfm_devbait_job'); } catch {}
+            return;
+          }
+          if (!r.ok) return;
+          const d = await r.json();
+          if (d?.ok && d.job) renderDevBaitJob(d.job);
+        } catch {}
+      }
+
+      function startWatchingDevBait(jobId) {
+        if (!jobId) return;
+        dbActiveJobId = jobId;
+        try {
+          localStorage.setItem('nixfm_devbait_job', jobId);
+          localStorage.removeItem(`nixfm_devbait_dismissed_${jobId}`);
+        } catch {}
+        if (dbPollTimer) clearInterval(dbPollTimer);
+        pollDevBaitStatus(jobId);
+        dbPollTimer = setInterval(() => pollDevBaitStatus(jobId), 3500);
+      }
+
+      async function submitDevBaitRepo(explicitUrl = null, opts = {}) {
+        const rawInput = explicitUrl != null ? String(explicitUrl).trim() : el.dbRepoInput.value.trim();
+        const repoUrl = extractGithubRepoUrl(rawInput, true) || rawInput;
+        if (!repoUrl) {
+          el.dbModalStatus.textContent = 'Paste a public GitHub repo URL first (e.g. https://github.com/owner/repo).';
+          el.dbRepoInput.focus();
+          return { ok: false, error: 'Missing repo URL' };
+        }
+        el.dbSubmitBtn.disabled = true;
+        el.dbModalStatus.textContent = 'Reading GitHub metadata, README & commits...';
+        if (opts.fromChat) {
+          el.chatFeedback.textContent = 'GitHub repo detected! Submitting to DEV BAIT Priority Line...';
+          el.chatFeedback.className = 'form-feedback';
+        }
+        try {
+          const r = await fetch('/api/dev-bait', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ repoUrl })
+          });
+          const d = await r.json();
+          if (!r.ok || !d.ok) throw new Error(d.error || 'Could not queue repo');
+          if (explicitUrl == null) el.dbRepoInput.value = '';
+          const msg = `LOCKED IN! ${d.repoFullName} jumped to Priority Line. Stay on this tab for auto-MP4 download!`;
+          el.dbModalStatus.textContent = msg;
+          if (opts.fromChat) {
+            el.chatFeedback.textContent = `Posted + DEV BAIT locked in for ${d.repoFullName}! Auto-MP4 armed.`;
+            el.chatFeedback.className = 'form-feedback is-ok';
+          }
+          if (opts.fromAsk) {
+            el.askFeedback.textContent = `Routed to DEV BAIT! Tracking ${d.repoFullName} in Live Room for auto-MP4 download.`;
+            el.askFeedback.className = 'form-feedback is-ok';
+          }
+          renderDevBaitJob({
+            id: d.id,
+            repoFullName: d.repoFullName,
+            slug: d.slug,
+            status: 'queued',
+            stageLabel: `Queued on Priority Line. Larry is grabbing ${d.repoFullName} next!`
+          });
+          startWatchingDevBait(d.id);
+          return { ok: true, data: d };
+        } catch (err) {
+          const errMsg = err?.message || 'Could not submit repo. Make sure it is a public GitHub URL.';
+          el.dbModalStatus.textContent = errMsg;
+          if (opts.fromChat) {
+            el.chatFeedback.textContent = `Posted to chat. Dev Bait note: ${errMsg}`;
+            el.chatFeedback.className = 'form-feedback is-err';
+          }
+          if (opts.fromAsk) {
+            el.askFeedback.textContent = errMsg;
+            el.askFeedback.className = 'form-feedback is-err';
+          }
+          return { ok: false, error: errMsg };
+        } finally {
+          el.dbSubmitBtn.disabled = false;
+        }
+      }
+
+      el.devBaitOpenBtn.addEventListener('click', openDevBaitModal);
+      el.devBaitLiveOpenBtn.addEventListener('click', openDevBaitModal);
+      el.devBaitLiveDismissBtn.addEventListener('click', dismissDevBaitBar);
+      el.devBaitCloseBtn.addEventListener('click', closeDevBaitModal);
+      el.devBaitBackdrop.addEventListener('click', e => { if (e.target === el.devBaitBackdrop) closeDevBaitModal(); });
+      el.devBaitModalForm.addEventListener('submit', e => {
+        e.preventDefault();
+        submitDevBaitRepo();
+      });
+
+      // =====================================================================
+      // NON-INTERRUPTING BROADCAST LIBRARY OVERLAY (STREAM NEVER DROPS!)
+      // =====================================================================
+      let libFrameLoaded = false;
+      let libHistoryPushed = false;
+      let libClipPlaying = false;
+      let resumeLiveAfterLibClip = false;
+
+      function syncLibLivePill() {
+        if (!el.libLivePill || !el.libLiveTxt) return;
+        const chTag = state.channel === 2 ? 'CH 02 OMARCHY' : 'CH 01 TALK';
+        el.libLivePill.classList.remove('is-stopped', 'is-clip');
+        if (state.playing) {
+          el.libLiveTxt.textContent = `ON AIR · ${chTag}`;
+        } else if (libClipPlaying) {
+          el.libLivePill.classList.add('is-clip');
+          el.libLiveTxt.textContent = 'CLIP PLAYING · RESUME LIVE';
+        } else {
+          el.libLivePill.classList.add('is-stopped');
+          el.libLiveTxt.textContent = 'LIVE PAUSED · TUNE IN';
+        }
+      }
+
+      function postToLibFrame(payload) {
+        if (!libFrameLoaded || !el.libFrame?.contentWindow) return;
+        try { el.libFrame.contentWindow.postMessage(payload, window.location.origin); } catch {}
+      }
+
+      function openLibraryCockpit() {
+        if (!el.libOverlay) return;
+        closeShareSheet();
+        closeDevBaitModal();
+        const wasOpen = el.libOverlay.classList.contains('is-open');
+        el.libOverlay.classList.add('is-open');
+        if (!libFrameLoaded && el.libFrame) {
+          libFrameLoaded = true;
+          el.libFrame.src = '/library?embed=1';
+        } else {
+          postToLibFrame({ type: 'nixfm-lib-refresh' });
+        }
+        syncLibLivePill();
+        if (!wasOpen) {
+          try {
+            history.pushState({ nixfmLib: true }, '');
+            libHistoryPushed = true;
+          } catch {}
+        }
+      }
+
+      function closeLibraryCockpit(fromPopState = false) {
+        if (!el.libOverlay || !el.libOverlay.classList.contains('is-open')) return;
+        el.libOverlay.classList.remove('is-open');
+        postToLibFrame({ type: 'nixfm-lib-pause-clip' });
+        libClipPlaying = false;
+        if (resumeLiveAfterLibClip && !state.playing) {
+          resumeLiveAfterLibClip = false;
+          startLiveStream(true, false);
+        } else {
+          resumeLiveAfterLibClip = false;
+        }
+        syncLibLivePill();
+        if (libHistoryPushed && !fromPopState) {
+          libHistoryPushed = false;
+          try { history.back(); } catch {}
+        } else {
+          libHistoryPushed = false;
+        }
+      }
+
+      el.libBackTop.addEventListener('click', () => closeLibraryCockpit());
+      el.libCloseBtn.addEventListener('click', () => closeLibraryCockpit());
+      el.libLivePill.addEventListener('click', () => {
+        if (state.playing) {
+          resumeLiveAfterLibClip = false;
+          stopLiveStream();
+        } else {
+          postToLibFrame({ type: 'nixfm-lib-pause-clip' });
+          libClipPlaying = false;
+          resumeLiveAfterLibClip = false;
+          startLiveStream(true, false);
+        }
+        syncLibLivePill();
+      });
+
+      // Intercept any normal left-click to /library inside the wall so the live stream NEVER stops!
+      document.addEventListener('click', e => {
+        const link = e.target?.closest?.('a[href="/library"]');
+        if (!link || link.hasAttribute('data-new-tab')) return;
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        e.preventDefault();
+        openLibraryCockpit();
+      });
+
+      window.addEventListener('popstate', () => {
+        if (el.libOverlay.classList.contains('is-open')) {
+          closeLibraryCockpit(true);
+        }
+      });
+
+      window.addEventListener('message', e => {
+        if (e.origin !== window.location.origin || !e.data || typeof e.data !== 'object') return;
+        const msg = e.data;
+        if (msg.type === 'nixfm-lib-close') {
+          closeLibraryCockpit();
+        } else if (msg.type === 'nixfm-lib-meta' && typeof msg.count === 'number') {
+          el.libOverlayCnt.textContent = String(msg.count);
+        } else if (msg.type === 'nixfm-lib-clip-play') {
+          libClipPlaying = true;
+          if (state.playing) {
+            resumeLiveAfterLibClip = true;
+            stopLiveStream();
+          }
+          syncLibLivePill();
+        } else if (msg.type === 'nixfm-lib-clip-stop') {
+          libClipPlaying = false;
+          syncLibLivePill();
+        }
+      });
+
+      async function reactChat(id, emoji) {
+        try {
+          await fetch('/api/chat/react', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id, emoji, clientId })
+          });
+          pollChat();
+        } catch {}
+      }
+
+      el.askForm.addEventListener('submit', async e => {
+        e.preventDefault();
+        const question = el.askQuestion.value.trim();
+        const name = el.askName.value.trim() || 'Listener';
+        if (!question) {
+          el.askQuestion.classList.add('is-invalid');
+          el.askFeedback.textContent = 'Type a question for Larry before sending.';
+          el.askFeedback.className = 'form-feedback is-err';
+          el.askQuestion.focus();
+          return;
+        }
+        el.askQuestion.classList.remove('is-invalid');
+        try { localStorage.setItem('nixfm_listener_name', name); } catch {}
+        if (isStandaloneGithubRepo(question)) {
+          const repoUrl = extractGithubRepoUrl(question, true);
+          if (repoUrl) {
+            el.askSubmitBtn.disabled = true;
+            el.askFeedback.textContent = 'GitHub repo detected! Routing straight to DEV BAIT Priority Line...';
+            el.askFeedback.className = 'form-feedback';
+            const res = await submitDevBaitRepo(repoUrl, { fromAsk: true });
+            if (res.ok) el.askQuestion.value = '';
+            el.askSubmitBtn.disabled = false;
+            return;
+          }
+        }
+        el.askSubmitBtn.disabled = true;
+        el.askFeedback.textContent = 'Routing question to the Atlanta booth...';
+        el.askFeedback.className = 'form-feedback';
+        try {
+          const r = await fetch('/api/ask', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, question })
+          });
+          const d = await r.json();
+          if (!r.ok || !d.ok) {
+            el.askFeedback.textContent = d.error || 'Could not queue your question.';
+            el.askFeedback.className = 'form-feedback is-err';
+          } else {
+            el.askQuestion.value = '';
+            el.askFeedback.textContent = d.message || 'Queued in priority booth lane — listen on CH 01!';
+            el.askFeedback.className = 'form-feedback is-ok';
+          }
+        } catch {
+          el.askFeedback.textContent = 'Network error sending question.';
+          el.askFeedback.className = 'form-feedback is-err';
+        } finally {
+          el.askSubmitBtn.disabled = false;
+        }
+      });
+
+      el.chatForm.addEventListener('submit', async e => {
+        e.preventDefault();
+        const text = el.chatInput.value.trim();
+        const author = el.chatAuthor.value.trim() || 'Listener';
+        if (!text) {
+          el.chatInput.classList.add('is-invalid');
+          el.chatFeedback.textContent = 'Write a message before posting.';
+          el.chatFeedback.className = 'form-feedback is-err';
+          el.chatInput.focus();
+          return;
+        }
+        el.chatInput.classList.remove('is-invalid');
+        try { localStorage.setItem('nixfm_listener_name', author); } catch {}
+        el.chatSubmitBtn.disabled = true;
+        try {
+          const r = await fetch('/api/chat', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ author, text, clientId })
+          });
+          const d = await r.json();
+          if (!r.ok || !d.ok) {
+            el.chatFeedback.textContent = d.error || 'Could not post message.';
+            el.chatFeedback.className = 'form-feedback is-err';
+          } else {
+            el.chatInput.value = '';
+            const detectedRepo = extractGithubRepoUrl(text, false);
+            if (detectedRepo) {
+              pollChat();
+              await submitDevBaitRepo(detectedRepo, { fromChat: true });
+            } else {
+              el.chatFeedback.textContent = 'Posted to live room.';
+              el.chatFeedback.className = 'form-feedback is-ok';
+              pollChat();
+            }
+          }
+        } catch {
+          el.chatFeedback.textContent = 'Network error posting chat.';
+          el.chatFeedback.className = 'form-feedback is-err';
+        } finally {
+          el.chatSubmitBtn.disabled = false;
+        }
+      });
+
+      // =====================================================================
+      // CANVASES: COMPACT BOTTOM SPECTRUM + EMERALD/AMBER/RED PPM + LIVE CITIES
+      // =====================================================================
+      const specCanvas = document.getElementById('spectrumCanvas');
+      const specCtx = specCanvas.getContext('2d');
+      const ppmCanvas = document.getElementById('ppmCanvas');
+      const ppmCtx = ppmCanvas.getContext('2d');
+      const geoCanvas = document.getElementById('geoCanvas');
+      const geoCtx = geoCanvas.getContext('2d');
+
+      let specW = 600, specH = 40;
+      let ppmW = 64, ppmH = 240;
+      let levelL = 0.12, levelR = 0.11, peakL = 0.16, peakR = 0.15, holdL = 0, holdR = 0;
+
+      function resizeCanvases() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const sr = specCanvas.getBoundingClientRect();
+        if (sr.width && sr.height) {
+          specW = sr.width; specH = sr.height;
+          specCanvas.width = Math.round(specW * dpr);
+          specCanvas.height = Math.round(specH * dpr);
+          specCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        const mr = ppmCanvas.parentElement.getBoundingClientRect();
+        if (mr.width && mr.height) {
+          ppmW = mr.width; ppmH = mr.height;
+          ppmCanvas.width = Math.round(ppmW * dpr);
+          ppmCanvas.height = Math.round(ppmH * dpr);
+          ppmCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        const gr = geoCanvas.parentElement.getBoundingClientRect();
+        if (gr.width && gr.height) {
+          geoCanvas.width = Math.round(gr.width * dpr);
+          geoCanvas.height = Math.round(gr.height * dpr);
+          geoCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+      }
+
+      window.addEventListener('resize', resizeCanvases);
+
+      function drawSpectrum(t) {
+        const ctx = specCtx;
+        const w = specW, h = specH;
+        ctx.clearRect(0, 0, w, h);
+        if (state.scopeMode === 1) return;
+
+        let hasLiveFft = false;
+        if (state.playing && !state.muted && analyserL) {
+          analyserL.getByteFrequencyData(freqL);
+          analyserR.getByteFrequencyData(freqR);
+          let sum = 0;
+          for (let i = 0; i < freqL.length; i++) sum += freqL[i];
+          hasLiveFft = sum > 25;
+        }
+
+        const bars = 64;
+        const barW = w / bars;
+        for (let i = 0; i < bars; i++) {
+          let amp = 0.08;
+          if (hasLiveFft) {
+            const bin = Math.min(freqL.length - 1, Math.floor((i / bars) * (freqL.length * 0.72)));
+            amp = Math.max(0.08, (freqL[bin] / 255) * 0.94);
+          } else if (state.playing && !state.muted) {
+            const ph = reducedMotion ? i * 0.25 : t * 0.0044 + i * 0.26;
+            amp = 0.14 + Math.abs(Math.sin(ph) * Math.cos(ph * 0.43)) * 0.68;
+          } else {
+            const ph = reducedMotion ? i * 0.25 : t * 0.0018 + i * 0.2;
+            amp = 0.08 + Math.abs(Math.sin(ph)) * 0.14;
+          }
+          const bh = Math.max(3, amp * (h - 4));
+          ctx.fillStyle = amp > 0.8 ? '#ef4444' : amp > 0.58 ? '#f59e0b' : '#10d981';
+          ctx.fillRect(i * barW + 1, h - bh, Math.max(2, barW - 2), bh);
+        }
+      }
+
+      function drawPpm(t) {
+        const ctx = ppmCtx;
+        const w = ppmW, h = ppmH;
+        if (!w || !h) return;
+
+        let rawL = 0.10, rawR = 0.09;
+        if (state.playing && !state.muted) {
+          let measured = false;
+          if (analyserL && analyserR) {
+            let sL = 0, sR = 0;
+            for (let i = 0; i < freqL.length; i++) { sL += freqL[i]; sR += freqR[i]; }
+            const aL = sL / (freqL.length * 255);
+            const aR = sR / (freqR.length * 255);
+            if (aL > 0.01 || aR > 0.01) {
+              rawL = Math.min(0.97, aL * 2.1 + 0.16);
+              rawR = Math.min(0.97, aR * 2.1 + 0.16);
+              measured = true;
+            }
+          }
+          if (!measured) {
+            rawL = 0.36 + Math.abs(Math.sin(t * 0.0046)) * 0.42;
+            rawR = 0.34 + Math.abs(Math.cos(t * 0.0052)) * 0.42;
+          }
+        } else {
+          rawL = 0.08 + Math.sin(t * 0.0018) * 0.03;
+          rawR = 0.08 + Math.cos(t * 0.0017) * 0.03;
+        }
+
+        levelL += (rawL - levelL) * 0.24;
+        levelR += (rawR - levelR) * 0.24;
+        if (levelL > peakL) { peakL = levelL; holdL = 28; } else if (holdL > 0) holdL--; else peakL = Math.max(levelL, peakL - 0.009);
+        if (levelR > peakR) { peakR = levelR; holdR = 28; } else if (holdR > 0) holdR--; else peakR = Math.max(levelR, peakR - 0.009);
+        el.clipLed.classList.toggle('is-peak', state.playing && !state.muted && (peakL > 0.91 || peakR > 0.91));
+
+        ctx.fillStyle = '#07090d';
+        ctx.fillRect(0, 0, w, h);
+
+        const segs = 28, padTop = 8, padBot = 8;
+        const usableH = h - padTop - padBot;
+        const segGap = 2;
+        const segH = Math.max(2, (usableH - segGap * (segs - 1)) / segs);
+        const gutter = 22;
+        const barW = Math.max(6, Math.floor((w - gutter - 8) / 2));
+        const xL = 4, xR = w - 4 - barW;
+
+        for (let i = 0; i < segs; i++) {
+          const ratio = (i + 1) / segs;
+          const y = h - padBot - (i + 1) * segH - i * segGap;
+          const color = ratio > 0.88 ? '#ef4444' : ratio > 0.72 ? '#f59e0b' : '#10d981';
+          ctx.fillStyle = levelL >= ratio ? color : '#151c26';
+          ctx.fillRect(xL, y, barW, segH);
+          ctx.fillStyle = levelR >= ratio ? color : '#151c26';
+          ctx.fillRect(xR, y, barW, segH);
+        }
+
+        ctx.fillStyle = '#f2f5f9';
+        ctx.fillRect(xL, h - padBot - peakL * usableH, barW, 2);
+        ctx.fillRect(xR, h - padBot - peakR * usableH, barW, 2);
+
+        const marks = [{ l: '0', p: 0.03 }, { l: '-6', p: 0.2 }, { l: '-12', p: 0.4 }, { l: '-24', p: 0.68 }, { l: '-48', p: 0.96 }];
+        ctx.fillStyle = '#7b8ba1';
+        ctx.font = '600 9px "Chivo Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        marks.forEach(m => ctx.fillText(m.l, w / 2, padTop + m.p * usableH));
+      }
+
+      // Detailed stylized world continent & major-island polygons (zero external map deps)
+      const WORLD_CONTINENTS = [
+        // North America + Central America
+        [[-168,66],[-156,71],[-136,70],[-120,69],[-96,68],[-84,64],[-79,53],[-64,60],[-55,52],[-60,46],[-67,45],[-70,42],[-75,35],[-81,25],[-83,29],[-90,29],[-97,26],[-96,19],[-88,21],[-84,10],[-78,8],[-83,9],[-92,15],[-105,20],[-110,24],[-117,32],[-124,41],[-125,49],[-135,57],[-152,60],[-166,60]],
+        // Greenland
+        [[-52,60],[-42,60],[-22,70],[-18,81],[-44,83],[-68,76],[-54,68]],
+        // South America
+        [[-79,9],[-72,11],[-61,10],[-50,1],[-35,-6],[-38,-15],[-42,-23],[-53,-34],[-65,-42],[-68,-55],[-74,-52],[-72,-35],[-71,-18],[-81,-5],[-79,2]],
+        // Europe (mainland + Scandinavia)
+        [[-9,37],[-9,43],[-2,43],[-5,48],[2,51],[8,54],[10,58],[5,61],[12,67],[20,70],[30,70],[32,65],[22,60],[28,60],[21,55],[14,54],[24,46],[30,46],[28,41],[24,38],[16,38],[12,44],[5,43],[0,39],[-5,36]],
+        // UK & Ireland
+        [[-6,50],[1,51],[0,54],[-3,58],[-6,57],[-5,53]],
+        // Africa
+        [[-17,15],[-13,28],[-6,36],[10,37],[12,33],[25,32],[33,31],[39,20],[43,12],[51,12],[45,2],[40,-10],[35,-24],[28,-33],[18,-35],[12,-18],[9,-1],[4,5],[-8,5],[-16,11]],
+        // Madagascar
+        [[44,-25],[49,-12],[50,-16],[47,-25]],
+        // Asia + Middle East + India + SE Asia
+        [[27,41],[41,42],[48,47],[60,55],[68,70],[105,76],[140,73],[174,66],[162,60],[142,54],[136,44],[129,35],[122,31],[120,23],[108,21],[109,12],[103,1],[100,14],[93,21],[87,22],[80,8],[72,21],[66,25],[57,26],[50,29],[59,22],[44,13],[36,28],[35,36]],
+        // Japan
+        [[130,31],[136,34],[141,38],[145,44],[140,42],[136,37],[131,34]],
+        // Indonesia / Maritime SE Asia
+        [[96,5],[105,-6],[115,-8],[119,-2],[112,-1],[104,1]],
+        // Australia
+        [[114,-22],[122,-17],[131,-12],[136,-12],[142,-11],[146,-19],[153,-28],[150,-37],[140,-38],[131,-32],[122,-34],[115,-34],[113,-26]],
+        // New Zealand
+        [[167,-46],[173,-41],[178,-37],[174,-35],[172,-43]]
+      ];
+
+      function drawGeoRadar(t) {
+        const rect = geoCanvas.parentElement.getBoundingClientRect();
+        const w = rect.width, h = rect.height;
+        if (!w || !h) return;
+        const ctx = geoCtx;
+
+        // Deep obsidian ocean backdrop
+        ctx.fillStyle = '#06090e';
+        ctx.fillRect(0, 0, w, h);
+
+        // Equirectangular projection cropped to populated latitudes (+76N..-56S) so continents fill the frame
+        const LAT_MAX = 76;
+        const LAT_MIN = -56;
+        const projX = lon => ((lon + 180) / 360) * w;
+        const projY = lat => ((LAT_MAX - Math.max(LAT_MIN, Math.min(LAT_MAX, lat))) / (LAT_MAX - LAT_MIN)) * h;
+
+        // Subtle lat/lon radar grid
+        ctx.strokeStyle = 'rgba(56, 72, 96, 0.34)';
+        ctx.lineWidth = 1;
+        for (let lon = -120; lon <= 120; lon += 60) {
+          const x = projX(lon);
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        }
+        for (let lat = -30; lat <= 60; lat += 30) {
+          const y = projY(lat);
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+        // Subtle equator accent
+        ctx.strokeStyle = 'rgba(16, 217, 129, 0.16)';
+        ctx.beginPath(); ctx.moveTo(0, projY(0)); ctx.lineTo(w, projY(0)); ctx.stroke();
+
+        // Crisp, unmistakably visible dark-slate continents with signal-emerald coastlines
+        ctx.fillStyle = '#1b2533';
+        ctx.strokeStyle = 'rgba(16, 217, 129, 0.56)';
+        ctx.lineWidth = 1.15;
+        ctx.lineJoin = 'round';
+        for (const poly of WORLD_CONTINENTS) {
+          ctx.beginPath();
+          poly.forEach(([lon, lat], idx) => {
+            const x = projX(lon), y = projY(lat);
+            if (idx === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          });
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        const atlX = projX(-84.39), atlY = projY(33.75);
+
+        // Recent listener cities: subtle amber arcs + amber pins
+        (state.geo?.recentCities || []).forEach(c => {
+          if (typeof c.lat !== 'number' || typeof c.lon !== 'number') return;
+          const x = projX(c.lon), y = projY(c.lat);
+          if (Math.hypot(x - atlX, y - atlY) > 12) {
+            ctx.beginPath();
+            ctx.moveTo(atlX, atlY);
+            ctx.quadraticCurveTo((atlX + x) / 2, Math.min(atlY, y) - 18, x, y);
+            ctx.strokeStyle = 'rgba(245, 158, 11, 0.18)';
+            ctx.lineWidth = 0.9;
+            ctx.stroke();
+          }
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.82)';
+          ctx.beginPath();
+          ctx.arc(x, y, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Live listener cities: glowing crimson arcs + pulsing radar beacons
+        const phase = ((t || 0) % 2200) / 2200;
+        (state.geo?.liveCities || []).forEach(c => {
+          if (typeof c.lat !== 'number' || typeof c.lon !== 'number') return;
+          const x = projX(c.lon), y = projY(c.lat);
+          if (Math.hypot(x - atlX, y - atlY) > 8) {
+            ctx.beginPath();
+            ctx.moveTo(atlX, atlY);
+            ctx.quadraticCurveTo((atlX + x) / 2, Math.min(atlY, y) - 24, x, y);
+            ctx.strokeStyle = 'rgba(239, 68, 68, 0.72)';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
+          if (!reducedMotion) {
+            const ring = 4 + phase * 14;
+            ctx.strokeStyle = `rgba(239, 68, 68, ${(1 - phase) * 0.85})`;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath(); ctx.arc(x, y, ring, 0, Math.PI * 2); ctx.stroke();
+          }
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.28)';
+          ctx.beginPath(); ctx.arc(x, y, 7.5, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath(); ctx.arc(x, y, 3.8, 0, Math.PI * 2); ctx.fill();
+        });
+
+        // Atlanta Studio HQ emerald diamond + label
+        ctx.save();
+        ctx.translate(atlX, atlY);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = '#10d981';
+        ctx.fillRect(-3.5, -3.5, 7, 7);
+        ctx.restore();
+        ctx.fillStyle = '#f2f5f9';
+        ctx.font = '700 9px "Chivo Mono", monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('ATL', atlX + 7, atlY);
+      }
+
+      // =====================================================================
+      // CLOCK & INTERACTIONS
+      // =====================================================================
+      let lastSec = performance.now();
+      function tick(now) {
+        const d = new Date();
+        const ff = String(Math.floor((d.getMilliseconds() / 1000) * 24)).padStart(2, '0');
+        el.smpteClock.textContent =
+          `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}:${ff}`;
+
+        if (now - lastSec >= 1000) {
+          lastSec = now;
+          renderProgress();
+        }
+        drawSpectrum(now);
+        drawPpm(now);
+        drawGeoRadar(now);
+        requestAnimationFrame(tick);
+      }
+
+      el.ch1Btn.addEventListener('click', () => switchChannel(1, { fromUser: true }));
+      el.ch2Btn.addEventListener('click', () => switchChannel(2, { fromUser: true }));
+      el.chSwapBtn.addEventListener('click', () => switchChannel(state.channel === 1 ? 2 : 1, { fromUser: true }));
+      el.tuneMasterBtn.addEventListener('click', toggleTuneIn);
+      el.onAirPill.addEventListener('click', () => { if (!state.playing) startLiveStream(true, false); });
+      el.shareXBtn.addEventListener('click', () => triggerClipAndShare());
+
+      el.scopeModeBtn.addEventListener('click', () => {
+        state.scopeMode = (state.scopeMode + 1) % 2;
+        const lbl = state.scopeMode === 0 ? 'Spectrum' : 'Clean';
+        el.scopeModeLabel.textContent = lbl;
+        el.scopeModeBtn.setAttribute('aria-label', `Audio visualizer mode: ${lbl}`);
+      });
+
+      el.btnModeScript.addEventListener('click', () => {
+        state.centerMode = 'script';
+        el.btnModeScript.classList.add('is-active');
+        el.btnModeScript.setAttribute('aria-selected', 'true');
+        el.btnModeCrew.classList.remove('is-active');
+        el.btnModeCrew.setAttribute('aria-selected', 'false');
+        el.scriptPane.style.display = '';
+        el.crewPane.style.display = 'none';
+      });
+
+      el.btnModeCrew.addEventListener('click', () => {
+        state.centerMode = 'crew';
+        el.btnModeCrew.classList.add('is-active');
+        el.btnModeCrew.setAttribute('aria-selected', 'true');
+        el.btnModeScript.classList.remove('is-active');
+        el.btnModeScript.setAttribute('aria-selected', 'false');
+        el.scriptPane.style.display = 'none';
+        el.crewPane.style.display = '';
+      });
+
+      document.querySelectorAll('[data-react]').forEach(btn => {
+        btn.addEventListener('click', () => sendReaction(btn.dataset.react));
+      });
+
+      el.wireCycleBtn.addEventListener('click', () => {
+        state.wireIdx = (state.wireIdx + 1) % 3;
+        renderWire();
+      });
+
+      el.gainSlider.addEventListener('input', e => {
+        state.volume = Number(e.target.value) / 100;
+        if (state.muted && state.volume > 0) toggleMute();
+        if (!isIosWebKit) audio.volume = state.volume;
+        el.gainReadout.textContent = fmtDb(state.volume);
+      });
+
+      function toggleMute() {
+        state.muted = !state.muted;
+        audio.muted = state.muted;
+        el.muteBtn.classList.toggle('is-muted', state.muted);
+        el.muteBtn.setAttribute('aria-pressed', String(state.muted));
+        el.gainReadout.textContent = fmtDb(state.volume);
+        el.muteIcon.innerHTML = state.muted
+          ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line>'
+          : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>';
+      }
+
+      el.muteBtn.addEventListener('click', toggleMute);
+
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && el.devBaitBackdrop.classList.contains('is-open')) { closeDevBaitModal(); return; }
+        if (e.key === 'Escape' && el.shareBackdrop.classList.contains('is-open')) { closeShareSheet(); return; }
+        if (e.key === 'Escape' && el.libOverlay.classList.contains('is-open')) { closeLibraryCockpit(); return; }
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+        if (e.key === ' ') { e.preventDefault(); toggleTuneIn(); }
+        else if (e.key === 'm' || e.key === 'M') { toggleMute(); }
+        else if (e.key === '1') { switchChannel(1, { fromUser: true }); }
+        else if (e.key === '2') { switchChannel(2, { fromUser: true }); }
+        else if (e.key === 'c' || e.key === 'C') { switchChannel(state.channel === 1 ? 2 : 1, { fromUser: true }); }
+      });
+
+      el.programArt.addEventListener('error', () => { el.programArt.style.opacity = '0'; });
+      el.programArt.addEventListener('load', () => { el.programArt.style.opacity = '1'; });
+      el.hostPic.addEventListener('error', () => { el.hostPic.style.visibility = 'hidden'; });
+      el.hostPic.addEventListener('load', () => { el.hostPic.style.visibility = 'visible'; });
+
+      el.gainReadout.textContent = fmtDb(state.volume);
+      if (state.channel === 2) switchChannel(2, { fromUser: false, skipUrl: true });
+      resizeCanvases();
+      loadCast();
+      pollNowPlaying();
+      pollCh2();
+      pollChat();
+      pollGeo();
+      // Attempt live autoplay immediately on arrival at either station (skipped in ?tv=1 capture mode).
+      if (!isTvMode) {
+        startLiveStream(true, true);
+        if (new URLSearchParams(location.search).get('library') === '1') openLibraryCockpit();
+        try {
+          const savedDbJob = localStorage.getItem('nixfm_devbait_job');
+          if (savedDbJob) startWatchingDevBait(savedDbJob);
+        } catch {}
+      }
+      setInterval(pollNowPlaying, 3000);
+      setInterval(pollCh2, 4000);
+      setInterval(pollChat, 4000);
+      setInterval(pollGeo, 12000);
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>

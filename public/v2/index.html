@@ -1756,6 +1756,7 @@
   body.tv-mode.has-studio-note .shell { grid-template-rows: auto 36px minmax(0, 1fr); }
   body.tv-mode footer.ask-bar,
   body.tv-mode #zenModeBtn,
+  body.tv-mode #newLookReturnBtn,
   body.tv-mode #hdrPerfBtn,
   body.tv-mode #libBtn,
   body.tv-mode #studioLockBtn,
@@ -2879,6 +2880,9 @@
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
         <span class="hide-sm">ZEN</span>
       </button>
+      <a id="newLookReturnBtn" class="pill-btn engine" href="/" title="Switch to the new NIX/FM Broadcast Control Wall UI">
+        <span>NEW LOOK</span>
+      </a>
       <a id="teslaReturnBtn" class="pill-btn perf" href="/tesla" style="display:none" title="Return to NIX/FM Tesla In-Car Cockpit">
         <span>&#128663;</span><span>TESLA</span>
       </a>
@@ -3893,7 +3897,8 @@ const isIosWebKit =
   /iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
   (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
 
-function ensureAudioContext() {
+let ctxAttachArmed = false;
+function ensureAudioContext(fromGesture = false) {
   try {
     if ('audioSession' in navigator && navigator.audioSession) {
       navigator.audioSession.type = 'playback';
@@ -3901,7 +3906,9 @@ function ensureAudioContext() {
   } catch {}
   // Never wrap live streaming <audio> in createMediaElementSource on iOS WebKit / X in-app browser:
   // WebKit suspends/silences MediaElementAudioSourceNode on streams & breaks background/lock-screen audio!
+  // Also never create AudioContext before a user gesture, or autoplay routes into a suspended context (silent).
   if (isIosWebKit) return;
+  if (!fromGesture && !audioCtx) return;
   try {
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -3917,6 +3924,19 @@ function ensureAudioContext() {
   } catch {}
 }
 
+function armAudioCtxAttach() {
+  if (ctxAttachArmed || isIosWebKit || audioCtx) return;
+  ctxAttachArmed = true;
+  const attach = () => {
+    ctxAttachArmed = false;
+    window.removeEventListener('pointerdown', attach, true);
+    window.removeEventListener('keydown', attach, true);
+    if (playing) ensureAudioContext(true);
+  };
+  window.addEventListener('pointerdown', attach, { capture: true });
+  window.addEventListener('keydown', attach, { capture: true });
+}
+
 function armFirstGestureUnlock() {
   if (unlockArmed) return;
   unlockArmed = true;
@@ -3925,8 +3945,13 @@ function armFirstGestureUnlock() {
     window.removeEventListener('pointerdown', unlock, true);
     window.removeEventListener('keydown', unlock, true);
     if (userPaused || playing) return;
-    // Don't double-fire if the user clicked the play orb directly (playBtn click handles it)
-    if (ev?.target && (ev.target === playBtn || playBtn.contains(ev.target))) return;
+    // Don't double-fire if the user clicked play or a channel switcher directly
+    const t = ev?.target;
+    if (t && (
+      t === playBtn || playBtn.contains(t) ||
+      t === document.getElementById('ch1Btn') || document.getElementById('ch1Btn')?.contains(t) ||
+      t === document.getElementById('ch2Btn') || document.getElementById('ch2Btn')?.contains(t)
+    )) return;
     startLiveStream(false);
   };
   window.addEventListener('pointerdown', unlock, { capture: true });
@@ -3939,7 +3964,7 @@ let ch2OnDemand = null; // On-demand CH2 track currently playing (overrides live
 let ch2OnDemandEndedHook = null;
 let activeChannel = (() => {
   const sp = new URLSearchParams(location.search);
-  return (location.pathname.startsWith('/omarchy') || sp.get('ch') === '2' || sp.has('bside') || sp.has('track')) ? 2 : 1;
+  return (location.pathname.startsWith('/omarchy') || location.pathname.startsWith('/classic/omarchy') || sp.get('ch') === '2' || sp.has('bside') || sp.has('track')) ? 2 : 1;
 })();
 
 function getActiveStreamPath() {
@@ -3995,14 +4020,40 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+// Cross-tab audio mutex: prevents CH 1 Talk + CH 2 Music overlapping across open NIX/FM tabs
+const AUDIO_TAB_ID = 'classic-' + Math.random().toString(36).slice(2, 10) + '-' + Date.now();
+const audioBus = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('nixfm-audio-owner') : null;
+function claimAudioOwnership() {
+  const payload = { type: 'claim', owner: AUDIO_TAB_ID, ch: activeChannel, ts: Date.now() };
+  try { audioBus?.postMessage(payload); } catch {}
+  try { localStorage.setItem('nixfm_audio_owner', JSON.stringify(payload)); } catch {}
+}
+function handleOtherTabAudio(ownerId) {
+  if (!ownerId || ownerId === AUDIO_TAB_ID) return;
+  if (playing) togglePlay();
+  else if (audio.src) { try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch {} }
+}
+if (audioBus) {
+  audioBus.onmessage = (ev) => { if (ev?.data?.type === 'claim') handleOtherTabAudio(ev.data.owner); };
+}
+window.addEventListener('storage', (ev) => {
+  if (ev.key !== 'nixfm_audio_owner' || !ev.newValue) return;
+  try { const m = JSON.parse(ev.newValue); if (m?.type === 'claim') handleOtherTabAudio(m.owner); } catch {}
+});
+window.addEventListener('pagehide', () => {
+  try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch {}
+});
+
 function startLiveStream(isAuto = false) {
   if (playing && !audio.paused && !audio.ended) return;
   if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
   if (!isAuto) userPaused = false;
-  ensureAudioContext();
+  claimAudioOwnership();
+  ensureAudioContext(!isAuto);
   const wantPath = getActiveStreamPath();
   const isOnDemand = Boolean(activeChannel === 2 && ch2OnDemand && ch2OnDemand.audioUrl);
   if (!audio.src || !audio.src.includes(wantPath) || audio.ended || audio.error) {
+    try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch {}
     audio.src = isOnDemand ? wantPath : (wantPath + '?ts=' + Date.now());
   }
   audio.play().then(() => {
@@ -4010,6 +4061,7 @@ function startLiveStream(isAuto = false) {
     reconnectAttempt = 0;
     syncPlayButtons();
     autoplayHint?.classList.remove('show');
+    if (isAuto && !audioCtx) armAudioCtxAttach();
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
   }).catch(() => {
     playing = false;
@@ -8249,7 +8301,10 @@ loadCast().then(() => {
     if (ch2VolSlider && volSlider) ch2VolSlider.value = volSlider.value;
 
     if (!opts.skipUrl) {
-      const targetUrl = activeChannel === 2 ? getCh2TargetUrl() : '/';
+      const onClassic = location.pathname === '/classic' || location.pathname.startsWith('/classic/');
+      const targetUrl = onClassic
+        ? (activeChannel === 2 ? '/classic/omarchy' : '/classic')
+        : (activeChannel === 2 ? getCh2TargetUrl() : '/');
       try { history.replaceState(null, '', targetUrl); } catch {}
     }
 
@@ -8260,6 +8315,7 @@ loadCast().then(() => {
     if (changed && playing) {
       const mySeq = ++channelSwitchSeq;
       if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+      ensureAudioContext(true);
       audio.pause();
       const targetSrc = getActiveStreamPath();
       audio.src = (activeChannel === 2 && ch2OnDemand) ? targetSrc : (targetSrc + '?ts=' + Date.now());
@@ -8272,6 +8328,10 @@ loadCast().then(() => {
         playing = false;
         syncPlayButtons();
       });
+    } else if (!opts.skipUrl && !playing) {
+      ++channelSwitchSeq;
+      audio.src = '';
+      startLiveStream(false);
     } else if (changed && !playing) {
       ++channelSwitchSeq;
       audio.src = '';
@@ -8327,9 +8387,10 @@ loadCast().then(() => {
     ch2OnDemand = item;
     userPaused = false;
     if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
-    ensureAudioContext();
+    ensureAudioContext(true);
     const mySeq = ++channelSwitchSeq;
-    audio.pause();
+    claimAudioOwnership();
+    try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch {}
     audio.src = item.audioUrl;
     audio.currentTime = 0;
     lastCh2MediaKey = '';
@@ -8365,8 +8426,9 @@ loadCast().then(() => {
       userPaused = false;
       const mySeq = ++channelSwitchSeq;
       if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
-      ensureAudioContext();
-      audio.pause();
+      ensureAudioContext(true);
+      claimAudioOwnership();
+      try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch {}
       audio.src = '/omarchy.mp3?ts=' + Date.now();
       audio.play().then(() => {
         if (mySeq !== channelSwitchSeq) return;

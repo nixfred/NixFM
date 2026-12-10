@@ -2481,7 +2481,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
 
         // If the listener asked about a specific public Fred webpage/URL, live-fetch it and make IT
         // the primary ground truth (dropping noisy unrelated RAG chunks so hosts answer about THAT page!).
-        const mentionedM = /\b((?:[a-z0-9-]+\.)?nixfred\.(?:com|cloud|tech)(?:\/[a-z0-9._~/%-]*)?|(?:blip\.technology|infomarchy\.io|playsigkill\.com|cognition-mesh\.com|myowndatacenter\.com|oatlug\.org|omadesign\.app|blamethe\.tech|ddnfg\.com|nixnet\.dev|haeb\.org|skywalrus\.net|omarchy\.builders)(?:\/[a-z0-9._~/%-]*)?|github\.com\/nixfred(?:\/[a-z0-9._-]+)?)\b/i.exec(
+        const mentionedM = /\b((?:[a-z0-9-]+\.)?nixfred\.(?:com|cloud|tech)(?:\/[a-z0-9._~/%-]*)?|(?:blip\.technology|infomarchy\.io|playsigkill\.com|cognitionmesh\.ai|cognition-mesh\.com|myowndatacenter\.com|oatlug\.org|omadesign\.app|blamethe\.tech|ddnfg\.com|nixnet\.dev|haeb\.org|skywalrus\.net|omarchy\.builders)(?:\/[a-z0-9._~/%-]*)?|github\.com\/nixfred(?:\/[a-z0-9._-]+)?)\b/i.exec(
           screened.question,
         );
         if (mentionedM) {
@@ -4229,11 +4229,28 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
     }
 
     const hostHeader = (req.headers.get('host') || '').toLowerCase();
-    // NIX/FM 2.0 is now the live default on both radio.nixfred.com and nixfm.nixfred.com!
-    // Legacy v1 remains preserved at /v1 for reference.
+
+    // Broadcast Control Wall (new.html) is now the live default on / and /omarchy!
+    // Classic NIX/FM 2.0 UI remains 1-click accessible at /classic (and stays active for ?tv=1 encoders & /performance).
+    const isClassicPath =
+      path === '/classic' ||
+      path === '/classic/' ||
+      path === '/classic/omarchy' ||
+      path === '/classic/omarchy/';
+    const isPerfPath = path === '/performance' || path === '/performance/';
+    const isTvCapture = url.searchParams.get('tv') === '1';
+    const isNewAlias =
+      path === '/new' ||
+      path === '/new/' ||
+      path === '/new/omarchy' ||
+      path === '/new/omarchy/';
     const isOmarchyPath =
       path === '/omarchy' ||
       path === '/omarchy/' ||
+      path === '/new/omarchy' ||
+      path === '/new/omarchy/' ||
+      path === '/classic/omarchy' ||
+      path === '/classic/omarchy/' ||
       /^\/omarchy\/\d{1,2}\/?$/.test(path) ||
       /^\/omarchy\/bside\/\d{1,2}\/?$/.test(path);
     const isV2Route =
@@ -4243,8 +4260,9 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       path === '/v2/' ||
       path === '/tesla' ||
       path === '/tesla/' ||
-      path === '/performance' ||
-      path === '/performance/' ||
+      isClassicPath ||
+      isPerfPath ||
+      isNewAlias ||
       isOmarchyPath;
 
     if (isV2Route) {
@@ -4267,7 +4285,8 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           }
           return new Response(null, { status: 302, headers: redirHeaders });
         }
-        const uiFile = teslaDecision.serveTesla ? 'tesla.html' : 'index.html';
+        const useClassicUi = isClassicPath || isPerfPath || isTvCapture || url.searchParams.get('ui') === 'classic';
+        const uiFile = teslaDecision.serveTesla ? 'tesla.html' : (useClassicUi ? 'index.html' : 'new.html');
         const html = await readFile(join(PUBLIC_DIR, 'v2', uiFile), 'utf8');
         const seg = current.segment;
         const defaultOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
@@ -4355,7 +4374,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           'Vary': 'User-Agent, Cookie, Sec-CH-UA-Model',
           'Accept-CH': 'Sec-CH-UA-Model, Sec-CH-UA-Full-Version-List, Sec-CH-UA-Platform',
           'X-Robots-Tag': 'all',
-          'X-NixFM-UI': teslaDecision.serveTesla ? 'tesla' : 'desktop',
+          'X-NixFM-UI': teslaDecision.serveTesla ? 'tesla' : (useClassicUi ? 'classic' : 'broadcast-monitor'),
         };
         if (teslaDecision.detected.isTesla) {
           resHeaders['X-NixFM-Tesla-Detected'] = teslaDecision.detected.firmware || '1';
