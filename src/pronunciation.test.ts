@@ -210,5 +210,8 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
     expect(line).toContain('P S');
     expect(line).toContain('uhh');
     expect(line).not.toMatch(/\b(?:Xlr|Ipp|Ipc|Pcl|Ps|uhg)\b/);
+    const camel = prepareForTts('Check endSec and queuedLeadSec cleanly.', 'anna');
+    expect(camel).toContain('end seconds');
+    expect(camel).toContain('queued lead seconds');
   });
 });

@@ -524,7 +524,7 @@ export class GimmickEngine {
     const unairedRematches = this.state.activeDeck.filter(
       (g) => !g.airedAt && /\(wave\s+\d+\s+rematch\)/i.test(g.title),
     );
-    if (unairedRematches.length < 5) return 0;
+    if (unairedRematches.length < 2) return 0;
 
     const wave = this.state.wave;
     const airedSlots = this.state.activeDeck.filter((g) => Boolean(g.airedAt));

@@ -618,7 +618,7 @@ export function expandUnknownCodeIdentifiers(text: string): string {
         const low = p.toLowerCase();
         if (low === 'sfx') return 'S F X';
         if (low === 'url' || low === 'urls') return low === 'urls' ? 'U R Ls' : 'U R L';
-        if (low === 'sec') return 'sec';
+        if (low === 'sec') return 'seconds';
         if (low === 'id') return 'I D';
         return low;
       });
