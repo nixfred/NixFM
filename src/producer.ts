@@ -1770,13 +1770,6 @@ async function buildStationDeepDiveSegment(
     lines: timeline,
   };
   await writeFileAtomic(join(targetDir, `${id}.json`), JSON.stringify(meta, null, 2));
-  if (topic.kind !== 'chat-buzz' && liveChatWeave?.messages.length) {
-    void notifyChatOnAir(
-      liveChatWeave.messages.map((m) => m.id),
-      id,
-      segTitle,
-    );
-  }
   ingestSegmentToRgms(meta);
   console.log(
     `[producer] built HAND-CRAFTED DEEP DIVE (${episode.partNumber}/${episode.totalParts}) ${id} (${durationSec.toFixed(1)}s, ${turnCount} turns, ${sfxCount} SFX, voices=${host1.name}:${host1.voice} + ${host2.name}:${host2.voice}) — ${episode.title}`,
