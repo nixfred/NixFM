@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   buildDevBaitXShareUrl,
   isValidDevBaitId,
+  listRecentDevBait,
   parseGitHubRepoUrl,
   readDevBaitStatus,
   sanitizeUntrustedRepoText,
@@ -87,6 +88,9 @@ describe('DEV BAIT! Drop Your Repo URL parsing, security & status store', () => 
       expect(updated?.status).toBe('ready');
       const loaded = await readDevBaitStatus(dir, id);
       expect(loaded?.clipId).toBe('clip-003700-devbait');
+      const recent = await listRecentDevBait(dir, 5);
+      expect(recent.length).toBe(1);
+      expect(recent[0]?.id).toBe(id);
 
       const share = buildDevBaitXShareUrl('nixfred/NixFM', 'https://radio.nixfred.com/clip/clip-003700-devbait');
       expect(share).toContain('https://x.com/intent/post?text=');

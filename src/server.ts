@@ -10,6 +10,7 @@ import {
   buildDevBaitXShareUrl,
   fetchGitHubRepoBrief,
   isValidDevBaitId,
+  listRecentDevBait,
   parseGitHubRepoUrl,
   readDevBaitStatus,
   sanitizeUntrustedRepoText,
@@ -1480,6 +1481,22 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       geoAtlas.recordVisit(req, peerIp, verifiedFred, ch, 90 * 60_000);
       return new Response(null, { status: 204 });
     }
+    if (path === '/internal/multistream-heartbeat' && req.method === 'POST') {
+      const isLarryHost = normalizedPeer === '10.0.0.128' || isLoopbackPeer;
+      if (isFromPublicEdge(req) || !isLarryHost) {
+        return new Response('Not found', { status: 404 });
+      }
+      try {
+        const body = (await req.json()) as Record<string, unknown>;
+        const payload = { ...body, receivedAt: new Date().toISOString() };
+        const hbPath = join(STATE_DIR, 'multistream-heartbeat.json');
+        await writeFile(`${hbPath}.tmp`, JSON.stringify(payload, null, 2));
+        await rename(`${hbPath}.tmp`, hbPath);
+        return Response.json({ ok: true });
+      } catch {
+        return Response.json({ ok: false, error: 'Invalid heartbeat payload' }, { status: 400 });
+      }
+    }
     if (path.startsWith('/internal/') && (isFromPublicEdge(req) || !isLoopbackPeer)) {
       return new Response('Not found', { status: 404 });
     }
@@ -2880,6 +2897,8 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           repoFullName: brief.fullName,
           repoUrl: brief.canonicalUrl,
           slug: parsed.slug,
+          stars: brief.stars,
+          primaryLanguage: brief.primaryLanguage,
           status: 'queued',
           stageLabel: `Queued on Priority Line — Larry is grabbing ${brief.fullName} next!`,
           libraryUrl: `${publicOrigin}/library`,
@@ -2940,6 +2959,11 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           { status: isClientErr ? 400 : 500, headers: CORS_HEADERS },
         );
       }
+    }
+
+    if (path === '/api/dev-bait/recent' && req.method === 'GET') {
+      const items = await listRecentDevBait(STATE_DIR, 10);
+      return Response.json({ ok: true, items }, { headers: { ...CORS_HEADERS, 'Cache-Control': 'no-store' } });
     }
 
     if (path.startsWith('/api/dev-bait/status/') && req.method === 'GET') {
@@ -3186,7 +3210,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
 
     if (path === '/api/v2/telemetry' && req.method === 'GET') {
       const mossUrl = (process.env.MOSS_URL || 'http://10.0.0.201:7860').replace(/\/+$/, '');
-      const [ollamaPs, mossOk, comfyStats, artTel, pipeOdo] = await Promise.all([
+      const [ollamaPs, mossOk, comfyStats, artTel, pipeOdo, multistreamHb] = await Promise.all([
         fetch(`${OLLAMA_URL}/api/ps`, { signal: AbortSignal.timeout(1500) })
           .then((r) => (r.ok ? r.json() : null))
           .catch(() => null),
@@ -3200,6 +3224,9 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           .then((s) => JSON.parse(s))
           .catch(() => null),
         readPipelineAndOdometer(),
+        readFile(join(STATE_DIR, 'multistream-heartbeat.json'), 'utf8')
+          .then((s) => JSON.parse(s))
+          .catch(() => null),
       ]);
       const models = Array.isArray((ollamaPs as any)?.models)
         ? (ollamaPs as any).models.map((m: any) => ({
@@ -3233,6 +3260,14 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
             mastering: 'EBU R128 (-16 LUFS / -1.5 dBTP, 192 kbps stereo)',
           },
           geoStats: geoAtlas.getSnapshot().stats,
+          multistream: multistreamHb
+            ? {
+                ...multistreamHb,
+                heartbeatAgeSec: multistreamHb.receivedAt
+                  ? Math.max(0, Math.round((Date.now() - Date.parse(multistreamHb.receivedAt)) / 1000))
+                  : null,
+              }
+            : null,
         },
         { headers: CORS_HEADERS },
       );
@@ -3530,6 +3565,34 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         console.error('[on-air] parse error:', (err as Error).message);
       }
       return Response.json({ ok: true });
+    }
+
+    // Loopback-only internal hook called by producer when listener chat messages are woven into a show:
+    // stamps those bubbles ON AIR with a shareable clip URL so listeners see their line land live!
+    if (path === '/internal/chat/on-air' && req.method === 'POST') {
+      try {
+        const body = (await req.json()) as {
+          messageIds?: number[];
+          segmentId?: string;
+          title?: string;
+        };
+        const ids = Array.isArray(body?.messageIds) ? body.messageIds : [];
+        const segmentId = String(body?.segmentId || '').trim();
+        const title = String(body?.title || '').trim();
+        if (!ids.length || !segmentId) {
+          return Response.json({ ok: false, error: 'Missing messageIds or segmentId' }, { status: 400 });
+        }
+        const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
+        let clipUrl = `${publicOrigin}/library`;
+        try {
+          const clip = await clipEngine.createOrGetClip(segmentId);
+          if (clip?.clipId) clipUrl = `${publicOrigin}/clip/${clip.clipId}`;
+        } catch {}
+        const res = listenerChat.markOnAir(ids, { segmentId, title, clipUrl });
+        return Response.json({ ok: true, ...res, clipUrl });
+      } catch (err) {
+        return Response.json({ ok: false, error: (err as Error).message }, { status: 400 });
+      }
     }
 
     // Loopback-only internal hook called by producer right after finishing a Dev Bait segment:

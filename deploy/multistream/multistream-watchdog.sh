@@ -190,3 +190,58 @@ if [[ "${X_LIVE_ENABLED:-0}" == "1" && -n "${X_STREAM_KEY:-}" ]]; then
     fi
   fi
 fi
+
+# Push read-only Multistream Heartbeat to VM 130 so Hex Perf displays live YT/X/HLS telemetry
+python3 - << 'PYEOF' 2>/dev/null || true
+import json, os, subprocess, time, urllib.request
+
+def rdj(p):
+    try: return json.load(open(p))
+    except: return {}
+
+def rd_bytes(p):
+    try:
+        parts = open(p).read().strip().split()
+        return int(parts[1]) if len(parts) >= 2 else 0
+    except: return 0
+
+def file_age(p):
+    try: return max(0, int(time.time() - os.path.getmtime(p)))
+    except: return None
+
+def svc_active(u):
+    r = subprocess.run(["systemctl", "is-active", u], capture_output=True, text=True)
+    return r.stdout.strip() == "active"
+
+yt_st = rdj("/var/lib/nixfm-multistream/yt-live-state.json")
+x_st = rdj("/var/lib/nixfm-multistream/x-live-state.json")
+payload = {
+    "updatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    "youtube": {
+        "active": svc_active("nixfm-youtube.service"),
+        "phase": yt_st.get("phase") or ("streaming" if svc_active("nixfm-youtube.service") else "stopped"),
+        "bytesAcked": rd_bytes("/var/lib/nixfm-multistream/youtube.bytes"),
+    },
+    "xLive": {
+        "active": svc_active("nixfm-x-live.service"),
+        "phase": x_st.get("phase") or "unknown",
+        "enabled": bool(x_st.get("enabled")),
+        "bytesAcked": rd_bytes("/var/lib/nixfm-multistream/xlive.bytes"),
+    },
+    "ch1Hls": {
+        "active": svc_active("nixfm-ch1-hls.service"),
+        "ageSec": file_age("/dev/shm/nixfm-hls/ch1/stream.m3u8"),
+    },
+    "ch2Hls": {
+        "active": svc_active("nixfm-ch2-hls.service"),
+        "ageSec": file_age("/dev/shm/nixfm-hls/ch2/stream.m3u8"),
+    },
+}
+req = urllib.request.Request(
+    "http://10.0.0.46:7700/internal/multistream-heartbeat",
+    data=json.dumps(payload).encode("utf-8"),
+    headers={"Content-Type": "application/json"},
+    method="POST",
+)
+urllib.request.urlopen(req, timeout=4).read()
+PYEOF

@@ -288,6 +288,19 @@ describe('ListenerChatStore (NIX/FM 2.0 Live Listener Chat)', () => {
       });
       expect(goodUnsend.ok && goodUnsend.deleted).toBe(true);
       expect(reloaded.list().messages.length).toBe(1);
+
+      // On-Air Receipt stamping + persistence across reload
+      const stamped = reloaded.markOnAir([p1.message.id], {
+        segmentId: '016100-talk-test',
+        title: 'Local AI Benchmarks',
+        clipUrl: 'https://radio.nixfred.com/clip/clip-16100',
+      });
+      expect(stamped.updated).toBe(1);
+      await reloaded.flush();
+      const reloaded2 = new ListenerChatStore(dir);
+      await reloaded2.load();
+      expect(reloaded2.list().messages[0]!.onAir?.clipUrl).toBe('https://radio.nixfred.com/clip/clip-16100');
+      expect(reloaded2.list().messages[0]!.onAir?.title).toBe('Local AI Benchmarks');
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

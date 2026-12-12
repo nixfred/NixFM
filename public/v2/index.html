@@ -3555,6 +3555,30 @@
           <span class="po-k">Global Listener Reach</span>
         </div>
       </div>
+
+      <!-- ROW 4: MULTISTREAM HEARTBEAT (READ-ONLY TELEMETRY FROM LARRY) -->
+      <div class="perf-odo-strip" id="perfMsStrip" style="margin-top:10px">
+        <div class="po-card">
+          <span id="msYtVal" class="po-v" style="color:var(--mint)">--</span>
+          <span class="po-k">YouTube Live Relay</span>
+        </div>
+        <div class="po-card">
+          <span id="msXVal" class="po-v" style="color:var(--teal)">--</span>
+          <span class="po-k">X Live Relay</span>
+        </div>
+        <div class="po-card">
+          <span id="msCh1Val" class="po-v">--</span>
+          <span class="po-k">CH 1 HLS Segment Age</span>
+        </div>
+        <div class="po-card">
+          <span id="msCh2Val" class="po-v">--</span>
+          <span class="po-k">CH 2 HLS Segment Age</span>
+        </div>
+        <div class="po-card">
+          <span id="msHbVal" class="po-v" style="color:var(--amber)">--</span>
+          <span class="po-k">Larry Watchdog Heartbeat</span>
+        </div>
+      </div>
     </div>
 
     <div class="perf-mob-foot">
@@ -5510,6 +5534,22 @@ async function refreshPerfCockpit() {
     document.getElementById('poSegs').textContent = String(odo.totalSegmentsBuilt || 0);
     const gs = d.geoStats || {};
     document.getElementById('poGeo').textContent = `${gs.uniqueCities || 1} Cities · ${gs.uniqueCountries || 1} Countries`;
+
+    // Multistream Heartbeat (read-only YT / X / HLS telemetry pushed from larry)
+    const ms = d.multistream;
+    if (ms) {
+      const ytMb = Math.round(Number(ms.youtube?.bytesAcked || 0) / 1048576);
+      const ytEl = document.getElementById('msYtVal');
+      if (ytEl) ytEl.textContent = ms.youtube?.active ? `${String(ms.youtube.phase || 'LIVE').toUpperCase()} · ${ytMb} MB` : 'OFFLINE';
+      const xEl = document.getElementById('msXVal');
+      if (xEl) xEl.textContent = ms.xLive?.active ? String(ms.xLive.phase || 'LIVE').toUpperCase() : 'OFFLINE';
+      const c1El = document.getElementById('msCh1Val');
+      if (c1El) c1El.textContent = ms.ch1Hls?.ageSec != null ? `${ms.ch1Hls.ageSec}s ago` : (ms.ch1Hls?.active ? 'ACTIVE' : 'OFFLINE');
+      const c2El = document.getElementById('msCh2Val');
+      if (c2El) c2El.textContent = ms.ch2Hls?.ageSec != null ? `${ms.ch2Hls.ageSec}s ago` : (ms.ch2Hls?.active ? 'ACTIVE' : 'OFFLINE');
+      const hbEl = document.getElementById('msHbVal');
+      if (hbEl) hbEl.textContent = ms.heartbeatAgeSec != null ? `${ms.heartbeatAgeSec}s ago` : 'LIVE';
+    }
   } catch {}
 }
 

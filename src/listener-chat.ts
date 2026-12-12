@@ -33,6 +33,13 @@ export interface ChatReactionView {
   mine: boolean;
 }
 
+export interface ChatOnAirReceipt {
+  at: string;
+  segmentId: string;
+  title: string;
+  clipUrl: string | null;
+}
+
 interface StoredListenerChatMessage {
   id: number;
   ts: string;
@@ -45,6 +52,7 @@ interface StoredListenerChatMessage {
   reactions?: Record<string, string[]>;
   editedAt?: string | null;
   pinned?: boolean;
+  onAir?: ChatOnAirReceipt | null;
   ownerKey?: string;
 }
 
@@ -60,6 +68,7 @@ export interface ListenerChatMessage {
   reactions: ChatReactionView[];
   editedAt: string | null;
   pinned: boolean;
+  onAir: ChatOnAirReceipt | null;
   isMine: boolean;
 }
 
@@ -179,6 +188,7 @@ function serializeMessage(m: StoredListenerChatMessage, viewerHash = ''): Listen
     reactions: serializeReactions(m.reactions, viewerHash),
     editedAt: m.editedAt || null,
     pinned: Boolean(m.pinned),
+    onAir: m.onAir ? { at: m.onAir.at, segmentId: m.onAir.segmentId, title: m.onAir.title, clipUrl: m.onAir.clipUrl || null } : null,
     isMine: Boolean(viewerHash && m.ownerKey && m.ownerKey === viewerHash),
   };
 }
@@ -243,6 +253,16 @@ export class ListenerChatStore {
             source: normalizeChatSource(m.source),
             verifiedFred: Boolean(m.verifiedFred),
             ...(replyTo ? { replyTo } : {}),
+            ...(m.onAir && typeof m.onAir === 'object' && typeof (m.onAir as any).segmentId === 'string'
+              ? {
+                  onAir: {
+                    at: typeof (m.onAir as any).at === 'string' ? (m.onAir as any).at : new Date().toISOString(),
+                    segmentId: cleanChatField((m.onAir as any).segmentId, 96),
+                    title: cleanChatField((m.onAir as any).title, 140),
+                    clipUrl: typeof (m.onAir as any).clipUrl === 'string' ? cleanChatField((m.onAir as any).clipUrl, 200) : null,
+                  },
+                }
+              : {}),
             ...(Object.keys(reactions).length > 0 ? { reactions } : {}),
             ...(typeof m.editedAt === 'string' && m.editedAt ? { editedAt: m.editedAt } : {}),
             ...(m.pinned ? { pinned: true } : {}),
@@ -604,6 +624,32 @@ export class ListenerChatStore {
     this.rev += 1;
     this.queuePersist();
     return { ok: true, pinned: nextPinned ? serializeMessage(msg, viewerHash) : null, rev: this.rev };
+  }
+
+  markOnAir(
+    ids: number[],
+    receipt: { segmentId: string; title: string; clipUrl?: string | null; at?: string },
+  ): { updated: number; rev: number } {
+    const idSet = new Set(ids.map((n) => Math.floor(Number(n))).filter((n) => Number.isFinite(n) && n >= 1));
+    if (idSet.size === 0 || !receipt.segmentId) return { updated: 0, rev: this.rev };
+    const cleanReceipt: ChatOnAirReceipt = {
+      at: receipt.at || new Date().toISOString(),
+      segmentId: cleanChatField(receipt.segmentId, 96),
+      title: cleanChatField(receipt.title, 140),
+      clipUrl: receipt.clipUrl ? cleanChatField(receipt.clipUrl, 200) : null,
+    };
+    let updated = 0;
+    for (const m of this.messages) {
+      if (idSet.has(m.id)) {
+        m.onAir = cleanReceipt;
+        updated += 1;
+      }
+    }
+    if (updated > 0) {
+      this.rev += 1;
+      this.queuePersist();
+    }
+    return { updated, rev: this.rev };
   }
 
   deleteMessage(id: number): boolean {

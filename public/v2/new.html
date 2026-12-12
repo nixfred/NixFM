@@ -2009,7 +2009,99 @@
       margin-top: 6px;
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 5px;
+    }
+
+    .chat-msg.is-on-air {
+      border-left: 2px solid var(--signal);
+      background: rgba(16, 217, 129, 0.08);
+    }
+
+    .chat-onair-pill {
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #04130c;
+      background: var(--signal);
+      text-decoration: none;
+    }
+
+    .chat-onair-pill:hover {
+      filter: brightness(1.08);
+    }
+
+    .db-hof-wrap {
+      border-top: 1px solid var(--mullion);
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .db-hof-head {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--signal);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .db-hof-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 170px;
+      overflow-y: auto;
+    }
+
+    .db-hof-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      background: var(--bay);
+      border: 1px solid var(--mullion);
+      font-size: 12px;
+    }
+
+    .db-hof-info {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .db-hof-repo {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--ink-primary);
+      text-decoration: none;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .db-hof-meta {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-secondary);
+    }
+
+    .db-hof-acts {
+      display: flex;
+      gap: 5px;
+      flex-shrink: 0;
     }
 
     .chat-react-btn {
@@ -2806,6 +2898,13 @@
           <button type="button" id="shareNativeBtn" class="share-act" style="display:none">System Share</button>
         </div>
         <div id="shareSheetStatus" class="share-status" role="status" aria-live="polite"></div>
+        <div id="dbHofWrap" class="db-hof-wrap">
+          <div class="db-hof-head">
+            <span>Dev Bait Hall of Fame</span>
+            <span id="dbHofCount" class="tab-num">0 REVIEWED</span>
+          </div>
+          <div id="dbHofList" class="db-hof-list"></div>
+        </div>
         <div class="share-streams">
           <span>DIRECT STREAMS</span>
           <div class="share-stream-links">
@@ -2852,6 +2951,13 @@
           </div>
           <div id="dbProgLabel" class="devbait-prog-label"></div>
           <div id="dbReadyActs" class="devbait-live-acts"></div>
+        </div>
+        <div id="dbHofWrap" class="db-hof-wrap">
+          <div class="db-hof-head">
+            <span>Dev Bait Hall of Fame</span>
+            <span id="dbHofCount" class="tab-num">0 REVIEWED</span>
+          </div>
+          <div id="dbHofList" class="db-hof-list"></div>
         </div>
         <div class="share-streams">
           <span>DROP REPO IN CHAT ANYTIME</span>
@@ -3118,6 +3224,8 @@
         dbSt2: document.getElementById('dbSt2'),
         dbSt3: document.getElementById('dbSt3'),
         dbSt4: document.getElementById('dbSt4'),
+        dbHofList: document.getElementById('dbHofList'),
+        dbHofCount: document.getElementById('dbHofCount'),
         libOverlay: document.getElementById('libOverlay'),
         libFrame: document.getElementById('libFrame'),
         libBackTop: document.getElementById('libBackTop'),
@@ -3831,7 +3939,7 @@
 
         msgs.slice(-40).reverse().forEach(m => {
           const card = document.createElement('article');
-          card.className = 'chat-msg' + (m.verifiedFred ? ' is-fred' : '');
+          card.className = 'chat-msg' + (m.verifiedFred ? ' is-fred' : '') + (m.onAir ? ' is-on-air' : '');
           const meta = document.createElement('div');
           meta.className = 'chat-meta';
           const author = document.createElement('span');
@@ -3858,6 +3966,18 @@
             btn.addEventListener('click', () => reactChat(m.id, em));
             reacts.appendChild(btn);
           });
+          if (m.onAir) {
+            const pill = document.createElement('a');
+            pill.className = 'chat-onair-pill';
+            pill.href = m.onAir.clipUrl || '/library';
+            if (m.onAir.clipUrl && !m.onAir.clipUrl.endsWith('/library')) {
+              pill.target = '_blank';
+              pill.rel = 'noopener noreferrer';
+            }
+            pill.title = m.onAir.title ? `Aired in: ${m.onAir.title}` : 'Comment aired on NIX/FM';
+            pill.textContent = m.onAir.clipUrl && !m.onAir.clipUrl.endsWith('/library') ? 'ON AIR · CLIP ↗' : 'ON AIR';
+            reacts.appendChild(pill);
+          }
 
           card.append(meta, body, reacts);
           el.chatList.appendChild(card);
@@ -4234,8 +4354,79 @@
       let dbPollTimer = null;
       let dbActiveJobId = null;
 
+      async function loadDevBaitHallOfFame() {
+        if (!el.dbHofList || !el.dbHofCount) return;
+        try {
+          const r = await fetch('/api/dev-bait/recent', { cache: 'no-store' });
+          if (!r.ok) return;
+          const d = await r.json();
+          const items = Array.isArray(d.items) ? d.items : [];
+          el.dbHofCount.textContent = `${items.length} REVIEWED`;
+          el.dbHofList.textContent = '';
+          if (!items.length) {
+            const empty = document.createElement('div');
+            empty.className = 'db-hof-meta';
+            empty.textContent = 'No repos in the Hall of Fame yet. Drop the first GitHub repo above!';
+            el.dbHofList.appendChild(empty);
+            return;
+          }
+          items.slice(0, 6).forEach(it => {
+            const row = document.createElement('div');
+            row.className = 'db-hof-row';
+            const info = document.createElement('div');
+            info.className = 'db-hof-info';
+            const repoLink = document.createElement('a');
+            repoLink.className = 'db-hof-repo';
+            repoLink.href = it.repoUrl || `https://github.com/${it.repoFullName}`;
+            repoLink.target = '_blank';
+            repoLink.rel = 'noopener noreferrer';
+            repoLink.textContent = it.repoFullName || it.slug || 'GitHub Repo';
+            const meta = document.createElement('div');
+            meta.className = 'db-hof-meta tab-num';
+            const parts = [];
+            if (typeof it.stars === 'number') parts.push(`★ ${it.stars}`);
+            if (it.primaryLanguage) parts.push(it.primaryLanguage);
+            if (it.durationSec) parts.push(`${Math.round(it.durationSec / 60)}m`);
+            parts.push(it.status === 'ready' ? 'READY' : String(it.status || 'QUEUED').toUpperCase());
+            meta.textContent = parts.join(' · ');
+            info.append(repoLink, meta);
+
+            const acts = document.createElement('div');
+            acts.className = 'db-hof-acts';
+            if (it.downloadUrl) {
+              const mp4 = document.createElement('a');
+              mp4.className = 'share-mini-link';
+              mp4.href = it.downloadUrl;
+              mp4.textContent = 'MP4';
+              acts.appendChild(mp4);
+            }
+            if (it.xShareUrl) {
+              const xBtn = document.createElement('a');
+              xBtn.className = 'share-mini-link';
+              xBtn.href = it.xShareUrl;
+              xBtn.target = '_blank';
+              xBtn.rel = 'noopener noreferrer';
+              xBtn.textContent = 'X';
+              acts.appendChild(xBtn);
+            }
+            if (it.clipUrl) {
+              const cl = document.createElement('a');
+              cl.className = 'share-mini-link';
+              cl.href = it.clipUrl;
+              cl.target = '_blank';
+              cl.rel = 'noopener noreferrer';
+              cl.textContent = 'CLIP';
+              acts.appendChild(cl);
+            }
+            row.append(info, acts);
+            el.dbHofList.appendChild(row);
+          });
+        } catch {}
+      }
+
       function openDevBaitModal() {
         el.devBaitBackdrop.classList.add('is-open');
+        loadDevBaitHallOfFame();
         el.dbRepoInput.focus();
       }
 

@@ -4,7 +4,7 @@
 // the real README, stack, and recent commits, save it permanently to the Broadcast Library,
 // render the 1280x720 X-ready MP4 audiogram, and auto-download the MP4 straight to their box!
 
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export interface ParsedGitHubRepo {
@@ -40,6 +40,8 @@ export interface DevBaitStatus {
   repoFullName: string;
   repoUrl: string;
   slug: string;
+  stars?: number;
+  primaryLanguage?: string;
   status: 'queued' | 'producing' | 'rendering_mp4' | 'ready' | 'failed';
   stageLabel: string;
   segmentId?: string;
@@ -348,6 +350,26 @@ export async function readDevBaitStatus(stateDir: string, id: string): Promise<D
     return JSON.parse(await readFile(devBaitStatusPath(stateDir, id), 'utf8')) as DevBaitStatus;
   } catch {
     return null;
+  }
+}
+
+export async function listRecentDevBait(stateDir: string, limit = 8): Promise<DevBaitStatus[]> {
+  try {
+    const dir = join(stateDir, 'dev-bait');
+    const files = (await readdir(dir)).filter((f) => f.endsWith('.json'));
+    const loaded: DevBaitStatus[] = [];
+    for (const f of files) {
+      try {
+        const st = JSON.parse(await readFile(join(dir, f), 'utf8')) as DevBaitStatus;
+        if (st && st.id && st.repoFullName && st.status !== 'failed') {
+          loaded.push(st);
+        }
+      } catch {}
+    }
+    loaded.sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
+    return loaded.slice(0, Math.max(1, Math.min(24, limit)));
+  } catch {
+    return [];
   }
 }
 

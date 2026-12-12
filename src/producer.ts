@@ -563,6 +563,18 @@ async function runCmd(args: string[], timeoutMs = 180_000): Promise<{ code: numb
   }
 }
 
+async function notifyChatOnAir(messageIds: number[], segmentId: string, title: string): Promise<void> {
+  if (!messageIds.length || !segmentId) return;
+  try {
+    await fetch('http://127.0.0.1:7700/internal/chat/on-air', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messageIds, segmentId, title }),
+      signal: AbortSignal.timeout(4000),
+    });
+  } catch {}
+}
+
 async function probeDuration(filePath: string): Promise<number> {
   const { code, stdout } = await runCmd([
     'ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', filePath,
@@ -1667,6 +1679,13 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
     lines: timeline,
   };
   await writeFileAtomic(join(targetDir, `${id}.json`), JSON.stringify(meta, null, 2));
+  if (topic.kind !== 'chat-buzz' && liveChatWeave?.messages.length) {
+    void notifyChatOnAir(
+      liveChatWeave.messages.map((m) => m.id),
+      id,
+      segTitle,
+    );
+  }
   ingestSegmentToRgms(meta);
   await loreJournal
     .record([host1.name, host2.name], `${host1.name} and ${host2.name} riffed on "${topic.title.slice(0, 72)}" on air.`)
@@ -1751,6 +1770,13 @@ async function buildStationDeepDiveSegment(
     lines: timeline,
   };
   await writeFileAtomic(join(targetDir, `${id}.json`), JSON.stringify(meta, null, 2));
+  if (topic.kind !== 'chat-buzz' && liveChatWeave?.messages.length) {
+    void notifyChatOnAir(
+      liveChatWeave.messages.map((m) => m.id),
+      id,
+      segTitle,
+    );
+  }
   ingestSegmentToRgms(meta);
   console.log(
     `[producer] built HAND-CRAFTED DEEP DIVE (${episode.partNumber}/${episode.totalParts}) ${id} (${durationSec.toFixed(1)}s, ${turnCount} turns, ${sfxCount} SFX, voices=${host1.name}:${host1.voice} + ${host2.name}:${host2.voice}) — ${episode.title}`,
@@ -3900,6 +3926,11 @@ async function main() {
             await chatAirTracker.recordWovenMessages(rtChatWeave).catch(() => {});
             if (rtChatWeave?.messages.length) {
               console.log(`[chat-air] wove ${rtChatWeave.messages.length} related chat comment(s) into roundtable "${rtTopic.title}"`);
+              void notifyChatOnAir(
+                rtChatWeave.messages.map((m) => m.id),
+                rtMeta.id,
+                rtMeta.title,
+              );
             }
             ingestSegmentToRgms(rtMeta);
             await takeoverScheduler.recordNormalTalk();
@@ -4071,6 +4102,13 @@ async function main() {
             await larryMirrorScheduler.recordOtherTalk();
             await roundtableScheduler.recordOtherTalk();
             await chatAirTracker.recordWovenMessages(gChatWeave).catch(() => {});
+            if (gChatWeave?.messages.length) {
+              void notifyChatOnAir(
+                gChatWeave.messages.map((m) => m.id),
+                meta.id,
+                meta.title,
+              );
+            }
             lastSegmentWasSpecial = true;
             pendingTopic = null;
             pendingTopicAttempts = 0;
@@ -4138,9 +4176,10 @@ async function main() {
               await chatAirTracker.recordNonTalkSegment();
               lastSegmentWasSpecial = true;
             } else {
-              await buildTalkSegment(seq, topic, cast, false, queuedNextTopic?.title, pollWinner?.label);
+              const builtMeta = await buildTalkSegment(seq, topic, cast, false, queuedNextTopic?.title, pollWinner?.label);
               if (juicyChat) {
                 await chatAirTracker.recordJuicySegmentAired(juicyChat.messageIds);
+                void notifyChatOnAir(juicyChat.messageIds, builtMeta.id, builtMeta.title);
               }
               await takeoverScheduler.recordNormalTalk();
               await larryDropInScheduler.recordRegularTalk();
