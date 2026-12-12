@@ -51,6 +51,16 @@ describe('NIX/FM /new Broadcast Transmission Monitor preview', () => {
     expect(html).toContain('resumeLiveAfterLibClip');
   });
 
+  test('new.html opens Hex Performance Cockpit in a non-interrupting embedded overlay so live stream never drops', () => {
+    expect(html).toContain('id="perfOverlay"');
+    expect(html).toContain('id="perfFrame"');
+    expect(html).toContain("el.perfFrame.src = '/performance?embed=1';");
+    expect(html).toContain('a[href="/performance"]');
+    expect(html).toContain('nixfm-perf-close');
+    expect(indexHtml).toContain("const isPerfEmbed = new URLSearchParams(location.search).get('embed') === '1';");
+    expect(indexHtml).toContain('if (!isTvMode && !isPerfEmbed)');
+  });
+
   test('browser players keep reconnecting through router/503 outages instead of trapping on autoplayBlocked', () => {
     expect(html).toContain("const isPolicyBlock = err?.name === 'NotAllowedError';");
     expect(html).toContain("'RECONNECTING...'");

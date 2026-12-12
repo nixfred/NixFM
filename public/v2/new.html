@@ -2887,6 +2887,30 @@
     </div>
   </div>
 
+  <!-- NON-INTERRUPTING HEX SILICON PERFORMANCE COCKPIT OVERLAY (LIVE STREAM STAYS ON AIR) -->
+  <div id="perfOverlay" class="lib-overlay" role="dialog" aria-modal="true" aria-label="NIX/FM Hex Silicon Performance Cockpit">
+    <div class="lib-topbar">
+      <div class="lib-tb-left">
+        <button type="button" id="perfBackTop" class="lib-back-btn">&larr; <span class="lib-hide-sm">Back to </span>Studio</button>
+        <div class="lib-brand">
+          <div class="lib-brand-main">Hex Silicon Performance Cockpit</div>
+          <div class="lib-brand-sub">Live stream stays on air · Local CPU, GPU, VRAM &amp; AI Factory telemetry</div>
+        </div>
+      </div>
+      <div class="lib-tb-right">
+        <button type="button" id="perfLivePill" class="lib-live-pill is-stopped" title="Toggle live radio stream without leaving Hex Perf">
+          <span class="lib-live-dot" aria-hidden="true"></span>
+          <span id="perfLiveTxt">LIVE PAUSED · TUNE IN</span>
+        </button>
+        <a class="lib-popout" href="/performance" target="_blank" rel="noopener noreferrer" data-new-tab="1" title="Open Hex Performance Cockpit in a new browser tab">&#8599; <span class="lib-hide-sm">New Tab</span></a>
+        <button type="button" id="perfCloseBtn" class="lib-close-btn" aria-label="Close Hex Performance Cockpit">&#10005;</button>
+      </div>
+    </div>
+    <div class="lib-frame-wrap">
+      <iframe id="perfFrame" class="lib-frame" title="NIX/FM Hex Silicon Performance Cockpit"></iframe>
+    </div>
+  </div>
+
   <script>
     (() => {
       const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -3101,6 +3125,12 @@
         libLivePill: document.getElementById('libLivePill'),
         libLiveTxt: document.getElementById('libLiveTxt'),
         libOverlayCnt: document.getElementById('libOverlayCnt'),
+        perfOverlay: document.getElementById('perfOverlay'),
+        perfFrame: document.getElementById('perfFrame'),
+        perfBackTop: document.getElementById('perfBackTop'),
+        perfCloseBtn: document.getElementById('perfCloseBtn'),
+        perfLivePill: document.getElementById('perfLivePill'),
+        perfLiveTxt: document.getElementById('perfLiveTxt'),
         tuneMasterBtn: document.getElementById('tuneMasterBtn'),
         tuneMasterLabel: document.getElementById('tuneMasterLabel'),
         tuneIcon: document.getElementById('tuneIcon'),
@@ -4457,17 +4487,27 @@
       let resumeLiveAfterLibClip = false;
 
       function syncLibLivePill() {
-        if (!el.libLivePill || !el.libLiveTxt) return;
         const chTag = state.channel === 2 ? 'CH 02 OMARCHY' : 'CH 01 TALK';
-        el.libLivePill.classList.remove('is-stopped', 'is-clip');
-        if (state.playing) {
-          el.libLiveTxt.textContent = `ON AIR · ${chTag}`;
-        } else if (libClipPlaying) {
-          el.libLivePill.classList.add('is-clip');
-          el.libLiveTxt.textContent = 'CLIP PLAYING · RESUME LIVE';
-        } else {
-          el.libLivePill.classList.add('is-stopped');
-          el.libLiveTxt.textContent = 'LIVE PAUSED · TUNE IN';
+        if (el.libLivePill && el.libLiveTxt) {
+          el.libLivePill.classList.remove('is-stopped', 'is-clip');
+          if (state.playing) {
+            el.libLiveTxt.textContent = `ON AIR · ${chTag}`;
+          } else if (libClipPlaying) {
+            el.libLivePill.classList.add('is-clip');
+            el.libLiveTxt.textContent = 'CLIP PLAYING · RESUME LIVE';
+          } else {
+            el.libLivePill.classList.add('is-stopped');
+            el.libLiveTxt.textContent = 'LIVE PAUSED · TUNE IN';
+          }
+        }
+        if (el.perfLivePill && el.perfLiveTxt) {
+          el.perfLivePill.classList.remove('is-stopped', 'is-clip');
+          if (state.playing) {
+            el.perfLiveTxt.textContent = `ON AIR · ${chTag}`;
+          } else {
+            el.perfLivePill.classList.add('is-stopped');
+            el.perfLiveTxt.textContent = 'LIVE PAUSED · TUNE IN';
+          }
         }
       }
 
@@ -4480,6 +4520,7 @@
         if (!el.libOverlay) return;
         closeShareSheet();
         closeDevBaitModal();
+        closePerfCockpit(true);
         const wasOpen = el.libOverlay.classList.contains('is-open');
         el.libOverlay.classList.add('is-open');
         if (!libFrameLoaded && el.libFrame) {
@@ -4532,18 +4573,73 @@
         syncLibLivePill();
       });
 
-      // Intercept any normal left-click to /library inside the wall so the live stream NEVER stops!
+      // NON-INTERRUPTING HEX PERF OVERLAY (STREAM NEVER DROPS!)
+      let perfFrameLoaded = false;
+      let perfHistoryPushed = false;
+
+      function openPerfCockpit() {
+        if (!el.perfOverlay) return;
+        closeShareSheet();
+        closeDevBaitModal();
+        closeLibraryCockpit(true);
+        const wasOpen = el.perfOverlay.classList.contains('is-open');
+        el.perfOverlay.classList.add('is-open');
+        if (!perfFrameLoaded && el.perfFrame) {
+          perfFrameLoaded = true;
+          el.perfFrame.src = '/performance?embed=1';
+        }
+        syncLibLivePill();
+        if (!wasOpen) {
+          try {
+            history.pushState({ nixfmPerf: true }, '');
+            perfHistoryPushed = true;
+          } catch {}
+        }
+      }
+
+      function closePerfCockpit(fromPopState = false) {
+        if (!el.perfOverlay || !el.perfOverlay.classList.contains('is-open')) return;
+        el.perfOverlay.classList.remove('is-open');
+        syncLibLivePill();
+        if (perfHistoryPushed && !fromPopState) {
+          perfHistoryPushed = false;
+          try { history.back(); } catch {}
+        } else {
+          perfHistoryPushed = false;
+        }
+      }
+
+      el.perfBackTop?.addEventListener('click', () => closePerfCockpit());
+      el.perfCloseBtn?.addEventListener('click', () => closePerfCockpit());
+      el.perfLivePill?.addEventListener('click', () => {
+        if (state.playing) stopLiveStream();
+        else startLiveStream(true, false);
+        syncLibLivePill();
+      });
+
+      // Intercept any normal left-click to /library or /performance inside the wall so the live stream NEVER stops!
       document.addEventListener('click', e => {
-        const link = e.target?.closest?.('a[href="/library"]');
-        if (!link || link.hasAttribute('data-new-tab')) return;
-        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-        e.preventDefault();
-        openLibraryCockpit();
+        const libLink = e.target?.closest?.('a[href="/library"]');
+        if (libLink && !libLink.hasAttribute('data-new-tab')) {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+          e.preventDefault();
+          openLibraryCockpit();
+          return;
+        }
+        const perfLink = e.target?.closest?.('a[href="/performance"]');
+        if (perfLink && !perfLink.hasAttribute('data-new-tab')) {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+          e.preventDefault();
+          openPerfCockpit();
+        }
       });
 
       window.addEventListener('popstate', () => {
         if (el.libOverlay.classList.contains('is-open')) {
           closeLibraryCockpit(true);
+        }
+        if (el.perfOverlay?.classList.contains('is-open')) {
+          closePerfCockpit(true);
         }
       });
 
@@ -4552,6 +4648,8 @@
         const msg = e.data;
         if (msg.type === 'nixfm-lib-close') {
           closeLibraryCockpit();
+        } else if (msg.type === 'nixfm-perf-close') {
+          closePerfCockpit();
         } else if (msg.type === 'nixfm-lib-meta' && typeof msg.count === 'number') {
           el.libOverlayCnt.textContent = String(msg.count);
         } else if (msg.type === 'nixfm-lib-clip-play') {
@@ -5037,6 +5135,7 @@
         if (e.key === 'Escape' && el.devBaitBackdrop.classList.contains('is-open')) { closeDevBaitModal(); return; }
         if (e.key === 'Escape' && el.shareBackdrop.classList.contains('is-open')) { closeShareSheet(); return; }
         if (e.key === 'Escape' && el.libOverlay.classList.contains('is-open')) { closeLibraryCockpit(); return; }
+        if (e.key === 'Escape' && el.perfOverlay?.classList.contains('is-open')) { closePerfCockpit(); return; }
         if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
         if (e.key === ' ') { e.preventDefault(); toggleTuneIn(); }
         else if (e.key === 'm' || e.key === 'M') { toggleMute(); }
@@ -5062,6 +5161,7 @@
       if (!isTvMode) {
         startLiveStream(true, true);
         if (new URLSearchParams(location.search).get('library') === '1') openLibraryCockpit();
+        if (new URLSearchParams(location.search).get('perf') === '1') openPerfCockpit();
         try {
           const savedDbJob = localStorage.getItem('nixfm_devbait_job');
           if (savedDbJob) startWatchingDevBait(savedDbJob);

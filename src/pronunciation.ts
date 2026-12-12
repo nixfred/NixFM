@@ -359,9 +359,12 @@ const CORRECTIONS: Array<[RegExp, string]> = [
   // lowercase "naah" forces a clean open /ɑː/ ("naa", rhyming with "blah") across all 9 voices without
   // ever triggering ALL-CAPS letter spelling ("N-A-A"), while keeping transcript display intact ("nah").
   [/\bnah+\b/gi, 'naah'],
-  // Audited PocketTTS slang traps (raw "pwned" -> "pond", raw "ugh" -> "o")
+  // Audited PocketTTS slang traps (raw "pwned" -> "pond", "uhg" -> "OGG"/"erg"; "uhh" keeps natural groan)
   [/\bpwned\b/gi, 'poaned'],
-  [/\bugh\b/gi, 'uhg'],
+  [/\bugh\b/gi, 'uhh'],
+  // Channel shorthand & versioned model names (CH 01 -> Channel 1, Qwen4 -> Kwen 4)
+  [/\b(?:CH|Ch)\s*0?([12])\b/g, 'Channel $1'],
+  [/\bQwen(\d+(?:\.\d+)?)\b/gi, 'Kwen $1'],
   ...UNIT_RULES,
   ...LEXICON_RULES,
 ];

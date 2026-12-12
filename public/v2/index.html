@@ -4159,11 +4159,12 @@ window.addEventListener('keydown', (e) => {
   }
 });
 const isTvMode = new URLSearchParams(location.search).get('tv') === '1';
+const isPerfEmbed = new URLSearchParams(location.search).get('embed') === '1';
 if (isTvMode) {
   document.body.classList.add('tv-mode');
 }
-// Attempt live autoplay immediately when arriving at the station (skipped in ?tv=1 where FFmpeg muxes Icecast audio directly)!
-if (!isTvMode) {
+// Attempt live autoplay immediately when arriving at the station (skipped in ?tv=1 and in ?embed=1 cockpit iframe so parent keeps sole audio stream)!
+if (!isTvMode && !isPerfEmbed) {
   setTimeout(() => { if (!playing && !userPaused) startLiveStream(true); }, 250);
 }
 
@@ -5517,6 +5518,10 @@ function openPerfCockpit() {
 }
 
 function closePerfCockpit(fromPopState = false) {
+  if (isPerfEmbed && window.parent !== window) {
+    try { window.parent.postMessage({ type: 'nixfm-perf-close' }, window.location.origin); } catch {}
+    return;
+  }
   if (!perfOverlay.classList.contains('open')) return;
   perfOverlay.classList.remove('open');
   if (perfTimer) { clearInterval(perfTimer); perfTimer = null; }

@@ -6489,6 +6489,36 @@
       "term": "CMake",
       "spoken": "C make",
       "category": "dev"
+    },
+    {
+      "term": "XLR",
+      "spoken": "X L R",
+      "caseSensitive": true,
+      "category": "audio"
+    },
+    {
+      "term": "IPP",
+      "spoken": "I P P",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "IPC",
+      "spoken": "I P C",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "PCL",
+      "spoken": "P C L",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "PS",
+      "spoken": "P S",
+      "caseSensitive": true,
+      "category": "linux"
     }
   ]
 }

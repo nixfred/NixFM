@@ -2,7 +2,14 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { capGimmickDialogue, GimmickEngine, parseGimmickDialogue, scrubGimmickMetaAnnouncements, WAVE_1_GIMMICKS } from './gimmick-engine.ts';
+import {
+  capGimmickDialogue,
+  GimmickEngine,
+  parseGimmickDialogue,
+  parseGimmickJsonCandidates,
+  scrubGimmickMetaAnnouncements,
+  WAVE_1_GIMMICKS,
+} from './gimmick-engine.ts';
 
 const tmpDirs: string[] = [];
 afterEach(async () => {
@@ -179,5 +186,70 @@ describe('GimmickEngine (Self-Regenerating 10-Gimmick Deck)', () => {
     expect(
       scrubGimmickMetaAnnouncements('NIX/FM Gimmick (W3 #10): Your container broke staging again.'),
     ).toBe('Your container broke staging again.');
+  });
+
+  test('parseGimmickJsonCandidates salvages valid objects when one sibling has malformed JSON', () => {
+    const brokenArray = `[
+      {"title":"The Kernel Panic Trivia Bowl","tagline":"Live panic","format":"quiz-show","premise":"Hosts quiz each other on real Linux kernel panic stack traces and dmesg clues.","twist":"One trace turns out to be from their own booth router."},
+      {"title":"Broken Entry" missingColon "oops"},
+      {"title":"Dotfile Speed Audit","tagline":"Clean configs","format":"speedrun-showdown","premise":"Hosts race to spot subtle bashrc and zshrc latency traps live on the air.","twist":"The slowest config belongs to whoever suggested the race."}
+    ]`;
+    const salvaged = parseGimmickJsonCandidates(brokenArray);
+    expect(salvaged.length).toBe(2);
+    expect(salvaged[0]?.title).toBe('The Kernel Panic Trivia Bowl');
+    expect(salvaged[1]?.title).toBe('Dotfile Speed Audit');
+  });
+
+  test('upgradeRematchDeckIfNeeded replaces un-aired Reserve Rematches in-place while preserving already-aired slots', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'nixfm-gimmick-heal-'));
+    tmpDirs.push(dir);
+    const engine = new GimmickEngine(dir, 2);
+    await engine.load();
+
+    // Force a rematch wave fallback by running through Wave 1 & Wave 2 with an offline LLM
+    const failing = async () => {
+      throw new Error('offline');
+    };
+    for (let i = 0; i < 20; i++) {
+      const g = await engine.nextGimmick({ llmChat: failing });
+      await engine.markAired(g, ['Stuart', 'Anna'], { llmChat: failing });
+    }
+    const beforeHeal = engine.getStatus();
+    expect(beforeHeal.wave).toBe(3);
+    expect(beforeHeal.nextUp.filter((t) => /rematch/i.test(t)).length).toBe(10);
+
+    // Air 2 rematch slots first so we verify aired slots stay preserved
+    const a1 = await engine.nextGimmick();
+    await engine.markAired(a1, ['Devon', 'Nora']);
+    const a2 = await engine.nextGimmick();
+    await engine.markAired(a2, ['Devon', 'Nora']);
+
+    // Now supply a healthy LLM that returns 8 genuinely distinct fresh titles
+    const freshTitles = [
+      'The Phantom Cron Job Auction',
+      'Wayland Clipboard Court Martial',
+      'NVMe SMART Attribute Poker Night',
+      'Systemd Unit File Haiku Slam',
+      'BGP Route Flap Bingo Hall',
+      'Mechanical Keycap Acoustic Tribunal',
+      'Swap Partition Confessional Hour',
+      'SSH Config Alias Roast Battle',
+    ];
+    const freshLlm = async () =>
+      JSON.stringify(
+        freshTitles.map((title, idx) => ({
+          title,
+          tagline: `Original chaos ${idx + 1}`,
+          format: 'comedy-bit',
+          premise: `Hosts compete in ${title} with live Linux homelab telemetry receipts and studio rivalry.`,
+          twist: `Midway through ${title}, the studio switch alerts everyone.`,
+        })),
+      );
+    const replaced = await engine.upgradeRematchDeckIfNeeded(freshLlm);
+    expect(replaced).toBe(8);
+    const afterHeal = engine.getStatus();
+    expect(afterHeal.wave).toBe(3);
+    expect(afterHeal.remainingInWave).toBe(8);
+    expect(afterHeal.nextUp.filter((t) => /rematch/i.test(t)).length).toBe(0);
   });
 });

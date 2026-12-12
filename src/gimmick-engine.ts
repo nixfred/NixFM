@@ -502,6 +502,9 @@ export class GimmickEngine {
   /** Pick the next un-aired gimmick in the active wave; if all 10 ran, auto-generate Wave N+1 (10 fresh gimmicks)! */
   async nextGimmick(opts: { llmChat?: GimmickLlmFn; recentContext?: string } = {}): Promise<StudioGimmick> {
     await this.load();
+    if (opts.llmChat) {
+      await this.upgradeRematchDeckIfNeeded(opts.llmChat, opts.recentContext);
+    }
     let unaired = this.state.activeDeck.filter((g) => !g.airedAt);
     if (unaired.length === 0) {
       await this.regenerateNextWave(opts.llmChat, opts.recentContext);
@@ -509,6 +512,45 @@ export class GimmickEngine {
     }
     const idx = Math.floor(Math.random() * unaired.length);
     return unaired[idx]!;
+  }
+
+  /**
+   * Self-heal an active wave that fell back to Reserve Rematches (e.g. due to a transient Ollama
+   * timeout or malformed JSON quote during rollover) by replacing ONLY the remaining un-aired
+   * rematch slots with freshly generated LLM originals while keeping already-aired slots intact.
+   */
+  async upgradeRematchDeckIfNeeded(llmChat: GimmickLlmFn, recentContext = ''): Promise<number> {
+    await this.load();
+    const unairedRematches = this.state.activeDeck.filter(
+      (g) => !g.airedAt && /\(wave\s+\d+\s+rematch\)/i.test(g.title),
+    );
+    if (unairedRematches.length < 5) return 0;
+
+    const wave = this.state.wave;
+    const airedSlots = this.state.activeDeck.filter((g) => Boolean(g.airedAt));
+    const nonRematchUnaired = this.state.activeDeck.filter(
+      (g) => !g.airedAt && !/\(wave\s+\d+\s+rematch\)/i.test(g.title),
+    );
+    const needed = Math.max(0, 10 - airedSlots.length - nonRematchUnaired.length);
+    if (needed === 0) return 0;
+
+    const priorTitles = [
+      ...this.state.retiredHistory.map((r) => r.title),
+      ...this.state.activeDeck.map((g) => g.title),
+    ];
+    const fresh = await this.generateLlmCandidates(wave, needed, priorTitles, llmChat, recentContext);
+    if (fresh.length === 0) return 0;
+
+    const keptRematches = unairedRematches.slice(fresh.length);
+    const merged = [...airedSlots, ...nonRematchUnaired, ...fresh, ...keptRematches].slice(0, 10);
+    merged.forEach((item, i) => {
+      item.slot = i + 1;
+    });
+    this.state.activeDeck = merged;
+    this.state.lastGeneratedAt = new Date().toISOString();
+    await this.save();
+    console.log(`[gimmick] self-healed Wave ${wave}: replaced ${fresh.length} un-aired Reserve Rematch slot(s) with fresh LLM originals`);
+    return fresh.length;
   }
 
   async markAired(
@@ -551,80 +593,16 @@ export class GimmickEngine {
 
     const collected: StudioGimmick[] = [];
     const acceptCandidate = (cand: Partial<StudioGimmick>): boolean => {
-      const title = String(cand.title || '').replace(/\s+/g, ' ').trim();
-      const premise = String(cand.premise || '').replace(/\s+/g, ' ').trim();
-      const twist = String(cand.twist || '').replace(/\s+/g, ' ').trim();
-      if (title.length < 8 || premise.length < 35 || twist.length < 20) return false;
-      // Ban sci-fi gibberish and retired clichés
-      if (/\b(?:heat death|quantum|neural bus|star wars|death star|hyperdrive|laser|hologram|cyber-deck)\b/i.test(`${title} ${premise} ${twist}`)) {
-        return false;
-      }
-      if (priorTitles.some((pt) => titlesTooSimilar(pt, title))) return false;
-      if (collected.some((c) => titlesTooSimilar(c.title, title))) return false;
-
-      const slot = collected.length + 1;
-      const allowedFormats = new Set<StudioGimmick['format']>([
-        'mystery-investigation',
-        'mock-courtroom',
-        'persona-swap',
-        'disaster-roulette',
-        'hot-seat-debate',
-        'quiz-show',
-        'speedrun-showdown',
-        'studio-tribunal',
-        'mythbusters',
-        'comedy-bit',
-      ]);
-      const fmt = allowedFormats.has(cand.format as StudioGimmick['format'])
-        ? (cand.format as StudioGimmick['format'])
-        : 'comedy-bit';
-
-      collected.push({
-        id: `w${nextWave}-${slot}-${slugify(title)}`,
-        wave: nextWave,
-        slot,
-        title: title.slice(0, 88),
-        tagline: String(cand.tagline || 'Fresh NIX/FM Studio Special').trim().slice(0, 80),
-        format: fmt,
-        premise: premise.slice(0, 360),
-        twist: twist.slice(0, 260),
-        realTechAnchors: String(cand.realTechAnchors || 'Linux, local AI, networking, homelab craft').trim().slice(0, 220),
-        callbackSeed: String(cand.callbackSeed || `Hosts bring up "${title}" in later shows.`).trim().slice(0, 180),
-        artCue: String(cand.artCue || `Sleek cyberpunk Atlanta radio studio themed around ${title}`).trim().slice(0, 180),
-      });
-      return true;
+      return this.tryAcceptCandidate(cand, nextWave, priorTitles, collected);
     };
 
     if (llmChat) {
-      const sys = `You are the head comedy showrunner for NIX/FM 2.0 (radio.nixfred.com), a 24/7 local-AI Linux/Omarchy/tech talk radio station out of Atlanta with 9 wild hosts (Larry the deadpan emerald lizard, Stuart, Anna, Devon, Vera, Claire, Maya, Marcus, Nora).
-Generate EXACTLY 10 BRAND-NEW, laugh-out-loud funny, creative, technically grounded radio show gimmicks for Wave ${nextWave}!
-RULES:
-- Output STRICT JSON array ONLY (no markdown fences, no commentary): [{"title":"...","tagline":"...","format":"comedy-bit|mock-courtroom|quiz-show|hot-seat-debate|mystery-investigation|persona-swap|disaster-roulette|speedrun-showdown|studio-tribunal|mythbusters","premise":"...","twist":"...","realTechAnchors":"...","callbackSeed":"...","artCue":"..."}]
-- Every gimmick MUST be genuinely funny, unpredictable, varied in format, and anchored in 100% REAL Linux, AI, homelab, developer, or Atlanta studio life.
-- ZERO sci-fi clichés (no lasers, warp drives, neural nets, Star Wars, heat death). ZERO mean jokes at listeners (only playful chaos among the 9 hosts and tech absurdities).
-- NEVER repeat or closely imitate ANY previously aired gimmick title listed by the user!`;
-
-      const usr = `PREVIOUSLY AIRED GIMMICKS (STRICTLY DO NOT REPEAT OR REHASH ANY OF THESE):
-${priorTitles.slice(-40).map((t) => `- ${t}`).join('\n')}
-${recentContext ? `\nCURRENT STUDIO DRAMA & CONTEXT TO INSPIRE NEW BITS:\n${recentContext.slice(0, 1000)}\n` : ''}
-Invent 10 totally original, wildly funny, varied Wave ${nextWave} studio gimmicks as a JSON array now:`;
-
-      try {
-        const raw = await llmChat(sys, usr, 2600);
-        const match = raw.match(/\[[\s\S]*\]/);
-        if (match) {
-          const arr = JSON.parse(match[0]) as Array<Partial<StudioGimmick>>;
-          if (Array.isArray(arr)) {
-            for (const item of arr) {
-              if (collected.length >= 10) break;
-              acceptCandidate(item);
-            }
-          }
-        }
-        console.log(`[gimmick] Local LLM generated ${collected.length}/10 unique Wave ${nextWave} gimmicks`);
-      } catch (err) {
-        console.warn(`[gimmick] LLM Wave ${nextWave} generation failed (filling from reserve): ${(err as Error).message}`);
+      const llmItems = await this.generateLlmCandidates(nextWave, 10, priorTitles, llmChat, recentContext);
+      for (const item of llmItems) {
+        if (collected.length >= 10) break;
+        collected.push({ ...item, slot: collected.length + 1 });
       }
+      console.log(`[gimmick] Local LLM generated ${collected.length}/10 unique Wave ${nextWave} gimmicks`);
     }
 
     // Top up to 10 from curated reserve pool (or remix fresh slots if > Wave 2 and LLM was offline)
@@ -656,6 +634,163 @@ Invent 10 totally original, wildly funny, varied Wave ${nextWave} studio gimmick
     await this.save();
     return this.state.activeDeck;
   }
+
+  private tryAcceptCandidate(
+    cand: Partial<StudioGimmick>,
+    wave: number,
+    priorTitles: string[],
+    collected: StudioGimmick[],
+  ): boolean {
+    const title = String(cand.title || '').replace(/\s+/g, ' ').trim();
+    const premise = String(cand.premise || '').replace(/\s+/g, ' ').trim();
+    const twist = String(cand.twist || '').replace(/\s+/g, ' ').trim();
+    if (title.length < 8 || premise.length < 35 || twist.length < 20) return false;
+    // Ban sci-fi gibberish and retired clichés
+    if (/\b(?:heat death|quantum|neural bus|star wars|death star|hyperdrive|laser|hologram|cyber-deck)\b/i.test(`${title} ${premise} ${twist}`)) {
+      return false;
+    }
+    if (priorTitles.some((pt) => titlesTooSimilar(pt, title))) return false;
+    if (collected.some((c) => titlesTooSimilar(c.title, title))) return false;
+
+    const slot = collected.length + 1;
+    const allowedFormats = new Set<StudioGimmick['format']>([
+      'mystery-investigation',
+      'mock-courtroom',
+      'persona-swap',
+      'disaster-roulette',
+      'hot-seat-debate',
+      'quiz-show',
+      'speedrun-showdown',
+      'studio-tribunal',
+      'mythbusters',
+      'comedy-bit',
+    ]);
+    const fmt = allowedFormats.has(cand.format as StudioGimmick['format'])
+      ? (cand.format as StudioGimmick['format'])
+      : 'comedy-bit';
+
+    collected.push({
+      id: `w${wave}-${slot}-${slugify(title)}`,
+      wave,
+      slot,
+      title: title.slice(0, 88),
+      tagline: String(cand.tagline || 'Fresh NIX/FM Studio Special').trim().slice(0, 80),
+      format: fmt,
+      premise: premise.slice(0, 360),
+      twist: twist.slice(0, 260),
+      realTechAnchors: String(cand.realTechAnchors || 'Linux, local AI, networking, homelab craft').trim().slice(0, 220),
+      callbackSeed: String(cand.callbackSeed || `Hosts bring up "${title}" in later shows.`).trim().slice(0, 180),
+      artCue: String(cand.artCue || `Sleek cyberpunk Atlanta radio studio themed around ${title}`).trim().slice(0, 180),
+    });
+    return true;
+  }
+
+  private async generateLlmCandidates(
+    wave: number,
+    targetCount: number,
+    priorTitles: string[],
+    llmChat: GimmickLlmFn,
+    recentContext = '',
+  ): Promise<StudioGimmick[]> {
+    const collected: StudioGimmick[] = [];
+    const sys = `You are the head comedy showrunner for NIX/FM (radio.nixfred.com), a 24/7 local-AI Linux/Omarchy/tech talk radio station out of Atlanta with 9 wild hosts (Larry the deadpan emerald lizard, Stuart, Anna, Devon, Vera, Claire, Maya, Marcus, Nora).
+Generate EXACTLY ${targetCount} BRAND-NEW, laugh-out-loud funny, creative, technically grounded radio show gimmicks for Wave ${wave}!
+RULES:
+- Output STRICT VALID JSON array ONLY (no markdown fences, no commentary, double-quote every key and value, avoid unescaped double quotes inside string values): [{"title":"...","tagline":"...","format":"comedy-bit|mock-courtroom|quiz-show|hot-seat-debate|mystery-investigation|persona-swap|disaster-roulette|speedrun-showdown|studio-tribunal|mythbusters","premise":"...","twist":"...","realTechAnchors":"...","callbackSeed":"...","artCue":"..."}]
+- Every gimmick MUST be genuinely funny, unpredictable, varied in format, and anchored in 100% REAL Linux, AI, homelab, developer, or Atlanta studio life.
+- ZERO sci-fi clichés (no lasers, warp drives, neural nets, Star Wars, heat death). ZERO mean jokes at listeners (only playful chaos among the 9 hosts and tech absurdities).
+- NEVER repeat or closely imitate ANY previously aired gimmick title listed by the user!`;
+
+    for (let attempt = 1; attempt <= 2 && collected.length < targetCount; attempt++) {
+      const remaining = targetCount - collected.length;
+      const avoid = [...priorTitles, ...collected.map((c) => c.title)];
+      const retryNote =
+        attempt === 2
+          ? '\nIMPORTANT: Your previous response had malformed JSON. Return ONLY a strictly valid RFC-8259 JSON array starting with [ and ending with ]. Use single quotes inside text instead of double quotes.'
+          : '';
+      const usr = `PREVIOUSLY AIRED GIMMICKS (STRICTLY DO NOT REPEAT OR REHASH ANY OF THESE):
+${avoid.slice(-40).map((t) => `- ${t}`).join('\n')}
+${recentContext ? `\nCURRENT STUDIO DRAMA & CONTEXT TO INSPIRE NEW BITS:\n${recentContext.slice(0, 1000)}\n` : ''}${retryNote}
+Invent ${remaining} totally original, wildly funny, varied Wave ${wave} studio gimmicks as a strict JSON array now:`;
+
+      try {
+        const raw = await llmChat(sys, usr, 2800);
+        const candidates = parseGimmickJsonCandidates(raw);
+        for (const item of candidates) {
+          if (collected.length >= targetCount) break;
+          this.tryAcceptCandidate(item, wave, priorTitles, collected);
+        }
+        if (collected.length >= Math.min(targetCount, 6)) break;
+      } catch (err) {
+        console.warn(`[gimmick] LLM Wave ${wave} attempt ${attempt}/2 failed: ${(err as Error).message}`);
+      }
+    }
+    return collected;
+  }
+}
+
+/**
+ * Resilient JSON candidate extractor for LLM wave generation.
+ * First attempts full JSON array parsing; if one object inside the array has a minor syntax error,
+ * salvages every individually valid {...} object via balanced-brace scanning instead of throwing
+ * away the whole wave and falling back to Reserve Rematches.
+ */
+export function parseGimmickJsonCandidates(raw: string): Array<Partial<StudioGimmick>> {
+  const cleaned = String(raw || '')
+    .replace(/```(?:json)?\s*/gi, '')
+    .replace(/```/g, '')
+    .trim();
+  if (!cleaned) return [];
+
+  const arrMatch = cleaned.match(/\[[\s\S]*\]/);
+  if (arrMatch) {
+    try {
+      const parsed = JSON.parse(arrMatch[0]);
+      if (Array.isArray(parsed)) return parsed.filter((x) => x && typeof x === 'object');
+    } catch {
+      // Fall through to per-object balanced-brace salvage
+    }
+  }
+
+  const out: Array<Partial<StudioGimmick>> = [];
+  let depth = 0;
+  let start = -1;
+  let inStr = false;
+  let esc = false;
+  for (let i = 0; i < cleaned.length; i++) {
+    const ch = cleaned[i]!;
+    if (inStr) {
+      if (esc) {
+        esc = false;
+      } else if (ch === '\\') {
+        esc = true;
+      } else if (ch === '"') {
+        inStr = false;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inStr = true;
+    } else if (ch === '{') {
+      if (depth === 0) start = i;
+      depth += 1;
+    } else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0 && start >= 0) {
+        const slice = cleaned.slice(start, i + 1);
+        try {
+          const obj = JSON.parse(slice);
+          if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+            out.push(obj as Partial<StudioGimmick>);
+          }
+        } catch {
+          // Skip only the single malformed object; keep every valid sibling!
+        }
+        start = -1;
+      }
+    }
+  }
+  return out;
 }
 
 export type GimmickStitchItem =

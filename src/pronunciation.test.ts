@@ -195,4 +195,20 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
       expect(spoken).not.toMatch(/\bjayson\b/i);
     }
   });
+
+  test('2026-12-12 Whisper audit fixes: spells XLR, IPP, IPC, PCL, PS, CH 01/02, Qwen4 cleanly and softens ugh', () => {
+    const line = prepareForTts(
+      'Ugh, the XLR mic and IPC socket on CH 01 beat IPP and PCL printers while Qwen4 runs PS scripts.',
+      'anna',
+    );
+    expect(line).toContain('X L R');
+    expect(line).toContain('I P C');
+    expect(line).toContain('Channel 1');
+    expect(line).toContain('I P P');
+    expect(line).toContain('P C L');
+    expect(line).toContain('Kwen 4');
+    expect(line).toContain('P S');
+    expect(line).toContain('uhh');
+    expect(line).not.toMatch(/\b(?:Xlr|Ipp|Ipc|Pcl|Ps|uhg)\b/);
+  });
 });
