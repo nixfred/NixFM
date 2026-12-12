@@ -476,6 +476,12 @@ export class GimmickEngine {
     await this.save();
   }
 
+  async recordFailed(): Promise<void> {
+    await this.load();
+    this.state.talksSinceLast = 0;
+    await this.save();
+  }
+
   getStatus(): {
     wave: number;
     remainingInWave: number;

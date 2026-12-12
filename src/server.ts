@@ -317,21 +317,41 @@ async function readPipelineAndOdometer(): Promise<{ pipeline: any; odometer: any
   };
 }
 
-async function runFfmpegCmd(args: string[]): Promise<{ code: number; stderr: string }> {
+async function runFfmpegCmd(args: string[], timeoutMs = 45_000): Promise<{ code: number; stderr: string }> {
   const p = Bun.spawn(args, { stdout: 'ignore', stderr: 'pipe' });
-  const [stderr, code] = await Promise.all([new Response(p.stderr).text(), p.exited]);
-  return { code, stderr };
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    try { p.kill('SIGKILL'); } catch {}
+  }, timeoutMs);
+  try {
+    const [stderr, code] = await Promise.all([new Response(p.stderr).text(), p.exited]);
+    return timedOut
+      ? { code: 124, stderr: `${stderr}\n[timeout] ffmpeg exceeded ${timeoutMs}ms`.trim() }
+      : { code, stderr };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
-async function probeAudioDurationSec(filePath: string): Promise<number> {
+async function probeAudioDurationSec(filePath: string, timeoutMs = 15_000): Promise<number> {
   const p = Bun.spawn(
     ['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', filePath],
     { stdout: 'pipe', stderr: 'ignore' },
   );
-  const [stdout, code] = await Promise.all([new Response(p.stdout).text(), p.exited]);
-  if (code !== 0) return 0;
-  const v = Number(stdout.trim());
-  return Number.isFinite(v) ? v : 0;
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    try { p.kill('SIGKILL'); } catch {}
+  }, timeoutMs);
+  try {
+    const [stdout, code] = await Promise.all([new Response(p.stdout).text(), p.exited]);
+    if (timedOut || code !== 0) return 0;
+    const v = Number(stdout.trim());
+    return Number.isFinite(v) ? v : 0;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // Catch unverified public listeners trying to impersonate Fred Nix on either typed Q&A or live voice call-ins
@@ -876,21 +896,29 @@ setInterval(async () => {
       else if (mount.endsWith('/stream.mp3')) ch1 += n;
       else other += n;
     }
-    // Subtract internal direct-to-Icecast encoders (e.g. nixfm-youtube FFmpeg Lavf pulling from Edge :8000)
-    if (ch1 > 0 && ICECAST_ADMIN_PASSWORD) {
-      try {
-        const auth = Buffer.from(`admin:${ICECAST_ADMIN_PASSWORD}`).toString('base64');
-        const cRes = await fetch(`${ICECAST_URL}/admin/listclients?mount=/stream.mp3`, {
-          headers: { Authorization: `Basic ${auth}` },
-          signal: AbortSignal.timeout(1500),
-        });
-        if (cRes.ok) {
+    // Subtract internal direct-to-Icecast encoders (e.g. nixfm-youtube / nixfm-ch2-hls FFmpeg Lavf pulling from Icecast)
+    if (ICECAST_ADMIN_PASSWORD && (ch1 > 0 || ch2 > 0)) {
+      const auth = Buffer.from(`admin:${ICECAST_ADMIN_PASSWORD}`).toString('base64');
+      const countInternalDirect = async (mountPath: string): Promise<number> => {
+        try {
+          const cRes = await fetch(`${ICECAST_URL}/admin/listclients?mount=${encodeURIComponent(mountPath)}`, {
+            headers: { Authorization: `Basic ${auth}` },
+            signal: AbortSignal.timeout(1500),
+          });
+          if (!cRes.ok) return 0;
           const xml = await cRes.text();
           const uas = [...xml.matchAll(/<UserAgent>([^<]*)<\/UserAgent>/g)].map((m) => m[1] || '');
-          const internalDirect = uas.filter((ua) => ICECAST_RELAY_UA_RE.test(ua)).length;
-          ch1 = Math.max(0, ch1 - internalDirect);
+          return uas.filter((ua) => ICECAST_RELAY_UA_RE.test(ua)).length;
+        } catch {
+          return 0;
         }
-      } catch {}
+      };
+      const [int1, int2] = await Promise.all([
+        ch1 > 0 ? countInternalDirect('/stream.mp3') : Promise.resolve(0),
+        ch2 > 0 ? countInternalDirect('/omarchy.mp3') : Promise.resolve(0),
+      ]);
+      ch1 = Math.max(0, ch1 - int1);
+      ch2 = Math.max(0, ch2 - int2);
     }
     current.ch1Listeners = ch1;
     current.ch2Listeners = ch2;
@@ -2235,21 +2263,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           { status: 429, headers: CORS_HEADERS },
         );
       }
-      if (!verifiedFred) {
-        const pendingVoice = await listPendingQuestions();
-        if (pendingVoice.length >= 15) {
-          return Response.json(
-            { ok: false, error: 'The studio question queue is packed right now — try again in a few minutes!' },
-            { status: 429, headers: CORS_HEADERS },
-          );
-        }
-      }
-      if (activeVoiceJobs >= MAX_VOICE_JOBS) {
-        return Response.json(
-          { ok: false, error: 'Studio voice line is busy processing call-ins — try again in a few seconds!' },
-          { status: 503, headers: CORS_HEADERS },
-        );
-      }
+      // Reserve cooldown slot synchronously BEFORE any await to stop parallel burst call-ins
       if (!isLocal) askRateMap.set(ip, now);
       const releaseSlot = () => {
         if (!isLocal && askRateMap.get(ip) === now) {
@@ -2257,6 +2271,23 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           else askRateMap.delete(ip);
         }
       };
+      if (!verifiedFred) {
+        const pendingVoice = await listPendingQuestions();
+        if (pendingVoice.length >= 15) {
+          releaseSlot();
+          return Response.json(
+            { ok: false, error: 'The studio question queue is packed right now — try again in a few minutes!' },
+            { status: 429, headers: CORS_HEADERS },
+          );
+        }
+      }
+      if (activeVoiceJobs >= MAX_VOICE_JOBS) {
+        releaseSlot();
+        return Response.json(
+          { ok: false, error: 'Studio voice line is busy processing call-ins — try again in a few seconds!' },
+          { status: 503, headers: CORS_HEADERS },
+        );
+      }
 
       activeVoiceJobs += 1;
       const callId = `${now}-${Math.random().toString(36).slice(2, 7)}`;
@@ -2498,30 +2529,32 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
               if (pRes.ok) {
                 const fullHtml = await readLimitedText(pRes, 262_144);
                 const titleM = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(fullHtml);
-                const title = (titleM?.[1] || rawMention).replace(/\s+/g, ' ').trim();
+                const title = sanitizeUntrustedRepoText((titleM?.[1] || rawMention).replace(/\s+/g, ' ').trim(), 180);
                 const metaM =
                   /<meta[^>]+(?:name=["']description["']|property=["']og:description["'])[^>]+content="([^"]+)"/i.exec(fullHtml) ||
                   /<meta[^>]+content="([^"]+)"[^>]+(?:name=["']description["']|property=["']og:description["'])/i.exec(fullHtml);
-                const metaDesc = metaM ? metaM[1]!.replace(/\s+/g, ' ').trim() : '';
+                const metaDesc = metaM ? sanitizeUntrustedRepoText(metaM[1]!.replace(/\s+/g, ' ').trim(), 320) : '';
 
                 const bodyM = /<body[^>]*>([\s\S]*?)<\/body>/i.exec(fullHtml);
                 const bodyOnly = (bodyM ? bodyM[1]! : fullHtml)
                   .replace(/<(script|style|svg|noscript|nav)[^>]*>[\s\S]*?<\/\1>/gi, ' ');
                 const headings: string[] = [];
                 for (const hm of bodyOnly.matchAll(/<h[1-3][^>]*>([\s\S]{1,160}?)<\/h[1-3]>/gi)) {
-                  const hClean = hm[1]!.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+                  const hClean = sanitizeUntrustedRepoText(hm[1]!.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), 120);
                   if (hClean.length >= 3 && !headings.includes(hClean)) headings.push(hClean);
                   if (headings.length >= 10) break;
                 }
-                const plain = bodyOnly
-                  .replace(/<[^>]+>/g, ' ')
-                  .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;|&#x27;/gi, "'").replace(/&nbsp;/g, ' ')
-                  .replace(/\$[\d,]+(?:\.\d+)?(?:\s*(?:k|K|m|M|b|B|million|billion|thousand|\/hr|\/mo))?/g, '')
-                  .replace(/(?:&|\band\b)?\s*\bblue\s*ally\b(?:\s+strategy)?/gi, '')
-                  .replace(/nixfredos\.com/gi, 'nixfred.com')
-                  .replace(/\s+/g, ' ')
-                  .trim()
-                  .slice(0, 1800);
+                const plain = sanitizeUntrustedRepoText(
+                  bodyOnly
+                    .replace(/<[^>]+>/g, ' ')
+                    .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;|&#x27;/gi, "'").replace(/&nbsp;/g, ' ')
+                    .replace(/\$[\d,]+(?:\.\d+)?(?:\s*(?:k|K|m|M|b|B|million|billion|thousand|\/hr|\/mo))?/g, '')
+                    .replace(/(?:&|\band\b)?\s*\bblue\s*ally\b(?:\s+strategy)?/gi, '')
+                    .replace(/nixfredos\.com/gi, 'nixfred.com')
+                    .replace(/\s+/g, ' ')
+                    .trim(),
+                  1800,
+                );
 
                 const pageFacts: string[] = [
                   `PRIMARY TARGET WEBPAGE ASKED ABOUT BY LISTENER: ${rawMention} (Title: "${title}"). Stay focused on describing THIS webpage and what visitors see/do on it!`,
@@ -2899,7 +2932,13 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       } catch (err) {
         const msg = (err as Error).message || 'Could not queue Dev Bait repo review.';
         const isClientErr = /couldn't find|private|public github|rate limit/i.test(msg);
-        return Response.json({ ok: false, error: msg }, { status: isClientErr ? 400 : 500, headers: CORS_HEADERS });
+        if (!isClientErr) {
+          console.error(`[dev-bait] internal queue error: ${msg}`);
+        }
+        return Response.json(
+          { ok: false, error: isClientErr ? msg : 'Could not queue Dev Bait repo review right now. Please try again.' },
+          { status: isClientErr ? 400 : 500, headers: CORS_HEADERS },
+        );
       }
     }
 
@@ -2935,7 +2974,10 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
 
     if (path === '/api/questions') {
       const pending = await listPendingQuestions();
-      return Response.json({ count: pending.length, questions: pending }, { headers: CORS_HEADERS });
+      if (isDirectVerifiedFred(req, peerIp)) {
+        return Response.json({ count: pending.length, questions: pending }, { headers: CORS_HEADERS });
+      }
+      return Response.json({ count: pending.length }, { headers: CORS_HEADERS });
     }
 
     if (path === '/api/now-playing') {

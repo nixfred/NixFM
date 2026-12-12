@@ -3959,6 +3959,7 @@ function armFirstGestureUnlock() {
 }
 
 let reconnectTimer = null;
+let waitingTimer = null;
 let reconnectAttempt = 0;
 let ch2OnDemand = null; // On-demand CH2 track currently playing (overrides live /omarchy.mp3 until Back to Live or CH1)
 let ch2OnDemandEndedHook = null;
@@ -3983,6 +3984,7 @@ function syncPlayButtons() {
 function scheduleStreamReconnect() {
   if (userPaused || isTvMode || reconnectTimer) return;
   if (activeChannel === 2 && ch2OnDemand) return;
+  if (waitingTimer) { clearTimeout(waitingTimer); waitingTimer = null; }
   const delayMs = Math.min(8000, 1000 * Math.pow(2, reconnectAttempt));
   reconnectAttempt = Math.min(4, reconnectAttempt + 1);
   playing = false;
@@ -3993,12 +3995,24 @@ function scheduleStreamReconnect() {
     reconnectTimer = null;
     if (userPaused || isTvMode || (activeChannel === 2 && ch2OnDemand)) return;
     audio.src = getActiveStreamPath() + '?ts=' + Date.now();
-    startLiveStream(false);
+    startLiveStream(true);
   }, delayMs);
+}
+
+function armStallWatch() {
+  if (userPaused || isTvMode || waitingTimer || (activeChannel === 2 && ch2OnDemand)) return;
+  const startPos = audio.currentTime;
+  waitingTimer = setTimeout(() => {
+    waitingTimer = null;
+    if (!userPaused && audio.readyState < 3 && audio.currentTime <= startPos + 0.05 && !(activeChannel === 2 && ch2OnDemand)) {
+      scheduleStreamReconnect();
+    }
+  }, 8000);
 }
 
 audio.addEventListener('playing', () => {
   reconnectAttempt = 0;
+  if (waitingTimer) { clearTimeout(waitingTimer); waitingTimer = null; }
   if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
 });
 audio.addEventListener('error', () => { if (!userPaused && !(activeChannel === 2 && ch2OnDemand)) scheduleStreamReconnect(); });
@@ -4010,11 +4024,8 @@ audio.addEventListener('ended', () => {
   }
   scheduleStreamReconnect();
 });
-audio.addEventListener('stalled', () => { if (!userPaused && playing && audio.readyState < 3 && !(activeChannel === 2 && ch2OnDemand)) scheduleStreamReconnect(); });
-audio.addEventListener('waiting', () => {
-  if (userPaused || isTvMode || (activeChannel === 2 && ch2OnDemand)) return;
-  setTimeout(() => { if (!userPaused && audio.readyState < 3 && !(activeChannel === 2 && ch2OnDemand)) scheduleStreamReconnect(); }, 8000);
-});
+audio.addEventListener('stalled', armStallWatch);
+audio.addEventListener('waiting', armStallWatch);
 window.addEventListener('online', () => {
   if (!userPaused && !isTvMode && !playing && !(activeChannel === 2 && ch2OnDemand)) startLiveStream(true);
 });
@@ -4089,6 +4100,7 @@ function startLiveStream(isAuto = false) {
 
 function togglePlay() {
   if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+  if (waitingTimer) { clearTimeout(waitingTimer); waitingTimer = null; }
   if (playing) {
     userPaused = true;
     audio.pause();

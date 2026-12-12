@@ -1423,11 +1423,23 @@
   function scheduleReconnect() {
     if (userPaused || reconnectTimer) return;
     if (activeCh === 2 && ch2OnDemand) return;
+    if (waitingTimer) { clearTimeout(waitingTimer); waitingTimer = null; }
     const delay = Math.min(6000, 1000 * Math.pow(2, reconnectAttempt));
     reconnectAttempt = Math.min(4, reconnectAttempt + 1);
     playing = false;
-    reconnectTimer = setTimeout(() => { reconnectTimer = null; if (!userPaused) startStream(true); }, delay);
+    reconnectTimer = setTimeout(() => { reconnectTimer = null; if (!userPaused) startStream(true, true); }, delay);
     syncTransportUi();
+  }
+
+  function armStallWatch() {
+    if (userPaused || waitingTimer || (activeCh === 2 && ch2OnDemand)) return;
+    const startPos = audio.currentTime;
+    waitingTimer = setTimeout(() => {
+      waitingTimer = null;
+      if (!userPaused && audio.readyState < 3 && audio.currentTime <= startPos + 0.05) {
+        scheduleReconnect();
+      }
+    }, 6000);
   }
 
   audio.addEventListener('playing', () => {
@@ -1437,10 +1449,7 @@
     syncTransportUi();
   });
   audio.addEventListener('pause', () => { if (playing && !userPaused && !audio.ended) { playing = false; syncTransportUi(); } });
-  audio.addEventListener('waiting', () => {
-    if (userPaused || waitingTimer || (activeCh === 2 && ch2OnDemand)) return;
-    waitingTimer = setTimeout(() => { waitingTimer = null; if (!userPaused && audio.readyState < 3) scheduleReconnect(); }, 6000);
-  });
+  audio.addEventListener('waiting', armStallWatch);
   let ch2Advancing = false;
   audio.addEventListener('error', () => {
     if (userPaused) return;
@@ -1463,7 +1472,7 @@
     }
     scheduleReconnect();
   });
-  audio.addEventListener('stalled', () => { if (!userPaused && playing && audio.readyState < 3 && !(activeCh === 2 && ch2OnDemand)) scheduleReconnect(); });
+  audio.addEventListener('stalled', armStallWatch);
   window.addEventListener('online', () => { if (!userPaused && !playing) startStream(true, true); });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {

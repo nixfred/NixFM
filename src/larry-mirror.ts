@@ -283,6 +283,11 @@ export class LarryMirrorScheduler {
     await this.save();
   }
 
+  async recordFailed(): Promise<void> {
+    this.state.talksSinceLast = 0;
+    await this.save();
+  }
+
   pickCriticHost<T extends { name: string }>(candidates: T[]): T {
     const filtered = candidates.filter(
       (c) => c.name.toLowerCase() !== 'larry' && c.name.toLowerCase() !== this.state.lastCriticHost.toLowerCase(),

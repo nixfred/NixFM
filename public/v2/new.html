@@ -3353,9 +3353,10 @@
 
       function armStallWatch() {
         if (state.userPaused || state.autoplayBlocked || state.waitingTimer || isTvMode) return;
+        const startPos = audio.currentTime;
         state.waitingTimer = setTimeout(() => {
           state.waitingTimer = null;
-          if (!state.userPaused && !state.autoplayBlocked && audio.readyState < 3) {
+          if (!state.userPaused && !state.autoplayBlocked && audio.readyState < 3 && audio.currentTime <= startPos + 0.05) {
             scheduleReconnect();
           }
         }, 8000);

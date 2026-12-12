@@ -252,4 +252,16 @@ describe('GimmickEngine (Self-Regenerating 10-Gimmick Deck)', () => {
     expect(afterHeal.remainingInWave).toBe(8);
     expect(afterHeal.nextUp.filter((t) => /rematch/i.test(t)).length).toBe(0);
   });
+
+  test('recordFailed resets talksSinceLast so a render throw never latches isDue permanently', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'nixfm-gimmick-fail-'));
+    tmpDirs.push(dir);
+    const engine = new GimmickEngine(dir, 2);
+    await engine.load();
+    await engine.recordOtherTalk();
+    await engine.recordOtherTalk();
+    expect(engine.isDue()).toBe(true);
+    await engine.recordFailed();
+    expect(engine.isDue()).toBe(false);
+  });
 });

@@ -187,6 +187,11 @@ export class RoundtableScheduler {
     await this.save();
   }
 
+  async recordFailed(): Promise<void> {
+    this.state.talksSinceLast = 0;
+    await this.save();
+  }
+
   nextTopic(): RoundtableTopic {
     if (this.state.topicDeck.length === 0) {
       this.state.topicDeck = shuffle(ROUNDTABLE_TOPICS.map((t) => t.id));

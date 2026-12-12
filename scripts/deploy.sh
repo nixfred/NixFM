@@ -19,7 +19,7 @@ bun build --no-bundle "${ROOT_DIR}/src/rag.ts" --outdir /tmp/nixfm-deploy-check 
 bun build --no-bundle "${ROOT_DIR}/src/rgms-server.ts" --outdir /tmp/nixfm-deploy-check >/dev/null
 rm -rf /tmp/nixfm-deploy-check
 
-SSH_OPTS=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null)
+SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=accept-new)
 
 BEFORE_START="$(ssh "${SSH_OPTS[@]}" "${VM_HOST}" '
   set -a && source /etc/nixfm/env 2>/dev/null || true && set +a
@@ -78,6 +78,11 @@ else
 fi
 
 sleep 2
+AFTER_START="$(ssh "${SSH_OPTS[@]}" "${VM_HOST}" '
+  set -a && source /etc/nixfm/env 2>/dev/null || true && set +a
+  IC_URL="${ICECAST_URL:-http://127.0.0.1:8000}"
+  curl -s "${IC_URL}/status-json.xsl" | jq -r "(.icestats.source | if type==\"array\" then (map(select(.listenurl | endswith(\"/stream.mp3\")))[0] // .[0]) else . end).stream_start // \"none\""
+')"
 ssh "${SSH_OPTS[@]}" "${VM_HOST}" '
   echo "==> Services (VM 130; tunnel runs on CT 140 at 10.0.0.203):"
   systemctl is-active icecast2 nixfm-tts nixfm-web nixfm-radio nixfm-producer
@@ -89,3 +94,9 @@ ssh "${SSH_OPTS[@]}" "${VM_HOST}" '
   curl -s -X POST http://127.0.0.1:7700/internal/rag/refresh
   echo ""
 '
+if [[ "${WITH_RADIO}" -eq 0 && "${BEFORE_START}" != "none" && -n "${BEFORE_START}" && "${BEFORE_START}" != "${AFTER_START}" ]]; then
+  echo "ERROR: ZERO-DROP VIOLATION — Icecast stream_start changed during default deploy!" >&2
+  echo "  BEFORE: ${BEFORE_START}" >&2
+  echo "  AFTER:  ${AFTER_START}" >&2
+  exit 1
+fi

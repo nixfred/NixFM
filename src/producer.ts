@@ -542,20 +542,31 @@ class VoiceCastRotator {
   }
 }
 
-async function runCmd(args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
+async function runCmd(args: string[], timeoutMs = 180_000): Promise<{ code: number; stdout: string; stderr: string }> {
   const proc = Bun.spawn(args, { stdout: 'pipe', stderr: 'pipe' });
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-    proc.exited,
-  ]);
-  return { code, stdout, stderr };
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    try { proc.kill('SIGKILL'); } catch {}
+  }, timeoutMs);
+  try {
+    const [stdout, stderr, code] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ]);
+    return timedOut
+      ? { code: 124, stdout, stderr: `${stderr}\n[timeout] command exceeded ${timeoutMs}ms`.trim() }
+      : { code, stdout, stderr };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function probeDuration(filePath: string): Promise<number> {
   const { code, stdout } = await runCmd([
     'ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', filePath,
-  ]);
+  ], 15_000);
   const n = code === 0 ? parseFloat(stdout.trim()) : NaN;
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
@@ -3902,6 +3913,7 @@ async function main() {
             pendingTopicAttempts = 0;
           } catch (err) {
             console.error(`[producer] roundtable render failed, falling back to regular talk: ${(err as Error).message}`);
+            await roundtableScheduler.recordFailed();
             const fallbackTopic = await harvester.nextTopic();
             await buildTalkSegment(seq, fallbackTopic, cast, false, queuedNextTopic?.title);
             await takeoverScheduler.recordNormalTalk();
@@ -3909,7 +3921,7 @@ async function main() {
             await deepDiveScheduler.recordOtherTalk();
             await streetAtlScheduler.recordOtherTalk();
             await larryMirrorScheduler.recordOtherTalk();
-            await roundtableScheduler.recordOtherTalk();
+            await gimmickEngine.recordOtherTalk();
             lastSegmentWasSpecial = false;
           }
         } else if (runMirrorNow) {
@@ -3923,18 +3935,23 @@ async function main() {
             await larryDropInScheduler.recordRegularTalk();
             await deepDiveScheduler.recordOtherTalk();
             await streetAtlScheduler.recordOtherTalk();
+            await roundtableScheduler.recordOtherTalk();
+            await gimmickEngine.recordOtherTalk();
             await chatAirTracker.recordNonTalkSegment();
             lastSegmentWasSpecial = true;
             pendingTopic = null;
             pendingTopicAttempts = 0;
           } catch (err) {
             console.error(`[producer] larry-mirror render failed, falling back to regular talk: ${(err as Error).message}`);
+            await larryMirrorScheduler.recordFailed();
             const fallbackTopic = await harvester.nextTopic();
             await buildTalkSegment(seq, fallbackTopic, cast, false, queuedNextTopic?.title);
             await takeoverScheduler.recordNormalTalk();
             await larryDropInScheduler.recordRegularTalk();
             await deepDiveScheduler.recordOtherTalk();
             await streetAtlScheduler.recordOtherTalk();
+            await roundtableScheduler.recordOtherTalk();
+            await gimmickEngine.recordOtherTalk();
             lastSegmentWasSpecial = false;
           }
         } else if (runStreetAtlNow) {
@@ -3953,19 +3970,23 @@ async function main() {
             await larryDropInScheduler.recordRegularTalk();
             await deepDiveScheduler.recordOtherTalk();
             await larryMirrorScheduler.recordOtherTalk();
+            await roundtableScheduler.recordOtherTalk();
+            await gimmickEngine.recordOtherTalk();
             await chatAirTracker.recordNonTalkSegment();
             lastSegmentWasSpecial = false;
             pendingTopic = null;
             pendingTopicAttempts = 0;
           } catch (err) {
             console.error(`[producer] street-atl render failed, falling back to regular talk: ${(err as Error).message}`);
+            await streetAtlScheduler.recordFailed();
             const fallbackTopic = await harvester.nextTopic();
             await buildTalkSegment(seq, fallbackTopic, cast, false, queuedNextTopic?.title);
             await takeoverScheduler.recordNormalTalk();
             await larryDropInScheduler.recordRegularTalk();
             await deepDiveScheduler.recordOtherTalk();
-            await streetAtlScheduler.recordOtherTalk();
             await larryMirrorScheduler.recordOtherTalk();
+            await roundtableScheduler.recordOtherTalk();
+            await gimmickEngine.recordOtherTalk();
             lastSegmentWasSpecial = false;
           }
         } else if (runGimmickNow) {
@@ -4055,6 +4076,7 @@ async function main() {
             pendingTopicAttempts = 0;
           } catch (err) {
             console.error(`[producer] gimmick render failed, falling back to regular talk: ${(err as Error).message}`);
+            await gimmickEngine.recordFailed();
             const fallbackTopic = await harvester.nextTopic();
             await buildTalkSegment(seq, fallbackTopic, cast, false, queuedNextTopic?.title);
             await takeoverScheduler.recordNormalTalk();

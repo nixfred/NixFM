@@ -120,4 +120,16 @@ describe('NIX/FM /new Broadcast Transmission Monitor preview', () => {
     expect(html).not.toContain('scriptFeed.innerHTML');
     expect(html).not.toContain('scriptPane.innerHTML');
   });
+
+  test('Grok Build audit hardening: single currentTime-gated stall watch across all UIs, /api/questions studio gate, ffmpeg timeouts, CH2 Lavf subtraction', () => {
+    expect(html).toContain('audio.currentTime <= startPos + 0.05');
+    expect(indexHtml).toContain('audio.currentTime <= startPos + 0.05');
+    expect(indexHtml).toContain('startLiveStream(true);');
+    expect(teslaHtml).toContain('audio.currentTime <= startPos + 0.05');
+    expect(teslaHtml).toContain('startStream(true, true)');
+    expect(serverSrc).toContain("countInternalDirect('/omarchy.mp3')");
+    expect(serverSrc).toContain('if (isDirectVerifiedFred(req, peerIp)) {');
+    expect(serverSrc).toContain("proc.kill('SIGKILL')".replace('proc', 'p'));
+    expect(serverSrc).toContain('Reserve cooldown slot synchronously BEFORE any await');
+  });
 });

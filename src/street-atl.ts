@@ -1222,6 +1222,11 @@ export class StreetAtlScheduler {
     await this.save();
   }
 
+  async recordFailed(): Promise<void> {
+    this.state.talksSinceLast = 0;
+    await this.save();
+  }
+
   /**
    * Auto-regenerating fresh Street ATL story/theme deck (mirrors gimmick-engine.ts).
    * Whenever dynamicTopics empties, invents 8 brand-new Atlanta field themes deduplicated

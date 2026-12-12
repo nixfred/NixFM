@@ -73,11 +73,16 @@ check_service_stream() {
     return 1
   fi
 
-  # 3. Check real TCP bytes_acked pushed to ingest via `ss -tipn` (works for both RTMP and TLS RTMPS,
-  # unlike /proc/<pid>/io wchar which misses send()/sendto() on TLS sockets!)
+  # 3. Check real TCP bytes_acked pushed to RTMP/RTMPS ingest ONLY (peer port 1935 or 443),
+  # excluding inbound Icecast pull sockets (:8000) whose bytes_acked stays flat.
+  # Require 2 consecutive flat ticks (and never treat a freshly reconnected counter drop as a stall).
   local cur_bytes=0
   cur_bytes="$(ss -tipn 2>/dev/null | awk -v pat="pid=${ff_pid}," '
-    index($0, pat) { hit=1; next }
+    index($0, pat) {
+      # Match peer address ending in :1935 (RTMP) or :443 (RTMPS)
+      hit = ($5 ~ /:(1935|443)$/) ? 1 : 0
+      next
+    }
     hit {
       if (match($0, /bytes_acked:[0-9]+/)) {
         s = substr($0, RSTART + 12, RLENGTH - 12)
@@ -88,18 +93,26 @@ check_service_stream() {
     END { printf "%.0f\n", total+0 }
   ')"
 
-  local prev_pid="" prev_bytes=0
+  local prev_pid="" prev_bytes=0 flat_ticks=0
   if [[ -f "$bytes_file" ]]; then
-    read -r prev_pid prev_bytes < "$bytes_file" || true
+    read -r prev_pid prev_bytes flat_ticks < "$bytes_file" || true
   fi
-  echo "${ff_pid} ${cur_bytes}" > "$bytes_file"
+  flat_ticks="${flat_ticks:-0}"
 
-  if [[ "$prev_pid" == "$ff_pid" && "$cur_bytes" -le "$prev_bytes" ]]; then
-    echo "[watchdog] ${svc} ffmpeg pid=${ff_pid} STALLED (0 TCP bytes_acked in 2m) — restarting!"
-    systemctl restart "$svc" || true
-    echo $((prev_fails + 1)) > "$fails_file"
-    return 1
+  if [[ "$prev_pid" == "$ff_pid" && "$cur_bytes" -eq "$prev_bytes" ]]; then
+    flat_ticks=$((flat_ticks + 1))
+    echo "${ff_pid} ${cur_bytes} ${flat_ticks}" > "$bytes_file"
+    if [[ "$flat_ticks" -ge 2 ]]; then
+      echo "[watchdog] ${svc} ffmpeg pid=${ff_pid} STALLED (0 RTMP/RTMPS bytes_acked across 2 ticks / 4m) — restarting!"
+      systemctl restart "$svc" || true
+      echo $((prev_fails + 1)) > "$fails_file"
+      return 1
+    fi
+    echo "[watchdog] WARN ${svc} ffmpeg pid=${ff_pid} flat bytes_acked (${cur_bytes}, tick 1/2 — observing before restart)"
+    return 0
   fi
+
+  echo "${ff_pid} ${cur_bytes} 0" > "$bytes_file"
 
   if [[ "$prev_fails" -gt 0 ]]; then
     echo "[watchdog] ${svc} RECOVERED (ffmpeg pid=${ff_pid}, bytes_acked=${cur_bytes})"
