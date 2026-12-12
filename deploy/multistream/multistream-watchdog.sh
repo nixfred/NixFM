@@ -40,27 +40,29 @@ check_service_stream() {
     return 1
   fi
 
-  # 2. Find ffmpeg PID inside this service's cgroup
+  # 2. Find ALL ffmpeg PIDs inside this service's cgroup (nixfm-youtube runs both the local
+  # UDP encoder and the decoupled zero-copy YouTube RTMP pusher inside one cgroup!)
   local main_pid
   main_pid="$(systemctl show -p MainPID --value "$svc" 2>/dev/null || echo 0)"
-  local ff_pid=""
+  local ff_pids=()
   if [[ "$main_pid" -gt 1 ]]; then
-    ff_pid="$(pgrep -P "$main_pid" -f "ffmpeg" 2>/dev/null | head -n1 || true)"
-    if [[ -z "$ff_pid" ]]; then
-      local cg
-      cg="$(systemctl show -p ControlGroup --value "$svc" 2>/dev/null || true)"
-      if [[ -n "$cg" && -f "/sys/fs/cgroup${cg}/cgroup.procs" ]]; then
-        while read -r p; do
-          if [[ -r "/proc/${p}/comm" ]] && [[ "$(cat "/proc/${p}/comm" 2>/dev/null)" == "ffmpeg" ]]; then
-            ff_pid="$p"
-            break
-          fi
-        done < "/sys/fs/cgroup${cg}/cgroup.procs"
-      fi
+    local cg
+    cg="$(systemctl show -p ControlGroup --value "$svc" 2>/dev/null || true)"
+    if [[ -n "$cg" && -f "/sys/fs/cgroup${cg}/cgroup.procs" ]]; then
+      while read -r p; do
+        if [[ -r "/proc/${p}/comm" ]] && [[ "$(cat "/proc/${p}/comm" 2>/dev/null)" == "ffmpeg" ]]; then
+          ff_pids+=("$p")
+        fi
+      done < "/sys/fs/cgroup${cg}/cgroup.procs"
+    fi
+    if [[ "${#ff_pids[@]}" -eq 0 ]]; then
+      while read -r p; do
+        [[ -n "$p" ]] && ff_pids+=("$p")
+      done < <(pgrep -P "$main_pid" -f "ffmpeg" 2>/dev/null || true)
     fi
   fi
 
-  if [[ -z "$ff_pid" ]]; then
+  if [[ "${#ff_pids[@]}" -eq 0 ]]; then
     # If x-live is intentionally in 60s circuit-breaker backoff, don't thrash it
     if [[ "$tag" == "xlive" && -f "${STATE_DIR}/x-live-state.json" ]] && grep -q '"phase": "backoff"' "${STATE_DIR}/x-live-state.json"; then
       echo "[watchdog] ${svc} in X quick-drop backoff (check stream key / Live Studio source)"
@@ -73,25 +75,36 @@ check_service_stream() {
     return 1
   fi
 
-  # 3. Check real TCP bytes_acked pushed to RTMP/RTMPS ingest ONLY (peer port 1935 or 443),
-  # excluding inbound Icecast pull sockets (:8000) whose bytes_acked stays flat.
+  # 3. Check real TCP bytes_acked pushed to RTMP/RTMPS ingest ONLY (peer port 1935 or 443)
+  # across all ffmpeg PIDs in this unit, excluding inbound Icecast pull sockets (:8000).
   # Require 2 consecutive flat ticks (and never treat a freshly reconnected counter drop as a stall).
-  local cur_bytes=0
-  cur_bytes="$(ss -tipn 2>/dev/null | awk -v pat="pid=${ff_pid}," '
-    index($0, pat) {
-      # Match peer address ending in :1935 (RTMP) or :443 (RTMPS)
-      hit = ($5 ~ /:(1935|443)$/) ? 1 : 0
-      next
-    }
-    hit {
-      if (match($0, /bytes_acked:[0-9]+/)) {
-        s = substr($0, RSTART + 12, RLENGTH - 12)
-        total += s + 0
+  local pid_list_csv
+  pid_list_csv="$(IFS=,; echo "${ff_pids[*]}")"
+  local cur_info
+  cur_info="$(ss -tipn 2>/dev/null | awk -v pids=",${pid_list_csv}," '
+    {
+      if (match($0, /pid=[0-9]+,/)) {
+        pid = substr($0, RSTART + 4, RLENGTH - 5)
+        if (index(pids, "," pid ",") > 0 && $5 ~ /:(1935|443)$/) {
+          hit = 1
+          active_pid = pid
+          next
+        }
       }
-      hit=0
+      if (hit) {
+        if (match($0, /bytes_acked:[0-9]+/)) {
+          s = substr($0, RSTART + 12, RLENGTH - 12)
+          total += s + 0
+        }
+        hit = 0
+      }
     }
-    END { printf "%.0f\n", total+0 }
+    END { printf "%s %.0f\n", (active_pid ? active_pid : "0"), total+0 }
   ')"
+  local ff_pid cur_bytes
+  read -r ff_pid cur_bytes <<< "$cur_info"
+  [[ -z "$ff_pid" || "$ff_pid" == "0" ]] && ff_pid="${ff_pids[0]}"
+  cur_bytes="${cur_bytes:-0}"
 
   local prev_pid="" prev_bytes=0 flat_ticks=0
   if [[ -f "$bytes_file" ]]; then

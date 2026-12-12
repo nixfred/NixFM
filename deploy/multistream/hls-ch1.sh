@@ -4,11 +4,11 @@
 # directly into atomic 2-second HLS segments in RAM (/dev/shm/nixfm-hls/ch1) with -c copy (<0.5% CPU).
 set -euo pipefail
 
-CH1_UDP_PORT="${CH1_UDP_PORT:-19352}"
+CH1_UDP_PORT="${CH1_UDP_PORT:-19353}"
 HLS_DIR="${HLS_DIR:-/dev/shm/nixfm-hls/ch1}"
 
 mkdir -p "$HLS_DIR"
-rm -f "${HLS_DIR}"/seg-*.ts "${HLS_DIR}"/stream.m3u8 "${HLS_DIR}"/stream.m3u8.tmp 2>/dev/null || true
+rm -f "${HLS_DIR}"/stream.m3u8.tmp 2>/dev/null || true
 
 # Wait briefly for the primary single-encode encoder (nixfm-youtube.service) to be up
 for _ in $(seq 1 20); do

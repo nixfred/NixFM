@@ -31,7 +31,7 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 mkdir -p "$HLS_DIR"
-rm -f "${HLS_DIR}"/seg-*.ts "${HLS_DIR}"/stream.m3u8 "${HLS_DIR}"/stream.m3u8.tmp 2>/dev/null || true
+rm -f "${HLS_DIR}"/stream.m3u8.tmp 2>/dev/null || true
 rm -rf "$PROFILE_DIR" /tmp/.X43-lock /tmp/.X11-unix/X43 2>/dev/null || true
 mkdir -p "$PROFILE_DIR"
 
