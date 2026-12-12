@@ -392,7 +392,15 @@
     flex: 0 0 auto; border-color: var(--amber); background: var(--amber-bg); color: var(--amber); display: none;
   }
   body.boss-mode .t-pill-act.save { display: inline-flex; }
-  body.ch2-active .t-pill-act.ask, body.ch2-active .t-pill-act.save { display: none; }
+  .t-pill-act.rew {
+    flex: 0 0 auto; border-color: var(--amber); background: var(--amber-bg); color: var(--amber); padding: 0 13px;
+  }
+  .t-pill-act.rew.is-active { background: var(--amber); color: #160c00; }
+  .t-pill-act.rew-live {
+    flex: 0 0 auto; border-color: var(--amber); background: var(--amber); color: #160c00; padding: 0 13px; display: none;
+  }
+  body.ch2-active .t-pill-act.ask, body.ch2-active .t-pill-act.save,
+  body.ch2-active .t-pill-act.rew, body.ch2-active .t-pill-act.rew-live { display: none; }
   .t-pill-act.save.saved { background: var(--amber); color: #160c00; }
 
   .t-ch2-flip {
@@ -994,6 +1002,8 @@
           <svg class="ic lg" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
           <span>CALL IN</span>
         </button>
+        <button id="tRewindBtn" type="button" class="t-pill-act rew" title="Rewind CH 1 (-30s steps up to 5 min)">-30s</button>
+        <button id="tRewindLiveBtn" type="button" class="t-pill-act rew-live" title="Jump back to Live CH 1">LIVE</button>
         <button id="saveNowBtn" type="button" class="t-pill-act save">
           <svg class="ic" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
           <span id="saveNowLbl">SAVE</span>
@@ -1324,7 +1334,26 @@
     try { audio.removeAttribute('src'); audio.load(); } catch {}
   }
 
-  const streamPath = () => (activeCh === 2 ? '/omarchy.mp3' : '/stream.mp3');
+  let rewindBackSec = 0;
+  const REWIND_STEPS = [30, 60, 120, 180, 240, 300];
+  const tRewindBtn = document.getElementById('tRewindBtn');
+  const tRewindLiveBtn = document.getElementById('tRewindLiveBtn');
+
+  function syncRewindUi() {
+    const rewound = activeCh === 1 && rewindBackSec > 0;
+    if (tRewindBtn) tRewindBtn.classList.toggle('is-active', rewound);
+    if (tRewindLiveBtn) {
+      tRewindLiveBtn.style.display = rewound ? 'inline-flex' : 'none';
+      if (rewound) {
+        tRewindLiveBtn.textContent = rewindBackSec >= 60 ? `-${Math.round(rewindBackSec / 60)}m LIVE` : `-${rewindBackSec}s LIVE`;
+      }
+    }
+  }
+
+  const streamPath = () => {
+    if (activeCh === 2) return '/omarchy.mp3';
+    return rewindBackSec > 0 ? `/api/rewind/stream.mp3?back=${rewindBackSec}` : '/stream.mp3';
+  };
 
   function armAutoPlayUnlock() {
     if (unlockArmed) return;
@@ -1348,8 +1377,13 @@
     document.body.classList.toggle('is-playing', playing);
     playBtn.innerHTML = playing ? (SVG_PAUSE + '<span>LIVE</span>') : (SVG_PLAY + '<span>LISTEN</span>');
     playBtn.classList.toggle('needs-tap', !playing);
-    artPill.classList.toggle('warn', Boolean(reconnectTimer));
-    artPillTxt.textContent = reconnectTimer ? 'RECONNECTING' : (playing ? artBadgeBase : 'PAUSED');
+    artPill.classList.toggle('warn', Boolean(reconnectTimer) || (activeCh === 1 && rewindBackSec > 0));
+    artPillTxt.textContent = reconnectTimer
+      ? 'RECONNECTING'
+      : (playing
+          ? (activeCh === 1 && rewindBackSec > 0 ? `REWIND -${rewindBackSec}s` : artBadgeBase)
+          : 'PAUSED');
+    syncRewindUi();
     syncLibLiveBar();
   }
 
@@ -1384,7 +1418,7 @@
     const want = streamPath();
     if (forceFresh || !audio.src || !audio.src.includes(want) || audio.ended || audio.error) {
       hardResetAudio();
-      audio.src = want + '?tesla=' + Date.now();
+      audio.src = want + (want.includes('?') ? '&' : '?') + 'tesla=' + Date.now();
     }
     audio.play().then(() => {
       if (myGen !== streamGen) return;
@@ -1508,6 +1542,8 @@
     activatePanel(activeCh === 1 ? 'pOnAir' : 'pCh2Story');
     if (changed) {
       if (nextCh === 1) { ch2OnDemand = null; inspectedCh2Item = null; }
+      if (nextCh !== 1) rewindBackSec = 0;
+      syncRewindUi();
       toast(activeCh === 2 ? 'CH 2 · Omarchy Radio' : 'CH 1 · NIX/FM Talk');
     }
     if (autoPlayIfPlaying && (changed || !playing)) startStream(true, false);
@@ -1518,6 +1554,19 @@
   document.getElementById('ch1Btn').addEventListener('click', () => switchChannel(1));
   document.getElementById('ch2Btn').addEventListener('click', () => switchChannel(2));
   document.getElementById('ch2BackCh1Btn').addEventListener('click', () => switchChannel(1));
+  tRewindBtn?.addEventListener('click', () => {
+    if (activeCh !== 1) return;
+    rewindBackSec = REWIND_STEPS.find((s) => s > rewindBackSec) || 300;
+    syncRewindUi();
+    toast(`Rewound CH 1 -${rewindBackSec}s`);
+    startStream(true, false);
+  });
+  tRewindLiveBtn?.addEventListener('click', () => {
+    rewindBackSec = 0;
+    syncRewindUi();
+    toast('Back to Live CH 1');
+    startStream(true, false);
+  });
 
   if ('mediaSession' in navigator) {
     try {
@@ -2183,6 +2232,18 @@
     ch2OnDemand = item;
     inspectedCh2Item = item;
     userPaused = false;
+    try {
+      fetch('/api/ch2/request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind: item.bside != null ? 'bside' : 'track',
+          num: item.bside != null ? Number(item.bside) : Number(item.track),
+          requestedBy: 'Tesla Driver',
+          source: 'tesla',
+        }),
+      }).catch(() => {});
+    } catch {}
     if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
     if (waitingTimer) { clearTimeout(waitingTimer); waitingTimer = null; }
     renderCh2HeroFor(item, true);

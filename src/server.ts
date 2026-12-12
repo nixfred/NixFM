@@ -56,6 +56,14 @@ import { LIVE_BOOTH_PRESETS, LiveBoothManager } from './live-booth.ts';
 import { LiveBoothBridge, parseLiveBoothBinaryFrame } from './live-booth-bridge.ts';
 import { buildIptvPlaylist, buildXmltvEpg } from './iptv.ts';
 import { checkUrlLive } from './urlguard.ts';
+import { Ch2RequestStore, resolveCh2RequestTarget } from './ch2-requests.ts';
+import { Mp3RewindRing } from './rewind-ring.ts';
+import {
+  listStudioPronunciationOverrides,
+  prepareForTts,
+  saveStudioPronunciationOverride,
+  TECH_LEXICON_COUNT,
+} from './pronunciation.ts';
 
 const PORT = Number(process.env.NIXFM_PORT || '7700');
 const STATE_DIR = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
@@ -420,6 +428,14 @@ const geoAtlas = new ListenerGeoAtlas(STATE_DIR);
 await geoAtlas.load();
 const listenerChat = new ListenerChatStore(STATE_DIR);
 await listenerChat.load();
+const ch2Requests = new Ch2RequestStore(STATE_DIR);
+await ch2Requests.load();
+const rewindRing = new Mp3RewindRing({
+  streamUrl: `${ICECAST_URL}/stream.mp3`,
+  maxSeconds: 300,
+  maxBytes: 10 * 1024 * 1024,
+});
+rewindRing.start();
 // Track internal audio relays (e.g. nixfm-youtube FFmpeg Lavf) proxied through /stream.mp3
 // so Icecast's raw listener count doesn't count our own YouTube broadcast relay as a listener.
 let activeInternalStreamRelays = 0;
@@ -1699,6 +1715,60 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       return Response.json({ ok: true, banner: null }, { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } });
     }
 
+    // "Say It Like Fred" hot-reloaded pronunciation override API (read public, write Verified Fred Studio Mode only!)
+    if (path === '/api/studio/pronunciation' && req.method === 'GET') {
+      const overrides = listStudioPronunciationOverrides(STATE_DIR);
+      return Response.json(
+        {
+          ok: true,
+          count: overrides.length,
+          totalLexicon: TECH_LEXICON_COUNT,
+          overrides,
+        },
+        { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
+      );
+    }
+
+    if (path === '/api/studio/pronunciation' && req.method === 'POST') {
+      if (!isDirectVerifiedFred(req, peerIp)) {
+        return Response.json(
+          { ok: false, error: 'Studio Mode required. Only Verified Fred can save pronunciation overrides.' },
+          { status: 403, headers: CORS_HEADERS },
+        );
+      }
+      const body = (await req.json().catch(() => ({}))) as {
+        term?: string;
+        spoken?: string;
+        caseSensitive?: boolean;
+      };
+      try {
+        const saved = saveStudioPronunciationOverride(STATE_DIR, String(body?.term || ''), String(body?.spoken || ''), {
+          caseSensitive: Boolean(body?.caseSensitive),
+          updatedBy: 'Fred',
+          lexiconJsonPath: join(import.meta.dir, 'tech-pronunciation.json'),
+        });
+        const preview = prepareForTts(saved.entry.term, 'am_eric');
+        console.log(
+          `[studio-pronunciation] Fred saved "${saved.entry.term}" -> "${saved.entry.spoken}" (syncedLexicon=${saved.syncedLexicon}, total=${saved.totalOverrides})`,
+        );
+        return Response.json(
+          {
+            ok: true,
+            entry: saved.entry,
+            preview,
+            totalOverrides: saved.totalOverrides,
+            syncedLexicon: saved.syncedLexicon,
+          },
+          { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
+        );
+      } catch (err) {
+        return Response.json(
+          { ok: false, error: (err as Error).message || 'Invalid pronunciation override.' },
+          { status: 400, headers: CORS_HEADERS },
+        );
+      }
+    }
+
     // "Fred's Going Live 3... 2... 1..." Live Booth API (Verified Fred Studio Mode only for mutations!)
     if (path === '/api/live-booth' && req.method === 'GET') {
       const verifiedFred = isDirectVerifiedFred(req, peerIp);
@@ -1985,8 +2055,33 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       console.log(
         `[chat] #${res.message.id}${res.message.replyTo ? ` -> #${res.message.replyTo.id}` : ''} ${res.message.verifiedFred ? '[FRED] ' : ''}${res.message.author}${res.message.city ? ` (${res.message.city})` : ''}: ${res.message.text.slice(0, 120)}`,
       );
+      // Optional CH 2 Request Spin chat command: "!spin #1", "!spin B42", or "!spin <song/artist>"
+      let ch2Spin: Record<string, unknown> | null = null;
+      const spinCmd = /^!spin\s+(.+)$/i.exec(rawText);
+      if (spinCmd?.[1]) {
+        try {
+          const { lore, bsidesLore } = await getCh2Assets();
+          const target = resolveCh2RequestTarget({ query: spinCmd[1].trim() }, lore, bsidesLore);
+          if (target) {
+            const spinRes = await ch2Requests.enqueue({
+              target,
+              requestedBy: res.message.author,
+              city: res.message.city || '',
+              source: 'chat',
+              clientKey,
+              verifiedFred,
+            });
+            if (spinRes.ok) {
+              ch2Spin = spinRes.spin as unknown as Record<string, unknown>;
+              console.log(
+                `[ch2-request] chat !spin ${spinRes.spin.code} "${spinRes.spin.title}" by ${spinRes.spin.requestedBy}`,
+              );
+            }
+          }
+        } catch {}
+      }
       return Response.json(
-        { ok: true, message: res.message, latestId: res.latestId, rev: res.rev },
+        { ok: true, message: res.message, latestId: res.latestId, rev: res.rev, ...(ch2Spin ? { ch2Spin } : {}) },
         { headers: { 'Cache-Control': 'no-cache, no-store', ...CORS_HEADERS } },
       );
     }
@@ -3763,6 +3858,37 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       }
     }
 
+    // 5-Minute RAM Rewind Ring status + live audio stream (?back=10..300 seconds, zero Icecast touch)
+    if (path === '/api/rewind/status' && req.method === 'GET') {
+      return Response.json(
+        { ok: true, ...rewindRing.getStatus() },
+        { headers: { 'Cache-Control': 'no-cache, no-store', ...CORS_HEADERS } },
+      );
+    }
+
+    if (path === '/api/rewind/stream.mp3' && req.method === 'GET') {
+      const status = rewindRing.getStatus();
+      if (status.bufferedSec < 1) {
+        return Response.json(
+          { ok: false, error: 'Rewind ring is still warming up (wait a few seconds).' },
+          { status: 503, headers: { 'Cache-Control': 'no-store', ...CORS_HEADERS } },
+        );
+      }
+      const rawBack = Number(url.searchParams.get('back') || '30');
+      const backSec = Math.max(10, Math.min(300, Number.isFinite(rawBack) ? Math.round(rawBack) : 30));
+      const stream = rewindRing.createRewindStream(backSec);
+      return new Response(stream, {
+        status: 200,
+        headers: {
+          'Content-Type': 'audio/mpeg',
+          'Cache-Control': 'no-cache, no-store',
+          'X-Accel-Buffering': 'no',
+          'X-Rewind-Back-Sec': String(Math.min(backSec, status.bufferedSec)),
+          ...CORS_HEADERS,
+        },
+      });
+    }
+
     // Channel 2 live state + 33-track Behind the Music countdown vault
     if (path === '/api/ch2/state' && req.method === 'GET') {
       const defaultOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
@@ -3775,6 +3901,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       const geoSnap = geoAtlas.getSnapshot();
       const channelListeners = { ch1: ch1Now, ch2: ch2Now, total: ch1Now + ch2Now };
       const { lore, manifest, bsidesLore, bsidesManifest, clock } = await getCh2Assets();
+      const recentRequests = ch2Requests.list(12);
       if (!manifest) {
         return Response.json(
           {
@@ -3786,6 +3913,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
             streamUrl: '/omarchy.mp3',
             channelListeners,
             geo: geoSnap,
+            recentRequests,
             totalTracks: lore.length,
             totalBsides: bsidesLore.length,
             hasBsides: false,
@@ -3797,8 +3925,98 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       }
       const state = computeLiveCh2State(manifest, lore, clock, publicOrigin, Date.now(), bsidesManifest, bsidesLore);
       return Response.json(
-        { ...state, channelListeners, geo: geoSnap, studioBanner: getActiveStudioBanner(), liveBooth: liveBooth.getPublicState() },
+        {
+          ...state,
+          channelListeners,
+          geo: geoSnap,
+          recentRequests,
+          studioBanner: getActiveStudioBanner(),
+          liveBooth: liveBooth.getPublicState(),
+        },
         { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
+      );
+    }
+
+    // Channel 2 Request Spin API: list recent spins + catalog, or enqueue a Countdown/B-Side spin strictly on CH 02
+    if (path === '/api/ch2/requests' && req.method === 'GET') {
+      const { lore, bsidesLore } = await getCh2Assets();
+      return Response.json(
+        {
+          ok: true,
+          spins: ch2Requests.list(15),
+          tracks: lore.map((t) => ({
+            track: t.track,
+            code: `#${String(t.track).padStart(2, '0')}`,
+            title: t.title,
+            artist: t.artist,
+            coverUrl: t.coverUrl || `/art/bumper-cover-${String(t.track).padStart(2, '0')}.jpg`,
+            audioUrl: `/api/ch2/track/${t.track}/audio.mp3`,
+          })),
+          bsides: bsidesLore.map((b) => ({
+            bside: b.bside,
+            code: `B${String(b.bside).padStart(2, '0')}`,
+            title: b.title,
+            artist: b.artist,
+            coverUrl: b.coverUrl || '/art/bumper-cover-01.jpg',
+            audioUrl: `/api/ch2/bside/${b.bside}/audio.mp3`,
+          })),
+        },
+        { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
+      );
+    }
+
+    if (path === '/api/ch2/request' && req.method === 'POST') {
+      const body = (await req.json().catch(() => ({}))) as {
+        kind?: string;
+        num?: number;
+        query?: string;
+        requestedBy?: string;
+        city?: string;
+        source?: 'web' | 'tesla' | 'chat';
+      };
+      const verifiedFred = isDirectVerifiedFred(req, peerIp);
+      const clientKey = getTrustedClientIp(req, peerIp);
+      const { lore, bsidesLore } = await getCh2Assets();
+      const target = resolveCh2RequestTarget(
+        { kind: body?.kind, num: body?.num, query: body?.query },
+        lore,
+        bsidesLore,
+      );
+      if (!target) {
+        return Response.json(
+          { ok: false, error: 'Could not find that Omarchy Countdown track (#1-#33) or B-Side (B01-B69).' },
+          { status: 404, headers: CORS_HEADERS },
+        );
+      }
+      let city = String(body?.city || '').trim();
+      if (!city) {
+        const cfCity = (req.headers.get('cf-ipcity') || '').trim();
+        const cfReg = (req.headers.get('cf-region-code') || '').trim();
+        const cfCtry = (req.headers.get('cf-ipcountry') || '').trim();
+        if (cfCity) {
+          city = cfCtry === 'US' && cfReg ? `${cfCity}, ${cfReg}` : cfCtry ? `${cfCity}, ${cfCtry}` : cfCity;
+        } else if (verifiedFred) {
+          city = 'Atlanta, GA';
+        }
+      }
+      const source = body?.source === 'tesla' || body?.source === 'chat' ? body.source : 'web';
+      const res = await ch2Requests.enqueue({
+        target,
+        requestedBy: String(body?.requestedBy || (verifiedFred ? 'Fred' : 'Listener')),
+        city,
+        source,
+        clientKey,
+        verifiedFred,
+      });
+      if (!res.ok) {
+        return Response.json({ ok: false, error: res.error }, { status: res.status, headers: CORS_HEADERS });
+      }
+      console.log(
+        `[ch2-request] ${source} spin ${res.spin.code} "${res.spin.title}" by ${res.spin.requestedBy}${res.spin.city ? ` (${res.spin.city})` : ''}`,
+      );
+      return Response.json(
+        { ok: true, spin: res.spin, recentRequests: ch2Requests.list(12) },
+        { headers: { 'Cache-Control': 'no-cache, no-store', ...CORS_HEADERS } },
       );
     }
 

@@ -1,5 +1,15 @@
 import { describe, expect, test } from 'bun:test';
-import { cleanDisplay, prepareForTts, stripStageDirections } from './pronunciation.ts';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  cleanDisplay,
+  listStudioPronunciationOverrides,
+  prepareForTts,
+  resetStudioOverrideCache,
+  saveStudioPronunciationOverride,
+  stripStageDirections,
+} from './pronunciation.ts';
 
 describe('Broadcast "live" homograph elimination across all voices including Larry (am_eric)', () => {
   test('never sends raw "live" or broken "lyve"/"livz" to Larry (am_eric) or other PocketTTS voices', () => {
@@ -213,5 +223,34 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
     const camel = prepareForTts('Check endSec and queuedLeadSec cleanly.', 'anna');
     expect(camel).toContain('end seconds');
     expect(camel).toContain('queued lead seconds');
+  });
+
+  test('Say-It-Like-Fred studio overrides hot-reload into prepareForTts and outrank lexicon/ALL-CAPS', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nixfm-pron-override-'));
+    const prevDir = process.env.NIXFM_STATE_DIR;
+    try {
+      process.env.NIXFM_STATE_DIR = dir;
+      resetStudioOverrideCache();
+      expect(listStudioPronunciationOverrides(dir)).toEqual([]);
+
+      const saved = saveStudioPronunciationOverride(dir, 'ZELLIJ', 'zel lidj');
+      expect(saved.totalOverrides).toBe(1);
+      expect(listStudioPronunciationOverrides(dir)[0]?.spoken).toBe('zel lidj');
+
+      // Override takes effect immediately without restart and wins over ALL-CAPS normalization
+      expect(prepareForTts('Fred runs ZELLIJ and zellij on hex.', 'am_eric')).toBe(
+        'Fred runs zel lidj and zel lidj on hex.',
+      );
+
+      // Updating the same term replaces rather than duplicating
+      const updated = saveStudioPronunciationOverride(dir, 'zellij', 'zel ledge');
+      expect(updated.totalOverrides).toBe(1);
+      expect(prepareForTts('Open ZELLIJ now.', 'am_eric')).toBe('Open zel ledge now.');
+    } finally {
+      if (prevDir === undefined) delete process.env.NIXFM_STATE_DIR;
+      else process.env.NIXFM_STATE_DIR = prevDir;
+      resetStudioOverrideCache();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

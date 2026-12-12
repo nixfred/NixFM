@@ -1,4 +1,6 @@
 // Broadcast speech cleanup & universal URL/domain/tech-term pronunciation for natural human TTS.
+import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import techLexicon from './tech-pronunciation.json' with { type: 'json' };
 import { formatSpokenOmarchyVersion } from './omarchy-grounding.ts';
 
@@ -7,6 +9,168 @@ interface TechLexiconEntry {
   spoken: string;
   caseSensitive?: boolean;
   category?: string;
+}
+
+export interface StudioPronunciationOverride {
+  term: string;
+  spoken: string;
+  caseSensitive?: boolean;
+  updatedAt: string;
+  updatedBy?: string;
+}
+
+const STUDIO_OVERRIDES_FILENAME = 'pronunciation-overrides.json';
+const STUDIO_OVERRIDE_CACHE_TTL_MS = 2000;
+
+let studioOverrideCache: {
+  path: string;
+  checkedAt: number;
+  mtimeMs: number;
+  entries: StudioPronunciationOverride[];
+  rules: Array<[RegExp, string]>;
+} | null = null;
+
+export function getStudioOverridesPath(stateDir?: string): string {
+  const base = (stateDir ?? process.env.NIXFM_STATE_DIR ?? '/var/lib/nixfm').trim() || '/var/lib/nixfm';
+  return join(base, STUDIO_OVERRIDES_FILENAME);
+}
+
+export function resetStudioOverrideCache(): void {
+  studioOverrideCache = null;
+}
+
+function compileStudioOverrideRules(entries: StudioPronunciationOverride[]): Array<[RegExp, string]> {
+  return [...entries]
+    .filter((e) => typeof e?.term === 'string' && typeof e?.spoken === 'string' && e.term.trim().length >= 2 && e.spoken.trim().length >= 1)
+    .sort((a, b) => b.term.length - a.term.length)
+    .map((entry) => [
+      new RegExp(
+        `(?<![A-Za-z0-9_])${escapeRegExp(entry.term.trim())}(?![A-Za-z0-9_])`,
+        entry.caseSensitive ? 'g' : 'gi',
+      ),
+      entry.spoken.trim(),
+    ]);
+}
+
+function loadStudioOverrideState(stateDir?: string): { entries: StudioPronunciationOverride[]; rules: Array<[RegExp, string]> } {
+  const filePath = getStudioOverridesPath(stateDir);
+  const now = Date.now();
+  if (
+    studioOverrideCache
+    && studioOverrideCache.path === filePath
+    && now - studioOverrideCache.checkedAt < STUDIO_OVERRIDE_CACHE_TTL_MS
+  ) {
+    return { entries: studioOverrideCache.entries, rules: studioOverrideCache.rules };
+  }
+
+  let mtimeMs = -1;
+  try {
+    if (existsSync(filePath)) {
+      mtimeMs = statSync(filePath).mtimeMs;
+    }
+  } catch {
+    mtimeMs = -1;
+  }
+
+  if (studioOverrideCache && studioOverrideCache.path === filePath && studioOverrideCache.mtimeMs === mtimeMs) {
+    studioOverrideCache.checkedAt = now;
+    return { entries: studioOverrideCache.entries, rules: studioOverrideCache.rules };
+  }
+
+  let entries: StudioPronunciationOverride[] = [];
+  if (mtimeMs >= 0) {
+    try {
+      const parsed = JSON.parse(readFileSync(filePath, 'utf8'));
+      const rawList = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.entries) ? parsed.entries : [];
+      entries = rawList.filter(
+        (e: unknown): e is StudioPronunciationOverride =>
+          Boolean(e)
+          && typeof (e as StudioPronunciationOverride).term === 'string'
+          && typeof (e as StudioPronunciationOverride).spoken === 'string'
+          && (e as StudioPronunciationOverride).term.trim().length >= 2
+          && (e as StudioPronunciationOverride).spoken.trim().length >= 1,
+      );
+    } catch {
+      entries = [];
+    }
+  }
+
+  const rules = compileStudioOverrideRules(entries);
+  studioOverrideCache = { path: filePath, checkedAt: now, mtimeMs, entries, rules };
+  return { entries, rules };
+}
+
+export function listStudioPronunciationOverrides(stateDir?: string): StudioPronunciationOverride[] {
+  return [...loadStudioOverrideState(stateDir).entries];
+}
+
+export function saveStudioPronunciationOverride(
+  stateDir: string,
+  termRaw: string,
+  spokenRaw: string,
+  opts?: { caseSensitive?: boolean; updatedBy?: string; lexiconJsonPath?: string },
+): { entry: StudioPronunciationOverride; totalOverrides: number; syncedLexicon: boolean } {
+  const term = String(termRaw ?? '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const spoken = String(spokenRaw ?? '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (term.length < 2 || term.length > 64) {
+    throw new Error('Term must be between 2 and 64 characters.');
+  }
+  if (spoken.length < 1 || spoken.length > 120) {
+    throw new Error('Spoken pronunciation must be between 1 and 120 characters.');
+  }
+
+  const caseSensitive = Boolean(opts?.caseSensitive);
+  const entry: StudioPronunciationOverride = {
+    term,
+    spoken,
+    ...(caseSensitive ? { caseSensitive: true } : {}),
+    updatedAt: new Date().toISOString(),
+    updatedBy: opts?.updatedBy || 'Fred',
+  };
+
+  resetStudioOverrideCache();
+  const existing = listStudioPronunciationOverrides(stateDir);
+  const filtered = existing.filter((e) => {
+    if (caseSensitive || e.caseSensitive) return e.term !== term;
+    return e.term.toLowerCase() !== term.toLowerCase();
+  });
+  const nextEntries = [entry, ...filtered].slice(0, 400);
+
+  const filePath = getStudioOverridesPath(stateDir);
+  mkdirSync(dirname(filePath), { recursive: true });
+  const tmpPath = `${filePath}.tmp.${process.pid}.${Date.now()}`;
+  writeFileSync(tmpPath, JSON.stringify({ updatedAt: entry.updatedAt, entries: nextEntries }, null, 2) + '\n', 'utf8');
+  renameSync(tmpPath, filePath);
+  resetStudioOverrideCache();
+
+  // Best-effort sync into src/tech-pronunciation.json if present & writable
+  let syncedLexicon = false;
+  if (opts?.lexiconJsonPath && existsSync(opts.lexiconJsonPath)) {
+    try {
+      const lexRaw = JSON.parse(readFileSync(opts.lexiconJsonPath, 'utf8'));
+      if (lexRaw && Array.isArray(lexRaw.entries)) {
+        const lexFiltered = (lexRaw.entries as TechLexiconEntry[]).filter((e) => {
+          if (caseSensitive || e.caseSensitive) return e.term !== term;
+          return e.term.toLowerCase() !== term.toLowerCase();
+        });
+        lexFiltered.push({
+          term,
+          spoken,
+          ...(caseSensitive ? { caseSensitive: true } : {}),
+          category: 'studio-override',
+        });
+        lexRaw.entries = lexFiltered;
+        const lexTmp = `${opts.lexiconJsonPath}.tmp.${process.pid}.${Date.now()}`;
+        writeFileSync(lexTmp, JSON.stringify(lexRaw, null, 2) + '\n', 'utf8');
+        renameSync(lexTmp, opts.lexiconJsonPath);
+        syncedLexicon = true;
+      }
+    } catch {
+      syncedLexicon = false;
+    }
+  }
+
+  return { entry, totalOverrides: nextEntries.length, syncedLexicon };
 }
 
 function escapeRegExp(s: string): string {
@@ -666,6 +830,18 @@ export function prepareForTts(raw: string, _voice = ''): string {
   // Convert Information Technology "IT" / "I.T." -> "I T" BEFORE downcasing stray ALL-CAPS words
   text = expandTechIT(text);
 
+  // Apply hot-reloaded studio pronunciation overrides ("Say It Like Fred") before ALL-CAPS/lexicon rules
+  // using PUA placeholders so Fred's exact phonetic spelling is never clobbered by downstream rules.
+  const studioHits: string[] = [];
+  const { rules: studioRules } = loadStudioOverrideState();
+  for (const [re, rep] of studioRules) {
+    text = text.replace(re, () => {
+      const idx = studioHits.length;
+      studioHits.push(rep);
+      return `\uE000${idx}\uE001`;
+    });
+  }
+
   // Normalize stray ALL-CAPS words (CARO, JANE, VOLT, SLAM) before lexicon pass
   text = normalizeAllCapsForTts(text);
 
@@ -673,6 +849,9 @@ export function prepareForTts(raw: string, _voice = ''): string {
     text = text.replace(re, rep);
   }
   text = expandUnknownCodeIdentifiers(text);
+  if (studioHits.length > 0) {
+    text = text.replace(/\uE000(\d+)\uE001/g, (_, idxStr: string) => studioHits[Number(idxStr)] ?? '');
+  }
   text = fixLiveHomograph(text);
   return smoothBroadcastCadence(text);
 }

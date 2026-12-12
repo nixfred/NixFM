@@ -132,4 +132,40 @@ describe('NIX/FM /new Broadcast Transmission Monitor preview', () => {
     expect(serverSrc).toContain("proc.kill('SIGKILL')".replace('proc', 'p'));
     expect(serverSrc).toContain('Reserve cooldown slot synchronously BEFORE any await');
   });
+
+  test('wires Say-It-Like-Fred, CH 2 Request Spin, 5-Min RAM Rewind Ring, and Public Wall Live Booth Curtain across server + UIs', () => {
+    // 1. Say-It-Like-Fred live transcript editor + studio-gated backend API
+    expect(html).toContain('id="sayFredBackdrop"');
+    expect(html).toContain('appendFredClickableLine');
+    expect(html).toContain('/api/studio/pronunciation');
+    expect(serverSrc).toContain("path === '/api/studio/pronunciation'");
+
+    // 2. CH 2 Omarchy Request Spin modal + chat !spin + Tesla integration
+    expect(html).toContain('id="ch2SpinBackdrop"');
+    expect(html).toContain('id="ch2SpinOpenBtn"');
+    expect(html).toContain('id="ch2ReturnLiveBtn"');
+    expect(html).toContain('/api/ch2/request');
+    expect(teslaHtml).toContain('/api/ch2/request');
+    expect(serverSrc).toContain("path === '/api/ch2/requests'");
+    expect(serverSrc).toContain("path === '/api/ch2/request'");
+    expect(serverSrc).toContain('!spin\\s+');
+
+    // 3. 5-Minute RAM Rewind Ring controls across Broadcast Control Wall + Tesla UI
+    expect(html).toContain('id="rewindBtn"');
+    expect(html).toContain('id="rewindLiveBtn"');
+    expect(html).toContain('/api/rewind/stream.mp3?back=');
+    expect(teslaHtml).toContain('id="tRewindBtn"');
+    expect(teslaHtml).toContain('/api/rewind/stream.mp3?back=');
+    expect(serverSrc).toContain("path === '/api/rewind/status'");
+    expect(serverSrc).toContain("path === '/api/rewind/stream.mp3'");
+
+    // 4. Public Wall Live Booth Curtain (3-2-1 countdown + delayed booth camera on CH 01)
+    expect(html).toContain('id="lbCurtain"');
+    expect(html).toContain('id="lbWallCam"');
+    expect(html).toContain('/api/live-booth/cam.mjpg?mode=web');
+    expect(html).toContain('renderLiveBoothCurtain');
+
+    // 5. Dev Bait Hall of Fame has a single unique DOM id (no duplicate #dbHofWrap in Share Sheet)
+    expect((html.match(/id="dbHofWrap"/g) || []).length).toBe(1);
+  });
 });

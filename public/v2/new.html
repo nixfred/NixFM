@@ -2361,6 +2361,357 @@
       color: #ffffff;
     }
 
+    /* =====================================================================
+       5-MIN REWIND TRANSPORT, SAY-IT-LIKE-FRED, CH2 REQUEST SPIN & BOOTH CURTAIN
+       ===================================================================== */
+    .btn-rewind,
+    .btn-rewind-live {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      height: 40px;
+      padding: 0 11px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: var(--bay);
+      border: 1px solid var(--mullion-strong);
+      color: var(--ink);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .btn-rewind:hover {
+      border-color: var(--signal-amber);
+      color: var(--signal-amber);
+    }
+
+    .btn-rewind.is-active {
+      border-color: var(--signal-amber);
+      color: var(--signal-amber);
+      background: rgba(245, 158, 11, 0.14);
+    }
+
+    .btn-rewind-live {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: var(--signal-amber);
+      color: #fde68a;
+    }
+
+    .btn-rewind-live:hover {
+      background: var(--signal-amber);
+      color: #090b0f;
+    }
+
+    .act-btn-spin {
+      border-color: var(--signal-emerald);
+      color: var(--signal-emerald);
+      background: rgba(34, 197, 94, 0.12);
+    }
+
+    .act-btn-spin:hover {
+      background: var(--signal-emerald);
+      color: #041008;
+    }
+
+    .act-btn-liveback {
+      border-color: var(--signal-amber);
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.16);
+    }
+
+    .act-btn-liveback:hover {
+      background: var(--signal-amber);
+      color: #090b0f;
+    }
+
+    /* Clickable transcript words for Verified Fred ("Say It Like Fred") */
+    .fred-word-btn {
+      display: inline;
+      padding: 0 1px;
+      margin: 0;
+      border: 0;
+      border-bottom: 1px dotted rgba(34, 197, 94, 0.45);
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      line-height: inherit;
+      cursor: pointer;
+      border-radius: 2px;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+
+    .fred-word-btn:hover,
+    .fred-word-btn:focus-visible {
+      background: rgba(34, 197, 94, 0.22);
+      color: #bbf7d0;
+      border-bottom-color: var(--signal-emerald);
+      outline: none;
+    }
+
+    /* Public Wall Live Booth Curtain (3-2-1 countdown + delayed booth camera) */
+    .lb-curtain {
+      position: absolute;
+      inset: 0;
+      z-index: 6;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      background: radial-gradient(circle at 50% 42%, rgba(185, 28, 28, 0.34), rgba(8, 10, 14, 0.96) 72%);
+      border: 2px solid var(--tally-bright);
+      overflow: hidden;
+    }
+
+    .lb-curtain.is-open {
+      display: flex;
+    }
+
+    .lb-curtain-cam {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+      z-index: 0;
+    }
+
+    .lb-curtain-cam.is-ready {
+      display: block;
+    }
+
+    .lb-curtain-tally {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      background: rgba(10, 12, 16, 0.84);
+      border-bottom: 1px solid rgba(239, 68, 68, 0.55);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #fecaca;
+    }
+
+    .lb-curtain-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: #ffffff;
+    }
+
+    .lb-curtain-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--tally-bright);
+    }
+
+    .lb-curtain-center {
+      position: relative;
+      z-index: 2;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 16px;
+      text-align: center;
+      background: linear-gradient(180deg, rgba(8, 10, 14, 0.25), rgba(8, 10, 14, 0.65));
+    }
+
+    .lb-curtain.has-cam .lb-curtain-center {
+      display: none;
+    }
+
+    .lb-curtain-kicker {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: #fca5a5;
+    }
+
+    .lb-curtain-num {
+      font-family: var(--font-display);
+      font-size: clamp(54px, 9vw, 96px);
+      font-weight: 900;
+      line-height: 0.95;
+      color: #ffffff;
+    }
+
+    .lb-curtain-title {
+      font-family: var(--font-display);
+      font-size: clamp(16px, 2vw, 24px);
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #ffffff;
+      max-width: 92%;
+    }
+
+    .lb-curtain-sub {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      color: #cbd5e1;
+    }
+
+    /* CH 2 Request Spin + Say-It-Like-Fred Modal internals */
+    .spin-tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .spin-tab {
+      flex: 1;
+      padding: 7px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: var(--bay);
+      border: 1px solid var(--mullion-strong);
+      color: var(--ink-muted);
+    }
+
+    .spin-tab.is-active {
+      background: rgba(34, 197, 94, 0.16);
+      border-color: var(--signal-emerald);
+      color: #bbf7d0;
+    }
+
+    .spin-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 290px;
+      overflow-y: auto;
+      margin-top: 8px;
+      padding-right: 2px;
+    }
+
+    .spin-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      background: var(--bay);
+      border: 1px solid var(--mullion);
+      text-align: left;
+      width: 100%;
+      color: var(--ink);
+    }
+
+    .spin-row:hover {
+      border-color: var(--signal-emerald);
+      background: rgba(34, 197, 94, 0.09);
+    }
+
+    .spin-row-code {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--signal-emerald);
+      min-width: 36px;
+      flex-shrink: 0;
+    }
+
+    .spin-row-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .spin-row-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .spin-row-sub {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .spin-row-act {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 4px 8px;
+      border: 1px solid var(--signal-emerald);
+      color: var(--signal-emerald);
+      flex-shrink: 0;
+    }
+
+    .sayfred-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sayfred-field-label {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-bottom: 4px;
+    }
+
+    .sayfred-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+    }
+
+    .sayfred-recent {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 140px;
+      overflow-y: auto;
+      margin-top: 8px;
+    }
+
+    .sayfred-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 8px;
+      background: var(--bay);
+      border: 1px solid var(--mullion);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink);
+    }
+
     /* Mobile tab bar hidden on desktop */
     .mobile-deck-nav {
       display: none;
@@ -2658,6 +3009,25 @@
           </a>
 
           <canvas id="spectrumCanvas" aria-hidden="true"></canvas>
+
+          <!-- PUBLIC WALL LIVE BOOTH CURTAIN (3-2-1 countdown + delayed booth camera on CH 01) -->
+          <div id="lbCurtain" class="lb-curtain" aria-live="polite">
+            <img id="lbWallCam" class="lb-curtain-cam" src="/v2/studio-hero-default.jpg" alt="Fred Live in the NIX/FM Studio Booth" />
+            <div class="lb-curtain-tally">
+              <span class="lb-curtain-badge">
+                <span class="lb-curtain-dot" aria-hidden="true"></span>
+                <span id="lbCurtainTallyLabel">FRED LIVE IN BOOTH</span>
+              </span>
+              <span id="lbCurtainClock" class="tab-num">00:00</span>
+            </div>
+            <div class="lb-curtain-center">
+              <div id="lbCurtainKicker" class="lb-curtain-kicker">GOING LIVE IN</div>
+              <div id="lbCurtainNum" class="lb-curtain-num tab-num">3</div>
+              <div id="lbCurtainTitle" class="lb-curtain-title">FRED LIVE IN THE NIX/FM BOOTH</div>
+              <div id="lbCurtainSub" class="lb-curtain-sub">STUDIO LINE HOT · ATLANTA, GA</div>
+            </div>
+          </div>
+
           <div id="cutWipe" class="cut-wipe" aria-hidden="true"></div>
         </div>
 
@@ -2705,6 +3075,8 @@
           </div>
 
           <div id="ch2Actions" class="chyron-actions" style="display:none">
+            <button type="button" id="ch2SpinOpenBtn" class="act-btn act-btn-spin">Request Spin</button>
+            <button type="button" id="ch2ReturnLiveBtn" class="act-btn act-btn-liveback" style="display:none">Back to Live CH 02</button>
             <a id="ch2Mp4Link" class="act-btn act-btn-primary" href="#" download>Download MP4</a>
           </div>
         </div>
@@ -2835,6 +3207,9 @@
         <button type="button" id="chSwapBtn" class="btn-ch-swap" title="Switch between CH 01 Talk and CH 02 Omarchy Radio (Shortcut: C)">
           <span id="chSwapLabel">Go CH 02</span>
         </button>
+
+        <button type="button" id="rewindBtn" class="btn-rewind" title="Rewind CH 01 live talk (-30s steps up to 5 min)">-30s</button>
+        <button type="button" id="rewindLiveBtn" class="btn-rewind-live" style="display:none" title="Jump back to live CH 01 broadcast">LIVE</button>
       </div>
 
       <div class="wire-bay" aria-label="Live station wire">
@@ -2898,13 +3273,6 @@
           <button type="button" id="shareNativeBtn" class="share-act" style="display:none">System Share</button>
         </div>
         <div id="shareSheetStatus" class="share-status" role="status" aria-live="polite"></div>
-        <div id="dbHofWrap" class="db-hof-wrap">
-          <div class="db-hof-head">
-            <span>Dev Bait Hall of Fame</span>
-            <span id="dbHofCount" class="tab-num">0 REVIEWED</span>
-          </div>
-          <div id="dbHofList" class="db-hof-list"></div>
-        </div>
         <div class="share-streams">
           <span>DIRECT STREAMS</span>
           <div class="share-stream-links">
@@ -2965,6 +3333,55 @@
             <a class="share-mini-link" href="/library">Broadcast Library</a>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SAY-IT-LIKE-FRED LIVE TRANSCRIPT PRONUNCIATION MODAL (VERIFIED FRED STUDIO MODE) -->
+  <div id="sayFredBackdrop" class="share-backdrop" role="dialog" aria-modal="true" aria-labelledby="sayFredHeading">
+    <div class="share-sheet">
+      <div class="share-sheet-head">
+        <h2 id="sayFredHeading" class="share-sheet-title">Say It Like Fred · Pronunciation Fix</h2>
+        <button type="button" id="sayFredCloseBtn" class="share-sheet-close" aria-label="Close pronunciation editor">&#10005;</button>
+      </div>
+      <div class="share-sheet-body">
+        <form id="sayFredForm" class="sayfred-form" novalidate>
+          <div>
+            <label for="sayFredTerm" class="sayfred-field-label">Word or Term on Air</label>
+            <input id="sayFredTerm" class="field-input" type="text" maxlength="64" placeholder="e.g. Omarchy, Zellij, XLR" autocomplete="off" />
+          </div>
+          <div>
+            <label for="sayFredSpoken" class="sayfred-field-label">How PocketTTS Should Say It</label>
+            <input id="sayFredSpoken" class="field-input" type="text" maxlength="120" placeholder="e.g. omartchi, zel lidj, X L R" autocomplete="off" />
+          </div>
+          <label class="sayfred-check">
+            <input id="sayFredCase" type="checkbox" />
+            <span>Case-sensitive match only</span>
+          </label>
+          <button type="submit" id="sayFredSaveBtn" class="devbait-submit-btn">Save Live Override</button>
+        </form>
+        <div id="sayFredStatus" class="share-status" role="status" aria-live="polite"></div>
+        <div id="sayFredRecent" class="sayfred-recent"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CH 2 OMARCHY REQUEST SPIN MODAL -->
+  <div id="ch2SpinBackdrop" class="share-backdrop" role="dialog" aria-modal="true" aria-labelledby="ch2SpinHeading">
+    <div class="share-sheet devbait-sheet">
+      <div class="share-sheet-head">
+        <h2 id="ch2SpinHeading" class="share-sheet-title">CH 02 · Omarchy Request Spin</h2>
+        <button type="button" id="ch2SpinCloseBtn" class="share-sheet-close" aria-label="Close CH 2 Request Spin">&#10005;</button>
+      </div>
+      <div class="share-sheet-body">
+        <div class="spin-tabs" role="tablist">
+          <button type="button" id="spinTabCountdown" class="spin-tab is-active" role="tab" aria-selected="true">Countdown (33)</button>
+          <button type="button" id="spinTabBsides" class="spin-tab" role="tab" aria-selected="false">B-Sides (69)</button>
+          <button type="button" id="spinTabRecent" class="spin-tab" role="tab" aria-selected="false">Recent Spins</button>
+        </div>
+        <input id="ch2SpinFilter" class="field-input" type="text" maxlength="80" placeholder="Filter by title, artist, #01, or B42..." autocomplete="off" />
+        <div id="ch2SpinStatus" class="share-status" role="status" aria-live="polite"></div>
+        <div id="ch2SpinList" class="spin-list"></div>
       </div>
     </div>
   </div>
@@ -3068,7 +3485,15 @@
         elapsedFetchedAt: performance.now(),
         reconnectTimer: null,
         waitingTimer: null,
-        reconnectAttempts: 0
+        reconnectAttempts: 0,
+        verifiedFredViewer: false,
+        rewindBackSec: 0,
+        ch2SpinTrack: null,
+        ch2SpinCatalog: { tracks: [], bsides: [], spins: [] },
+        ch2SpinTab: 'countdown',
+        liveBooth: null,
+        liveBoothSkewMs: 0,
+        lbCamSessionId: null
       };
 
       // =====================================================================
@@ -3171,7 +3596,34 @@
         clipStatusLine: document.getElementById('clipStatusLine'),
         ch1Reacts: document.getElementById('ch1Reacts'),
         ch2Actions: document.getElementById('ch2Actions'),
+        ch2SpinOpenBtn: document.getElementById('ch2SpinOpenBtn'),
+        ch2ReturnLiveBtn: document.getElementById('ch2ReturnLiveBtn'),
         ch2Mp4Link: document.getElementById('ch2Mp4Link'),
+        lbCurtain: document.getElementById('lbCurtain'),
+        lbWallCam: document.getElementById('lbWallCam'),
+        lbCurtainTallyLabel: document.getElementById('lbCurtainTallyLabel'),
+        lbCurtainClock: document.getElementById('lbCurtainClock'),
+        lbCurtainKicker: document.getElementById('lbCurtainKicker'),
+        lbCurtainNum: document.getElementById('lbCurtainNum'),
+        lbCurtainTitle: document.getElementById('lbCurtainTitle'),
+        lbCurtainSub: document.getElementById('lbCurtainSub'),
+        sayFredBackdrop: document.getElementById('sayFredBackdrop'),
+        sayFredCloseBtn: document.getElementById('sayFredCloseBtn'),
+        sayFredForm: document.getElementById('sayFredForm'),
+        sayFredTerm: document.getElementById('sayFredTerm'),
+        sayFredSpoken: document.getElementById('sayFredSpoken'),
+        sayFredCase: document.getElementById('sayFredCase'),
+        sayFredSaveBtn: document.getElementById('sayFredSaveBtn'),
+        sayFredStatus: document.getElementById('sayFredStatus'),
+        sayFredRecent: document.getElementById('sayFredRecent'),
+        ch2SpinBackdrop: document.getElementById('ch2SpinBackdrop'),
+        ch2SpinCloseBtn: document.getElementById('ch2SpinCloseBtn'),
+        spinTabCountdown: document.getElementById('spinTabCountdown'),
+        spinTabBsides: document.getElementById('spinTabBsides'),
+        spinTabRecent: document.getElementById('spinTabRecent'),
+        ch2SpinFilter: document.getElementById('ch2SpinFilter'),
+        ch2SpinStatus: document.getElementById('ch2SpinStatus'),
+        ch2SpinList: document.getElementById('ch2SpinList'),
         reactFireCount: document.getElementById('reactFireCount'),
         reactHotCount: document.getElementById('reactHotCount'),
         reactFactCount: document.getElementById('reactFactCount'),
@@ -3244,6 +3696,8 @@
         tuneIcon: document.getElementById('tuneIcon'),
         chSwapBtn: document.getElementById('chSwapBtn'),
         chSwapLabel: document.getElementById('chSwapLabel'),
+        rewindBtn: document.getElementById('rewindBtn'),
+        rewindLiveBtn: document.getElementById('rewindLiveBtn'),
         wireReadout: document.getElementById('wireReadout'),
         wireCycleBtn: document.getElementById('wireCycleBtn'),
         totalListeners: document.getElementById('totalListeners'),
@@ -3283,7 +3737,30 @@
       // LIVE ICECAST STREAM ENGINE (/stream.mp3 & /omarchy.mp3)
       // =====================================================================
       function activeStreamUrl() {
-        return state.channel === 2 ? '/omarchy.mp3' : '/stream.mp3';
+        if (state.channel === 2) {
+          return state.ch2SpinTrack?.audioUrl || '/omarchy.mp3';
+        }
+        return state.rewindBackSec > 0
+          ? `/api/rewind/stream.mp3?back=${state.rewindBackSec}`
+          : '/stream.mp3';
+      }
+
+      function syncRewindUi() {
+        const onCh1 = state.channel === 1;
+        if (el.rewindBtn) {
+          el.rewindBtn.style.display = onCh1 ? '' : 'none';
+          el.rewindBtn.classList.toggle('is-active', onCh1 && state.rewindBackSec > 0);
+        }
+        if (el.rewindLiveBtn) {
+          const rewound = onCh1 && state.rewindBackSec > 0;
+          el.rewindLiveBtn.style.display = rewound ? '' : 'none';
+          if (rewound) {
+            const label = state.rewindBackSec >= 60
+              ? `-${Math.round(state.rewindBackSec / 60)}m · LIVE`
+              : `-${state.rewindBackSec}s · LIVE`;
+            el.rewindLiveBtn.textContent = label;
+          }
+        }
       }
 
       function syncTransportUi() {
@@ -3291,7 +3768,11 @@
         el.onAirPill.classList.toggle('is-live', state.playing);
         el.onAirPill.classList.toggle('is-blocked', !state.playing && !state.connecting && (state.autoplayBlocked || isReconnecting));
         el.onAirLabel.textContent = state.playing
-          ? 'ON AIR LIVE'
+          ? (state.channel === 1 && state.rewindBackSec > 0
+              ? `REWIND -${state.rewindBackSec}s`
+              : state.channel === 2 && state.ch2SpinTrack
+                ? `SPIN ${state.ch2SpinTrack.code}`
+                : 'ON AIR LIVE')
           : isReconnecting
             ? 'RECONNECTING...'
             : state.connecting
@@ -3299,6 +3780,7 @@
               : state.autoplayBlocked
                 ? 'CLICK FOR AUDIO'
                 : 'STANDBY';
+        syncRewindUi();
         el.tuneMasterBtn.classList.toggle('is-tuned', state.playing);
         el.tuneMasterBtn.setAttribute('aria-pressed', String(state.playing));
         el.tuneMasterLabel.textContent = state.playing
@@ -3384,7 +3866,8 @@
         const streamPath = activeStreamUrl();
         if (forceReload || !audio.src || !audio.src.includes(streamPath) || audio.ended || audio.error) {
           try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch {}
-          audio.src = `${streamPath}?ts=${Date.now()}`;
+          const sep = streamPath.includes('?') ? '&' : '?';
+          audio.src = `${streamPath}${sep}ts=${Date.now()}`;
         }
         audio.muted = state.muted;
         if (!isIosWebKit) audio.volume = state.volume;
@@ -3483,7 +3966,15 @@
       audio.addEventListener('waiting', armStallWatch);
       audio.addEventListener('stalled', armStallWatch);
       audio.addEventListener('error', () => { if (!state.userPaused && !state.autoplayBlocked) scheduleReconnect(); });
-      audio.addEventListener('ended', () => { if (!state.userPaused && !state.autoplayBlocked) scheduleReconnect(); });
+      audio.addEventListener('ended', () => {
+        if (state.channel === 2 && state.ch2SpinTrack) {
+          state.ch2SpinTrack = null;
+          renderActiveChannel();
+          if (!state.userPaused) startLiveStream(true, false);
+          return;
+        }
+        if (!state.userPaused && !state.autoplayBlocked) scheduleReconnect();
+      });
       window.addEventListener('online', () => {
         if (!state.userPaused && !state.autoplayBlocked && !state.playing) startLiveStream(true, true);
       });
@@ -3498,6 +3989,11 @@
         const fromUser = opts.fromUser !== false;
         const changed = state.channel !== ch;
         state.channel = ch;
+        if (changed) {
+          state.rewindBackSec = 0;
+          state.ch2SpinTrack = null;
+        }
+        syncRewindUi();
         el.ch1Btn.classList.toggle('is-active', ch === 1);
         el.ch1Btn.setAttribute('aria-pressed', String(ch === 1));
         el.ch2Btn.classList.toggle('is-active', ch === 2);
@@ -3656,12 +4152,73 @@
         el.studioBannerBar.classList.toggle('is-open', active);
       }
 
+      function renderLiveBoothCurtain() {
+        const b = state.liveBooth;
+        const activePhase = b && (b.phase === 'countdown' || b.phase === 'live' || b.phase === 'wrapping');
+        const show = state.channel === 1 && Boolean(activePhase);
+        if (!show) {
+          el.lbCurtain.classList.remove('is-open', 'has-cam');
+          el.lbWallCam.classList.remove('is-ready');
+          if (state.lbCamSessionId) {
+            state.lbCamSessionId = null;
+            el.lbWallCam.src = '/v2/studio-hero-default.jpg';
+          }
+          return;
+        }
+
+        const nowMs = Date.now() + state.liveBoothSkewMs;
+        el.lbCurtain.classList.add('is-open');
+        el.lbCurtainTitle.textContent = (b.title || 'FRED LIVE IN THE NIX/FM BOOTH').toUpperCase();
+        el.lbCurtainSub.textContent = (b.subtitle || 'LIVE STUDIO BOOTH · ATLANTA, GA').toUpperCase();
+
+        if (b.phase === 'countdown') {
+          const goLiveMs = Date.parse(b.goLiveAt || '');
+          const rem = Number.isFinite(goLiveMs) ? Math.max(1, Math.ceil((goLiveMs - nowMs) / 1000)) : 3;
+          el.lbCurtainTallyLabel.textContent = 'COUNTDOWN · FRED ENTERING BOOTH';
+          el.lbCurtainClock.textContent = `T-${rem}s`;
+          el.lbCurtainKicker.textContent = 'GOING LIVE IN';
+          el.lbCurtainNum.textContent = String(rem);
+          el.lbCurtain.classList.remove('has-cam');
+          el.lbWallCam.classList.remove('is-ready');
+          if (state.lbCamSessionId) {
+            state.lbCamSessionId = null;
+            el.lbWallCam.src = '/v2/studio-hero-default.jpg';
+          }
+          return;
+        }
+
+        const startedMs = Date.parse(b.startedAt || '');
+        const elapsedSec = Number.isFinite(startedMs) ? Math.max(0, Math.floor((nowMs - startedMs) / 1000)) : 0;
+        el.lbCurtainTallyLabel.textContent = b.phase === 'wrapping' ? 'WRAPPING UP · FRED IN BOOTH' : 'FRED LIVE IN BOOTH';
+        el.lbCurtainClock.textContent = fmtMMSS(elapsedSec);
+        el.lbCurtainKicker.textContent = 'LIVE STUDIO MIC HOT';
+        el.lbCurtainNum.textContent = 'ON AIR';
+
+        if (b.videoActive && b.sessionId) {
+          if (state.lbCamSessionId !== b.sessionId) {
+            state.lbCamSessionId = b.sessionId;
+            el.lbWallCam.src = `/api/live-booth/cam.mjpg?mode=web&s=${encodeURIComponent(b.sessionId)}&t=${Date.now()}`;
+          }
+          el.lbWallCam.classList.add('is-ready');
+          el.lbCurtain.classList.add('has-cam');
+        } else {
+          el.lbCurtain.classList.remove('has-cam');
+          el.lbWallCam.classList.remove('is-ready');
+          if (state.lbCamSessionId) {
+            state.lbCamSessionId = null;
+            el.lbWallCam.src = '/v2/studio-hero-default.jpg';
+          }
+        }
+      }
+
       // =====================================================================
       // RENDERERS
       // =====================================================================
       function renderActiveChannel() {
         el.clipStatusLine.textContent = '';
         renderStudioBanner(state.ch1?.studioBanner || state.ch2?.studioBanner || null);
+        renderLiveBoothCurtain();
+        syncRewindUi();
 
         if (state.channel === 1) {
           el.ch1Reacts.style.display = '';
@@ -3710,6 +4267,28 @@
           el.ch1Reacts.style.display = 'none';
           el.ch2Actions.style.display = '';
           const d = state.ch2;
+          const spin = state.ch2SpinTrack;
+          if (el.ch2ReturnLiveBtn) {
+            el.ch2ReturnLiveBtn.style.display = spin ? '' : 'none';
+          }
+          if (spin) {
+            el.channelHudTag.textContent = 'CH 02 · REQUEST SPIN';
+            el.channelHudHosts.textContent = `${spin.code} · DJ NIXFRED INTRO + FULL TRACK`;
+            el.segTitle.textContent = spin.title || 'Omarchy Request Spin';
+            el.segTitle.title = el.segTitle.textContent;
+            appendRichText(el.segSubtitle, `${spin.artist || 'Community Artist'} · Requested by ${spin.requestedBy || 'Listener'}${spin.city ? ' (' + spin.city + ')' : ''}`);
+            const spinCover = spin.coverUrl || '/art/bumper-cover-01.jpg';
+            if (el.programArt.getAttribute('data-src') !== spinCover) {
+              el.programArt.setAttribute('data-src', spinCover);
+              el.programArt.src = spinCover;
+            }
+            el.ch2Mp4Link.style.display = 'none';
+            el.hostNames.textContent = 'DJ nixfred';
+            el.hostPic.src = '/v2/cast/larry.jpg';
+            renderWire();
+            renderProgress();
+            return;
+          }
           if (!d || !d.now) return;
 
           const now = d.now;
@@ -3815,7 +4394,11 @@
           head.append(nm, tm);
           const p = document.createElement('p');
           p.className = 'line-body';
-          appendRichText(p, line.text || '');
+          if (state.verifiedFredViewer) {
+            appendFredClickableLine(p, line.text || '');
+          } else {
+            appendRichText(p, line.text || '');
+          }
           box.append(head, p);
           el.scriptPane.appendChild(box);
           if (isNow) activeEl = box;
@@ -4088,6 +4671,11 @@
           const r = await fetch('/api/now-playing', { cache: 'no-store' });
           if (!r.ok) return;
           state.ch1 = await r.json();
+          state.verifiedFredViewer = Boolean(state.ch1?.verifiedFredViewer);
+          state.liveBooth = state.ch1?.liveBooth || null;
+          if (typeof state.ch1?.serverNowMs === 'number') {
+            state.liveBoothSkewMs = state.ch1.serverNowMs - Date.now();
+          }
           state.elapsedFetchedAt = performance.now();
           if (state.ch1.geo) {
             state.geo = state.ch1.geo;
@@ -4946,7 +5534,12 @@
           } else {
             el.chatInput.value = '';
             const detectedRepo = extractGithubRepoUrl(text, false);
-            if (detectedRepo) {
+            if (d.ch2Spin) {
+              el.chatFeedback.textContent = `CH 2 Spin queued: ${d.ch2Spin.code} ${d.ch2Spin.title} (switch to CH 02 to listen!)`;
+              el.chatFeedback.className = 'form-feedback is-ok';
+              pollChat();
+              pollCh2();
+            } else if (detectedRepo) {
               pollChat();
               await submitDevBaitRepo(detectedRepo, { fromChat: true });
             } else {
@@ -5253,12 +5846,264 @@
         if (now - lastSec >= 1000) {
           lastSec = now;
           renderProgress();
+          if (state.liveBooth && (state.liveBooth.phase === 'countdown' || state.liveBooth.phase === 'live' || state.liveBooth.phase === 'wrapping')) {
+            renderLiveBoothCurtain();
+          }
         }
         drawSpectrum(now);
         drawPpm(now);
         drawGeoRadar(now);
         requestAnimationFrame(tick);
       }
+
+      // =====================================================================
+      // SAY-IT-LIKE-FRED LIVE TRANSCRIPT PRONUNCIATION EDITOR (STUDIO MODE)
+      // =====================================================================
+      function appendFredClickableLine(container, rawText) {
+        container.textContent = '';
+        const text = String(rawText || '');
+        const tokenRe = /[A-Za-z0-9][A-Za-z0-9'._/-]{1,40}/g;
+        let lastIdx = 0;
+        let m;
+        while ((m = tokenRe.exec(text)) !== null) {
+          if (m.index > lastIdx) {
+            container.appendChild(document.createTextNode(text.slice(lastIdx, m.index)));
+          }
+          const word = m[0];
+          const cleanTerm = word.replace(/^['".,!?;:()[\]]+|['".,!?;:()[\]]+$/g, '');
+          if (cleanTerm.length >= 2) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'fred-word-btn';
+            btn.textContent = word;
+            btn.title = `Say It Like Fred: fix how PocketTTS pronounces "${cleanTerm}"`;
+            btn.addEventListener('click', () => openSayFredModal(cleanTerm));
+            container.appendChild(btn);
+          } else {
+            container.appendChild(document.createTextNode(word));
+          }
+          lastIdx = m.index + word.length;
+        }
+        if (lastIdx < text.length) {
+          container.appendChild(document.createTextNode(text.slice(lastIdx)));
+        }
+      }
+
+      async function loadSayFredRecent() {
+        try {
+          const r = await fetch('/api/studio/pronunciation', { cache: 'no-store' });
+          if (!r.ok) return;
+          const d = await r.json();
+          el.sayFredRecent.textContent = '';
+          const list = Array.isArray(d.overrides) ? d.overrides.slice(0, 10) : [];
+          for (const item of list) {
+            const row = document.createElement('div');
+            row.className = 'sayfred-item';
+            const left = document.createElement('span');
+            left.textContent = item.term;
+            const right = document.createElement('span');
+            right.textContent = `-> ${item.spoken}`;
+            row.append(left, right);
+            el.sayFredRecent.appendChild(row);
+          }
+        } catch {}
+      }
+
+      function openSayFredModal(term) {
+        el.sayFredTerm.value = term || '';
+        el.sayFredSpoken.value = '';
+        el.sayFredCase.checked = false;
+        el.sayFredStatus.textContent = 'Hot-reloads immediately into PocketTTS for the next segment.';
+        el.sayFredBackdrop.classList.add('is-open');
+        loadSayFredRecent();
+        setTimeout(() => el.sayFredSpoken.focus(), 40);
+      }
+
+      function closeSayFredModal() {
+        el.sayFredBackdrop.classList.remove('is-open');
+      }
+
+      el.sayFredCloseBtn.addEventListener('click', closeSayFredModal);
+      el.sayFredBackdrop.addEventListener('click', e => { if (e.target === el.sayFredBackdrop) closeSayFredModal(); });
+      el.sayFredForm.addEventListener('submit', async e => {
+        e.preventDefault();
+        const term = el.sayFredTerm.value.trim();
+        const spoken = el.sayFredSpoken.value.trim();
+        if (term.length < 2 || !spoken) {
+          el.sayFredStatus.textContent = 'Enter both the word on air and how PocketTTS should say it.';
+          return;
+        }
+        el.sayFredSaveBtn.disabled = true;
+        try {
+          const r = await fetch('/api/studio/pronunciation', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ term, spoken, caseSensitive: el.sayFredCase.checked })
+          });
+          const d = await r.json();
+          if (!r.ok || !d.ok) {
+            el.sayFredStatus.textContent = d.error || 'Could not save override.';
+          } else {
+            el.sayFredStatus.textContent = `Saved live! PocketTTS preview: "${d.preview}" (${d.totalOverrides} studio overrides)`;
+            el.sayFredSpoken.value = '';
+            loadSayFredRecent();
+          }
+        } catch {
+          el.sayFredStatus.textContent = 'Network error saving override.';
+        } finally {
+          el.sayFredSaveBtn.disabled = false;
+        }
+      });
+
+      // =====================================================================
+      // CH 2 OMARCHY REQUEST SPIN MODAL (STRICTLY CH 02, ZERO ICECAST TOUCH)
+      // =====================================================================
+      async function loadCh2SpinCatalog() {
+        try {
+          const r = await fetch('/api/ch2/requests', { cache: 'no-store' });
+          if (!r.ok) return;
+          const d = await r.json();
+          state.ch2SpinCatalog = {
+            tracks: Array.isArray(d.tracks) ? d.tracks : [],
+            bsides: Array.isArray(d.bsides) ? d.bsides : [],
+            spins: Array.isArray(d.spins) ? d.spins : []
+          };
+          renderCh2SpinList();
+        } catch {}
+      }
+
+      function setCh2SpinTab(tab) {
+        state.ch2SpinTab = tab;
+        el.spinTabCountdown.classList.toggle('is-active', tab === 'countdown');
+        el.spinTabCountdown.setAttribute('aria-selected', String(tab === 'countdown'));
+        el.spinTabBsides.classList.toggle('is-active', tab === 'bsides');
+        el.spinTabBsides.setAttribute('aria-selected', String(tab === 'bsides'));
+        el.spinTabRecent.classList.toggle('is-active', tab === 'recent');
+        el.spinTabRecent.setAttribute('aria-selected', String(tab === 'recent'));
+        renderCh2SpinList();
+      }
+
+      function renderCh2SpinList() {
+        const q = (el.ch2SpinFilter.value || '').trim().toLowerCase();
+        el.ch2SpinList.textContent = '';
+        let items = [];
+        if (state.ch2SpinTab === 'countdown') {
+          items = state.ch2SpinCatalog.tracks.map(t => ({ kind: 'track', num: t.track, code: t.code, title: t.title, sub: t.artist }));
+        } else if (state.ch2SpinTab === 'bsides') {
+          items = state.ch2SpinCatalog.bsides.map(b => ({ kind: 'bside', num: b.bside, code: b.code, title: b.title, sub: b.artist }));
+        } else {
+          items = state.ch2SpinCatalog.spins.map(s => ({
+            kind: s.kind,
+            num: s.num,
+            code: s.code,
+            title: s.title,
+            sub: `${s.artist} · by ${s.requestedBy}${s.city ? ' (' + s.city + ')' : ''}`
+          }));
+        }
+        if (q) {
+          items = items.filter(it =>
+            `${it.code} ${it.title} ${it.sub}`.toLowerCase().includes(q)
+          );
+        }
+        if (!items.length) {
+          const empty = document.createElement('div');
+          empty.className = 'sayfred-item';
+          empty.textContent = state.ch2SpinTab === 'recent' ? 'No CH 2 request spins yet. Pick any track!' : 'No matching tracks.';
+          el.ch2SpinList.appendChild(empty);
+          return;
+        }
+        for (const it of items) {
+          const row = document.createElement('button');
+          row.type = 'button';
+          row.className = 'spin-row';
+          const code = document.createElement('span');
+          code.className = 'spin-row-code';
+          code.textContent = it.code;
+          const meta = document.createElement('span');
+          meta.className = 'spin-row-meta';
+          const title = document.createElement('div');
+          title.className = 'spin-row-title';
+          title.textContent = it.title;
+          const sub = document.createElement('div');
+          sub.className = 'spin-row-sub';
+          sub.textContent = it.sub;
+          meta.append(title, sub);
+          const act = document.createElement('span');
+          act.className = 'spin-row-act';
+          act.textContent = 'SPIN';
+          row.append(code, meta, act);
+          row.addEventListener('click', () => triggerCh2Spin(it.kind, it.num));
+          el.ch2SpinList.appendChild(row);
+        }
+      }
+
+      async function triggerCh2Spin(kind, num) {
+        el.ch2SpinStatus.textContent = 'Cueing DJ nixfred intro + full track on CH 02...';
+        const requestedBy = (el.chatAuthor?.value || el.askName?.value || 'Listener').trim() || 'Listener';
+        try {
+          const r = await fetch('/api/ch2/request', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ kind, num, requestedBy, source: 'web' })
+          });
+          const d = await r.json();
+          if (!r.ok || !d.ok || !d.spin) {
+            el.ch2SpinStatus.textContent = d.error || 'Could not queue request spin.';
+            return;
+          }
+          state.ch2SpinTrack = d.spin;
+          if (Array.isArray(d.recentRequests)) state.ch2SpinCatalog.spins = d.recentRequests;
+          if (state.channel !== 2) switchChannel(2, { fromUser: false });
+          state.ch2SpinTrack = d.spin;
+          closeCh2SpinModal();
+          renderActiveChannel();
+          startLiveStream(true, false);
+        } catch {
+          el.ch2SpinStatus.textContent = 'Network error requesting CH 2 spin.';
+        }
+      }
+
+      function openCh2SpinModal() {
+        el.ch2SpinStatus.textContent = 'Pick any Official Omarchy Countdown (#01-#33) or B-Side (B01-B69) to spin now on CH 02.';
+        el.ch2SpinFilter.value = '';
+        el.ch2SpinBackdrop.classList.add('is-open');
+        loadCh2SpinCatalog();
+        setTimeout(() => el.ch2SpinFilter.focus(), 40);
+      }
+
+      function closeCh2SpinModal() {
+        el.ch2SpinBackdrop.classList.remove('is-open');
+      }
+
+      el.ch2SpinOpenBtn.addEventListener('click', openCh2SpinModal);
+      el.ch2ReturnLiveBtn.addEventListener('click', () => {
+        state.ch2SpinTrack = null;
+        renderActiveChannel();
+        startLiveStream(true, false);
+      });
+      el.ch2SpinCloseBtn.addEventListener('click', closeCh2SpinModal);
+      el.ch2SpinBackdrop.addEventListener('click', e => { if (e.target === el.ch2SpinBackdrop) closeCh2SpinModal(); });
+      el.spinTabCountdown.addEventListener('click', () => setCh2SpinTab('countdown'));
+      el.spinTabBsides.addEventListener('click', () => setCh2SpinTab('bsides'));
+      el.spinTabRecent.addEventListener('click', () => setCh2SpinTab('recent'));
+      el.ch2SpinFilter.addEventListener('input', renderCh2SpinList);
+
+      // =====================================================================
+      // 5-MINUTE RAM REWIND RING CONTROLS (-30s STEPS + LIVE SNAP-BACK)
+      // =====================================================================
+      const REWIND_STEPS = [30, 60, 120, 180, 240, 300];
+      el.rewindBtn.addEventListener('click', () => {
+        if (state.channel !== 1) return;
+        const nextStep = REWIND_STEPS.find(s => s > state.rewindBackSec) || 300;
+        state.rewindBackSec = nextStep;
+        syncRewindUi();
+        startLiveStream(true, false);
+      });
+      el.rewindLiveBtn.addEventListener('click', () => {
+        state.rewindBackSec = 0;
+        syncRewindUi();
+        startLiveStream(true, false);
+      });
 
       el.ch1Btn.addEventListener('click', () => switchChannel(1, { fromUser: true }));
       el.ch2Btn.addEventListener('click', () => switchChannel(2, { fromUser: true }));
@@ -5324,6 +6169,8 @@
       el.muteBtn.addEventListener('click', toggleMute);
 
       document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && el.sayFredBackdrop.classList.contains('is-open')) { closeSayFredModal(); return; }
+        if (e.key === 'Escape' && el.ch2SpinBackdrop.classList.contains('is-open')) { closeCh2SpinModal(); return; }
         if (e.key === 'Escape' && el.devBaitBackdrop.classList.contains('is-open')) { closeDevBaitModal(); return; }
         if (e.key === 'Escape' && el.shareBackdrop.classList.contains('is-open')) { closeShareSheet(); return; }
         if (e.key === 'Escape' && el.libOverlay.classList.contains('is-open')) { closeLibraryCockpit(); return; }
