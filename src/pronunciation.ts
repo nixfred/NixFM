@@ -696,7 +696,11 @@ const ADJECTIVE_DECKS: Record<string, string[]> = {
   ],
   insane: [
     'absurd', 'extreme', 'outrageous', 'steep', 'staggering', 'relentless',
-    'massive', 'huge', 'hefty', 'over-the-top', 'intense', 'ridiculous',
+    'huge', 'hefty', 'over-the-top', 'intense', 'ridiculous',
+  ],
+  massive: [
+    'hefty', 'major', 'substantial', 'serious', 'big', 'deep',
+    'significant', 'heavy', 'sweeping', 'broad', 'steep', 'sizeable',
   ],
   insanely: [
     'ridiculously', 'remarkably', 'seriously', 'aggressively', 'strikingly',
@@ -735,11 +739,11 @@ export function cleanWeirdPhrasings(text: string): string {
     .replace(/\bwhat\s+even\s+are\s+you\s+doing\s*\?/gi, 'What are you doing?')
     .replace(/\bwhat\s+even\s+is\b/gi, 'what is')
     .replace(/\bwhat\s+even\s+are\b/gi, 'what are')
-    .replace(/\bis\s+that\s+a\s+thing\s+now\s*\?/gi, 'is that actually a thing?')
+    .replace(/\bis\s+that\s+a\s+thing\s+now\s*\?/gi, 'is that a real thing now?')
     .replace(/\bthat['’]s\.\.\.\s*actually\s+kind\s+of\b/gi, 'That is surprisingly')
     .replace(/\bactually\s+kind\s+of\b/gi, 'surprisingly')
-    .replace(/\bthat['’]s\.\.\.\s*actually\s+not\s+terrible\b/gi, 'Honestly, not bad')
-    .replace(/\bthat['’]s\.\.\.\s*actually\b/gi, 'That is actually')
+    .replace(/\bthat['’]s\.\.\.\s*actually\s+not\s+terrible\b/gi, 'Not bad at all')
+    .replace(/\bthat['’]s\.\.\.\s*actually\b/gi, 'That is genuinely')
     .replace(/\byou['’]re\s+not\s+even\s+trying\s+to\s+hide\s+it\b/gi, 'you are not even being subtle about it')
     .replace(/\bshop-floor\s+teammate\b/gi, 'engineering partner')
     .replace(/\breal-time\s+sync\b/gi, 'direct studio ping')
@@ -791,6 +795,7 @@ export function mixUpOverusedAdjectives(text: string): string {
     .replace(/\binsane\b/gi, (m) => nextFreshAdjective('insane', m))
     .replace(/\bmind[- ]blowing\b/gi, (m) => nextFreshAdjective('mindblowing', m))
     .replace(/\bgame[- ]changer\b/gi, (m) => nextFreshAdjective('gamechanger', m))
+    .replace(/(?<!["“'])\bmassive\b(?!["”'])/gi, (m) => nextFreshAdjective('massive', m))
     .replace(/(?<!["“'])\bcrazy\b(?!["”'])/gi, (m) => nextFreshAdjective('crazy', m))
     // Keep "a/an" grammatically smooth whenever a consonant-initial adjective swapped to a vowel-initial one
     .replace(

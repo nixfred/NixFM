@@ -9,7 +9,7 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildHostLorePromptBlock, type LoreMoment, type RetrievedHostMemory } from './cast-lore.ts';
 import { buildCanonicalFactAnchor, factCheckScriptTurns, type FactCheckLlmFn } from './fact-check.ts';
-import { scrubOverusedCrutchesInTurns, type FreshnessEngine } from './freshness-engine.ts';
+import { pickFreshGraphicCallout, scrubOverusedCrutchesInTurns, type FreshnessEngine } from './freshness-engine.ts';
 import { formatSpokenOmarchyVersion } from './omarchy-grounding.ts';
 import type { HostInfo, SegmentMeta, SpeakerSlot, TranscriptLine } from './producer.ts';
 import { cleanDisplay, isPureStageDirection, mixUpOverusedAdjectives } from './pronunciation.ts';
@@ -935,7 +935,7 @@ Jump straight in character into "${gimmick.title}" with ${h1} and ${h2} right no
     const hasGraphicCallout = scrubbed.some((t) => /\bclick\s+(?:on\s+)?(?:the\s+)?(?:graphic|artwork|image)\b/i.test(t.text));
     if (!hasGraphicCallout && scrubbed.length > 0) {
       const target = scrubbed[scrubbed.length - 1]!;
-      target.text = `${target.text.replace(/\s+$/, '')}${/[.!?]$/.test(target.text.trim()) ? '' : '.'} And remember, just click the graphic to open the link, it's easy!`;
+      target.text = `${target.text.replace(/\s+$/, '')}${/[.!?]$/.test(target.text.trim()) ? '' : '.'} ${pickFreshGraphicCallout(seq)}`;
     }
 
     const artPromise = deps.generateArt

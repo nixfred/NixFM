@@ -6,7 +6,7 @@
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildCanonicalFactAnchor, factCheckScriptTurns, type FactCheckLlmFn } from './fact-check.ts';
-import { LARRY_DROPIN_OPENERS, scrubOverusedCrutchesInTurns } from './freshness-engine.ts';
+import { LARRY_DROPIN_OPENERS, pickFreshGraphicCallout, scrubOverusedCrutchesInTurns } from './freshness-engine.ts';
 import { formatSpokenOmarchyVersion } from './omarchy-grounding.ts';
 import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
 import type { SegmentMeta, TranscriptLine } from './producer.ts';
@@ -296,7 +296,7 @@ Write Larry's 105-to-140-word solo broadcast drop-in now (if a recent RGMS studi
   script = fc.turns[0]?.text || script;
   script = scrubOverusedCrutchesInTurns([{ name: 'Larry', text: script }], seq).turns[0]?.text || script;
   if (!/\bclick\s+(?:on\s+)?(?:the\s+)?(?:graphic|artwork|image)\b/i.test(script)) {
-    script = `${script.replace(/\s+$/, '')} Just click the graphic to open the link while NIX/FM rolls on, it's easy.`;
+    script = `${script.replace(/\s+$/, '')} ${pickFreshGraphicCallout(seq)}`;
   }
 
   const targetDir = opts.outDir || deps.queueDir;

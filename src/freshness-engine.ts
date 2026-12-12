@@ -52,12 +52,12 @@ export const HOST_FRESH_FLAVORS: Record<string, string[]> = {
     'calm, measured radio pro who gets genuinely tickled when two co-hosts start arguing over trivial config flags',
   ],
   anna: [
-    'sparkling Tech Square GPU nerd buzzing on iced oat cortado, reacting with fresh phrases like "Hold everything!", "Wait, that actually rips!", or "Shut the front door!" (NEVER say "Oh my gosh" or "literally adorable"!).',
-    'energetic quantization math geek who lights up over real tok/s throughput and drops punchy hype like "Okay, run those numbers back!" or "Finally somebody shipped this!"',
-    'cheerful local-AI cheerleader who stays hilariously sunny in the middle of studio arguments, using lively varied reactions ("No way!", "I am SO into this!", "That is genuinely slick!").',
+    'sparkling Tech Square GPU nerd buzzing on iced oat cortado, reacting with fresh, unscripted amazement at clever engineering (NEVER use canned catchphrases like "Oh my gosh", "Hold everything", "literally adorable", or "actually rips"!).',
+    'energetic quantization math geek who lights up over real tok/s throughput and celebrates indie builders with punchy, varied reactions.',
+    'cheerful local-AI cheerleader who stays hilariously sunny in the middle of studio arguments, using completely new conversational reactions every turn.',
     'fast-talking benchmark nerd comparing memory bandwidth and context sizes like sports stats, celebrating indie builders warmly.',
     'bright, curious Atlanta builder sipping a yuzu tonic, asking sharp follow-up questions and cheering when a complex stack turns simple.',
-    'playful optimist who teases grumpy hosts with killer data receipts and celebratory energy (skip "Oh my gosh" and "matcha" completely this show!).',
+    'playful optimist who teases grumpy hosts with killer data receipts and celebratory energy (skip "Oh my gosh", "Hold everything", and "matcha" completely this show!).',
   ],
   devon: [
     'territorial Decatur homelab crank obsessing over Noctua fan curves, rack airflow, and clean ZFS snapshots',
@@ -136,7 +136,7 @@ export const LARRY_DROPIN_OPENERS: string[] = [
 // Curated station crutch watchlist: if any appears >= threshold in recent live transcripts, dynamically ban it!
 const CRUTCH_WATCHLIST: Array<{ label: string; re: RegExp; minHits: number }> = [
   { label: 'heat death / heat death of the universe', re: /\bheat\s+death\b/gi, minHits: 1 },
-  { label: 'drifting toward heat death', re: /\bdrifting\s+toward\b/gi, minHits: 1 },
+  { label: 'drifting toward heat death / entropy', re: /\b(?:drifting\s+toward|entropy)\b/gi, minHits: 1 },
   { label: "we're all just packets", re: /\bwe(?:'re| are)\s+all\s+just\s+packets\b/gi, minHits: 1 },
   { label: 'Oh my gosh', re: /\boh\s+my\s+gosh\b/gi, minHits: 1 },
   { label: 'literally adorable', re: /\bliterally\s+adorable\b/gi, minHits: 1 },
@@ -153,14 +153,60 @@ const CRUTCH_WATCHLIST: Array<{ label: string; re: RegExp; minHits: number }> = 
   { label: 'for sixty seconds', re: /\bfor\s+sixty\s+seconds\b/gi, minHits: 1 },
   { label: 'the void / cosmic void', re: /\b(?:the|cosmic)\s+void\b/gi, minHits: 2 },
   { label: 'flat circle', re: /\bflat\s+circle\b/gi, minHits: 1 },
+  // 2026-12-12 live 120-segment audit crutches:
+  { label: 'Always glad to grab a chair', re: /\bglad\s+to\s+grab\s+a\s+chair\b/gi, minHits: 1 },
+  { label: "Coming up next, we're diving into", re: /\bcoming\s+up\s+next[,\s]+we(?:'re| are)\s+diving\s+into\b/gi, minHits: 2 },
+  { label: 'Speaking of things', re: /\bspeaking\s+of\s+things\b/gi, minHits: 2 },
+  { label: "it's not just X, it's Y", re: /\b(?:it'?s|that'?s|this\s+isn'?t|it\s+isn'?t)\s+not\s+just\b|\b(?:it'?s|that'?s|this)\s+isn'?t\s+just\b/gi, minHits: 3 },
+  { label: 'Hold everything / Wait, hold on', re: /\b(?:hold\s+everything|wait,?\s+hold\s+on)\b/gi, minHits: 2 },
+  { label: 'vibe-coded bullshit', re: /\bvibe[- ]coded\s+bullshit\b/gi, minHits: 2 },
+  { label: "you're just pissed because", re: /\byou(?:'re| are)\s+just\s+pissed\s+because\b/gi, minHits: 2 },
+  { label: '1994 tax software', re: /\b1994\s+tax\b/gi, minHits: 2 },
+  { label: 'dark subnet', re: /\bdark\s+subnet\b/gi, minHits: 2 },
+  { label: 'Exhibit A', re: /\bexhibit\s+a\b/gi, minHits: 2 },
+  { label: 'NIX/FM 2.0 page', re: /\bnix\s*\/?\s*fm\s+2\.0\s+page\b/gi, minHits: 1 },
+  { label: 'Welcome back to NIX/FM', re: /\bwelcome\s+back\s+to\s+nix\s*\/?\s*fm\b/gi, minHits: 3 },
 ];
+
+export const FRESH_GRAPHIC_CALLOUTS: string[] = [
+  'Click the graphic on your screen to jump straight to the link.',
+  'Tap the artwork on the broadcast console to open the source page.',
+  'Hit the cover graphic right on your screen if you want to explore the link.',
+  'Click the artwork on screen to pull up the full link directly.',
+  'Give the graphic on the console a click to open the story page.',
+  'Click the picture on your screen to open the link directly.',
+  'Tap the graphic on screen to check out the full link yourself.',
+  'Hit the artwork on the broadcast wall to open the link.',
+  'Click the cover graphic right there on screen to open the page.',
+  'Just click the artwork on your screen to pull up the link.',
+];
+
+export function pickFreshGraphicCallout(seed = 0): string {
+  const idx = Math.abs(Math.floor(seed)) % FRESH_GRAPHIC_CALLOUTS.length;
+  return FRESH_GRAPHIC_CALLOUTS[idx]!;
+}
+
+const FRESH_COMING_UP_TEASES: Array<(title: string) => string> = [
+  (t) => `On your closing sign-off right before tossing to the Omarchy track, drop a quick 1-sentence tease that "${t}" is up next right after the song.`,
+  (t) => `Before tossing to the music bumper, briefly tease listeners that after this track the booth is tackling "${t}".`,
+  (t) => `In your sign-off line, casually preview "${t}" as the next story right after the Omarchy track, keeping the phrasing brisk and original.`,
+  (t) => `Close with a crisp radio forward-tease mentioning "${t}" is queued right behind this Omarchy track.`,
+  (t) => `As you throw to the music break, tell listeners to stick around because "${t}" hits the desk right after this track.`,
+  (t) => `Drop one sharp 5-second preview of "${t}" right before cueing the Omarchy track using completely fresh wording.`,
+];
+
+export function pickFreshComingUpTease(nextTitle: string, seed = 0): string {
+  const idx = Math.abs(Math.floor(seed)) % FRESH_COMING_UP_TEASES.length;
+  return FRESH_COMING_UP_TEASES[idx]!(nextTitle);
+}
 
 const NGRAM_IGNORE_WORDS = new Set([
   'the', 'and', 'for', 'that', 'this', 'with', 'you', 'your', 'are', 'was', 'were',
   'have', 'has', 'had', 'from', 'they', 'their', 'about', 'what', 'when', 'where',
   'just', 'like', 'into', 'over', 'some', 'more', 'than', 'then', 'them', 'there',
-  'here', 'click', 'graphic', 'open', 'link', 'clip', 'button', 'radio', 'nixfred',
-  'com', 'nix', 'omarchy', 'official', 'track', 'music', 'story', 'share', 'easy',
+  'here', 'click', 'graphic', 'artwork', 'screen', 'open', 'link', 'clip', 'button',
+  'radio', 'nixfred', 'com', 'nix', 'omarchy', 'official', 'track', 'music', 'story',
+  'share', 'easy', 'console', 'page',
 ]);
 
 export interface FreshnessStateFile {
@@ -257,9 +303,11 @@ export class FreshnessEngine {
   }
 
   /** Mine recent aired non-bumper transcripts for repeated phrases/crutches so the next episode automatically avoids them. */
-  async mineRecentOverusedPhrases(hostNames: string[], maxSegments = 16): Promise<string[]> {
+  async mineRecentOverusedPhrases(hostNames: string[], maxSegments = 24): Promise<string[]> {
     const recentTexts: string[] = [];
     const byHost = new Map<string, string[]>();
+    const stationSegCounts = new Map<string, number>();
+    const openerCounts = new Map<string, number>();
     const wantedHosts = new Set(hostNames.map((h) => h.trim().toLowerCase()));
 
     try {
@@ -288,16 +336,35 @@ export class FreshnessEngine {
           for (const h of Array.isArray(rec?.hosts) ? rec.hosts : []) {
             if (h?.slot && h?.name) hmap.set(String(h.slot), String(h.name));
           }
-          for (const turn of Array.isArray(rec?.lines) ? rec.lines : []) {
+          const seenInSeg = new Set<string>();
+          const turnList = Array.isArray(rec?.lines) ? rec.lines : [];
+          for (let ti = 0; ti < turnList.length; ti++) {
+            const turn = turnList[ti];
             const txt = String(turn?.text || '').trim();
             if (!txt) continue;
             recentTexts.push(txt);
+            const toks = txt.toLowerCase().replace(/[^a-z0-9'\s]/g, ' ').split(/\s+/).filter(Boolean);
+            if (ti === 0 && toks.length >= 3) {
+              const op = toks.slice(0, 3).join(' ');
+              openerCounts.set(op, (openerCounts.get(op) || 0) + 1);
+            }
+            for (let i = 0; i <= toks.length - 3; i++) {
+              const w1 = toks[i]!;
+              const w2 = toks[i + 1]!;
+              const w3 = toks[i + 2]!;
+              const substantive = [w1, w2, w3].filter((w) => w.length >= 3 && !NGRAM_IGNORE_WORDS.has(w)).length;
+              if (substantive < 2) continue;
+              seenInSeg.add(`${w1} ${w2} ${w3}`);
+            }
             const spk = String(turn?.name || hmap.get(String(turn?.speaker || '')) || '').trim().toLowerCase();
             if (spk && wantedHosts.has(spk)) {
               const arr = byHost.get(spk) || [];
               arr.push(txt);
               byHost.set(spk, arr);
             }
+          }
+          for (const tri of seenInSeg) {
+            stationSegCounts.set(tri, (stationSegCounts.get(tri) || 0) + 1);
           }
         }
       }
@@ -306,12 +373,12 @@ export class FreshnessEngine {
     }
 
     const banned = new Set<string>();
-    // Always ban Stuart's retired "heat death" & Anna's "Oh my gosh" loops whenever relevant
+    // Always ban Stuart's retired "heat death"/"entropy" & Anna's "Oh my gosh"/"Hold everything" loops whenever relevant
     if (wantedHosts.has('stuart')) {
-      banned.add('"heat death" / "heat death of the universe" / "drifting toward heat death"');
+      banned.add('"heat death" / "entropy" / "drifting toward heat death"');
     }
     if (wantedHosts.has('anna')) {
-      banned.add('"Oh my gosh" / "literally adorable"');
+      banned.add('"Oh my gosh" / "Hold everything" / "literally adorable"');
     }
 
     const joined = recentTexts.join('\n');
@@ -322,7 +389,7 @@ export class FreshnessEngine {
       }
     }
 
-    // Dynamic n-gram detector: catch ANY emerging 3-word verbal crutch repeated >= 3x by a host in the booth!
+    // Dynamic per-host n-gram detector: catch ANY emerging 3-word verbal crutch repeated >= 3x by a host
     for (const [hostKey, lines] of byHost.entries()) {
       const counts = new Map<string, number>();
       for (const l of lines) {
@@ -351,7 +418,25 @@ export class FreshnessEngine {
       }
     }
 
-    return Array.from(banned).slice(0, 12);
+    // Dynamic station-wide n-gram detector: catch phrases appearing across >= 4 recent segments
+    const stationEmerging = Array.from(stationSegCounts.entries())
+      .filter(([, c]) => c >= 4)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 4);
+    for (const [phrase] of stationEmerging) {
+      banned.add(`"${phrase}" (repeated across recent shows)`);
+    }
+
+    // Dynamic Turn-1 opener detector: catch identical show openings repeated >= 3x
+    const repeatedOpeners = Array.from(openerCounts.entries())
+      .filter(([, c]) => c >= 3)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 2);
+    for (const [op] of repeatedOpeners) {
+      banned.add(`opening with "${op}..."`);
+    }
+
+    return Array.from(banned).slice(0, 16);
   }
 
   /** Build the per-episode freshness & rotating voice-flavor prompt directive for a pair/group of hosts. */
@@ -381,14 +466,13 @@ export class FreshnessEngine {
     }
 
     lines.push(
-      '- OPENING & TRANSITION RULE: Vary how every turn starts — do NOT start multiple turns with "You know what", "Hold on", "Honestly", or "Oh my gosh". Jump straight into sharp reactions, teasing, and real engineering substance!',
+      '- OPENING & TRANSITION RULE: Vary every turn opening — do NOT start multiple turns with "You know what", "Hold on", "Hold everything", "Honestly", "Speaking of things", or "Oh my gosh". Avoid the cliché "it\'s not just X, it\'s Y" sentence pattern, avoid filler "actually" / "massive", and vary how you open Turn 1 instead of repeating "Welcome back to NIX/FM".',
     );
     return lines.join('\n');
   }
 }
 
 const ANNA_FRESH_REACTIONS = [
-  'Hold everything!',
   'Wait a second!',
   'No way!',
   'Okay, stop it!',
@@ -396,6 +480,23 @@ const ANNA_FRESH_REACTIONS = [
   'Shut the front door!',
   'Okay, I love that!',
   'Wait, run that back!',
+  'Hang on, seriously?!',
+];
+
+const LARRY_CHAIR_SWAPS = [
+  'Good to be in the booth',
+  'Always good to jump on the mic',
+  'Happy to crash the booth',
+  'Good to pull up a mic',
+  'Glad to drop in on this one',
+  'Good to be back on the desk',
+];
+
+const BROADCAST_WALL_SWAPS = [
+  'on your screen',
+  'on the broadcast console',
+  'on the player artwork',
+  'right on the NIX/FM console',
 ];
 
 const STUART_HEAT_DEATH_SWAPS = [
@@ -414,12 +515,16 @@ export function scrubOverusedCrutchesInTurns<T extends { name?: string; speaker?
 ): { turns: T[]; rewrites: number } {
   let rewrites = 0;
   let youKnowWhatSeen = 0;
+  let honestlySeen = 0;
+  let actuallySeen = 0;
+  let holdOpenerSeen = 0;
+  let speakingOfSeen = 0;
   let swapIdx = Math.abs(seed);
 
   const out = turns.map((t) => {
     let text = String(t.text || '');
 
-    // 1. Permanently retire Stuart's (or any host's) "heat death" crutch
+    // 1. Permanently retire Stuart's (or any host's) "heat death" & existential "entropy" crutch
     if (/\b(?:drifting\s+toward\s+|hurtling\s+toward\s+(?:the\s+)?)?heat\s+death(?:\s+of\s+the\s+universe)?\b/i.test(text)) {
       const replacement = STUART_HEAT_DEATH_SWAPS[swapIdx++ % STUART_HEAT_DEATH_SWAPS.length]!;
       text = text.replace(
@@ -428,8 +533,16 @@ export function scrubOverusedCrutchesInTurns<T extends { name?: string; speaker?
       );
       rewrites += 1;
     }
+    if (/\b(?:drifting\s+toward\s+|sliding\s+toward\s+|slow\s+|inevitable\s+|cosmic\s+)entropy\b/i.test(text)) {
+      const replacement = STUART_HEAT_DEATH_SWAPS[swapIdx++ % STUART_HEAT_DEATH_SWAPS.length]!;
+      text = text.replace(
+        /\b(?:drifting\s+toward\s+|sliding\s+toward\s+|slow\s+|inevitable\s+|cosmic\s+)entropy\b/gi,
+        replacement,
+      );
+      rewrites += 1;
+    }
 
-    // 2. Permanently curb Anna's 128x "Oh my gosh" loop with varied lively reactions
+    // 2. Permanently curb Anna's "Oh my gosh" loop with varied lively reactions
     if (/\boh\s+my\s+gosh[!,.]*/i.test(text)) {
       text = text.replace(/\boh\s+my\s+gosh[!,.]*/gi, () => {
         rewrites += 1;
@@ -443,7 +556,23 @@ export function scrubOverusedCrutchesInTurns<T extends { name?: string; speaker?
       rewrites += 1;
     }
 
-    // 4. Cap "You know what," openers to at most ONCE per entire segment
+    // 4. Retire Larry's verbatim prompt-parroted "Always glad to grab a chair here"
+    if (/\b(?:always\s+)?glad\s+to\s+grab\s+a\s+chair(?:\s+here)?\b/i.test(text)) {
+      text = text.replace(/\b(?:always\s+)?glad\s+to\s+grab\s+a\s+chair(?:\s+here)?\b/gi, () => {
+        rewrites += 1;
+        return LARRY_CHAIR_SWAPS[swapIdx++ % LARRY_CHAIR_SWAPS.length]!;
+      });
+    }
+
+    // 5. Retire stale "on the NIX/FM 2.0 page" phrasing now that Broadcast Control Wall is live
+    if (/\bon\s+the\s+nix\s*\/?\s*fm\s+2\.0\s+page\b/i.test(text)) {
+      text = text.replace(/\bon\s+the\s+nix\s*\/?\s*fm\s+2\.0\s+page\b/gi, () => {
+        rewrites += 1;
+        return BROADCAST_WALL_SWAPS[swapIdx++ % BROADCAST_WALL_SWAPS.length]!;
+      });
+    }
+
+    // 6. Cap "You know what," openers to at most ONCE per entire segment
     if (/^\s*you\s+know\s+what[,?!]?\s+/i.test(text)) {
       youKnowWhatSeen += 1;
       if (youKnowWhatSeen > 1) {
@@ -452,6 +581,48 @@ export function scrubOverusedCrutchesInTurns<T extends { name?: string; speaker?
         rewrites += 1;
       }
     }
+
+    // 7. Cap "Hold everything!" / "Wait, hold on," openers to at most ONCE per segment
+    if (/^\s*(?:hold\s+everything[!,.]*|wait,?\s+hold\s+on[!,.]*)\s+/i.test(text)) {
+      holdOpenerSeen += 1;
+      if (holdOpenerSeen > 1) {
+        text = text.replace(/^\s*(?:hold\s+everything[!,.]*|wait,?\s+hold\s+on[!,.]*)\s+/i, '');
+        if (text.length > 0) text = text[0]!.toUpperCase() + text.slice(1);
+        rewrites += 1;
+      }
+    }
+
+    // 8. Cap "Honestly," filler to at most ONCE per segment (leading or mid-turn)
+    text = text.replace(/(^|[.!?]\s+|\s+)honestly,\s+/gi, (match, prefix, offset) => {
+      honestlySeen += 1;
+      if (honestlySeen <= 1) return match;
+      rewrites += 1;
+      return prefix;
+    });
+    if (text.length > 0 && honestlySeen > 1 && /^[a-z]/.test(text)) {
+      text = text[0]!.toUpperCase() + text.slice(1);
+    }
+
+    // 9. Cap "Speaking of things..." transitions to at most ONCE per segment
+    if (/^\s*speaking\s+of\s+things\b/i.test(text)) {
+      speakingOfSeen += 1;
+      if (speakingOfSeen > 1) {
+        text = text.replace(/^\s*speaking\s+of\s+things\b/i, 'On that note');
+        rewrites += 1;
+      }
+    }
+
+    // 10. Trim excess filler "actually" after the first occurrence in a segment (262x in 120 segs!)
+    text = text.replace(/\bactually\b/gi, (match, offset, full) => {
+      actuallySeen += 1;
+      if (actuallySeen <= 1) return match;
+      // Preserve sentence-leading "Actually," when it flips a point; drop mid-clause filler "actually "
+      if (offset === 0) return match;
+      const before = full.slice(Math.max(0, offset - 2), offset);
+      if (/[.!?]\s*$/.test(before)) return match;
+      rewrites += 1;
+      return '';
+    }).replace(/\s{2,}/g, ' ').replace(/\s+([,.;!?])/g, '$1').trim();
 
     return { ...t, text };
   });
