@@ -6965,6 +6965,18 @@
       "spoken": "la nye",
       "caseSensitive": false,
       "category": "cruise"
+    },
+    {
+      "term": "SS Omarchy",
+      "spoken": "S S omartchi",
+      "caseSensitive": true,
+      "category": "cruise"
+    },
+    {
+      "term": "SS",
+      "spoken": "S S",
+      "caseSensitive": true,
+      "category": "cruise"
     }
   ]
 }

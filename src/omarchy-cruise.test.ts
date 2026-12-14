@@ -12,7 +12,9 @@ import {
   getCruiseClockContext,
   getCruiseTimeSlotForHour,
   OmarchyCruiseScheduler,
+  sanitizeCruiseSpokenLine,
 } from './omarchy-cruise.ts';
+import { prepareForTts } from './pronunciation.ts';
 
 describe('The Omarchy World Cruise 2.0 (5 Big Arcs, 12 Parody Celebs, Exact IANA Time + Weather, 200 Scripts)', () => {
   test('catalog contains 200 unique scripts, 14 ports with IANA TZ + lat/lon, 5 Big Story Arcs, 12 Parody Celebs, and wild gimmicks', () => {
@@ -135,6 +137,51 @@ describe('The Omarchy World Cruise 2.0 (5 Big Arcs, 12 Parody Celebs, Exact IANA
     expect(system).toContain('PARODY TECH CELEBRITY CAMEO');
     expect(system).toContain('ACTIVE SEASON STORY ARC');
     expect(system).toContain('OC-001');
+    expect(system).not.toMatch(/HOST1:\s*\(/);
     expect(user).toContain('MANDATORY GIMMICK');
+  });
+
+  test('sanitizeCruiseSpokenLine strips leaked speaker role parentheticals and SS Omarchy pronounces cleanly', () => {
+    expect(
+      sanitizeCruiseSpokenLine(
+        '(Vera - SS Omarchy host on deck) It is Monday 1:10 AM EST local time in Miami.',
+        ['Vera', 'Nora'],
+      ),
+    ).toBe('It is Monday 1:10 AM EST local time in Miami.');
+
+    expect(
+      sanitizeCruiseSpokenLine(
+        '(Nora - SS Omarchy co-host) Vera: [laughing] Please do not crash the ship.',
+        ['Vera', 'Nora'],
+      ),
+    ).toBe('Please do not crash the ship.');
+
+    expect(
+      sanitizeCruiseSpokenLine('**Larry - Atlanta Starlink:** I am stuck guarding hex!', ['Larry']),
+    ).toBe('I am stuck guarding hex!');
+
+    const ttsLine = prepareForTts('Welcome aboard the SS Omarchy live from Miami!');
+    expect(ttsLine).toContain('S S omartchi');
+    expect(ttsLine).not.toContain('Ss omartchi');
+  });
+
+  test('scheduler reloads external disk updates so two instances never duplicate an episode', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'nixfm-cruise2-sync-'));
+    try {
+      const daemonSched = new OmarchyCruiseScheduler(dir, 2);
+      const cliSched = new OmarchyCruiseScheduler(dir, 2);
+      await daemonSched.load();
+      await cliSched.load();
+
+      const now = new Date('2026-12-14T05:20:00Z');
+      const firstPick = cliSched.peekNextEpisode(now);
+      await cliSched.recordCompleted(firstPick.episode.id);
+
+      await daemonSched.load();
+      const secondPick = daemonSched.peekNextEpisode(now);
+      expect(secondPick.episode.id).not.toBe(firstPick.episode.id);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

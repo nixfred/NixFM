@@ -448,6 +448,9 @@ export class OmarchyCruiseScheduler {
   }
 
   async recordCompleted(episodeId: string): Promise<void> {
+    // Reload disk state first so external CLI runs (--run-cruise-now) and the live producer daemon
+    // never overwrite each other's airedIds or duplicate an episode.
+    await this.load();
     const ep = EP_BY_ID.get(episodeId);
     const port = ep ? PORT_BY_ID.get(ep.portId) : undefined;
     this.state.talksSinceLast = 0;
@@ -604,13 +607,22 @@ export function buildCruisePrompt(
     ? `LIVE DECK PARTY MUSIC DROP: Cue up "${opts.musicTrackTitle}" from Official Omarchy Radio on Deck 12 speakers so everyone dances! Put [MUSIC_DROP] alone on its own line right where the 11-second music blast kicks in, then react live to the crowd!`
     : '';
 
-  const speakerTags = [
-    `${castLines.slot1.tag}: (${castLines.slot1.name} - ${castLines.slot1.role})`,
-    `${castLines.slot2.tag}: (${castLines.slot2.name} - ${castLines.slot2.role})`,
-    ...(castLines.slot3 ? [`${castLines.slot3.tag}: (${castLines.slot3.name} - ${castLines.slot3.role})`] : []),
+  const castRoster = [
+    `- ${castLines.slot1.tag} is ${castLines.slot1.name} (${castLines.slot1.role})`,
+    `- ${castLines.slot2.tag} is ${castLines.slot2.name} (${castLines.slot2.role})`,
+    ...(castLines.slot3 ? [`- ${castLines.slot3.tag} is ${castLines.slot3.name} (${castLines.slot3.role})`] : []),
   ].join('\n');
 
+  const bareTags = [
+    castLines.slot1.tag,
+    castLines.slot2.tag,
+    ...(castLines.slot3 ? [castLines.slot3.tag] : []),
+  ];
+
   const system = `You are writing a wildly entertaining, razor-sharp, unhinged-in-the-best-way live radio remote broadcast for NIX/FM's flagship global series: "NIX/FM AT SEA: THE OMARCHY WORLD CRUISE" aboard the SS Omarchy!
+
+CAST ON MIC:
+${castRoster}
 
 SERIES BIBLE & LIVE WORLD STATE:
 - All 8 human NIX/FM studio hosts (Maya, Marcus, Stuart, Anna, Devon, Vera, Claire, Nora) are sailing around the world across 14 exotic ports on the SS Omarchy while LARRY is furious back in Atlanta stuck guarding hex with Fred Nix.
@@ -627,9 +639,12 @@ ${callbackList ? `- RECENT VOYAGE CALLBACKS (weave at least one natural callback
 ${musicNote ? `- ${musicNote}` : ''}
 
 STRICT FORMAT RULES:
-- Write 11 to 14 punchy, hilarious, natural spoken turns (~2.8 to 3.8 minutes total spoken time, 18-48 words per turn, high-energy late-night FM banter — natural mild cursing like "hell", "damn", "shit" allowed when funny and organic, zero slurs!).
-- Prefix EVERY spoken line strictly with one of these exact speaker tags:
-${speakerTags}
+- Write 11 to 14 punchy, hilarious, natural spoken turns (~2.8 to 3.8 minutes total spoken time, 18-48 words per turn, high-energy late-night FM banter, natural mild cursing like "hell", "damn", "shit" allowed when funny and organic, zero slurs!).
+- Start EVERY spoken line with ONLY one of these bare speaker tags followed by a colon and the spoken words: ${bareTags.map((t) => `${t}:`).join(', ')}
+- Example format:
+  ${castLines.slot1.tag}: It is way too late in ${port.city} and someone just ordered a round of daiquiris for the whole deck!
+  ${castLines.slot2.tag}: Do not look at me, I am just trying to keep my laptop dry in this sea breeze.
+- NEVER put a speaker name, role description, or parenthetical label after the colon (NEVER write "(${castLines.slot1.name} - ${castLines.slot1.role})" or "${castLines.slot1.name}:"). Only write words spoken out loud!
 - ZERO stage directions in parentheses/brackets/asterisks like (laughs), *chuckles*, [applause] (EXCEPT [MUSIC_DROP] once if requested above).
 - ZERO markdown, ZERO bullet lists, ZERO em-dashes or en-dashes. Clean spoken broadcast English.
 - Weave in the practical Omarchy/Linux takeaway ("${ep.teachingTakeaway}") cleanly amid the comedy!
@@ -654,6 +669,43 @@ Go crazy, keep it hilarious, grounded in the real weather & geographic time, and
   return { system, user };
 }
 
+/**
+ * Defense-in-depth sanitizer for spoken cruise turns: strips any leaked speaker/role
+ * parentheticals like `(Vera - SS Omarchy host on deck)`, `[Nora - co-host]`, repeated
+ * speaker prefixes (`Vera:`, `HOST1:`), and inline stage directions so hosts NEVER read
+ * script metadata out loud on air.
+ */
+export function sanitizeCruiseSpokenLine(raw: string, speakerNames: string[] = []): string {
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const nameTokens = speakerNames
+    .flatMap((n) => [n.trim(), n.trim().split(/\s+/)[0] || ''])
+    .filter((n) => n.length >= 2);
+  const nameAlt = nameTokens.length > 0 ? nameTokens.map(esc).join('|') : '';
+
+  const stripLeadingMeta = (input: string): string => {
+    let s = input.trim();
+    for (let pass = 0; pass < 6; pass++) {
+      const before = s;
+      // Strip leading bold speaker headers like "**Larry - Atlanta Starlink:** " or "**Vera**: "
+      s = s.replace(/^\*{1,2}\s*([^*\n]{1,80}?)\s*:\s*\*{1,2}\s*/u, '');
+      s = s.replace(/^\*{1,2}\s*([^*\n]{1,80}?)\s*\*{1,2}\s*:\s*/u, '');
+      // Strip ANY leading parenthetical or bracketed block right after the speaker tag
+      // e.g. "(Vera - SS Omarchy host on deck) ...", "[Nora - SS Omarchy co-host] ...", "(on deck) ..."
+      s = s.replace(/^\s*(?:\([^()\n]{1,120}\)|\[[^\[\]\n]{1,120}\])\s*[:\-–—]?\s*/u, '');
+      // Strip leaked secondary bare speaker tags like "HOST1:" or "GUEST1:"
+      s = s.replace(/^\s*(?:HOST\s*[12]|GUEST\s*[12])\s*:\s*/i, '');
+      // Strip leaked speaker name + optional role prefix like "Vera:" or "Vera - SS Omarchy host on deck:"
+      if (nameAlt) {
+        s = s.replace(new RegExp(`^\\s*(?:${nameAlt})(?:\\s*[-–—]\\s*[^:\\n]{1,80})?\\s*:\\s*`, 'i'), '');
+      }
+      if (s === before) break;
+    }
+    return s;
+  };
+
+  return stripLeadingMeta(cleanDisplay(stripLeadingMeta(String(raw || ''))));
+}
+
 export async function buildOmarchyCruiseSegment(
   seq: number,
   scheduler: OmarchyCruiseScheduler,
@@ -666,6 +718,10 @@ export async function buildOmarchyCruiseSegment(
     preferredFormat?: CruiseFormatId;
   } = {},
 ): Promise<SegmentMeta> {
+  // Always sync state from disk before picking so CLI runs (--run-cruise-now) and the
+  // long-running producer daemon never pick the same episode back-to-back.
+  await scheduler.load();
+
   const picked = opts.forcedEpisodeId && EP_BY_ID.get(opts.forcedEpisodeId)
     ? {
         episode: EP_BY_ID.get(opts.forcedEpisodeId)!,
@@ -823,7 +879,7 @@ export async function buildOmarchyCruiseSegment(
     for (const sp of speakerMap) {
       const m = sp.re.exec(line);
       if (m?.[1]) {
-        const cleaned = deps.scrubPrices(cleanDisplay(m[1]));
+        const cleaned = deps.scrubPrices(sanitizeCruiseSpokenLine(m[1], hostList));
         if (cleaned.length >= 6) {
           items.push({
             kind: 'turn',
