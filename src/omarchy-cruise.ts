@@ -678,7 +678,9 @@ export function buildCruisePrompt(
     ? `FURIOUS LARRY LEFT ALONE IN ATLANTA DIRECTIVE: Larry is GENUINELY MAD AS HELL that ALL 8 human hosts AND even Fred Nix boarded the SS Omarchy for ocean balconies, exotic ports, Mai Tais, and Tokyo ramen while Larry got left behind ALL ALONE in Atlanta guarding hex and Proxmox VM 105! Make Larry bitterly sarcastic, petty, hilarious, and plotting ridiculous remote revenge over Starlink while the ship crew and Fred laugh in paradise!`
     : `ANGRY LARRY RUNNING GAG: Ruthlessly tease Larry for being left behind ALL ALONE in Atlanta chained to hex while all 8 hosts AND Fred Nix party across ${port.city}! ("${ep.larryRoastLine}")`;
 
-  const fredBlock = opts.includesFred ? `\n${FRED_CREW_PERSONA_BLOCK}\n` : '';
+  const fredBlock = opts.includesFred
+    ? `\n${FRED_CREW_PERSONA_BLOCK}\n- FRED CO-LEAD RULE FOR THIS EPISODE: HOST2 IS FRED NIX! Give HOST2 (Fred) AT LEAST 6 to 8 meaty, funny, substantive turns (roughly HALF of the entire episode's spoken words!). Let Fred lead the Omarchy/tech news take, trade direct banter with HOST1${castLines.slot3 ? ` and ${castLines.slot3.name}` : ''}, roast Larry back in Atlanta, and deliver a killer wrap-up — NEVER sideline Fred to a 1-or-2-line cameo!\n`
+    : '';
   const newsBlock = opts.newsBrief
     ? `LIVE OMARCHY & TECH NEWS BRIEFING TO WEAVE IN FROM THE SHIP DECK:
 - Real Story: "${opts.newsBrief.title}" (${opts.newsBrief.sourceLabel})
@@ -904,29 +906,20 @@ export async function buildOmarchyCruiseSegment(
     };
   }
 
-  // Permanent Team Member Fred Nix (ElevenLabs v4): automatically joins EVERY 3rd segment aboard the ship!
+  // Permanent Team Member Fred Nix (ElevenLabs v4): automatically joins EVERY 3rd segment aboard the ship
+  // ALWAYS cast as primary co-lead HOST2 (never buried as a minor cameo!) so Fred owns 45-55% of his episodes!
   let includeFred = false;
   if (deps.fredCrewScheduler) {
     await deps.fredCrewScheduler.load();
     includeFred = deps.fredCrewScheduler.isCrewDropDue();
   }
   if (includeFred) {
-    if (slot3) {
-      // Preserve the guest/celeb/Larry slot3 while Fred joins right beside Host1 as main deck teammate!
-      slot2 = {
-        tag: 'HOST2',
-        name: FRED_CREW_HOST_INFO.name,
-        voice: FRED_CREW_HOST_INFO.voice,
-        role: FRED_CREW_HOST_INFO.role,
-      };
-    } else {
-      slot3 = {
-        tag: 'GUEST1',
-        name: FRED_CREW_HOST_INFO.name,
-        voice: FRED_CREW_HOST_INFO.voice,
-        role: FRED_CREW_HOST_INFO.role,
-      };
-    }
+    slot2 = {
+      tag: 'HOST2',
+      name: FRED_CREW_HOST_INFO.name,
+      voice: FRED_CREW_HOST_INFO.voice,
+      role: FRED_CREW_HOST_INFO.role,
+    };
   }
 
   const [musicTrack, newsBrief] = await Promise.all([

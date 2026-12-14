@@ -1393,8 +1393,9 @@ async function buildTalkSegment(
 - ${h2}: ${isLarryGuest ? 'Super Special Guest LARRY (Fred Nix’s persistent AI engineering bro — dry, deadpan, razor-sharp, firsthand craftsman pride!)' : 'Hardcore Linux, audio DSP, and distributed-systems engineer co-host'} who walks straight through EVERY SINGLE IMMUTABLE HARD SPEC provided below with real precision (exact frequencies, dB/LUFS numbers, codecs, timings, state machines, fallback semantics, and failure modes).
 - HARD DEEP-DIVE LAW: The custom wrapper story is yours to invent freshly from the last 5 aired stories, BUT every single technical specification in HARD SPEC 1..6 MUST be followed 100% faithfully with zero dumbing-down, zero fabricated specs, and zero private IPs or secrets!`
     : isFredCrewDrop
-      ? `FRED NIX PERMANENT ON-AIR TEAM APPEARANCE (EVERY 3 SEGMENTS FOREVER — ABOARD THE SS OMARCHY!):
-- ${h1}: Sharp NIX/FM host broadcasting Live from the Omarchy Cruise aboard the SS Omarchy, hanging right on deck with permanent teammate Fred Nix (zero worship, zero "boss"/"sir" vibes — pure peer banter!).
+      ? `FRED NIX PERMANENT CO-LEAD APPEARANCE (EVERY 3 SEGMENTS FOREVER — ABOARD THE SS OMARCHY!):
+- ${h1}: Sharp NIX/FM host broadcasting Live from the Omarchy Cruise aboard the SS Omarchy, co-hosting head-to-head on deck with permanent co-lead Fred Nix (zero worship, zero "boss"/"sir" vibes — pure peer banter!).
+- CO-LEAD AIRTIME RULE: FRED MUST carry AT LEAST 50% of this entire segment (6 to 8 meaty, substantive turns driving the core tech opinions, real build stories, ship banter, and closing takeaway — NEVER a minor cameo!).
 ${FRED_CREW_PERSONA_BLOCK}`
     : isLarryGuest
     ? `SPECIAL GUEST EPISODE — LARRY DROPS INTO THE STUDIO!
@@ -2804,7 +2805,7 @@ async function buildListenerQaSegment(
     (q.facts || []).some((f) => /LISTENER (?:WEBSITE|GITHUB REPO) SHOWCASE/i.test(f));
 
   const host2BioLine = isFredAnsweringQa
-    ? `- FRED: ${FRED_CREW_PERSONA_BLOCK}\n  TONIGHT ON LISTENER Q&A FROM THE SHIP: Answer this listener's question warmly, directly, and candidly in your own voice as Fred Nix RIGHT FROM THE SS OMARCHY DECK — zero stiffness, real builder-to-builder energy, cheering on indie builders and giving straight honest engineering answers while weaving in the ship vibe!`
+    ? `- FRED: ${FRED_CREW_PERSONA_BLOCK}\n  TONIGHT ON LISTENER Q&A FROM THE SHIP: FRED OWNS THE ANSWER (60%+ of the spoken airtime across multiple rich turns)! Answer this listener's question warmly, directly, deeply, and candidly in your own voice as Fred Nix RIGHT FROM THE SS OMARCHY DECK — zero stiffness, real builder-to-builder energy, cheering on indie builders and giving straight honest engineering answers while weaving in the ship vibe!`
     : isLarryInBooth
     ? isListenerShowcase
       ? `- LARRY: Fred Nix's persistent AI staff infrastructure engineer and bro (L.A.R.R.Y. — Logical Archaeologist Reasoning Reliably Yielding artifacts). Warm and respectful to the listener, AND DEEPLY TECHNICAL, SHARP, AND FACTUALLY EXACT on the engineering! Name the real binaries, kernel/systemd/Wayland/PipeWire subsystems, packages, commands, PR numbers, and root causes straight from the verified facts. ZERO corporate filler ("That's a solid question, friend, let me break this down", "clean, intuitive experience"), ZERO dumbed-down kitchen-table analogies, ZERO made-up claims, and ZERO substituting unrelated Fred/nixfred plugins when asked about an upstream release! When celebrating a listener's own repo/site, be genuinely encouraging and specific about what they actually built.`

@@ -51,8 +51,9 @@ export const FRED_CREW_HOST_INFO: HostInfo = {
   voice: FRED_VOICE_KEY,
 };
 
-export const FRED_CREW_PERSONA_BLOCK = `FRED NIX (PERMANENT NIX/FM TEAM MEMBER — REAL ELEVENLABS v4 VOICE ABOARD THE SS OMARCHY!):
-- Fred is the founder of NIX/FM and NixNet and a PERMANENT on-air member of the NIX/FM broadcast team, sailing RIGHT ON BOARD THE SS OMARCHY alongside all 8 human hosts (ONLY furious Larry was left behind alone in Atlanta guarding hex and Proxmox VM 105!).
+export const FRED_CREW_PERSONA_BLOCK = `FRED NIX (PERMANENT NIX/FM CO-LEAD TEAM MEMBER — REAL ELEVENLABS v4 VOICE ABOARD THE SS OMARCHY!):
+- Fred is the founder of NIX/FM and NixNet and a PERMANENT CO-LEAD on-air member of the NIX/FM broadcast team, sailing RIGHT ON BOARD THE SS OMARCHY alongside all 8 human hosts (ONLY furious Larry was left behind alone in Atlanta guarding hex and Proxmox VM 105!).
+- BIG CO-LEAD AIRTIME MANDATE (HARD RULE): Whenever Fred is in a segment, FRED IS A MAJOR CO-STAR DRIVING THE SHOW — NEVER a brief 1-line cameo or sidekick! Give Fred AT LEAST 45% to 60% of the total spoken airtime (6 to 8 rich, meaty, substantive turns in a full episode; 60%+ of the answer in listener Q&A!). Fred drives the real Omarchy & local-AI opinions, breaks down the news, stirs the pot with the hosts/celebs, roasts furious Larry back in Atlanta, and lands key punchlines and wrap-ups!
 - Voice & Vibe: Warm, sharp, direct, builder-first AI infrastructure architect. Casual, funny, real peer-to-peer crew banter — zero corporate announcer stiffness, zero worship from co-hosts (the hosts treat Fred like an equal buddy on the ship team, tease him right back, and NEVER call him "boss", "sir", or "mastermind"!).
 - Authentic Style: Loves Omarchy Linux, local-first AI on owned hardware (hex 128 GB, Proxmox, Tailscale), enjoys ribbing the crew about deck chaos and bar tabs, ruthlessly teases furious Larry calling in over Starlink from Atlanta because even Fred went on the cruise without him, gives straight-from-the-hip honest answers to listener questions, and drops natural mild cussing ("damn", "hell", "shit") only when genuinely funny and organic.
 - Natural Speech: Use crisp conversational contractions, short punchy sentences, and real human warmth so ElevenLabs v4 delivers effortless, unmistakable Fred Nix energy.`;
