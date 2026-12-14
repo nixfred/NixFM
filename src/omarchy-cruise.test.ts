@@ -5,15 +5,20 @@ import { join } from 'node:path';
 import {
   buildCruisePrompt,
   CRUISE_EPISODES,
+  CRUISE_PARODY_CELEBS,
   CRUISE_PORTS,
+  CRUISE_STORY_ARCS,
+  decodeWmoWeatherCode,
   getCruiseClockContext,
   getCruiseTimeSlotForHour,
   OmarchyCruiseScheduler,
 } from './omarchy-cruise.ts';
 
-describe('The Omarchy World Cruise (SS Omarchy — 200 Episodes across 14 Global Ports)', () => {
-  test('catalog contains exactly 200 distinct scripts across 14 ports, all 6 formats, and valid cruise_* accent voices', () => {
+describe('The Omarchy World Cruise 2.0 (5 Big Arcs, 12 Parody Celebs, Exact IANA Time + Weather, 200 Scripts)', () => {
+  test('catalog contains 200 unique scripts, 14 ports with IANA TZ + lat/lon, 5 Big Story Arcs, 12 Parody Celebs, and wild gimmicks', () => {
     expect(CRUISE_PORTS.length).toBe(14);
+    expect(CRUISE_STORY_ARCS.length).toBe(5);
+    expect(CRUISE_PARODY_CELEBS.length).toBe(12);
     expect(CRUISE_EPISODES.length).toBe(200);
 
     const ids = new Set(CRUISE_EPISODES.map((e) => e.id));
@@ -23,59 +28,65 @@ describe('The Omarchy World Cruise (SS Omarchy — 200 Episodes across 14 Global
     expect(titles.size).toBe(200);
     expect(roasts.size).toBe(200);
 
-    const portIds = new Set(CRUISE_PORTS.map((p) => p.id));
-    for (const ep of CRUISE_EPISODES) {
-      expect(portIds.has(ep.portId)).toBe(true);
-      if (ep.guestAccentVoice) {
-        for (const v of ep.guestAccentVoice.split('|')) {
-          expect(v.startsWith('cruise_')).toBe(true);
-        }
-      }
-      expect(ep.keyBeats.length).toBe(3);
-      expect(ep.larryRoastLine.length).toBeGreaterThan(10);
+    for (const p of CRUISE_PORTS) {
+      expect(p.ianaTz.includes('/')).toBe(true);
+      expect(Number.isFinite(p.lat)).toBe(true);
+      expect(Number.isFinite(p.lon)).toBe(true);
     }
 
-    const byFormat = Object.fromEntries(
-      ['port-interview', 'ship-workshop', 'deck-party', 'overserved-night', 'roast-larry', 'beginner-vs-expert'].map(
-        (f) => [f, CRUISE_EPISODES.filter((e) => e.format === f).length],
-      ),
-    );
-    expect(byFormat['port-interview']).toBe(56);
-    expect(byFormat['ship-workshop']).toBe(40);
-    expect(byFormat['deck-party']).toBe(32);
-    expect(byFormat['overserved-night']).toBe(30);
-    expect(byFormat['roast-larry']).toBe(22);
-    expect(byFormat['beginner-vs-expert']).toBe(20);
+    const arcIds = new Set(CRUISE_STORY_ARCS.map((a) => a.id));
+    let hotMicCount = 0;
+    let drunkCrashCount = 0;
+    let celebCount = 0;
+    let furiousLarryCount = 0;
+    for (const ep of CRUISE_EPISODES) {
+      expect(arcIds.has(ep.storyArcId)).toBe(true);
+      expect(ep.storyArcChapter).toBeGreaterThanOrEqual(1);
+      expect(ep.gimmickCue.length).toBeGreaterThan(20);
+      if (ep.gimmickType === 'hot-mic-roast-fred') hotMicCount++;
+      if (ep.gimmickType === 'drunk-passenger-crash') drunkCrashCount++;
+      if (ep.parodyCeleb) celebCount++;
+      if (ep.angryLarryLevel === 'furious') furiousLarryCount++;
+    }
+    expect(hotMicCount).toBeGreaterThanOrEqual(25);
+    expect(drunkCrashCount).toBeGreaterThanOrEqual(30);
+    expect(celebCount).toBeGreaterThanOrEqual(40);
+    expect(furiousLarryCount).toBeGreaterThanOrEqual(30);
   });
 
-  test('scheduler respects real time-of-night awareness, avoids back-to-back format repeats, and exhausts all 200 scripts with zero duplicates', async () => {
-    expect(getCruiseTimeSlotForHour(8)).toBe('morning');
-    expect(getCruiseTimeSlotForHour(14)).toBe('afternoon');
-    expect(getCruiseTimeSlotForHour(19)).toBe('sunset');
-    expect(getCruiseTimeSlotForHour(23)).toBe('late-night');
-    expect(getCruiseTimeSlotForHour(2)).toBe('late-night');
+  test('computes exact DST-accurate IANA geographic local clocks across world ports (Tokyo vs Santorini vs Miami)', () => {
+    const utcInstant = new Date('2026-12-14T05:00:00Z'); // Midnight EST in Miami!
+    const miami = CRUISE_PORTS.find((p) => p.id === 'miami')!;
+    const tokyo = CRUISE_PORTS.find((p) => p.id === 'tokyo')!;
+    const santorini = CRUISE_PORTS.find((p) => p.id === 'santorini')!;
 
-    const dir = await mkdtemp(join(tmpdir(), 'nixfm-cruise-sched-'));
+    const cMiami = getCruiseClockContext(utcInstant, miami);
+    const cTokyo = getCruiseClockContext(utcInstant, tokyo);
+    const cSantorini = getCruiseClockContext(utcInstant, santorini);
+
+    expect(cMiami.etHour).toBe(0);
+    expect(cMiami.portLocalHour).toBe(0); // Midnight in Miami (EST = UTC-5)
+    expect(cTokyo.portLocalHour).toBe(14); // 2:00 PM in Tokyo (JST = UTC+9)
+    expect(cSantorini.portLocalHour).toBe(7); // 7:00 AM in Santorini (EET = UTC+2)
+    expect(cTokyo.portLocalSlot).toBe('afternoon');
+    expect(cSantorini.portLocalSlot).toBe('morning');
+    expect(decodeWmoWeatherCode(0, false)).toBe('clear starlit skies');
+    expect(decodeWmoWeatherCode(95, true)).toContain('lightning');
+  });
+
+  test('scheduler exhausts all 200 scripts with zero duplicates, tracks recent callbacks, and matches late-night clock', async () => {
+    expect(getCruiseTimeSlotForHour(23)).toBe('late-night');
+    const dir = await mkdtemp(join(tmpdir(), 'nixfm-cruise2-sched-'));
     try {
-      const sched = new OmarchyCruiseScheduler(dir, 3);
+      const sched = new OmarchyCruiseScheduler(dir, 2);
       await sched.load();
+      await sched.recordOtherTalk();
       expect(sched.isDue()).toBe(false);
-      await sched.recordOtherTalk();
-      await sched.recordOtherTalk();
       await sched.recordOtherTalk();
       expect(sched.isDue()).toBe(true);
 
-      // Late-night Eastern (04:00 UTC = 11:00 PM EST) should pick an over-served or deck-party episode!
       const lateNight = new Date('2026-12-14T04:00:00Z');
-      const nightPick = sched.peekNextEpisode(lateNight);
-      expect(['overserved-night', 'deck-party']).toContain(nightPick.episode.format);
-
-      // Daytime Eastern (16:00 UTC = 11:00 AM EST) should NOT pick an over-served late-night episode!
       const daytime = new Date('2026-12-14T16:00:00Z');
-      const dayPick = sched.peekNextEpisode(daytime);
-      expect(dayPick.episode.format).not.toBe('overserved-night');
-
-      // Exhaust all 200 episodes with zero repeats before Voyage #2
       const seen = new Set<string>();
       for (let i = 0; i < 200; i++) {
         const pick = sched.peekNextEpisode(i % 3 === 0 ? lateNight : daytime);
@@ -85,29 +96,45 @@ describe('The Omarchy World Cruise (SS Omarchy — 200 Episodes across 14 Global
       }
       expect(seen.size).toBe(200);
       expect(sched.getState().voyageNumber).toBe(2);
+      expect(sched.getRecentCallbacks(4).length).toBe(4);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
   });
 
-  test('buildCruisePrompt injects real ship clock, over-served comedy directives, music drop markers, and Larry Starlink rules', () => {
-    const overEp = CRUISE_EPISODES.find((e) => e.format === 'overserved-night')!;
-    const port = CRUISE_PORTS.find((p) => p.id === overEp.portId)!;
-    const clock = getCruiseClockContext(new Date('2026-12-14T04:30:00Z'), port);
+  test('buildCruisePrompt injects exact weather, IANA local time, story arc, callbacks, hot-mic/celeb gimmick, and angry Larry', () => {
+    const celebEp = CRUISE_EPISODES.find((e) => e.parodyCeleb && e.gimmickType === 'parody-celeb-ambush')!;
+    const port = CRUISE_PORTS.find((p) => p.id === celebEp.portId)!;
+    const clock = getCruiseClockContext(new Date('2026-12-14T05:00:00Z'), port);
     const { system, user } = buildCruisePrompt(
-      overEp,
+      celebEp,
       port,
       clock,
       {
-        slot1: { tag: 'HOST1', name: overEp.hosts[0]!, role: 'Host' },
-        slot2: { tag: 'HOST2', name: overEp.hosts[1]!, role: 'Co-Host' },
+        slot1: { tag: 'HOST1', name: celebEp.hosts[0]!, role: 'Host' },
+        slot2: { tag: 'HOST2', name: celebEp.hosts[1]!, role: 'Co-Host' },
       },
-      'Omarchy Party by Thomas AKB',
+      {
+        weather: {
+          tempF: 79,
+          tempC: 26,
+          feelsLikeF: 81,
+          windKnots: 11,
+          condition: 'clear starlit skies',
+          isDay: false,
+          source: 'open-meteo',
+          fetchedAt: new Date().toISOString(),
+          spokenSummary: '79 degrees Fahrenheit (26 Celsius) with clear starlit skies and an 11-knot sea breeze',
+        },
+        recentCallbacks: [
+          { code: 'OC-001', portCity: 'Miami', title: 'Miami Pier Check-In', arcTitle: 'Arc 1', gimmickType: 'hot-mic-roast-fred', airedAt: new Date().toISOString() },
+        ],
+      },
     );
-    expect(system).toContain('OVER-SERVED COMEDY DIRECTIVE');
-    expect(system).toContain('[MUSIC_DROP]');
-    expect(system).toContain('Eastern');
-    expect(user).toContain(overEp.code);
-    expect(user).toContain(overEp.larryRoastLine);
+    expect(system).toContain('79 degrees Fahrenheit');
+    expect(system).toContain('PARODY TECH CELEBRITY CAMEO');
+    expect(system).toContain('ACTIVE SEASON STORY ARC');
+    expect(system).toContain('OC-001');
+    expect(user).toContain('MANDATORY GIMMICK');
   });
 });

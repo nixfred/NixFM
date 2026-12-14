@@ -27,7 +27,7 @@ export interface SegmentArtRequest {
   sourceUrl?: string;
   landmarkName?: string;
   hosts?: string[];
-  kind?: 'talk' | 'street' | 'qa' | 'takeover' | 'deepdive' | 'larry';
+  kind?: 'talk' | 'street' | 'qa' | 'takeover' | 'deepdive' | 'larry' | 'cruise';
 }
 
 export interface SegmentArtResult {
@@ -41,8 +41,19 @@ export interface SegmentArtResult {
 
 const MOSS_URL = (process.env.MOSS_URL || 'http://10.0.0.201:7860').replace(/\/+$/, '');
 const MOSS_MODEL = process.env.MOSS_MODEL || '/opt/moss-image/models/MOSS-Image-SFT';
-const ART_STYLE_SUFFIX =
+export function isCruiseArtThemeActive(env: Record<string, string | undefined> = process.env): boolean {
+  const v = String(env.OMARCHY_CRUISE_THEME ?? '1').trim().toLowerCase();
+  return v !== '0' && v !== 'false' && v !== 'off' && v !== 'no';
+}
+const BASE_ART_STYLE_SUFFIX =
   'optimistic near-future cyberpunk editorial illustration, object and environment focal composition, strictly no people, no human faces, no portraits, clean atmospheric realism, deep obsidian slate shadows, warm broadcast console amber key lighting, electric emerald-mint and cyber-teal rim light, crisp focal silhouette, glass-walled modern tech aesthetic, ultra detailed, no text, no letters, no watermarks, no UI chrome';
+const CRUISE_OVERTONE_SUFFIX =
+  'subtle luxury cyber-nautical cruise ship overtones aboard the SS Omarchy ocean liner, polished teak ship deck railing, illuminated maritime brass porthole accents, glowing neon Lido deck lights shimmering over ocean horizon reflections, ' +
+  BASE_ART_STYLE_SUFFIX;
+function activeArtStyleSuffix(): string {
+  return isCruiseArtThemeActive() ? CRUISE_OVERTONE_SUFFIX : BASE_ART_STYLE_SUFFIX;
+}
+const ART_STYLE_SUFFIX = activeArtStyleSuffix();
 const NEGATIVE_PROMPT =
   'person, people, human, man, woman, face, portrait, head, eyes, beard, hoodie, dj, streamer, crowd, silhouette of person, hands, text, letters, words, watermark, signature, blurry, distorted, ugly, lowres, messy UI';
 
@@ -248,9 +259,16 @@ function extractStampLabel(req: SegmentArtRequest): string {
 function buildDeterministicPrompt(req: SegmentArtRequest): string {
   const t = `${req.title} ${req.subtitle || ''} ${req.topicSummary || ''}`.toLowerCase();
 
+  if (req.kind === 'cruise') {
+    const place = req.landmarkName || 'exotic ocean harbor';
+    const rawScene = req.topicSummary && !HUMAN_LEAK_RE.test(req.topicSummary)
+      ? req.topicSummary.replace(/\s+/g, ' ').trim().slice(0, 240)
+      : `luxury cruise ship broadcast console and glowing Linux laptop overlooking ${place} harbor twilight waters`;
+    return `Wide cinematic 16:9 nautical broadcast editorial scene at ${place}: ${rawScene}, ${activeArtStyleSuffix()}`;
+  }
   if (req.kind === 'street' || req.landmarkName) {
     const place = req.landmarkName || 'downtown Atlanta street';
-    return `Wide cinematic architectural twilight view of ${place} in Atlanta Georgia, a matte-black broadcast field microphone resting on a stone ledge in the foreground, glowing warm streetlamps and subtle emerald-mint skyline reflections across glass and brick, empty quiet scene with zero people, ${ART_STYLE_SUFFIX}`;
+    return `Wide cinematic architectural twilight view of ${place} in Atlanta Georgia, a matte-black broadcast field microphone resting on a stone ledge in the foreground, glowing warm streetlamps and subtle emerald-mint skyline reflections across glass and brick, empty quiet scene with zero people, ${activeArtStyleSuffix()}`;
   }
   if (req.kind === 'takeover' || /\b(?:coup|takeover)\b/i.test(t)) {
     return `Dramatic glass-walled futuristic radio control booth with an illuminated analog-digital broadcast mixing console, glowing amber and neon-mint toggle switches, twin studio VU meters, and floating holographic frequency curves overlooking twilight Atlanta, ${ART_STYLE_SUFFIX}`;
@@ -410,8 +428,8 @@ export class SegmentArtEngine {
       const stampLabel = extractStampLabel(req);
 
       // Source-first artwork: pull real article sharesheet (og:image) or GitHub README hero graphic
-      // before falling back to local MOSS-Image generation on hex GPU.
-      if (req.sourceUrl) {
+      // before falling back to local MOSS-Image generation on hex GPU (skip for custom Cruise harbor art).
+      if (req.sourceUrl && req.kind !== 'cruise') {
         const srcArt = await fetchSourceGraphic(req.sourceUrl, req.kind, workDir).catch(() => null);
         if (srcArt) {
           const stagedSrcJpg = join(workDir, `${safeId}-src.jpg`);

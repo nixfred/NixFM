@@ -64,6 +64,13 @@ import {
   saveStudioPronunciationOverride,
   TECH_LEXICON_COUNT,
 } from './pronunciation.ts';
+import {
+  CRUISE_PARODY_CELEBS,
+  CRUISE_PORTS,
+  CRUISE_STORY_ARCS,
+  readLiveCruisePublicStatus,
+  type LiveCruisePublicStatus,
+} from './omarchy-cruise.ts';
 
 const PORT = Number(process.env.NIXFM_PORT || '7700');
 const STATE_DIR = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
@@ -428,6 +435,20 @@ const geoAtlas = new ListenerGeoAtlas(STATE_DIR);
 await geoAtlas.load();
 const listenerChat = new ListenerChatStore(STATE_DIR);
 await listenerChat.load();
+let cachedCruiseStatus: LiveCruisePublicStatus | null = null;
+let cachedCruiseStatusAt = 0;
+async function getCachedCruiseStatus(): Promise<LiveCruisePublicStatus | null> {
+  const now = Date.now();
+  if (cachedCruiseStatus && now - cachedCruiseStatusAt < 60_000) return cachedCruiseStatus;
+  try {
+    cachedCruiseStatus = await readLiveCruisePublicStatus(STATE_DIR);
+    cachedCruiseStatusAt = now;
+    return cachedCruiseStatus;
+  } catch {
+    return cachedCruiseStatus;
+  }
+}
+
 const ch2Requests = new Ch2RequestStore(STATE_DIR);
 await ch2Requests.load();
 const rewindRing = new Mp3RewindRing({
@@ -3156,9 +3177,10 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       const verifiedFred = isDirectVerifiedFred(req, peerIp);
       const reqChannel: 1 | 2 = url.searchParams.get('ch') === '2' ? 2 : 1;
       geoAtlas.recordVisit(req, peerIp, verifiedFred, reqChannel);
-      const [bmSummary, pipeOdo] = await Promise.all([
+      const [bmSummary, pipeOdo, cruiseStatus] = await Promise.all([
         clipEngine.getBookmarkSummary(),
         readPipelineAndOdometer(),
+        getCachedCruiseStatus(),
       ]);
       const ch1Now = Math.max(0, current.ch1Listeners - activeInternalStreamRelays);
       const ch2Now = Math.max(0, current.ch2Listeners);
@@ -3172,6 +3194,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           uiVersion: UI_BOOT_VERSION,
           studioBanner: getActiveStudioBanner(),
           liveBooth: liveBooth.getPublicState(),
+          cruiseStatus,
           chat: listenerChat.getSummary(),
           chatRev: listenerChat.getRevision(),
           bookmarkCount: bmSummary ? bmSummary.count : 0,
@@ -3856,6 +3879,21 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         if (keepAlive) clearInterval(keepAlive);
         return new Response('Channel 2 stream unavailable', { status: 503 });
       }
+    }
+
+    // Live Omarchy World Cruise (SS Omarchy) telemetry: current port, exact IANA local time, live weather & 5 story arcs
+    if (path === '/api/cruise' && req.method === 'GET') {
+      const status = await getCachedCruiseStatus();
+      return Response.json(
+        {
+          ok: true,
+          status,
+          ports: CRUISE_PORTS,
+          storyArcs: CRUISE_STORY_ARCS,
+          parodyCelebs: CRUISE_PARODY_CELEBS,
+        },
+        { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
+      );
     }
 
     // 5-Minute RAM Rewind Ring status + live audio stream (?back=10..300 seconds, zero Icecast touch)

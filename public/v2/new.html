@@ -4651,8 +4651,13 @@
           el.hexPill.textContent = `HEX ${temp}${vram ? ' · ' + vram : ''}`;
         }
 
+        const cs = state.ch1?.cruiseStatus;
+        const cruiseLine = cs?.active && cs?.port
+          ? `${cs.port.city.toUpperCase()} (${cs.port.weather?.tempF ?? '--'}°F ${String(cs.port.weather?.condition || '').toUpperCase()}) · ${String(cs.port.localTime || '').replace(/\s+local time.*$/i, '').toUpperCase()} · ${cs.airedCount}/${cs.totalScripts} SCRIPTS`
+          : 'SHARED ICECAST CH 01 + CH 02 · LOCAL AI ON HEX (128GB)';
+
         const bulletins = [
-          { lead: 'STREAM:', body: 'SHARED ICECAST CH 01 + CH 02 · LOCAL AI ON HEX (128GB)' },
+          { lead: cs?.active ? 'SS OMARCHY:' : 'STREAM:', body: cruiseLine },
           { lead: 'ODOMETER:', body: `${Math.round((od.totalTokens || 0) / 1e6)}M TOKENS · ${od.totalSegmentsBuilt || 0} SHOWS · $${Math.round(od.cloudDollarsSaved || 0)} SAVED` },
           { lead: 'KEYS:', body: 'SPACE TUNE · C SWITCH CH 1/2 · M MUTE' }
         ];

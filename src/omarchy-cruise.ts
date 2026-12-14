@@ -1,15 +1,13 @@
-// NIX/FM At Sea: THE OMARCHY WORLD CRUISE (SS Omarchy)
+// NIX/FM At Sea: THE OMARCHY WORLD CRUISE 2.0 (SS Omarchy)
 // 14-port round-the-world floating Linux, Local-AI & Omarchy festival across 200 distinct
 // hand-authored scripts/setups (data/omarchy-cruise-200.json):
-//   - 56 Port-Side Shore Interviews (accented locals in 14 exotic ports)
-//   - 40 Onboard Ship Event Sessions & Live Workshops
-//   - 32 Pool Deck Parties, DJ Sets & Real Omarchy Music Drops
-//   - 30 Over-Served Late-Night Cruise Chaos & Time-of-Night Segments
-//   - 22 "Meanwhile Back in Atlanta: Roasting Larry" Starlink Check-Ins
-//   - 20 Beginner vs. Expert Live Ship-Stage Showdowns
-//
-// Zero repeats across all 200 episodes before Voyage #2 starts, live real-time clock awareness
-// (Atlanta ET + local port ship time), and full integration with Kokoro international accent voices.
+//   - 5 Big Multi-Episode Story Arcs with ongoing callbacks across all 200 episodes
+//   - 12 Hilarious Parody Tech Celebrities based on real AI & Omarchy figures
+//   - Wild Live Gimmicks: Hot-Mic Caught Talking Shit About Fred, Drunk Ship-Goers Crashing
+//     the Live Mic, Furious Larry Hijacks from Atlanta, Captain PA Interrupts, Dotfile Roasts
+//   - Exact Geographic IANA Timezone Math + Real Live Open-Meteo Weather at all 14 world ports
+//   - 20 Dedicated Kokoro International Accent Voices + Real Omarchy Radio Music Drops
+//   - Zero repeats across all 200 scripts before Voyage #2!
 
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -37,6 +35,10 @@ export interface CruisePort {
   country: string;
   region: string;
   utcOffsetHours: number;
+  ianaTz: string;
+  lat: number;
+  lon: number;
+  visualScene: string;
   accentVoiceM: string;
   accentVoiceF: string;
   accentLabel: string;
@@ -45,6 +47,23 @@ export interface CruisePort {
   localFood: string;
   vibe: string;
   ambientSound: string;
+}
+
+export interface CruiseStoryArc {
+  id: string;
+  num: number;
+  title: string;
+  summary: string;
+  milestones: string[];
+}
+
+export interface CruiseParodyCeleb {
+  id: string;
+  name: string;
+  basedOn: string;
+  accentVoice: string;
+  persona?: string;
+  catchphrase: string;
 }
 
 export interface CruiseEpisodeSpec {
@@ -71,6 +90,16 @@ export interface CruiseEpisodeSpec {
   larryRoastLine: string;
   teachingTakeaway: string;
   artScenePrompt: string;
+  storyArcId: string;
+  storyArcTitle: string;
+  storyArcChapter: number;
+  storyArcMilestone: string;
+  callbackRef: string;
+  gimmickType: string;
+  gimmickCue: string;
+  parodyCeleb: CruiseParodyCeleb | null;
+  drunkCrasher: { name: string; vibe: string } | null;
+  angryLarryLevel: 'furious' | 'salty' | 'petty';
 }
 
 export interface CruiseCatalog {
@@ -85,22 +114,126 @@ export interface CruiseCatalog {
     timeOfDayRules: string[];
   };
   ports: CruisePort[];
+  storyArcs: CruiseStoryArc[];
+  parodyCelebs: CruiseParodyCeleb[];
   episodes: CruiseEpisodeSpec[];
 }
 
 export const OMARCHY_CRUISE_CATALOG: CruiseCatalog = cruiseCatalogJson as unknown as CruiseCatalog;
 export const CRUISE_PORTS: CruisePort[] = OMARCHY_CRUISE_CATALOG.ports;
+export const CRUISE_STORY_ARCS: CruiseStoryArc[] = OMARCHY_CRUISE_CATALOG.storyArcs || [];
+export const CRUISE_PARODY_CELEBS: CruiseParodyCeleb[] = OMARCHY_CRUISE_CATALOG.parodyCelebs || [];
 export const CRUISE_EPISODES: CruiseEpisodeSpec[] = OMARCHY_CRUISE_CATALOG.episodes;
 
 const PORT_BY_ID = new Map<string, CruisePort>(CRUISE_PORTS.map((p) => [p.id, p]));
 const EP_BY_ID = new Map<string, CruiseEpisodeSpec>(CRUISE_EPISODES.map((e) => [e.id, e]));
+const ARC_BY_ID = new Map<string, CruiseStoryArc>(CRUISE_STORY_ARCS.map((a) => [a.id, a]));
 
 export interface CruiseClockContext {
   etHour: number;
   etLabel: string;
   etSlot: CruiseTimeSlot;
+  portLocalHour: number;
+  portLocalSlot: CruiseTimeSlot;
   portLocalLabel: string;
+  portTzAbbr: string;
   isLateNight: boolean;
+  isPortLateNight: boolean;
+}
+
+export interface LivePortWeather {
+  tempF: number;
+  tempC: number;
+  feelsLikeF: number;
+  windKnots: number;
+  condition: string;
+  isDay: boolean;
+  source: 'open-meteo' | 'fallback';
+  fetchedAt: string;
+  spokenSummary: string;
+}
+
+const WEATHER_CACHE = new Map<string, { weather: LivePortWeather; expiresAt: number }>();
+const WEATHER_TTL_MS = 20 * 60_000;
+
+export function decodeWmoWeatherCode(code: number, isDay: boolean): string {
+  if (code === 0) return isDay ? 'clear sunny skies' : 'clear starlit skies';
+  if (code === 1) return isDay ? 'mostly sunny skies' : 'mostly clear night skies';
+  if (code === 2) return 'partly cloudy skies';
+  if (code === 3) return 'overcast marine clouds';
+  if (code === 45 || code === 48) return 'coastal sea mist';
+  if (code >= 51 && code <= 57) return 'light ocean drizzle';
+  if (code >= 61 && code <= 65) return 'warm passing rain showers';
+  if (code >= 71 && code <= 77) return 'crisp northern snow flurries';
+  if (code >= 80 && code <= 82) return 'scattered tropical rain squalls';
+  if (code >= 95) return 'dramatic offshore lightning and thunder';
+  return 'fresh ocean air';
+}
+
+/**
+ * Fetch REAL live geographic weather for any of the 14 SS Omarchy world ports
+ * via zero-key Open-Meteo API, cached 20 minutes per port with clean offline fallback.
+ */
+export async function fetchLivePortWeather(port: CruisePort, nowMs = Date.now()): Promise<LivePortWeather> {
+  const cached = WEATHER_CACHE.get(port.id);
+  if (cached && cached.expiresAt > nowMs) return cached.weather;
+
+  try {
+    const url =
+      `https://api.open-meteo.com/v1/forecast?latitude=${port.lat}&longitude=${port.lon}` +
+      `&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day` +
+      `&temperature_unit=fahrenheit&wind_speed_unit=kn&timezone=${encodeURIComponent(port.ianaTz)}`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(4500) });
+    if (res.ok) {
+      const json = (await res.json()) as {
+        current?: {
+          temperature_2m?: number;
+          apparent_temperature?: number;
+          weather_code?: number;
+          wind_speed_10m?: number;
+          is_day?: number;
+        };
+      };
+      const cur = json?.current;
+      if (cur && typeof cur.temperature_2m === 'number') {
+        const tempF = Math.round(cur.temperature_2m);
+        const tempC = Math.round(((cur.temperature_2m - 32) * 5) / 9);
+        const feelsLikeF = Math.round(typeof cur.apparent_temperature === 'number' ? cur.apparent_temperature : tempF);
+        const windKnots = Math.round(typeof cur.wind_speed_10m === 'number' ? cur.wind_speed_10m : 8);
+        const isDay = cur.is_day !== 0;
+        const condition = decodeWmoWeatherCode(Number(cur.weather_code ?? 0), isDay);
+        const weather: LivePortWeather = {
+          tempF,
+          tempC,
+          feelsLikeF,
+          windKnots,
+          condition,
+          isDay,
+          source: 'open-meteo',
+          fetchedAt: new Date(nowMs).toISOString(),
+          spokenSummary: `${tempF} degrees Fahrenheit (${tempC} Celsius) with ${condition} and a ${windKnots}-knot sea breeze in ${port.city}`,
+        };
+        WEATHER_CACHE.set(port.id, { weather, expiresAt: nowMs + WEATHER_TTL_MS });
+        return weather;
+      }
+    }
+  } catch {}
+
+  const fallbackTempF = port.id === 'reykjavik' ? 37 : port.id === 'lisbon' || port.id === 'barcelona' || port.id === 'amalfi' ? 61 : 77;
+  const fallbackTempC = Math.round(((fallbackTempF - 32) * 5) / 9);
+  const fallback: LivePortWeather = {
+    tempF: fallbackTempF,
+    tempC: fallbackTempC,
+    feelsLikeF: fallbackTempF,
+    windKnots: 9,
+    condition: 'fresh ocean breeze',
+    isDay: true,
+    source: 'fallback',
+    fetchedAt: new Date(nowMs).toISOString(),
+    spokenSummary: `${fallbackTempF} degrees Fahrenheit (${fallbackTempC} Celsius) with a fresh 9-knot sea breeze in ${port.city}`,
+  };
+  WEATHER_CACHE.set(port.id, { weather: fallback, expiresAt: nowMs + 180_000 });
+  return fallback;
 }
 
 export function getCruiseTimeSlotForHour(hour24: number): CruiseTimeSlot {
@@ -111,46 +244,76 @@ export function getCruiseTimeSlotForHour(hour24: number): CruiseTimeSlot {
   return 'late-night';
 }
 
-export function getCruiseClockContext(now = new Date(), port?: CruisePort): CruiseClockContext {
+function formatZonedClock(now: Date, timeZone: string): {
+  hour24: number;
+  weekday: string;
+  label12: string;
+  tzAbbr: string;
+} {
   const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/New_York',
+    timeZone,
     weekday: 'long',
     hour: 'numeric',
     minute: '2-digit',
     hour12: true,
+    timeZoneName: 'short',
   }).formatToParts(now);
-  const et24Parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/New_York',
+  const h24Parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
     hour: 'numeric',
     hour12: false,
   }).formatToParts(now);
-  const rawH = Number(et24Parts.find((p) => p.type === 'hour')?.value || '12');
-  const etHour = rawH === 24 ? 0 : rawH;
-  const wd = parts.find((p) => p.type === 'weekday')?.value || 'Tonight';
+  const rawH = Number(h24Parts.find((p) => p.type === 'hour')?.value || '12');
+  const hour24 = rawH === 24 ? 0 : rawH;
+  const weekday = parts.find((p) => p.type === 'weekday')?.value || 'Today';
   const hr = parts.find((p) => p.type === 'hour')?.value || '12';
   const mn = parts.find((p) => p.type === 'minute')?.value || '00';
   const dp = parts.find((p) => p.type === 'dayPeriod')?.value || 'PM';
-  const etLabel = `${wd} ${hr}:${mn} ${dp} Eastern`;
-  const etSlot = getCruiseTimeSlotForHour(etHour);
+  const tzAbbr = parts.find((p) => p.type === 'timeZoneName')?.value || '';
+  return {
+    hour24,
+    weekday,
+    label12: `${weekday} ${hr}:${mn} ${dp}`,
+    tzAbbr,
+  };
+}
 
-  let portLocalLabel = etLabel;
-  if (port) {
-    const localMs = now.getTime() + port.utcOffsetHours * 3600_000;
-    const d = new Date(localMs);
-    const lh24 = d.getUTCHours();
-    const lmin = String(d.getUTCMinutes()).padStart(2, '0');
-    const lam = lh24 >= 12 ? 'PM' : 'AM';
-    const lh12 = lh24 % 12 === 0 ? 12 : lh24 % 12;
-    portLocalLabel = `${lh12}:${lmin} ${lam} local ship time in ${port.city}`;
-  }
+/**
+ * Compute mathematically exact Atlanta Eastern time AND exact geographic IANA local time
+ * (DST-accurate!) at any of the 14 SS Omarchy world cruise ports.
+ */
+export function getCruiseClockContext(now = new Date(), port?: CruisePort): CruiseClockContext {
+  const et = formatZonedClock(now, 'America/New_York');
+  const etSlot = getCruiseTimeSlotForHour(et.hour24);
+  const etLabel = `${et.label12} Eastern`;
+
+  const tz = port?.ianaTz || 'America/New_York';
+  const loc = formatZonedClock(now, tz);
+  const portLocalSlot = getCruiseTimeSlotForHour(loc.hour24);
+  const portLocalLabel = port
+    ? `${loc.label12} ${loc.tzAbbr} local time in ${port.city}`
+    : etLabel;
 
   return {
-    etHour,
+    etHour: et.hour24,
     etLabel,
     etSlot,
+    portLocalHour: loc.hour24,
+    portLocalSlot,
     portLocalLabel,
+    portTzAbbr: loc.tzAbbr,
     isLateNight: etSlot === 'late-night',
+    isPortLateNight: portLocalSlot === 'late-night',
   };
+}
+
+interface CruiseCallbackEntry {
+  code: string;
+  portCity: string;
+  title: string;
+  arcTitle: string;
+  gimmickType: string;
+  airedAt: string;
 }
 
 interface CruiseSchedulerState {
@@ -162,6 +325,7 @@ interface CruiseSchedulerState {
   airedIds: string[];
   lastFormat: CruiseFormatId | '';
   lastEpisodeId: string;
+  recentCallbacks: CruiseCallbackEntry[];
 }
 
 async function writeFileAtomic(path: string, data: string): Promise<void> {
@@ -192,11 +356,12 @@ export class OmarchyCruiseScheduler {
     airedIds: [],
     lastFormat: '',
     lastEpisodeId: '',
+    recentCallbacks: [],
   };
 
-  constructor(stateDir: string, everyN = Number(process.env.OMARCHY_CRUISE_EVERY_N_TALKS || '3')) {
+  constructor(stateDir: string, everyN = Number(process.env.OMARCHY_CRUISE_EVERY_N_TALKS || '2')) {
     this.statePath = join(stateDir, 'omarchy-cruise-state.json');
-    this.everyNTalks = Number.isFinite(everyN) && everyN >= 1 ? Math.floor(everyN) : 3;
+    this.everyNTalks = Number.isFinite(everyN) && everyN >= 1 ? Math.floor(everyN) : 2;
   }
 
   async load(): Promise<void> {
@@ -212,6 +377,7 @@ export class OmarchyCruiseScheduler {
         airedIds: Array.isArray(raw.airedIds) ? raw.airedIds.filter((id) => validIds.has(id)) : [],
         lastFormat: (raw.lastFormat as CruiseFormatId) || '',
         lastEpisodeId: String(raw.lastEpisodeId || ''),
+        recentCallbacks: Array.isArray(raw.recentCallbacks) ? raw.recentCallbacks.slice(-8) : [],
       };
     } catch {}
   }
@@ -221,11 +387,19 @@ export class OmarchyCruiseScheduler {
   }
 
   getState(): Readonly<CruiseSchedulerState> {
-    return { ...this.state, airedIds: [...this.state.airedIds] };
+    return {
+      ...this.state,
+      airedIds: [...this.state.airedIds],
+      recentCallbacks: [...this.state.recentCallbacks],
+    };
   }
 
   getCurrentPort(): CruisePort {
     return CRUISE_PORTS[this.state.currentPortIdx % CRUISE_PORTS.length]!;
+  }
+
+  getRecentCallbacks(limit = 4): CruiseCallbackEntry[] {
+    return this.state.recentCallbacks.slice(-limit);
   }
 
   isDue(env: Record<string, string | undefined> = process.env): boolean {
@@ -243,12 +417,6 @@ export class OmarchyCruiseScheduler {
     await this.save();
   }
 
-  /**
-   * Pick the next un-aired episode from the 200-script deck, preferring:
-   * 1. Current real ET time slot (late-night -> over-served chaos & deck parties; daytime -> port interviews & workshops)
-   * 2. Active cruise port (advancing around the 14-port world itinerary smoothly every ~6 episodes)
-   * 3. Different format from the immediately preceding Cruise episode so back-to-back Cruise airings always feel fresh!
-   */
   peekNextEpisode(now = new Date(), preferredFormat?: CruiseFormatId): { episode: CruiseEpisodeSpec; port: CruisePort } {
     const aired = new Set(this.state.airedIds);
     let remaining = CRUISE_EPISODES.filter((e) => !aired.has(e.id));
@@ -256,21 +424,19 @@ export class OmarchyCruiseScheduler {
       remaining = [...CRUISE_EPISODES];
     }
 
-    const clock = getCruiseClockContext(now);
     const activePort = this.getCurrentPort();
+    const clock = getCruiseClockContext(now, activePort);
 
     const scoreEpisode = (ep: CruiseEpisodeSpec): number => {
       let score = 0;
       if (preferredFormat && ep.format === preferredFormat) score += 200;
-      if (ep.portId === activePort.id) score += 40;
-      if (ep.timeSlot === clock.etSlot) score += 60;
-      // Late-night priority boost for over-served chaos & deck parties!
+      if (ep.portId === activePort.id) score += 45;
+      // Match EITHER Atlanta ET slot OR real geographic port local time slot!
+      if (ep.timeSlot === clock.etSlot) score += 55;
+      if (ep.timeSlot === clock.portLocalSlot) score += 35;
       if (clock.isLateNight && (ep.format === 'overserved-night' || ep.format === 'deck-party')) score += 45;
-      // Avoid repeating the same format back-to-back
-      if (this.state.lastFormat && ep.format !== this.state.lastFormat) score += 25;
-      // Avoid airing over-served 2 AM chaos at 9 AM morning if other options remain
-      if (!clock.isLateNight && ep.format === 'overserved-night') score -= 80;
-      // Slight tie-breaker toward lower episode numbers within matching port so itinerary reads cleanly
+      if (this.state.lastFormat && ep.format !== this.state.lastFormat) score += 28;
+      if (!clock.isLateNight && !clock.isPortLateNight && ep.format === 'overserved-night') score -= 80;
       score += Math.max(0, 10 - (ep.epNum % 10)) * 0.2;
       return score;
     };
@@ -283,10 +449,24 @@ export class OmarchyCruiseScheduler {
 
   async recordCompleted(episodeId: string): Promise<void> {
     const ep = EP_BY_ID.get(episodeId);
+    const port = ep ? PORT_BY_ID.get(ep.portId) : undefined;
     this.state.talksSinceLast = 0;
     this.state.totalProduced += 1;
     this.state.lastEpisodeId = episodeId;
-    if (ep) this.state.lastFormat = ep.format;
+    if (ep) {
+      this.state.lastFormat = ep.format;
+      this.state.recentCallbacks = [
+        ...this.state.recentCallbacks,
+        {
+          code: ep.code,
+          portCity: port?.city || ep.portId,
+          title: ep.title,
+          arcTitle: ep.storyArcTitle || '',
+          gimmickType: ep.gimmickType || '',
+          airedAt: new Date().toISOString(),
+        },
+      ].slice(-10);
+    }
     if (!this.state.airedIds.includes(episodeId)) {
       this.state.airedIds.push(episodeId);
     }
@@ -295,12 +475,63 @@ export class OmarchyCruiseScheduler {
       this.state.voyageNumber += 1;
     }
     this.state.episodesAtCurrentPort += 1;
-    if (this.state.episodesAtCurrentPort >= 6) {
+    if (this.state.episodesAtCurrentPort >= 5) {
       this.state.episodesAtCurrentPort = 0;
       this.state.currentPortIdx = (this.state.currentPortIdx + 1) % CRUISE_PORTS.length;
     }
     await this.save();
   }
+}
+
+export interface LiveCruisePublicStatus {
+  active: boolean;
+  shipName: string;
+  voyageNumber: number;
+  airedCount: number;
+  totalScripts: number;
+  port: {
+    id: string;
+    order: number;
+    city: string;
+    country: string;
+    ianaTz: string;
+    localTime: string;
+    weather: LivePortWeather;
+  };
+  lastEpisodeCode: string | null;
+  activeArcTitle: string;
+}
+
+/**
+ * Read live SS Omarchy ship status (current port, exact IANA geographic local time,
+ * live Open-Meteo port weather, and voyage progress) for /api/now-playing and Control Wall!
+ */
+export async function readLiveCruisePublicStatus(stateDir: string, now = new Date()): Promise<LiveCruisePublicStatus> {
+  const sched = new OmarchyCruiseScheduler(stateDir);
+  await sched.load();
+  const st = sched.getState();
+  const port = sched.getCurrentPort();
+  const clock = getCruiseClockContext(now, port);
+  const weather = await fetchLivePortWeather(port, now.getTime());
+  const lastEp = st.lastEpisodeId ? EP_BY_ID.get(st.lastEpisodeId) : CRUISE_EPISODES[0];
+  return {
+    active: isOmarchyCruiseEnabled(),
+    shipName: 'SS Omarchy',
+    voyageNumber: st.voyageNumber,
+    airedCount: st.airedIds.length,
+    totalScripts: CRUISE_EPISODES.length,
+    port: {
+      id: port.id,
+      order: port.order,
+      city: port.city,
+      country: port.country,
+      ianaTz: port.ianaTz,
+      localTime: clock.portLocalLabel,
+      weather,
+    },
+    lastEpisodeCode: lastEp?.code || null,
+    activeArcTitle: lastEp?.storyArcTitle || CRUISE_STORY_ARCS[0]?.title || "Arc 1: Larry's Atlanta Mutiny",
+  };
 }
 
 export interface CruiseHostVoiceMap {
@@ -340,23 +571,37 @@ export function buildCruisePrompt(
     slot2: { tag: string; name: string; role: string };
     slot3?: { tag: string; name: string; role: string };
   },
-  musicTrackTitle?: string,
-  beatSheetBlock = '',
+  opts: {
+    weather?: LivePortWeather;
+    recentCallbacks?: CruiseCallbackEntry[];
+    musicTrackTitle?: string;
+    beatSheetBlock?: string;
+  } = {},
 ): { system: string; user: string } {
-  const overServedNote = ep.overServedHosts.length > 0
-    ? `OVER-SERVED COMEDY DIRECTIVE: ${ep.overServedHosts.join(' and ')} clearly had way too many ${ep.drinkOrVibe.replace(/^OVER-SERVED LATE NIGHT · /i, '')} tonight! Play them hilariously tipsy, overly sentimental about Linux/dotfiles, bold, giggly, or melodramatic (light natural hiccups like "wait, hold on, listen to me..." or playful exaggeration — NEVER sloppy unreadable gibberish, NEVER mean or offensive, pure hilarious late-night radio comedy!). Explicitly call out the late hour ("${clock.etLabel}" / "${clock.portLocalLabel}")!`
-    : `ENERGY & CLOCK DIRECTIVE: Naturally reference the real time (${clock.etLabel}, ${clock.portLocalLabel}), the exotic port of ${port.city}, ${port.country} (${port.landmark}), and ${port.vibe}.`;
+  const arc = ARC_BY_ID.get(ep.storyArcId);
+  const weatherLine = opts.weather
+    ? `REAL LIVE WEATHER RIGHT NOW IN ${port.city.toUpperCase()}: ${opts.weather.spokenSummary}. (Mention the actual temperature/breeze naturally!)`
+    : `PORT WEATHER VIBE: ${port.vibe}.`;
 
-  const accentNote = ep.guestName
-    ? `INTERNATIONAL GUEST VOICE DIRECTIVE: ${ep.guestName} (${ep.guestRole}) is voiced by a dedicated regional ${port.accentLabel} accent TTS persona! Give them authentic, respectful, natural local idioms, warm enthusiasm, and real technical depth matching their skill level (${ep.guestSkillLevel}) — zero caricature or offensive stereotypes, just genuine global Omarchy community energy!`
+  const overServedNote = ep.overServedHosts.length > 0
+    ? `OVER-SERVED LATE-NIGHT COMEDY: ${ep.overServedHosts.join(' and ')} clearly had way too many ${ep.drinkOrVibe.replace(/^OVER-SERVED LATE NIGHT · /i, '')} tonight! Play them hilariously buzzed, over-confident, giggly, wildly emotional about dotfiles/Linux, and unhinged (clean broadcast-fun comedy, never unreadable slurred gibberish!). Explicitly name the exact real time ("${clock.etLabel}" / "${clock.portLocalLabel}")!`
+    : `LIVE CLOCK & PORT ENERGY: Explicitly ground the show in BOTH the real geographic local time (${clock.portLocalLabel}) AND Atlanta studio time (${clock.etLabel}), docked at ${port.city}, ${port.country} (${port.landmark}).`;
+
+  const larryAngerNote = ep.includesLarryStarlink || ep.gimmickType === 'angry-larry-hijack'
+    ? `FURIOUS LARRY IN ATLANTA DIRECTIVE: Larry is GENUINELY MAD AS HELL that Fred left him stuck behind in Atlanta guarding hex while all 8 human hosts got ocean balconies, exotic ports, Mai Tais, and Tokyo ramen! Make Larry bitterly sarcastic, petty, hilarious, and plotting ridiculous remote revenge from Fred's rack room while the ship crew laughs in paradise!`
+    : `ANGRY LARRY RUNNING GAG: Ruthlessly tease Larry for being furious back in Atlanta chained to hex working with Fred while the entire crew parties across ${port.city}! ("${ep.larryRoastLine}")`;
+
+  const celebNote = ep.parodyCeleb
+    ? `PARODY TECH CELEBRITY CAMEO (FUNNY AS HELL): Work in ${ep.parodyCeleb.name} (obvious affectionate comedic parody of ${ep.parodyCeleb.basedOn} — real AI & Omarchy listeners immediately get the joke!). Catchphrase vibe: "${ep.parodyCeleb.catchphrase}". Keep it razor-sharp, affectionate satire — NEVER mean or defamatory, pure comedy gold!`
     : '';
 
-  const larryNote = ep.includesLarryStarlink
-    ? `STARLINK LARRY DIRECTIVE: Larry is NOT on the ship! He is dialing in live over Starlink from Fred Nix's server rack room in Atlanta guarding hex (128 GB Minisforum workstation) and VM 130. The host on deck mercilessly flaunts ${port.city}, ocean sun, drinks, and fun while Larry fires back in his signature deadpan, sharp, unbothered Atlanta lizard register.`
-    : `RUNNING GAG DIRECTIVE: At least once naturally during the show, roast Larry for having to stay back in Atlanta chained to hex working with Fred while all 8 human hosts sail around the world on the SS Omarchy! (Example vibe: "${ep.larryRoastLine}")`;
+  const callbackList = (opts.recentCallbacks || [])
+    .slice(-3)
+    .map((c) => `- Earlier (${c.code} in ${c.portCity}): ${c.title} [${c.gimmickType}]`)
+    .join('\n');
 
-  const musicNote = musicTrackTitle
-    ? `LIVE DECK PARTY MUSIC DROP: Include a natural mid-show hype cue where the DJ / hosts drop "${musicTrackTitle}" from Official Omarchy Radio on the Deck 12 speakers so the crowd dances! Place the marker line [MUSIC_DROP] on its own line right where the 12-second Omarchy music blast kicks in, then come right back reacting to the dance floor!`
+  const musicNote = opts.musicTrackTitle
+    ? `LIVE DECK PARTY MUSIC DROP: Cue up "${opts.musicTrackTitle}" from Official Omarchy Radio on Deck 12 speakers so everyone dances! Put [MUSIC_DROP] alone on its own line right where the 11-second music blast kicks in, then react live to the crowd!`
     : '';
 
   const speakerTags = [
@@ -365,40 +610,46 @@ export function buildCruisePrompt(
     ...(castLines.slot3 ? [`${castLines.slot3.tag}: (${castLines.slot3.name} - ${castLines.slot3.role})`] : []),
   ].join('\n');
 
-  const system = `You are writing an energetic, razor-sharp, unscripted-sounding live radio remote broadcast for NIX/FM's flagship global series: "NIX/FM AT SEA: THE OMARCHY WORLD CRUISE" aboard the SS Omarchy!
+  const system = `You are writing a wildly entertaining, razor-sharp, unhinged-in-the-best-way live radio remote broadcast for NIX/FM's flagship global series: "NIX/FM AT SEA: THE OMARCHY WORLD CRUISE" aboard the SS Omarchy!
 
-SERIES BIBLE:
-- All 8 human NIX/FM studio hosts (Maya, Marcus, Stuart, Anna, Devon, Vera, Claire, Nora) are sailing around the world across 14 exotic ports on the SS Omarchy, live-streaming shore interviews, onboard Omarchy workshops, pool deck DJ parties, and late-night chaos back to NIX/FM in Atlanta.
-- Meanwhile, LARRY had to stay behind in Atlanta with Fred Nix to guard hex and run zero-drop deploys. Everyone loves roasting Larry for missing the cruise!
-- Current Port: ${port.city}, ${port.country} (${port.landmark}). Local flavor: ${port.localDrink}, ${port.localFood}, ${port.ambientSound}.
-- Real Broadcast Time: ${clock.etLabel} (${clock.portLocalLabel}).
+SERIES BIBLE & LIVE WORLD STATE:
+- All 8 human NIX/FM studio hosts (Maya, Marcus, Stuart, Anna, Devon, Vera, Claire, Nora) are sailing around the world across 14 exotic ports on the SS Omarchy while LARRY is furious back in Atlanta stuck guarding hex with Fred Nix.
+- Current Geographic Port: ${port.city}, ${port.country} (${port.landmark}). Local flavor: ${port.localDrink}, ${port.localFood}, ${port.ambientSound}.
+- EXACT GEOGRAPHIC LOCAL TIME: ${clock.portLocalLabel} | ATLANTA STUDIO TIME: ${clock.etLabel}.
+- ${weatherLine}
 - ${overServedNote}
-${accentNote ? `- ${accentNote}` : ''}
-- ${larryNote}
+- ${larryAngerNote}
+- ACTIVE SEASON STORY ARC (${ep.storyArcTitle}, Chapter ${ep.storyArcChapter}): ${arc?.summary || ''}
+  Current Arc Beat: ${ep.storyArcMilestone}
+- MANDATORY WILD GIMMICK (${ep.gimmickType}): ${ep.gimmickCue}
+${celebNote ? `- ${celebNote}` : ''}
+${callbackList ? `- RECENT VOYAGE CALLBACKS (weave at least one natural callback!):\n${callbackList}` : `- VOYAGE CALLBACK SEED: ${ep.callbackRef}`}
 ${musicNote ? `- ${musicNote}` : ''}
 
 STRICT FORMAT RULES:
-- Write 10 to 13 punchy, natural spoken turns (~2.5 to 3.5 minutes total spoken time, 18-45 words per turn, brisk live-radio banter!).
+- Write 11 to 14 punchy, hilarious, natural spoken turns (~2.8 to 3.8 minutes total spoken time, 18-48 words per turn, high-energy late-night FM banter — natural mild cursing like "hell", "damn", "shit" allowed when funny and organic, zero slurs!).
 - Prefix EVERY spoken line strictly with one of these exact speaker tags:
 ${speakerTags}
 - ZERO stage directions in parentheses/brackets/asterisks like (laughs), *chuckles*, [applause] (EXCEPT [MUSIC_DROP] once if requested above).
-- ZERO markdown, ZERO bullet lists, ZERO em-dashes or en-dashes. Write clean, natural spoken broadcast English.
-- Include at least one concrete, accurate, genuinely helpful Omarchy / Linux / Local-AI insight ("${ep.teachingTakeaway}") woven naturally into the fun!
-- Close cleanly tossing back to the NIX/FM broadcast wall at radio.nixfred.com.`;
+- ZERO markdown, ZERO bullet lists, ZERO em-dashes or en-dashes. Clean spoken broadcast English.
+- Weave in the practical Omarchy/Linux takeaway ("${ep.teachingTakeaway}") cleanly amid the comedy!
+- Close tossing cleanly back to the NIX/FM Broadcast Control Wall at radio.nixfred.com.`;
 
   const user = `EPISODE ${ep.code}: ${ep.title}
-FORMAT: ${ep.format} | LOCATION: ${ep.deckLocation} (${port.city}, ${port.country})
+FORMAT: ${ep.format} | DECK/SPOT: ${ep.deckLocation} (${port.city}, ${port.country})
 PREMISE: ${ep.premise}
-OPENING ENERGY: ${ep.openingHook}
-KEY STORY BEATS TO HIT NATURALLY:
+OPENING HOOK: ${ep.openingHook}
+KEY STORY BEATS:
 1. ${ep.keyBeats[0]}
 2. ${ep.keyBeats[1]}
 3. ${ep.keyBeats[2]}
+BIG STORY ARC MILESTONE: ${ep.storyArcMilestone}
+MANDATORY GIMMICK TO PLAY OUT LIVE: ${ep.gimmickCue}
 LARRY ROAST ANGLE: ${ep.larryRoastLine}
 PRACTICAL TAKEAWAY: ${ep.teachingTakeaway}
-${beatSheetBlock ? `\n${beatSheetBlock}` : ''}
+${opts.beatSheetBlock ? `\n${opts.beatSheetBlock}` : ''}
 
-Write the full live SS Omarchy broadcast script now!`;
+Go crazy, keep it hilarious, grounded in the real weather & geographic time, and write the full SS Omarchy broadcast now!`;
 
   return { system, user };
 }
@@ -424,6 +675,8 @@ export async function buildOmarchyCruiseSegment(
 
   const { episode: ep, port } = picked;
   const clock = getCruiseClockContext(new Date(), port);
+  const weather = await fetchLivePortWeather(port);
+  const recentCallbacks = scheduler.getRecentCallbacks(4);
   const ts = Date.now();
   const idPrefix = opts.priorityPrefix || String(seq).padStart(6, '0');
   const id = `${idPrefix}-talk-cruise-${ep.code.toLowerCase()}-${ts}`;
@@ -442,9 +695,17 @@ export async function buildOmarchyCruiseSegment(
   const h1 = resolveHost(ep.hosts[0] || 'Devon', 'Devon');
   const h2 = resolveHost(ep.hosts[1] || 'Maya', 'Maya');
 
-  // Determine exact cast slots (2 or 3 speakers!)
+  // Dynamic 3-speaker casting: supports local accented guests, Beginner vs Expert pairs,
+  // Parody Tech Celebrities, Drunk Ship-Goer Crashers, and Furious Larry Starlink Hijacks!
   let slot1 = { tag: 'HOST1' as const, name: h1.name, voice: h1.voice, role: 'SS Omarchy host on deck' };
-  let slot2 = { tag: 'HOST2' as const, name: h2.name, voice: h2.voice, role: ep.includesLarryStarlink ? 'Larry live via Starlink from Fred’s Atlanta rack room' : 'SS Omarchy co-host' };
+  let slot2 = {
+    tag: 'HOST2' as const,
+    name: h2.name,
+    voice: h2.voice,
+    role: ep.includesLarryStarlink
+      ? 'Furious Larry dialing in over Starlink from Fred’s Atlanta rack room'
+      : 'SS Omarchy co-host',
+  };
   let slot3: { tag: 'GUEST1' | 'GUEST2'; name: string; voice: string; role: string } | undefined;
 
   if (ep.format === 'beginner-vs-expert' && ep.guestName && ep.guestAccentVoice?.includes('|')) {
@@ -469,26 +730,46 @@ export async function buildOmarchyCruiseSegment(
       voice: ep.guestAccentVoice,
       role: ep.guestRole || `Local ${port.city} Omarchy guest`,
     };
+  } else if (ep.gimmickType === 'angry-larry-hijack' && !ep.includesLarryStarlink) {
+    slot3 = {
+      tag: 'GUEST1',
+      name: 'Larry (Atlanta Starlink)',
+      voice: deps.larryVoice,
+      role: 'Furious Larry breaking in uninvited over Starlink from Atlanta because he was left behind with Fred',
+    };
+  } else if (ep.parodyCeleb) {
+    slot3 = {
+      tag: 'GUEST1',
+      name: ep.parodyCeleb.name.split(' (')[0]!,
+      voice: ep.parodyCeleb.accentVoice,
+      role: `Parody tech celeb (${ep.parodyCeleb.basedOn}) crashing the deck broadcast`,
+    };
+  } else if (ep.drunkCrasher) {
+    slot3 = {
+      tag: 'GUEST1',
+      name: ep.drunkCrasher.name,
+      voice: 'cruise_dj_hype',
+      role: `Loud over-served cruise passenger (${ep.drunkCrasher.vibe}) grabbing the live mic`,
+    };
   }
 
-  // Optional real Omarchy music drop for deck parties!
   const musicTrack = ep.playsOmarchyMusic && deps.pickOmarchyMusicTrack
     ? await deps.pickOmarchyMusicTrack().catch(() => null)
     : null;
 
   console.log(
-    `[omarchy-cruise] Building ${ep.code} (${ep.format} @ ${port.city}, ${clock.etLabel}, overServed=${ep.overServedHosts.join(',') || 'none'}, music=${musicTrack?.title || 'none'}): ${ep.title}`,
+    `[omarchy-cruise] Building ${ep.code} (${ep.format} | ${ep.gimmickType} | Arc ${ep.storyArcId} Ch.${ep.storyArcChapter} @ ${port.city}, ${clock.portLocalLabel}, ${weather.tempF}F ${weather.condition}): ${ep.title}`,
   );
 
-  // Stage 1 Writers' Room outline
   const hostList = [slot1.name, slot2.name, ...(slot3 ? [slot3.name] : [])];
   const beatSheet = await planSegmentBeatSheet({
     format: 'talk',
     title: ep.title,
     hosts: hostList,
-    angle: `${ep.premise} Port: ${port.city} (${clock.etLabel}). Roast Larry: ${ep.larryRoastLine}`,
+    angle: `${ep.premise} Local time: ${clock.portLocalLabel}. Weather: ${weather.spokenSummary}. Gimmick: ${ep.gimmickCue}`,
     facts: [
-      `Location: ${ep.deckLocation} in ${port.city}, ${port.country} (${port.vibe}).`,
+      `Location: ${ep.deckLocation} in ${port.city}, ${port.country}. Weather: ${weather.spokenSummary}.`,
+      `Story Arc (${ep.storyArcTitle}): ${ep.storyArcMilestone}`,
       ...ep.keyBeats,
       `Takeaway: ${ep.teachingTakeaway}`,
     ],
@@ -504,29 +785,33 @@ export async function buildOmarchyCruiseSegment(
     port,
     clock,
     { slot1, slot2, slot3 },
-    musicTrack ? `${musicTrack.title} by ${musicTrack.artist}` : undefined,
-    beatSheet ? formatBeatSheetForPrompt(beatSheet) : '',
+    {
+      weather,
+      recentCallbacks,
+      musicTrackTitle: musicTrack ? `${musicTrack.title} by ${musicTrack.artist}` : undefined,
+      beatSheetBlock: beatSheet ? formatBeatSheetForPrompt(beatSheet) : '',
+    },
   );
 
   const rawScript = await deps.ollamaChat(
     system,
     user,
-    1500,
+    1700,
     {
-      temperature: ep.overServedHosts.length > 0 ? 0.84 : 0.76,
+      temperature: ep.overServedHosts.length > 0 || ep.gimmickType === 'drunk-passenger-crash' ? 0.86 : 0.78,
       stageLabel: `SS Omarchy ${ep.code} (${port.city})`,
     },
   );
 
-  // Parse speaker turns + optional [MUSIC_DROP] marker
   const rawLines = rawScript.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const items: Array<{ kind: 'turn'; turn: ParsedCruiseTurn } | { kind: 'music' }> = [];
   let hasMusicDrop = false;
 
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const speakerMap: Array<{ re: RegExp; slot: ParsedCruiseTurn['slot']; name: string; voice: string; speaker: 'host1' | 'host2' }> = [
-    { re: new RegExp(`^(?:${slot1.tag}|${slot1.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})\\s*:\\s*(.+)$`, 'i'), slot: 'HOST1', name: slot1.name, voice: slot1.voice, speaker: 'host1' },
-    { re: new RegExp(`^(?:${slot2.tag}|${slot2.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})\\s*:\\s*(.+)$`, 'i'), slot: slot2.tag === 'HOST2' ? 'HOST2' : 'GUEST1', name: slot2.name, voice: slot2.voice, speaker: 'host2' },
-    ...(slot3 ? [{ re: new RegExp(`^(?:${slot3.tag}|${slot3.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})\\s*:\\s*(.+)$`, 'i'), slot: slot3.tag, name: slot3.name, voice: slot3.voice, speaker: 'host2' as const }] : []),
+    { re: new RegExp(`^(?:${slot1.tag}|${esc(slot1.name)})\\s*:\\s*(.+)$`, 'i'), slot: 'HOST1', name: slot1.name, voice: slot1.voice, speaker: 'host1' },
+    { re: new RegExp(`^(?:${slot2.tag}|${esc(slot2.name)})\\s*:\\s*(.+)$`, 'i'), slot: slot2.tag === 'HOST2' ? 'HOST2' : 'GUEST1', name: slot2.name, voice: slot2.voice, speaker: 'host2' },
+    ...(slot3 ? [{ re: new RegExp(`^(?:${slot3.tag}|${esc(slot3.name)}|${esc(slot3.name.split(' ')[0]!)})\\s*:\\s*(.+)$`, 'i'), slot: slot3.tag, name: slot3.name, voice: slot3.voice, speaker: 'host2' as const }] : []),
   ];
 
   for (const line of rawLines) {
@@ -550,7 +835,6 @@ export async function buildOmarchyCruiseSegment(
     }
   }
 
-  // Fallback if LLM missed tags
   const turnItems = items.filter((x) => x.kind === 'turn');
   if (turnItems.length < 4) {
     items.length = 0;
@@ -558,30 +842,28 @@ export async function buildOmarchyCruiseSegment(
       { kind: 'turn', turn: { slot: 'HOST1', name: slot1.name, voice: slot1.voice, speaker: 'host1', text: cleanDisplay(ep.openingHook) } },
       { kind: 'turn', turn: { slot: 'HOST2', name: slot2.name, voice: slot2.voice, speaker: 'host2', text: cleanDisplay(`${ep.keyBeats[0]}. ${ep.larryRoastLine}`) } },
       ...(slot3 ? [{ kind: 'turn' as const, turn: { slot: slot3.tag, name: slot3.name, voice: slot3.voice, speaker: 'host2' as const, text: cleanDisplay(`${ep.keyBeats[1]}. ${ep.teachingTakeaway}`) } }] : []),
-      { kind: 'turn', turn: { slot: 'HOST1', name: slot1.name, voice: slot1.voice, speaker: 'host1', text: cleanDisplay(`${ep.keyBeats[2]}. Keep it locked on NIX/FM from ${port.city}!`) } },
+      { kind: 'turn', turn: { slot: 'HOST1', name: slot1.name, voice: slot1.voice, speaker: 'host1', text: cleanDisplay(`${ep.keyBeats[2]}. Live from ${port.city} where it is ${weather.tempF} degrees!`) } },
     );
   }
 
-  // If deck-party has real Omarchy music and LLM didn't drop [MUSIC_DROP], inject it neatly mid-show!
   if (musicTrack && !hasMusicDrop && items.length >= 4) {
     items.splice(Math.floor(items.length / 2), 0, { kind: 'music' });
   }
 
-  // Paint custom Cruise Art in parallel with TTS synthesis!
+  // Paint bespoke CRUISE-THEME harbor artwork in parallel with TTS!
   const artPromise = deps.generateArt
     ? deps.generateArt({
         segmentId: id,
         title: ep.title,
-        subtitle: `${ep.deckLocation} · ${port.city}, ${port.country}`,
-        topicSummary: ep.artScenePrompt,
+        subtitle: `SS Omarchy · ${port.city}, ${port.country} · ${weather.tempF}F ${weather.condition}`,
+        topicSummary: `${ep.artScenePrompt}, ${weather.condition}, ${clock.isPortLateNight ? 'moonlit glowing cruise ship night deck' : 'sunlit turquoise ocean horizon'}`,
         sourceUrl: 'https://radio.nixfred.com',
-        landmarkName: `${port.city}, ${port.country}`,
+        landmarkName: `SS OMARCHY · ${port.city.toUpperCase()}`,
         hosts: hostList,
-        kind: 'talk',
+        kind: 'cruise',
       }).catch(() => null)
     : Promise.resolve(null);
 
-  // Synthesize every turn + optional 12s Omarchy music drop WAV, stitch & master at -16 LUFS!
   const wavPieces: string[] = [];
   const timeline: TranscriptLine[] = [];
   let cursorSec = 0;
@@ -602,7 +884,7 @@ export async function buildOmarchyCruiseSegment(
           timeline.push({
             speaker: 'host2',
             name: `DJ · ${musicTrack.title}`,
-            text: `Spinning live on Deck 12: "${musicTrack.title}" by ${musicTrack.artist} (Official Omarchy Radio)`,
+            text: `Spinning live on SS Omarchy Deck 12: "${musicTrack.title}" by ${musicTrack.artist} (Official Omarchy Radio)`,
             startSec: Number(cursorSec.toFixed(2)),
             endSec: Number((cursorSec + dur).toFixed(2)),
           });
@@ -639,39 +921,31 @@ export async function buildOmarchyCruiseSegment(
     const concatList = join(workDir, 'concat.txt');
     await writeFile(concatList, wavPieces.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join('\n') + '\n');
     const outMp3 = join(outDir, `${id}.mp3`);
-    const tmpMp3 = `${outMp3}.tmp`;
+    const stagedMp3 = join(workDir, `${id}.mp3`);
     const enc = await deps.runCmd([
       'ffmpeg', '-y', '-f', 'concat', '-safe', '0', '-i', concatList,
       '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11',
       '-c:a', 'libmp3lame', '-b:a', '192k', '-ar', '44100', '-ac', '2',
-      tmpMp3,
+      '-f', 'mp3',
+      stagedMp3,
     ]);
     if (enc.code !== 0) {
       throw new Error(`Omarchy Cruise ffmpeg stitch failed: ${enc.stderr.slice(-240)}`);
     }
-    await rename(tmpMp3, outMp3);
+    await rename(stagedMp3, outMp3);
     const [durationSec, artRes] = await Promise.all([
       deps.probeDuration(outMp3).catch(() => cursorSec),
       artPromise,
     ]);
-
-    const formatBadge: Record<CruiseFormatId, string> = {
-      'port-interview': `Port Shore Interview (${port.city})`,
-      'ship-workshop': `Ship Event Workshop (${port.city})`,
-      'deck-party': `Lido Deck DJ Party (${port.city})`,
-      'overserved-night': `After-Dark Cruise Chaos (${port.city})`,
-      'roast-larry': `Starlink -> Atlanta Roast (${port.city})`,
-      'beginner-vs-expert': `Beginner vs Expert Showdown (${port.city})`,
-    };
 
     const meta: SegmentMeta = {
       id,
       seq,
       type: 'talk',
       title: ep.title,
-      subtitle: `SS Omarchy ${ep.code} · ${formatBadge[ep.format]} · ${hostList.join(' & ')}`,
+      subtitle: `SS Omarchy ${ep.code} · ${port.city} (${weather.tempF}°F, ${clock.portLocalLabel.split(' local')[0]}) · ${hostList.join(' & ')}`,
       sourceUrl: 'https://radio.nixfred.com',
-      sourceLabel: `SS Omarchy · ${port.city}, ${port.country}`,
+      sourceLabel: `SS Omarchy · ${port.city} (${weather.tempF}°F)`,
       durationSec: Number(durationSec.toFixed(1)),
       audioPath: outMp3,
       createdAt: new Date().toISOString(),
@@ -688,7 +962,7 @@ export async function buildOmarchyCruiseSegment(
       await scheduler.recordCompleted(ep.id);
     }
     console.log(
-      `[omarchy-cruise] READY ${ep.code} ${id} (${durationSec.toFixed(1)}s, ${timeline.length} turns, port=${port.city}) — ${ep.title}`,
+      `[omarchy-cruise] READY ${ep.code} ${id} (${durationSec.toFixed(1)}s, ${timeline.length} turns, port=${port.city}, ${weather.tempF}F) — ${ep.title}`,
     );
     return meta;
   } finally {
