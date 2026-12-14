@@ -19,28 +19,28 @@ export const FRED_ELEVENLABS_DEFAULT_STABILITY = 0.42;
 export const FRED_ELEVENLABS_DEFAULT_SIMILARITY = 0.78;
 
 /**
- * Close-mic Shure SM7B broadcast mastering chain for Fred's ElevenLabs v4 voice:
- * - Cuts 450 Hz room hollowness ("5 feet from mic" distance cue)
- * - Boosts 135 Hz close-mic proximity warmth + 2.9 kHz vocal immediacy
- * - Gently gates faint room tails between syllables so Fred sounds dead-close in the booth
- * - Compresses & loudnorm-levels Fred to -18.5 LUFS pre-mix (calibrated to PocketTTS's
- *   measured -19.6 LUFS pre-mix WAVs so Fred sits upfront & dead-even at -15.3 LUFS in
- *   the final -16 LUFS broadcast master right beside Marcus, Vera, and Larry!)
+ * Anti-tunnel close-mic studio mastering chain for Fred's ElevenLabs v4 cloned voice:
+ * - ZERO pre-compression and ZERO hard gate (prevents pumping up room reflections or
+ *   double-compressing when stitchSpokenMp3 applies BROADCAST_VOICE_MASTER_AF)
+ * - Dual room-tunnel scoop: -3.0 dB @ 280 Hz + -3.8 dB @ 520 Hz kills the exact
+ *   "talking down a tunnel / distant room" boxy formants
+ * - Open-studio high-shelf (+3.2 dB @ 6.2 kHz) + gentle 3.4 kHz clarity restores crisp,
+ *   dry, right-on-the-mic-foam immediacy (and offsets BROADCAST_VOICE_MASTER_AF's 6.8 kHz cut)
+ * - Clean loudnorm to -18.5 LUFS / -2.5 dBTP pre-mix (calibrated to PocketTTS's measured
+ *   -19.6 LUFS WAVs so Fred sits upfront & dead-even at ~-15.3 LUFS beside every host!)
  */
 export const FRED_CLOSE_MIC_MASTER_AF = [
   'silenceremove=start_periods=1:start_silence=0.04:start_threshold=-45dB',
   'areverse',
   'silenceremove=start_periods=1:start_silence=0.09:start_threshold=-42dB',
   'areverse',
-  'highpass=f=80',
-  'agate=threshold=0.012:ratio=2.4:attack=6:release=140:range=-14dB',
-  'equalizer=f=135:t=q:w=1.1:g=3.6',
-  'equalizer=f=450:t=q:w=1.3:g=-3.0',
-  'equalizer=f=2900:t=q:w=1.2:g=3.2',
-  'equalizer=f=5400:t=q:w=1.5:g=1.4',
-  'acompressor=threshold=-20dB:ratio=4:attack=4:release=90:makeup=4',
-  'loudnorm=I=-18.5:TP=-2.5:LRA=6',
-  'alimiter=limit=0.85:attack=3:release=40:level=0',
+  'highpass=f=85',
+  'equalizer=f=120:t=q:w=1.2:g=1.2',
+  'equalizer=f=280:t=q:w=1.4:g=-3.0',
+  'equalizer=f=520:t=q:w=1.3:g=-3.8',
+  'equalizer=f=3400:t=q:w=1.3:g=1.6',
+  'treble=g=3.2:f=6200:t=q:w=0.9',
+  'loudnorm=I=-18.5:TP=-2.5:LRA=7',
   'aresample=24000',
 ].join(',');
 
