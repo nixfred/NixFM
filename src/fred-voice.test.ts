@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  FRED_CLOSE_MIC_MASTER_AF,
   FRED_CREW_HOST_INFO,
   FRED_VOICE_KEY,
   FredCrewScheduler,
@@ -19,6 +20,8 @@ describe('Fred Nix Permanent Every-3-Segments ElevenLabs v4 Voice & All-200 Ship
     expect(isFredVoice(FRED_VOICE_KEY)).toBe(true);
     expect(isFredVoice('am_eric')).toBe(false);
     expect(FRED_CREW_HOST_INFO.voice).toBe('fred_elevenlabs');
+    expect(FRED_CLOSE_MIC_MASTER_AF).toContain('equalizer=f=450:t=q:w=1.3:g=-3.0');
+    expect(FRED_CLOSE_MIC_MASTER_AF).toContain('loudnorm=I=-18.5:TP=-2.5:LRA=6');
     expect(isFredVoiceEnabled({ ELEVENLABS_API_KEY: 'sk_test_123' })).toBe(true);
     expect(isFredVoiceEnabled({ ELEVENLABS_API_KEY: '' })).toBe(false);
     expect(isFredVoiceEnabled({ ELEVENLABS_API_KEY: 'sk_test_123', FRED_CREW_ENABLED: '0' })).toBe(false);

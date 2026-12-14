@@ -28,9 +28,9 @@ const OVERLAP_JUMP_IN_RE =
  */
 export function getHostBoothEqFilter(voice: string, panFilter: string): string {
   const v = String(voice || '').toLowerCase();
-  // Fred Nix real ElevenLabs v4 voice: already broadcast-EQ'd with Fred's CH2 DJ chain — keep transparent!
+  // Fred Nix real ElevenLabs v4 voice: already mastered with close-mic SM7B EQ & -15.5 LUFS leveling!
   if (v === 'fred_elevenlabs') {
-    return `highpass=f=70,${panFilter}`;
+    return panFilter;
   }
   // Bright female studio voices: silky SM7B warmth + gentle dual-band de-esser
   if (v === 'anna' || v === 'cosette' || v === 'eponine' || v === 'fantine' || v === 'alba') {

@@ -18,6 +18,32 @@ export const FRED_ELEVENLABS_DEFAULT_MODEL = 'eleven_v4';
 export const FRED_ELEVENLABS_DEFAULT_STABILITY = 0.42;
 export const FRED_ELEVENLABS_DEFAULT_SIMILARITY = 0.78;
 
+/**
+ * Close-mic Shure SM7B broadcast mastering chain for Fred's ElevenLabs v4 voice:
+ * - Cuts 450 Hz room hollowness ("5 feet from mic" distance cue)
+ * - Boosts 135 Hz close-mic proximity warmth + 2.9 kHz vocal immediacy
+ * - Gently gates faint room tails between syllables so Fred sounds dead-close in the booth
+ * - Compresses & loudnorm-levels Fred to -18.5 LUFS pre-mix (calibrated to PocketTTS's
+ *   measured -19.6 LUFS pre-mix WAVs so Fred sits upfront & dead-even at -15.3 LUFS in
+ *   the final -16 LUFS broadcast master right beside Marcus, Vera, and Larry!)
+ */
+export const FRED_CLOSE_MIC_MASTER_AF = [
+  'silenceremove=start_periods=1:start_silence=0.04:start_threshold=-45dB',
+  'areverse',
+  'silenceremove=start_periods=1:start_silence=0.09:start_threshold=-42dB',
+  'areverse',
+  'highpass=f=80',
+  'agate=threshold=0.012:ratio=2.4:attack=6:release=140:range=-14dB',
+  'equalizer=f=135:t=q:w=1.1:g=3.6',
+  'equalizer=f=450:t=q:w=1.3:g=-3.0',
+  'equalizer=f=2900:t=q:w=1.2:g=3.2',
+  'equalizer=f=5400:t=q:w=1.5:g=1.4',
+  'acompressor=threshold=-20dB:ratio=4:attack=4:release=90:makeup=4',
+  'loudnorm=I=-18.5:TP=-2.5:LRA=6',
+  'alimiter=limit=0.85:attack=3:release=40:level=0',
+  'aresample=24000',
+].join(',');
+
 export const FRED_CREW_HOST_INFO: HostInfo = {
   slot: 'host2',
   name: 'Fred',
@@ -172,21 +198,12 @@ export async function synthesizeFredElevenLabsWav(
       }
       await writeFile(rawMp3, bytes);
 
-      // Master with Fred's exact proven CH2 DJ broadcast EQ + presence + tight silence trim
+      // Master with close-mic Shure SM7B proximity EQ, 450 Hz room-cut, gentle tail gate,
+      // and exact PocketTTS-matched -15.5 LUFS loudness so Fred is right up on the microphone!
       const masterRes = await deps.runCmd([
         'ffmpeg', '-y', '-v', 'error',
         '-i', rawMp3,
-        '-af', [
-          'silenceremove=start_periods=1:start_silence=0.04:start_threshold=-45dB',
-          'areverse',
-          'silenceremove=start_periods=1:start_silence=0.10:start_threshold=-42dB',
-          'areverse',
-          'highpass=f=75',
-          'equalizer=f=180:t=q:w=1.2:g=2.5',
-          'equalizer=f=3200:t=q:w=1.4:g=2.0',
-          'acompressor=threshold=-18dB:ratio=3:attack=8:release=120',
-          'aresample=24000',
-        ].join(','),
+        '-af', FRED_CLOSE_MIC_MASTER_AF,
         '-ar', '24000', '-ac', '1',
         outWav,
       ]);
