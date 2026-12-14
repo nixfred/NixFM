@@ -168,10 +168,19 @@ export async function buildStationIdSegment(
 ): Promise<SegmentMeta> {
   const id = `${String(seq).padStart(6, '0')}-stationid-${Date.now()}`;
   const timeInfo = getEtTimeParts(deps.timeOffsetMin);
+  // Forecast exact listener air time (queue lead + speaker delay) so Cruise Station IDs never announce a stale clock!
+  const forecastAirDate = new Date(
+    Date.now() + Math.max((Number(deps.timeOffsetMin) || 0) * 60, 28) * 1000 + 8_000,
+  );
   const cruiseActive = isOmarchyCruiseEnabled();
-  const cruiseStatus = cruiseActive ? await readLiveCruisePublicStatus(deps.stateDir).catch(() => null) : null;
+  const cruiseStatus = cruiseActive
+    ? await readLiveCruisePublicStatus(deps.stateDir, forecastAirDate).catch(() => null)
+    : null;
   const weather = cruiseActive ? null : await fetchAtlantaWeather();
-  const cruiseUndertone = await buildLiveCruiseUndertonePrompt(deps.stateDir, { segmentKind: 'station-id' }).catch(() => '');
+  const cruiseUndertone = await buildLiveCruiseUndertonePrompt(deps.stateDir, {
+    now: forecastAirDate,
+    segmentKind: 'station-id',
+  }).catch(() => '');
 
   const system = cruiseActive && cruiseStatus
     ? `You are writing a crisp, ultra-cool 12-to-18-second Top-of-the-Hour FM Station ID for NIX/FM (radio.nixfred.com) broadcasting 100% from aboard the SS Omarchy World Cruise!

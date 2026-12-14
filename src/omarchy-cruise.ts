@@ -258,6 +258,8 @@ function formatZonedClock(now: Date, timeZone: string): {
   label12: string;
   tzAbbr: string;
 } {
+  // Round to nearest minute so spoken broadcast clocks stay within ±30s instead of truncating up to -59s.
+  const rounded = new Date(Math.round(now.getTime() / 60_000) * 60_000);
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
     weekday: 'long',
@@ -265,12 +267,12 @@ function formatZonedClock(now: Date, timeZone: string): {
     minute: '2-digit',
     hour12: true,
     timeZoneName: 'short',
-  }).formatToParts(now);
+  }).formatToParts(rounded);
   const h24Parts = new Intl.DateTimeFormat('en-US', {
     timeZone,
     hour: 'numeric',
     hour12: false,
-  }).formatToParts(now);
+  }).formatToParts(rounded);
   const rawH = Number(h24Parts.find((p) => p.type === 'hour')?.value || '12');
   const hour24 = rawH === 24 ? 0 : rawH;
   const weekday = parts.find((p) => p.type === 'weekday')?.value || 'Today';
@@ -320,6 +322,28 @@ export function formatSpokenPortTimeZone(ianaTz: string, rawTzAbbr: string): str
     return mapped.standard;
   }
   return abbr || 'local time';
+}
+
+/**
+ * Compute exact forecasted listener air time for a newly rendered broadcast segment.
+ * FIFO queue physics:
+ * - While this segment renders (expectedRenderSec), Liquidsoap drains already-queued audio at 1:1.
+ * - If queueLeadSec >= expectedRenderSec, it airs at now + queueLeadSec.
+ * - If queueLeadSec < expectedRenderSec, the queue drains first and it airs at now + expectedRenderSec.
+ * - Add speakerAndIntroSec (~6s remaining Icecast/browser buffer beyond server's +4s + ~6s into Turn 1)
+ *   so the clock announced on air matches the listener's real wall clock within ~1 minute!
+ */
+export function computeForecastAirDate(
+  nowMs: number,
+  queueLeadSec: number,
+  expectedRenderSec = 70,
+  speakerAndIntroSec = 12,
+): { airDate: Date; offsetSec: number } {
+  const safeQueueSec = Number.isFinite(queueLeadSec) && queueLeadSec > 0 ? queueLeadSec : 0;
+  const safeRenderSec = Number.isFinite(expectedRenderSec) && expectedRenderSec > 0 ? expectedRenderSec : 0;
+  const safePadSec = Number.isFinite(speakerAndIntroSec) && speakerAndIntroSec > 0 ? speakerAndIntroSec : 0;
+  const offsetSec = Math.round(Math.max(safeQueueSec, safeRenderSec) + safePadSec);
+  return { airDate: new Date(nowMs + offsetSec * 1000), offsetSec };
 }
 
 /**
@@ -684,6 +708,8 @@ export interface OmarchyCruiseDeps {
   pickOmarchyMusicTrack?: () => Promise<{ title: string; artist: string; path: string } | null>;
   fetchOmarchyNewsBrief?: () => Promise<CruiseNewsBrief | null>;
   fredCrewScheduler?: FredCrewScheduler;
+  /** Returns exact live seconds of audio currently ahead in Liquidsoap/queue before this segment airs. */
+  estimateLeadSec?: (forPriority: boolean) => Promise<number>;
   generateArt?: (req: SegmentArtRequest) => Promise<SegmentArtResult | null>;
 }
 
@@ -944,21 +970,32 @@ export async function buildOmarchyCruiseSegment(
   // long-running producer daemon never pick the same episode back-to-back.
   await scheduler.load();
 
+  const outDir = opts.outDir || deps.queueDir;
+  const forPriority = Boolean(opts.outDir && opts.outDir === deps.priorityDir);
+  const rawLeadSec = deps.estimateLeadSec
+    ? await deps.estimateLeadSec(forPriority).catch(() => 0)
+    : 0;
+  const { airDate: forecastedAirDate, offsetSec: forecastOffsetSec } = computeForecastAirDate(
+    Date.now(),
+    rawLeadSec,
+    70,
+    12,
+  );
+
   const picked = opts.forcedEpisodeId && EP_BY_ID.get(opts.forcedEpisodeId)
     ? {
         episode: EP_BY_ID.get(opts.forcedEpisodeId)!,
         port: PORT_BY_ID.get(EP_BY_ID.get(opts.forcedEpisodeId)!.portId) || CRUISE_PORTS[0]!,
       }
-    : scheduler.peekNextEpisode(new Date(), opts.preferredFormat);
+    : scheduler.peekNextEpisode(forecastedAirDate, opts.preferredFormat);
 
   const { episode: rawEp, port } = picked;
-  const clock = getCruiseClockContext(new Date(), port);
+  const clock = getCruiseClockContext(forecastedAirDate, port);
   const weather = await fetchLivePortWeather(port);
   const recentCallbacks = scheduler.getRecentCallbacks(4);
   const ts = Date.now();
   const idPrefix = opts.priorityPrefix || String(seq).padStart(6, '0');
   const id = `${idPrefix}-talk-cruise-${rawEp.code.toLowerCase()}-${ts}`;
-  const outDir = opts.outDir || deps.queueDir;
   const workDir = join(deps.tmpDir, `cruise-${rawEp.code.toLowerCase()}-${ts}`);
   await mkdir(workDir, { recursive: true });
 
@@ -1066,7 +1103,7 @@ export async function buildOmarchyCruiseSegment(
   ]);
 
   console.log(
-    `[omarchy-cruise] Building ${ep.code}${includeFred ? ' [+FRED ElevenLabs v4]' : ''}${newsBrief ? ` [News: ${newsBrief.title.slice(0, 48)}]` : ''} (${ep.format} | ${ep.gimmickType} | Arc ${ep.storyArcId} Ch.${ep.storyArcChapter} @ ${port.city}, ${clock.portLocalLabel}, ${weather.tempF}F ${weather.condition}): ${ep.title}`,
+    `[omarchy-cruise] Building ${ep.code}${includeFred ? ' [+FRED ElevenLabs v4]' : ''}${newsBrief ? ` [News: ${newsBrief.title.slice(0, 48)}]` : ''} (${ep.format} | ${ep.gimmickType} | Arc ${ep.storyArcId} Ch.${ep.storyArcChapter} @ ${port.city}, air=+${forecastOffsetSec}s -> ${clock.portLocalLabel}, ${weather.tempF}F ${weather.condition}): ${ep.title}`,
   );
 
   const hostList = [slot1.name, slot2.name, ...(slot3 ? [slot3.name] : [])];

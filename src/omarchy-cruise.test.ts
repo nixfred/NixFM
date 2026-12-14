@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   buildCruisePrompt,
+  computeForecastAirDate,
   CRUISE_EPISODES,
   CRUISE_PARODY_CELEBS,
   CRUISE_PORTS,
@@ -262,5 +263,21 @@ describe('The Omarchy World Cruise 2.0 (5 Big Arcs, 12 Parody Celebs, Exact IANA
     expect(system).toContain('FRED NIX IS ON THE CRUISE SHIP');
     expect(system).toContain('THE NEVER-ENDING CRUISE');
     expect(system).toContain('FRED NEVER CURSES');
+  });
+
+  test('computeForecastAirDate forecasts exact listener air time from FIFO queue lead + render floor + speaker delay', () => {
+    const t0 = Date.parse('2026-12-14T11:43:00Z'); // 6:43:00 AM EST
+    // Queue-bound case: 382.8s (~6m23s) queued ahead (> 70s render) -> airs at +395s (6:49:35 -> rounds to 6:50 AM EST!)
+    const queued = computeForecastAirDate(t0, 382.8, 70, 12);
+    expect(queued.offsetSec).toBe(395);
+    const miami = CRUISE_PORTS.find((p) => p.id === 'miami')!;
+    const clockQueued = getCruiseClockContext(queued.airDate, miami);
+    expect(clockQueued.portLocalLabel).toContain('6:50 AM Eastern Standard Time');
+
+    // Render-bound case: short 15s priority queue (< 70s render) -> airs when render finishes + 12s = +82s (6:44:22 -> 6:44 AM)
+    const shortQ = computeForecastAirDate(t0, 15, 70, 12);
+    expect(shortQ.offsetSec).toBe(82);
+    const clockShort = getCruiseClockContext(shortQ.airDate, miami);
+    expect(clockShort.portLocalLabel).toContain('6:44 AM Eastern Standard Time');
   });
 });

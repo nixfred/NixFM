@@ -91,6 +91,7 @@ import {
 import {
   buildLiveCruiseUndertonePrompt,
   buildOmarchyCruiseSegment,
+  computeForecastAirDate,
   isOmarchyCruiseAll200Mode,
   OmarchyCruiseScheduler,
   type CruiseHostVoiceMap,
@@ -1437,7 +1438,12 @@ ${FRED_CREW_PERSONA_BLOCK}`
 
   const sfxMode: 'news' | 'larry' | 'talk' = isNews ? 'news' : isLarryGuest ? 'larry' : 'talk';
   const sfxPalette = formatPromptSfxPalette(sfxMode, 18);
+  // Compute exact dynamic queue lead time (including Liquidsoap prefetched track + Icecast buffer)
+  // BEFORE building the cruise undertone so BOTH spoken Atlanta time and Cruise port time match listener air time!
+  const leadMin = await estimateLeadMinutes(opts.outDir === PRIORITY_DIR);
+  const { airDate: talkAirDate } = computeForecastAirDate(Date.now(), leadMin * 60, 65, 12);
   const cruiseUndertone = await buildLiveCruiseUndertonePrompt(STATE_DIR, {
+    now: talkAirDate,
     isFredInBooth: isFredCrewDrop,
     segmentKind: isNews ? 'news' : 'talk',
   }).catch(() => '');
@@ -1468,10 +1474,7 @@ FORMAT RULES (STRICT):
 - NEVER mention dollar figures, fees, or prices on air.
 - NEVER mention Daniel Miessler. NEVER mention BlueAlly (former employer). NEVER mention Nutanix.${pollWinnerLabel ? `\n- LISTENER STUDIO POLL WINNER: Listeners on radio.nixfred.com just voted "${pollWinnerLabel}" to the top of the rundown! Give a quick, genuine 1-line shoutout in your opening turn acknowledging that the listeners picked this topic.` : ''}${includeClipPromo ? '\n- CLIP BUTTON CALLOUT (FOR THIS EPISODE): Near the wrap-up, naturally remind listeners they can share this segment on X using the Share or Clip button on the console.' : ''}${cleanNextTease ? `\n- COMING UP NEXT TEASE (FOR THIS EPISODE): ${pickFreshComingUpTease(cleanNextTease, seq)}` : ''}`;
 
-  // Compute exact dynamic queue lead time (including Liquidsoap prefetched track + Icecast buffer)
-  // so spoken Atlanta wall-clock time matches when listeners actually hear this segment!
-  const leadMin = await estimateLeadMinutes(opts.outDir === PRIORITY_DIR);
-  const roundedAirMs = Math.round((Date.now() + leadMin * 60_000) / (5 * 60_000)) * (5 * 60_000);
+  const roundedAirMs = Math.round(talkAirDate.getTime() / 60_000) * 60_000;
   const atlantaNow = new Date(roundedAirMs).toLocaleString('en-US', {
     timeZone: 'America/New_York',
     weekday: 'long',
@@ -2474,7 +2477,10 @@ async function buildDevBaitSegment(seq: number, q: ListenerQuestionRecord, cast:
       : '- (No recent commit list available)';
   const langsText = brief.languages.length > 0 ? brief.languages.join(', ') : brief.primaryLanguage || 'Mixed';
   const topicsText = brief.topics.length > 0 ? brief.topics.join(', ') : 'none listed';
+  const devBaitLeadMin = await estimateLeadMinutes(true);
+  const { airDate: devBaitAirDate } = computeForecastAirDate(Date.now(), devBaitLeadMin * 60, 85, 12);
   const devBaitCruiseUndertone = await buildLiveCruiseUndertonePrompt(STATE_DIR, {
+    now: devBaitAirDate,
     segmentKind: 'dev-bait',
   }).catch(() => '');
 
@@ -2835,7 +2841,10 @@ async function buildListenerQaSegment(
             ? '8 to 12 rich alternating speaker turns (260 to 420 total words)'
             : '4 to 8 alternating speaker turns matching the depth of the question (4-6 turns for casual/simple questions, 6-8 turns for deep webpage or technical questions)';
 
+  const qaLeadMin = await estimateLeadMinutes(true);
+  const { airDate: qaAirDate } = computeForecastAirDate(Date.now(), qaLeadMin * 60, 50, 12);
   const qaCruiseUndertone = await buildLiveCruiseUndertonePrompt(STATE_DIR, {
+    now: qaAirDate,
     isFredInBooth: isFredAnsweringQa,
     segmentKind: 'qa',
   }).catch(() => '');
@@ -3474,6 +3483,7 @@ async function main() {
       };
     },
     fredCrewScheduler,
+    estimateLeadSec: async (forPriority) => (await estimateLeadMinutes(forPriority)) * 60,
     generateArt: (req) => artEngine.generateSegmentArt(req, ollamaChat),
   };
 
