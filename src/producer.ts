@@ -33,6 +33,10 @@ import {
   type NewLookRenderDeps,
 } from './new-look-special.ts';
 import {
+  buildAndEnqueueCruiseGrandOpener,
+  CRUISE_OPENER_META,
+} from './omarchy-cruise-opener.ts';
+import {
   buildPublicListenerIdentityBlock,
   detectHarshListenerTone,
   detectMisaddressedAsFred,
@@ -3529,6 +3533,51 @@ async function main() {
     ingestSegmentToRgms(meta);
     await loreJournal.record(hosts, `Studio Gimmick W${gimmick.wave} #${gimmick.slot} (${gimmick.title}): ${gimmick.callbackSeed}`);
     console.log(`[gimmick] PRIORITY READY: ${meta.id} (${meta.durationSec.toFixed(1)}s) — ${meta.title}`);
+    return;
+  }
+
+  // One-shot trigger: render the 8-min All-9-Hosts "All Aboard the SS Omarchy" Grand Opener into PRIORITY_DIR + Broadcast Library!
+  if (process.argv.includes('--run-cruise-opener-now')) {
+    const forceRebuild = process.argv.includes('--force');
+    const seqNow = await nextSeq();
+    await saveSeq(seqNow);
+    const meta = await buildAndEnqueueCruiseGrandOpener(
+      seqNow,
+      {
+        stateDir: STATE_DIR,
+        tmpDir: TMP_DIR,
+        priorityDir: PRIORITY_DIR,
+        stitchItems: (items, workDir, outMp3) => stitchSpokenMp3(items, workDir, outMp3),
+        runCmd,
+        pickOmarchyMusicTrack: () => bumpers.pickRandomSafeTrack(),
+        generateArt: (segmentId) =>
+          artEngine.generateSegmentArt(
+            {
+              segmentId,
+              title: CRUISE_OPENER_META.title,
+              subtitle: CRUISE_OPENER_META.subtitle,
+              topicSummary: CRUISE_OPENER_META.topicSummary,
+              sourceUrl: CRUISE_OPENER_META.sourceUrl,
+              landmarkName: CRUISE_OPENER_META.landmarkName,
+              hosts: ['Marcus', 'Maya', 'Stuart', 'Anna', 'Devon', 'Vera', 'Claire', 'Nora', 'Larry'],
+              kind: 'cruise',
+            },
+            ollamaChat,
+          ),
+      },
+      { forceRebuild, priorityPrefix: '000000-boss' },
+    );
+    ingestSegmentToRgms(meta);
+    const bmRes = await fetch(`${WEB_INTERNAL_URL}/api/bookmarks`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ segmentId: meta.id }),
+      signal: AbortSignal.timeout(45_000),
+    }).catch(() => null);
+    const bmData = (await bmRes?.json().catch(() => null)) as any;
+    console.log(
+      `[cruise-grand-opener] READY: ${meta.id} (${meta.durationSec.toFixed(1)}s / ${(meta.durationSec / 60).toFixed(2)}m) | libraryBookmark=${Boolean(bmRes?.ok)} clipId=${bmData?.bookmark?.clipId || 'none'}`,
+    );
     return;
   }
 

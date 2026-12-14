@@ -6977,6 +6977,60 @@
       "spoken": "S S",
       "caseSensitive": true,
       "category": "cruise"
+    },
+    {
+      "term": "VIP",
+      "spoken": "V I P",
+      "caseSensitive": true,
+      "category": "general"
+    },
+    {
+      "term": "VIPs",
+      "spoken": "V I Ps",
+      "caseSensitive": true,
+      "category": "general"
+    },
+    {
+      "term": "PortMiami",
+      "spoken": "Port Miami",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Catppuccin",
+      "spoken": "cat poo cheen",
+      "caseSensitive": false,
+      "category": "linux"
+    },
+    {
+      "term": "Gruvbox",
+      "spoken": "groove box",
+      "caseSensitive": false,
+      "category": "linux"
+    },
+    {
+      "term": "Subprimeagen",
+      "spoken": "Sub prime uh gen",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Heinemeier",
+      "spoken": "Hy neh my er",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Amodei",
+      "spoken": "Ah moh day",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Miesler",
+      "spoken": "Mees ler",
+      "caseSensitive": false,
+      "category": "cruise"
     }
   ]
 }
