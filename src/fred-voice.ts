@@ -1,11 +1,11 @@
 // NIX/FM Real Fred Nix Permanent On-Air Team Member Voice Engine (ElevenLabs v4 Cloned CH2 DJ Voice)
-// + Permanent Every-3-Segments Crew Scheduler & Direct Listener Q&A Answer Routing.
+// + Permanent Every-Other-Segment (every 2 segments) Crew Scheduler & Direct Listener Q&A Answer Routing.
 //
 // Uses Fred's exact Official Omarchy Radio CH2 DJ cloned voice (CAvC57A6YbMpZt5CiTIl)
-// on ElevenLabs eleven_v4, mastered through Fred's proven CH2 FM broadcast EQ chain so
+// on ElevenLabs eleven_v4, mastered through Fred's anti-tunnel close-mic broadcast EQ chain so
 // Fred sounds 100% real, warm, and broadcast-matched right beside the PocketTTS crew.
-// Fred appears automatically EVERY 3 SEGMENTS FOREVER and answers listener questions asked
-// of him directly from aboard the SS Omarchy!
+// Fred appears automatically EVERY OTHER SEGMENT FOREVER (Host, FRED, Host, FRED...) and
+// answers listener questions asked of him directly from aboard the SS Omarchy!
 
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -237,7 +237,7 @@ export interface FredCrewState {
 
 /**
  * Permanent NIX/FM Team Scheduler for Fred Nix:
- * - Guaranteed EVERY 3 SEGMENTS FOREVER (segments 1 & 2 = hosts, segment 3 = FRED ON AIR, repeat!)
+ * - Guaranteed EVERY OTHER SEGMENT FOREVER (default FRED_CREW_EVERY_N_SEGMENTS=2: Host, FRED, Host, FRED...)
  *   persisted across restarts and external CLI runs via disk-synced STATE_DIR/fred-crew-state.json.
  * - Whenever a public listener asks Fred a question (or on general public Q&A), Fred answers
  *   directly from the SS Omarchy in his real ElevenLabs v4 voice!
@@ -247,7 +247,7 @@ export class FredCrewScheduler {
   readonly qaCooldownMs: number;
   private readonly statePath: string;
   private state: FredCrewState = {
-    segmentsSinceLastFred: 2, // Start ready so Fred joins early, then exact every-3-segments cadence!
+    segmentsSinceLastFred: 1, // Start ready so Fred joins immediately, then exact every-other-segment cadence!
     lastCrewDropAtMs: 0,
     lastQaAtMs: 0,
     totalAppearances: 0,
@@ -257,11 +257,11 @@ export class FredCrewScheduler {
 
   constructor(
     stateDir: string,
-    everyNSegments = Number(process.env.FRED_CREW_EVERY_N_SEGMENTS || '3'),
+    everyNSegments = Number(process.env.FRED_CREW_EVERY_N_SEGMENTS || '2'),
     qaCooldownMinutes = Number(process.env.FRED_QA_COOLDOWN_MIN || '5'),
   ) {
     this.statePath = join(stateDir, 'fred-crew-state.json');
-    this.everyNSegments = Number.isFinite(everyNSegments) && everyNSegments >= 1 ? Math.floor(everyNSegments) : 3;
+    this.everyNSegments = Number.isFinite(everyNSegments) && everyNSegments >= 1 ? Math.floor(everyNSegments) : 2;
     const safeQa = Number.isFinite(qaCooldownMinutes) && qaCooldownMinutes >= 0 ? qaCooldownMinutes : 5;
     this.qaCooldownMs = safeQa * 60_000;
   }

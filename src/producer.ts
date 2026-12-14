@@ -1393,7 +1393,7 @@ async function buildTalkSegment(
 - ${h2}: ${isLarryGuest ? 'Super Special Guest LARRY (Fred Nix’s persistent AI engineering bro — dry, deadpan, razor-sharp, firsthand craftsman pride!)' : 'Hardcore Linux, audio DSP, and distributed-systems engineer co-host'} who walks straight through EVERY SINGLE IMMUTABLE HARD SPEC provided below with real precision (exact frequencies, dB/LUFS numbers, codecs, timings, state machines, fallback semantics, and failure modes).
 - HARD DEEP-DIVE LAW: The custom wrapper story is yours to invent freshly from the last 5 aired stories, BUT every single technical specification in HARD SPEC 1..6 MUST be followed 100% faithfully with zero dumbing-down, zero fabricated specs, and zero private IPs or secrets!`
     : isFredCrewDrop
-      ? `FRED NIX PERMANENT CO-LEAD APPEARANCE (EVERY 3 SEGMENTS FOREVER — ABOARD THE SS OMARCHY!):
+      ? `FRED NIX PERMANENT CO-LEAD APPEARANCE (EVERY OTHER SEGMENT FOREVER — ABOARD THE SS OMARCHY!):
 - ${h1}: Sharp NIX/FM host broadcasting Live from the Omarchy Cruise aboard the SS Omarchy, co-hosting head-to-head on deck with permanent co-lead Fred Nix (zero worship, zero "boss"/"sir" vibes — pure peer banter!).
 - CO-LEAD AIRTIME RULE: FRED MUST carry AT LEAST 50% of this entire segment (6 to 8 meaty, substantive turns driving the core tech opinions, real build stories, ship banter, and closing takeaway — NEVER a minor cameo!).
 ${FRED_CREW_PERSONA_BLOCK}`
@@ -1728,7 +1728,7 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
   await writeFileAtomic(join(targetDir, `${id}.json`), JSON.stringify(meta, null, 2));
   if (isFredCrewDrop) {
     await fredCrewScheduler.recordAppearance('talk', segTitle);
-    console.log(`[fred-crew] Permanent every-3-segments Fred Nix crew segment ready: ${id} (${durationSec.toFixed(1)}s)`);
+    console.log(`[fred-crew] Permanent every-other-segment Fred Nix crew segment ready: ${id} (${durationSec.toFixed(1)}s)`);
   } else {
     await fredCrewScheduler.recordOtherSegment();
   }

@@ -45,22 +45,20 @@ describe('Fred Nix Permanent Every-3-Segments ElevenLabs v4 Voice & All-200 Ship
     expect(pocketSpoken).toContain('S S omartchi');
   });
 
-  test('FredCrewScheduler enforces exact every-3-segments cadence forever and always lets Fred answer direct Q&A', async () => {
+  test('FredCrewScheduler defaults to exact every-other-segment (every 2) cadence forever and always lets Fred answer direct Q&A', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'nixfm-fred-crew-'));
     try {
       const env = { ELEVENLABS_API_KEY: 'sk_test_key' };
-      const sched = new FredCrewScheduler(dir, 3, 5);
+      const sched = new FredCrewScheduler(dir);
+      expect(sched.everyNSegments).toBe(2);
       await sched.load();
 
-      // Fresh install starts ready (segmentsSinceLastFred=2), then exact 1, 2, FRED, 4, 5, FRED...
+      // Fresh install starts ready, then exact alternating Host, FRED, Host, FRED...
       expect(sched.isCrewDropDue(env)).toBe(true);
       await sched.recordAppearance('cruise', 'OC-001 (With Fred Nix)');
       expect(sched.isCrewDropDue(env)).toBe(false);
 
-      await sched.recordOtherSegment(); // seg 1 without Fred
-      expect(sched.isCrewDropDue(env)).toBe(false);
-
-      await sched.recordOtherSegment(); // seg 2 without Fred -> next (3rd) is FRED!
+      await sched.recordOtherSegment(); // 1 non-Fred segment -> next segment is FRED!
       expect(sched.isCrewDropDue(env)).toBe(true);
 
       // Direct questions to Fred ALWAYS pass even inside general Q&A cooldown!
@@ -69,15 +67,15 @@ describe('Fred Nix Permanent Every-3-Segments ElevenLabs v4 Voice & All-200 Ship
       expect(sched.shouldJoinPublicQa('Random question about Wayland', t0 + 60_000, env)).toBe(false);
       expect(sched.shouldJoinPublicQa('Hey Fred, how do you like the ship?', t0 + 60_000, env)).toBe(true);
 
-      // Q&A bonus answer never broke Fred's regular every-3-segments cadence!
+      // Q&A bonus answer never broke Fred's regular every-other-segment cadence!
       expect(sched.isCrewDropDue(env)).toBe(true);
 
       // Fresh instance reloads disk state cleanly
-      const reloaded = new FredCrewScheduler(dir, 3, 5);
+      const reloaded = new FredCrewScheduler(dir);
       await reloaded.load();
       expect(reloaded.getState().totalAppearances).toBe(2);
       expect(reloaded.getState().totalQaAnswers).toBe(1);
-      expect(reloaded.getState().segmentsSinceLastFred).toBe(2);
+      expect(reloaded.getState().segmentsSinceLastFred).toBe(1);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
