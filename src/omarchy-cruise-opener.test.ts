@@ -8,11 +8,13 @@ import {
 import { prepareForTts } from './pronunciation.ts';
 import { VALID_SFX_KINDS } from './sfx-library.ts';
 
-describe('SS Omarchy 8-Minute Grand Embarkation Opener (All 9 Hosts)', () => {
-  test('features all 9 NIX/FM studio voices, valid SFX, a Deck 12 music drop, and ~8-minute word budget', () => {
+describe('SS Omarchy 8-Minute Grand Embarkation Opener (All 10 Voices Including Fred Nix)', () => {
+  test('features all 10 NIX/FM voices (8 hosts + Larry + Fred ElevenLabs v4), valid SFX, a Deck 12 music drop, and ~8-minute word budget', () => {
     const turns = CRUISE_OPENER_SCRIPT.filter((x) => x.kind === 'turn');
     const hostsPresent = new Set(turns.map((t) => t.host));
-    expect(hostsPresent.size).toBe(9);
+    expect(hostsPresent.size).toBe(10);
+    expect(hostsPresent.has('fred')).toBe(true);
+    expect(turns[0]?.text.startsWith('Live from the Omarchy Cruise')).toBe(true);
     for (const key of Object.keys(CRUISE_OPENER_CAST)) {
       expect(hostsPresent.has(key as any)).toBe(true);
     }
@@ -27,9 +29,9 @@ describe('SS Omarchy 8-Minute Grand Embarkation Opener (All 9 Hosts)', () => {
     }
 
     const words = getCruiseOpenerWordCount();
-    // Calibrated against live PocketTTS (2.78 wps) + 12s music drop + SFX -> ~8 minutes!
-    expect(words).toBeGreaterThanOrEqual(1200);
-    expect(words).toBeLessThanOrEqual(1550);
+    // Calibrated against live PocketTTS + ElevenLabs v4 + 12s music drop + SFX -> ~8-9 minutes!
+    expect(words).toBeGreaterThanOrEqual(1350);
+    expect(words).toBeLessThanOrEqual(1750);
   });
 
   test('sets up all 14 global ports, all 12 parody tech celebs, all 5 season arcs, and passes clean TTS hygiene', () => {
@@ -63,7 +65,8 @@ describe('SS Omarchy 8-Minute Grand Embarkation Opener (All 9 Hosts)', () => {
       expect(allText).toContain(arcPhrase);
     }
 
-    expect(CRUISE_OPENER_META.title).toContain('SS Omarchy');
+    expect(CRUISE_OPENER_META.title).toContain('Omarchy Cruise');
+    expect(CRUISE_OPENER_META.title).toContain('Fred Nix');
 
     for (const item of CRUISE_OPENER_SCRIPT) {
       if (item.kind !== 'turn') continue;

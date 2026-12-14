@@ -537,6 +537,60 @@ export async function readLiveCruisePublicStatus(stateDir: string, now = new Dat
   };
 }
 
+/**
+ * Build the station-wide "LIVE FROM THE OMARCHY CRUISE" undertone prompt block injected into
+ * EVERY NIX/FM segment (Tech News, Talk, Q&A, Dev Bait, Roundtable, Gimmicks, Larry Drop-In,
+ * Larry Mirror, Station ID, and dedicated Cruise shows) whenever OMARCHY_CRUISE_ENABLED is ON!
+ *
+ * Preserves each segment's true format and real engineering topic while anchoring every show
+ * aboard the SS Omarchy with the current global port, exact IANA local time, real live
+ * Open-Meteo port weather, active 5-arc storyline, and furious Larry stuck in Atlanta with Fred.
+ */
+export async function buildLiveCruiseUndertonePrompt(
+  stateDir: string,
+  opts: {
+    now?: Date;
+    isLarrySolo?: boolean;
+    isFredInBooth?: boolean;
+    segmentKind?: 'talk' | 'news' | 'qa' | 'dev-bait' | 'roundtable' | 'gimmick' | 'station-id' | 'larry-dropin' | 'mirror';
+  } = {},
+): Promise<string> {
+  if (!isOmarchyCruiseEnabled()) return '';
+  const now = opts.now || new Date();
+  const status = await readLiveCruisePublicStatus(stateDir, now);
+  const sched = new OmarchyCruiseScheduler(stateDir);
+  await sched.load();
+  const port = sched.getCurrentPort();
+  const recent = sched.getRecentCallbacks(2);
+  const clock = getCruiseClockContext(now, port);
+  const arc = CRUISE_STORY_ARCS.find((a) => a.title === status.activeArcTitle) || CRUISE_STORY_ARCS[0]!;
+  const recentLine = recent.length
+    ? recent.map((r) => `${r.code} in ${r.portCity}: "${r.title}"`).join(' | ')
+    : 'PortMiami Grand Embarkation kickoff';
+
+  if (opts.segmentKind === 'station-id') {
+    return `STATION-WIDE OMARCHY CRUISE THEME (ACTIVE!):
+- Start the Station ID naturally with "Live from the Omarchy Cruise..." naming the SS Omarchy currently docked in ${port.city}, ${port.country}!
+- Mention BOTH the SS Omarchy's real local time (${clock.portLocalLabel.split(' local')[0]}) & live weather (${status.port.weather.tempF}F, ${status.port.weather.condition}) AND Atlanta HQ time/weather where Fred & Larry are holding down the fort!`;
+  }
+
+  const vantageRule = opts.isLarrySolo
+    ? `- LARRY'S VANTAGE POINT: Open with "Live from the Omarchy Cruise... well, while the rest of the crew is floating off ${port.city} on the SS Omarchy (${status.port.weather.tempF}F, ${status.port.weather.condition}), I am stuck back in Atlanta guarding hex with Fred!" Keep the real tech hot take sharp while roasting the ship crew's cruise chaos as a dry undertone.`
+    : opts.isFredInBooth
+      ? `- FRED & SHIP CREW LINK: Open Turn 1 naturally with "Live from the Omarchy Cruise..."! The human ship host is broadcasting from the SS Omarchy deck in ${port.city}, ${port.country} (${clock.portLocalLabel}, ${status.port.weather.tempF}F ${status.port.weather.condition}), while FRED NIX is live on the studio bridge link from Atlanta HQ right beside Larry acting as part of the crew! Keep the real topic/question front and center while weaving ship life, ${port.city} weather/vibe, and cruise banter naturally underneath.`
+      : `- MANDATORY CRUISE OPENER & UNDERTONE (EVERY SINGLE SEGMENT!):
+  1. START TURN 1 WITH "Live from the Omarchy Cruise..."! Ground listeners immediately aboard the SS Omarchy in ${port.city}, ${port.country} (${clock.portLocalLabel}, ${status.port.weather.tempF}F ${status.port.weather.condition}, ${port.landmark}).
+  2. KEEP THIS SEGMENT'S TRUE FORMAT & REAL TOPIC 100% INTACT (cover the real news, repo, Q&A, debate, or comedy bit thoroughly and accurately!), while keeping the SS Omarchy voyage alive as a natural ONGOING UNDERTONE throughout (ocean breeze, current port ${port.city}, ship deck ambience, parody tech celebs walking past the pool, late-night deck chaos, or teasing furious Larry stuck back in Atlanta with Fred!).`;
+
+  return `=== ACTIVE STATION-WIDE THEME: LIVE FROM THE OMARCHY CRUISE (SS OMARCHY — EPISODE ${status.airedCount}/${status.totalScripts}) ===
+- CURRENT SHIP PORT: ${port.city}, ${port.country} (${port.landmark}) | LOCAL CLOCK: ${clock.portLocalLabel} | LIVE WEATHER: ${status.port.weather.spokenSummary}.
+- PORT VIBE RIGHT NOW: ${port.vibe}; local flavor: ${port.localDrink}, ${port.localFood}.
+- ACTIVE SEASON STORY ARC: ${arc.title} — ${arc.summary.slice(0, 220)}
+- WHAT JUST HAPPENED ON THE SHIP: ${recentLine}
+${vantageRule}
+- Do NOT hijack the whole segment away from the real assigned topic — the cruise is the LIVE SETTING AND UNDERTONE woven naturally into the opening, 1-2 quick mid-show ship asides, and the sign-off!`;
+}
+
 export interface CruiseHostVoiceMap {
   [hostName: string]: { voice: string; name: string; role?: string };
 }
@@ -639,6 +693,7 @@ ${callbackList ? `- RECENT VOYAGE CALLBACKS (weave at least one natural callback
 ${musicNote ? `- ${musicNote}` : ''}
 
 STRICT FORMAT RULES:
+- MANDATORY OPENER: Start Turn 1 naturally with "Live from the Omarchy Cruise..." naming the SS Omarchy, ${port.city}, ${clock.portLocalLabel}, and the live ${opts.weather ? `${opts.weather.tempF}F ${opts.weather.condition}` : 'ocean'} weather!
 - Write 11 to 14 punchy, hilarious, natural spoken turns (~2.8 to 3.8 minutes total spoken time, 18-48 words per turn, high-energy late-night FM banter, natural mild cursing like "hell", "damn", "shit" allowed when funny and organic, zero slurs!).
 - Start EVERY spoken line with ONLY one of these bare speaker tags followed by a colon and the spoken words: ${bareTags.map((t) => `${t}:`).join(', ')}
 - Example format:

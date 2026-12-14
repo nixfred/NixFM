@@ -6,6 +6,7 @@
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildCanonicalFactAnchor, factCheckScriptTurns, type FactCheckLlmFn } from './fact-check.ts';
+import { buildLiveCruiseUndertonePrompt } from './omarchy-cruise.ts';
 import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
 import type { HostInfo, SegmentMeta, TranscriptLine } from './producer.ts';
 import type { SegmentArtRequest, SegmentArtResult } from './segment-art.ts';
@@ -168,6 +169,7 @@ export async function buildStationIdSegment(
   const id = `${String(seq).padStart(6, '0')}-stationid-${Date.now()}`;
   const timeInfo = getEtTimeParts(deps.timeOffsetMin);
   const weather = await fetchAtlantaWeather();
+  const cruiseUndertone = await buildLiveCruiseUndertonePrompt(deps.stateDir, { segmentKind: 'station-id' }).catch(() => '');
 
   const system = `You are writing a crisp, ultra-cool 12-to-18-second Top-of-the-Hour FM Station ID for NIX/FM (radio.nixfred.com).
 Write 2 to 3 punchy spoken sentences (35 to 55 words total) read by one confident FM voice.
@@ -175,8 +177,8 @@ MUST include:
 1. Station callout: NIX/FM at radio.nixfred.com (nonstop tech, Linux, Omarchy, and AI talk from the Nix Universe).
 2. Exact top-of-the-hour Eastern Time provided below (and Atlanta weather if provided).
 3. If an upcoming event note is provided, include a tight 1-line plug for it.
-4. Keep it sleek, modern cyberpunk FM radio — zero cheesy radio clichés, zero "wild"/"terrifying"/"insane", never use "live" as an adjective (say "on the air").
-Output plain spoken text only. No markdown, no labels, no stage directions, no quotes.`;
+4. Keep it sleek, modern cyberpunk FM radio — zero cheesy radio clichés, zero "wild"/"terrifying"/"insane".
+${cruiseUndertone ? `${cruiseUndertone}\n` : ''}Output plain spoken text only. No markdown, no labels, no stage directions, no quotes.`;
 
   const user = `${buildCanonicalFactAnchor()}
 

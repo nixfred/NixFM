@@ -959,7 +959,11 @@ export function expandUnknownCodeIdentifiers(text: string): string {
   return s;
 }
 
-export function prepareForTts(raw: string, _voice = ''): string {
+export function prepareForTts(
+  raw: string,
+  voice = '',
+  opts: { preserveLive?: boolean } = {},
+): string {
   let text = stripStageDirections(scrubNonLatinForSpeech(sanitizeStaleVersions(stripMarkdownLinks(raw))))
     .replace(/```[\s\S]*?```/g, ' ')
     // Normalize curly Unicode quotes (prevents PocketTTS distorting opening syllables like “Run -> "ruin")
@@ -1018,7 +1022,10 @@ export function prepareForTts(raw: string, _voice = ''): string {
   if (studioHits.length > 0) {
     text = text.replace(/\uE000(\d+)\uE001/g, (_, idxStr: string) => studioHits[Number(idxStr)] ?? '');
   }
-  text = fixLiveHomograph(text);
+  const keepLive = Boolean(opts.preserveLive || String(voice).toLowerCase() === 'fred_elevenlabs');
+  if (!keepLive) {
+    text = fixLiveHomograph(text);
+  }
   text = fixReadHomograph(text);
   text = fixTechHomographs(text);
   return smoothBroadcastCadence(text);

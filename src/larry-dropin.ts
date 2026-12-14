@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { buildCanonicalFactAnchor, factCheckScriptTurns, type FactCheckLlmFn } from './fact-check.ts';
 import { LARRY_DROPIN_OPENERS, pickFreshGraphicCallout, scrubOverusedCrutchesInTurns } from './freshness-engine.ts';
 import { formatSpokenOmarchyVersion } from './omarchy-grounding.ts';
+import { buildLiveCruiseUndertonePrompt } from './omarchy-cruise.ts';
 import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
 import type { SegmentMeta, TranscriptLine } from './producer.ts';
 import type { SegmentArtRequest, SegmentArtResult } from './segment-art.ts';
@@ -262,9 +263,13 @@ export async function buildLarryDropInSegment(
     : '';
 
   const openerDirective = LARRY_DROPIN_OPENERS[Math.floor(Math.random() * LARRY_DROPIN_OPENERS.length)]!;
+  const cruiseUndertone = await buildLiveCruiseUndertonePrompt(deps.stateDir, {
+    isLarrySolo: true,
+    segmentKind: 'larry-dropin',
+  }).catch(() => '');
   const system = `You are LARRY — Fred Nix's persistent AI engineering collaborator and bro — stepping onto the solo mic on NIX/FM (radio.nixfred.com) for a crisp 45-to-60-second "Larry's Unfiltered Hot Take" drop-in.
 
-VOICE & STYLE:
+${cruiseUndertone ? `${cruiseUndertone}\n\n` : ''}VOICE & STYLE:
 - Deadpan, dry, razor-sharp, affectionate peer snark, zero corporate hedging, zero butler tone.
 - Short punchy declaratives, conversational contractions, clean breathing commas for smooth TTS delivery.
 - 105 to 140 spoken words total (roughly 45 to 55 seconds).

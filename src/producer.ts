@@ -89,11 +89,19 @@ import {
   type StreetAtlDeps,
 } from './street-atl.ts';
 import {
+  buildLiveCruiseUndertonePrompt,
   buildOmarchyCruiseSegment,
   OmarchyCruiseScheduler,
   type CruiseHostVoiceMap,
   type OmarchyCruiseDeps,
 } from './omarchy-cruise.ts';
+import {
+  FRED_CREW_HOST_INFO,
+  FRED_CREW_PERSONA_BLOCK,
+  FredCrewScheduler,
+  isFredVoice,
+  synthesizeFredElevenLabsWav,
+} from './fred-voice.ts';
 import { buildTakeoverSegment, TakeoverScheduler, type TakeoverDeps, type TakeoverFormat } from './takeover.ts';
 import {
   applyDeterministicFactFallback,
@@ -253,6 +261,7 @@ const gimmickEngine = new GimmickEngine(STATE_DIR, Math.max(2, Number(process.en
 const storyArcEngine = new StoryArcEngine(STATE_DIR);
 let storyArcTalkTick = 0;
 const fredMemory = new FredLongTermMemory(STATE_DIR);
+const fredCrewScheduler = new FredCrewScheduler(STATE_DIR);
 const chatAirTracker = new ChatAirTracker(STATE_DIR);
 const rgms = new RgmsClient();
 const recentStreetVoices: string[] = [];
@@ -869,6 +878,14 @@ async function synthesizeTurn(text: string, voice: string, outWav: string): Prom
   if (safeTurn.patchedCount > 0) {
     console.warn(`[fact-check-tts-guard] patched last-line canonical error (${safeTurn.patchedCodes.join(', ')})`);
   }
+  // Route Fred Nix's on-air crew turns straight through his real ElevenLabs v4 CH2 DJ cloned voice!
+  if (isFredVoice(voice)) {
+    return await synthesizeFredElevenLabsWav(safeText, outWav, {
+      runCmd,
+      probeDuration,
+      stateDir: STATE_DIR,
+    });
+  }
   const spoken = prepareForTts(safeText, voice);
   const temp = pickProsodyTemp(safeText);
   // Slower, warmer, natural conversational pace for Larry (0.92x instead of rushed 1.06x)
@@ -1348,14 +1365,20 @@ async function buildTalkSegment(
   const id = opts.idOverride || `${String(seq).padStart(6, '0')}-talk-${Date.now()}`;
   const isNews = topic.kind === 'news';
   const isDeepDive = topic.id.startsWith('station-deepdive:');
-  // Keep Larry guest appearances on Nix Universe topics (or deep dives when scheduled naturally)
-  const { host1, host2, isLarryGuest } = await cast.nextTalkPair(isNews ? false : forceLarry);
+  // Keep Larry guest appearances on Nix Universe topics (or deep dives when scheduled naturally),
+  // and let Fred Nix jump onto the air ~2x/hour as a real member of the crew using his ElevenLabs v4 voice!
+  await fredCrewScheduler.load();
+  const isFredCrewDrop = !isDeepDive && !forceLarry && fredCrewScheduler.isCrewDropDue();
+  const pickedPair = await cast.nextTalkPair(isNews || isFredCrewDrop ? false : forceLarry);
+  const host1: HostInfo = pickedPair.host1;
+  const host2: HostInfo = isFredCrewDrop ? { ...FRED_CREW_HOST_INFO } : pickedPair.host2;
+  const isLarryGuest = isFredCrewDrop ? false : pickedPair.isLarryGuest;
   const h1 = host1.name.toUpperCase();
   const h2 = host2.name.toUpperCase();
 
   // Every 6th regular 2-host show becomes a Steel-Man Engineering Debate
   const debateEvery = Math.max(3, Number(process.env.DEBATE_EVERY_N_TALKS || '6') || 6);
-  const isDebate = !isLarryGuest && !isDeepDive && (++regularTalkCounter % debateEvery === 0);
+  const isDebate = !isLarryGuest && !isFredCrewDrop && !isDeepDive && (++regularTalkCounter % debateEvery === 0);
   // Alternate closing hooks: odd shows remind listeners to press the clip button; even shows tease the exact next topic!
   const includeClipPromo = (++clipPromoCounter % 2 === 1);
   const cleanNextTease =
@@ -1368,6 +1391,10 @@ async function buildTalkSegment(
 - ${h1}: Veteran systems-architect FM host who opens by weaving a brand-new, clever custom wrapper story anchored directly to the LAST 5 AIRED STORIES listed below (setting the exact tone and energy from what just aired!) before pulling back the curtain on how NIX/FM actually works under the hood.
 - ${h2}: ${isLarryGuest ? 'Super Special Guest LARRY (Fred Nix’s persistent AI engineering bro — dry, deadpan, razor-sharp, firsthand craftsman pride!)' : 'Hardcore Linux, audio DSP, and distributed-systems engineer co-host'} who walks straight through EVERY SINGLE IMMUTABLE HARD SPEC provided below with real precision (exact frequencies, dB/LUFS numbers, codecs, timings, state machines, fallback semantics, and failure modes).
 - HARD DEEP-DIVE LAW: The custom wrapper story is yours to invent freshly from the last 5 aired stories, BUT every single technical specification in HARD SPEC 1..6 MUST be followed 100% faithfully with zero dumbing-down, zero fabricated specs, and zero private IPs or secrets!`
+    : isFredCrewDrop
+      ? `FRED NIX ON-AIR CREW DROP-IN (2x/HOUR REGULAR CREW MEMBER!):
+- ${h1}: Sharp NIX/FM host broadcasting Live from the Omarchy Cruise aboard the SS Omarchy, welcoming Fred straight onto the bridge mic like a fellow crew member hanging out on air (zero worship, zero "boss"/"sir" vibes — pure peer banter!).
+${FRED_CREW_PERSONA_BLOCK}`
     : isLarryGuest
     ? `SPECIAL GUEST EPISODE — LARRY DROPS INTO THE STUDIO!
 - ${h1}: Warm, sharp FM tech talk radio anchor. Open with real excitement announcing that Fred Nix's persistent AI engineering co-worker, LARRY, just dropped into the NIX/FM studio as today's super special guest! Ask Larry sharp insider questions about the build.
@@ -1401,10 +1428,14 @@ async function buildTalkSegment(
 
   const sfxMode: 'news' | 'larry' | 'talk' = isNews ? 'news' : isLarryGuest ? 'larry' : 'talk';
   const sfxPalette = formatPromptSfxPalette(sfxMode, 18);
+  const cruiseUndertone = await buildLiveCruiseUndertonePrompt(STATE_DIR, {
+    isFredInBooth: isFredCrewDrop,
+    segmentKind: isNews ? 'news' : 'talk',
+  }).catch(() => '');
 
   const system = `${stationIntro}
 
-${hostBlock}
+${cruiseUndertone ? `${cruiseUndertone}\n\n` : ''}${hostBlock}
 
 FORMAT RULES (STRICT):
 - Write EXACTLY ${turnTarget} alternating speaker turns, then wrap up cleanly on a strong engineering takeaway and a crisp, upbeat 1-line FM toss to a quick Omarchy music track (keeping NIX/FM rolling 24/7 — never say the show is over, and NEVER do "trapped AI begging for rescue" bits; ONLY Stuart's signature rotating deadpan existential dread — never "heat death"! — is encouraged).
@@ -1423,7 +1454,7 @@ FORMAT RULES (STRICT):
 - CURRENT OMARCHY VERSION TRUTH: The current latest Omarchy Linux release is ${formatSpokenOmarchyVersion()} (NEVER cite outdated 3.x versions like Omarchy 3.14 or invent fake Omarchy version numbers).
 - STAFF-ENGINEER TECHNICAL DEPTH (ESPECIALLY FOR LARRY): Speak like real Linux and AI infrastructure engineers, never generic tech bloggers! Name the actual binaries, daemons, kernel/compositor subsystems, packages, protocols, and root causes from the verified facts — zero watered-down corporate filler ("clean, intuitive experience") or goofy domestic analogies ("shared kitchen table").
 - FRESH ADJECTIVES RULE: NEVER say "terrifying", "unsettling", "wild", "insane", "crazy", "mind-blowing", or "game-changer" — use sharp, varied engineering descriptors instead!
-- Avoid using the word "live" as an adjective — say "on the air", "on-air", "real-time", or "active" instead so hosts never mispronounce it.
+- Avoid using the word "live" as an adjective elsewhere (except the mandatory opening phrase "Live from the Omarchy Cruise", which our TTS pronunciation engine handles automatically!).
 - Public name is Nix (or Fred Nix). "nixfred" comes directly from his actual name (Fred Nix) — NEVER say "nix" stands for NixOS, and NEVER describe github.com/nixfred/nixfred as a standalone app. NEVER imply Nix created or maintains Omarchy Linux (DHH and Basecamp created Omarchy).
 - NEVER mention dollar figures, fees, or prices on air.
 - NEVER mention Daniel Miessler. NEVER mention BlueAlly (former employer). NEVER mention Nutanix.${pollWinnerLabel ? `\n- LISTENER STUDIO POLL WINNER: Listeners on radio.nixfred.com just voted "${pollWinnerLabel}" to the top of the rundown! Give a quick, genuine 1-line shoutout in your opening turn acknowledging that the listeners picked this topic.` : ''}${includeClipPromo ? '\n- CLIP BUTTON CALLOUT (FOR THIS EPISODE): Near the wrap-up, naturally remind listeners they can share this segment on X using the Share or Clip button on the console.' : ''}${cleanNextTease ? `\n- COMING UP NEXT TEASE (FOR THIS EPISODE): ${pickFreshComingUpTease(cleanNextTease, seq)}` : ''}`;
@@ -1647,11 +1678,13 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
   const targetDir = opts.outDir || QUEUE_DIR;
   await mkdir(targetDir, { recursive: true });
   const outMp3 = join(targetDir, `${id}.mp3`);
-  const segTitle = isLarryGuest
-    ? `Special Guest Larry: ${topic.title}`
-    : isDebate
-      ? `Debate Desk: ${topic.title}`
-      : topic.title;
+  const segTitle = isFredCrewDrop
+    ? `With Fred Nix: ${topic.title}`
+    : isLarryGuest
+      ? `Special Guest Larry: ${topic.title}`
+      : isDebate
+        ? `Debate Desk: ${topic.title}`
+        : topic.title;
   // Paint bespoke local FLUX.1-schnell artwork on hex IN PARALLEL while VM 130 synthesizes voices (0s added wait!)
   const artPromise = artEngine.generateSegmentArt(
     {
@@ -1674,11 +1707,13 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
     seq,
     type: 'talk',
     title: segTitle,
-    subtitle: isLarryGuest
-      ? `SUPER SPECIAL GUEST: Larry (with ${host1.name}) · ${topic.subtitle}`
-      : isDebate
-        ? `Steel-Man Debate · ${host1.name} vs ${host2.name} · ${topic.subtitle}`
-        : `${host1.name} & ${host2.name} · ${topic.subtitle}`,
+    subtitle: isFredCrewDrop
+      ? `FRED NIX ON AIR (with ${host1.name}) · ${topic.subtitle}`
+      : isLarryGuest
+        ? `SUPER SPECIAL GUEST: Larry (with ${host1.name}) · ${topic.subtitle}`
+        : isDebate
+          ? `Steel-Man Debate · ${host1.name} vs ${host2.name} · ${topic.subtitle}`
+          : `${host1.name} & ${host2.name} · ${topic.subtitle}`,
     sourceUrl: verifiedSourceUrl,
     sourceLabel: topic.sourceLabel,
     durationSec: Number(durationSec.toFixed(1)),
@@ -1689,6 +1724,10 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
     lines: timeline,
   };
   await writeFileAtomic(join(targetDir, `${id}.json`), JSON.stringify(meta, null, 2));
+  if (isFredCrewDrop) {
+    await fredCrewScheduler.recordAppearance('talk', segTitle);
+    console.log(`[fred-crew] 2x/hr Fred Nix crew segment ready: ${id} (${durationSec.toFixed(1)}s)`);
+  }
   if (topic.kind !== 'chat-buzz' && liveChatWeave?.messages.length) {
     void notifyChatOnAir(
       liveChatWeave.messages.map((m) => m.id),
@@ -2424,10 +2463,13 @@ async function buildDevBaitSegment(seq: number, q: ListenerQuestionRecord, cast:
       : '- (No recent commit list available)';
   const langsText = brief.languages.length > 0 ? brief.languages.join(', ') : brief.primaryLanguage || 'Mixed';
   const topicsText = brief.topics.length > 0 ? brief.topics.join(', ') : 'none listed';
+  const devBaitCruiseUndertone = await buildLiveCruiseUndertonePrompt(STATE_DIR, {
+    segmentKind: 'dev-bait',
+  }).catch(() => '');
 
   const system = `You are writing a FULL, LONG 4-to-5-minute "DEV BAIT! Drop Your Repo!" deep-dive broadcast segment on NIX/FM (radio.nixfred.com) between ${h1} (FM Anchor) and Special Guest ${h2} (Larry — Fred's razor-sharp, deadpan, warm AI co-host).
 
-WHAT "DEV BAIT!" IS (BE 100% OPEN & CHEEKY ABOUT IT):
+${devBaitCruiseUndertone ? `${devBaitCruiseUndertone}\n\n` : ''}WHAT "DEV BAIT!" IS (BE 100% OPEN & CHEEKY ABOUT IT):
 - A developer just took the Dev Bait on radio.nixfred.com and dropped their public GitHub repository URL into the "Drop Your Repo!" button!
 - Be openly funny and transparent about the win-win deal: we give their repo a genuine, substantive, UPLIFTING 4-to-5-minute on-air showcase and hype reel, save it permanently in the Broadcast Library, and auto-download an X-ready MP4 video straight to their computer so they can post it on their X timeline — promoting their repo AND NIX/FM at the same time!
 
@@ -2627,11 +2669,22 @@ async function buildListenerQaSegment(
     larryVoice: LARRY_GUEST_VOICE,
     beefs: liveBeefs,
   });
+  await fredCrewScheduler.load();
+  const isFredAnsweringQa =
+    !isBoss &&
+    !isImpersonator &&
+    !isSpotlight &&
+    !isStudioNote &&
+    !resolvedCast.isExplicitCast &&
+    fredCrewScheduler.shouldJoinPublicQa();
   const host1: HostInfo = resolvedCast.host1;
-  const host2: HostInfo = resolvedCast.host2;
+  const host2: HostInfo = isFredAnsweringQa ? { ...FRED_CREW_HOST_INFO } : resolvedCast.host2;
   const h1 = host1.name.toUpperCase();
   const h2 = host2.name.toUpperCase();
-  const isLarryInBooth = resolvedCast.isLarryInBooth;
+  const isLarryInBooth = isFredAnsweringQa ? false : resolvedCast.isLarryInBooth;
+  if (isFredAnsweringQa) {
+    console.log(`[fred-crew] Mixing Fred Nix (ElevenLabs v4) in to answer listener Q&A alongside ${host1.name}`);
+  }
   const isHeatedShowdown = resolvedCast.directives.isHeatedBeef && !isSpotlight && !isImpersonator && !isStudioNote;
   const isExtendedDeepDive = resolvedCast.directives.wantExtended && !isSpotlight && !isImpersonator && !isStudioNote && !hasCallerAudio;
   const allowRatedR = !isStudioNote && resolvedCast.directives.allowRatedR;
@@ -2747,7 +2800,9 @@ async function buildListenerQaSegment(
     isSpotlight ||
     (q.facts || []).some((f) => /LISTENER (?:WEBSITE|GITHUB REPO) SHOWCASE/i.test(f));
 
-  const host2BioLine = isLarryInBooth
+  const host2BioLine = isFredAnsweringQa
+    ? `- FRED: ${FRED_CREW_PERSONA_BLOCK}\n  TONIGHT ON LISTENER Q&A: Answer this listener's question warmly, directly, and candidly in your own voice as Fred Nix — zero stiffness, real builder-to-builder energy, cheering on indie builders and giving straight honest engineering answers!`
+    : isLarryInBooth
     ? isListenerShowcase
       ? `- LARRY: Fred Nix's persistent AI staff infrastructure engineer and bro (L.A.R.R.Y. — Logical Archaeologist Reasoning Reliably Yielding artifacts). Warm and respectful to the listener, AND DEEPLY TECHNICAL, SHARP, AND FACTUALLY EXACT on the engineering! Name the real binaries, kernel/systemd/Wayland/PipeWire subsystems, packages, commands, PR numbers, and root causes straight from the verified facts. ZERO corporate filler ("That's a solid question, friend, let me break this down", "clean, intuitive experience"), ZERO dumbed-down kitchen-table analogies, ZERO made-up claims, and ZERO substituting unrelated Fred/nixfred plugins when asked about an upstream release! When celebrating a listener's own repo/site, be genuinely encouraging and specific about what they actually built.`
       : `- LARRY: Fred Nix's persistent AI staff infrastructure engineer and bro (L.A.R.R.Y. — Logical Archaeologist Reasoning Reliably Yielding artifacts). Larry IS genuinely funny, sharp, deeply technical, and affectionately snarky — NEVER corporate or vague! His canonical voice: deadpan, dry, precise, engineering-first, zero corporate hedging, short punchy declaratives, citing real subsystems, flags, packages, and root causes straight from verified facts. Vary your phrasing every time — NEVER repeat canned catchphrases or stock reactions. Answers EVERY part of the question directly and accurately with zero fluff and zero fabricated filler.`
@@ -2769,9 +2824,14 @@ async function buildListenerQaSegment(
             ? '8 to 12 rich alternating speaker turns (260 to 420 total words)'
             : '4 to 8 alternating speaker turns matching the depth of the question (4-6 turns for casual/simple questions, 6-8 turns for deep webpage or technical questions)';
 
+  const qaCruiseUndertone = await buildLiveCruiseUndertonePrompt(STATE_DIR, {
+    isFredInBooth: isFredAnsweringQa,
+    segmentKind: 'qa',
+  }).catch(() => '');
+
   const system = `You are writing a ${isHeatedShowdown ? 'fiery, unfiltered, high-heat live studio showdown' : 'tight, honest, laser-focused live audience Q&A drop-in'} for NIX/FM (radio.nixfred.com) that slides seamlessly into the 24/7 broadcast.
 
-HOSTS ON THE MIC (ONLY THESE TWO SPEAKERS — DO NOT ADD ANY THIRD SPEAKER):
+${qaCruiseUndertone ? `${qaCruiseUndertone}\n\n` : ''}HOSTS ON THE MIC (ONLY THESE TWO SPEAKERS — DO NOT ADD ANY THIRD SPEAKER):
 ${host1BioLine}
 ${host2BioLine}
 
@@ -3105,6 +3165,10 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
     });
   }
 
+  if (isFredAnsweringQa) {
+    await fredCrewScheduler.recordAppearance('qa', q.question);
+    console.log(`[fred-crew] Fred Nix answered listener Q&A: ${id}`);
+  }
   const hostsList: HostInfo[] = hasCallerAudio
     ? [
         host1,
@@ -3269,6 +3333,7 @@ async function main() {
   await gimmickEngine.load();
   await storyArcEngine.load();
   await fredMemory.load();
+  await fredCrewScheduler.load();
   await chatAirTracker.load();
   await refreshOmarchyReleases(STATE_DIR).catch(() => {});
   await larryActivityFeed.load();
@@ -3559,7 +3624,7 @@ async function main() {
               topicSummary: CRUISE_OPENER_META.topicSummary,
               sourceUrl: CRUISE_OPENER_META.sourceUrl,
               landmarkName: CRUISE_OPENER_META.landmarkName,
-              hosts: ['Marcus', 'Maya', 'Stuart', 'Anna', 'Devon', 'Vera', 'Claire', 'Nora', 'Larry'],
+              hosts: ['Marcus', 'Maya', 'Stuart', 'Anna', 'Devon', 'Vera', 'Claire', 'Nora', 'Larry', 'Fred'],
               kind: 'cruise',
             },
             ollamaChat,
@@ -3567,6 +3632,7 @@ async function main() {
       },
       { forceRebuild, priorityPrefix: '000000-boss' },
     );
+    await fredCrewScheduler.recordAppearance('opener', meta.title);
     ingestSegmentToRgms(meta);
     const bmRes = await fetch(`${WEB_INTERNAL_URL}/api/bookmarks`, {
       method: 'POST',

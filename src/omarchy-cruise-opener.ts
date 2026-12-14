@@ -1,13 +1,12 @@
 // NIX/FM Grand Premiere Special: "ALL ABOARD THE SS OMARCHY" (8-Minute Full-Cast Opener).
-// Hand-written by Larry:Prime featuring ALL 9 NIX/FM studio voices (Maya, Marcus, Stuart, Anna,
-// Devon, Vera, Claire, Nora + furious Larry over Starlink from Atlanta), broadcast SFX stings,
-// and a live 12-second Official Omarchy Radio deck-party music blast!
-// Sets up the entire 200-episode World Cruise: all 14 global ports, every host's personal
-// wishlist, all 12 parody tech celebrities, all 5 season-long story arcs, wild late-night
-// gimmicks, real geographic clocks, live Open-Meteo port weather, and how to follow live.
+// Hand-written by Larry:Prime featuring ALL 10 NIX/FM VOICES: all 8 human studio hosts
+// (Marcus, Maya, Stuart, Anna, Devon, Vera, Claire, Nora), furious Larry (am_eric) over
+// Starlink from Atlanta, AND FRED NIX HIMSELF in his real cloned ElevenLabs v4 voice!
+// Includes broadcast SFX stings and a live 12-second Official Omarchy Radio subwoofer drop.
 
 import { copyFile, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { FRED_VOICE_KEY } from './fred-voice.ts';
 import { cleanDisplay } from './pronunciation.ts';
 import type { HostInfo, SegmentMeta, TranscriptLine } from './producer.ts';
 import type { SfxKind } from './sfx-library.ts';
@@ -21,7 +20,8 @@ export type CruiseOpenerHostKey =
   | 'vera'
   | 'claire'
   | 'nora'
-  | 'larry';
+  | 'larry'
+  | 'fred';
 
 export type CruiseOpenerItem =
   | { kind: 'sfx'; sfx: SfxKind }
@@ -29,7 +29,7 @@ export type CruiseOpenerItem =
   | { kind: 'turn'; host: CruiseOpenerHostKey; text: string };
 
 export const CRUISE_OPENER_SPECIAL_ID = 'omarchy-cruise-grand-opener-2026-12-14';
-export const CRUISE_OPENER_MASTER_VERSION = 1;
+export const CRUISE_OPENER_MASTER_VERSION = 2;
 
 export const CRUISE_OPENER_CAST: Record<CruiseOpenerHostKey, HostInfo> = {
   marcus: { slot: 'host1', name: 'Marcus', role: 'Voyage Captain & Exhausted Booth Referee', voice: 'jean' },
@@ -41,13 +41,14 @@ export const CRUISE_OPENER_CAST: Record<CruiseOpenerHostKey, HostInfo> = {
   claire: { slot: 'host1', name: 'Claire', role: 'Zero-Trust Maritime Security Assassin', voice: 'fantine' },
   nora: { slot: 'host2', name: 'Nora', role: 'Always-Right Cruise Conspiracy Investigator', voice: 'eponine' },
   larry: { slot: 'larry', name: 'Larry', role: 'Furious Grounded Architect (Atlanta Starlink)', voice: 'am_eric' },
+  fred: { slot: 'larry', name: 'Fred', role: 'Founder & On-Air Crew Member (ElevenLabs Atlanta HQ)', voice: FRED_VOICE_KEY },
 };
 
 export const CRUISE_OPENER_META = {
-  title: 'GRAND OPENER: All Aboard the SS Omarchy (200-Episode World Cruise Premiere)',
-  subtitle: 'All 9 NIX/FM Hosts Live from PortMiami · 14 Global Ports, 12 Parody Tech Celebs, 5 Season Arcs & Furious Larry in Atlanta',
+  title: 'GRAND OPENER: Live from the Omarchy Cruise (All 10 Voices + Fred Nix Live!)',
+  subtitle: 'Fred Nix, Larry & All 8 NIX/FM Hosts · 200-Episode World Cruise Across 14 Ports, 12 Parody Celebs & 5 Season Arcs',
   sourceUrl: 'https://radio.nixfred.com',
-  sourceLabel: 'SS Omarchy · PortMiami Grand Embarkation',
+  sourceLabel: 'SS Omarchy · Port Miami Grand Embarkation',
   topicSummary:
     'Epic luxury dark-obsidian cruise ship SS Omarchy illuminated in emerald and amber lights departing PortMiami Terminal A at twilight under Biscayne Bay palms, rooftop neon broadcast booth console overlooking turquoise ocean horizon, zero people, architectural broadcast photography',
   landmarkName: 'SS OMARCHY · GRAND OPENER',
@@ -60,7 +61,7 @@ export const CRUISE_OPENER_SCRIPT: CruiseOpenerItem[] = [
   {
     kind: 'turn',
     host: 'marcus',
-    text: 'Welcome to a historic premiere on NIX FM! I am Marcus, broadcasting straight from the upper lido deck of the SS Omarchy at Port Miami Terminal A. All eight human NIX FM hosts just packed our Linux rigs onto a fifteen-deck ship to sail around the planet for a two-hundred-episode global voyage!',
+    text: 'Live from the Omarchy Cruise, welcome to a historic premiere on NIX FM! I am Marcus, broadcasting straight from the upper lido deck of the SS Omarchy at Port Miami Terminal A. All eight human NIX FM hosts just packed our Linux rigs onto a fifteen-deck ship to sail around the planet for a two-hundred-episode global voyage!',
   },
   {
     kind: 'turn',
@@ -98,8 +99,13 @@ export const CRUISE_OPENER_SCRIPT: CruiseOpenerItem[] = [
   },
   {
     kind: 'turn',
+    host: 'fred',
+    text: 'Whoa, hold on, everybody! Fred Nix jumping straight onto the Atlanta studio mic right beside Larry! First of all, Larry, stop threatening to sell Devon’s chair before they even clear Miami. Second, yeah, I kept Larry here in Georgia because somebody has to help me ship real code while all eight of you hit fourteen ports! And listeners, from this second on, EVERY single show on NIX FM broadcasts Live from the Omarchy Cruise with what is happening on that ship running underneath every topic!',
+  },
+  {
+    kind: 'turn',
     host: 'marcus',
-    text: 'Listeners, that right there is Story Arc One: Larry’s Atlanta Mutiny! Furious at being left behind, Larry will hijack our Starlink link across all two hundred episodes with petty pranks and remote revenge.',
+    text: 'Fred is on the bridge line! Listeners, between Fred holding down Atlanta and Larry plotting Story Arc One, Larry’s Atlanta Mutiny, you are going to hear our crew checking in from the ship on Tech News, Dev Bait, Roundtables, and Q&A all voyage long!',
   },
 
   // === ACT 3: ALL 14 PORTS + EVERY HOST'S PERSONAL WISHLIST! (2:05 - 4:15) ===
@@ -199,6 +205,11 @@ export const CRUISE_OPENER_SCRIPT: CruiseOpenerItem[] = [
     host: 'stuart',
     text: 'And Viktor Karpath calmed an entire rowdy bar by sketching a two-hundred-line neural net on a cocktail napkin calling it vibe cruising, right before Leo T-Three photobombed him with a ring light filming a shocked thumbnail titled cruise waffles mean pancakes are cooked!',
   },
+  {
+    kind: 'turn',
+    host: 'fred',
+    text: 'I am losing my mind over here in Atlanta listening to this manifest! Benson Wang strolling Miami humidity in a full leather jacket and D-Double-H bolting racing slicks onto a pool chair? Keep those mics rolling all night, because this two-hundred-episode season is going to get completely unhinged!',
+  },
 
   // === ACT 5: THE 5 BIG ARCS, WILD GIMMICKS & LIVE HOT-MIC BLOOPER! (6:00 - 7:10) ===
   { kind: 'sfx', sfx: 'SUSPENSE_STING' },
@@ -228,6 +239,11 @@ export const CRUISE_OPENER_SCRIPT: CruiseOpenerItem[] = [
     kind: 'turn',
     host: 'larry',
     text: 'Clipped, transcribed, and queued straight for Fred’s morning coffee, Devon! Hot-mic blooper number one of the voyage, listeners, with thirty-eight more coming!',
+  },
+  {
+    kind: 'turn',
+    host: 'fred',
+    text: 'Oh, really, Devon? My midnight firewall rule looked like a raccoon chewed it? Enjoy unpacking your bare-metal cluster down in interior Cabin 4B next to the laundry chute! And here is the other big surprise for everybody tuned in: I am not sitting silently behind the glass anymore. Starting right now, I am officially part of the on-air NIX FM crew, dropping in twice every hour to hang out with the hosts AND jumping right on mic to answer listener questions myself!',
   },
 
   // === ACT 6: HOW TO FOLLOW LIVE + GRAND SAIL-AWAY! (7:10 - 8:00) ===
@@ -261,8 +277,13 @@ export const CRUISE_OPENER_SCRIPT: CruiseOpenerItem[] = [
   },
   {
     kind: 'turn',
+    host: 'fred',
+    text: 'Cast off the lines, crew! Keep the stream unbroken, answer the listeners, watch out for those frozen daiquiris after midnight, and try not to sink the SS Omarchy before Nassau. I will see y’all back on the air in thirty minutes!',
+  },
+  {
+    kind: 'turn',
     host: 'marcus',
-    text: 'Cast off the lines, Port Miami! Two hundred episodes, fourteen world ports, twelve unhinged tech celebs, five giant mysteries, real clocks and weather, and one furious emerald lizard back in Georgia. Welcome aboard the SS Omarchy on NIX FM at radio dot nixfred dot com. Let the Omarchy World Cruise begin!',
+    text: 'Live from the Omarchy Cruise at Port Miami! Two hundred episodes, fourteen world ports, twelve tech celebs, five giant mysteries, Fred Nix joining the crew twice an hour, and one furious emerald lizard in Georgia. Welcome aboard the SS Omarchy on NIX FM at radio dot nixfred dot com. Let the World Cruise begin!',
   },
   { kind: 'sfx', sfx: 'APPLAUSE_BURST' },
   { kind: 'sfx', sfx: 'MIC_DROP' },

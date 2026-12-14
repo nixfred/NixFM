@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { CORE_CAST_PROFILES, type CastProfile } from './cast-lore.ts';
 import { buildCanonicalFactAnchor, factCheckScriptTurns, type FactCheckLlmFn } from './fact-check.ts';
 import { formatSpokenOmarchyVersion } from './omarchy-grounding.ts';
+import { buildLiveCruiseUndertonePrompt } from './omarchy-cruise.ts';
 import type { HostInfo, SegmentMeta, SpeakerSlot, TranscriptLine } from './producer.ts';
 import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
 import { formatPromptSfxPalette, VALID_SFX_KINDS, type SfxKind } from './sfx-library.ts';
@@ -480,6 +481,7 @@ export async function buildRoundtableSegment(
     .join('\n');
 
   const budget = roundtableBudget(topic.targetMinutes);
+  const cruiseUndertone = await buildLiveCruiseUndertonePrompt(deps.stateDir, { segmentKind: 'roundtable' }).catch(() => '');
   const ratedRBlock = topic.ratedR
     ? `RATED-R LATE-NIGHT STUDIO HEAT (AUTHORIZED BY FRED):
 - Take the gloves ALL THE WAY OFF! Hosts can curse naturally (bullshit, damn, hell, shit, ass, pissed, fucking, goddamn) like five close friends tearing into each other on uncensored late-night FM radio.
@@ -488,7 +490,7 @@ export async function buildRoundtableSegment(
 
   const system = `You are writing a tight, punchy, high-energy ${budget.clampedMinutes}-MINUTE 5-HOST LIVE RADIO ROUNDTABLE for NIX/FM (radio.nixfred.com).
 
-ALL FIVE HOSTS IN THE STUDIO BOOTH (EVERY SINGLE ONE MUST SPEAK 2 TO 4 TIMES!):
+${cruiseUndertone ? `${cruiseUndertone}\n\n` : ''}ALL FIVE HOSTS IN THE STUDIO BOOTH (EVERY SINGLE ONE MUST SPEAK 2 TO 4 TIMES!):
 ${bios}
 
 ${ratedRBlock}

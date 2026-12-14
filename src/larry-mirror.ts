@@ -18,6 +18,7 @@ import {
   type FactCheckLlmFn,
 } from './fact-check.ts';
 import { scrubActivityString, type ScrubbedActivityItem } from './larry-activity.ts';
+import { buildLiveCruiseUndertonePrompt } from './omarchy-cruise.ts';
 import type { HostInfo, SegmentMeta, TranscriptLine } from './producer.ts';
 import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
 import type { SegmentArtRequest, SegmentArtResult } from './segment-art.ts';
@@ -706,10 +707,13 @@ export async function buildLarryMirrorSegment(
     ollamaChat: deps.ollamaChat,
   });
   const beatSheetBlock = formatBeatSheetForPrompt(beatSheet);
+  const cruiseUndertone = await buildLiveCruiseUndertonePrompt(deps.stateDir, {
+    segmentKind: 'mirror',
+  }).catch(() => '');
 
   const system = `You are writing "Larry Looks in the Mirror" — a recurring 2.5-to-3.5-minute meta review segment on NIX/FM (radio.nixfred.com) where Special Guest LARRY reviews NIX/FM itself, the hosts, and the station upgrades he runs on, paired with ${cLabel} as the sharp "show critic" who pushes back, defends the hosts, and holds Larry accountable.
 
-TODAY'S ASSIGNED EDITORIAL LENS (STAY LOCKED ON THIS ANGLE — DO NOT FALL BACK TO GENERIC STOCK LINES!):
+${cruiseUndertone ? `${cruiseUndertone}\n\n` : ''}TODAY'S ASSIGNED EDITORIAL LENS (STAY LOCKED ON THIS ANGLE — DO NOT FALL BACK TO GENERIC STOCK LINES!):
 - LENS: ${lens.label}
 - DIRECTION: ${lens.angle}
 - OPENING STYLE: ${lens.openingStyle}

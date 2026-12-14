@@ -11,6 +11,7 @@ import { buildHostLorePromptBlock, type LoreMoment, type RetrievedHostMemory } f
 import { buildCanonicalFactAnchor, factCheckScriptTurns, type FactCheckLlmFn } from './fact-check.ts';
 import { pickFreshGraphicCallout, scrubOverusedCrutchesInTurns, type FreshnessEngine } from './freshness-engine.ts';
 import { formatSpokenOmarchyVersion } from './omarchy-grounding.ts';
+import { buildLiveCruiseUndertonePrompt } from './omarchy-cruise.ts';
 import type { HostInfo, SegmentMeta, SpeakerSlot, TranscriptLine } from './producer.ts';
 import { cleanDisplay, isPureStageDirection, mixUpOverusedAdjectives } from './pronunciation.ts';
 import type { SegmentArtRequest, SegmentArtResult } from './segment-art.ts';
@@ -1010,6 +1011,7 @@ export async function buildGimmickSegment(
   const sfxPalette = formatPromptSfxPalette('takeover', 12);
   const loreBlock = buildHostLorePromptBlock([h1, h2], deps.recentLore, deps.liveCities, undefined, deps.longTermMemory);
   const freshnessBlock = await deps.freshness.buildEpisodeFreshnessBlock([h1, h2]);
+  const cruiseUndertone = await buildLiveCruiseUndertonePrompt(deps.stateDir, { segmentKind: 'gimmick' }).catch(() => '');
 
   const system = `You are writing a laugh-out-loud, razor-sharp, 100% TECHNICALLY GROUNDED NIX/FM Studio Comedy Bit (radio.nixfred.com) between ${h1} and ${h2}!
 
@@ -1020,7 +1022,7 @@ MID-SHOW TWIST: ${gimmick.twist}
 REAL TECHNICAL ANCHORS TO WEAVE IN ACCURATELY: ${gimmick.realTechAnchors}
 CALLBACK SEED (LEAVE SOMETHING MEMORABLE FOR LATER SHOWS TO ROAST): ${gimmick.callbackSeed}
 
-${loreBlock}
+${cruiseUndertone ? `${cruiseUndertone}\n\n` : ''}${loreBlock}
 
 ${freshnessBlock}
 
