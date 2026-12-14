@@ -7,6 +7,7 @@ import { formatSpokenOmarchyVersion } from './omarchy-grounding.ts';
 interface TechLexiconEntry {
   term: string;
   spoken: string;
+  elevenLabsSpoken?: string;
   caseSensitive?: boolean;
   category?: string;
 }
@@ -179,14 +180,29 @@ function escapeRegExp(s: string): string {
 
 // Compile data-driven tech pronunciation lexicon longest-term-first so compound terms
 // (PostgreSQL, NoSQL, JSONL, HTTP/3, x86_64, llama.cpp) always win over shorter stems.
-const LEXICON_RULES: Array<[RegExp, string]> = [...(techLexicon.entries as TechLexiconEntry[])]
-  .sort((a, b) => b.term.length - a.term.length)
+const SORTED_LEXICON_ENTRIES: TechLexiconEntry[] = [...(techLexicon.entries as TechLexiconEntry[])]
+  .sort((a, b) => b.term.length - a.term.length);
+
+const LEXICON_RULES: Array<[RegExp, string]> = SORTED_LEXICON_ENTRIES.map((entry) => [
+  new RegExp(
+    `(?<![A-Za-z0-9_])${escapeRegExp(entry.term)}(?![A-Za-z0-9_])`,
+    entry.caseSensitive ? 'g' : 'gi',
+  ),
+  entry.spoken,
+]);
+
+// Dedicated lexicon pass for ElevenLabs v4 (Fred Nix's cloned voice): uses natural
+// `elevenLabsSpoken` overrides when provided (skipping identity entries so ElevenLabs keeps
+// fluent native pronunciation for world cities while STILL fixing genuine traps like
+// Omarchy -> omartchi, Circular Quay -> Circular Key, Oia -> Eeya, USA -> U S A, etc.).
+const ELEVENLABS_LEXICON_RULES: Array<[RegExp, string]> = SORTED_LEXICON_ENTRIES
+  .filter((entry) => (entry.elevenLabsSpoken ?? entry.spoken) !== entry.term)
   .map((entry) => [
     new RegExp(
       `(?<![A-Za-z0-9_])${escapeRegExp(entry.term)}(?![A-Za-z0-9_])`,
       entry.caseSensitive ? 'g' : 'gi',
     ),
-    entry.spoken,
+    entry.elevenLabsSpoken ?? entry.spoken,
   ]);
 
 const UNIT_RULES: Array<[RegExp, string]> = [
@@ -628,7 +644,7 @@ export function fixTechHomographs(text: string): string {
   return s;
 }
 
-const CORRECTIONS: Array<[RegExp, string]> = [
+const BASE_CORRECTIONS: Array<[RegExp, string]> = [
   [/\bblue\s*ally\b/gi, ''],
   [/\b127\.0\.0\.1\b/g, 'one twenty seven dot zero dot zero dot one'],
   [/\b127\s+dot\s+0\s+dot\s+0\s+dot\s+1\b/gi, 'one twenty seven dot zero dot zero dot one'],
@@ -654,8 +670,10 @@ const CORRECTIONS: Array<[RegExp, string]> = [
   [/\bCH\b/g, 'channel'],
   [/\bQwen(\d+(?:\.\d+)?)\b/gi, 'Kwen $1'],
   ...UNIT_RULES,
-  ...LEXICON_RULES,
 ];
+
+const CORRECTIONS: Array<[RegExp, string]> = [...BASE_CORRECTIONS, ...LEXICON_RULES];
+const ELEVENLABS_CORRECTIONS: Array<[RegExp, string]> = [...BASE_CORRECTIONS, ...ELEVENLABS_LEXICON_RULES];
 
 function smoothVersionsAndSymbols(text: string): string {
   let s = text;
@@ -924,10 +942,141 @@ const CAMEL_BRAND_ALLOWLIST = new Set([
  * - Splits lower-start camelCase code identifiers ("strictNullChecks" -> "strict null checks")
  * - Expands unknown Linux *ctl commands ("virtctl" -> "virt control")
  */
-export function expandUnknownCodeIdentifiers(text: string): string {
+const SPOKEN_ONES = [
+  'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
+  'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen',
+];
+const SPOKEN_TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty'];
+
+function spokenInt0to59(n: number): string {
+  if (n < 20) return SPOKEN_ONES[n] ?? String(n);
+  const tens = Math.floor(n / 10);
+  const ones = n % 10;
+  return ones === 0 ? (SPOKEN_TENS[tens] ?? String(n)) : `${SPOKEN_TENS[tens]} ${SPOKEN_ONES[ones]}`;
+}
+
+const STANDALONE_TZ_NAMES: Record<string, string> = {
+  EST: 'Eastern Standard Time',
+  EDT: 'Eastern Daylight Time',
+  CST: 'Central Standard Time',
+  CDT: 'Central Daylight Time',
+  MST: 'Mountain Standard Time',
+  MDT: 'Mountain Daylight Time',
+  PST: 'Pacific Standard Time',
+  PDT: 'Pacific Daylight Time',
+  AKST: 'Alaska Standard Time',
+  AKDT: 'Alaska Daylight Time',
+  HST: 'Hawaii Standard Time',
+  CEST: 'Central European Summer Time',
+  CET: 'Central European Time',
+  EEST: 'Eastern European Summer Time',
+  EET: 'Eastern European Time',
+  JST: 'Japan Standard Time',
+  KST: 'Korea Standard Time',
+  SGT: 'Singapore Time',
+  AEDT: 'Australian Eastern Daylight Time',
+  AEST: 'Australian Eastern Standard Time',
+  ACDT: 'Australian Central Daylight Time',
+  ACST: 'Australian Central Standard Time',
+  AWST: 'Australian Western Standard Time',
+  NZDT: 'New Zealand Daylight Time',
+  NZST: 'New Zealand Standard Time',
+  GMT: 'Greenwich Mean Time',
+  UTC: 'U T C',
+};
+
+// Ambiguous timezone codes that collide with Linux/tech/English terms (CT = Proxmox container,
+// AST = Abstract Syntax Tree, COT = Chain of Thought, SAST = security scan, BST = Binary Search Tree,
+// WET/WEST = English words) are expanded ONLY right after a spoken clock time!
+const CONTEXT_ONLY_TZ_NAMES: Record<string, string> = {
+  ET: 'Eastern Time',
+  CT: 'Central Time',
+  MT: 'Mountain Time',
+  PT: 'Pacific Time',
+  AST: 'Atlantic Standard Time',
+  ADT: 'Atlantic Daylight Time',
+  WET: 'Western European Time',
+  WEST: 'Western European Summer Time',
+  BST: 'British Summer Time',
+  BRT: 'Brasilia Time',
+  COT: 'Colombia Time',
+  SAST: 'South Africa Time',
+  IST: 'India Standard Time',
+};
+
+/**
+ * Teach BOTH PocketTTS hosts AND Fred's ElevenLabs v4 voice to speak broadcast clock times
+ * and time zones cleanly (fixes PocketTTS smashing "6:05 AM EST" into "6.05 AMS" and raw
+ * machine offsets like "GMT+11", "GMT-5", "GMT+0"). Never alters display transcripts.
+ */
+export function expandSpokenTimesAndTimezones(text: string): string {
+  let s = text;
+
+  // 1. Explicit clock times with minutes + AM/PM: "6:05 AM" -> "six oh five A M", "10:00 PM" -> "ten P M"
+  s = s.replace(
+    /\b(1[0-2]|0?[1-9]):([0-5]\d)\s*(a\.?m\.?|p\.?m\.?)(?![A-Za-z0-9])/gi,
+    (_full, hrStr: string, minStr: string, periodRaw: string) => {
+      const hr = Number(hrStr);
+      const min = Number(minStr);
+      const period = periodRaw.toLowerCase().startsWith('a') ? 'A M' : 'P M';
+      const spokenHr = spokenInt0to59(hr);
+      if (min === 0) return `${spokenHr} ${period}`;
+      if (min < 10) return `${spokenHr} oh ${spokenInt0to59(min)} ${period}`;
+      return `${spokenHr} ${spokenInt0to59(min)} ${period}`;
+    },
+  );
+
+  // 2. Hour-only clock times with AM/PM: "3 PM" -> "three P M", "11 a.m." -> "eleven A M"
+  s = s.replace(
+    /\b(1[0-2]|0?[1-9])\s*(a\.?m\.?|p\.?m\.?)(?![A-Za-z0-9])/gi,
+    (_full, hrStr: string, periodRaw: string) => {
+      const hr = Number(hrStr);
+      const period = periodRaw.toLowerCase().startsWith('a') ? 'A M' : 'P M';
+      return `${spokenInt0to59(hr)} ${period}`;
+    },
+  );
+
+  // 3. Explicit numeric GMT/UTC offsets: "GMT+11" -> "G M T plus eleven", "GMT+0" -> "Greenwich Mean Time"
+  s = s.replace(
+    /\b(GMT|UTC)\s*([+-])\s*(\d{1,2})(?::([0-5]\d))?\b/g,
+    (_full, base: string, sign: string, hrsStr: string, minsStr?: string) => {
+      const hrs = Number(hrsStr);
+      const mins = minsStr ? Number(minsStr) : 0;
+      if (hrs === 0 && mins === 0) {
+        return base === 'GMT' ? 'Greenwich Mean Time' : 'U T C';
+      }
+      const spokenBase = base === 'GMT' ? 'G M T' : 'U T C';
+      const spokenSign = sign === '+' ? 'plus' : 'minus';
+      const spokenHrs = spokenInt0to59(hrs);
+      if (mins > 0) {
+        return `${spokenBase} ${spokenSign} ${spokenHrs} ${mins < 10 ? `oh ${spokenInt0to59(mins)}` : spokenInt0to59(mins)}`;
+      }
+      return `${spokenBase} ${spokenSign} ${spokenHrs}`;
+    },
+  );
+
+  // 4. Context-only uppercase timezone codes right after a spoken clock time ("three P M ET" -> "three P M Eastern Time")
+  const ctxKeys = Object.keys(CONTEXT_ONLY_TZ_NAMES).sort((a, b) => b.length - a.length).join('|');
+  s = s.replace(
+    new RegExp(`\\b(A M|P M|o'clock|noon|midnight)\\s+(${ctxKeys})\\b`, 'g'),
+    (_full, timeTail: string, code: string) => `${timeTail} ${CONTEXT_ONLY_TZ_NAMES[code] || code}`,
+  );
+
+  // 5. Unambiguous standalone uppercase timezone abbreviations ("EST" -> "Eastern Standard Time", "JST" -> "Japan Standard Time")
+  const tzKeys = Object.keys(STANDALONE_TZ_NAMES).sort((a, b) => b.length - a.length).join('|');
+  s = s.replace(
+    new RegExp(`(?<![A-Za-z0-9_])(${tzKeys})(?![A-Za-z0-9_])`, 'g'),
+    (_full, code: string) => STANDALONE_TZ_NAMES[code] || code,
+  );
+
+  return s;
+}
+
+export function expandUnknownCodeIdentifiers(text: string, isElevenLabs = false): string {
+  const activeLexicon = isElevenLabs ? ELEVENLABS_LEXICON_RULES : LEXICON_RULES;
   const applyLexiconToFragment = (frag: string): string => {
     let out = frag;
-    for (const [re, rep] of LEXICON_RULES) {
+    for (const [re, rep] of activeLexicon) {
       out = out.replace(re, rep);
     }
     return out;
@@ -997,6 +1146,9 @@ export function prepareForTts(
   // Expand US state & country abbreviations ("Rocklin, CA" -> "Rocklin, California") BEFORE downcasing ALL-CAPS
   text = expandSpokenGeoAbbreviations(text);
 
+  // Expand broadcast clock times & time zones ("6:05 AM EST", "10:30 PM GMT+11") BEFORE downcasing ALL-CAPS
+  text = expandSpokenTimesAndTimezones(text);
+
   // Convert Information Technology "IT" / "I.T." -> "I T" BEFORE downcasing stray ALL-CAPS words
   text = expandTechIT(text);
 
@@ -1015,14 +1167,16 @@ export function prepareForTts(
   // Normalize stray ALL-CAPS words (CARO, JANE, VOLT, SLAM) before lexicon pass
   text = normalizeAllCapsForTts(text);
 
-  for (const [re, rep] of CORRECTIONS) {
+  const isElevenLabs = String(voice).toLowerCase() === 'fred_elevenlabs';
+  const activeCorrections = isElevenLabs ? ELEVENLABS_CORRECTIONS : CORRECTIONS;
+  for (const [re, rep] of activeCorrections) {
     text = text.replace(re, rep);
   }
-  text = expandUnknownCodeIdentifiers(text);
+  text = expandUnknownCodeIdentifiers(text, isElevenLabs);
   if (studioHits.length > 0) {
     text = text.replace(/\uE000(\d+)\uE001/g, (_, idxStr: string) => studioHits[Number(idxStr)] ?? '');
   }
-  const keepLive = Boolean(opts.preserveLive || String(voice).toLowerCase() === 'fred_elevenlabs');
+  const keepLive = Boolean(opts.preserveLive || isElevenLabs);
   if (!keepLive) {
     text = fixLiveHomograph(text);
   }

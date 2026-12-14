@@ -165,7 +165,7 @@ const DROPIN_SEEDS: DropInSeed[] = [
 ];
 
 const BROADCAST_MASTER_AF =
-  'highpass=f=75,equalizer=f=180:t=q:w=1.2:g=1.6,equalizer=f=3200:t=q:w=1.5:g=1.3,equalizer=f=6800:t=q:w=2.0:g=-1.8,acompressor=threshold=-20dB:ratio=2.4:attack=12:release=160,loudnorm=I=-16:TP=-1.5:LRA=11';
+  'highpass=f=75,equalizer=f=180:t=q:w=1.2:g=1.6,equalizer=f=3200:t=q:w=1.5:g=1.3,equalizer=f=6800:t=q:w=2.0:g=-1.8,acompressor=threshold=-20dB:ratio=2.4:attack=12:release=160,loudnorm=I=-16:TP=-1.5:LRA=11,apad=pad_dur=0.85';
 
 async function writeFileAtomic(path: string, data: string): Promise<void> {
   const tmp = `${path}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;

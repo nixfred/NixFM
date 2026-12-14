@@ -1101,7 +1101,8 @@ const BROADCAST_VOICE_MASTER_AF =
   'equalizer=f=3200:t=q:w=1.5:g=1.3,' +
   'equalizer=f=6800:t=q:w=2.0:g=-1.8,' +
   'acompressor=threshold=-20dB:ratio=2.4:attack=12:release=160,' +
-  'loudnorm=I=-16:TP=-1.5:LRA=11';
+  'loudnorm=I=-16:TP=-1.5:LRA=11,' +
+  'apad=pad_dur=0.85';
 
 async function stitchSpokenMp3(
   items: StitchItem[],
@@ -1253,12 +1254,15 @@ async function stitchSpokenMp3Inner(
   void setPipelineStage('mastering', 'Mastering broadcast audio to -16 LUFS stereo...');
 
   // Timeline mix with continuous ultra-subtle warm studio room tone (-57 dBFS) + natural conversational micro-overlaps!
-  const bedDur = Math.max(0.5, totalDurationSec + 0.14);
+  // Room tone extends 0.20s past final syllable and fades smoothly to silence before BROADCAST_VOICE_MASTER_AF's 0.85s tail cushion,
+  // so incoming music bumpers NEVER clip a host's sign-off.
+  const bedDur = Math.max(0.5, totalDurationSec + 0.20);
+  const bedFadeStart = Math.max(0, bedDur - 0.25);
   const ffmpegInputs: string[] = [
     '-f', 'lavfi', '-i', `anoisesrc=color=pink:r=24000:a=0.0014:d=${bedDur.toFixed(3)}`,
   ];
   const filterParts: string[] = [
-    `[0:a]lowpass=f=480,highpass=f=60,aformat=channel_layouts=stereo[room]`,
+    `[0:a]lowpass=f=480,highpass=f=60,afade=t=out:st=${bedFadeStart.toFixed(3)}:d=0.25,aformat=channel_layouts=stereo[room]`,
   ];
   const mixInputs: string[] = ['[room]'];
 
@@ -2158,7 +2162,7 @@ class OmarchyBumperPicker {
         '-ss', String(startAt),
         '-t', String(seconds),
         '-i', track.fullPath,
-        '-af', `afade=t=in:st=0:d=1.2,afade=t=out:st=${fadeOutStart.toFixed(2)}:d=2.2,loudnorm=I=-16:TP=-1.5:LRA=11`,
+        '-af', `loudnorm=I=-16:TP=-1.5:LRA=11,afade=t=in:st=0:d=1.2:curve=qsin,afade=t=out:st=${fadeOutStart.toFixed(2)}:d=2.2:curve=qsin`,
         '-ar', '44100', '-ac', '2', '-c:a', 'libmp3lame', '-b:a', '192k',
         stagedMp3,
       ]);

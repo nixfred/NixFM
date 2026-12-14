@@ -74,6 +74,17 @@ describe('The Omarchy World Cruise 2.0 (5 Big Arcs, 12 Parody Celebs, Exact IANA
     expect(cSantorini.portLocalHour).toBe(7); // 7:00 AM in Santorini (EET = UTC+2)
     expect(cTokyo.portLocalSlot).toBe('afternoon');
     expect(cSantorini.portLocalSlot).toBe('morning');
+    expect(cMiami.portLocalLabel).toContain('Eastern Standard Time');
+    expect(cTokyo.portLocalLabel).toContain('Japan Standard Time');
+    expect(cSantorini.portLocalLabel).toContain('Eastern European Time');
+    // Zero raw GMT+X / GMT-X offsets across ALL 14 ports in both winter and summer!
+    for (const p of CRUISE_PORTS) {
+      for (const instant of [new Date('2026-12-14T12:00:00Z'), new Date('2026-07-15T12:00:00Z')]) {
+        const ctx = getCruiseClockContext(instant, p);
+        expect(ctx.portLocalLabel).not.toMatch(/GMT[+-]\d+/);
+        expect(ctx.portTzAbbr).not.toMatch(/GMT[+-]\d+/);
+      }
+    }
     expect(decodeWmoWeatherCode(0, false)).toBe('clear starlit skies');
     expect(decodeWmoWeatherCode(95, true)).toContain('lightning');
   });
@@ -100,6 +111,10 @@ describe('The Omarchy World Cruise 2.0 (5 Big Arcs, 12 Parody Celebs, Exact IANA
       }
       expect(seen.size).toBe(200);
       expect(sched.getState().voyageNumber).toBe(2);
+      expect(sched.getState().airedIds.length).toBe(0);
+      expect(sched.getState().currentPortIdx).toBe(0); // Clean rollover back to Port 1 (Miami) for Voyage #2!
+      expect(sched.getState().episodesAtCurrentPort).toBe(0);
+      expect(sched.getCurrentPort().id).toBe('miami');
       expect(sched.getRecentCallbacks(4).length).toBe(4);
     } finally {
       await rm(dir, { recursive: true, force: true });

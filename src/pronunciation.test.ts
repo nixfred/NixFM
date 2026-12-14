@@ -352,14 +352,66 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
       'Wait for the heavy base drop and base line during the tare down.',
     );
     expect(prepareForTts("Sipping warm sake in Akihabara, for God's sake!", 'am_eric')).toBe(
-      "Sipping warm sah key in ah kee ha bah ra, for God's sake!",
+      "Sipping warm sah key in Ah-kee-ha-bah-ra, for God's sake!",
     );
     expect(prepareForTts('Sailing from Cozumel and Reykjavik to Santorini and Copacabana with caipirinhas on the lido deck.', 'am_eric'))
-      .toContain('ko zoo mel');
+      .toContain('Coz-oo-mel');
 
     // Wi-Fi / WiFi / WIFI must stay "Wi-Fi" (never lowercase "wi fi" which makes fantine say "wifey"!)
     expect(prepareForTts('The ship Wi-Fi, WiFi, wifi, and WIFI captive portal is down.', 'fantine')).toBe(
       'The ship Wi-Fi, Wi-Fi, Wi-Fi, and Wi-Fi captive portal is down.',
     );
+  });
+
+  test('2026-12-14 cruise cities, landmarks, times, and time zones pronounce cleanly for BOTH PocketTTS and Fred ElevenLabs v4', () => {
+    // PocketTTS hosts get smooth hyphenated phonetics + trap fixes
+    const pocketCities = prepareForTts(
+      'Sailing from Miami, USA to Nassau, Cozumel, Cartagena, Rio de Janeiro, Lisbon LX Factory, Barcelona Poblenou 22@, Amalfi, Santorini Oia and Fira, Reykjavik Hallgrimskirkja, Tokyo Golden Gai, and Sydney Circular Quay with Melbourne flat whites and conch fritters.',
+      'fantine',
+    );
+    expect(pocketCities).toContain('Miami, U S A');
+    expect(pocketCities).toContain('Nah-saw');
+    expect(pocketCities).toContain('Coz-oo-mel');
+    expect(pocketCities).toContain('Car-ta-hay-na');
+    expect(pocketCities).toContain('Ree-oh deh zha-nair-oh');
+    expect(pocketCities).toContain('L X Factory');
+    expect(pocketCities).toContain('Poh-bleh-noh twenty two at');
+    expect(pocketCities).toContain('Amalfi'); // never broken "ah mahl fee" -> "R. Marfi"!
+    expect(pocketCities).toContain('Santorini Eeya and Fee-rah');
+    expect(pocketCities).toContain('Rayk-ya-veek Hall-grims-keer-kah');
+    expect(pocketCities).toContain('Golden Guy');
+    expect(pocketCities).toContain('Circular Key');
+    expect(pocketCities).toContain('Melburn');
+    expect(pocketCities).toContain('conk fritters');
+
+    // Fred (ElevenLabs v4) keeps native fluent spellings for world cities ElevenLabs nails,
+    // while STILL fixing genuine pronunciation traps (Circular Quay, Oia, USA, LX Factory, Nassau, Cartagena, Reykjavik, Melbourne)
+    const fredCities = prepareForTts(
+      'Live from Miami, USA, Cozumel, Cartagena, Rio de Janeiro, Oia on Santorini, Reykjavik, Yokohama, and Sydney Circular Quay.',
+      'fred_elevenlabs',
+      { preserveLive: true },
+    );
+    expect(fredCities).toContain('Live from Miami, U S A');
+    expect(fredCities).toContain('Cozumel');
+    expect(fredCities).toContain('Car-ta-hay-na');
+    expect(fredCities).toContain('Rio de Janeiro');
+    expect(fredCities).toContain('Eeya on Santorini');
+    expect(fredCities).toContain('Rayk-ya-veek');
+    expect(fredCities).toContain('Yokohama');
+    expect(fredCities).toContain('Circular Key');
+
+    // Broadcast clock times & time zones expand cleanly (never PocketTTS "6.05 AMS" or raw "GMT+11"!)
+    const clockLine = prepareForTts(
+      'It is 6:05 AM EST in Miami, 10:00 PM AEDT in Sydney, 11:30 AM GMT+0 in Reykjavik, 8:45 PM GMT+9 in Tokyo, 3 PM ET on X Spaces, and check CT 131 AST parsing.',
+      'fantine',
+    );
+    expect(clockLine).toContain('six oh five A M Eastern Standard Time');
+    expect(clockLine).toContain('ten P M Australian Eastern Daylight Time');
+    expect(clockLine).toContain('eleven thirty A M Greenwich Mean Time');
+    expect(clockLine).toContain('eight forty five P M G M T plus nine');
+    expect(clockLine).toContain('three P M Eastern Time');
+    // Tech acronyms (Proxmox CT 131, AST) must NOT be corrupted outside clock context!
+    expect(clockLine).not.toContain('Central Time 131');
+    expect(clockLine).not.toContain('Atlantic Standard Time parsing');
   });
 });

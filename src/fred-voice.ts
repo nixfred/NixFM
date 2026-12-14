@@ -30,9 +30,9 @@ export const FRED_ELEVENLABS_DEFAULT_SIMILARITY = 0.78;
  *   -19.6 LUFS WAVs so Fred sits upfront & dead-even at ~-15.3 LUFS beside every host!)
  */
 export const FRED_CLOSE_MIC_MASTER_AF = [
-  'silenceremove=start_periods=1:start_silence=0.04:start_threshold=-45dB',
+  'silenceremove=start_periods=1:start_silence=0.04:start_threshold=-48dB',
   'areverse',
-  'silenceremove=start_periods=1:start_silence=0.09:start_threshold=-42dB',
+  'silenceremove=start_periods=1:start_silence=0.18:start_threshold=-52dB',
   'areverse',
   'highpass=f=85',
   'equalizer=f=120:t=q:w=1.2:g=1.2',
@@ -42,6 +42,7 @@ export const FRED_CLOSE_MIC_MASTER_AF = [
   'treble=g=3.2:f=6200:t=q:w=0.9',
   'loudnorm=I=-18.5:TP=-2.5:LRA=7',
   'aresample=24000',
+  'apad=pad_dur=0.14',
 ].join(',');
 
 export const FRED_CREW_HOST_INFO: HostInfo = {

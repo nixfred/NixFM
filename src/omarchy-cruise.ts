@@ -283,20 +283,59 @@ function formatZonedClock(now: Date, timeZone: string): {
   };
 }
 
+const SPOKEN_TZ_BY_IANA: Record<string, { standard: string; daylight?: string }> = {
+  'America/New_York': { standard: 'Eastern Standard Time', daylight: 'Eastern Daylight Time' },
+  'America/Nassau': { standard: 'Eastern Standard Time', daylight: 'Eastern Daylight Time' },
+  'America/Cancun': { standard: 'Eastern Standard Time' },
+  'America/Bogota': { standard: 'Colombia Time' },
+  'America/Sao_Paulo': { standard: 'Brasilia Time' },
+  'Africa/Johannesburg': { standard: 'South Africa Time' },
+  'Europe/Lisbon': { standard: 'Western European Time', daylight: 'Western European Summer Time' },
+  'Europe/Madrid': { standard: 'Central European Time', daylight: 'Central European Summer Time' },
+  'Europe/Rome': { standard: 'Central European Time', daylight: 'Central European Summer Time' },
+  'Europe/Athens': { standard: 'Eastern European Time', daylight: 'Eastern European Summer Time' },
+  'Atlantic/Reykjavik': { standard: 'Greenwich Mean Time' },
+  'Asia/Singapore': { standard: 'Singapore Standard Time' },
+  'Asia/Tokyo': { standard: 'Japan Standard Time' },
+  'Australia/Sydney': { standard: 'Australian Eastern Standard Time', daylight: 'Australian Eastern Daylight Time' },
+};
+
+export function formatSpokenPortTimeZone(ianaTz: string, rawTzAbbr: string): string {
+  const abbr = String(rawTzAbbr || '').trim();
+  const mapped = SPOKEN_TZ_BY_IANA[ianaTz];
+  if (mapped) {
+    if (mapped.daylight) {
+      const isDst =
+        /(?:DT|ST\b)/.test(abbr) && !/(?:EST|CST|MST|PST|AEST|JST|SGT|SAST|WET|CET|EET)\b/.test(abbr)
+        || (ianaTz === 'Australia/Sydney' && /GMT\+11|AEDT/i.test(abbr))
+        || (ianaTz === 'Europe/Lisbon' && /GMT\+1|WEST|BST/i.test(abbr))
+        || ((ianaTz === 'Europe/Madrid' || ianaTz === 'Europe/Rome') && /GMT\+2|CEST/i.test(abbr))
+        || (ianaTz === 'Europe/Athens' && /GMT\+3|EEST/i.test(abbr))
+        || ((ianaTz === 'America/New_York' || ianaTz === 'America/Nassau') && /EDT|GMT-4/i.test(abbr));
+      return isDst ? mapped.daylight : mapped.standard;
+    }
+    return mapped.standard;
+  }
+  return abbr || 'local time';
+}
+
 /**
  * Compute mathematically exact Atlanta Eastern time AND exact geographic IANA local time
- * (DST-accurate!) at any of the 14 SS Omarchy world cruise ports.
+ * (DST-accurate!) at any of the 14 SS Omarchy world cruise ports, using clean human broadcast
+ * time zone names (never raw machine offsets like GMT+11 or GMT-5).
  */
 export function getCruiseClockContext(now = new Date(), port?: CruisePort): CruiseClockContext {
   const et = formatZonedClock(now, 'America/New_York');
   const etSlot = getCruiseTimeSlotForHour(et.hour24);
-  const etLabel = `${et.label12} Eastern`;
+  const etSpokenTz = formatSpokenPortTimeZone('America/New_York', et.tzAbbr);
+  const etLabel = `${et.label12} ${etSpokenTz}`;
 
   const tz = port?.ianaTz || 'America/New_York';
   const loc = formatZonedClock(now, tz);
   const portLocalSlot = getCruiseTimeSlotForHour(loc.hour24);
+  const spokenPortTz = formatSpokenPortTimeZone(tz, loc.tzAbbr);
   const portLocalLabel = port
-    ? `${loc.label12} ${loc.tzAbbr} local time in ${port.city}`
+    ? `${loc.label12} ${spokenPortTz} local time in ${port.city}`
     : etLabel;
 
   return {
@@ -306,7 +345,7 @@ export function getCruiseClockContext(now = new Date(), port?: CruisePort): Crui
     portLocalHour: loc.hour24,
     portLocalSlot,
     portLocalLabel,
-    portTzAbbr: loc.tzAbbr,
+    portTzAbbr: spokenPortTz,
     isLateNight: etSlot === 'late-night',
     isPortLateNight: portLocalSlot === 'late-night',
   };
@@ -491,13 +530,18 @@ export class OmarchyCruiseScheduler {
       this.state.airedIds.push(episodeId);
     }
     if (this.state.airedIds.length >= CRUISE_EPISODES.length) {
+      // Voyage complete! Restart cleanly at Port 1 (Miami) for the next full voyage;
+      // every episode on Voyage #2+ is still generated 100% fresh with live clock, live weather, and live news!
       this.state.airedIds = [];
       this.state.voyageNumber += 1;
-    }
-    this.state.episodesAtCurrentPort += 1;
-    if (this.state.episodesAtCurrentPort >= 5) {
+      this.state.currentPortIdx = 0;
       this.state.episodesAtCurrentPort = 0;
-      this.state.currentPortIdx = (this.state.currentPortIdx + 1) % CRUISE_PORTS.length;
+    } else {
+      this.state.episodesAtCurrentPort += 1;
+      if (this.state.episodesAtCurrentPort >= 5) {
+        this.state.episodesAtCurrentPort = 0;
+        this.state.currentPortIdx = (this.state.currentPortIdx + 1) % CRUISE_PORTS.length;
+      }
     }
     await this.save();
   }
@@ -663,6 +707,7 @@ export function buildCruisePrompt(
     beatSheetBlock?: string;
     newsBrief?: CruiseNewsBrief | null;
     includesFred?: boolean;
+    voyageNumber?: number;
   } = {},
 ): { system: string; user: string } {
   const arc = ARC_BY_ID.get(ep.storyArcId);
@@ -729,7 +774,7 @@ ${fredBlock}
 SERIES BIBLE & LIVE WORLD STATE:
 - All 8 human NIX/FM hosts (Maya, Marcus, Stuart, Anna, Devon, Vera, Claire, Nora) AND Fred Nix himself are sailing around the world across 14 exotic ports aboard the SS Omarchy! ONLY LARRY got left behind ALL ALONE in Atlanta guarding hex and Proxmox VM 105.
 - Current Geographic Port: ${port.city}, ${port.country} (${port.landmark}). Local flavor: ${port.localDrink}, ${port.localFood}, ${port.ambientSound}.
-- EXACT GEOGRAPHIC LOCAL TIME ON DECK: ${clock.portLocalLabel}. (NEVER say we are broadcasting from an Atlanta studio!)
+- EXACT GEOGRAPHIC LOCAL TIME ON DECK: ${clock.portLocalLabel}. (Say times and time zones cleanly in plain spoken English like "ten thirty PM Australian Eastern Daylight Time" or "six oh five AM Eastern Standard Time" — NEVER read raw offsets like "GMT+11" or "GMT-5"! NEVER say we are broadcasting from an Atlanta studio!)${opts.voyageNumber && opts.voyageNumber > 1 ? `\n- WORLD TOUR ENCORE: This is Voyage #${opts.voyageNumber} of the SS Omarchy — generated 100% fresh right now with today's live weather, live local port clock, and today's breaking Omarchy news!` : ''}
 - ${weatherLine}
 - ${overServedNote}
 - ${larryAngerNote}
@@ -1050,6 +1095,7 @@ export async function buildOmarchyCruiseSegment(
       beatSheetBlock: beatSheet ? formatBeatSheetForPrompt(beatSheet) : '',
       newsBrief,
       includesFred: includeFred,
+      voyageNumber: scheduler.getState().voyageNumber,
     },
   );
 
@@ -1158,8 +1204,21 @@ export async function buildOmarchyCruiseSegment(
   const timeline: TranscriptLine[] = [];
   let cursorSec = 0;
   let pieceIdx = 0;
+  const TURN_GAP_SEC = 0.15;
 
   try {
+    // Generate a clean 150ms stereo breathing gap between spoken turns so consecutive speakers
+    // never step on each other's final consonant and Control Wall transcript timing stays exact.
+    const gapWav = join(workDir, 'turn-gap.wav');
+    const gapRes = await deps.runCmd([
+      'ffmpeg', '-y', '-v', 'error',
+      '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo',
+      '-t', String(TURN_GAP_SEC),
+      '-c:a', 'pcm_s16le',
+      gapWav,
+    ]);
+    const hasGapWav = gapRes.code === 0;
+
     for (const item of items) {
       if (item.kind === 'music' && musicTrack) {
         const musicWav = join(workDir, `piece-${String(pieceIdx++).padStart(3, '0')}-music.wav`);
@@ -1169,6 +1228,10 @@ export async function buildOmarchyCruiseSegment(
           musicWav,
         ]);
         if (clipRes.code === 0) {
+          if (wavPieces.length > 0 && hasGapWav) {
+            wavPieces.push(gapWav);
+            cursorSec += TURN_GAP_SEC;
+          }
           const dur = await deps.probeDuration(musicWav).catch(() => 11);
           wavPieces.push(musicWav);
           timeline.push({
@@ -1192,6 +1255,10 @@ export async function buildOmarchyCruiseSegment(
           '-af', 'aresample=44100,aformat=sample_fmts=s16:channel_layouts=stereo',
           normWav,
         ]);
+        if (wavPieces.length > 0 && hasGapWav) {
+          wavPieces.push(gapWav);
+          cursorSec += TURN_GAP_SEC;
+        }
         wavPieces.push(nr.code === 0 ? normWav : wavPath);
         timeline.push({
           speaker: item.turn.speaker,
@@ -1212,9 +1279,11 @@ export async function buildOmarchyCruiseSegment(
     await writeFile(concatList, wavPieces.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join('\n') + '\n');
     const outMp3 = join(outDir, `${id}.mp3`);
     const stagedMp3 = join(workDir, `${id}.mp3`);
+    // Append a clean 0.95s trailing studio breath AFTER loudnorm so Liquidsoap EOF / incoming
+    // Official Omarchy Radio music bumpers NEVER clip a host's or Fred's final sign-off!
     const enc = await deps.runCmd([
       'ffmpeg', '-y', '-f', 'concat', '-safe', '0', '-i', concatList,
-      '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11',
+      '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11,apad=pad_dur=0.95',
       '-c:a', 'libmp3lame', '-b:a', '192k', '-ar', '44100', '-ac', '2',
       '-f', 'mp3',
       stagedMp3,

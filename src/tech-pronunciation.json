@@ -6800,49 +6800,311 @@
     },
     {
       "term": "Reykjavik",
-      "spoken": "rake ya veek",
+      "spoken": "Rayk-ya-veek",
+      "elevenLabsSpoken": "Rayk-ya-veek",
       "caseSensitive": false,
       "category": "cruise"
     },
     {
       "term": "Cozumel",
-      "spoken": "ko zoo mel",
+      "spoken": "Coz-oo-mel",
+      "elevenLabsSpoken": "Cozumel",
       "caseSensitive": false,
       "category": "cruise"
     },
     {
       "term": "Cartagena",
-      "spoken": "car ta hay na",
+      "spoken": "Car-ta-hay-na",
+      "elevenLabsSpoken": "Car-ta-hay-na",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Rio de Janeiro",
+      "spoken": "Ree-oh deh zha-nair-oh",
+      "elevenLabsSpoken": "Rio de Janeiro",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Nassau",
+      "spoken": "Nah-saw",
+      "elevenLabsSpoken": "Nah-saw",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "USA",
+      "spoken": "U S A",
+      "caseSensitive": true,
+      "category": "cruise"
+    },
+    {
+      "term": "Circular Quay",
+      "spoken": "Circular Key",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Oia",
+      "spoken": "Eeya",
+      "caseSensitive": true,
+      "category": "cruise"
+    },
+    {
+      "term": "Fira",
+      "spoken": "Fee-rah",
+      "caseSensitive": true,
+      "category": "cruise"
+    },
+    {
+      "term": "Hallgrimskirkja",
+      "spoken": "Hall-grims-keer-kah",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Oaxaca",
+      "spoken": "Wah-hah-kah",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Getsemani",
+      "spoken": "Get-seh-mah-nee",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Poblenou",
+      "spoken": "Poh-bleh-noh",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "22@",
+      "spoken": "twenty two at",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "LX Factory",
+      "spoken": "L X Factory",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Golden Gai",
+      "spoken": "Golden Guy",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Melbourne",
+      "spoken": "Melburn",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Aussie",
+      "spoken": "Ozzy",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "conch",
+      "spoken": "conk",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Malecon",
+      "spoken": "Mah-leh-cone",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Palancar",
+      "spoken": "Pah-lahn-car",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Miradouro",
+      "spoken": "Mee-rah-doh-roo",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Junkanoo",
+      "spoken": "Junk-ah-noo",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Wynwood",
+      "spoken": "Winwood",
+      "elevenLabsSpoken": "Wynwood",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Ipanema",
+      "spoken": "Ee-pah-nay-mah",
+      "elevenLabsSpoken": "Ipanema",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Via Toledo",
+      "spoken": "Vee-ah Toh-lay-doh",
+      "elevenLabsSpoken": "Via Toledo",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "SkyPark",
+      "spoken": "Sky Park",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Lau Pa Sat",
+      "spoken": "Low Pah Saht",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Stellenbosch",
+      "spoken": "Stellen-bosh",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Pinotage",
+      "spoken": "Pee-no-tahzh",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "ginjinha",
+      "spoken": "zheen-zheen-yah",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "pasteis de nata",
+      "spoken": "pah-staysh deh nah-tah",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "pao de queijo",
+      "spoken": "pow deh kay-zho",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "picanha",
+      "spoken": "pee-kahn-yah",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Aguila",
+      "spoken": "Ah-gee-lah",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Assyrtiko",
+      "spoken": "Ah-seer-tee-koh",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "loukoumades",
+      "spoken": "loo-koo-mah-dehs",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "jamon",
+      "spoken": "hah-moan",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "kopi",
+      "spoken": "koh-pee",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Hainanese",
+      "spoken": "High-nah-neez",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "tonkotsu",
+      "spoken": "tahn-koht-soo",
+      "elevenLabsSpoken": "tonkotsu",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "yakitori",
+      "spoken": "yah-kee-tore-ee",
+      "elevenLabsSpoken": "yakitori",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Tahitian",
+      "spoken": "Tah-hee-shun",
+      "elevenLabsSpoken": "Tahitian",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Mai Tais",
+      "spoken": "My Ties",
+      "elevenLabsSpoken": "Mai Tais",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Mai Tai",
+      "spoken": "My Tie",
+      "elevenLabsSpoken": "Mai Tai",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "poisson cru",
+      "spoken": "pwah-sohn kroo",
       "caseSensitive": false,
       "category": "cruise"
     },
     {
       "term": "Copacabana",
-      "spoken": "ko pa ka bah na",
+      "spoken": "Ko-pa-ka-bah-na",
+      "elevenLabsSpoken": "Copacabana",
       "caseSensitive": false,
       "category": "cruise"
     },
     {
       "term": "Akihabara",
-      "spoken": "ah kee ha bah ra",
+      "spoken": "Ah-kee-ha-bah-ra",
+      "elevenLabsSpoken": "Akihabara",
       "caseSensitive": false,
       "category": "cruise"
     },
     {
       "term": "Yokohama",
-      "spoken": "yo ko hah ma",
-      "caseSensitive": false,
-      "category": "cruise"
-    },
-    {
-      "term": "Santorini",
-      "spoken": "san toe ree nee",
-      "caseSensitive": false,
-      "category": "cruise"
-    },
-    {
-      "term": "Amalfi",
-      "spoken": "ah mahl fee",
+      "spoken": "Yo-ko-ha-ma",
+      "elevenLabsSpoken": "Yokohama",
       "caseSensitive": false,
       "category": "cruise"
     },
@@ -6853,8 +7115,16 @@
       "category": "cruise"
     },
     {
+      "term": "izakayas",
+      "spoken": "ee-zah-kah-yas",
+      "elevenLabsSpoken": "izakayas",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
       "term": "izakaya",
-      "spoken": "ee zah kah ya",
+      "spoken": "ee-zah-kah-ya",
+      "elevenLabsSpoken": "izakaya",
       "caseSensitive": false,
       "category": "cruise"
     },
