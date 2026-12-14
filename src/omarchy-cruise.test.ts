@@ -11,7 +11,9 @@ import {
   decodeWmoWeatherCode,
   getCruiseClockContext,
   getCruiseTimeSlotForHour,
+  guardCruiseSpeakerIdentity,
   OmarchyCruiseScheduler,
+  rewriteEpisodeForFredCoLead,
   sanitizeCruiseSpokenLine,
 } from './omarchy-cruise.ts';
 import { prepareForTts } from './pronunciation.ts';
@@ -182,6 +184,35 @@ describe('The Omarchy World Cruise 2.0 (5 Big Arcs, 12 Parody Celebs, Exact IANA
       expect(secondPick.episode.id).not.toBe(firstPick.episode.id);
     } finally {
       await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('Fred co-lead speaker identity rewrite, post-parse guard, and male parody celeb voice sanity', () => {
+    const oc145 = CRUISE_EPISODES.find((e) => e.code === 'OC-145')!;
+    expect(oc145).toBeTruthy();
+    const rewritten = rewriteEpisodeForFredCoLead(oc145, oc145.hosts[1]!);
+    expect(rewritten.hosts).toContain('Fred');
+    expect(rewritten.hosts).not.toContain(oc145.hosts[1]!);
+    expect(rewritten.premise).not.toMatch(new RegExp(`\\b${oc145.hosts[1]!}\\b`, 'i'));
+
+    // Guard catches vocative self-address ("It is a vulnerability, Marcus" spoken by Marcus to Fred -> "Fred")
+    expect(
+      guardCruiseSpeakerIdentity('It is a vulnerability, Marcus, and you are seeing things.', 'Marcus', 'Fred', 'Claire'),
+    ).toBe('It is a vulnerability, Fred, and you are seeing things.');
+
+    // Guard catches Fred accidentally calling Marcus by the replaced host's name ("Claire" -> "Marcus")
+    expect(
+      guardCruiseSpeakerIdentity('You are being so dramatic, Claire, it is just a toaster.', 'Fred', 'Marcus', 'Claire'),
+    ).toBe('You are being so dramatic, Marcus, it is just a toaster.');
+
+    // Guard catches leading vocative self-address ("Hey Marcus, ..." spoken by Marcus -> "Hey Fred, ...")
+    expect(
+      guardCruiseSpeakerIdentity('Hey Marcus, check out this rum cake.', 'Marcus', 'Fred', 'Claire'),
+    ).toBe('Hey Fred, check out this rum cake.');
+
+    // All 12 male parody celebs must have non-female voices (no _f suffix!)
+    for (const c of CRUISE_PARODY_CELEBS) {
+      expect(c.accentVoice.endsWith('_f')).toBe(false);
     }
   });
 });

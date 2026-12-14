@@ -679,7 +679,7 @@ export function buildCruisePrompt(
     : `ANGRY LARRY RUNNING GAG: Ruthlessly tease Larry for being left behind ALL ALONE in Atlanta chained to hex while all 8 hosts AND Fred Nix party across ${port.city}! ("${ep.larryRoastLine}")`;
 
   const fredBlock = opts.includesFred
-    ? `\n${FRED_CREW_PERSONA_BLOCK}\n- FRED CO-LEAD RULE FOR THIS EPISODE: HOST2 IS FRED NIX! Give HOST2 (Fred) AT LEAST 6 to 8 meaty, funny, substantive turns (roughly HALF of the entire episode's spoken words!). Let Fred lead the Omarchy/tech news take, trade direct banter with HOST1${castLines.slot3 ? ` and ${castLines.slot3.name}` : ''}, roast Larry back in Atlanta, and deliver a killer wrap-up — NEVER sideline Fred to a 1-or-2-line cameo!\n`
+    ? `\n${FRED_CREW_PERSONA_BLOCK}\n- FRED CO-LEAD RULE FOR THIS EPISODE: ${castLines.slot2.tag} IS FRED NIX! Give ${castLines.slot2.tag} (Fred) AT LEAST 6 to 8 meaty, funny, substantive turns (roughly HALF of the entire episode's spoken words!). Let Fred lead the Omarchy/tech news take, trade direct banter with ${castLines.slot1.name}${castLines.slot3 ? ` and ${castLines.slot3.name}` : ''}, roast Larry back in Atlanta, and deliver a killer wrap-up — NEVER sideline Fred to a 1-or-2-line cameo, and NEVER call Fred by any other host's name!\n`
     : '';
   const newsBlock = opts.newsBrief
     ? `LIVE OMARCHY & TECH NEWS BRIEFING TO WEAVE IN FROM THE SHIP DECK:
@@ -714,10 +714,17 @@ ${opts.newsBrief.facts.slice(0, 4).map((f) => `  * ${f}`).join('\n')}
     ...(castLines.slot3 ? [castLines.slot3.tag] : []),
   ];
 
+  const onMicNames = [
+    castLines.slot1.name,
+    castLines.slot2.name,
+    ...(castLines.slot3 ? [castLines.slot3.name] : []),
+  ];
+
   const system = `You are writing a wildly entertaining, razor-sharp, unhinged-in-the-best-way live radio remote broadcast for NIX/FM's flagship global series: "NIX/FM AT SEA: THE OMARCHY WORLD CRUISE" aboard the SS Omarchy!
 
-CAST ON MIC:
+CAST ON MIC (ONLY THESE SPEAKERS ARE PRESENT — ADDRESS EACH OTHER BY THEIR EXACT NAME BELOW!):
 ${castRoster}
+- HARD SPEAKER-IDENTITY RULE: There are ONLY ${onMicNames.length} voices on mic right now: ${onMicNames.join(', ')}. NEVER call ${castLines.slot2.name} by ${castLines.slot1.name}'s name or any absent host's name! NEVER call ${castLines.slot1.name} by ${castLines.slot2.name}'s name or any absent host's name! ${castLines.slot1.name} speaks ONLY on ${castLines.slot1.tag}: lines and addresses ${castLines.slot2.name} as "${castLines.slot2.name}". ${castLines.slot2.name} speaks ONLY on ${castLines.slot2.tag}: lines and addresses ${castLines.slot1.name} as "${castLines.slot1.name}".
 ${fredBlock}
 SERIES BIBLE & LIVE WORLD STATE:
 - All 8 human NIX/FM hosts (Maya, Marcus, Stuart, Anna, Devon, Vera, Claire, Nora) AND Fred Nix himself are sailing around the world across 14 exotic ports aboard the SS Omarchy! ONLY LARRY got left behind ALL ALONE in Atlanta guarding hex and Proxmox VM 105.
@@ -803,6 +810,74 @@ export function sanitizeCruiseSpokenLine(raw: string, speakerNames: string[] = [
   return stripLeadingMeta(cleanDisplay(stripLeadingMeta(String(raw || ''))));
 }
 
+/**
+ * When Fred Nix steps into an episode as primary co-lead replacing an original host (e.g. Claire),
+ * rewrite every mention of that replaced host across the episode prompt fields -> "Fred" so the
+ * LLM never confuses Fred with the absent host or swaps the two hosts' identities!
+ */
+export function rewriteEpisodeForFredCoLead(
+  ep: CruiseEpisodeSpec,
+  replacedHostName: string,
+): CruiseEpisodeSpec {
+  const cleanReplaced = String(replacedHostName || '').trim();
+  if (!cleanReplaced || cleanReplaced.toLowerCase() === 'fred') return ep;
+  const esc = cleanReplaced.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`\\b${esc}\\b`, 'gi');
+  const swap = (s: string) => s.replace(re, 'Fred');
+  return {
+    ...ep,
+    hosts: ep.hosts.map((h) => (h.toLowerCase() === cleanReplaced.toLowerCase() ? 'Fred' : h)),
+    overServedHosts: ep.overServedHosts.map((h) => (h.toLowerCase() === cleanReplaced.toLowerCase() ? 'Fred' : h)),
+    title: swap(ep.title),
+    premise: swap(ep.premise),
+    openingHook: swap(ep.openingHook),
+    keyBeats: ep.keyBeats.map(swap),
+    gimmickCue: swap(ep.gimmickCue),
+    larryRoastLine: swap(ep.larryRoastLine),
+  };
+}
+
+/**
+ * Deterministic post-parse speaker-identity guard:
+ * 1. If a speaker addresses THEMSELVES in 2nd-person vocative (e.g. Marcus saying
+ *    "It is a vulnerability, Marcus" while talking to Fred), rewrite to their co-host's name.
+ * 2. If a speaker addresses a replaced/absent host (e.g. Fred calling Marcus "Claire" after
+ *    Fred took Claire's chair), rewrite cleanly to the actual on-mic partner!
+ */
+export function guardCruiseSpeakerIdentity(
+  text: string,
+  speakerName: string,
+  partnerName: string,
+  replacedHostName?: string,
+): string {
+  let out = String(text || '');
+  const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const spkFirst = speakerName.trim().split(/\s+/)[0] || '';
+  const partnerFirst = partnerName.trim().split(/\s+/)[0] || '';
+  const repFirst = (replacedHostName || '').trim().split(/\s+/)[0] || '';
+
+  // 1. Replace any vocative/direct-address mention of the replaced absent host
+  if (repFirst && repFirst.toLowerCase() !== spkFirst.toLowerCase() && repFirst.toLowerCase() !== partnerFirst.toLowerCase()) {
+    const repRe = new RegExp(`\\b${esc(repFirst)}\\b`, 'gi');
+    const target = spkFirst.toLowerCase() === 'fred' ? partnerFirst : 'Fred';
+    out = out.replace(repRe, target);
+  }
+
+  // 2. Fix vocative self-address (e.g. Marcus saying "Come on, Marcus," or "Listen Marcus," or "vulnerability, Marcus.")
+  if (spkFirst && partnerFirst && spkFirst.toLowerCase() !== partnerFirst.toLowerCase()) {
+    const sf = esc(spkFirst);
+    // Trailing or mid-sentence vocative: ", Marcus," / ", Marcus." / ", Marcus!" / ", Marcus?"
+    out = out.replace(new RegExp(`(,\\s*)${sf}(?=\\s*[,!.?]|$)`, 'gi'), `$1${partnerFirst}`);
+    // Leading vocative: "Marcus, you..." / "Hey Marcus," / "Listen Marcus," / "Wait Marcus,"
+    out = out.replace(
+      new RegExp(`^((?:hey|listen|wait|look|come on|seriously|honestly|relax|trust me|oh)\\s+)?${sf}(,\\s*)`, 'i'),
+      `$1${partnerFirst}$2`,
+    );
+  }
+
+  return out;
+}
+
 export async function buildOmarchyCruiseSegment(
   seq: number,
   scheduler: OmarchyCruiseScheduler,
@@ -826,15 +901,15 @@ export async function buildOmarchyCruiseSegment(
       }
     : scheduler.peekNextEpisode(new Date(), opts.preferredFormat);
 
-  const { episode: ep, port } = picked;
+  const { episode: rawEp, port } = picked;
   const clock = getCruiseClockContext(new Date(), port);
   const weather = await fetchLivePortWeather(port);
   const recentCallbacks = scheduler.getRecentCallbacks(4);
   const ts = Date.now();
   const idPrefix = opts.priorityPrefix || String(seq).padStart(6, '0');
-  const id = `${idPrefix}-talk-cruise-${ep.code.toLowerCase()}-${ts}`;
+  const id = `${idPrefix}-talk-cruise-${rawEp.code.toLowerCase()}-${ts}`;
   const outDir = opts.outDir || deps.queueDir;
-  const workDir = join(deps.tmpDir, `cruise-${ep.code.toLowerCase()}-${ts}`);
+  const workDir = join(deps.tmpDir, `cruise-${rawEp.code.toLowerCase()}-${ts}`);
   await mkdir(workDir, { recursive: true });
 
   const resolveHost = (name: string, fallbackName: string): { name: string; voice: string } => {
@@ -845,82 +920,93 @@ export async function buildOmarchyCruiseSegment(
     return first ? { name: first.name, voice: first.voice } : { name: 'Devon', voice: 'paul' };
   };
 
-  const h1 = resolveHost(ep.hosts[0] || 'Devon', 'Devon');
-  const h2 = resolveHost(ep.hosts[1] || 'Maya', 'Maya');
+  // Permanent Team Member Fred Nix (ElevenLabs v4): automatically joins EVERY 3rd segment aboard the ship
+  // ALWAYS cast as primary co-lead (never buried as a minor cameo!) so Fred owns 45-55% of his episodes!
+  let includeFred = false;
+  if (deps.fredCrewScheduler) {
+    await deps.fredCrewScheduler.load();
+    includeFred = deps.fredCrewScheduler.isCrewDropDue();
+  }
 
-  // Dynamic 3-speaker casting: supports local accented guests, Beginner vs Expert pairs,
-  // Parody Tech Celebrities, Drunk Ship-Goer Crashers, and Furious Larry Starlink Hijacks!
-  let slot1 = { tag: 'HOST1' as const, name: h1.name, voice: h1.voice, role: 'SS Omarchy host on deck' };
-  let slot2 = {
-    tag: 'HOST2' as const,
-    name: h2.name,
-    voice: h2.voice,
-    role: ep.includesLarryStarlink
-      ? 'Furious Larry dialing in over Starlink from Fred’s Atlanta rack room'
-      : 'SS Omarchy co-host',
-  };
-  let slot3: { tag: 'GUEST1' | 'GUEST2'; name: string; voice: string; role: string } | undefined;
+  const h1 = resolveHost(rawEp.hosts[0] || 'Devon', 'Devon');
+  const h2 = resolveHost(rawEp.hosts[1] || 'Maya', 'Maya');
+  const replacedHostName = includeFred ? h2.name : '';
+  const ep = includeFred ? rewriteEpisodeForFredCoLead(rawEp, replacedHostName) : rawEp;
 
-  if (ep.format === 'beginner-vs-expert' && ep.guestName && ep.guestAccentVoice?.includes('|')) {
+  const toTag = (name: string, fallback: string) =>
+    name.split(/\s+/)[0]!.replace(/[^A-Za-z0-9]/g, '').toUpperCase() || fallback;
+
+  // Dynamic 3-speaker casting using REAL UPPERCASE SPEAKER NAMES (e.g. MARCUS:, FRED:, BENSON:)
+  // instead of opaque HOST1:/HOST2: tags so the LLM NEVER swaps or misaddresses speakers!
+  let slot1 = { tag: toTag(h1.name, 'HOST1'), name: h1.name, voice: h1.voice, role: 'SS Omarchy host on deck' };
+  let slot2 = includeFred
+    ? {
+        tag: 'FRED',
+        name: FRED_CREW_HOST_INFO.name,
+        voice: FRED_CREW_HOST_INFO.voice,
+        role: FRED_CREW_HOST_INFO.role,
+      }
+    : {
+        tag: toTag(h2.name, 'HOST2'),
+        name: h2.name,
+        voice: h2.voice,
+        role: ep.includesLarryStarlink
+          ? 'Furious Larry dialing in over Starlink from Atlanta'
+          : 'SS Omarchy co-host',
+      };
+  let slot3: { tag: string; name: string; voice: string; role: string } | undefined;
+
+  if (!includeFred && ep.format === 'beginner-vs-expert' && ep.guestName && ep.guestAccentVoice?.includes('|')) {
     const [bName, eName] = ep.guestName.split(/\s+vs\s+/i);
     const [bVoice, eVoice] = ep.guestAccentVoice.split('|');
+    const bn = (bName || 'Guest Rookie').trim();
+    const en = (eName || 'Guest Expert').trim();
     slot2 = {
-      tag: 'GUEST1' as any,
-      name: (bName || 'Guest Rookie').trim(),
+      tag: toTag(bn, 'GUEST1'),
+      name: bn,
       voice: (bVoice || port.accentVoiceF).trim(),
       role: 'Omarchy Beginner passenger onstage',
     };
     slot3 = {
-      tag: 'GUEST2',
-      name: (eName || 'Guest Expert').trim(),
+      tag: toTag(en, 'GUEST2'),
+      name: en,
       voice: (eVoice || port.accentVoiceM).trim(),
       role: 'Seasoned Omarchy Expert passenger onstage',
     };
-  } else if (ep.guestName && ep.guestAccentVoice) {
+  } else if (ep.guestName && ep.guestAccentVoice && !ep.guestAccentVoice.includes('|')) {
     slot3 = {
-      tag: 'GUEST1',
+      tag: toTag(ep.guestName, 'GUEST1'),
       name: ep.guestName,
       voice: ep.guestAccentVoice,
       role: ep.guestRole || `Local ${port.city} Omarchy guest`,
     };
   } else if (ep.gimmickType === 'angry-larry-hijack' && !ep.includesLarryStarlink) {
     slot3 = {
-      tag: 'GUEST1',
+      tag: 'LARRY',
       name: 'Larry (Atlanta Starlink)',
       voice: deps.larryVoice,
-      role: 'Furious Larry breaking in uninvited over Starlink from Atlanta because he was left behind with Fred',
+      role: 'Furious Larry breaking in uninvited over Starlink from Atlanta because he was left behind alone',
     };
   } else if (ep.parodyCeleb) {
+    const cName = ep.parodyCeleb.name.split(' (')[0]!;
     slot3 = {
-      tag: 'GUEST1',
-      name: ep.parodyCeleb.name.split(' (')[0]!,
+      tag: toTag(cName, 'GUEST1'),
+      name: cName,
       voice: ep.parodyCeleb.accentVoice,
       role: `Parody tech celeb (${ep.parodyCeleb.basedOn}) crashing the deck broadcast`,
     };
   } else if (ep.drunkCrasher) {
     slot3 = {
-      tag: 'GUEST1',
+      tag: toTag(ep.drunkCrasher.name, 'GUEST1'),
       name: ep.drunkCrasher.name,
       voice: 'cruise_dj_hype',
       role: `Loud over-served cruise passenger (${ep.drunkCrasher.vibe}) grabbing the live mic`,
     };
   }
 
-  // Permanent Team Member Fred Nix (ElevenLabs v4): automatically joins EVERY 3rd segment aboard the ship
-  // ALWAYS cast as primary co-lead HOST2 (never buried as a minor cameo!) so Fred owns 45-55% of his episodes!
-  let includeFred = false;
-  if (deps.fredCrewScheduler) {
-    await deps.fredCrewScheduler.load();
-    includeFred = deps.fredCrewScheduler.isCrewDropDue();
-  }
-  if (includeFred) {
-    slot2 = {
-      tag: 'HOST2',
-      name: FRED_CREW_HOST_INFO.name,
-      voice: FRED_CREW_HOST_INFO.voice,
-      role: FRED_CREW_HOST_INFO.role,
-    };
-  }
+  // Ensure distinct tags even if two speakers share a first word
+  if (slot2.tag === slot1.tag) slot2.tag = 'HOST2';
+  if (slot3 && (slot3.tag === slot1.tag || slot3.tag === slot2.tag)) slot3.tag = 'GUEST1';
 
   const [musicTrack, newsBrief] = await Promise.all([
     ep.playsOmarchyMusic && deps.pickOmarchyMusicTrack
@@ -982,10 +1068,38 @@ export async function buildOmarchyCruiseSegment(
   let hasMusicDrop = false;
 
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const speakerMap: Array<{ re: RegExp; slot: ParsedCruiseTurn['slot']; name: string; voice: string; speaker: 'host1' | 'host2' }> = [
-    { re: new RegExp(`^(?:${slot1.tag}|${esc(slot1.name)})\\s*:\\s*(.+)$`, 'i'), slot: 'HOST1', name: slot1.name, voice: slot1.voice, speaker: 'host1' },
-    { re: new RegExp(`^(?:${slot2.tag}|${esc(slot2.name)})\\s*:\\s*(.+)$`, 'i'), slot: slot2.tag === 'HOST2' ? 'HOST2' : 'GUEST1', name: slot2.name, voice: slot2.voice, speaker: 'host2' },
-    ...(slot3 ? [{ re: new RegExp(`^(?:${slot3.tag}|${esc(slot3.name)}|${esc(slot3.name.split(' ')[0]!)})\\s*:\\s*(.+)$`, 'i'), slot: slot3.tag, name: slot3.name, voice: slot3.voice, speaker: 'host2' as const }] : []),
+  const speakerMap: Array<{ re: RegExp; slot: ParsedCruiseTurn['slot']; name: string; voice: string; speaker: 'host1' | 'host2'; partner: string }> = [
+    {
+      re: new RegExp(`^(?:\\*{0,2})(?:${esc(slot1.tag)}|HOST\\s*1|${esc(slot1.name)})(?:\\*{0,2})\\s*:\\s*(.+)$`, 'i'),
+      slot: 'HOST1',
+      name: slot1.name,
+      voice: slot1.voice,
+      speaker: 'host1',
+      partner: slot2.name,
+    },
+    {
+      re: new RegExp(`^(?:\\*{0,2})(?:${esc(slot2.tag)}|HOST\\s*2|${esc(slot2.name)})(?:\\*{0,2})\\s*:\\s*(.+)$`, 'i'),
+      slot: 'HOST2',
+      name: slot2.name,
+      voice: slot2.voice,
+      speaker: 'host2',
+      partner: slot1.name,
+    },
+    ...(slot3
+      ? [
+          {
+            re: new RegExp(
+              `^(?:\\*{0,2})(?:${esc(slot3.tag)}|GUEST\\s*[12]|${esc(slot3.name)}|${esc(slot3.name.split(' ')[0]!)})(?:\\*{0,2})\\s*:\\s*(.+)$`,
+              'i',
+            ),
+            slot: 'GUEST1' as const,
+            name: slot3.name,
+            voice: slot3.voice,
+            speaker: 'host2' as const,
+            partner: slot1.name,
+          },
+        ]
+      : []),
   ];
 
   for (const line of rawLines) {
@@ -997,7 +1111,9 @@ export async function buildOmarchyCruiseSegment(
     for (const sp of speakerMap) {
       const m = sp.re.exec(line);
       if (m?.[1]) {
-        const cleaned = deps.scrubPrices(sanitizeCruiseSpokenLine(m[1], hostList));
+        const sanitized = sanitizeCruiseSpokenLine(m[1], hostList);
+        const identitySafe = guardCruiseSpeakerIdentity(sanitized, sp.name, sp.partner, replacedHostName);
+        const cleaned = deps.scrubPrices(identitySafe);
         if (cleaned.length >= 6) {
           items.push({
             kind: 'turn',
