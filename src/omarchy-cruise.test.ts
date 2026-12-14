@@ -29,9 +29,19 @@ describe('The Omarchy World Cruise 2.0 (5 Big Arcs, 12 Parody Celebs, Exact IANA
     const ids = new Set(CRUISE_EPISODES.map((e) => e.id));
     const titles = new Set(CRUISE_EPISODES.map((e) => e.title));
     const roasts = new Set(CRUISE_EPISODES.map((e) => e.larryRoastLine));
+    const cues = new Set(CRUISE_EPISODES.map((e) => e.gimmickCue));
     expect(ids.size).toBe(200);
     expect(titles.size).toBe(200);
     expect(roasts.size).toBe(200);
+    // Every single one of the 200 episodes MUST have its own unique gimmick bit (zero copy-pasted $600/$640 receipts!)
+    expect(cues.size).toBe(200);
+    for (const ep of CRUISE_EPISODES) {
+      expect(ep.gimmickCue).not.toMatch(/\$(?:600|640)|bar tab|seafood tower|receipt/i);
+    }
+    const activeCelebs = new Set(CRUISE_EPISODES.map((e) => e.parodyCeleb?.id).filter(Boolean));
+    const activeCrashers = new Set(CRUISE_EPISODES.map((e) => e.drunkCrasher?.name).filter(Boolean));
+    expect(activeCelebs.size).toBe(12);
+    expect(activeCrashers.size).toBe(8);
 
     for (const p of CRUISE_PORTS) {
       expect(p.ianaTz.includes('/')).toBe(true);

@@ -509,6 +509,8 @@ export class OmarchyCruiseScheduler {
 
     const activePort = this.getCurrentPort();
     const clock = getCruiseClockContext(now, activePort);
+    const recentGimmicks = new Set(this.state.recentCallbacks.slice(-2).map((c) => c.gimmickType));
+    const recentArcs = new Set(this.state.recentCallbacks.slice(-2).map((c) => c.arcTitle));
 
     const scoreEpisode = (ep: CruiseEpisodeSpec): number => {
       let score = 0;
@@ -519,6 +521,9 @@ export class OmarchyCruiseScheduler {
       if (ep.timeSlot === clock.portLocalSlot) score += 35;
       if (clock.isLateNight && (ep.format === 'overserved-night' || ep.format === 'deck-party')) score += 45;
       if (this.state.lastFormat && ep.format !== this.state.lastFormat) score += 28;
+      // Keep back-to-back segments rotating across distinct gimmick categories and story arcs!
+      if (recentGimmicks.has(ep.gimmickType)) score -= 34;
+      if (ep.storyArcTitle && recentArcs.has(ep.storyArcTitle)) score -= 26;
       if (!clock.isLateNight && !clock.isPortLateNight && ep.format === 'overserved-night') score -= 80;
       score += Math.max(0, 10 - (ep.epNum % 10)) * 0.2;
       return score;
@@ -824,6 +829,7 @@ SERIES BIBLE & LIVE WORLD STATE (HARD CANONICAL TRUTH — NEVER CONTRADICT!):
 - ACTIVE SEASON STORY ARC (${ep.storyArcTitle}, Chapter ${ep.storyArcChapter}): ${arc?.summary || ''}
   Current Arc Beat: ${ep.storyArcMilestone}
 - MANDATORY WILD GIMMICK (${ep.gimmickType}): ${effectiveGimmickCue}
+- RETIRED OVERPLAYED GAGS (BANNED): NEVER drop a $600 or $640 bar-tab receipt, seafood tower receipt, blockchain ice-bucket pitch, or 6-foot seagull swell — play THIS episode's fresh gimmick cleanly!
 ${celebNote ? `- ${celebNote}` : ''}
 ${newsBlock ? `- ${newsBlock}` : ''}
 ${callbackList ? `- RECENT VOYAGE CALLBACKS (weave at least one natural callback!):\n${callbackList}` : `- VOYAGE CALLBACK SEED: ${ep.callbackRef}`}
