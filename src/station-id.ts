@@ -6,7 +6,7 @@
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildCanonicalFactAnchor, factCheckScriptTurns, type FactCheckLlmFn } from './fact-check.ts';
-import { buildLiveCruiseUndertonePrompt } from './omarchy-cruise.ts';
+import { buildLiveCruiseUndertonePrompt, isOmarchyCruiseEnabled, readLiveCruisePublicStatus } from './omarchy-cruise.ts';
 import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
 import type { HostInfo, SegmentMeta, TranscriptLine } from './producer.ts';
 import type { SegmentArtRequest, SegmentArtResult } from './segment-art.ts';
@@ -168,10 +168,21 @@ export async function buildStationIdSegment(
 ): Promise<SegmentMeta> {
   const id = `${String(seq).padStart(6, '0')}-stationid-${Date.now()}`;
   const timeInfo = getEtTimeParts(deps.timeOffsetMin);
-  const weather = await fetchAtlantaWeather();
+  const cruiseActive = isOmarchyCruiseEnabled();
+  const cruiseStatus = cruiseActive ? await readLiveCruisePublicStatus(deps.stateDir).catch(() => null) : null;
+  const weather = cruiseActive ? null : await fetchAtlantaWeather();
   const cruiseUndertone = await buildLiveCruiseUndertonePrompt(deps.stateDir, { segmentKind: 'station-id' }).catch(() => '');
 
-  const system = `You are writing a crisp, ultra-cool 12-to-18-second Top-of-the-Hour FM Station ID for NIX/FM (radio.nixfred.com).
+  const system = cruiseActive && cruiseStatus
+    ? `You are writing a crisp, ultra-cool 12-to-18-second Top-of-the-Hour FM Station ID for NIX/FM (radio.nixfred.com) broadcasting 100% from aboard the SS Omarchy World Cruise!
+Write 2 to 3 punchy spoken sentences (35 to 55 words total) read by one confident FM voice.
+MUST include:
+1. Open directly with "Live from the Omarchy Cruise aboard the SS Omarchy in ${cruiseStatus.port.city}, ${cruiseStatus.port.country}..."!
+2. Announce the SS Omarchy's real local time (${cruiseStatus.port.localTime.split(' local')[0]}) and real live weather (${cruiseStatus.port.weather.tempF} degrees Fahrenheit, ${cruiseStatus.port.weather.condition}).
+3. Station callout: NIX/FM at radio.nixfred.com (nonstop Omarchy, Linux, and local-AI talk across 200 world cruise episodes).
+4. NEVER say we are in an Atlanta studio! Output plain spoken text only. No markdown, no labels, no stage directions, no quotes.
+${cruiseUndertone}`
+    : `You are writing a crisp, ultra-cool 12-to-18-second Top-of-the-Hour FM Station ID for NIX/FM (radio.nixfred.com).
 Write 2 to 3 punchy spoken sentences (35 to 55 words total) read by one confident FM voice.
 MUST include:
 1. Station callout: NIX/FM at radio.nixfred.com (nonstop tech, Linux, Omarchy, and AI talk from the Nix Universe).
@@ -180,7 +191,16 @@ MUST include:
 4. Keep it sleek, modern cyberpunk FM radio — zero cheesy radio clichés, zero "wild"/"terrifying"/"insane".
 ${cruiseUndertone ? `${cruiseUndertone}\n` : ''}Output plain spoken text only. No markdown, no labels, no stage directions, no quotes.`;
 
-  const user = `${buildCanonicalFactAnchor()}
+  const user = cruiseActive && cruiseStatus
+    ? `${buildCanonicalFactAnchor()}
+
+SHIP PORT: ${cruiseStatus.port.city}, ${cruiseStatus.port.country} (SS Omarchy Episode ${cruiseStatus.airedCount}/${cruiseStatus.totalScripts})
+PORT LOCAL TIME: ${cruiseStatus.port.localTime}
+PORT LIVE WEATHER: ${cruiseStatus.port.weather.spokenSummary}
+UPCOMING EVENT NOTE: ${timeInfo.sundaySpaceNote || 'none'}
+
+Write the crisp 12-to-18-second SS Omarchy Cruise Station ID now (NO Atlanta studio references!).`
+    : `${buildCanonicalFactAnchor()}
 
 TIME: ${timeInfo.weekday}, ${timeInfo.spokenHour}
 ATLANTA WEATHER: ${weather || 'unavailable (skip weather smoothly)'}
@@ -192,10 +212,14 @@ Write the crisp 12-to-18-second Station ID now.`;
   try {
     script = mixUpOverusedAdjectives(cleanDisplay(await deps.ollamaChat(system, user, 220)));
   } catch {
-    script = `You are locked into NIX/FM at radio.nixfred.com. It is ${timeInfo.spokenHour}${weather ? `, sitting at ${weather}` : ''}. ${timeInfo.sundaySpaceNote || 'Stay tuned for nonstop Linux, Omarchy, and AI talk.'}`;
+    script = cruiseActive && cruiseStatus
+      ? `Live from the Omarchy Cruise aboard the SS Omarchy in ${cruiseStatus.port.city}! It is ${cruiseStatus.port.localTime.split(' local')[0]} with ${cruiseStatus.port.weather.tempF} degrees and ${cruiseStatus.port.weather.condition}. You are locked into NIX/FM at radio.nixfred.com.`
+      : `You are locked into NIX/FM at radio.nixfred.com. It is ${timeInfo.spokenHour}${weather ? `, sitting at ${weather}` : ''}. ${timeInfo.sundaySpaceNote || 'Stay tuned for nonstop Linux, Omarchy, and AI talk.'}`;
   }
   if (script.length < 30) {
-    script = `You are locked into NIX/FM at radio.nixfred.com. It is ${timeInfo.spokenHour}${weather ? ` with ${weather}` : ''}. ${timeInfo.sundaySpaceNote || 'Nonstop Linux, Omarchy, and AI talk keeps rolling right now.'}`;
+    script = cruiseActive && cruiseStatus
+      ? `Live from the Omarchy Cruise aboard the SS Omarchy in ${cruiseStatus.port.city}, ${cruiseStatus.port.weather.tempF} degrees and ${cruiseStatus.port.weather.condition}. Nonstop Omarchy and AI radio rolls on at radio.nixfred.com.`
+      : `You are locked into NIX/FM at radio.nixfred.com. It is ${timeInfo.spokenHour}${weather ? ` with ${weather}` : ''}. ${timeInfo.sundaySpaceNote || 'Nonstop Linux, Omarchy, and AI talk keeps rolling right now.'}`;
   }
   const sidFc = await factCheckScriptTurns({
     turns: [{ speaker: 'announcer', name: voiceHost.name, text: script }],
@@ -223,14 +247,26 @@ Write the crisp 12-to-18-second Station ID now.`;
             : 'deep midnight neon glow over the Atlanta skyline';
     const artPromise = deps.generateArt
       ? deps
-          .generateArt({
-            segmentId: id,
-            title: `NIX/FM Station ID (${timeInfo.spokenHour.replace(/ P M/, ' PM').replace(/ A M/, ' AM')})`,
-            subtitle: weather ? `Top of the Hour · ${weather}` : 'Top of the Hour · Atlanta, GA',
-            topicSummary: `Wide architectural glass radio broadcast booth overlooking ${skyMood}${weather ? ` with ${weather}` : ''}, glowing emerald-mint radio transmitter tower beacon and warm illuminated mixing console in foreground`,
-            sourceUrl: 'https://radio.nixfred.com',
-            kind: 'talk',
-          })
+          .generateArt(
+            cruiseActive && cruiseStatus
+              ? {
+                  segmentId: id,
+                  title: `SS Omarchy Station ID · ${cruiseStatus.port.city}`,
+                  subtitle: `${cruiseStatus.port.localTime.split(' local')[0]} · ${cruiseStatus.port.weather.tempF}°F ${cruiseStatus.port.weather.condition}`,
+                  topicSummary: `Luxury dark-obsidian cruise ship SS Omarchy illuminated in emerald lights docked in ${cruiseStatus.port.city}, ${cruiseStatus.port.country} with ${cruiseStatus.port.weather.condition}, glowing deck broadcast console overlooking ocean horizon, zero people`,
+                  sourceUrl: 'https://radio.nixfred.com',
+                  landmarkName: `SS OMARCHY · ${cruiseStatus.port.city.toUpperCase()}`,
+                  kind: 'cruise',
+                }
+              : {
+                  segmentId: id,
+                  title: `NIX/FM Station ID (${timeInfo.spokenHour.replace(/ P M/, ' PM').replace(/ A M/, ' AM')})`,
+                  subtitle: weather ? `Top of the Hour · ${weather}` : 'Top of the Hour · Atlanta, GA',
+                  topicSummary: `Wide architectural glass radio broadcast booth overlooking ${skyMood}${weather ? ` with ${weather}` : ''}, glowing emerald-mint radio transmitter tower beacon and warm illuminated mixing console in foreground`,
+                  sourceUrl: 'https://radio.nixfred.com',
+                  kind: 'talk',
+                },
+          )
           .catch(() => null)
       : Promise.resolve(null);
 

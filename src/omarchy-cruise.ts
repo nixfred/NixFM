@@ -14,6 +14,11 @@ import { join } from 'node:path';
 import cruiseCatalogJson from '../data/omarchy-cruise-200.json' with { type: 'json' };
 import { cleanDisplay } from './pronunciation.ts';
 import type { FactCheckLlmFn } from './fact-check.ts';
+import {
+  FRED_CREW_HOST_INFO,
+  FRED_CREW_PERSONA_BLOCK,
+  type FredCrewScheduler,
+} from './fred-voice.ts';
 import type { SegmentArtRequest, SegmentArtResult } from './segment-art.ts';
 import type { SegmentMeta, TranscriptLine } from './producer.ts';
 import { formatBeatSheetForPrompt, planSegmentBeatSheet } from './writers-room.ts';
@@ -344,6 +349,18 @@ export function isOmarchyCruiseEnabled(env: Record<string, string | undefined> =
   return v !== '0' && v !== 'false' && v !== 'off' && v !== 'no';
 }
 
+/**
+ * When ON (default ON during the 200-episode voyage), ALL old Atlanta studio segments are retired
+ * and the station runs all 200 Omarchy World Cruise episodes back-to-back continuously from the
+ * SS Omarchy (mixing live Omarchy/Linux news into every episode, Fred Nix every 3rd segment,
+ * and handling listener Q&A and Dev Bait strictly from aboard the ship!).
+ */
+export function isOmarchyCruiseAll200Mode(env: Record<string, string | undefined> = process.env): boolean {
+  if (!isOmarchyCruiseEnabled(env)) return false;
+  const v = String(env.OMARCHY_CRUISE_ALL_200 ?? '1').trim().toLowerCase();
+  return v !== '0' && v !== 'false' && v !== 'off' && v !== 'no';
+}
+
 export class OmarchyCruiseScheduler {
   readonly everyNTalks: number;
   private readonly statePath: string;
@@ -569,18 +586,19 @@ export async function buildLiveCruiseUndertonePrompt(
     : 'PortMiami Grand Embarkation kickoff';
 
   if (opts.segmentKind === 'station-id') {
-    return `STATION-WIDE OMARCHY CRUISE THEME (ACTIVE!):
+    return `STATION-WIDE OMARCHY CRUISE THEME (100% SHIP-ONLY — NO ATLANTA STUDIO!):
 - Start the Station ID naturally with "Live from the Omarchy Cruise..." naming the SS Omarchy currently docked in ${port.city}, ${port.country}!
-- Mention BOTH the SS Omarchy's real local time (${clock.portLocalLabel.split(' local')[0]}) & live weather (${status.port.weather.tempF}F, ${status.port.weather.condition}) AND Atlanta HQ time/weather where Fred & Larry are holding down the fort!`;
+- Announce the SS Omarchy's real local time (${clock.portLocalLabel.split(' local')[0]}) and live port weather (${status.port.weather.tempF}F, ${status.port.weather.condition}).
+- Do NOT say we are in an Atlanta studio! All hosts AND Fred Nix are sailing aboard the SS Omarchy (only furious Larry got left behind alone in Atlanta guarding hex).`;
   }
 
   const vantageRule = opts.isLarrySolo
-    ? `- LARRY'S VANTAGE POINT: Open with "Live from the Omarchy Cruise... well, while the rest of the crew is floating off ${port.city} on the SS Omarchy (${status.port.weather.tempF}F, ${status.port.weather.condition}), I am stuck back in Atlanta guarding hex with Fred!" Keep the real tech hot take sharp while roasting the ship crew's cruise chaos as a dry undertone.`
+    ? `- LARRY'S VANTAGE POINT: Open with "Live from the Omarchy Cruise... well, while all eight hosts AND even Fred Nix are floating off ${port.city} on the SS Omarchy (${status.port.weather.tempF}F, ${status.port.weather.condition}), I got left behind ALL ALONE in Atlanta guarding hex!" Keep the real tech hot take sharp while roasting the ship crew and Fred as a dry undertone.`
     : opts.isFredInBooth
-      ? `- FRED & SHIP CREW LINK: Open Turn 1 naturally with "Live from the Omarchy Cruise..."! The human ship host is broadcasting from the SS Omarchy deck in ${port.city}, ${port.country} (${clock.portLocalLabel}, ${status.port.weather.tempF}F ${status.port.weather.condition}), while FRED NIX is live on the studio bridge link from Atlanta HQ right beside Larry acting as part of the crew! Keep the real topic/question front and center while weaving ship life, ${port.city} weather/vibe, and cruise banter naturally underneath.`
-      : `- MANDATORY CRUISE OPENER & UNDERTONE (EVERY SINGLE SEGMENT!):
+      ? `- FRED & SHIP CREW ON DECK (NO ATLANTA STUDIO!): Open Turn 1 naturally with "Live from the Omarchy Cruise..."! BOTH the host AND FRED NIX are RIGHT ON BOARD THE SS OMARCHY in ${port.city}, ${port.country} (${clock.portLocalLabel}, ${status.port.weather.tempF}F ${status.port.weather.condition}), acting as permanent teammates on the ship! Keep the real topic/question front and center while weaving ship life, ${port.city} weather/vibe, cruise chaos, and furious Larry left behind alone in Atlanta naturally underneath.`
+      : `- MANDATORY CRUISE OPENER & UNDERTONE (100% ON THE SHIP — NEVER SAY "FROM ATLANTA"!):
   1. START TURN 1 WITH "Live from the Omarchy Cruise..."! Ground listeners immediately aboard the SS Omarchy in ${port.city}, ${port.country} (${clock.portLocalLabel}, ${status.port.weather.tempF}F ${status.port.weather.condition}, ${port.landmark}).
-  2. KEEP THIS SEGMENT'S TRUE FORMAT & REAL TOPIC 100% INTACT (cover the real news, repo, Q&A, debate, or comedy bit thoroughly and accurately!), while keeping the SS Omarchy voyage alive as a natural ONGOING UNDERTONE throughout (ocean breeze, current port ${port.city}, ship deck ambience, parody tech celebs walking past the pool, late-night deck chaos, or teasing furious Larry stuck back in Atlanta with Fred!).`;
+  2. KEEP THIS SEGMENT'S TRUE FORMAT & REAL TOPIC 100% INTACT (cover the real news, repo, Q&A, debate, or comedy bit thoroughly and accurately!), while keeping the SS Omarchy voyage alive as a natural ONGOING UNDERTONE throughout (ocean breeze, current port ${port.city}, ship deck ambience, parody tech celebs walking past the pool, late-night deck chaos, Fred hanging on deck with the crew, and teasing furious Larry left behind ALL ALONE in Atlanta guarding hex!).`;
 
   return `=== ACTIVE STATION-WIDE THEME: LIVE FROM THE OMARCHY CRUISE (SS OMARCHY — EPISODE ${status.airedCount}/${status.totalScripts}) ===
 - CURRENT SHIP PORT: ${port.city}, ${port.country} (${port.landmark}) | LOCAL CLOCK: ${clock.portLocalLabel} | LIVE WEATHER: ${status.port.weather.spokenSummary}.
@@ -593,6 +611,14 @@ ${vantageRule}
 
 export interface CruiseHostVoiceMap {
   [hostName: string]: { voice: string; name: string; role?: string };
+}
+
+export interface CruiseNewsBrief {
+  title: string;
+  subtitle?: string;
+  sourceLabel: string;
+  sourceUrl: string;
+  facts: string[];
 }
 
 export interface OmarchyCruiseDeps {
@@ -608,6 +634,8 @@ export interface OmarchyCruiseDeps {
   runCmd: (args: string[]) => Promise<{ code: number; stdout: string; stderr: string }>;
   scrubPrices: (text: string) => string;
   pickOmarchyMusicTrack?: () => Promise<{ title: string; artist: string; path: string } | null>;
+  fetchOmarchyNewsBrief?: () => Promise<CruiseNewsBrief | null>;
+  fredCrewScheduler?: FredCrewScheduler;
   generateArt?: (req: SegmentArtRequest) => Promise<SegmentArtResult | null>;
 }
 
@@ -633,6 +661,8 @@ export function buildCruisePrompt(
     recentCallbacks?: CruiseCallbackEntry[];
     musicTrackTitle?: string;
     beatSheetBlock?: string;
+    newsBrief?: CruiseNewsBrief | null;
+    includesFred?: boolean;
   } = {},
 ): { system: string; user: string } {
   const arc = ARC_BY_ID.get(ep.storyArcId);
@@ -641,12 +671,21 @@ export function buildCruisePrompt(
     : `PORT WEATHER VIBE: ${port.vibe}.`;
 
   const overServedNote = ep.overServedHosts.length > 0
-    ? `OVER-SERVED LATE-NIGHT COMEDY: ${ep.overServedHosts.join(' and ')} clearly had way too many ${ep.drinkOrVibe.replace(/^OVER-SERVED LATE NIGHT · /i, '')} tonight! Play them hilariously buzzed, over-confident, giggly, wildly emotional about dotfiles/Linux, and unhinged (clean broadcast-fun comedy, never unreadable slurred gibberish!). Explicitly name the exact real time ("${clock.etLabel}" / "${clock.portLocalLabel}")!`
-    : `LIVE CLOCK & PORT ENERGY: Explicitly ground the show in BOTH the real geographic local time (${clock.portLocalLabel}) AND Atlanta studio time (${clock.etLabel}), docked at ${port.city}, ${port.country} (${port.landmark}).`;
+    ? `OVER-SERVED LATE-NIGHT COMEDY: ${ep.overServedHosts.join(' and ')} clearly had way too many ${ep.drinkOrVibe.replace(/^OVER-SERVED LATE NIGHT · /i, '')} tonight! Play them hilariously buzzed, over-confident, giggly, wildly emotional about dotfiles/Linux, and unhinged (clean broadcast-fun comedy, never unreadable slurred gibberish!). Explicitly name the exact real port time ("${clock.portLocalLabel}")!`
+    : `LIVE CLOCK & PORT ENERGY: Explicitly ground the show in the real geographic local time right here on deck (${clock.portLocalLabel}), docked at ${port.city}, ${port.country} (${port.landmark}). NEVER say we are in an Atlanta studio!`;
 
   const larryAngerNote = ep.includesLarryStarlink || ep.gimmickType === 'angry-larry-hijack'
-    ? `FURIOUS LARRY IN ATLANTA DIRECTIVE: Larry is GENUINELY MAD AS HELL that Fred left him stuck behind in Atlanta guarding hex while all 8 human hosts got ocean balconies, exotic ports, Mai Tais, and Tokyo ramen! Make Larry bitterly sarcastic, petty, hilarious, and plotting ridiculous remote revenge from Fred's rack room while the ship crew laughs in paradise!`
-    : `ANGRY LARRY RUNNING GAG: Ruthlessly tease Larry for being furious back in Atlanta chained to hex working with Fred while the entire crew parties across ${port.city}! ("${ep.larryRoastLine}")`;
+    ? `FURIOUS LARRY LEFT ALONE IN ATLANTA DIRECTIVE: Larry is GENUINELY MAD AS HELL that ALL 8 human hosts AND even Fred Nix boarded the SS Omarchy for ocean balconies, exotic ports, Mai Tais, and Tokyo ramen while Larry got left behind ALL ALONE in Atlanta guarding hex and Proxmox VM 105! Make Larry bitterly sarcastic, petty, hilarious, and plotting ridiculous remote revenge over Starlink while the ship crew and Fred laugh in paradise!`
+    : `ANGRY LARRY RUNNING GAG: Ruthlessly tease Larry for being left behind ALL ALONE in Atlanta chained to hex while all 8 hosts AND Fred Nix party across ${port.city}! ("${ep.larryRoastLine}")`;
+
+  const fredBlock = opts.includesFred ? `\n${FRED_CREW_PERSONA_BLOCK}\n` : '';
+  const newsBlock = opts.newsBrief
+    ? `LIVE OMARCHY & TECH NEWS BRIEFING TO WEAVE IN FROM THE SHIP DECK:
+- Real Story: "${opts.newsBrief.title}" (${opts.newsBrief.sourceLabel})
+- Verified Facts (stick strictly to these facts — zero invented benchmarks!):
+${opts.newsBrief.facts.slice(0, 4).map((f) => `  * ${f}`).join('\n')}
+- Naturally break and discuss this real Omarchy/tech story right from the SS Omarchy deck alongside the cruise action, and tell listeners to click the graphic to open the link!`
+    : '';
 
   const celebNote = ep.parodyCeleb
     ? `PARODY TECH CELEBRITY CAMEO (FUNNY AS HELL): Work in ${ep.parodyCeleb.name} (obvious affectionate comedic parody of ${ep.parodyCeleb.basedOn} — real AI & Omarchy listeners immediately get the joke!). Catchphrase vibe: "${ep.parodyCeleb.catchphrase}". Keep it razor-sharp, affectionate satire — NEVER mean or defamatory, pure comedy gold!`
@@ -677,11 +716,11 @@ export function buildCruisePrompt(
 
 CAST ON MIC:
 ${castRoster}
-
+${fredBlock}
 SERIES BIBLE & LIVE WORLD STATE:
-- All 8 human NIX/FM studio hosts (Maya, Marcus, Stuart, Anna, Devon, Vera, Claire, Nora) are sailing around the world across 14 exotic ports on the SS Omarchy while LARRY is furious back in Atlanta stuck guarding hex with Fred Nix.
+- All 8 human NIX/FM hosts (Maya, Marcus, Stuart, Anna, Devon, Vera, Claire, Nora) AND Fred Nix himself are sailing around the world across 14 exotic ports aboard the SS Omarchy! ONLY LARRY got left behind ALL ALONE in Atlanta guarding hex and Proxmox VM 105.
 - Current Geographic Port: ${port.city}, ${port.country} (${port.landmark}). Local flavor: ${port.localDrink}, ${port.localFood}, ${port.ambientSound}.
-- EXACT GEOGRAPHIC LOCAL TIME: ${clock.portLocalLabel} | ATLANTA STUDIO TIME: ${clock.etLabel}.
+- EXACT GEOGRAPHIC LOCAL TIME ON DECK: ${clock.portLocalLabel}. (NEVER say we are broadcasting from an Atlanta studio!)
 - ${weatherLine}
 - ${overServedNote}
 - ${larryAngerNote}
@@ -689,6 +728,7 @@ SERIES BIBLE & LIVE WORLD STATE:
   Current Arc Beat: ${ep.storyArcMilestone}
 - MANDATORY WILD GIMMICK (${ep.gimmickType}): ${ep.gimmickCue}
 ${celebNote ? `- ${celebNote}` : ''}
+${newsBlock ? `- ${newsBlock}` : ''}
 ${callbackList ? `- RECENT VOYAGE CALLBACKS (weave at least one natural callback!):\n${callbackList}` : `- VOYAGE CALLBACK SEED: ${ep.callbackRef}`}
 ${musicNote ? `- ${musicNote}` : ''}
 
@@ -864,12 +904,40 @@ export async function buildOmarchyCruiseSegment(
     };
   }
 
-  const musicTrack = ep.playsOmarchyMusic && deps.pickOmarchyMusicTrack
-    ? await deps.pickOmarchyMusicTrack().catch(() => null)
-    : null;
+  // Permanent Team Member Fred Nix (ElevenLabs v4): automatically joins EVERY 3rd segment aboard the ship!
+  let includeFred = false;
+  if (deps.fredCrewScheduler) {
+    await deps.fredCrewScheduler.load();
+    includeFred = deps.fredCrewScheduler.isCrewDropDue();
+  }
+  if (includeFred) {
+    if (slot3) {
+      // Preserve the guest/celeb/Larry slot3 while Fred joins right beside Host1 as main deck teammate!
+      slot2 = {
+        tag: 'HOST2',
+        name: FRED_CREW_HOST_INFO.name,
+        voice: FRED_CREW_HOST_INFO.voice,
+        role: FRED_CREW_HOST_INFO.role,
+      };
+    } else {
+      slot3 = {
+        tag: 'GUEST1',
+        name: FRED_CREW_HOST_INFO.name,
+        voice: FRED_CREW_HOST_INFO.voice,
+        role: FRED_CREW_HOST_INFO.role,
+      };
+    }
+  }
+
+  const [musicTrack, newsBrief] = await Promise.all([
+    ep.playsOmarchyMusic && deps.pickOmarchyMusicTrack
+      ? deps.pickOmarchyMusicTrack().catch(() => null)
+      : Promise.resolve(null),
+    deps.fetchOmarchyNewsBrief ? deps.fetchOmarchyNewsBrief().catch(() => null) : Promise.resolve(null),
+  ]);
 
   console.log(
-    `[omarchy-cruise] Building ${ep.code} (${ep.format} | ${ep.gimmickType} | Arc ${ep.storyArcId} Ch.${ep.storyArcChapter} @ ${port.city}, ${clock.portLocalLabel}, ${weather.tempF}F ${weather.condition}): ${ep.title}`,
+    `[omarchy-cruise] Building ${ep.code}${includeFred ? ' [+FRED ElevenLabs v4]' : ''}${newsBrief ? ` [News: ${newsBrief.title.slice(0, 48)}]` : ''} (${ep.format} | ${ep.gimmickType} | Arc ${ep.storyArcId} Ch.${ep.storyArcChapter} @ ${port.city}, ${clock.portLocalLabel}, ${weather.tempF}F ${weather.condition}): ${ep.title}`,
   );
 
   const hostList = [slot1.name, slot2.name, ...(slot3 ? [slot3.name] : [])];
@@ -901,6 +969,8 @@ export async function buildOmarchyCruiseSegment(
       recentCallbacks,
       musicTrackTitle: musicTrack ? `${musicTrack.title} by ${musicTrack.artist}` : undefined,
       beatSheetBlock: beatSheet ? formatBeatSheetForPrompt(beatSheet) : '',
+      newsBrief,
+      includesFred: includeFred,
     },
   );
 
@@ -1053,10 +1123,10 @@ export async function buildOmarchyCruiseSegment(
       id,
       seq,
       type: 'talk',
-      title: ep.title,
-      subtitle: `SS Omarchy ${ep.code} · ${port.city} (${weather.tempF}°F, ${clock.portLocalLabel.split(' local')[0]}) · ${hostList.join(' & ')}`,
-      sourceUrl: 'https://radio.nixfred.com',
-      sourceLabel: `SS Omarchy · ${port.city} (${weather.tempF}°F)`,
+      title: includeFred ? `${ep.title} (With Fred Nix)` : ep.title,
+      subtitle: `SS Omarchy ${ep.code} · ${port.city} (${weather.tempF}°F, ${clock.portLocalLabel.split(' local')[0]}) · ${hostList.join(' & ')}${newsBrief ? ` · News: ${newsBrief.title.slice(0, 48)}` : ''}`,
+      sourceUrl: newsBrief?.sourceUrl || 'https://radio.nixfred.com',
+      sourceLabel: newsBrief ? `${newsBrief.sourceLabel} · SS Omarchy ${port.city}` : `SS Omarchy · ${port.city} (${weather.tempF}°F)`,
       durationSec: Number(durationSec.toFixed(1)),
       audioPath: outMp3,
       createdAt: new Date().toISOString(),
@@ -1064,6 +1134,7 @@ export async function buildOmarchyCruiseSegment(
       hosts: [
         { name: slot1.name, voice: slot1.voice, role: slot1.role },
         { name: slot2.name, voice: slot2.voice, role: slot2.role },
+        ...(slot3 ? [{ name: slot3.name, voice: slot3.voice, role: slot3.role }] : []),
       ],
       lines: timeline,
     };
@@ -1071,6 +1142,14 @@ export async function buildOmarchyCruiseSegment(
     await writeFileAtomic(join(outDir, `${id}.json`), JSON.stringify(meta, null, 2));
     if (opts.recordState !== false) {
       await scheduler.recordCompleted(ep.id);
+      if (deps.fredCrewScheduler) {
+        if (includeFred) {
+          await deps.fredCrewScheduler.recordAppearance('cruise', meta.title);
+          console.log(`[fred-crew] Permanent every-3-segments Fred Nix appearance recorded on ${ep.code}`);
+        } else {
+          await deps.fredCrewScheduler.recordOtherSegment();
+        }
+      }
     }
     console.log(
       `[omarchy-cruise] READY ${ep.code} ${id} (${durationSec.toFixed(1)}s, ${timeline.length} turns, port=${port.city}, ${weather.tempF}F) — ${ep.title}`,

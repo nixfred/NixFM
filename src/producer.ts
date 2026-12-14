@@ -91,6 +91,7 @@ import {
 import {
   buildLiveCruiseUndertonePrompt,
   buildOmarchyCruiseSegment,
+  isOmarchyCruiseAll200Mode,
   OmarchyCruiseScheduler,
   type CruiseHostVoiceMap,
   type OmarchyCruiseDeps,
@@ -1392,8 +1393,8 @@ async function buildTalkSegment(
 - ${h2}: ${isLarryGuest ? 'Super Special Guest LARRY (Fred Nix’s persistent AI engineering bro — dry, deadpan, razor-sharp, firsthand craftsman pride!)' : 'Hardcore Linux, audio DSP, and distributed-systems engineer co-host'} who walks straight through EVERY SINGLE IMMUTABLE HARD SPEC provided below with real precision (exact frequencies, dB/LUFS numbers, codecs, timings, state machines, fallback semantics, and failure modes).
 - HARD DEEP-DIVE LAW: The custom wrapper story is yours to invent freshly from the last 5 aired stories, BUT every single technical specification in HARD SPEC 1..6 MUST be followed 100% faithfully with zero dumbing-down, zero fabricated specs, and zero private IPs or secrets!`
     : isFredCrewDrop
-      ? `FRED NIX ON-AIR CREW DROP-IN (2x/HOUR REGULAR CREW MEMBER!):
-- ${h1}: Sharp NIX/FM host broadcasting Live from the Omarchy Cruise aboard the SS Omarchy, welcoming Fred straight onto the bridge mic like a fellow crew member hanging out on air (zero worship, zero "boss"/"sir" vibes — pure peer banter!).
+      ? `FRED NIX PERMANENT ON-AIR TEAM APPEARANCE (EVERY 3 SEGMENTS FOREVER — ABOARD THE SS OMARCHY!):
+- ${h1}: Sharp NIX/FM host broadcasting Live from the Omarchy Cruise aboard the SS Omarchy, hanging right on deck with permanent teammate Fred Nix (zero worship, zero "boss"/"sir" vibes — pure peer banter!).
 ${FRED_CREW_PERSONA_BLOCK}`
     : isLarryGuest
     ? `SPECIAL GUEST EPISODE — LARRY DROPS INTO THE STUDIO!
@@ -1726,7 +1727,9 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
   await writeFileAtomic(join(targetDir, `${id}.json`), JSON.stringify(meta, null, 2));
   if (isFredCrewDrop) {
     await fredCrewScheduler.recordAppearance('talk', segTitle);
-    console.log(`[fred-crew] 2x/hr Fred Nix crew segment ready: ${id} (${durationSec.toFixed(1)}s)`);
+    console.log(`[fred-crew] Permanent every-3-segments Fred Nix crew segment ready: ${id} (${durationSec.toFixed(1)}s)`);
+  } else {
+    await fredCrewScheduler.recordOtherSegment();
   }
   if (topic.kind !== 'chat-buzz' && liveChatWeave?.messages.length) {
     void notifyChatOnAir(
@@ -2676,14 +2679,14 @@ async function buildListenerQaSegment(
     !isSpotlight &&
     !isStudioNote &&
     !resolvedCast.isExplicitCast &&
-    fredCrewScheduler.shouldJoinPublicQa();
+    fredCrewScheduler.shouldJoinPublicQa(q.question);
   const host1: HostInfo = resolvedCast.host1;
   const host2: HostInfo = isFredAnsweringQa ? { ...FRED_CREW_HOST_INFO } : resolvedCast.host2;
   const h1 = host1.name.toUpperCase();
   const h2 = host2.name.toUpperCase();
   const isLarryInBooth = isFredAnsweringQa ? false : resolvedCast.isLarryInBooth;
   if (isFredAnsweringQa) {
-    console.log(`[fred-crew] Mixing Fred Nix (ElevenLabs v4) in to answer listener Q&A alongside ${host1.name}`);
+    console.log(`[fred-crew] Fred Nix (ElevenLabs v4) answering listener Q&A directly from aboard the SS Omarchy alongside ${host1.name}`);
   }
   const isHeatedShowdown = resolvedCast.directives.isHeatedBeef && !isSpotlight && !isImpersonator && !isStudioNote;
   const isExtendedDeepDive = resolvedCast.directives.wantExtended && !isSpotlight && !isImpersonator && !isStudioNote && !hasCallerAudio;
@@ -2801,7 +2804,7 @@ async function buildListenerQaSegment(
     (q.facts || []).some((f) => /LISTENER (?:WEBSITE|GITHUB REPO) SHOWCASE/i.test(f));
 
   const host2BioLine = isFredAnsweringQa
-    ? `- FRED: ${FRED_CREW_PERSONA_BLOCK}\n  TONIGHT ON LISTENER Q&A: Answer this listener's question warmly, directly, and candidly in your own voice as Fred Nix — zero stiffness, real builder-to-builder energy, cheering on indie builders and giving straight honest engineering answers!`
+    ? `- FRED: ${FRED_CREW_PERSONA_BLOCK}\n  TONIGHT ON LISTENER Q&A FROM THE SHIP: Answer this listener's question warmly, directly, and candidly in your own voice as Fred Nix RIGHT FROM THE SS OMARCHY DECK — zero stiffness, real builder-to-builder energy, cheering on indie builders and giving straight honest engineering answers while weaving in the ship vibe!`
     : isLarryInBooth
     ? isListenerShowcase
       ? `- LARRY: Fred Nix's persistent AI staff infrastructure engineer and bro (L.A.R.R.Y. — Logical Archaeologist Reasoning Reliably Yielding artifacts). Warm and respectful to the listener, AND DEEPLY TECHNICAL, SHARP, AND FACTUALLY EXACT on the engineering! Name the real binaries, kernel/systemd/Wayland/PipeWire subsystems, packages, commands, PR numbers, and root causes straight from the verified facts. ZERO corporate filler ("That's a solid question, friend, let me break this down", "clean, intuitive experience"), ZERO dumbed-down kitchen-table analogies, ZERO made-up claims, and ZERO substituting unrelated Fred/nixfred plugins when asked about an upstream release! When celebrating a listener's own repo/site, be genuinely encouraging and specific about what they actually built.`
@@ -3451,6 +3454,18 @@ async function main() {
     runCmd,
     scrubPrices,
     pickOmarchyMusicTrack: () => bumpers.pickRandomSafeTrack(),
+    fetchOmarchyNewsBrief: async () => {
+      const t = await harvester.nextTopic().catch(() => null);
+      if (!t) return null;
+      return {
+        title: t.title,
+        subtitle: t.subtitle,
+        sourceLabel: t.sourceLabel,
+        sourceUrl: t.sourceUrl,
+        facts: t.facts,
+      };
+    },
+    fredCrewScheduler,
     generateArt: (req) => artEngine.generateSegmentArt(req, ollamaChat),
   };
 
@@ -4011,22 +4026,34 @@ async function main() {
           }
         }
 
-        // 1. Produce either a scheduled every-8th-segment hand-crafted Deep Technical "Inside NIX/FM"
-        //    episode (strict sequential order Part 1 -> 2 -> ... -> 12), a 10% real-tech TAKEOVER, or a normal talk!
+        // 1. ALL-200 SHIP-ONLY CRUISE MODE (default ON): retire ALL old Atlanta studio segments
+        //    (Deep Dives, Street ATL, Larry Mirror, Atlanta Roundtables, Gimmicks, Takeovers) and
+        //    run ALL 200 Omarchy World Cruise episodes continuously back-to-back from the SS Omarchy
+        //    with live Omarchy/tech news woven into every episode and Fred Nix (ElevenLabs v4)
+        //    joining automatically every 3 segments forever!
+        const all200CruiseOnly = isOmarchyCruiseAll200Mode();
         const pollWinner = await consumeTopicPollWinner();
-        const runDeepDiveNow = !pollWinner && (await deepDiveScheduler.isDueFresh());
-        const runStreetAtlNow = !pollWinner && !runDeepDiveNow && streetAtlScheduler.isDue();
-        const runMirrorNow = !pollWinner && !runDeepDiveNow && !runStreetAtlNow && larryMirrorScheduler.isDue(lastSegmentWasSpecial);
+        const runDeepDiveNow = !all200CruiseOnly && !pollWinner && (await deepDiveScheduler.isDueFresh());
+        const runStreetAtlNow = !all200CruiseOnly && !pollWinner && !runDeepDiveNow && streetAtlScheduler.isDue();
+        const runMirrorNow =
+          !all200CruiseOnly && !pollWinner && !runDeepDiveNow && !runStreetAtlNow && larryMirrorScheduler.isDue(lastSegmentWasSpecial);
         const runRoundtableNow =
-          !pollWinner && !runDeepDiveNow && !runStreetAtlNow && !runMirrorNow && roundtableScheduler.isDue(lastSegmentWasSpecial);
-        const runCruiseNow =
+          !all200CruiseOnly &&
           !pollWinner &&
           !runDeepDiveNow &&
           !runStreetAtlNow &&
           !runMirrorNow &&
-          !runRoundtableNow &&
-          omarchyCruiseScheduler.isDue();
+          roundtableScheduler.isDue(lastSegmentWasSpecial);
+        const runCruiseNow = all200CruiseOnly
+          ? true
+          : !pollWinner &&
+            !runDeepDiveNow &&
+            !runStreetAtlNow &&
+            !runMirrorNow &&
+            !runRoundtableNow &&
+            omarchyCruiseScheduler.isDue();
         const runGimmickNow =
+          !all200CruiseOnly &&
           !pollWinner &&
           !runDeepDiveNow &&
           !runStreetAtlNow &&
@@ -4429,8 +4456,8 @@ async function main() {
         await saveSeq(seq);
         await bumpers.nextBumper(seq, BUMPER_SEC);
 
-        // 2b. Every 6th regular talk, drop Larry's 45-60s solo unfiltered hot take + quick 10s bumper (fail-isolated)
-        if (!runTakeoverNow && !runStreetAtlNow && !runMirrorNow && larryDropInScheduler.isDue()) {
+        // 2b. Every 6th regular talk (skipped in All-200 Ship-Only Cruise Mode), drop Larry's solo hot take
+        if (!all200CruiseOnly && !runTakeoverNow && !runStreetAtlNow && !runMirrorNow && larryDropInScheduler.isDue()) {
           try {
             await drainListenerQuestions();
             seq += 1;
@@ -4463,8 +4490,8 @@ async function main() {
           }
         }
 
-        // 3. Every 4th talk show break: alternate between a nixfred.cloud spot and a "DEV BAIT! Drop Your Repo!" 2-host Larry promo!
-        if (talkCount % COMMERCIAL_EVERY_N_TALKS === 0) {
+        // 3. Old Atlanta commercial/promo breaks are retired during All-200 Ship-Only Cruise Mode!
+        if (!all200CruiseOnly && talkCount % COMMERCIAL_EVERY_N_TALKS === 0) {
           await drainListenerQuestions();
           commercialBreakCount += 1;
           seq += 1;

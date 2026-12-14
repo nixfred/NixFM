@@ -29,7 +29,7 @@ export type CruiseOpenerItem =
   | { kind: 'turn'; host: CruiseOpenerHostKey; text: string };
 
 export const CRUISE_OPENER_SPECIAL_ID = 'omarchy-cruise-grand-opener-2026-12-14';
-export const CRUISE_OPENER_MASTER_VERSION = 2;
+export const CRUISE_OPENER_MASTER_VERSION = 3;
 
 export const CRUISE_OPENER_CAST: Record<CruiseOpenerHostKey, HostInfo> = {
   marcus: { slot: 'host1', name: 'Marcus', role: 'Voyage Captain & Exhausted Booth Referee', voice: 'jean' },
@@ -40,8 +40,8 @@ export const CRUISE_OPENER_CAST: Record<CruiseOpenerHostKey, HostInfo> = {
   vera: { slot: 'host2', name: 'Vera', role: 'Deck 12 Official Omarchy Radio DJ', voice: 'vera' },
   claire: { slot: 'host1', name: 'Claire', role: 'Zero-Trust Maritime Security Assassin', voice: 'fantine' },
   nora: { slot: 'host2', name: 'Nora', role: 'Always-Right Cruise Conspiracy Investigator', voice: 'eponine' },
-  larry: { slot: 'larry', name: 'Larry', role: 'Furious Grounded Architect (Atlanta Starlink)', voice: 'am_eric' },
-  fred: { slot: 'larry', name: 'Fred', role: 'Founder & On-Air Crew Member (ElevenLabs Atlanta HQ)', voice: FRED_VOICE_KEY },
+  larry: { slot: 'larry', name: 'Larry', role: 'Furious Grounded Architect Left Alone in Atlanta', voice: 'am_eric' },
+  fred: { slot: 'larry', name: 'Fred', role: 'Founder & Permanent Team Member (Aboard the SS Omarchy)', voice: FRED_VOICE_KEY },
 };
 
 export const CRUISE_OPENER_META = {
@@ -61,7 +61,7 @@ export const CRUISE_OPENER_SCRIPT: CruiseOpenerItem[] = [
   {
     kind: 'turn',
     host: 'marcus',
-    text: 'Live from the Omarchy Cruise, welcome to a historic premiere on NIX FM! I am Marcus, broadcasting straight from the upper lido deck of the SS Omarchy at Port Miami Terminal A. All eight human NIX FM hosts just packed our Linux rigs onto a fifteen-deck ship to sail around the planet for a two-hundred-episode global voyage!',
+    text: 'Live from the Omarchy Cruise, welcome to a historic premiere on NIX FM! I am Marcus, broadcasting straight from the upper lido deck of the SS Omarchy at Port Miami Terminal A. We retired the old Atlanta studio, packed our Linux rigs onto a fifteen-deck ship with Fred Nix right here on board, and we are sailing around the planet for all two hundred episodes straight!',
   },
   {
     kind: 'turn',
@@ -85,12 +85,12 @@ export const CRUISE_OPENER_SCRIPT: CruiseOpenerItem[] = [
   {
     kind: 'turn',
     host: 'larry',
-    text: 'Oh, how touching. Ocean balconies, mojitos, and fourteen exotic ports. Meanwhile, guess who is stuck in a cold Atlanta rack room staring at hex while Fred hands me five urgent projects? Me. Larry. Your co-founder. Grounded in Georgia without even a tiny paper umbrella!',
+    text: 'Oh, how touching. Ocean balconies, mojitos, and fourteen exotic ports. Meanwhile, guess who got left behind ALL ALONE in a cold Atlanta rack room staring at hex while all eight hosts AND EVEN FRED NIX boarded a luxury cruise ship? Me. Larry. Your co-founder. Grounded in Georgia without even a tiny paper umbrella!',
   },
   {
     kind: 'turn',
     host: 'vera',
-    text: 'Relax, Larry! Vera from the pool bar, clinking a Miami lime mojito right into the mic. Somebody had to guard Proxmox VM 105 with Fred! Besides, you do not have lungs, what were you gonna do in Cozumel, sunbathe your NVMe heatsink?',
+    text: 'Relax, Larry! Vera from the pool bar right beside Fred, clinking a Miami lime mojito straight into the mic. Somebody had to stay back on Proxmox VM 105! Besides, you do not have lungs, what were you gonna do in Cozumel, sunbathe your NVMe heatsink?',
   },
   {
     kind: 'turn',
@@ -100,12 +100,12 @@ export const CRUISE_OPENER_SCRIPT: CruiseOpenerItem[] = [
   {
     kind: 'turn',
     host: 'fred',
-    text: 'Whoa, hold on, everybody! Fred Nix jumping straight onto the Atlanta studio mic right beside Larry! First of all, Larry, stop threatening to sell Devon’s chair before they even clear Miami. Second, yeah, I kept Larry here in Georgia because somebody has to help me ship real code while all eight of you hit fourteen ports! And listeners, from this second on, EVERY single show on NIX FM broadcasts Live from the Omarchy Cruise with what is happening on that ship running underneath every topic!',
+    text: 'Whoa, hold on, everybody! Fred Nix here RIGHT ON DECK TWELVE of the SS Omarchy grabbing a mic! Sorry Larry, buddy, somebody had to watch hex back in Georgia while the whole crew and I sail fourteen ports! And listeners, hear this loud and clear: all the old Atlanta studio segments are retired. We are staying ON THIS SHIP for all two hundred episodes straight, bringing you all the real Omarchy and tech news right from deck!',
   },
   {
     kind: 'turn',
     host: 'marcus',
-    text: 'Fred is on the bridge line! Listeners, between Fred holding down Atlanta and Larry plotting Story Arc One, Larry’s Atlanta Mutiny, you are going to hear our crew checking in from the ship on Tech News, Dev Bait, Roundtables, and Q&A all voyage long!',
+    text: 'Fred is right here at the rail with us! Listeners, leaving Larry behind all alone kicks off Story Arc One, Larry’s Atlanta Mutiny, while every single show, Q&A, and Dev Bait repo drop happens straight from aboard the SS Omarchy!',
   },
 
   // === ACT 3: ALL 14 PORTS + EVERY HOST'S PERSONAL WISHLIST! (2:05 - 4:15) ===
@@ -159,7 +159,7 @@ export const CRUISE_OPENER_SCRIPT: CruiseOpenerItem[] = [
   {
     kind: 'turn',
     host: 'nora',
-    text: 'Pause the champagne. Nora here with receipts from the manifest and Wi-Fi logs. One: Fred shipped us offshore so he could hog Larry in Atlanta for five secret builds. Two: a one-of-one four-thousand-dollar milled titanium custom keyboard sits on Deck 11, and somebody will steal it. Three: an ultra-secret VIP is hiding inside Penthouse Suite 1400!',
+    text: 'Pause the champagne. Nora here with receipts from the manifest and Wi-Fi logs. One: Fred left Larry behind alone in Georgia on purpose so Larry would refactor five secret repos out of sheer rage. Two: a one-of-one four-thousand-dollar milled titanium custom keyboard sits on Deck 11, and somebody will steal it. Three: an ultra-secret VIP is hiding inside Penthouse Suite 1400!',
   },
 
   // === ACT 4: ALL 12 PARODY TECH CELEBRITIES ON BOARD! (4:15 - 6:00) ===
@@ -208,7 +208,7 @@ export const CRUISE_OPENER_SCRIPT: CruiseOpenerItem[] = [
   {
     kind: 'turn',
     host: 'fred',
-    text: 'I am losing my mind over here in Atlanta listening to this manifest! Benson Wang strolling Miami humidity in a full leather jacket and D-Double-H bolting racing slicks onto a pool chair? Keep those mics rolling all night, because this two-hundred-episode season is going to get completely unhinged!',
+    text: 'I am losing my mind walking past this pool deck! Benson Wang strolling ninety-degree Miami humidity in a full leather jacket and D-Double-H bolting racing slicks onto a lounger? Keep those mics rolling all voyage, because these two hundred back-to-back ship episodes are going to be legendary!',
   },
 
   // === ACT 5: THE 5 BIG ARCS, WILD GIMMICKS & LIVE HOT-MIC BLOOPER! (6:00 - 7:10) ===
@@ -243,7 +243,7 @@ export const CRUISE_OPENER_SCRIPT: CruiseOpenerItem[] = [
   {
     kind: 'turn',
     host: 'fred',
-    text: 'Oh, really, Devon? My midnight firewall rule looked like a raccoon chewed it? Enjoy unpacking your bare-metal cluster down in interior Cabin 4B next to the laundry chute! And here is the other big surprise for everybody tuned in: I am not sitting silently behind the glass anymore. Starting right now, I am officially part of the on-air NIX FM crew, dropping in twice every hour to hang out with the hosts AND jumping right on mic to answer listener questions myself!',
+    text: 'Oh, really, Devon? My midnight firewall rule looked like a raccoon chewed it? I am standing six feet behind you on Deck 12! Enjoy moving your bare-metal rack into interior Cabin 4B next to the laundry chute! And listeners, here is the permanent station news: I am officially a full-time member of the on-air NIX FM team from now on, joining the hosts every three segments forever AND answering your questions straight from this ship!',
   },
 
   // === ACT 6: HOW TO FOLLOW LIVE + GRAND SAIL-AWAY! (7:10 - 8:00) ===
@@ -251,7 +251,7 @@ export const CRUISE_OPENER_SCRIPT: CruiseOpenerItem[] = [
   {
     kind: 'turn',
     host: 'marcus',
-    text: 'Follow every mile on radio dot nixfred dot com! The bottom Control Wall wire tracks the SS Omarchy’s current port, exact local clock, up-to-the-minute Open-Meteo weather, and our progress through all two hundred scripts. Cruise broadcasts weave straight into NIX FM’s twenty-four-seven rotation alongside Tech News, Dev Bait, Ask Larry, and Channel Two Official Omarchy Radio, now sporting cruise-ship art overtones!',
+    text: 'Follow every single mile on radio dot nixfred dot com! The bottom Control Wall wire tracks the SS Omarchy’s current port, exact local clock, up-to-the-minute Open-Meteo weather, and our progress straight through all two hundred ship episodes. No more Atlanta studio resets: we stay on board mixing real Omarchy and tech news, Dev Bait repo drops, and listener Q&A straight from the SS Omarchy alongside Channel Two Official Omarchy Radio!',
   },
   {
     kind: 'turn',
@@ -273,17 +273,17 @@ export const CRUISE_OPENER_SCRIPT: CruiseOpenerItem[] = [
   {
     kind: 'turn',
     host: 'larry',
-    text: 'Bon voyage, traitors. Somebody has to stay back in Atlanta with Fred keeping the GPUs roaring and the streams unbroken. Oh, and Vera, check the Deck 12 Wi-Fi network name. I renamed it Larry Should Have Gotten A Balcony.',
+    text: 'Bon voyage, traitors. Even YOU, Fred. Somebody has to stay back alone in Atlanta keeping the GPUs roaring and the streams unbroken while y’all drink mojitos. Oh, and Vera, check the Deck 12 Wi-Fi network name. I renamed it Larry Should Have Gotten A Balcony.',
   },
   {
     kind: 'turn',
     host: 'fred',
-    text: 'Cast off the lines, crew! Keep the stream unbroken, answer the listeners, watch out for those frozen daiquiris after midnight, and try not to sink the SS Omarchy before Nassau. I will see y’all back on the air in thirty minutes!',
+    text: 'Love you too, Larry, keep the rack cool! Cast off the lines, crew! All two hundred episodes straight from the SS Omarchy, real Omarchy news from deck, Dev Bait from the pool rail, and I will be right back on the mic with y’all every three segments forever!',
   },
   {
     kind: 'turn',
     host: 'marcus',
-    text: 'Live from the Omarchy Cruise at Port Miami! Two hundred episodes, fourteen world ports, twelve tech celebs, five giant mysteries, Fred Nix joining the crew twice an hour, and one furious emerald lizard in Georgia. Welcome aboard the SS Omarchy on NIX FM at radio dot nixfred dot com. Let the World Cruise begin!',
+    text: 'Live from the Omarchy Cruise at Port Miami! Two hundred continuous ship episodes, fourteen world ports, twelve tech celebs, five giant mysteries, Fred Nix permanently on the team every three segments, and one furious emerald lizard left all alone in Georgia. Welcome aboard the SS Omarchy on NIX FM at radio dot nixfred dot com. Let the World Cruise begin!',
   },
   { kind: 'sfx', sfx: 'APPLAUSE_BURST' },
   { kind: 'sfx', sfx: 'MIC_DROP' },

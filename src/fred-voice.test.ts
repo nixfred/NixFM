@@ -8,19 +8,27 @@ import {
   FredCrewScheduler,
   isFredVoice,
   isFredVoiceEnabled,
+  isQuestionAddressedToFred,
   prepareTextForFredElevenLabs,
 } from './fred-voice.ts';
-import { buildLiveCruiseUndertonePrompt } from './omarchy-cruise.ts';
+import { buildLiveCruiseUndertonePrompt, isOmarchyCruiseAll200Mode } from './omarchy-cruise.ts';
 import { prepareForTts } from './pronunciation.ts';
 
-describe('Fred Nix ElevenLabs v4 Crew Voice, 2x/hr Scheduler & Station-Wide Cruise Undertone', () => {
-  test('identifies fred_elevenlabs voice and preserves natural Live from while applying tech lexicon', () => {
+describe('Fred Nix Permanent Every-3-Segments ElevenLabs v4 Voice & All-200 Ship-Only Cruise Mode', () => {
+  test('identifies fred_elevenlabs voice, preserves natural Live from, and detects direct questions to Fred', () => {
     expect(isFredVoice(FRED_VOICE_KEY)).toBe(true);
     expect(isFredVoice('am_eric')).toBe(false);
     expect(FRED_CREW_HOST_INFO.voice).toBe('fred_elevenlabs');
     expect(isFredVoiceEnabled({ ELEVENLABS_API_KEY: 'sk_test_123' })).toBe(true);
     expect(isFredVoiceEnabled({ ELEVENLABS_API_KEY: '' })).toBe(false);
     expect(isFredVoiceEnabled({ ELEVENLABS_API_KEY: 'sk_test_123', FRED_CREW_ENABLED: '0' })).toBe(false);
+
+    expect(isQuestionAddressedToFred('Hey Fred, what GPU runs on hex?')).toBe(true);
+    expect(isQuestionAddressedToFred('Question for @nixfred about Omarchy')).toBe(true);
+    expect(isQuestionAddressedToFred('What Linux kernel is shipping?')).toBe(false);
+
+    expect(isOmarchyCruiseAll200Mode({})).toBe(true);
+    expect(isOmarchyCruiseAll200Mode({ OMARCHY_CRUISE_ALL_200: '0' })).toBe(false);
 
     const fredSpoken = prepareTextForFredElevenLabs('Live from the Omarchy Cruise aboard the SS Omarchy!');
     expect(fredSpoken).toContain('Live from the omartchi Cruise');
@@ -32,49 +40,57 @@ describe('Fred Nix ElevenLabs v4 Crew Voice, 2x/hr Scheduler & Station-Wide Crui
     expect(pocketSpoken).toContain('S S omartchi');
   });
 
-  test('FredCrewScheduler enforces 2x/hour (28-min) crew cadence and public Q&A cooldown with disk persistence', async () => {
+  test('FredCrewScheduler enforces exact every-3-segments cadence forever and always lets Fred answer direct Q&A', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'nixfm-fred-crew-'));
     try {
       const env = { ELEVENLABS_API_KEY: 'sk_test_key' };
-      const sched = new FredCrewScheduler(dir, 28, 8);
+      const sched = new FredCrewScheduler(dir, 3, 5);
       await sched.load();
 
+      // Fresh install starts ready (segmentsSinceLastFred=2), then exact 1, 2, FRED, 4, 5, FRED...
+      expect(sched.isCrewDropDue(env)).toBe(true);
+      await sched.recordAppearance('cruise', 'OC-001 (With Fred Nix)');
+      expect(sched.isCrewDropDue(env)).toBe(false);
+
+      await sched.recordOtherSegment(); // seg 1 without Fred
+      expect(sched.isCrewDropDue(env)).toBe(false);
+
+      await sched.recordOtherSegment(); // seg 2 without Fred -> next (3rd) is FRED!
+      expect(sched.isCrewDropDue(env)).toBe(true);
+
+      // Direct questions to Fred ALWAYS pass even inside general Q&A cooldown!
       const t0 = 1_800_000_000_000;
-      expect(sched.isCrewDropDue(t0, env)).toBe(true);
-      expect(sched.shouldJoinPublicQa(t0, env)).toBe(true);
+      await sched.recordAppearance('qa', 'General question', t0);
+      expect(sched.shouldJoinPublicQa('Random question about Wayland', t0 + 60_000, env)).toBe(false);
+      expect(sched.shouldJoinPublicQa('Hey Fred, how do you like the ship?', t0 + 60_000, env)).toBe(true);
 
-      await sched.recordAppearance('talk', 'With Fred Nix: Local AI Stack', t0);
-      expect(sched.isCrewDropDue(t0 + 15 * 60_000, env)).toBe(false);
-      expect(sched.isCrewDropDue(t0 + 28 * 60_000, env)).toBe(true);
+      // Q&A bonus answer never broke Fred's regular every-3-segments cadence!
+      expect(sched.isCrewDropDue(env)).toBe(true);
 
-      await sched.recordAppearance('qa', 'How does hex run local models?', t0 + 1 * 60_000);
-      expect(sched.shouldJoinPublicQa(t0 + 5 * 60_000, env)).toBe(false);
-      expect(sched.shouldJoinPublicQa(t0 + 10 * 60_000, env)).toBe(true);
-
-      // Fresh instance reloads state cleanly from disk
-      const reloaded = new FredCrewScheduler(dir, 28, 8);
+      // Fresh instance reloads disk state cleanly
+      const reloaded = new FredCrewScheduler(dir, 3, 5);
       await reloaded.load();
       expect(reloaded.getState().totalAppearances).toBe(2);
       expect(reloaded.getState().totalQaAnswers).toBe(1);
+      expect(reloaded.getState().segmentsSinceLastFred).toBe(2);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
   });
 
-  test('buildLiveCruiseUndertonePrompt injects Live from the Omarchy Cruise, live port, clock, weather, and Fred link mode', async () => {
+  test('buildLiveCruiseUndertonePrompt keeps hosts & Fred strictly on the ship with zero Atlanta studio framing', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'nixfm-cruise-under-'));
     try {
       const regular = await buildLiveCruiseUndertonePrompt(dir, { segmentKind: 'news' });
       expect(regular).toContain('Live from the Omarchy Cruise');
       expect(regular).toContain('SS Omarchy');
-      expect(regular).toContain('ACTIVE SEASON STORY ARC');
+      expect(regular).toContain('NEVER SAY "FROM ATLANTA"');
 
       const withFred = await buildLiveCruiseUndertonePrompt(dir, { isFredInBooth: true, segmentKind: 'talk' });
-      expect(withFred).toContain('FRED NIX');
-      expect(withFred).toContain('Live from the Omarchy Cruise');
+      expect(withFred).toContain('RIGHT ON BOARD THE SS OMARCHY');
 
       const stationId = await buildLiveCruiseUndertonePrompt(dir, { segmentKind: 'station-id' });
-      expect(stationId).toContain('Live from the Omarchy Cruise');
+      expect(stationId).toContain('NO ATLANTA STUDIO');
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

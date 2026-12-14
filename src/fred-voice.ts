@@ -1,9 +1,11 @@
-// NIX/FM Real Fred Nix On-Air Crew Voice Engine (ElevenLabs v4 Cloned CH2 DJ Voice)
-// + 2x/Hour Crew Appearance & Public Listener Q&A Scheduler.
+// NIX/FM Real Fred Nix Permanent On-Air Team Member Voice Engine (ElevenLabs v4 Cloned CH2 DJ Voice)
+// + Permanent Every-3-Segments Crew Scheduler & Direct Listener Q&A Answer Routing.
 //
 // Uses Fred's exact Official Omarchy Radio CH2 DJ cloned voice (CAvC57A6YbMpZt5CiTIl)
 // on ElevenLabs eleven_v4, mastered through Fred's proven CH2 FM broadcast EQ chain so
 // Fred sounds 100% real, warm, and broadcast-matched right beside the PocketTTS crew.
+// Fred appears automatically EVERY 3 SEGMENTS FOREVER and answers listener questions asked
+// of him directly from aboard the SS Omarchy!
 
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -19,15 +21,15 @@ export const FRED_ELEVENLABS_DEFAULT_SIMILARITY = 0.78;
 export const FRED_CREW_HOST_INFO: HostInfo = {
   slot: 'host2',
   name: 'Fred',
-  role: 'Founder & On-Air Crew Member (Atlanta HQ)',
+  role: 'Founder & Permanent Team Member (Aboard the SS Omarchy)',
   voice: FRED_VOICE_KEY,
 };
 
-export const FRED_CREW_PERSONA_BLOCK = `FRED NIX (ON-AIR CREW MEMBER — REAL CLONED VOICE FROM ATLANTA HQ!):
-- Fred is the founder of NIX/FM and NixNet, jumping directly onto the air as an equal part of the crew from Atlanta HQ right alongside Larry while the rest of the team sails aboard the SS Omarchy!
-- Voice & Vibe: Warm, sharp, direct, builder-first Atlanta AI infrastructure architect. Casual, funny, real peer-to-peer banter — zero corporate announcer stiffness, zero worship from co-hosts (the hosts treat Fred like a buddy on the crew, tease him right back, and never call him "boss", "sir", or "mastermind"!).
-- Authentic Style: Loves local-first AI on owned hardware (hex 128 GB, Proxmox, Omarchy Linux, Tailscale), enjoys ribbing the hosts about their cruise-ship chaos and bar tabs, backs up Larry in Atlanta when the ship crew roasts him, gives honest straight-from-the-hip answers to listener questions, and drops natural mild cussing ("damn", "hell", "shit") only when genuinely funny and organic.
-- Natural Speech: Use crisp conversational contractions, short punchy sentences, and real human warmth so ElevenLabs v4 delivers effortless, unmistakable Fred energy.`;
+export const FRED_CREW_PERSONA_BLOCK = `FRED NIX (PERMANENT NIX/FM TEAM MEMBER — REAL ELEVENLABS v4 VOICE ABOARD THE SS OMARCHY!):
+- Fred is the founder of NIX/FM and NixNet and a PERMANENT on-air member of the NIX/FM broadcast team, sailing RIGHT ON BOARD THE SS OMARCHY alongside all 8 human hosts (ONLY furious Larry was left behind alone in Atlanta guarding hex and Proxmox VM 105!).
+- Voice & Vibe: Warm, sharp, direct, builder-first AI infrastructure architect. Casual, funny, real peer-to-peer crew banter — zero corporate announcer stiffness, zero worship from co-hosts (the hosts treat Fred like an equal buddy on the ship team, tease him right back, and NEVER call him "boss", "sir", or "mastermind"!).
+- Authentic Style: Loves Omarchy Linux, local-first AI on owned hardware (hex 128 GB, Proxmox, Tailscale), enjoys ribbing the crew about deck chaos and bar tabs, ruthlessly teases furious Larry calling in over Starlink from Atlanta because even Fred went on the cruise without him, gives straight-from-the-hip honest answers to listener questions, and drops natural mild cussing ("damn", "hell", "shit") only when genuinely funny and organic.
+- Natural Speech: Use crisp conversational contractions, short punchy sentences, and real human warmth so ElevenLabs v4 delivers effortless, unmistakable Fred Nix energy.`;
 
 export function isFredVoiceEnabled(env: Record<string, string | undefined> = process.env): boolean {
   const toggle = String(env.FRED_CREW_ENABLED ?? '1').trim().toLowerCase();
@@ -37,6 +39,11 @@ export function isFredVoiceEnabled(env: Record<string, string | undefined> = pro
 
 export function isFredVoice(voice: string): boolean {
   return String(voice || '').trim().toLowerCase() === FRED_VOICE_KEY;
+}
+
+/** True when a public listener question is addressed to Fred (or asks about Fred/Nix/nixfred). */
+export function isQuestionAddressedToFred(question: string): boolean {
+  return /\b(?:fred(?:\s+nix)?|nixfred|@nixfred|spike|the\s+founder|your\s+creator)\b/i.test(String(question || ''));
 }
 
 /**
@@ -87,7 +94,7 @@ async function recordFredVoiceUsage(stateDir: string | undefined, chars: number)
     cur = {
       totalChars: Math.max(0, Number(raw.totalChars) || 0),
       totalCalls: Math.max(0, Number(raw.totalCalls) || 0),
-      todayKey: raw.todayKey === todayKey ? todayKey : todayKey,
+      todayKey,
       todayChars: raw.todayKey === todayKey ? Math.max(0, Number(raw.todayChars) || 0) : 0,
       todayCalls: raw.todayKey === todayKey ? Math.max(0, Number(raw.todayCalls) || 0) : 0,
       lastCallAt: new Date().toISOString(),
@@ -112,7 +119,7 @@ export interface FredSynthesisDeps {
 /**
  * Synthesizes a single spoken line in Fred's real ElevenLabs v4 cloned CH2 DJ voice,
  * applies Fred's CH2 FM broadcast mastering chain, and writes a clean 24kHz mono WAV
- * ready for stitchSpokenMp3().
+ * ready for stitchSpokenMp3() or buildOmarchyCruiseSegment().
  */
 export async function synthesizeFredElevenLabsWav(
   text: string,
@@ -202,6 +209,7 @@ export async function synthesizeFredElevenLabsWav(
 }
 
 export interface FredCrewState {
+  segmentsSinceLastFred: number;
   lastCrewDropAtMs: number;
   lastQaAtMs: number;
   totalAppearances: number;
@@ -210,15 +218,18 @@ export interface FredCrewState {
 }
 
 /**
- * Schedules Fred Nix's recurring on-air crew appearances on CH 1 NIX/FM Talk:
- * - Guaranteed ~2x per hour (default every 28 minutes) talking directly with the hosts as part of the crew.
- * - Mixes Fred in to answer public listener Q&A questions directly in his real ElevenLabs voice!
+ * Permanent NIX/FM Team Scheduler for Fred Nix:
+ * - Guaranteed EVERY 3 SEGMENTS FOREVER (segments 1 & 2 = hosts, segment 3 = FRED ON AIR, repeat!)
+ *   persisted across restarts and external CLI runs via disk-synced STATE_DIR/fred-crew-state.json.
+ * - Whenever a public listener asks Fred a question (or on general public Q&A), Fred answers
+ *   directly from the SS Omarchy in his real ElevenLabs v4 voice!
  */
 export class FredCrewScheduler {
-  readonly intervalMs: number;
+  readonly everyNSegments: number;
   readonly qaCooldownMs: number;
   private readonly statePath: string;
   private state: FredCrewState = {
+    segmentsSinceLastFred: 2, // Start ready so Fred joins early, then exact every-3-segments cadence!
     lastCrewDropAtMs: 0,
     lastQaAtMs: 0,
     totalAppearances: 0,
@@ -228,13 +239,12 @@ export class FredCrewScheduler {
 
   constructor(
     stateDir: string,
-    intervalMinutes = Number(process.env.FRED_CREW_INTERVAL_MIN || '28'),
-    qaCooldownMinutes = Number(process.env.FRED_QA_COOLDOWN_MIN || '8'),
+    everyNSegments = Number(process.env.FRED_CREW_EVERY_N_SEGMENTS || '3'),
+    qaCooldownMinutes = Number(process.env.FRED_QA_COOLDOWN_MIN || '5'),
   ) {
     this.statePath = join(stateDir, 'fred-crew-state.json');
-    const safeInt = Number.isFinite(intervalMinutes) && intervalMinutes >= 5 ? intervalMinutes : 28;
-    const safeQa = Number.isFinite(qaCooldownMinutes) && qaCooldownMinutes >= 1 ? qaCooldownMinutes : 8;
-    this.intervalMs = safeInt * 60_000;
+    this.everyNSegments = Number.isFinite(everyNSegments) && everyNSegments >= 1 ? Math.floor(everyNSegments) : 3;
+    const safeQa = Number.isFinite(qaCooldownMinutes) && qaCooldownMinutes >= 0 ? qaCooldownMinutes : 5;
     this.qaCooldownMs = safeQa * 60_000;
   }
 
@@ -242,6 +252,10 @@ export class FredCrewScheduler {
     try {
       const raw = JSON.parse(await readFile(this.statePath, 'utf8')) as Partial<FredCrewState>;
       this.state = {
+        segmentsSinceLastFred:
+          typeof raw.segmentsSinceLastFred === 'number' && Number.isFinite(raw.segmentsSinceLastFred)
+            ? Math.max(0, Math.floor(raw.segmentsSinceLastFred))
+            : this.everyNSegments - 1,
         lastCrewDropAtMs: Math.max(0, Number(raw.lastCrewDropAtMs) || 0),
         lastQaAtMs: Math.max(0, Number(raw.lastQaAtMs) || 0),
         totalAppearances: Math.max(0, Number(raw.totalAppearances) || 0),
@@ -258,18 +272,32 @@ export class FredCrewScheduler {
     };
   }
 
-  /** True roughly 2x per hour (every 28 min) when Fred's ElevenLabs voice is enabled. */
-  isCrewDropDue(nowMs = Date.now(), env: Record<string, string | undefined> = process.env): boolean {
+  /** True on every Nth segment (default every 3rd segment forever: 1, 2, FRED, 4, 5, FRED...). */
+  isCrewDropDue(env: Record<string, string | undefined> = process.env): boolean {
     if (!isFredVoiceEnabled(env)) return false;
-    if (this.state.lastCrewDropAtMs === 0) return true;
-    return nowMs - this.state.lastCrewDropAtMs >= this.intervalMs;
+    return this.state.segmentsSinceLastFred >= this.everyNSegments - 1;
   }
 
-  /** True when a public listener submits a question and Fred is eligible to jump on mic and answer! */
-  shouldJoinPublicQa(nowMs = Date.now(), env: Record<string, string | undefined> = process.env): boolean {
+  /**
+   * True when a public listener submits a question and Fred should answer directly from the ship:
+   * - ALWAYS true if the question asks Fred directly (mentions Fred / Nix / nixfred)!
+   * - Also true for general public Q&A once the brief cooldown clears.
+   */
+  shouldJoinPublicQa(
+    questionText = '',
+    nowMs = Date.now(),
+    env: Record<string, string | undefined> = process.env,
+  ): boolean {
     if (!isFredVoiceEnabled(env)) return false;
+    if (isQuestionAddressedToFred(questionText)) return true;
     if (this.state.lastQaAtMs === 0) return true;
     return nowMs - this.state.lastQaAtMs >= this.qaCooldownMs;
+  }
+
+  async recordOtherSegment(): Promise<void> {
+    await this.load();
+    this.state.segmentsSinceLastFred += 1;
+    await writeFileAtomic(this.statePath, JSON.stringify(this.state, null, 2)).catch(() => {});
   }
 
   async recordAppearance(
@@ -282,6 +310,7 @@ export class FredCrewScheduler {
       this.state.lastQaAtMs = nowMs;
       this.state.totalQaAnswers += 1;
     } else {
+      this.state.segmentsSinceLastFred = 0;
       this.state.lastCrewDropAtMs = nowMs;
     }
     this.state.totalAppearances += 1;
