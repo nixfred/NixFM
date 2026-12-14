@@ -1694,30 +1694,32 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       const durationMin = Number.isFinite(reqMin) ? Math.max(5, Math.min(120, Math.round(reqMin))) : 30;
       const nowMs = Date.now();
       const prevActive = getActiveStudioBanner(nowMs);
+      const wantOnAir = body?.readOnAir !== false;
       const rec: StudioBannerRecord = {
         id: `sb-${nowMs}`,
         text: cleanText,
         postedAt: new Date(nowMs).toISOString(),
         expiresAt: new Date(nowMs + durationMin * 60_000).toISOString(),
         durationMin,
+        readOnAir: wantOnAir,
       };
       await saveStudioBanner(rec);
-      // Persist into Fred's long-term host memory + RGMS so hosts on air also remember what Fred posted!
-      void serverFredMemory.record({ source: 'studio-banner', comment: cleanText }).catch(() => {});
-      void rgms.recordFredComment({ source: 'studio-banner', comment: cleanText });
 
-      // Automatically queue a Boss-priority Live Studio Note read-out so the hosts read Fred's NOTE on air next!
-      const wantOnAir = body?.readOnAir !== false;
+      // Only queue a Boss-priority Live Studio Note segment & host memory when Fred enables "Hosts Comment On Air"
       let queuedOnAir = false;
       let queueId: string | null = null;
-      if (wantOnAir && !shouldSkipDuplicateStudioNoteReadout(prevActive, cleanText)) {
-        const noteQ = buildStudioNoteQueueRecord(rec);
-        await writeFileAtomic(join(QUESTIONS_DIR, `000000-boss-note-${nowMs}.json`), JSON.stringify(noteQ, null, 2));
-        queuedOnAir = true;
-        queueId = noteQ.id;
+      if (wantOnAir) {
+        void serverFredMemory.record({ source: 'studio-banner', comment: cleanText }).catch(() => {});
+        void rgms.recordFredComment({ source: 'studio-banner', comment: cleanText });
+        if (!shouldSkipDuplicateStudioNoteReadout(prevActive, cleanText)) {
+          const noteQ = buildStudioNoteQueueRecord(rec);
+          await writeFileAtomic(join(QUESTIONS_DIR, `000000-boss-note-${nowMs}.json`), JSON.stringify(noteQ, null, 2));
+          queuedOnAir = true;
+          queueId = noteQ.id;
+        }
       }
 
-      console.log(`[studio-banner] Fred posted (${durationMin}m, queuedOnAir=${queuedOnAir}): "${cleanText}"`);
+      console.log(`[studio-banner] Fred posted (${durationMin}m, readOnAir=${wantOnAir}, queuedOnAir=${queuedOnAir}): "${cleanText}"`);
       return Response.json(
         { ok: true, banner: getActiveStudioBanner(nowMs), queuedOnAir, queueId },
         { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },

@@ -90,6 +90,22 @@ describe('studio-note', () => {
     expect(block).toContain('~55m more');
     expect(block).toContain('2gbps');
     expect(buildActiveStudioBannerPromptBlock(null, nowMs)).toBe('');
+
+    // Banner-only notes (readOnAir: false) MUST stay silent in host prompts too (no segment, no host mention!)
+    const silentBlock = buildActiveStudioBannerPromptBlock(
+      {
+        id: 'sb-silent',
+        text: 'Quick listener heads up: refresh tab for crisp CSS!',
+        postedAt: '2026-12-04T01:25:00.000Z',
+        expiresAt: '2026-12-04T02:25:00.000Z',
+        durationMin: 30,
+        readOnAir: false,
+        remainingSec: 1500,
+        remainingMin: 25,
+      },
+      nowMs,
+    );
+    expect(silentBlock).toBe('');
   });
 
   test('shouldSkipDuplicateStudioNoteReadout detects same text case-insensitively', () => {

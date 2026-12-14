@@ -195,5 +195,15 @@ describe('NIX/FM /new Broadcast Transmission Monitor preview', () => {
     expect(html).toContain('/api/ch2/state?passive=1');
     expect(serverSrc).toContain('const ch1Now = Math.max(ch1Icecast, geoSnap.ch1Count);');
     expect(serverSrc).toContain("url.searchParams.get('passive') !== '1'");
+
+    // Top Note composer: direct + NOTE button for verified Fred, Banner Only vs Hosts Comment mode toggle, TTL pills & Clear
+    expect(html).toContain('id="studioNoteTopBtn"');
+    expect(html).toContain('id="studioNoteModeBanner"');
+    expect(html).toContain('id="studioNoteModeOnAir"');
+    expect(html).toContain('id="studioNoteClearBtn"');
+    expect(html).toContain('id="studioBannerClearTopBtn"');
+    expect(html).toContain('body: JSON.stringify({ text, durationMin, readOnAir })');
+    expect(html).toContain("fetch('/api/studio-banner', { method: 'DELETE' })");
+    expect(serverSrc).toContain('readOnAir: wantOnAir');
   });
 });

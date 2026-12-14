@@ -169,6 +169,24 @@
       text-transform: uppercase;
     }
 
+    .studio-banner-clear-btn {
+      min-height: 26px;
+      padding: 0 10px;
+      background: var(--void);
+      border: 1px solid var(--tally);
+      color: #fca5a5;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .studio-banner-clear-btn:hover {
+      background: var(--tally);
+      color: #fff;
+    }
+
     .studio-banner-close {
       min-height: 26px;
       padding: 0 8px;
@@ -1068,6 +1086,126 @@
     .studio-auth-btn.is-unlocked .studio-auth-dot {
       background: var(--signal);
       box-shadow: 0 0 6px var(--signal);
+    }
+
+    .studio-note-top-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 26px;
+      padding: 4px 9px;
+      background: var(--amber-dim);
+      border: 1px solid var(--amber);
+      color: #fde68a;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .studio-note-top-btn:hover {
+      background: var(--amber);
+      color: #160d00;
+    }
+
+    .studio-note-mode-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .studio-note-mode-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 3px;
+      padding: 9px 10px;
+      background: var(--void);
+      border: 1px solid var(--mullion-strong);
+      color: var(--ink-sec);
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .studio-note-mode-btn strong {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink);
+    }
+
+    .studio-note-mode-btn span {
+      font-size: 11px;
+      line-height: 1.3;
+      color: var(--ink-dim);
+    }
+
+    .studio-note-mode-btn.is-active[data-note-mode="banner"] {
+      background: var(--amber-dim);
+      border-color: var(--amber);
+    }
+
+    .studio-note-mode-btn.is-active[data-note-mode="banner"] strong,
+    .studio-note-mode-btn.is-active[data-note-mode="banner"] span {
+      color: #fef3c7;
+    }
+
+    .studio-note-mode-btn.is-active[data-note-mode="onair"] {
+      background: var(--signal-dim);
+      border-color: var(--signal);
+    }
+
+    .studio-note-mode-btn.is-active[data-note-mode="onair"] strong,
+    .studio-note-mode-btn.is-active[data-note-mode="onair"] span {
+      color: var(--signal);
+    }
+
+    .studio-note-ttl-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .studio-note-ttl-btn {
+      min-height: 30px;
+      padding: 4px 6px;
+      background: var(--void);
+      border: 1px solid var(--mullion-strong);
+      color: var(--ink-sec);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .studio-note-ttl-btn.is-active {
+      background: var(--amber-dim);
+      border-color: var(--amber);
+      color: #fde68a;
+    }
+
+    .studio-note-clear-btn {
+      min-height: 34px;
+      padding: 7px 12px;
+      background: var(--void);
+      border: 1px solid var(--amber);
+      color: #fde68a;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .studio-note-clear-btn:hover {
+      background: var(--amber);
+      color: #160d00;
     }
 
     .studio-auth-badge {
@@ -3036,6 +3174,7 @@
       </nav>
 
       <div class="timecode-bay">
+        <button type="button" id="studioNoteTopBtn" class="studio-note-top-btn" style="display:none" title="Drop a live Top Note banner (Banner Only or Hosts Comment On Air)">+ NOTE</button>
         <button type="button" id="studioAuthBtn" class="studio-auth-btn" title="Authenticate Verified Fred Studio Mode (PIN)">
           <span class="studio-auth-dot" aria-hidden="true"></span>
           <span id="studioAuthLabel">STUDIO</span>
@@ -3055,6 +3194,7 @@
         <span id="studioBannerText" class="studio-banner-text"></span>
       </div>
       <div class="studio-banner-actions">
+        <button type="button" id="studioBannerClearTopBtn" class="studio-banner-clear-btn" style="display:none" title="Clear this Studio Note for all listeners">Clear Note</button>
         <button type="button" id="studioBannerRefreshBtn" class="studio-banner-btn" style="display:none">Refresh Now</button>
         <button type="button" id="studioBannerCloseBtn" class="studio-banner-close" aria-label="Dismiss note">&#10005;</button>
       </div>
@@ -3433,10 +3573,33 @@
           <div class="studio-auth-badge">VERIFIED FRED STUDIO LINE ACTIVE · [VERIFIED] Chat, Boss Hotline, Say-It-Like-Fred &amp; Live Booth Unlocked</div>
           <form id="studioNoteForm" class="sayfred-form" novalidate>
             <div>
-              <label for="studioNoteInput" class="sayfred-field-label">Post Top Studio Note Banner (Optional)</label>
+              <label for="studioNoteInput" class="sayfred-field-label">Drop Top Note Banner (CH 1 &amp; CH 2 Listeners)</label>
               <input id="studioNoteInput" class="field-input" type="text" maxlength="260" placeholder="Short broadcast note visible at top of radio.nixfred.com..." autocomplete="off" />
             </div>
-            <button type="submit" id="studioNoteSubmitBtn" class="devbait-submit-btn">Post Top Note (30 Min)</button>
+            <div>
+              <span class="sayfred-field-label">Broadcast Mode</span>
+              <div class="studio-note-mode-row" role="radiogroup" aria-label="Studio Note broadcast mode">
+                <button type="button" id="studioNoteModeBanner" class="studio-note-mode-btn is-active" data-note-mode="banner" aria-checked="true" role="radio">
+                  <strong>Banner Only</strong>
+                  <span>Listeners read at top. Hosts do not run a segment.</span>
+                </button>
+                <button type="button" id="studioNoteModeOnAir" class="studio-note-mode-btn" data-note-mode="onair" aria-checked="false" role="radio">
+                  <strong>Hosts Comment</strong>
+                  <span>Top banner + hosts read &amp; react live next on air.</span>
+                </button>
+              </div>
+            </div>
+            <div>
+              <span class="sayfred-field-label">Banner Duration</span>
+              <div class="studio-note-ttl-row" role="group" aria-label="Top Note duration">
+                <button type="button" class="studio-note-ttl-btn" data-note-ttl="15">15 Min</button>
+                <button type="button" class="studio-note-ttl-btn is-active" data-note-ttl="30">30 Min</button>
+                <button type="button" class="studio-note-ttl-btn" data-note-ttl="60">60 Min</button>
+                <button type="button" class="studio-note-ttl-btn" data-note-ttl="120">2 Hr</button>
+              </div>
+            </div>
+            <button type="submit" id="studioNoteSubmitBtn" class="devbait-submit-btn">Post Banner Only (30 Min)</button>
+            <button type="button" id="studioNoteClearBtn" class="studio-note-clear-btn" style="display:none">Clear Active Top Note (All Listeners)</button>
           </form>
           <button type="button" id="studioLockBtn" class="studio-lock-btn">Lock Studio Session</button>
         </div>
@@ -3599,6 +3762,9 @@
         waitingTimer: null,
         reconnectAttempts: 0,
         verifiedFredViewer: false,
+        studioNoteReadOnAir: false,
+        studioNoteDurationMin: 30,
+        activeStudioBanner: null,
         rewindBackSec: 0,
         ch2SpinTrack: null,
         ch2SpinCatalog: { tracks: [], bsides: [], spins: [] },
@@ -3686,6 +3852,7 @@
         shareXBtn: document.getElementById('shareXBtn'),
         studioBannerBar: document.getElementById('studioBannerBar'),
         studioBannerText: document.getElementById('studioBannerText'),
+        studioBannerClearTopBtn: document.getElementById('studioBannerClearTopBtn'),
         studioBannerRefreshBtn: document.getElementById('studioBannerRefreshBtn'),
         studioBannerCloseBtn: document.getElementById('studioBannerCloseBtn'),
         shareBackdrop: document.getElementById('shareBackdrop'),
@@ -3720,6 +3887,7 @@
         lbCurtainTitle: document.getElementById('lbCurtainTitle'),
         lbCurtainSub: document.getElementById('lbCurtainSub'),
         sayFredBackdrop: document.getElementById('sayFredBackdrop'),
+        studioNoteTopBtn: document.getElementById('studioNoteTopBtn'),
         studioAuthBtn: document.getElementById('studioAuthBtn'),
         studioAuthLabel: document.getElementById('studioAuthLabel'),
         studioAuthBackdrop: document.getElementById('studioAuthBackdrop'),
@@ -3731,7 +3899,10 @@
         studioUnlockBtn: document.getElementById('studioUnlockBtn'),
         studioNoteForm: document.getElementById('studioNoteForm'),
         studioNoteInput: document.getElementById('studioNoteInput'),
+        studioNoteModeBanner: document.getElementById('studioNoteModeBanner'),
+        studioNoteModeOnAir: document.getElementById('studioNoteModeOnAir'),
         studioNoteSubmitBtn: document.getElementById('studioNoteSubmitBtn'),
+        studioNoteClearBtn: document.getElementById('studioNoteClearBtn'),
         studioLockBtn: document.getElementById('studioLockBtn'),
         studioAuthStatus: document.getElementById('studioAuthStatus'),
         sayFredCloseBtn: document.getElementById('sayFredCloseBtn'),
@@ -4269,11 +4440,18 @@
 
       function renderStudioBanner(banner) {
         const bText = banner && banner.text ? String(banner.text).trim() : '';
+        state.activeStudioBanner = bText ? banner : null;
         const active = Boolean(bText && banner.id !== state.dismissedBannerId);
         if (active) {
           appendRichText(el.studioBannerText, bText);
           el.studioBannerBar.dataset.bannerId = banner.id || '';
           el.studioBannerRefreshBtn.style.display = /refresh|reload|new look|update/i.test(bText) ? '' : 'none';
+        }
+        if (el.studioBannerClearTopBtn) {
+          el.studioBannerClearTopBtn.style.display = active && state.verifiedFredViewer ? '' : 'none';
+        }
+        if (el.studioNoteClearBtn) {
+          el.studioNoteClearBtn.style.display = state.activeStudioBanner && state.verifiedFredViewer ? '' : 'none';
         }
         el.studioBannerBar.classList.toggle('is-open', active);
       }
@@ -6364,12 +6542,43 @@
           : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>';
       }
 
+      function syncStudioNoteControls() {
+        const onAir = Boolean(state.studioNoteReadOnAir);
+        const mins = Number(state.studioNoteDurationMin) || 30;
+        if (el.studioNoteModeBanner) {
+          el.studioNoteModeBanner.classList.toggle('is-active', !onAir);
+          el.studioNoteModeBanner.setAttribute('aria-checked', String(!onAir));
+        }
+        if (el.studioNoteModeOnAir) {
+          el.studioNoteModeOnAir.classList.toggle('is-active', onAir);
+          el.studioNoteModeOnAir.setAttribute('aria-checked', String(onAir));
+        }
+        document.querySelectorAll('[data-note-ttl]').forEach(btn => {
+          btn.classList.toggle('is-active', Number(btn.getAttribute('data-note-ttl')) === mins);
+        });
+        if (el.studioNoteSubmitBtn) {
+          const ttlLabel = mins >= 120 ? '2 Hr' : `${mins} Min`;
+          el.studioNoteSubmitBtn.textContent = onAir
+            ? `Post Note & Cue Hosts (${ttlLabel})`
+            : `Post Banner Only (${ttlLabel})`;
+        }
+        if (el.studioNoteClearBtn) {
+          el.studioNoteClearBtn.style.display = state.activeStudioBanner && state.verifiedFredViewer ? '' : 'none';
+        }
+      }
+
       function syncStudioAuthUi() {
         const on = Boolean(state.verifiedFredViewer);
+        if (el.studioNoteTopBtn) {
+          el.studioNoteTopBtn.style.display = on ? 'inline-flex' : 'none';
+        }
+        if (el.studioBannerClearTopBtn) {
+          el.studioBannerClearTopBtn.style.display = on && el.studioBannerBar?.classList.contains('is-open') ? '' : 'none';
+        }
         if (el.studioAuthBtn) {
           el.studioAuthBtn.classList.toggle('is-unlocked', on);
           el.studioAuthBtn.title = on
-            ? 'Verified Fred Studio Mode active — click for Studio Note or Lock'
+            ? 'Verified Fred Studio Mode active - click for Studio Note or Lock'
             : 'Authenticate Verified Fred Studio Mode (PIN)';
         }
         if (el.studioAuthLabel) {
@@ -6377,15 +6586,21 @@
         }
         if (el.studioAuthLockedPane) el.studioAuthLockedPane.style.display = on ? 'none' : '';
         if (el.studioAuthUnlockedPane) el.studioAuthUnlockedPane.style.display = on ? 'flex' : 'none';
+        syncStudioNoteControls();
       }
 
-      function openStudioAuthModal() {
+      function openStudioAuthModal(focusNote = false) {
         syncStudioAuthUi();
         if (el.studioAuthStatus) el.studioAuthStatus.textContent = '';
+        if (state.verifiedFredViewer && el.studioNoteInput && !el.studioNoteInput.value.trim() && state.activeStudioBanner?.text) {
+          el.studioNoteInput.value = state.activeStudioBanner.text;
+        }
         el.studioAuthBackdrop.classList.add('is-open');
         if (!state.verifiedFredViewer && el.studioPinInput) {
           el.studioPinInput.value = '';
           setTimeout(() => el.studioPinInput.focus(), 40);
+        } else if (focusNote && state.verifiedFredViewer && el.studioNoteInput) {
+          setTimeout(() => el.studioNoteInput.focus(), 40);
         }
       }
 
@@ -6393,11 +6608,52 @@
         el.studioAuthBackdrop.classList.remove('is-open');
       }
 
-      el.studioAuthBtn?.addEventListener('click', openStudioAuthModal);
+      async function clearActiveStudioNote() {
+        if (!state.verifiedFredViewer) return;
+        if (el.studioNoteClearBtn) el.studioNoteClearBtn.disabled = true;
+        if (el.studioBannerClearTopBtn) el.studioBannerClearTopBtn.disabled = true;
+        try {
+          const r = await fetch('/api/studio-banner', { method: 'DELETE' });
+          if (r.ok) {
+            state.activeStudioBanner = null;
+            state.dismissedBannerId = null;
+            if (el.studioNoteInput) el.studioNoteInput.value = '';
+            if (el.studioAuthStatus) el.studioAuthStatus.textContent = 'Top Note cleared for all listeners.';
+            await pollNowPlaying();
+          } else if (el.studioAuthStatus) {
+            el.studioAuthStatus.textContent = 'Could not clear Top Note.';
+          }
+        } catch {
+          if (el.studioAuthStatus) el.studioAuthStatus.textContent = 'Network error clearing Top Note.';
+        } finally {
+          if (el.studioNoteClearBtn) el.studioNoteClearBtn.disabled = false;
+          if (el.studioBannerClearTopBtn) el.studioBannerClearTopBtn.disabled = false;
+          syncStudioNoteControls();
+        }
+      }
+
+      el.studioNoteTopBtn?.addEventListener('click', () => openStudioAuthModal(true));
+      el.studioAuthBtn?.addEventListener('click', () => openStudioAuthModal(false));
       el.studioAuthCloseBtn?.addEventListener('click', closeStudioAuthModal);
       el.studioAuthBackdrop?.addEventListener('click', e => {
         if (e.target === el.studioAuthBackdrop) closeStudioAuthModal();
       });
+      el.studioNoteModeBanner?.addEventListener('click', () => {
+        state.studioNoteReadOnAir = false;
+        syncStudioNoteControls();
+      });
+      el.studioNoteModeOnAir?.addEventListener('click', () => {
+        state.studioNoteReadOnAir = true;
+        syncStudioNoteControls();
+      });
+      document.querySelectorAll('[data-note-ttl]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.studioNoteDurationMin = Number(btn.getAttribute('data-note-ttl')) || 30;
+          syncStudioNoteControls();
+        });
+      });
+      el.studioNoteClearBtn?.addEventListener('click', clearActiveStudioNote);
+      el.studioBannerClearTopBtn?.addEventListener('click', clearActiveStudioNote);
 
       el.studioAuthForm?.addEventListener('submit', async e => {
         e.preventDefault();
@@ -6438,26 +6694,36 @@
           el.studioAuthStatus.textContent = 'Enter a short Studio Note first.';
           return;
         }
+        const readOnAir = Boolean(state.studioNoteReadOnAir);
+        const durationMin = Number(state.studioNoteDurationMin) || 30;
         el.studioNoteSubmitBtn.disabled = true;
-        el.studioAuthStatus.textContent = 'Publishing Studio Note banner...';
+        el.studioAuthStatus.textContent = readOnAir
+          ? 'Publishing Top Note & cueing hosts on air...'
+          : 'Publishing banner-only Top Note (no host segment)...';
         try {
           const r = await fetch('/api/studio-banner', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text, durationMin: 30 }),
+            body: JSON.stringify({ text, durationMin, readOnAir }),
           });
           const d = await r.json().catch(() => ({}));
           if (!r.ok || !d.ok) {
             el.studioAuthStatus.textContent = d.error || 'Could not publish Studio Note.';
             return;
           }
+          state.dismissedBannerId = null;
           el.studioNoteInput.value = '';
-          el.studioAuthStatus.textContent = 'Studio Note live across radio.nixfred.com!';
+          el.studioAuthStatus.textContent = readOnAir
+            ? (d.queuedOnAir
+              ? 'Top Note live + hosts cued to comment on air next!'
+              : 'Top Note updated across radio.nixfred.com!')
+            : 'Banner-only Top Note live across radio.nixfred.com (hosts will not run a segment).';
           await pollNowPlaying();
         } catch {
           el.studioAuthStatus.textContent = 'Network error posting Studio Note.';
         } finally {
           el.studioNoteSubmitBtn.disabled = false;
+          syncStudioNoteControls();
         }
       });
 

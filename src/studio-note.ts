@@ -8,6 +8,7 @@ export interface StudioBannerRecord {
   postedAt: string;
   expiresAt: string;
   durationMin: number;
+  readOnAir?: boolean;
 }
 
 export interface ActiveStudioBanner extends StudioBannerRecord {
@@ -99,7 +100,7 @@ export function buildStudioNoteQueueRecord(rec: StudioBannerRecord): StudioNoteQ
   return {
     id,
     name: 'Fred',
-    location: 'Atlanta, GA (Live Studio Note)',
+    location: 'SS Omarchy (Live Studio Note)',
     verifiedFred: true,
     isStudioNote: true,
     studioNoteId: rec.id,
@@ -117,6 +118,7 @@ export function buildActiveStudioBannerPromptBlock(
   nowMs = Date.now(),
 ): string {
   if (!banner || !banner.text.trim()) return '';
+  if (banner.readOnAir === false) return '';
   const age = formatRelativeAge(banner.postedAt, new Date(nowMs));
   const urls = extractPublicUrls(banner.text);
   const handles = extractXHandlesFromText(banner.text);
