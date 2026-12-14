@@ -356,5 +356,10 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
     );
     expect(prepareForTts('Sailing from Cozumel and Reykjavik to Santorini and Copacabana with caipirinhas on the lido deck.', 'am_eric'))
       .toContain('ko zoo mel');
+
+    // Wi-Fi / WiFi / WIFI must stay "Wi-Fi" (never lowercase "wi fi" which makes fantine say "wifey"!)
+    expect(prepareForTts('The ship Wi-Fi, WiFi, wifi, and WIFI captive portal is down.', 'fantine')).toBe(
+      'The ship Wi-Fi, Wi-Fi, Wi-Fi, and Wi-Fi captive portal is down.',
+    );
   });
 });
