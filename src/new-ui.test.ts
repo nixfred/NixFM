@@ -176,4 +176,18 @@ describe('NIX/FM /new Broadcast Transmission Monitor preview', () => {
     // /api/now-playing elapsedSec ALREADY subtracts STREAM_PLAYOUT_DELAY_MS — never double-subtract delaySec!
     expect(html).not.toContain('(Number(elapsedSec) || 0) - (Number(delaySec) || 0)');
   });
+
+  test('new GUI exposes Studio Auth button + PIN modal (/api/studio-unlock & /api/studio-lock) and /api/v2/cast includes Fred Nix', async () => {
+    expect(html).toContain('id="studioAuthBtn"');
+    expect(html).toContain('id="studioAuthBackdrop"');
+    expect(html).toContain('/api/studio-unlock');
+    expect(html).toContain('/api/studio-lock');
+    expect(html).toContain('FRED · STUDIO');
+
+    const { CORE_CAST_PROFILES, PUBLIC_CREW_PROFILES } = await import('./cast-lore.ts');
+    expect(CORE_CAST_PROFILES.length).toBe(9);
+    expect(PUBLIC_CREW_PROFILES[0]?.id).toBe('fred');
+    expect(PUBLIC_CREW_PROFILES[0]?.portraitUrl).toBe('/v2/cast/fred.jpg');
+    expect(serverSrc).toContain('PUBLIC_CREW_PROFILES.map');
+  });
 });

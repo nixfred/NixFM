@@ -4,7 +4,7 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { appendFile, copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { CORE_CAST_PROFILES } from './cast-lore.ts';
+import { CORE_CAST_PROFILES, PUBLIC_CREW_PROFILES } from './cast-lore.ts';
 import { buildClipXShare, ClipEngine, extractStoryXHandle, renderClipPageHtml, renderLibraryPageHtml } from './clip-engine.ts';
 import {
   buildDevBaitXShareUrl,
@@ -3311,7 +3311,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
     }
 
     if (path === '/api/v2/cast' && req.method === 'GET') {
-      const castEnriched = CORE_CAST_PROFILES.map((p) => {
+      const castEnriched = PUBLIC_CREW_PROFILES.map((p) => {
         const last = history.find(
           (h) =>
             h.type !== 'bumper' &&

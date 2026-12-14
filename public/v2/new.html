@@ -1029,6 +1029,77 @@
       color: var(--amber);
     }
 
+    .studio-auth-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 26px;
+      padding: 4px 9px;
+      background: var(--chassis);
+      border: 1px solid var(--mullion-strong);
+      color: var(--ink-sec);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .studio-auth-btn:hover {
+      border-color: var(--amber);
+      color: #fde68a;
+    }
+
+    .studio-auth-btn.is-unlocked {
+      background: var(--signal-dim);
+      border-color: var(--signal);
+      color: var(--signal);
+    }
+
+    .studio-auth-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--ink-dim);
+      flex: none;
+    }
+
+    .studio-auth-btn.is-unlocked .studio-auth-dot {
+      background: var(--signal);
+      box-shadow: 0 0 6px var(--signal);
+    }
+
+    .studio-auth-badge {
+      padding: 10px 12px;
+      background: var(--signal-dim);
+      border: 1px solid var(--signal);
+      color: var(--signal);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.45;
+      font-weight: 700;
+    }
+
+    .studio-lock-btn {
+      min-height: 36px;
+      padding: 8px 12px;
+      background: var(--void);
+      border: 1px solid var(--tally);
+      color: #fca5a5;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+    }
+
+    .studio-lock-btn:hover {
+      background: var(--tally);
+      color: #fff;
+    }
+
     .smpte-readout {
       font-family: var(--font-mono);
       font-size: 13px;
@@ -2965,6 +3036,10 @@
       </nav>
 
       <div class="timecode-bay">
+        <button type="button" id="studioAuthBtn" class="studio-auth-btn" title="Authenticate Verified Fred Studio Mode (PIN)">
+          <span class="studio-auth-dot" aria-hidden="true"></span>
+          <span id="studioAuthLabel">STUDIO</span>
+        </button>
         <span id="hexPill" class="hex-pill tab-num">LOCAL AI</span>
         <span id="savedPill" class="saved-pill tab-num">$0 SAVED</span>
         <span class="smpte-readout tab-num" aria-label="Broadcast timecode">
@@ -3337,6 +3412,39 @@
     </div>
   </div>
 
+  <!-- VERIFIED FRED STUDIO AUTHENTICATION MODAL (30-DAY HTTPONLY COOKIE + TOP NOTE BANNER) -->
+  <div id="studioAuthBackdrop" class="share-backdrop" role="dialog" aria-modal="true" aria-labelledby="studioAuthHeading">
+    <div class="share-sheet">
+      <div class="share-sheet-head">
+        <h2 id="studioAuthHeading" class="share-sheet-title">Fred Studio Mode · Auth</h2>
+        <button type="button" id="studioAuthCloseBtn" class="share-sheet-close" aria-label="Close Studio Auth">&#10005;</button>
+      </div>
+      <div class="share-sheet-body">
+        <div id="studioAuthLockedPane">
+          <form id="studioAuthForm" class="sayfred-form" novalidate>
+            <div>
+              <label for="studioPinInput" class="sayfred-field-label">Studio PIN</label>
+              <input id="studioPinInput" class="field-input" type="password" maxlength="64" placeholder="Enter Fred Studio PIN..." autocomplete="current-password" />
+            </div>
+            <button type="submit" id="studioUnlockBtn" class="devbait-submit-btn">Unlock Studio Mode (30 Days)</button>
+          </form>
+        </div>
+        <div id="studioAuthUnlockedPane" style="display:none; flex-direction:column; gap:12px;">
+          <div class="studio-auth-badge">VERIFIED FRED STUDIO LINE ACTIVE · [VERIFIED] Chat, Boss Hotline, Say-It-Like-Fred &amp; Live Booth Unlocked</div>
+          <form id="studioNoteForm" class="sayfred-form" novalidate>
+            <div>
+              <label for="studioNoteInput" class="sayfred-field-label">Post Top Studio Note Banner (Optional)</label>
+              <input id="studioNoteInput" class="field-input" type="text" maxlength="260" placeholder="Short broadcast note visible at top of radio.nixfred.com..." autocomplete="off" />
+            </div>
+            <button type="submit" id="studioNoteSubmitBtn" class="devbait-submit-btn">Post Top Note (30 Min)</button>
+          </form>
+          <button type="button" id="studioLockBtn" class="studio-lock-btn">Lock Studio Session</button>
+        </div>
+        <div id="studioAuthStatus" class="share-status" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- SAY-IT-LIKE-FRED LIVE TRANSCRIPT PRONUNCIATION MODAL (VERIFIED FRED STUDIO MODE) -->
   <div id="sayFredBackdrop" class="share-backdrop" role="dialog" aria-modal="true" aria-labelledby="sayFredHeading">
     <div class="share-sheet">
@@ -3612,6 +3720,20 @@
         lbCurtainTitle: document.getElementById('lbCurtainTitle'),
         lbCurtainSub: document.getElementById('lbCurtainSub'),
         sayFredBackdrop: document.getElementById('sayFredBackdrop'),
+        studioAuthBtn: document.getElementById('studioAuthBtn'),
+        studioAuthLabel: document.getElementById('studioAuthLabel'),
+        studioAuthBackdrop: document.getElementById('studioAuthBackdrop'),
+        studioAuthCloseBtn: document.getElementById('studioAuthCloseBtn'),
+        studioAuthLockedPane: document.getElementById('studioAuthLockedPane'),
+        studioAuthUnlockedPane: document.getElementById('studioAuthUnlockedPane'),
+        studioAuthForm: document.getElementById('studioAuthForm'),
+        studioPinInput: document.getElementById('studioPinInput'),
+        studioUnlockBtn: document.getElementById('studioUnlockBtn'),
+        studioNoteForm: document.getElementById('studioNoteForm'),
+        studioNoteInput: document.getElementById('studioNoteInput'),
+        studioNoteSubmitBtn: document.getElementById('studioNoteSubmitBtn'),
+        studioLockBtn: document.getElementById('studioLockBtn'),
+        studioAuthStatus: document.getElementById('studioAuthStatus'),
         sayFredCloseBtn: document.getElementById('sayFredCloseBtn'),
         sayFredForm: document.getElementById('sayFredForm'),
         sayFredTerm: document.getElementById('sayFredTerm'),
@@ -4738,6 +4860,7 @@
           if (!r.ok) return;
           state.ch1 = await r.json();
           state.verifiedFredViewer = Boolean(state.ch1?.verifiedFredViewer);
+          syncStudioAuthUi();
           state.liveBooth = state.ch1?.liveBooth || null;
           if (typeof state.ch1?.serverNowMs === 'number') {
             state.liveBoothSkewMs = state.ch1.serverNowMs - Date.now();
@@ -6240,9 +6363,122 @@
           : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>';
       }
 
+      function syncStudioAuthUi() {
+        const on = Boolean(state.verifiedFredViewer);
+        if (el.studioAuthBtn) {
+          el.studioAuthBtn.classList.toggle('is-unlocked', on);
+          el.studioAuthBtn.title = on
+            ? 'Verified Fred Studio Mode active — click for Studio Note or Lock'
+            : 'Authenticate Verified Fred Studio Mode (PIN)';
+        }
+        if (el.studioAuthLabel) {
+          el.studioAuthLabel.textContent = on ? 'FRED · STUDIO' : 'STUDIO';
+        }
+        if (el.studioAuthLockedPane) el.studioAuthLockedPane.style.display = on ? 'none' : '';
+        if (el.studioAuthUnlockedPane) el.studioAuthUnlockedPane.style.display = on ? 'flex' : 'none';
+      }
+
+      function openStudioAuthModal() {
+        syncStudioAuthUi();
+        if (el.studioAuthStatus) el.studioAuthStatus.textContent = '';
+        el.studioAuthBackdrop.classList.add('is-open');
+        if (!state.verifiedFredViewer && el.studioPinInput) {
+          el.studioPinInput.value = '';
+          setTimeout(() => el.studioPinInput.focus(), 40);
+        }
+      }
+
+      function closeStudioAuthModal() {
+        el.studioAuthBackdrop.classList.remove('is-open');
+      }
+
+      el.studioAuthBtn?.addEventListener('click', openStudioAuthModal);
+      el.studioAuthCloseBtn?.addEventListener('click', closeStudioAuthModal);
+      el.studioAuthBackdrop?.addEventListener('click', e => {
+        if (e.target === el.studioAuthBackdrop) closeStudioAuthModal();
+      });
+
+      el.studioAuthForm?.addEventListener('submit', async e => {
+        e.preventDefault();
+        const pin = (el.studioPinInput?.value || '').trim();
+        if (!pin) {
+          el.studioAuthStatus.textContent = 'Enter your Studio PIN first.';
+          return;
+        }
+        el.studioUnlockBtn.disabled = true;
+        el.studioAuthStatus.textContent = 'Authenticating Studio Line...';
+        try {
+          const r = await fetch('/api/studio-unlock', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ pin }),
+          });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok || !d.ok) {
+            el.studioAuthStatus.textContent = d.error || 'Studio unlock failed.';
+            return;
+          }
+          el.studioPinInput.value = '';
+          state.verifiedFredViewer = true;
+          syncStudioAuthUi();
+          el.studioAuthStatus.textContent = d.message || 'Verified Studio Line unlocked for 30 days!';
+          await pollNowPlaying();
+        } catch {
+          el.studioAuthStatus.textContent = 'Network error authenticating Studio Line.';
+        } finally {
+          el.studioUnlockBtn.disabled = false;
+        }
+      });
+
+      el.studioNoteForm?.addEventListener('submit', async e => {
+        e.preventDefault();
+        const text = (el.studioNoteInput?.value || '').trim();
+        if (text.length < 2) {
+          el.studioAuthStatus.textContent = 'Enter a short Studio Note first.';
+          return;
+        }
+        el.studioNoteSubmitBtn.disabled = true;
+        el.studioAuthStatus.textContent = 'Publishing Studio Note banner...';
+        try {
+          const r = await fetch('/api/studio-banner', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text, durationMin: 30 }),
+          });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok || !d.ok) {
+            el.studioAuthStatus.textContent = d.error || 'Could not publish Studio Note.';
+            return;
+          }
+          el.studioNoteInput.value = '';
+          el.studioAuthStatus.textContent = 'Studio Note live across radio.nixfred.com!';
+          await pollNowPlaying();
+        } catch {
+          el.studioAuthStatus.textContent = 'Network error posting Studio Note.';
+        } finally {
+          el.studioNoteSubmitBtn.disabled = false;
+        }
+      });
+
+      el.studioLockBtn?.addEventListener('click', async () => {
+        el.studioLockBtn.disabled = true;
+        try {
+          await fetch('/api/studio-lock', { method: 'POST' });
+          state.verifiedFredViewer = false;
+          syncStudioAuthUi();
+          el.studioAuthStatus.textContent = 'Studio session locked.';
+          await pollNowPlaying();
+        } catch {
+          el.studioAuthStatus.textContent = 'Network error locking session.';
+        } finally {
+          el.studioLockBtn.disabled = false;
+        }
+      });
+
       el.muteBtn.addEventListener('click', toggleMute);
 
       document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && el.studioAuthBackdrop?.classList.contains('is-open')) { closeStudioAuthModal(); return; }
         if (e.key === 'Escape' && el.sayFredBackdrop.classList.contains('is-open')) { closeSayFredModal(); return; }
         if (e.key === 'Escape' && el.ch2SpinBackdrop.classList.contains('is-open')) { closeCh2SpinModal(); return; }
         if (e.key === 'Escape' && el.devBaitBackdrop.classList.contains('is-open')) { closeDevBaitModal(); return; }

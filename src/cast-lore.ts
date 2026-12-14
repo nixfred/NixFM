@@ -261,6 +261,31 @@ export const CORE_CAST_PROFILES: CastProfile[] = [
   },
 ];
 
+export const FRED_CAST_PROFILE: CastProfile = {
+  id: 'fred',
+  name: 'Fred',
+  voice: 'eleven_v4',
+  gender: 'M',
+  role: 'Founder & Permanent Co-Host · Aboard the SS Omarchy',
+  tagline: 'AI Infrastructure Architect sailing the Never-Ending Omarchy World Cruise every other segment (while Larry guards hex alone in Atlanta).',
+  portraitUrl: '/v2/cast/fred.jpg',
+  accentColor: '#00f5a0',
+  neighborhood: 'SS Omarchy · Deck 12 (Home: Atlanta)',
+  bio: 'Fred "Spike" Nix is the founder of NIX/FM and NixNet and a permanent on-air co-lead sailing aboard the SS Omarchy alongside all eight human hosts. Joining the booth every other segment via his real cloned voice, Fred breaks down Omarchy Linux, local-first AI on owned hardware (hex 128 GB), answers listener Q&A live from the ship, and leaves furious Larry back in Atlanta watching the racks.',
+  howTheyKnowFred: 'He built NIX/FM, NixNet, and Larry from scratch on owned hardware in Atlanta before boarding the SS Omarchy for the Never-Ending World Cruise.',
+  specialties: ['Local-First AI Infrastructure', 'Omarchy Linux & Owned Hardware', 'Live Listener Q&A From Deck 12', 'Zero-Drop Production Engineering'],
+  quirks: [
+    'Joins every other segment as a permanent co-lead while keeping every turn clean-spoken and builder-first',
+    'Teases furious Larry over Starlink from exotic ports while Larry guards hex and Proxmox VM 105 alone in Atlanta',
+    'Demands zero page scroll, zero stream drops, and honest engineering over hype',
+  ],
+  favoriteTool: 'Omarchy Linux + hex 128 GB + Proxmox VE + Larry',
+  chemistryNote: 'Equal peer-to-peer teammate with every host on deck, laughs right along when caught on hot-mic roasts, and keeps Larry humble over Starlink.',
+  promptSnippet: 'FRED (eleven_v4): Founder of NIX/FM and permanent co-lead aboard the SS Omarchy. Warm, direct, builder-first AI infrastructure architect, always first-person, never curses.',
+};
+
+export const PUBLIC_CREW_PROFILES: CastProfile[] = [FRED_CAST_PROFILE, ...CORE_CAST_PROFILES];
+
 export const CAST_BY_ID = new Map<string, CastProfile>(CORE_CAST_PROFILES.map((p) => [p.id, p]));
 export const CAST_BY_VOICE = new Map<string, CastProfile>(CORE_CAST_PROFILES.map((p) => [p.voice, p]));
 export const CAST_BY_NAME = new Map<string, CastProfile>(CORE_CAST_PROFILES.map((p) => [p.name.toLowerCase(), p]));
