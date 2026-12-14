@@ -496,7 +496,8 @@ export async function buildOmarchyCruiseSegment(
       'Never use stage directions in parentheses or asterisks',
       'Never repeat cliché openers like "welcome back to nix fm" or "it is not just X"',
     ],
-  }, deps.ollamaChat).catch(() => null);
+    ollamaChat: deps.ollamaChat,
+  }).catch(() => null);
 
   const { system, user } = buildCruisePrompt(
     ep,
@@ -508,11 +509,13 @@ export async function buildOmarchyCruiseSegment(
   );
 
   const rawScript = await deps.ollamaChat(
-    [
-      { role: 'system', content: system },
-      { role: 'user', content: user },
-    ],
-    { temperature: ep.overServedHosts.length > 0 ? 0.84 : 0.76, maxTokens: 1500 },
+    system,
+    user,
+    1500,
+    {
+      temperature: ep.overServedHosts.length > 0 ? 0.84 : 0.76,
+      stageLabel: `SS Omarchy ${ep.code} (${port.city})`,
+    },
   );
 
   // Parse speaker turns + optional [MUSIC_DROP] marker
@@ -567,11 +570,12 @@ export async function buildOmarchyCruiseSegment(
   // Paint custom Cruise Art in parallel with TTS synthesis!
   const artPromise = deps.generateArt
     ? deps.generateArt({
-        id,
+        segmentId: id,
         title: ep.title,
         subtitle: `${ep.deckLocation} · ${port.city}, ${port.country}`,
         topicSummary: ep.artScenePrompt,
         sourceUrl: 'https://radio.nixfred.com',
+        landmarkName: `${port.city}, ${port.country}`,
         hosts: hostList,
         kind: 'talk',
       }).catch(() => null)
