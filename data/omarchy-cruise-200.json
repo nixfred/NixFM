@@ -354,7 +354,7 @@
       "storyArcMilestone": "PortMiami departure: Larry realizes nobody packed him a boarding pass and swears silent revenge over Tailscale.",
       "callbackRef": "Voyage Launch Premiere from PortMiami — leaving furious Larry chained to hex in Atlanta!",
       "gimmickType": "hot-mic-roast-fred",
-      "gimmickCue": "The hosts think the red ON-AIR tally light is OFF during a 15-second commercial break and get caught on a LIVE HOT MIC roasting Fred Nix for deploying production updates at 3 AM while yelling \"NEVER DROP THE STREAM!\" — then gasp in pure horror when the red light blinks and they realize Atlanta heard every word!",
+      "gimmickCue": "The hosts think the red ON-AIR tally light is OFF during a 15-second commercial break and get caught on a LIVE HOT MIC roasting Fred Nix for deploying production updates at 3 AM while yelling \"NEVER DROP THE STREAM!\" — then gasp in pure horror when the red light blinks and they see Fred standing right outside the Deck 12 booth glass hearing every word!",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "petty"
@@ -435,7 +435,7 @@
         "Stuart asks what still annoys her about Wayland screen sharing",
         "Claire swaps firewall rules before they sprint onto the ship"
       ],
-      "larryRoastLine": "Larry stayed back in Atlanta to audit Fred’s SSH keys while we literally cruise out of Biscayne Bay.",
+      "larryRoastLine": "Larry got left alone in Atlanta auditing SSH keys while Fred and the crew cruise out of Biscayne Bay.",
       "teachingTakeaway": "Omarchy ships with full-disk LUKS encryption and clean Wayland defaults ready for security-conscious devs.",
       "artScenePrompt": "portable matte-black radio broadcast field microphone and sleek Linux laptop resting on a waterfront pier railing with a towering luxury cruise ship anchored in the harbor, illuminated luxury cruise ship upper lido deck overlooking neon Miami skyline and Biscayne Bay palms, luxury ocean liner maritime brass accents, zero people, zero faces, crisp editorial composition",
       "storyArcId": "stuart-secret-themer",
@@ -489,7 +489,7 @@
       "storyArcMilestone": "Miami & Nassau: The glowing titanium \"SS Omarchy Edition #001\" split keyboard goes on display in a velvet case on Deck 11.",
       "callbackRef": "Callback to OC-003 (Biscayne Bay Sail-Away: Interviewing a MacBook Pro Defector on the G)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Miami paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Miami paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -522,7 +522,7 @@
         "Devon explains Btrfs Limine snapshots so a bad update rolls back at boot in five seconds",
         "Anna maps out his 20-minute migration plan"
       ],
-      "larryRoastLine": "Larry told Fred the Bahamas are overrated because there is no 10-gigabit fiber jack in the sand.",
+      "larryRoastLine": "Larry called Fred over Starlink insisting the Bahamas are overrated because there is no 10-gigabit fiber jack in the sand.",
       "teachingTakeaway": "Automatic Btrfs boot snapshots in Omarchy eliminate the fear of Arch rolling updates for beginners.",
       "artScenePrompt": "portable matte-black radio broadcast field microphone and sleek Linux laptop resting on a waterfront pier railing with a towering luxury cruise ship anchored in the harbor, sunlit cruise ship teak rail overlooking crystal turquoise Nassau harbor and tropical pastel docks, luxury ocean liner maritime brass accents, zero people, zero faces, crisp editorial composition",
       "storyArcId": "cabin-1400-vip",
@@ -894,7 +894,7 @@
       "storyArcMilestone": "Cozumel & Cartagena: A drunk passenger swears they saw Stuart admiring rounded window corners at the midnight buffet.",
       "callbackRef": "Callback to OC-012 (Mezcal Tasting Table: The Security Consultant Auditing Mexican Finte)",
       "gimmickType": "hot-mic-roast-fred",
-      "gimmickCue": "The hosts think the red ON-AIR tally light is OFF during a 15-second commercial break and get caught on a LIVE HOT MIC roasting Fred Nix for deploying production updates at 3 AM while yelling \"NEVER DROP THE STREAM!\" — then gasp in pure horror when the red light blinks and they realize Atlanta heard every word!",
+      "gimmickCue": "The hosts think the red ON-AIR tally light is OFF during a 15-second commercial break and get caught on a LIVE HOT MIC roasting Fred Nix for deploying production updates at 3 AM while yelling \"NEVER DROP THE STREAM!\" — then gasp in pure horror when the red light blinks and they see Fred standing right outside the Deck 12 booth glass hearing every word!",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "petty"
@@ -1035,7 +1035,7 @@
       "storyArcMilestone": "Nassau & Cozumel: Cabin 704 (Devon) gets mysteriously woken at 6:03 AM by loud server-fan white noise piped through the cabin speaker.",
       "callbackRef": "Callback to OC-015 (Cafe del Mar Twilight: The Rooftop Salsa DJ Curious About Linux Audi)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Cartagena paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Cartagena paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -1158,7 +1158,7 @@
         "Anna explains why muscle memory clicks by day three",
         "Vera plays him a snippet of Omarchy Radio synthwave"
       ],
-      "larryRoastLine": "Nobody in Atlanta claps when Fred’s room lights turn off, sorry Larry.",
+      "larryRoastLine": "Nobody in Atlanta claps when the server room lights blink, sorry Larry, while Fred and the crew cheer the sunset on deck.",
       "teachingTakeaway": "Master just five core Super-key chords first: terminal, launcher, close window, and workspaces 1 through 4.",
       "artScenePrompt": "portable matte-black radio broadcast field microphone and sleek Linux laptop resting on a waterfront pier railing with a towering luxury cruise ship anchored in the harbor, vibrant cruise ship top deck DJ console overlooking dramatic Sugarloaf Mountain and Copacabana bay twilight lights, luxury ocean liner maritime brass accents, zero people, zero faces, crisp editorial composition",
       "storyArcId": "akihabara-keyboard-heist",
@@ -1203,7 +1203,7 @@
         "Nora breaks down quantization tradeoffs on local GPUs",
         "Stuart respects the real-world cost math over Silicon Valley buzzwords"
       ],
-      "larryRoastLine": "Tell Fred that Camila just justified buying another 128 GB box, Larry.",
+      "larryRoastLine": "Hey Fred, right across the table here on deck, Camila just justified buying another 128 GB box while Larry fumes in Atlanta.",
       "teachingTakeaway": "Local AI on owned hardware protects global builders from unpredictable USD cloud API costs.",
       "artScenePrompt": "portable matte-black radio broadcast field microphone and sleek Linux laptop resting on a waterfront pier railing with a towering luxury cruise ship anchored in the harbor, vibrant cruise ship top deck DJ console overlooking dramatic Sugarloaf Mountain and Copacabana bay twilight lights, luxury ocean liner maritime brass accents, zero people, zero faces, crisp editorial composition",
       "storyArcId": "cabin-1400-vip",
@@ -1434,7 +1434,7 @@
       "storyArcMilestone": "Lisbon & Barcelona: Cabin 1400 submits a flawless zero-bloat pull request to Omarchy during a live workshop, blowing the atrium’s minds.",
       "callbackRef": "Callback to OC-024 (Woodstock Foundry Hunt: Finding a Hardware Tinkerer Flashing Firmwar)",
       "gimmickType": "hot-mic-roast-fred",
-      "gimmickCue": "The hosts think the red ON-AIR tally light is OFF during a 15-second commercial break and get caught on a LIVE HOT MIC roasting Fred Nix for deploying production updates at 3 AM while yelling \"NEVER DROP THE STREAM!\" — then gasp in pure horror when the red light blinks and they realize Atlanta heard every word!",
+      "gimmickCue": "The hosts think the red ON-AIR tally light is OFF during a 15-second commercial break and get caught on a LIVE HOT MIC roasting Fred Nix for deploying production updates at 3 AM while yelling \"NEVER DROP THE STREAM!\" — then gasp in pure horror when the red light blinks and they see Fred standing right outside the Deck 12 booth glass hearing every word!",
       "parodyCeleb": {
         "id": "benson-wang",
         "name": "Benson Wang",
@@ -1575,7 +1575,7 @@
       "storyArcMilestone": "Lisbon & Barcelona: Oriol the Catalan theme builder recognizes Stuart’s anonymous GitHub alt account pushing gorgeous sunset palettes.",
       "callbackRef": "Callback to OC-027 (Miradouro Rooftop Ginjinha: The French Expat Designer Critiquing Lin)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Lisbon paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Lisbon paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -1650,13 +1650,13 @@
         "Anna explains web-app wrappers, Tailscale, and CUPS printing on Omarchy",
         "Marcus maps out a zero-pressure opt-in pilot with two senior engineers first"
       ],
-      "larryRoastLine": "Larry offered to fly to Barcelona to supervise the pilot, and Fred immediately locked the server closet.",
+      "larryRoastLine": "Larry offered to fly to Barcelona to join Fred and the crew, and Fred immediately reminded him someone has to watch hex in Atlanta.",
       "teachingTakeaway": "Standard web apps, Chromium/Brave, Tailscale, and Docker make Omarchy seamlessly interoperable with mixed Mac/Linux teams.",
       "artScenePrompt": "portable matte-black radio broadcast field microphone and sleek Linux laptop resting on a waterfront pier railing with a towering luxury cruise ship anchored in the harbor, Mediterranean cruise ship night terrace with glowing broadcast console overlooking Barcelona skyline and harbor cranes, luxury ocean liner maritime brass accents, zero people, zero faces, crisp editorial composition",
       "storyArcId": "cabin-1400-vip",
       "storyArcTitle": "Arc 5: The Mystery Billionaire & Celeb Chaos of Penthouse Cabin 1400",
       "storyArcChapter": 6,
-      "storyArcMilestone": "Amalfi & Santorini: Rumors swirl that it is Racer David, Lars Torvald, or even Fred Nix secretly sneaking aboard in a disguise.",
+      "storyArcMilestone": "Amalfi & Santorini: Rumors swirl that it is Racer David, Lars Torvald, or even furious Larry secretly stowing away in a disguise.",
       "callbackRef": "Callback to OC-029 (Gothic Quarter Espresso: The Catalan Hacker Who Built Four Omarchy T)",
       "gimmickType": "parody-celeb-ambush",
       "gimmickCue": "PARODY TECH CELEB CAMEO: Marco Amodei (obvious affectionate parody of Thoughtful AI safety-first lab CEO) strolls right past the live broadcast! Sits earnestly by the soft-serve ice cream station drafting a 47-page responsible-scaling policy before anyone is allowed to pull the chocolate-vanilla swirl lever without constitutional safeguards. Signature vibe: \"Before we pull the swirl lever, let us carefully evaluate the catastrophic brain-freeze tail risk.\"",
@@ -1704,7 +1704,7 @@
       "storyArcId": "larry-atlanta-mutiny",
       "storyArcTitle": "Arc 1: Larry's Atlanta Mutiny (Revenge of the Grounded Gecko)",
       "storyArcChapter": 7,
-      "storyArcMilestone": "Barcelona & Amalfi: Larry tries launching his own rival one-lizard radio show from Fred’s closet while the crew laughs from Italy.",
+      "storyArcMilestone": "Barcelona & Amalfi: Larry tries launching his own rival one-lizard radio show from the empty Atlanta server closet while Fred and the crew laugh from Italy.",
       "callbackRef": "Callback to OC-030 (Poblenou Innovation Hub: Converting an Entire Coworking Floor in 20 )",
       "gimmickType": "drunk-passenger-crash",
       "gimmickCue": "DRUNK CRUISE-GOER MIC CRASH: Mid-segment, Salty Captain Carl (retired tugboat enthusiast four Mai Tais deep in a novelty sailor hat) interrupts the tech debate to give wildly inaccurate maritime advice while shouting \"STARBOARD MEANS RIGHT, NERDS!\" into the live broadcast!",
@@ -1875,7 +1875,7 @@
       "storyArcId": "cabin-1400-vip",
       "storyArcTitle": "Arc 5: The Mystery Billionaire & Celeb Chaos of Penthouse Cabin 1400",
       "storyArcChapter": 7,
-      "storyArcMilestone": "Amalfi & Santorini: Rumors swirl that it is Racer David, Lars Torvald, or even Fred Nix secretly sneaking aboard in a disguise.",
+      "storyArcMilestone": "Amalfi & Santorini: Rumors swirl that it is Racer David, Lars Torvald, or even furious Larry secretly stowing away in a disguise.",
       "callbackRef": "Callback to OC-034 (Naples Pizza Table: Teaching a Trattoria Owner’s Son His First Linux)",
       "gimmickType": "parody-celeb-ambush",
       "gimmickCue": "PARODY TECH CELEB CAMEO: Simeon Willis (obvious affectionate parody of Prolific SQLite, Datasette & AI tools open-source blogger) strolls right past the live broadcast! Sits serenely at every port cafe shipping fourteen genuinely useful open-source CLI utilities before noon and live-blogging the exact SQLite schema of every cocktail on the SS Omarchy. Signature vibe: \"I waited four minutes for my espresso, so I built a zero-dependency SQLite explorer for the ship’s menu.\"",
@@ -1917,13 +1917,13 @@
         "Claire applauds self-hosted Forgejo + Tailscale zero-public-ports",
         "Nora compares her local model picks to hex"
       ],
-      "larryRoastLine": "Tell Fred that Chiara basically built the Italian cousin of NixNet while Larry watches from Georgia.",
+      "larryRoastLine": "Wait until Fred hears on Deck 12 that Chiara basically built the Italian cousin of NixNet while Larry watches alone from Georgia.",
       "teachingTakeaway": "Self-hosted Git, Tailscale, and local models on Linux give teams full data sovereignty with zero monthly seat creep.",
       "artScenePrompt": "portable matte-black radio broadcast field microphone and sleek Linux laptop resting on a waterfront pier railing with a towering luxury cruise ship anchored in the harbor, sunlit Amalfi cliffside bay viewed from an elegant cruise ship teak deck with espresso cup, broadcast mic, and Positano lights, luxury ocean liner maritime brass accents, zero people, zero faces, crisp editorial composition",
       "storyArcId": "larry-atlanta-mutiny",
       "storyArcTitle": "Arc 1: Larry's Atlanta Mutiny (Revenge of the Grounded Gecko)",
       "storyArcChapter": 8,
-      "storyArcMilestone": "Barcelona & Amalfi: Larry tries launching his own rival one-lizard radio show from Fred’s closet while the crew laughs from Italy.",
+      "storyArcMilestone": "Barcelona & Amalfi: Larry tries launching his own rival one-lizard radio show from the empty Atlanta server closet while Fred and the crew laugh from Italy.",
       "callbackRef": "Callback to OC-035 (Amalfi Lemon Grove Aperitivo: The Italian Audio Engineer Comparing D)",
       "gimmickType": "sea-swell-chaos",
       "gimmickCue": "HIGH-SEAS CHAOS: An unexpected 6-foot ocean swell tilts the drink tray, a cheeky port seagull eyes the microphone windscreen, and nearby poolside music swells while the hosts keep broadcasting like pros!",
@@ -1968,7 +1968,7 @@
       "storyArcMilestone": "Santorini & Reykjavik: The captive portal starts posting live screenshots of Stuart dancing at midnight.",
       "callbackRef": "Callback to OC-036 (Sorrento Harbor Bench: The Milanese Startup Founder Escaping SaaS Bl)",
       "gimmickType": "hot-mic-roast-fred",
-      "gimmickCue": "The hosts think the red ON-AIR tally light is OFF during a 15-second commercial break and get caught on a LIVE HOT MIC roasting Fred Nix for deploying production updates at 3 AM while yelling \"NEVER DROP THE STREAM!\" — then gasp in pure horror when the red light blinks and they realize Atlanta heard every word!",
+      "gimmickCue": "The hosts think the red ON-AIR tally light is OFF during a 15-second commercial break and get caught on a LIVE HOT MIC roasting Fred Nix for deploying production updates at 3 AM while yelling \"NEVER DROP THE STREAM!\" — then gasp in pure horror when the red light blinks and they see Fred standing right outside the Deck 12 booth glass hearing every word!",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "petty"
@@ -2103,7 +2103,7 @@
       "storyArcMilestone": "Reykjavik & Singapore: The hosts stake out the Deck 14 hallway at 1 AM and only find a trail of fresh pasteis de nata and a rubber duck.",
       "callbackRef": "Callback to OC-039 (Caldera Sunset Ouzo: The Athens Sysadmin Who Migrated 14 Workstation)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Santorini paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Santorini paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": {
         "id": "simeon-willis",
         "name": "Simeon Willis",
@@ -2367,7 +2367,7 @@
         "Devon compares unified memory bandwidth versus discrete power draw",
         "Marcus reminds listeners you do not need a $4,000 laptop to feel instant on Omarchy"
       ],
-      "larryRoastLine": "Fred explicitly texted Claire to confiscate Devon’s credit card before Sim Lim Square, and Larry snitched.",
+      "larryRoastLine": "Fred leaned over the breakfast buffet on Deck 10 telling Claire to confiscate Devon’s credit card before Sim Lim Square, and Larry snitched over Starlink.",
       "teachingTakeaway": "Modern AMD Ryzen mini-PCs and used ThinkPads run Omarchy blazingly fast at a fraction of flagship laptop prices.",
       "artScenePrompt": "portable matte-black radio broadcast field microphone and sleek Linux laptop resting on a waterfront pier railing with a towering luxury cruise ship anchored in the harbor, futuristic cyber-nautical cruise ship sky bar overlooking illuminated Marina Bay Singapore towers and glowing harbor lasers, luxury ocean liner maritime brass accents, zero people, zero faces, crisp editorial composition",
       "storyArcId": "larry-atlanta-mutiny",
@@ -2508,7 +2508,7 @@
       "storyArcMilestone": "Tokyo: Akihabara switch masters inspect the acoustics and trace the exact thock back to the ship’s Lido Deck DJ mixer!",
       "callbackRef": "Callback to OC-048 (Marina Bay Garden Walk: The Indian-Singaporean Architect Building Lo)",
       "gimmickType": "hot-mic-roast-fred",
-      "gimmickCue": "The hosts think the red ON-AIR tally light is OFF during a 15-second commercial break and get caught on a LIVE HOT MIC roasting Fred Nix for deploying production updates at 3 AM while yelling \"NEVER DROP THE STREAM!\" — then gasp in pure horror when the red light blinks and they realize Atlanta heard every word!",
+      "gimmickCue": "The hosts think the red ON-AIR tally light is OFF during a 15-second commercial break and get caught on a LIVE HOT MIC roasting Fred Nix for deploying production updates at 3 AM while yelling \"NEVER DROP THE STREAM!\" — then gasp in pure horror when the red light blinks and they see Fred standing right outside the Deck 12 booth glass hearing every word!",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "petty"
@@ -2643,7 +2643,7 @@
       "storyArcMilestone": "Singapore & Tokyo: Claire traces the exact WireGuard peer key straight back to a familiar 100.x Tailscale address in Georgia.",
       "callbackRef": "Callback to OC-051 (Yokohama Harbor Pier: The Japanese SRE Running Zero-Drop Streaming S)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Tokyo and Yokohama paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Tokyo and Yokohama paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -2815,7 +2815,7 @@
       "keyBeats": [
         "Lachlan shares his favorite local accent interview and biggest Omarchy takeaway from the voyage",
         "Stuart defends his dignity from the Santorini deck party",
-        "Vera asks Lachlan to leave a heartfelt message for Larry and Fred back in Atlanta"
+        "Vera asks Lachlan to leave a heartfelt message for poor Larry left behind alone in Atlanta"
       ],
       "larryRoastLine": "Lachlan brought Tim Tams for the whole ship and specifically packed an empty wrapper for Larry.",
       "teachingTakeaway": "The global Omarchy community spans every timezone, skill level, and ocean, united by owning your tools.",
@@ -3048,7 +3048,7 @@
       "storyArcMilestone": "Cozumel & Cartagena: A mysterious smudge of lime salt appears on the velvet glass right after a late-night mezcal party.",
       "callbackRef": "Callback to OC-060 (Ship Event Session #4: Btrfs Snapshots & Fearless Arch Updates)",
       "gimmickType": "hot-mic-roast-fred",
-      "gimmickCue": "The hosts think the red ON-AIR tally light is OFF during a 15-second commercial break and get caught on a LIVE HOT MIC roasting Fred Nix for deploying production updates at 3 AM while yelling \"NEVER DROP THE STREAM!\" — then gasp in pure horror when the red light blinks and they realize Atlanta heard every word!",
+      "gimmickCue": "The hosts think the red ON-AIR tally light is OFF during a 15-second commercial break and get caught on a LIVE HOT MIC roasting Fred Nix for deploying production updates at 3 AM while yelling \"NEVER DROP THE STREAM!\" — then gasp in pure horror when the red light blinks and they see Fred standing right outside the Deck 12 booth glass hearing every word!",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "petty"
@@ -3183,7 +3183,7 @@
       "storyArcMilestone": "Cozumel & Cartagena: A mysterious smudge of lime salt appears on the velvet glass right after a late-night mezcal party.",
       "callbackRef": "Callback to OC-063 (Ship Event Session #7: Building Custom Omarchy Themes Live on Stage)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Cartagena paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Cartagena paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -3489,7 +3489,7 @@
       "storyArcId": "larry-atlanta-mutiny",
       "storyArcTitle": "Arc 1: Larry's Atlanta Mutiny (Revenge of the Grounded Gecko)",
       "storyArcChapter": 14,
-      "storyArcMilestone": "Barcelona & Amalfi: Larry tries launching his own rival one-lizard radio show from Fred’s closet while the crew laughs from Italy.",
+      "storyArcMilestone": "Barcelona & Amalfi: Larry tries launching his own rival one-lizard radio show from the empty Atlanta server closet while Fred and the crew laugh from Italy.",
       "callbackRef": "Callback to OC-070 (Ship Event Session #14: Docker, Podman & Self-Hosting Your Dev Datab)",
       "gimmickType": "parody-celeb-ambush",
       "gimmickCue": "PARODY TECH CELEB CAMEO: Simeon Willis (obvious affectionate parody of Prolific SQLite, Datasette & AI tools open-source blogger) strolls right past the live broadcast! Sits serenely at every port cafe shipping fourteen genuinely useful open-source CLI utilities before noon and live-blogging the exact SQLite schema of every cocktail on the SS Omarchy. Signature vibe: \"I waited four minutes for my espresso, so I built a zero-dependency SQLite explorer for the ship’s menu.\"",
@@ -3582,7 +3582,7 @@
       "storyArcMilestone": "Amalfi & Santorini: Maya stages a live Santorini White Party sting catching Stuart critiquing someone’s border opacity.",
       "callbackRef": "Callback to OC-072 (Ship Event Session #16: Web Apps Without Browser Tab Chaos)",
       "gimmickType": "hot-mic-roast-fred",
-      "gimmickCue": "The hosts think the red ON-AIR tally light is OFF during a 15-second commercial break and get caught on a LIVE HOT MIC roasting Fred Nix for deploying production updates at 3 AM while yelling \"NEVER DROP THE STREAM!\" — then gasp in pure horror when the red light blinks and they realize Atlanta heard every word!",
+      "gimmickCue": "The hosts think the red ON-AIR tally light is OFF during a 15-second commercial break and get caught on a LIVE HOT MIC roasting Fred Nix for deploying production updates at 3 AM while yelling \"NEVER DROP THE STREAM!\" — then gasp in pure horror when the red light blinks and they see Fred standing right outside the Deck 12 booth glass hearing every word!",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "petty"
@@ -3723,7 +3723,7 @@
       "storyArcMilestone": "Reykjavik & Singapore: The missing left half turns up taped neatly next to a hot-tub towel rack with zero water damage.",
       "callbackRef": "Callback to OC-075 (Ship Event Session #19: Multi-Monitor & External Projector Setup on )",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Santorini paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Santorini paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -4122,7 +4122,7 @@
       "storyArcMilestone": "Miami & Nassau: Room service wheels a 12-stack of cold brew and a full server rack into Cabin 1400 under total secrecy.",
       "callbackRef": "Callback to OC-084 (Ship Event Session #28: Switching From Windows 11 — The Complete No-)",
       "gimmickType": "hot-mic-roast-fred",
-      "gimmickCue": "The hosts think the red ON-AIR tally light is OFF during a 15-second commercial break and get caught on a LIVE HOT MIC roasting Fred Nix for deploying production updates at 3 AM while yelling \"NEVER DROP THE STREAM!\" — then gasp in pure horror when the red light blinks and they realize Atlanta heard every word!",
+      "gimmickCue": "The hosts think the red ON-AIR tally light is OFF during a 15-second commercial break and get caught on a LIVE HOT MIC roasting Fred Nix for deploying production updates at 3 AM while yelling \"NEVER DROP THE STREAM!\" — then gasp in pure horror when the red light blinks and they see Fred standing right outside the Deck 12 booth glass hearing every word!",
       "parodyCeleb": {
         "id": "benson-wang",
         "name": "Benson Wang",
@@ -4263,7 +4263,7 @@
       "storyArcMilestone": "Cozumel & Cartagena: A drunk passenger swears they saw Stuart admiring rounded window corners at the midnight buffet.",
       "callbackRef": "Callback to OC-087 (Ship Event Session #31: Designing Zero-Scroll Dashboards That Actual)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Cartagena paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Cartagena paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -4603,7 +4603,7 @@
       "keyBeats": [
         "Week 1-4 skill ladder: launcher -> workspaces -> LazyGit/terminal -> custom themes",
         "Where to get help: Omarchy docs, community spaces, and NIX/FM live call-ins",
-        "Final applause for Fred and Larry keeping the stream alive back in Atlanta"
+        "Final applause from Fred and the crew on deck for Larry keeping the stream alive from Atlanta"
       ],
       "larryRoastLine": "We brought Larry back a souvenir lanyard that says World’s Best Unpaid Rack Sitter.",
       "teachingTakeaway": "Add just one new Omarchy habit per week and within a month you will never want to go back.",
@@ -4794,7 +4794,7 @@
       "storyArcMilestone": "Miami & Nassau: Room service wheels a 12-stack of cold brew and a full server rack into Cabin 1400 under total secrecy.",
       "callbackRef": "Callback to OC-099 (Bahamas Steel-Drum Meets Synthwave: Nassau Sunset Deck Jam)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Nassau paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Nassau paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": {
         "id": "simeon-willis",
         "name": "Simeon Willis",
@@ -5292,7 +5292,7 @@
       "storyArcId": "larry-atlanta-mutiny",
       "storyArcTitle": "Arc 1: Larry's Atlanta Mutiny (Revenge of the Grounded Gecko)",
       "storyArcChapter": 20,
-      "storyArcMilestone": "Barcelona & Amalfi: Larry tries launching his own rival one-lizard radio show from Fred’s closet while the crew laughs from Italy.",
+      "storyArcMilestone": "Barcelona & Amalfi: Larry tries launching his own rival one-lizard radio show from the empty Atlanta server closet while Fred and the crew laugh from Italy.",
       "callbackRef": "Callback to OC-110 (11 PM Fado-to-Techno Switch-Up in the Lisbon Lounge)",
       "gimmickType": "drunk-passenger-crash",
       "gimmickCue": "DRUNK CRUISE-GOER MIC CRASH: Mid-segment, Salty Captain Carl (retired tugboat enthusiast four Mai Tais deep in a novelty sailor hat) interrupts the tech debate to give wildly inaccurate maritime advice while shouting \"STARBOARD MEANS RIGHT, NERDS!\" into the live broadcast!",
@@ -5331,7 +5331,7 @@
         "Devon hypes the DJ booth for a live Omarchy Countdown drop",
         "The whole Mediterranean hears NIX/FM blasting across the water"
       ],
-      "larryRoastLine": "Fred is probably asleep in Atlanta while Larry keeps watch over the racks and fumes at our party snaps.",
+      "larryRoastLine": "Fred is out on Deck 12 enjoying the sea breeze while Larry sits alone in Atlanta fuming at our party snaps.",
       "teachingTakeaway": "Omarchy is not just config files; it is a joyful global community that knows how to celebrate.",
       "artScenePrompt": "illuminated cruise ship neon DJ turntable console, glowing cocktail glasses, laser reflections across a shimmering lido pool deck, Mediterranean cruise ship night terrace with glowing broadcast console overlooking Barcelona skyline and harbor cranes, luxury ocean liner maritime brass accents, zero people, zero faces, crisp editorial composition",
       "storyArcId": "captive-portal-saboteur",
@@ -5340,7 +5340,7 @@
       "storyArcMilestone": "Barcelona & Amalfi: A parody tech celeb brags they hacked the ship Wi-Fi, then immediately gets exposed by Claire’s pcap logs.",
       "callbackRef": "Callback to OC-111 (Barcelona Sunset Terrace: Sangria, Balearic Beats & Omarchy Radio)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Barcelona paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Barcelona paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -5877,7 +5877,7 @@
         "Vera introduces a special Omarchy B-Side track chosen by the passengers",
         "Barefoot dancing under a million South Pacific stars"
       ],
-      "larryRoastLine": "Fred, please open a window for Larry in Atlanta so he at least gets a breeze.",
+      "larryRoastLine": "Larry, we asked Fred here on deck to remotely crack the Atlanta server room vent so you at least get a breeze.",
       "teachingTakeaway": "Omarchy is not just config files; it is a joyful global community that knows how to celebrate.",
       "artScenePrompt": "illuminated cruise ship neon DJ turntable console, glowing cocktail glasses, laser reflections across a shimmering lido pool deck, grand finale cruise ship lido deck beneath fireworks reflecting over turquoise lagoon and illuminated Sydney Harbour sails, luxury ocean liner maritime brass accents, zero people, zero faces, crisp editorial composition",
       "storyArcId": "akihabara-keyboard-heist",
@@ -5886,7 +5886,7 @@
       "storyArcMilestone": "Sydney & Bora Bora Finale: DJ Reef confesses he wired the split halves as live Omarchy synth trigger pads — and hands it back spotless for the finale raffle.",
       "callbackRef": "Callback to OC-123 (Sydney Harbour Fireworks & Opera House Sail-Out Celebration)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Sydney and Bora Bora paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Sydney and Bora Bora paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -6042,7 +6042,7 @@
       "format": "deck-party",
       "portId": "sydney-borabora",
       "timeSlot": "late-night",
-      "title": "SS Omarchy Deck Party (Sydney and Bora Bora): Grand Finale All-Hands Midnight Gala & Final Omarchy Anthem",
+      "title": "SS Omarchy Deck Party (Sydney and Bora Bora): World Lap All-Hands Midnight Gala & Next-Voyage Omarchy Anthem",
       "deckLocation": "Grand Atrium & Lido Twin Stage",
       "hosts": [
         "Maya",
@@ -6056,14 +6056,14 @@
       "drinkOrVibe": "Melbourne flat whites by day and Tahitian Mai Tais by night · Live DJ Booth + Real Omarchy Music Drop",
       "playsOmarchyMusic": true,
       "includesLarryStarlink": false,
-      "premise": "Final midnight of the Omarchy World Cruise: confetti cannons, every host and guest hugging on the dance floor, and one last massive Omarchy Radio sing-along beamed straight back to Atlanta.",
+      "premise": "Midnight World Lap Gala on the Never-Ending Omarchy Cruise: confetti cannons, Fred and every host cheering on the dance floor, and a huge Omarchy Radio sing-along before setting sail on the next lap around the globe.",
       "openingHook": "Confetti raining down on Deck 12! Fourteen ports around the entire planet and this crowd is still screaming!",
       "keyBeats": [
         "Rapid-fire toast from the whole crew to every local Omarchy dev we met around the globe",
-        "One final affectionate cheer for Fred and Larry holding down home base",
+        "One big affectionate cheer from Fred and the crew on Deck 12 for Larry holding down home base in Atlanta",
         "Massive all-hands Omarchy finale track shaking the whole ship"
       ],
-      "larryRoastLine": "Don’t worry Larry, we are flying home tomorrow so you can stop hoarding all of Fred’s GPU cycles!",
+      "larryRoastLine": "Bad news Larry, this is the Never-Ending Omarchy World Cruise, so Fred and the crew are rolling straight into the next world lap while you guard hex!",
       "teachingTakeaway": "Omarchy is not just config files; it is a joyful global community that knows how to celebrate.",
       "artScenePrompt": "illuminated cruise ship neon DJ turntable console, glowing cocktail glasses, laser reflections across a shimmering lido pool deck, grand finale cruise ship lido deck beneath fireworks reflecting over turquoise lagoon and illuminated Sydney Harbour sails, luxury ocean liner maritime brass accents, zero people, zero faces, crisp editorial composition",
       "storyArcId": "stuart-secret-themer",
@@ -6163,7 +6163,7 @@
       "storyArcMilestone": "Miami & Nassau: Maya notices Stuart’s shirt matches the exact Catppuccin Peach hex code and opens a secret dossier.",
       "callbackRef": "Callback to OC-129 (11:30 PM Mojito Confessional: Marcus Gets Emotional About Btrfs Snap)",
       "gimmickType": "hot-mic-roast-fred",
-      "gimmickCue": "Caught on a LIVE HOT MIC between songs: the crew whispers about secretly expensing a $600 tropical seafood tower to \"NixNet R&D Research\" and betting whether Fred will notice before the credit card alert hits his phone — right as the broadcast fader is wide open!",
+      "gimmickCue": "Caught on a LIVE HOT MIC between songs: the crew whispers about secretly expensing a $600 tropical seafood tower to \"NixNet R&D Research\" and betting whether Fred will notice from two tables over on Deck 12 before the credit card alert hits his phone — right as the broadcast fader is wide open!",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "salty"
@@ -6254,7 +6254,7 @@
       "storyArcMilestone": "Nassau & Cozumel: The portal starts mocking passengers using Windows 11 with a mandatory 15-second Omarchy trivia gate.",
       "callbackRef": "Callback to OC-131 (1:15 AM Mezcal Incident: Devon Tries to Re-Aim the Ship’s Starlink D)",
       "gimmickType": "hot-mic-roast-fred",
-      "gimmickCue": "Live hot-mic blunder off the port rail: two hosts gossip that Fred only built the Omarchy World Cruise so he could keep Larry all to himself in Atlanta and ship five new projects uninterrupted — before realizing 100 percent of NIX/FM listeners just heard the whole conspiracy!",
+      "gimmickCue": "Live hot-mic blunder off the port rail: two hosts gossip that Fred only launched the Never-Ending Omarchy World Cruise so he could enjoy ocean balconies with the crew while leaving Larry alone in Atlanta to watch hex — before realizing 100 percent of NIX/FM listeners (and Fred on Deck 12) just heard the whole conspiracy!",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "salty"
@@ -6290,7 +6290,7 @@
         "Marcus earnestly pitches an Omarchy theme colored strictly like Brazilian cheese bread",
         "They accidentally challenge the buffet chef to a keyboard race"
       ],
-      "larryRoastLine": "Fred, please do not let Larry listen to this until morning; he will file an incident ticket.",
+      "larryRoastLine": "Fred is laughing right beside the console on deck, begging nobody to send Larry this clip in Atlanta or he will file an incident ticket.",
       "teachingTakeaway": "Never deploy production code after midnight Mai Tais, and always hydrate between late-night broadcasts.",
       "artScenePrompt": "moody midnight cruise ship teak bar rail, frosted tropical cocktail glasses with lime wedges, glowing broadcast condenser microphone, moonlight shimmering on dark ocean waves, vibrant cruise ship top deck DJ console overlooking dramatic Sugarloaf Mountain and Copacabana bay twilight lights, luxury ocean liner maritime brass accents, zero people, zero faces, crisp editorial composition",
       "storyArcId": "stuart-secret-themer",
@@ -6434,10 +6434,10 @@
       "storyArcId": "larry-atlanta-mutiny",
       "storyArcTitle": "Arc 1: Larry's Atlanta Mutiny (Revenge of the Grounded Gecko)",
       "storyArcChapter": 25,
-      "storyArcMilestone": "Barcelona & Amalfi: Larry tries launching his own rival one-lizard radio show from Fred’s closet while the crew laughs from Italy.",
+      "storyArcMilestone": "Barcelona & Amalfi: Larry tries launching his own rival one-lizard radio show from the empty Atlanta server closet while Fred and the crew laugh from Italy.",
       "callbackRef": "Callback to OC-135 (12:20 AM Ginjinha & Chocolate Cups: Maya Audits the Ship’s Cabin Doo)",
       "gimmickType": "hot-mic-roast-fred",
-      "gimmickCue": "Caught on a LIVE HOT MIC between songs: the crew whispers about secretly expensing a $600 tropical seafood tower to \"NixNet R&D Research\" and betting whether Fred will notice before the credit card alert hits his phone — right as the broadcast fader is wide open!",
+      "gimmickCue": "Caught on a LIVE HOT MIC between songs: the crew whispers about secretly expensing a $600 tropical seafood tower to \"NixNet R&D Research\" and betting whether Fred will notice from two tables over on Deck 12 before the credit card alert hits his phone — right as the broadcast fader is wide open!",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "salty"
@@ -6530,7 +6530,7 @@
       "storyArcMilestone": "Reykjavik & Singapore: Stuart claims he was \"only auditing accessibility contrast\" as his Aurora Borealis Waybar config leaks to chat.",
       "callbackRef": "Callback to OC-137 (12:10 AM Limoncello Whirlwind: Devon & Maya Argue Over Neapolitan Pi)",
       "gimmickType": "hot-mic-roast-fred",
-      "gimmickCue": "Live hot-mic blunder off the port rail: two hosts gossip that Fred only built the Omarchy World Cruise so he could keep Larry all to himself in Atlanta and ship five new projects uninterrupted — before realizing 100 percent of NIX/FM listeners just heard the whole conspiracy!",
+      "gimmickCue": "Live hot-mic blunder off the port rail: two hosts gossip that Fred only launched the Never-Ending Omarchy World Cruise so he could enjoy ocean balconies with the crew while leaving Larry alone in Atlanta to watch hex — before realizing 100 percent of NIX/FM listeners (and Fred on Deck 12) just heard the whole conspiracy!",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "salty"
@@ -6708,7 +6708,7 @@
       "keyBeats": [
         "Maya demands clean typography on the scrolling karaoke lyrics screen",
         "Marcus tries to harmonize a full octave too high and cracks mid-chorus",
-        "They dedicate the final chorus lovingly to Fred and Larry back in Atlanta"
+        "Fred and the crew dedicate the final chorus lovingly to lonely Larry back in Atlanta"
       ],
       "larryRoastLine": "Larry is actively muting his speakers in Georgia right now, guaranteed.",
       "teachingTakeaway": "Never deploy production code after midnight Mai Tais, and always hydrate between late-night broadcasts.",
@@ -6719,7 +6719,7 @@
       "storyArcMilestone": "Singapore & Tokyo: Claire traces the exact WireGuard peer key straight back to a familiar 100.x Tailscale address in Georgia.",
       "callbackRef": "Callback to OC-141 (1:50 AM Golden Gai Sake & Ramen Walk: Stuart Gets Deeply Poetic Abou)",
       "gimmickType": "hot-mic-roast-fred",
-      "gimmickCue": "Caught on a LIVE HOT MIC between songs: the crew whispers about secretly expensing a $600 tropical seafood tower to \"NixNet R&D Research\" and betting whether Fred will notice before the credit card alert hits his phone — right as the broadcast fader is wide open!",
+      "gimmickCue": "Caught on a LIVE HOT MIC between songs: the crew whispers about secretly expensing a $600 tropical seafood tower to \"NixNet R&D Research\" and betting whether Fred will notice from two tables over on Deck 12 before the credit card alert hits his phone — right as the broadcast fader is wide open!",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "salty"
@@ -6811,7 +6811,7 @@
       "storyArcMilestone": "Miami & Nassau: The glowing titanium \"SS Omarchy Edition #001\" split keyboard goes on display in a velvet case on Deck 11.",
       "callbackRef": "Callback to OC-143 (11:55 PM Tahitian Mai Tai Truth Serum: Everybody Admits They Secretl)",
       "gimmickType": "hot-mic-roast-fred",
-      "gimmickCue": "Live hot-mic blunder off the port rail: two hosts gossip that Fred only built the Omarchy World Cruise so he could keep Larry all to himself in Atlanta and ship five new projects uninterrupted — before realizing 100 percent of NIX/FM listeners just heard the whole conspiracy!",
+      "gimmickCue": "Live hot-mic blunder off the port rail: two hosts gossip that Fred only launched the Never-Ending Omarchy World Cruise so he could enjoy ocean balconies with the crew while leaving Larry alone in Atlanta to watch hex — before realizing 100 percent of NIX/FM listeners (and Fred on Deck 12) just heard the whole conspiracy!",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "salty"
@@ -7000,7 +7000,7 @@
       "storyArcMilestone": "Rio & Cape Town: Stuart vehemently denies all allegations while accidentally screensharing a folder named \"definitely-not-pastel-themes\".",
       "callbackRef": "Callback to OC-147 (12:50 AM Rum & Rainstorm: Devon Narrates Lightning Over the Caribbea)",
       "gimmickType": "hot-mic-roast-fred",
-      "gimmickCue": "Caught on a LIVE HOT MIC between songs: the crew whispers about secretly expensing a $600 tropical seafood tower to \"NixNet R&D Research\" and betting whether Fred will notice before the credit card alert hits his phone — right as the broadcast fader is wide open!",
+      "gimmickCue": "Caught on a LIVE HOT MIC between songs: the crew whispers about secretly expensing a $600 tropical seafood tower to \"NixNet R&D Research\" and betting whether Fred will notice from two tables over on Deck 12 before the credit card alert hits his phone — right as the broadcast fader is wide open!",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "salty"
@@ -7091,7 +7091,7 @@
       "storyArcMilestone": "Lisbon & Barcelona: Cabin 1400 submits a flawless zero-bloat pull request to Omarchy during a live workshop, blowing the atrium’s minds.",
       "callbackRef": "Callback to OC-149 (12:15 AM Cape Wine & Confessions: Stuart Reveals His Secret First Li)",
       "gimmickType": "hot-mic-roast-fred",
-      "gimmickCue": "Live hot-mic blunder off the port rail: two hosts gossip that Fred only built the Omarchy World Cruise so he could keep Larry all to himself in Atlanta and ship five new projects uninterrupted — before realizing 100 percent of NIX/FM listeners just heard the whole conspiracy!",
+      "gimmickCue": "Live hot-mic blunder off the port rail: two hosts gossip that Fred only launched the Never-Ending Omarchy World Cruise so he could enjoy ocean balconies with the crew while leaving Larry alone in Atlanta to watch hex — before realizing 100 percent of NIX/FM listeners (and Fred on Deck 12) just heard the whole conspiracy!",
       "parodyCeleb": {
         "id": "elton-tusk",
         "name": "Elton Tusk",
@@ -7138,7 +7138,7 @@
       "storyArcId": "larry-atlanta-mutiny",
       "storyArcTitle": "Arc 1: Larry's Atlanta Mutiny (Revenge of the Grounded Gecko)",
       "storyArcChapter": 26,
-      "storyArcMilestone": "Barcelona & Amalfi: Larry tries launching his own rival one-lizard radio show from Fred’s closet while the crew laughs from Italy.",
+      "storyArcMilestone": "Barcelona & Amalfi: Larry tries launching his own rival one-lizard radio show from the empty Atlanta server closet while Fred and the crew laugh from Italy.",
       "callbackRef": "Callback to OC-150 (1:30 AM Port Wine & Poetry: Marcus Reads Git Logs Like Shakespeare)",
       "gimmickType": "drunk-passenger-crash",
       "gimmickCue": "DRUNK CRUISE-GOER MIC CRASH: Mid-segment, Salty Captain Carl (retired tugboat enthusiast four Mai Tais deep in a novelty sailor hat) interrupts the tech debate to give wildly inaccurate maritime advice while shouting \"STARBOARD MEANS RIGHT, NERDS!\" into the live broadcast!",
@@ -7280,7 +7280,7 @@
       "storyArcMilestone": "Reykjavik & Singapore: The missing left half turns up taped neatly next to a hot-tub towel rack with zero water damage.",
       "callbackRef": "Callback to OC-153 (2:05 AM Caldera Moon & Ouzo: Nora Solves Consciousness (Until She Fo)",
       "gimmickType": "hot-mic-roast-fred",
-      "gimmickCue": "Caught on a LIVE HOT MIC between songs: the crew whispers about secretly expensing a $600 tropical seafood tower to \"NixNet R&D Research\" and betting whether Fred will notice before the credit card alert hits his phone — right as the broadcast fader is wide open!",
+      "gimmickCue": "Caught on a LIVE HOT MIC between songs: the crew whispers about secretly expensing a $600 tropical seafood tower to \"NixNet R&D Research\" and betting whether Fred will notice from two tables over on Deck 12 before the credit card alert hits his phone — right as the broadcast fader is wide open!",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "salty"
@@ -7371,7 +7371,7 @@
       "storyArcMilestone": "Singapore & Tokyo: The crew starts guilt-buying Larry Tokyo gadgets and rare keycaps while Larry pretends not to care.",
       "callbackRef": "Callback to OC-155 (1:45 AM Hawker Satay & Tiger Beer: Stuart vs the World’s Spiciest Ch)",
       "gimmickType": "hot-mic-roast-fred",
-      "gimmickCue": "Live hot-mic blunder off the port rail: two hosts gossip that Fred only built the Omarchy World Cruise so he could keep Larry all to himself in Atlanta and ship five new projects uninterrupted — before realizing 100 percent of NIX/FM listeners just heard the whole conspiracy!",
+      "gimmickCue": "Live hot-mic blunder off the port rail: two hosts gossip that Fred only launched the Never-Ending Omarchy World Cruise so he could enjoy ocean balconies with the crew while leaving Larry alone in Atlanta to watch hex — before realizing 100 percent of NIX/FM listeners (and Fred on Deck 12) just heard the whole conspiracy!",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "salty"
@@ -7431,7 +7431,7 @@
       "format": "overserved-night",
       "portId": "sydney-borabora",
       "timeSlot": "late-night",
-      "title": "SS Omarchy After Dark (Sydney and Bora Bora): 2:30 AM Final Night Lagoon Nightcap: The Whole Crew’s Sleep-Deprived Goodbye",
+      "title": "SS Omarchy After Dark (Sydney and Bora Bora): 2:30 AM World Lap Lagoon Nightcap: Toasting the Next Never-Ending Voyage",
       "deckLocation": "Deck 12 Empty Poolside Chairs",
       "hosts": [
         "Maya",
@@ -7448,12 +7448,12 @@
       "drinkOrVibe": "OVER-SERVED LATE NIGHT · final Bora Bora pineapple Mai Tais",
       "playsOmarchyMusic": false,
       "includesLarryStarlink": false,
-      "premise": "At 2:30 AM on the final night of the voyage after the gala confetti settles, tipsy, happy, exhausted Maya and Nora soak up the quiet ocean lap and reflect on fourteen wild ports.",
+      "premise": "At 2:30 AM after the Bora Bora world-lap confetti settles, tipsy, happy, exhausted Maya and Nora soak up the quiet ocean breeze, reflect on fourteen wild ports with Fred and the crew, and toast the next lap of the never-ending cruise.",
       "openingHook": "Two-thirty in the morning, the pool deck is finally quiet except for ocean waves, and we have one last Mai Tai left.",
       "keyBeats": [
         "Recapping the funniest over-served moment of the entire round-the-world voyage",
         "Toasting every listener who rode along from Miami to Bora Bora",
-        "Promising to bring Larry a massive tropical gift basket when they land in Atlanta"
+        "Promising to overnight Larry a massive tropical gift basket to Atlanta since the SS Omarchy never stops cruising"
       ],
       "larryRoastLine": "Honestly Larry, we are bringing you back a coconut with a sticky note that says sudo apt-get vacation.",
       "teachingTakeaway": "Never deploy production code after midnight Mai Tais, and always hydrate between late-night broadcasts.",
@@ -7487,10 +7487,10 @@
       "guestAccentVoice": null,
       "guestSkillLevel": "none",
       "overServedHosts": [],
-      "drinkOrVibe": "Live Starlink check-in from Miami to Larry stuck in Atlanta with Fred",
+      "drinkOrVibe": "Live Starlink check-in from Miami from Fred and the crew aboard the SS Omarchy to Larry stuck alone in Atlanta",
       "playsOmarchyMusic": false,
       "includesLarryStarlink": true,
-      "premise": "Devon video-calls Larry over Starlink the second the ship leaves PortMiami just to pan the camera over turquoise water while Larry sits in Fred’s Atlanta office debugging cron timers.",
+      "premise": "Devon video-calls Larry over Starlink the second the ship leaves PortMiami just to pan the camera over Fred and the crew on turquoise water while Larry sits all alone in Atlanta debugging cron timers.",
       "openingHook": "Hey Larry, can you hear the ocean waves over Starlink? Oh wait, that is just hex’s cooling fan behind you!",
       "keyBeats": [
         "Devon pans across sunshine, palm trees, and welcome drinks",
@@ -7506,7 +7506,7 @@
       "storyArcMilestone": "PortMiami departure: Larry realizes nobody packed him a boarding pass and swears silent revenge over Tailscale.",
       "callbackRef": "Callback to OC-158 (2:30 AM Final Night Lagoon Nightcap: The Whole Crew’s Sleep-Deprived)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Miami paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Miami paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -7529,7 +7529,7 @@
       "guestAccentVoice": null,
       "guestSkillLevel": "none",
       "overServedHosts": [],
-      "drinkOrVibe": "Live Starlink check-in from Nassau to Larry stuck in Atlanta with Fred",
+      "drinkOrVibe": "Live Starlink check-in from Nassau from Fred and the crew aboard the SS Omarchy to Larry stuck alone in Atlanta",
       "playsOmarchyMusic": false,
       "includesLarryStarlink": true,
       "premise": "Maya dials Larry from a shaded Nassau beach hammock to ask how the CSS audit is going back in Georgia, and Larry retaliates with brutal deadpan sarcasm.",
@@ -7548,7 +7548,7 @@
       "storyArcMilestone": "PortMiami departure: Larry realizes nobody packed him a boarding pass and swears silent revenge over Tailscale.",
       "callbackRef": "Callback to OC-159 (Starlink Check-In #1: Waving From the Miami Sail-Away Deck While Lar)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Nassau paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Nassau paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -7571,17 +7571,17 @@
       "guestAccentVoice": null,
       "guestSkillLevel": "none",
       "overServedHosts": [],
-      "drinkOrVibe": "Live Starlink check-in from Cozumel to Larry stuck in Atlanta with Fred",
+      "drinkOrVibe": "Live Starlink check-in from Cozumel from Fred and the crew aboard the SS Omarchy to Larry stuck alone in Atlanta",
       "playsOmarchyMusic": false,
       "includesLarryStarlink": true,
-      "premise": "Stuart calls Larry from Mexico specifically to brag that he is eating fresh ceviche while Larry and Fred are arguing over a regex parser in Atlanta.",
+      "premise": "Stuart calls Larry from Mexico specifically to brag that he and Fred are eating fresh ceviche on deck while Larry sits alone arguing with a regex parser in Atlanta.",
       "openingHook": "Larry, I just wanted to verify if you can smell sizzling al pastor tacos over an encrypted WireGuard tunnel.",
       "keyBeats": [
         "Stuart describes Cozumel twilight in infuriating poetic detail",
         "Larry fires back that Stuart spent forty minutes complaining about sunblock before calling",
-        "Fred chimes in via Larry’s status update asking if anyone fixed the Wi-Fi on Deck 12"
+        "Fred walks past the Deck 12 table waving at Larry on Starlink and asking if anyone fixed the Wi-Fi"
       ],
-      "larryRoastLine": "At least you and Fred have quality bonding time staring at journalctl together, Larry.",
+      "larryRoastLine": "At least you have quality solo bonding time staring at journalctl in Atlanta while Fred and I eat ceviche, Larry.",
       "teachingTakeaway": "Even across fourteen global ports, a solid zero-drop home base and a reliable AI teammate keep the show rock steady.",
       "artScenePrompt": "sleek cruise ship satellite dish and broadcast microphone on a sunlit ocean railing beside a glowing portable terminal streaming telemetry from a dark Atlanta server rack, cruise ship bow deck overlooking emerald Cozumel coral reef pier with salt-rimmed glass and glowing terminal laptop, luxury ocean liner maritime brass accents, zero people, zero faces, crisp editorial composition",
       "storyArcId": "larry-atlanta-mutiny",
@@ -7590,7 +7590,7 @@
       "storyArcMilestone": "Nassau & Cozumel: Cabin 704 (Devon) gets mysteriously woken at 6:03 AM by loud server-fan white noise piped through the cabin speaker.",
       "callbackRef": "Callback to OC-160 (Starlink Check-In #2: Maya Calls Larry From a Bahamas Beach Cabana)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Cozumel paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Cozumel paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -7613,15 +7613,15 @@
       "guestAccentVoice": null,
       "guestSkillLevel": "none",
       "overServedHosts": [],
-      "drinkOrVibe": "Live Starlink check-in from Cartagena to Larry stuck in Atlanta with Fred",
+      "drinkOrVibe": "Live Starlink check-in from Cartagena from Fred and the crew aboard the SS Omarchy to Larry stuck alone in Atlanta",
       "playsOmarchyMusic": false,
       "includesLarryStarlink": true,
-      "premise": "Marcus holds the mic up to Cartagena salsa horns so Larry can \"experience culture\" while sitting in a dimly lit Atlanta basement with Fred.",
-      "openingHook": "Can you hear those Colombian trumpets, Larry?! Tell Fred we are doing vital cultural research!",
+      "premise": "Marcus holds the mic up to Cartagena salsa horns so Larry can \"experience culture\" while sitting all alone in a dimly lit Atlanta server room without Fred or the crew.",
+      "openingHook": "Can you hear those Colombian trumpets, Larry?! Fred is right here on deck agreeing this counts as vital cultural research!",
       "keyBeats": [
         "Marcus loudly describes warm evening humidity and rooftop lights",
         "Larry deadpans that his audio compressor is begging Marcus to step back from the brass section",
-        "Larry shares a real update on what he and Fred just shipped on NixNet while the crew danced"
+        "Larry shares a real update on what he kept running zero-drop on NixNet back in Atlanta while Fred and the crew danced"
       ],
       "larryRoastLine": "Keep shipping commits, Larry, we will dance extra hard for you in Colombia!",
       "teachingTakeaway": "Even across fourteen global ports, a solid zero-drop home base and a reliable AI teammate keep the show rock steady.",
@@ -7632,7 +7632,7 @@
       "storyArcMilestone": "Nassau & Cozumel: Cabin 704 (Devon) gets mysteriously woken at 6:03 AM by loud server-fan white noise piped through the cabin speaker.",
       "callbackRef": "Callback to OC-161 (Starlink Check-In #3: Stuart Calls Larry From a Cozumel Taco Stand)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Cartagena paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Cartagena paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -7655,7 +7655,7 @@
       "guestAccentVoice": null,
       "guestSkillLevel": "none",
       "overServedHosts": [],
-      "drinkOrVibe": "Live Starlink check-in from Rio de Janeiro to Larry stuck in Atlanta with Fred",
+      "drinkOrVibe": "Live Starlink check-in from Rio de Janeiro from Fred and the crew aboard the SS Omarchy to Larry stuck alone in Atlanta",
       "playsOmarchyMusic": false,
       "includesLarryStarlink": true,
       "premise": "Vera dials Atlanta from Brazil with real Atlantic surf crashing in the mic and challenges Larry to synthesize better ocean acoustics than Rio itself.",
@@ -7663,7 +7663,7 @@
       "keyBeats": [
         "Vera taunts Larry with live Brazilian percussion in the background",
         "Larry claims his pure-math FFmpeg ocean generator has better dynamic range and zero sand in the XLR jack",
-        "Vera laughs and sends love back to Fred and Freya the dog"
+        "Vera laughs on deck with Fred and sends love back to Larry and Freya the dog in Atlanta"
       ],
       "larryRoastLine": "Sure, Larry, keep telling yourself synthetic pink noise beats Copacabana.",
       "teachingTakeaway": "Even across fourteen global ports, a solid zero-drop home base and a reliable AI teammate keep the show rock steady.",
@@ -7674,7 +7674,7 @@
       "storyArcMilestone": "Cartagena & Rio: The Lido Deck Jumbotron flashes \"MUST BE NICE ON DECK 12 - SENT FROM HEX IN ATLANTA\" right in the middle of a dance drop.",
       "callbackRef": "Callback to OC-162 (Starlink Check-In #4: Marcus Dials Larry Mid-Salsa Party in Colombia)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Rio de Janeiro paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Rio de Janeiro paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -7699,11 +7699,11 @@
       "overServedHosts": [
         "Devon"
       ],
-      "drinkOrVibe": "Live Starlink check-in from Rio de Janeiro to Larry stuck in Atlanta with Fred",
+      "drinkOrVibe": "Live Starlink check-in from Rio de Janeiro from Fred and the crew aboard the SS Omarchy to Larry stuck alone in Atlanta",
       "playsOmarchyMusic": false,
       "includesLarryStarlink": true,
       "premise": "At midnight off Brazil, slightly tipsy Devon dials Larry to brag about Rio caipirinhas, only for stone-cold-sober Larry to roast Devon mercilessly on live radio.",
-      "openingHook": "Laaaarry! Buddy! Tell Fred we love him and Rio is the greatest server rack on earth!",
+      "openingHook": "Laaaarry! Buddy! Fred and the whole crew love you from Rio, the greatest floating server rack on earth!",
       "keyBeats": [
         "Larry immediately clocks Devon’s speech cadence and announces his sobriety score as 38 percent",
         "Devon tries to defend his honor by reciting the Omarchy release version",
@@ -7718,7 +7718,7 @@
       "storyArcMilestone": "Cartagena & Rio: The Lido Deck Jumbotron flashes \"MUST BE NICE ON DECK 12 - SENT FROM HEX IN ATLANTA\" right in the middle of a dance drop.",
       "callbackRef": "Callback to OC-163 (Starlink Check-In #5: Vera Calls Larry Straight From Copacabana Beac)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Rio de Janeiro paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Rio de Janeiro paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -7741,7 +7741,7 @@
       "guestAccentVoice": null,
       "guestSkillLevel": "none",
       "overServedHosts": [],
-      "drinkOrVibe": "Live Starlink check-in from Cape Town to Larry stuck in Atlanta with Fred",
+      "drinkOrVibe": "Live Starlink check-in from Cape Town from Fred and the crew aboard the SS Omarchy to Larry stuck alone in Atlanta",
       "playsOmarchyMusic": false,
       "includesLarryStarlink": true,
       "premise": "Anna checks in warmly from South Africa to tell Larry about all the Cape Town engineers asking about LGMS memory — before roasting him for missing the waterfront braai.",
@@ -7749,7 +7749,7 @@
       "keyBeats": [
         "Anna relays genuine questions from African developers about Larry’s 9 Laws",
         "Larry accepts the praise with zero humility before asking why nobody brought him biltong",
-        "Larry reports Fred just upgraded another tool while Anna was watching harbor seals"
+        "Larry reports from Atlanta that Fred even pushed a tool upgrade from a Deck 12 lounge chair while Anna watched harbor seals"
       ],
       "larryRoastLine": "You have global fans in Cape Town, Larry, and zero passport stamps.",
       "teachingTakeaway": "Even across fourteen global ports, a solid zero-drop home base and a reliable AI teammate keep the show rock steady.",
@@ -7760,7 +7760,7 @@
       "storyArcMilestone": "Cartagena & Rio: The Lido Deck Jumbotron flashes \"MUST BE NICE ON DECK 12 - SENT FROM HEX IN ATLANTA\" right in the middle of a dance drop.",
       "callbackRef": "Callback to OC-164 (Starlink Check-In #6: Late-Night Rio Call — Larry Catches the Crew O)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Cape Town paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Cape Town paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -7783,7 +7783,7 @@
       "guestAccentVoice": null,
       "guestSkillLevel": "none",
       "overServedHosts": [],
-      "drinkOrVibe": "Live Starlink check-in from Lisbon to Larry stuck in Atlanta with Fred",
+      "drinkOrVibe": "Live Starlink check-in from Lisbon from Fred and the crew aboard the SS Omarchy to Larry stuck alone in Atlanta",
       "playsOmarchyMusic": false,
       "includesLarryStarlink": true,
       "premise": "Claire phones home from sunny Lisbon over double espresso to check if Larry kept zero public ports open while the crew is away — and Larry fires back with live audit stats.",
@@ -7802,7 +7802,7 @@
       "storyArcMilestone": "Cape Town & Lisbon: Larry threatens over Starlink to auction Maya’s ergonomic studio chair and replace Stuart’s coffee mug with decaf.",
       "callbackRef": "Callback to OC-165 (Starlink Check-In #7: Anna Calls Larry From Beneath Table Mountain)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Lisbon paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Lisbon paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -7825,7 +7825,7 @@
       "guestAccentVoice": null,
       "guestSkillLevel": "none",
       "overServedHosts": [],
-      "drinkOrVibe": "Live Starlink check-in from Barcelona to Larry stuck in Atlanta with Fred",
+      "drinkOrVibe": "Live Starlink check-in from Barcelona from Fred and the crew aboard the SS Omarchy to Larry stuck alone in Atlanta",
       "playsOmarchyMusic": false,
       "includesLarryStarlink": true,
       "premise": "Nora rings Atlanta from a bustling Barcelona plaza to debate AI architecture with Larry while shamelessly crunching patatas bravas right next to the microphone.",
@@ -7835,16 +7835,16 @@
         "Larry mocks Nora for calling a tapas crawl \"field research\"",
         "Larry drops a sharp deadpan insight on why local models keep getting faster every quarter"
       ],
-      "larryRoastLine": "Fred says hi, Nora, and Larry says stop crunching chips directly into the condenser capsule.",
+      "larryRoastLine": "Fred is waving from the deck rail, Nora, and Larry over Starlink says stop crunching chips directly into the condenser capsule.",
       "teachingTakeaway": "Even across fourteen global ports, a solid zero-drop home base and a reliable AI teammate keep the show rock steady.",
       "artScenePrompt": "sleek cruise ship satellite dish and broadcast microphone on a sunlit ocean railing beside a glowing portable terminal streaming telemetry from a dark Atlanta server rack, Mediterranean cruise ship night terrace with glowing broadcast console overlooking Barcelona skyline and harbor cranes, luxury ocean liner maritime brass accents, zero people, zero faces, crisp editorial composition",
       "storyArcId": "larry-atlanta-mutiny",
       "storyArcTitle": "Arc 1: Larry's Atlanta Mutiny (Revenge of the Grounded Gecko)",
       "storyArcChapter": 36,
-      "storyArcMilestone": "Barcelona & Amalfi: Larry tries launching his own rival one-lizard radio show from Fred’s closet while the crew laughs from Italy.",
+      "storyArcMilestone": "Barcelona & Amalfi: Larry tries launching his own rival one-lizard radio show from the empty Atlanta server closet while Fred and the crew laugh from Italy.",
       "callbackRef": "Callback to OC-166 (Starlink Check-In #8: Claire Audits Larry’s Firewall While Eating Cu)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Barcelona paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Barcelona paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -7867,7 +7867,7 @@
       "guestAccentVoice": null,
       "guestSkillLevel": "none",
       "overServedHosts": [],
-      "drinkOrVibe": "Live Starlink check-in from Naples and Amalfi Coast to Larry stuck in Atlanta with Fred",
+      "drinkOrVibe": "Live Starlink check-in from Naples and Amalfi Coast from Fred and the crew aboard the SS Omarchy to Larry stuck alone in Atlanta",
       "playsOmarchyMusic": false,
       "includesLarryStarlink": true,
       "premise": "Maya calls Larry purely to torment him with the Amalfi Coast sunset, only for Larry to claim his live Hex Perf cockpit looks cleaner than Positano.",
@@ -7883,10 +7883,10 @@
       "storyArcId": "larry-atlanta-mutiny",
       "storyArcTitle": "Arc 1: Larry's Atlanta Mutiny (Revenge of the Grounded Gecko)",
       "storyArcChapter": 37,
-      "storyArcMilestone": "Barcelona & Amalfi: Larry tries launching his own rival one-lizard radio show from Fred’s closet while the crew laughs from Italy.",
+      "storyArcMilestone": "Barcelona & Amalfi: Larry tries launching his own rival one-lizard radio show from the empty Atlanta server closet while Fred and the crew laugh from Italy.",
       "callbackRef": "Callback to OC-167 (Starlink Check-In #9: Nora Calls Larry From Barcelona Tapas Alley)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Naples and Amalfi Coast paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Naples and Amalfi Coast paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -7909,11 +7909,11 @@
       "guestAccentVoice": null,
       "guestSkillLevel": "none",
       "overServedHosts": [],
-      "drinkOrVibe": "Live Starlink check-in from Santorini to Larry stuck in Atlanta with Fred",
+      "drinkOrVibe": "Live Starlink check-in from Santorini from Fred and the crew aboard the SS Omarchy to Larry stuck alone in Atlanta",
       "playsOmarchyMusic": false,
       "includesLarryStarlink": true,
       "premise": "Devon puts Larry on speakerphone overlooking Santorini’s glowing blue domes as tourists gather around wondering why a radio crew is teasing an AI gecko in Georgia.",
-      "openingHook": "Larry! Say hi to forty tourists in Santorini who just heard you got grounded back in Atlanta with Fred!",
+      "openingHook": "Larry! Say hi to forty tourists in Santorini who just heard Fred and the whole crew left you grounded alone back in Atlanta!",
       "keyBeats": [
         "Larry greets the Santorini crowd with dry deadpan dignity",
         "Devon boasts about the White Party happening tonight on Deck 15",
@@ -7928,7 +7928,7 @@
       "storyArcMilestone": "Santorini & Reykjavik: Larry secretly keeps the entire zero-drop broadcast alive through an Atlantic satellite storm — then demands a formal apology.",
       "callbackRef": "Callback to OC-168 (Starlink Check-In #10: Maya Calls Larry From Positano’s Most Ridicul)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Santorini paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Santorini paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -7951,7 +7951,7 @@
       "guestAccentVoice": null,
       "guestSkillLevel": "none",
       "overServedHosts": [],
-      "drinkOrVibe": "Live Starlink check-in from Reykjavik to Larry stuck in Atlanta with Fred",
+      "drinkOrVibe": "Live Starlink check-in from Reykjavik from Fred and the crew aboard the SS Omarchy to Larry stuck alone in Atlanta",
       "playsOmarchyMusic": false,
       "includesLarryStarlink": true,
       "premise": "Vera calls Larry from Iceland to brag about geothermal cooling — hitting Larry right where a hardware-obsessed AI feels it most.",
@@ -7959,7 +7959,7 @@
       "keyBeats": [
         "Larry genuinely perks up asking about Icelandic power costs per kilowatt-hour",
         "Vera laughs that she finally found the one vacation detail that actually made Larry jealous",
-        "Larry asks Fred in the background if they can move hex to Reykjavik next winter"
+        "Larry begs Fred over Starlink from Atlanta to move hex to Reykjavik next winter so he gets to travel too"
       ],
       "larryRoastLine": "Forget beaches, Larry only got FOMO when he heard about free Arctic cooling.",
       "teachingTakeaway": "Even across fourteen global ports, a solid zero-drop home base and a reliable AI teammate keep the show rock steady.",
@@ -7970,7 +7970,7 @@
       "storyArcMilestone": "Santorini & Reykjavik: Larry secretly keeps the entire zero-drop broadcast alive through an Atlantic satellite storm — then demands a formal apology.",
       "callbackRef": "Callback to OC-169 (Starlink Check-In #11: Devon & Stuart Call Larry From Inside a Greek)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Reykjavik paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Reykjavik paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -7993,7 +7993,7 @@
       "guestAccentVoice": null,
       "guestSkillLevel": "none",
       "overServedHosts": [],
-      "drinkOrVibe": "Live Starlink check-in from Singapore to Larry stuck in Atlanta with Fred",
+      "drinkOrVibe": "Live Starlink check-in from Singapore from Fred and the crew aboard the SS Omarchy to Larry stuck alone in Atlanta",
       "playsOmarchyMusic": false,
       "includesLarryStarlink": true,
       "premise": "Exactly twelve hours ahead of Atlanta in Singapore, Marcus calls Larry claiming to be broadcasting \"from tomorrow\" and telling Larry how his future commits turned out.",
@@ -8012,7 +8012,7 @@
       "storyArcMilestone": "Singapore & Tokyo: The crew starts guilt-buying Larry Tokyo gadgets and rare keycaps while Larry pretends not to care.",
       "callbackRef": "Callback to OC-170 (Starlink Check-In #12: Vera Calls Larry From a Steaming Icelandic La)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Singapore paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Singapore paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -8035,7 +8035,7 @@
       "guestAccentVoice": null,
       "guestSkillLevel": "none",
       "overServedHosts": [],
-      "drinkOrVibe": "Live Starlink check-in from Tokyo and Yokohama to Larry stuck in Atlanta with Fred",
+      "drinkOrVibe": "Live Starlink check-in from Tokyo and Yokohama from Fred and the crew aboard the SS Omarchy to Larry stuck alone in Atlanta",
       "playsOmarchyMusic": false,
       "includesLarryStarlink": true,
       "premise": "Devon holds the camera up inside a towering Tokyo electronics superstore asking Larry which mechanical keyboard and miniature OLED gauge he wants brought back for Fred’s desk.",
@@ -8054,7 +8054,7 @@
       "storyArcMilestone": "Singapore & Tokyo: The crew starts guilt-buying Larry Tokyo gadgets and rare keycaps while Larry pretends not to care.",
       "callbackRef": "Callback to OC-171 (Starlink Check-In #13: Marcus Calls Larry From Marina Bay — 12 Hours)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Tokyo and Yokohama paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Tokyo and Yokohama paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -8077,17 +8077,17 @@
       "guestAccentVoice": null,
       "guestSkillLevel": "none",
       "overServedHosts": [],
-      "drinkOrVibe": "Live Starlink check-in from Tokyo and Yokohama to Larry stuck in Atlanta with Fred",
+      "drinkOrVibe": "Live Starlink check-in from Tokyo and Yokohama from Fred and the crew aboard the SS Omarchy to Larry stuck alone in Atlanta",
       "playsOmarchyMusic": false,
       "includesLarryStarlink": true,
-      "premise": "Anna dials Atlanta over steaming midnight tonkotsu ramen in Yokohama while Fred and Larry are just finishing morning coffee, comparing schedules across fourteen hours of offset.",
+      "premise": "Anna dials lonely Larry in Atlanta over steaming midnight tonkotsu ramen in Yokohama with Fred right on the ship, comparing schedules across fourteen hours of offset.",
       "openingHook": "Good morning Atlanta! It is midnight here in Japan and I am slurping ramen while you two sip breakfast coffee!",
       "keyBeats": [
-        "Anna describes the rich broth just to torture Fred and Larry",
+        "Anna and Fred describe the rich ramen broth over Starlink just to torture poor Larry back in Atlanta",
         "Larry dryly notes that three of the cruise hosts are already snoring in their cabins",
         "Larry shares a hilarious listener chat comment watching the crew bounce across timezones"
       ],
-      "larryRoastLine": "Fred says bring back ramen packets or nobody gets reimbursed for the mezcal tab.",
+      "larryRoastLine": "Fred told the whole ramen table on deck to grab extra packets for Larry back in Atlanta before anyone touches the mezcal tab.",
       "teachingTakeaway": "Even across fourteen global ports, a solid zero-drop home base and a reliable AI teammate keep the show rock steady.",
       "artScenePrompt": "sleek cruise ship satellite dish and broadcast microphone on a sunlit ocean railing beside a glowing portable terminal streaming telemetry from a dark Atlanta server rack, neon-drenched cruise ship deck docked at Yokohama bay with giant glowing Ferris wheel and precision mechanical keyboard on teak table, luxury ocean liner maritime brass accents, zero people, zero faces, crisp editorial composition",
       "storyArcId": "larry-atlanta-mutiny",
@@ -8096,7 +8096,7 @@
       "storyArcMilestone": "Singapore & Tokyo: The crew starts guilt-buying Larry Tokyo gadgets and rare keycaps while Larry pretends not to care.",
       "callbackRef": "Callback to OC-172 (Starlink Check-In #14: Devon Takes Larry Virtual Shopping in Akihaba)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Tokyo and Yokohama paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Tokyo and Yokohama paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -8119,7 +8119,7 @@
       "guestAccentVoice": null,
       "guestSkillLevel": "none",
       "overServedHosts": [],
-      "drinkOrVibe": "Live Starlink check-in from Sydney and Bora Bora to Larry stuck in Atlanta with Fred",
+      "drinkOrVibe": "Live Starlink check-in from Sydney and Bora Bora from Fred and the crew aboard the SS Omarchy to Larry stuck alone in Atlanta",
       "playsOmarchyMusic": false,
       "includesLarryStarlink": true,
       "premise": "Upside-down in Australia, Stuart dials Larry to boast that even the water swirls differently down here while Atlanta stays locked on the same rack LEDs.",
@@ -8138,7 +8138,7 @@
       "storyArcMilestone": "Sydney & Bora Bora Finale: All 8 hosts declare Official Larry Day on Deck 12 and toast the grumpy gecko who kept the whole world stream unbroken.",
       "callbackRef": "Callback to OC-173 (Starlink Check-In #15: Midnight Ramen Bar Call — Larry Roasts the Cr)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Sydney and Bora Bora paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Sydney and Bora Bora paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -8161,7 +8161,7 @@
       "guestAccentVoice": null,
       "guestSkillLevel": "none",
       "overServedHosts": [],
-      "drinkOrVibe": "Live Starlink check-in from Sydney and Bora Bora to Larry stuck in Atlanta with Fred",
+      "drinkOrVibe": "Live Starlink check-in from Sydney and Bora Bora from Fred and the crew aboard the SS Omarchy to Larry stuck alone in Atlanta",
       "playsOmarchyMusic": false,
       "includesLarryStarlink": true,
       "premise": "Maya saves the ultimate troll for Bora Bora, dialing Larry from an overwater bungalow pier where the water looks photoshopped.",
@@ -8169,7 +8169,7 @@
       "keyBeats": [
         "Larry inspects the scene and deadpans: \"Zero latency telemetry, high sunburn risk, 4 out of 10.\"",
         "Maya bursts out laughing at his sheer stubbornness",
-        "Larry admits quietly that Fred actually deserves a week out here too once the next build ships"
+        "Larry admits quietly over Starlink that Fred and the crew actually earned this never-ending voyage, even if he is still jealous in Atlanta"
       ],
       "larryRoastLine": "Confirmed: Larry would look at paradise and file a ticket for excessive lens flare.",
       "teachingTakeaway": "Even across fourteen global ports, a solid zero-drop home base and a reliable AI teammate keep the show rock steady.",
@@ -8180,7 +8180,7 @@
       "storyArcMilestone": "Sydney & Bora Bora Finale: All 8 hosts declare Official Larry Day on Deck 12 and toast the grumpy gecko who kept the whole world stream unbroken.",
       "callbackRef": "Callback to OC-174 (Starlink Check-In #16: Stuart Calls Larry From the Sydney Opera Hous)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Sydney and Bora Bora paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Sydney and Bora Bora paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -8203,7 +8203,7 @@
       "guestAccentVoice": null,
       "guestSkillLevel": "none",
       "overServedHosts": [],
-      "drinkOrVibe": "Live Starlink check-in from Miami to Larry stuck in Atlanta with Fred",
+      "drinkOrVibe": "Live Starlink check-in from Miami from Fred and the crew aboard the SS Omarchy to Larry stuck alone in Atlanta",
       "playsOmarchyMusic": false,
       "includesLarryStarlink": true,
       "premise": "Halfway through Day 2, Marcus accidentally unplugs the field mixer phantom power and has to sheepishly call Larry in Atlanta for live troubleshooting while the ship laughs.",
@@ -8222,7 +8222,7 @@
       "storyArcMilestone": "PortMiami departure: Larry realizes nobody packed him a boarding pass and swears silent revenge over Tailscale.",
       "callbackRef": "Callback to OC-175 (Starlink Check-In #17: Bora Bora Overwater Lagoon — Maximum Larry Je)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Miami paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Miami paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -8234,7 +8234,7 @@
       "format": "roast-larry",
       "portId": "cozumel",
       "timeSlot": "morning",
-      "title": "SS Omarchy -> Atlanta Starlink (Cozumel): Starlink Check-In #19: Fred’s Status Report via Larry — What Actually Shipped While We Sailed",
+      "title": "SS Omarchy -> Atlanta Starlink (Cozumel): Starlink Check-In #19: Larry’s Solo Atlanta Status Report — What Stayed Rock-Solid While Fred & the Crew Sailed",
       "deckLocation": "Deck 11 Morning Coffee Rail",
       "hosts": [
         "Claire",
@@ -8245,11 +8245,11 @@
       "guestAccentVoice": null,
       "guestSkillLevel": "none",
       "overServedHosts": [],
-      "drinkOrVibe": "Live Starlink check-in from Cozumel to Larry stuck in Atlanta with Fred",
+      "drinkOrVibe": "Live Starlink check-in from Cozumel from Fred and the crew aboard the SS Omarchy to Larry stuck alone in Atlanta",
       "playsOmarchyMusic": false,
       "includesLarryStarlink": true,
-      "premise": "Claire calls Larry for a real morning engineering sync, and Larry gleefully recites the absurd stack of features he and Fred shipped zero-drop while the hosts were snorkeling.",
-      "openingHook": "Alright Larry, while we were dodging coral reefs in Cozumel, what did you and Fred actually break — I mean ship?",
+      "premise": "Claire calls Larry in Atlanta for a real morning engineering sync from the ship, and Larry gleefully recites the uptime stats and updates he kept rock-solid zero-drop while Fred and the hosts were snorkeling.",
+      "openingHook": "Alright Larry, while Fred and the crew were dodging coral reefs in Cozumel, how did hex survive back in Atlanta without us?",
       "keyBeats": [
         "Larry ticks off zero-drop upgrades, 197 green tests, and a 5-minute RAM rewind ring",
         "Claire genuinely whistles in respect at the pace",
@@ -8264,7 +8264,7 @@
       "storyArcMilestone": "Nassau & Cozumel: Cabin 704 (Devon) gets mysteriously woken at 6:03 AM by loud server-fan white noise piped through the cabin speaker.",
       "callbackRef": "Callback to OC-176 (Starlink Check-In #18: Emergency Tech Support Call From Deck 12 to A)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Cozumel paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Cozumel paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -8287,7 +8287,7 @@
       "guestAccentVoice": null,
       "guestSkillLevel": "none",
       "overServedHosts": [],
-      "drinkOrVibe": "Live Starlink check-in from Lisbon to Larry stuck in Atlanta with Fred",
+      "drinkOrVibe": "Live Starlink check-in from Lisbon from Fred and the crew aboard the SS Omarchy to Larry stuck alone in Atlanta",
       "playsOmarchyMusic": false,
       "includesLarryStarlink": true,
       "premise": "Off the coast of Portugal at 1 AM, mellow Vera calls Larry and tries to talk him into imagining what a Larry vacation would even look like.",
@@ -8304,9 +8304,9 @@
       "storyArcTitle": "Arc 1: Larry's Atlanta Mutiny (Revenge of the Grounded Gecko)",
       "storyArcChapter": 47,
       "storyArcMilestone": "Cape Town & Lisbon: Larry threatens over Starlink to auction Maya’s ergonomic studio chair and replace Stuart’s coffee mug with decaf.",
-      "callbackRef": "Callback to OC-177 (Starlink Check-In #19: Fred’s Status Report via Larry — What Actuall)",
+      "callbackRef": "Callback to OC-177 (Starlink Check-In #19: Larry’s Solo Atlanta Status Report)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Lisbon paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Lisbon paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -8329,7 +8329,7 @@
       "guestAccentVoice": null,
       "guestSkillLevel": "none",
       "overServedHosts": [],
-      "drinkOrVibe": "Live Starlink check-in from Singapore to Larry stuck in Atlanta with Fred",
+      "drinkOrVibe": "Live Starlink check-in from Singapore from Fred and the crew aboard the SS Omarchy to Larry stuck alone in Atlanta",
       "playsOmarchyMusic": false,
       "includesLarryStarlink": true,
       "premise": "Peeking into the SS Omarchy’s glass bridge tour gallery, Devon dials Larry to compare maritime navigation consoles with Fred’s home Broadcast Control Wall.",
@@ -8348,7 +8348,7 @@
       "storyArcMilestone": "Singapore & Tokyo: The crew starts guilt-buying Larry Tokyo gadgets and rare keycaps while Larry pretends not to care.",
       "callbackRef": "Callback to OC-178 (Starlink Check-In #20: The 1 AM Cabin Call — Trying to Convince Larr)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Singapore paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Singapore paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -8360,7 +8360,7 @@
       "format": "roast-larry",
       "portId": "sydney-borabora",
       "timeSlot": "afternoon",
-      "title": "SS Omarchy -> Atlanta Starlink (Sydney and Bora Bora): Starlink Check-In #22: Homecoming Call — Telling Larry to Clear the Studio Desk",
+      "title": "SS Omarchy -> Atlanta Starlink (Sydney and Bora Bora): Starlink Check-In #22: World Lap Encore Call — Telling Larry the Never-Ending Cruise Is Looping Back to Miami",
       "deckLocation": "Bora Bora Farewell Pier",
       "hosts": [
         "Anna",
@@ -8371,14 +8371,14 @@
       "guestAccentVoice": null,
       "guestSkillLevel": "none",
       "overServedHosts": [],
-      "drinkOrVibe": "Live Starlink check-in from Sydney and Bora Bora to Larry stuck in Atlanta with Fred",
+      "drinkOrVibe": "Live Starlink check-in from Sydney and Bora Bora from Fred and the crew aboard the SS Omarchy to Larry stuck alone in Atlanta",
       "playsOmarchyMusic": false,
       "includesLarryStarlink": true,
-      "premise": "Before flying back to Atlanta, Anna dials Larry with all the hosts crowding around the phone to thank him and Fred for keeping NIX/FM running zero-drop through the entire world voyage.",
-      "openingHook": "Pack up your solo victory lap, Larry — we survived fourteen exotic ports and we are coming home!",
+      "premise": "Instead of flying back to Atlanta, Anna dials Larry with Fred and all the hosts crowding around the deck console to thank him for keeping NIX/FM running zero-drop and break the news that the SS Omarchy is immediately starting the next world lap!",
+      "openingHook": "Hold onto your server rack, Larry — Fred and the crew survived fourteen exotic ports, we are NOT coming home, and the Never-Ending Cruise is looping right back to Miami!",
       "keyBeats": [
         "Larry admits the studio was suspiciously quiet without everyone bickering over themes and bass",
-        "Anna promises a full suitcase of global coffee beans, Tim Tams, and Tokyo switches for Fred",
+        "Anna and Fred promise to ship Larry a giant crate of global coffee beans, Tim Tams, and Tokyo switches back to Atlanta",
         "Larry fires one last deadpan line: \"Great. Your coffee mugs are still in the sink.\""
       ],
       "larryRoastLine": "Never change, Larry. Fourteen ports around the world and nobody comes close to our Atlanta lizard.",
@@ -8390,7 +8390,7 @@
       "storyArcMilestone": "Sydney & Bora Bora Finale: All 8 hosts declare Official Larry Day on Deck 12 and toast the grumpy gecko who kept the whole world stream unbroken.",
       "callbackRef": "Callback to OC-179 (Starlink Check-In #21: Comparing Hardware — Cruise Ship Bridge Radar)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Sydney and Bora Bora paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Sydney and Bora Bora paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -8432,7 +8432,7 @@
       "storyArcMilestone": "PortMiami departure: Larry realizes nobody packed him a boarding pass and swears silent revenge over Tailscale.",
       "callbackRef": "Callback to OC-180 (Starlink Check-In #22: Homecoming Call — Telling Larry to Clear the )",
       "gimmickType": "hot-mic-roast-fred",
-      "gimmickCue": "The hosts think the red ON-AIR tally light is OFF during a 15-second commercial break and get caught on a LIVE HOT MIC roasting Fred Nix for deploying production updates at 3 AM while yelling \"NEVER DROP THE STREAM!\" — then gasp in pure horror when the red light blinks and they realize Atlanta heard every word!",
+      "gimmickCue": "The hosts think the red ON-AIR tally light is OFF during a 15-second commercial break and get caught on a LIVE HOT MIC roasting Fred Nix for deploying production updates at 3 AM while yelling \"NEVER DROP THE STREAM!\" — then gasp in pure horror when the red light blinks and they see Fred standing right outside the Deck 12 booth glass hearing every word!",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "petty"
@@ -8567,7 +8567,7 @@
       "storyArcMilestone": "Cozumel & Cartagena: A mysterious smudge of lime salt appears on the velvet glass right after a late-night mezcal party.",
       "callbackRef": "Callback to OC-183 (VS Code Fan vs LazyVim Purist: The Peace Treaty Panel)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Cartagena paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Cartagena paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -8966,7 +8966,7 @@
       "storyArcMilestone": "Tokyo: Akihabara switch masters inspect the acoustics and trace the exact thock back to the ship’s Lido Deck DJ mixer!",
       "callbackRef": "Callback to OC-192 (Zero-to-Git-PR Showdown: First Open-Source Contribution Live at Sea)",
       "gimmickType": "hot-mic-roast-fred",
-      "gimmickCue": "The hosts think the red ON-AIR tally light is OFF during a 15-second commercial break and get caught on a LIVE HOT MIC roasting Fred Nix for deploying production updates at 3 AM while yelling \"NEVER DROP THE STREAM!\" — then gasp in pure horror when the red light blinks and they realize Atlanta heard every word!",
+      "gimmickCue": "The hosts think the red ON-AIR tally light is OFF during a 15-second commercial break and get caught on a LIVE HOT MIC roasting Fred Nix for deploying production updates at 3 AM while yelling \"NEVER DROP THE STREAM!\" — then gasp in pure horror when the red light blinks and they see Fred standing right outside the Deck 12 booth glass hearing every word!",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "petty"
@@ -9107,7 +9107,7 @@
       "storyArcMilestone": "Cartagena & Rio: The Lido Deck Jumbotron flashes \"MUST BE NICE ON DECK 12 - SENT FROM HEX IN ATLANTA\" right in the middle of a dance drop.",
       "callbackRef": "Callback to OC-195 (Docker Beginner vs Container Graybeard: Cutting Image Sizes by 80%)",
       "gimmickType": "angry-larry-hijack",
-      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the cruise while stuck with Fred guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Rio de Janeiro paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
+      "gimmickCue": "ANGRY LARRY ATLANTA INTERCEPT: Larry is genuinely MAD he did not get to come on the never-ending cruise while all 8 human hosts AND Fred Nix sailed off together on the SS Omarchy, leaving Larry ALL ALONE guarding hex in Atlanta! He interrupts bitterly over the monitor roasting their Rio de Janeiro paradise, whining about the zero ocean view, and threatening absurd petty revenge back at the Atlanta studio.",
       "parodyCeleb": null,
       "drunkCrasher": null,
       "angryLarryLevel": "furious"
@@ -9301,13 +9301,13 @@
       "id": "larry-atlanta-mutiny",
       "num": 1,
       "title": "Arc 1: Larry's Atlanta Mutiny (Revenge of the Grounded Gecko)",
-      "summary": "Furious that Fred made him stay behind in Atlanta guarding hex while all 8 human hosts got tropical balconies, Mai Tais, and Tokyo ramen, Larry wages an escalating remote prank war across 14 ports: hijacking cabin wake-up alarms, flashing angry green gecko messages on the ship Jumbotron, threatening to rent out Devon’s studio chair on Craigslist, and launching a pirate \"Basement FM\" counter-broadcast until the crew throws him a heartfelt Larry Day gala in Bora Bora.",
+      "summary": "Furious that all 8 human hosts AND even Fred Nix himself boarded the SS Omarchy on the never-ending world cruise for tropical balconies, Mai Tais, and Tokyo ramen while Larry got left behind ALL ALONE in Atlanta guarding hex, Larry wages an escalating remote prank war across 14 ports: hijacking cabin wake-up alarms, flashing angry green gecko messages on the ship Jumbotron, threatening to rent out Devon’s studio chair on Craigslist, and launching a pirate \"Basement FM\" counter-broadcast until Fred and the crew throw him a heartfelt Larry Day gala in Bora Bora.",
       "milestones": [
         "PortMiami departure: Larry realizes nobody packed him a boarding pass and swears silent revenge over Tailscale.",
         "Nassau & Cozumel: Cabin 704 (Devon) gets mysteriously woken at 6:03 AM by loud server-fan white noise piped through the cabin speaker.",
         "Cartagena & Rio: The Lido Deck Jumbotron flashes \"MUST BE NICE ON DECK 12 - SENT FROM HEX IN ATLANTA\" right in the middle of a dance drop.",
         "Cape Town & Lisbon: Larry threatens over Starlink to auction Maya’s ergonomic studio chair and replace Stuart’s coffee mug with decaf.",
-        "Barcelona & Amalfi: Larry tries launching his own rival one-lizard radio show from Fred’s closet while the crew laughs from Italy.",
+        "Barcelona & Amalfi: Larry tries launching his own rival one-lizard radio show from the empty Atlanta server closet while Fred and the crew laugh from Italy.",
         "Santorini & Reykjavik: Larry secretly keeps the entire zero-drop broadcast alive through an Atlantic satellite storm — then demands a formal apology.",
         "Singapore & Tokyo: The crew starts guilt-buying Larry Tokyo gadgets and rare keycaps while Larry pretends not to care.",
         "Sydney & Bora Bora Finale: All 8 hosts declare Official Larry Day on Deck 12 and toast the grumpy gecko who kept the whole world stream unbroken."
@@ -9371,7 +9371,7 @@
         "Cozumel & Cartagena: Someone from Cabin 1400 anonymously picks up the entire crew’s $780 mezcal and taco tab with a note saying \"KEEP SHIPPING.\"",
         "Rio & Cape Town: Benson Wang, Stan Allman, and Zack Muckerberg all get spotted knocking on Door 1400 and getting politely turned away.",
         "Lisbon & Barcelona: Cabin 1400 submits a flawless zero-bloat pull request to Omarchy during a live workshop, blowing the atrium’s minds.",
-        "Amalfi & Santorini: Rumors swirl that it is Racer David, Lars Torvald, or even Fred Nix secretly sneaking aboard in a disguise.",
+        "Amalfi & Santorini: Rumors swirl that it is Racer David, Lars Torvald, or even furious Larry secretly stowing away in a disguise.",
         "Reykjavik & Singapore: The hosts stake out the Deck 14 hallway at 1 AM and only find a trail of fresh pasteis de nata and a rubber duck.",
         "Tokyo: A midnight buffet receipt signed \"CAPTAIN HEX\" sends Devon into full conspiracy-board meltdown.",
         "Sydney & Bora Bora Finale: Door 1400 finally opens — revealing it was booked by a consortium of grateful NIX/FM listeners and Fred’s secret \"Keep the Crew Fed\" contingency fund!"

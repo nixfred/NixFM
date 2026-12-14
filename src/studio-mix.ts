@@ -44,7 +44,13 @@ export function getHostBoothEqFilter(voice: string, panFilter: string): string {
   if (v === 'am_eric' || v === 'larry' || v === 'larry_cloned' || v === 'paul' || v === 'vera') {
     return `highpass=f=70,equalizer=f=190:t=q:w=1.0:g=1.0,equalizer=f=3100:t=q:w=1.5:g=1.1,equalizer=f=6800:t=q:w=1.7:g=-1.3,${panFilter}`;
   }
-  // Default / Street ATL / announcer voices: clean broadcast curve
+  // Dedicated Kokoro international cruise & street guest voices (cruise_*, atl_*):
+  // Smooth out Kokoro's 5-9 kHz synthetic sheen & sibilance with a silky ribbon-mic roll-off
+  // plus warm close-mic body so new cruise guests & celebs sit buttery-smooth beside PocketTTS & Fred!
+  if (v.startsWith('cruise_') || v.startsWith('atl_')) {
+    return `highpass=f=80,equalizer=f=210:t=q:w=1.1:g=1.6,equalizer=f=2800:t=q:w=1.4:g=-1.2,equalizer=f=5200:t=q:w=1.6:g=-2.6,equalizer=f=7500:t=q:w=1.4:g=-2.4,lowpass=f=10500,${panFilter}`;
+  }
+  // Default / announcer voices: clean broadcast curve
   return `highpass=f=70,equalizer=f=200:t=q:w=1.0:g=1.2,equalizer=f=4800:t=q:w=1.8:g=-1.5,equalizer=f=7000:t=q:w=1.6:g=-1.2,${panFilter}`;
 }
 

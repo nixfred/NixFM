@@ -101,6 +101,7 @@ import {
   FRED_CREW_PERSONA_BLOCK,
   FredCrewScheduler,
   isFredVoice,
+  scrubFredProfanity,
   synthesizeFredElevenLabsWav,
 } from './fred-voice.ts';
 import { buildTakeoverSegment, TakeoverScheduler, type TakeoverDeps, type TakeoverFormat } from './takeover.ts';
@@ -1210,8 +1211,10 @@ async function stitchSpokenMp3Inner(
 
     const turnMono = join(workDir, `turn-mono-${String(turnIdx).padStart(2, '0')}.wav`);
     const turnStereo = join(workDir, `turn-${String(turnIdx++).padStart(2, '0')}.wav`);
+    // Permanent standing rule: Fred Nix NEVER curses on air (scrub both transcript & voice!)
+    const safeTurnText = isFredVoice(it.voice) ? scrubFredProfanity(it.text) : it.text;
     void setPipelineStage('voicing', `Voicing ${it.name} (${turnIdx}/${totalTurns}) + local GPU art...`);
-    const dur = await synthesizeTurn(it.text, it.voice, turnMono);
+    const dur = await synthesizeTurn(safeTurnText, it.voice, turnMono);
     // Subtle stereo studio console panning (Host 1 -10% L, Host 2 +10% R) + per-host Shure SM7B/RE20 booth EQ
     const panFilter =
       it.speaker === 'host1'
@@ -1224,8 +1227,8 @@ async function stitchSpokenMp3Inner(
 
     stagedClips.push({
       path: turnStereo,
-      candidate: { kind: 'turn', speaker: it.speaker, text: it.text, durationSec: dur },
-      timelineMeta: { speaker: it.speaker, name: it.name, voice: it.voice, text: it.text },
+      candidate: { kind: 'turn', speaker: it.speaker, text: safeTurnText, durationSec: dur },
+      timelineMeta: { speaker: it.speaker, name: it.name, voice: it.voice, text: safeTurnText },
     });
   }
 

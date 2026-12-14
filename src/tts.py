@@ -64,28 +64,29 @@ STREET_VOICE_SPECS = {
     "atl_gemma":   {"blend": [("bf_emma", 0.72), ("bf_lily", 0.28)],      "lively": [("bf_lily", 0.55), ("bf_emma", 0.45)],     "speed": 0.96, "lang": "en-gb"},
     "atl_omar":    {"blend": [("bm_fable", 0.65), ("am_michael", 0.35)],  "lively": [("bm_fable", 0.80), ("am_puck", 0.20)],    "speed": 0.95, "lang": "en-us"},
     # 20 dedicated Omarchy World Cruise international-accent locals & ship characters
-    # (blends Kokoro's real multilingual voice tensors with en-gb/en-us anchors so every exotic port
-    # has authentic, warm, 100% intelligible regional accents with zero studio-host overlap!)
-    "cruise_miami_f":     {"blend": [("ef_dora", 0.68), ("af_bella", 0.32)],     "lively": [("ef_dora", 0.58), ("af_heart", 0.42)],    "speed": 0.99, "lang": "en-us"},
-    "cruise_nassau_m":    {"blend": [("bm_fable", 0.62), ("am_onyx", 0.38)],     "lively": [("bm_fable", 0.72), ("am_puck", 0.28)],    "speed": 0.95, "lang": "en-gb"},
-    "cruise_cozumel_m":   {"blend": [("em_alex", 0.70), ("am_michael", 0.30)],   "lively": [("em_alex", 0.62), ("am_puck", 0.38)],     "speed": 0.97, "lang": "en-us"},
-    "cruise_cartagena_f": {"blend": [("ef_dora", 0.72), ("af_heart", 0.28)],     "lively": [("ef_dora", 0.65), ("af_nova", 0.35)],     "speed": 0.98, "lang": "en-us"},
-    "cruise_rio_m":       {"blend": [("pm_alex", 0.72), ("am_puck", 0.28)],      "lively": [("pm_alex", 0.65), ("am_liam", 0.35)],     "speed": 0.99, "lang": "en-us"},
-    "cruise_rio_f":       {"blend": [("pf_dora", 0.72), ("af_nova", 0.28)],      "lively": [("pf_dora", 0.64), ("af_bella", 0.36)],    "speed": 0.98, "lang": "en-us"},
-    "cruise_capetown_m":  {"blend": [("bm_daniel", 0.58), ("bm_lewis", 0.42)],   "lively": [("bm_lewis", 0.60), ("bm_fable", 0.40)],   "speed": 0.96, "lang": "en-gb"},
-    "cruise_lisbon_f":    {"blend": [("pf_dora", 0.68), ("bf_emma", 0.32)],      "lively": [("pf_dora", 0.58), ("bf_lily", 0.42)],     "speed": 0.95, "lang": "en-gb"},
-    "cruise_barcelona_m": {"blend": [("em_alex", 0.68), ("bm_fable", 0.32)],     "lively": [("em_alex", 0.60), ("bm_lewis", 0.40)],    "speed": 0.98, "lang": "en-gb"},
-    "cruise_italy_m":     {"blend": [("im_nicola", 0.72), ("bm_daniel", 0.28)],  "lively": [("im_nicola", 0.65), ("bm_fable", 0.35)],  "speed": 0.97, "lang": "en-gb"},
-    "cruise_italy_f":     {"blend": [("if_sara", 0.72), ("bf_isabella", 0.28)],  "lively": [("if_sara", 0.65), ("bf_emma", 0.35)],     "speed": 0.98, "lang": "en-gb"},
-    "cruise_greece_m":    {"blend": [("im_nicola", 0.58), ("bm_fable", 0.42)],   "lively": [("bm_fable", 0.55), ("im_nicola", 0.45)],  "speed": 0.95, "lang": "en-gb"},
-    "cruise_iceland_f":   {"blend": [("bf_lily", 0.58), ("ff_siwis", 0.42)],     "lively": [("ff_siwis", 0.52), ("bf_emma", 0.48)],    "speed": 0.95, "lang": "en-gb"},
-    "cruise_paris_f":     {"blend": [("ff_siwis", 0.74), ("bf_emma", 0.26)],     "lively": [("ff_siwis", 0.66), ("bf_lily", 0.34)],    "speed": 0.96, "lang": "en-gb"},
-    "cruise_singapore_f": {"blend": [("zf_xiaoxiao", 0.66), ("bf_alice", 0.34)], "lively": [("zf_xiaoxiao", 0.58), ("bf_lily", 0.42)], "speed": 0.98, "lang": "en-gb"},
-    "cruise_india_m":     {"blend": [("hm_omega", 0.72), ("bm_daniel", 0.28)],   "lively": [("hm_omega", 0.64), ("bm_fable", 0.36)],   "speed": 0.97, "lang": "en-gb"},
-    "cruise_tokyo_m":     {"blend": [("jm_kumo", 0.72), ("am_echo", 0.28)],      "lively": [("jm_kumo", 0.64), ("am_michael", 0.36)],  "speed": 0.95, "lang": "en-us"},
-    "cruise_tokyo_f":     {"blend": [("jf_alpha", 0.72), ("af_sky", 0.28)],      "lively": [("jf_alpha", 0.64), ("af_bella", 0.36)],   "speed": 0.97, "lang": "en-us"},
-    "cruise_sydney_m":    {"blend": [("bm_lewis", 0.62), ("am_puck", 0.38)],     "lively": [("am_puck", 0.52), ("bm_lewis", 0.48)],    "speed": 1.00, "lang": "en-gb"},
-    "cruise_dj_hype":     {"blend": [("am_puck", 0.60), ("bm_fable", 0.40)],     "lively": [("am_puck", 0.75), ("am_liam", 0.25)],     "speed": 1.03, "lang": "en-us"},
+    # Smoothed studio-grade blends: 62%-70% silky native English Kokoro carrier + 30%-38%
+    # warm regional accent flavor at calm conversational speed (0.93-0.96x) — eliminates
+    # metallic vocoder buzz from heavy non-English tensor weighting while keeping authentic accents!
+    "cruise_miami_f":     {"blend": [("af_bella", 0.64), ("ef_dora", 0.36)],     "lively": [("af_heart", 0.62), ("ef_dora", 0.38)],     "speed": 0.95, "lang": "en-us"},
+    "cruise_nassau_m":    {"blend": [("bm_fable", 0.64), ("am_michael", 0.36)],  "lively": [("bm_fable", 0.66), ("am_echo", 0.34)],     "speed": 0.94, "lang": "en-gb"},
+    "cruise_cozumel_m":   {"blend": [("am_michael", 0.64), ("em_alex", 0.36)],   "lively": [("am_echo", 0.62), ("em_alex", 0.38)],      "speed": 0.94, "lang": "en-us"},
+    "cruise_cartagena_f": {"blend": [("af_heart", 0.64), ("ef_dora", 0.36)],     "lively": [("af_bella", 0.62), ("ef_dora", 0.38)],     "speed": 0.95, "lang": "en-us"},
+    "cruise_rio_m":       {"blend": [("am_michael", 0.64), ("pm_alex", 0.36)],   "lively": [("am_echo", 0.62), ("pm_alex", 0.38)],      "speed": 0.95, "lang": "en-us"},
+    "cruise_rio_f":       {"blend": [("af_bella", 0.64), ("pf_dora", 0.36)],     "lively": [("af_heart", 0.62), ("pf_dora", 0.38)],     "speed": 0.95, "lang": "en-us"},
+    "cruise_capetown_m":  {"blend": [("bm_daniel", 0.60), ("bm_lewis", 0.40)],   "lively": [("bm_lewis", 0.58), ("bm_fable", 0.42)],    "speed": 0.94, "lang": "en-gb"},
+    "cruise_lisbon_f":    {"blend": [("bf_emma", 0.64), ("pf_dora", 0.36)],      "lively": [("bf_isabella", 0.62), ("pf_dora", 0.38)],  "speed": 0.94, "lang": "en-gb"},
+    "cruise_barcelona_m": {"blend": [("bm_fable", 0.64), ("em_alex", 0.36)],     "lively": [("bm_lewis", 0.62), ("em_alex", 0.38)],     "speed": 0.95, "lang": "en-gb"},
+    "cruise_italy_m":     {"blend": [("bm_daniel", 0.64), ("im_nicola", 0.36)],  "lively": [("bm_fable", 0.62), ("im_nicola", 0.38)],   "speed": 0.94, "lang": "en-gb"},
+    "cruise_italy_f":     {"blend": [("bf_isabella", 0.64), ("if_sara", 0.36)],  "lively": [("bf_emma", 0.62), ("if_sara", 0.38)],      "speed": 0.95, "lang": "en-gb"},
+    "cruise_greece_m":    {"blend": [("bm_fable", 0.64), ("im_nicola", 0.36)],   "lively": [("bm_daniel", 0.62), ("im_nicola", 0.38)],  "speed": 0.94, "lang": "en-gb"},
+    "cruise_iceland_f":   {"blend": [("bf_emma", 0.66), ("ff_siwis", 0.34)],     "lively": [("bf_lily", 0.64), ("ff_siwis", 0.36)],     "speed": 0.94, "lang": "en-gb"},
+    "cruise_paris_f":     {"blend": [("bf_emma", 0.62), ("ff_siwis", 0.38)],     "lively": [("bf_isabella", 0.60), ("ff_siwis", 0.40)], "speed": 0.94, "lang": "en-gb"},
+    "cruise_singapore_f": {"blend": [("bf_emma", 0.66), ("zf_xiaoxiao", 0.34)],  "lively": [("bf_lily", 0.64), ("zf_xiaoxiao", 0.36)],  "speed": 0.95, "lang": "en-gb"},
+    "cruise_india_m":     {"blend": [("bm_daniel", 0.64), ("hm_omega", 0.36)],   "lively": [("bm_fable", 0.62), ("hm_omega", 0.38)],    "speed": 0.94, "lang": "en-gb"},
+    "cruise_tokyo_m":     {"blend": [("am_echo", 0.66), ("jm_kumo", 0.34)],      "lively": [("am_michael", 0.64), ("jm_kumo", 0.36)],   "speed": 0.93, "lang": "en-us"},
+    "cruise_tokyo_f":     {"blend": [("af_sarah", 0.66), ("jf_alpha", 0.34)],    "lively": [("af_bella", 0.64), ("jf_alpha", 0.36)],    "speed": 0.94, "lang": "en-us"},
+    "cruise_sydney_m":    {"blend": [("bm_lewis", 0.66), ("am_michael", 0.34)],  "lively": [("bm_lewis", 0.62), ("am_echo", 0.38)],     "speed": 0.95, "lang": "en-gb"},
+    "cruise_dj_hype":     {"blend": [("am_michael", 0.58), ("bm_fable", 0.42)],  "lively": [("am_echo", 0.55), ("am_puck", 0.45)],      "speed": 0.96, "lang": "en-us"},
 }
 
 lock = threading.Lock()
@@ -638,10 +639,15 @@ def render_kokoro_expressive(text: str, kv: str, base_speed: float, lang: str) -
             clause_pause=0.135,
         )
         sr_out = int(sr)
-        chunk_arr = trim_and_polish(samples, sr_out)
-        # Subtle +0.7 dB lift on exclamations / punchlines for genuine vocal dynamics
+        samples_arr = np.asarray(samples, dtype=np.float32).reshape(-1)
+        # Gentle 3-tap acoustic de-buzz smoothing for Kokoro cruise_*/atl_* blends (melts 8-12 kHz vocoder fizz)
+        if street_pack and samples_arr.size >= 5:
+            smooth_k = np.array([0.11, 0.78, 0.11], dtype=np.float32)
+            samples_arr = np.convolve(samples_arr, smooth_k, mode="same").astype(np.float32)
+        chunk_arr = trim_and_polish(samples_arr, sr_out)
+        # Subtle warm lift on exclamations / punchlines using soft_limit (never harsh hard-clip!)
         if is_excl or (len(s_clean) < 45 and is_expr):
-            chunk_arr = np.clip(chunk_arr * 1.08, -0.94, 0.94)
+            chunk_arr = soft_limit(chunk_arr * 1.05)
         pieces.append(chunk_arr)
         if idx < len(chunks) - 1:
             pieces.append(make_room_breath_gap(sr_out, breath_gap_sec(s_clean, is_clause)))

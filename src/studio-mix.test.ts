@@ -12,7 +12,10 @@ describe('Studio voice mixing (per-host EQ + natural micro-overlaps)', () => {
     expect(getHostBoothEqFilter('anna', pan)).toContain('equalizer=f=5200:t=q:w=1.8:g=-1.8');
     expect(getHostBoothEqFilter('stuart_bell', pan)).toContain('highpass=f=85');
     expect(getHostBoothEqFilter('am_eric', pan)).toContain('equalizer=f=3100:t=q:w=1.5:g=1.1');
-    expect(getHostBoothEqFilter('atl_tasha', pan)).toContain(pan);
+    expect(getHostBoothEqFilter('atl_tasha', pan)).toContain('lowpass=f=10500');
+    expect(getHostBoothEqFilter('cruise_tokyo_m', pan)).toContain('equalizer=f=5200:t=q:w=1.6:g=-2.6');
+    expect(getHostBoothEqFilter('cruise_tokyo_m', pan)).toContain(pan);
+    expect(getHostBoothEqFilter('fred_elevenlabs', pan)).toBe(pan);
   });
 
   test('triggers crisp micro-overlaps on cross-speaker interruptions and jump-ins without stepping on callers or SFX', () => {

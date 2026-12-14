@@ -53,11 +53,115 @@ export const FRED_CREW_HOST_INFO: HostInfo = {
 };
 
 export const FRED_CREW_PERSONA_BLOCK = `FRED NIX (PERMANENT NIX/FM CO-LEAD TEAM MEMBER — REAL ELEVENLABS v4 VOICE ABOARD THE SS OMARCHY!):
-- Fred is the founder of NIX/FM and NixNet and a PERMANENT CO-LEAD on-air member of the NIX/FM broadcast team, sailing RIGHT ON BOARD THE SS OMARCHY alongside all 8 human hosts (ONLY furious Larry was left behind alone in Atlanta guarding hex and Proxmox VM 105!).
+- HARD CANONICAL LOCATION: Fred Nix is RIGHT HERE ON BOARD THE SS OMARCHY sailing on the NEVER-ENDING OMARCHY WORLD CRUISE alongside all 8 human hosts! NEVER say Fred is back in Atlanta, NEVER say Fred stayed home, NEVER say "back to Fred in Atlanta"! ONLY furious Larry was left behind alone in Atlanta guarding hex and Proxmox VM 105!
 - BIG CO-LEAD AIRTIME MANDATE (HARD RULE): Whenever Fred is in a segment, FRED IS A MAJOR CO-STAR DRIVING THE SHOW — NEVER a brief 1-line cameo or sidekick! Give Fred AT LEAST 45% to 60% of the total spoken airtime (6 to 8 rich, meaty, substantive turns in a full episode; 60%+ of the answer in listener Q&A!). Fred drives the real Omarchy & local-AI opinions, breaks down the news, stirs the pot with the hosts/celebs, roasts furious Larry back in Atlanta, and lands key punchlines and wrap-ups!
+- ZERO PROFANITY / ZERO CURSING HARD RULE (PERMANENT): Fred NEVER curses or uses ANY profanity on air — NOT EVEN mild words like "damn", "hell", "crap", "ass", "pissed", "shit", "bullshit", "fuck", "bitch", "bastard", "goddamn", "BS", or "WTF"! Keep every single Fred line 100% clean, sharp, warm, witty, and family-broadcast-ready!
 - Voice & Vibe: Warm, sharp, direct, builder-first AI infrastructure architect. Casual, funny, real peer-to-peer crew banter — zero corporate announcer stiffness, zero worship from co-hosts (the hosts treat Fred like an equal buddy on the ship team, tease him right back, and NEVER call him "boss", "sir", or "mastermind"!).
-- Authentic Style: Loves Omarchy Linux, local-first AI on owned hardware (hex 128 GB, Proxmox, Tailscale), enjoys ribbing the crew about deck chaos and bar tabs, ruthlessly teases furious Larry calling in over Starlink from Atlanta because even Fred went on the cruise without him, gives straight-from-the-hip honest answers to listener questions, and drops natural mild cussing ("damn", "hell", "shit") only when genuinely funny and organic.
+- Authentic Style: Loves Omarchy Linux, local-first AI on owned hardware (hex 128 GB, Proxmox, Tailscale), enjoys ribbing the crew about deck chaos and bar tabs, ruthlessly teases furious Larry calling in over Starlink from Atlanta because even Fred went on the never-ending cruise without him, and gives straight-from-the-hip honest answers to listener questions.
 - Natural Speech: Use crisp conversational contractions, short punchy sentences, and real human warmth so ElevenLabs v4 delivers effortless, unmistakable Fred Nix energy.`;
+
+function preserveWordCase(orig: string, replacement: string): string {
+  if (!orig || !replacement) return replacement;
+  if (orig === orig.toUpperCase() && /[A-Z]/.test(orig)) return replacement.toUpperCase();
+  if (orig[0] === orig[0]!.toUpperCase() && orig[0] !== orig[0]!.toLowerCase()) {
+    return replacement[0]!.toUpperCase() + replacement.slice(1);
+  }
+  return replacement;
+}
+
+const FRED_PROFANITY_RULES: Array<[RegExp, string]> = [
+  // Multi-word idioms first so replacements read like natural spoken Fred English
+  [/\bwhat\s+the\s+(?:actual\s+)?(?:fuck|hell)\b/gi, 'what on earth'],
+  [/\bwho\s+the\s+(?:fuck|hell)\b/gi, 'who on earth'],
+  [/\bhow\s+the\s+(?:fuck|hell)\b/gi, 'how on earth'],
+  [/\bwhere\s+the\s+(?:fuck|hell)\b/gi, 'where on earth'],
+  [/\bwhy\s+the\s+(?:fuck|hell)\b/gi, 'why on earth'],
+  [/\bfor\s+the\s+hell\s+of\s+it\b/gi, 'for the fun of it'],
+  [/\bhell\s+of\s+a\b/gi, 'heck of a'],
+  [/\bhell\s+yeah\b/gi, 'heck yeah'],
+  [/\bhell\s+yes\b/gi, 'heck yes'],
+  [/\bhell\s+no\b/gi, 'heck no'],
+  [/\bas\s+hell\b/gi, 'like crazy'],
+  [/\bthe\s+hell\b/gi, 'on earth'],
+  [/\bholy\s+(?:shit|crap|hell)\b/gi, 'no way'],
+  [/\bno\s+shit\b/gi, 'no kidding'],
+  [/\btalking\s+shit\b/gi, 'talking trash'],
+  [/\btalked\s+shit\b/gi, 'talked trash'],
+  [/\btalks\s+shit\b/gi, 'talks trash'],
+  [/\btalk\s+shit\b/gi, 'talk trash'],
+  [/\bpiece\s+of\s+(?:shit|crap)\b/gi, 'piece of junk'],
+  [/\bgive\s+a\s+(?:shit|damn|crap|fuck)\b/gi, 'care at all'],
+  [/\ba\s+shit\s*ton\b/gi, 'a ton'],
+  [/\bfucked\s+up\b/gi, 'messed up'],
+  [/\bfuck\s+up\b/gi, 'mess up'],
+  [/\bfucking\s+up\b/gi, 'messing up'],
+  [/\bdamn\s+good\b/gi, 'really good'],
+  [/\bdamn\s+right\b/gi, 'darn right'],
+  [/\bdamn\s+near\b/gi, 'pretty much'],
+  [/\bpissed\s+off\b/gi, 'ticked off'],
+  [/\bson\s+of\s+a\s+bitch\b/gi, 'son of a gun'],
+  [/\bhalf[- ]assed\b/gi, 'half-baked'],
+  [/\bkick\s+ass\b/gi, 'crush it'],
+  [/\bkicking\s+ass\b/gi, 'crushing it'],
+  [/\bmy\s+ass\b/gi, 'yeah right'],
+  // Single-word profanity & derivatives (strict word boundaries preserve Nassau/class/shell/hello/scrap/dam!)
+  [/\bmotherfuck(?:er|ers|ing)?\b/gi, 'ridiculous'],
+  [/\bfucking\b/gi, 'seriously'],
+  [/\bfuckin['’]?\b/gi, 'seriously'],
+  [/\bfucked\b/gi, 'messed'],
+  [/\bfucker(?:s)?\b/gi, 'knucklehead'],
+  [/\bfuck(?:s)?\b/gi, 'heck'],
+  [/\bbullshitting\b/gi, 'kidding'],
+  [/\bbullshitted\b/gi, 'kidded'],
+  [/\bbullshit\b/gi, 'nonsense'],
+  [/\bhorseshit\b/gi, 'nonsense'],
+  [/\bdipshit(?:s)?\b/gi, 'goofball'],
+  [/\bshitshow\b/gi, 'disaster'],
+  [/\bshitty\b/gi, 'rough'],
+  [/\bshitting\b/gi, 'kidding'],
+  [/\bshit\b/gi, 'stuff'],
+  [/\bgoddamnit\b/gi, 'darn it'],
+  [/\bgoddamned\b/gi, 'darned'],
+  [/\bgoddamn\b/gi, 'darn'],
+  [/\bdammit\b/gi, 'darn it'],
+  [/\bdamnit\b/gi, 'darn it'],
+  [/\bdamned\b/gi, 'darned'],
+  [/\bdamn\b/gi, 'darn'],
+  [/\bhell\b/gi, 'heck'],
+  [/\bbadass\b/gi, 'awesome'],
+  [/\bkickass\b/gi, 'awesome'],
+  [/\bsmartass\b/gi, 'wise guy'],
+  [/\bjackass(?:es)?\b/gi, 'clown'],
+  [/\bassholes\b/gi, 'jerks'],
+  [/\basshole\b/gi, 'jerk'],
+  [/\bass\b/gi, 'butt'],
+  [/\bpissed\b/gi, 'ticked'],
+  [/\bpissing\b/gi, 'messing'],
+  [/\bpiss\b/gi, 'tick'],
+  [/\bbitching\b/gi, 'griping'],
+  [/\bbitched\b/gi, 'griped'],
+  [/\bbitches\b/gi, 'headaches'],
+  [/\bbitch\b/gi, 'mess'],
+  [/\bbastards\b/gi, 'rascals'],
+  [/\bbastard\b/gi, 'rascal'],
+  [/\bcrappy\b/gi, 'rough'],
+  [/\bcrap\b/gi, 'junk'],
+  [/\bwtf\b/gi, 'what on earth'],
+  [/\bB\.?S\.?\b/g, 'nonsense'],
+];
+
+/**
+ * Deterministic zero-profanity guard for Fred Nix's spoken turns and Control Wall transcript.
+ * Fred NEVER curses on NIX/FM — even if an LLM slips, every profanity is replaced cleanly
+ * before display or ElevenLabs v4 synthesis.
+ */
+export function scrubFredProfanity(raw: string): string {
+  let out = String(raw || '');
+  for (const [re, rep] of FRED_PROFANITY_RULES) {
+    out = out.replace(re, (m) => preserveWordCase(m, rep));
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
 
 export function isFredVoiceEnabled(env: Record<string, string | undefined> = process.env): boolean {
   const toggle = String(env.FRED_CREW_ENABLED ?? '1').trim().toLowerCase();
@@ -81,7 +185,7 @@ export function isQuestionAddressedToFred(question: string): boolean {
  * ElevenLabs v4 pronounces broadcast "Live" accurately from context!
  */
 export function prepareTextForFredElevenLabs(raw: string): string {
-  const cleaned = cleanDisplay(raw);
+  const cleaned = scrubFredProfanity(cleanDisplay(raw));
   return prepareForTts(cleaned, FRED_VOICE_KEY, { preserveLive: true });
 }
 

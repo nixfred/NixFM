@@ -17,10 +17,13 @@ import type { FactCheckLlmFn } from './fact-check.ts';
 import {
   FRED_CREW_HOST_INFO,
   FRED_CREW_PERSONA_BLOCK,
+  isFredVoice,
+  scrubFredProfanity,
   type FredCrewScheduler,
 } from './fred-voice.ts';
 import type { SegmentArtRequest, SegmentArtResult } from './segment-art.ts';
 import type { SegmentMeta, TranscriptLine } from './producer.ts';
+import { getHostBoothEqFilter } from './studio-mix.ts';
 import { formatBeatSheetForPrompt, planSegmentBeatSheet } from './writers-room.ts';
 
 export type CruiseFormatId =
@@ -644,7 +647,8 @@ export async function buildLiveCruiseUndertonePrompt(
   1. START TURN 1 WITH "Live from the Omarchy Cruise..."! Ground listeners immediately aboard the SS Omarchy in ${port.city}, ${port.country} (${clock.portLocalLabel}, ${status.port.weather.tempF}F ${status.port.weather.condition}, ${port.landmark}).
   2. KEEP THIS SEGMENT'S TRUE FORMAT & REAL TOPIC 100% INTACT (cover the real news, repo, Q&A, debate, or comedy bit thoroughly and accurately!), while keeping the SS Omarchy voyage alive as a natural ONGOING UNDERTONE throughout (ocean breeze, current port ${port.city}, ship deck ambience, parody tech celebs walking past the pool, late-night deck chaos, Fred hanging on deck with the crew, and teasing furious Larry left behind ALL ALONE in Atlanta guarding hex!).`;
 
-  return `=== ACTIVE STATION-WIDE THEME: LIVE FROM THE OMARCHY CRUISE (SS OMARCHY — EPISODE ${status.airedCount}/${status.totalScripts}) ===
+  return `=== ACTIVE STATION-WIDE THEME: LIVE FROM THE NEVER-ENDING OMARCHY CRUISE (SS OMARCHY — VOYAGE #${status.voyageNumber}, EPISODE ${status.airedCount}/${status.totalScripts}) ===
+- HARD CANONICAL TRUTH (NEVER CONTRADICT!): Fred Nix IS ON BOARD THE SS OMARCHY sailing on this never-ending world cruise alongside all 8 human hosts! NEVER say Fred is back in Atlanta, NEVER send love "back to Fred in Atlanta", and NEVER say the cruise is ending or flying home! ONLY furious Larry was left behind alone in Atlanta guarding hex!
 - CURRENT SHIP PORT: ${port.city}, ${port.country} (${port.landmark}) | LOCAL CLOCK: ${clock.portLocalLabel} | LIVE WEATHER: ${status.port.weather.spokenSummary}.
 - PORT VIBE RIGHT NOW: ${port.vibe}; local flavor: ${port.localDrink}, ${port.localFood}.
 - ACTIVE SEASON STORY ARC: ${arc.title} — ${arc.summary.slice(0, 220)}
@@ -771,8 +775,9 @@ CAST ON MIC (ONLY THESE SPEAKERS ARE PRESENT — ADDRESS EACH OTHER BY THEIR EXA
 ${castRoster}
 - HARD SPEAKER-IDENTITY RULE: There are ONLY ${onMicNames.length} voices on mic right now: ${onMicNames.join(', ')}. NEVER call ${castLines.slot2.name} by ${castLines.slot1.name}'s name or any absent host's name! NEVER call ${castLines.slot1.name} by ${castLines.slot2.name}'s name or any absent host's name! ${castLines.slot1.name} speaks ONLY on ${castLines.slot1.tag}: lines and addresses ${castLines.slot2.name} as "${castLines.slot2.name}". ${castLines.slot2.name} speaks ONLY on ${castLines.slot2.tag}: lines and addresses ${castLines.slot1.name} as "${castLines.slot1.name}".
 ${fredBlock}
-SERIES BIBLE & LIVE WORLD STATE:
-- All 8 human NIX/FM hosts (Maya, Marcus, Stuart, Anna, Devon, Vera, Claire, Nora) AND Fred Nix himself are sailing around the world across 14 exotic ports aboard the SS Omarchy! ONLY LARRY got left behind ALL ALONE in Atlanta guarding hex and Proxmox VM 105.
+SERIES BIBLE & LIVE WORLD STATE (HARD CANONICAL TRUTH — NEVER CONTRADICT!):
+- FRED NIX IS ON THE CRUISE SHIP: Fred Nix is RIGHT ON BOARD THE SS OMARCHY sailing around the world with all 8 human NIX/FM hosts (Maya, Marcus, Stuart, Anna, Devon, Vera, Claire, Nora)! NEVER say Fred stayed back in Atlanta, NEVER say "Larry and Fred in Atlanta", NEVER say "tell Fred back home"! ONLY FURIOUS LARRY got left behind ALL ALONE in Atlanta guarding hex and Proxmox VM 105!
+- THE NEVER-ENDING CRUISE: The SS Omarchy NEVER ends its voyage and the crew NEVER flies home to Atlanta! After Port 14 (Sydney and Bora Bora), the ship loops straight back into Port 1 (Miami) for the next fresh voyage forever until Fred announces a brand-new NIX/FM theme!
 - Current Geographic Port: ${port.city}, ${port.country} (${port.landmark}). Local flavor: ${port.localDrink}, ${port.localFood}, ${port.ambientSound}.
 - EXACT GEOGRAPHIC LOCAL TIME ON DECK: ${clock.portLocalLabel}. (Say times and time zones cleanly in plain spoken English like "ten thirty PM Australian Eastern Daylight Time" or "six oh five AM Eastern Standard Time" — NEVER read raw offsets like "GMT+11" or "GMT-5"! NEVER say we are broadcasting from an Atlanta studio!)${opts.voyageNumber && opts.voyageNumber > 1 ? `\n- WORLD TOUR ENCORE: This is Voyage #${opts.voyageNumber} of the SS Omarchy — generated 100% fresh right now with today's live weather, live local port clock, and today's breaking Omarchy news!` : ''}
 - ${weatherLine}
@@ -788,7 +793,7 @@ ${musicNote ? `- ${musicNote}` : ''}
 
 STRICT FORMAT RULES:
 - MANDATORY OPENER: Start Turn 1 naturally with "Live from the Omarchy Cruise..." naming the SS Omarchy, ${port.city}, ${clock.portLocalLabel}, and the live ${opts.weather ? `${opts.weather.tempF}F ${opts.weather.condition}` : 'ocean'} weather!
-- Write 11 to 14 punchy, hilarious, natural spoken turns (~2.8 to 3.8 minutes total spoken time, 18-48 words per turn, high-energy late-night FM banter, natural mild cursing like "hell", "damn", "shit" allowed when funny and organic, zero slurs!).
+- Write 11 to 14 punchy, hilarious, natural spoken turns (~2.8 to 3.8 minutes total spoken time, 18-48 words per turn, high-energy late-night FM banter, zero slurs!).${opts.includesFred ? ' HARD RULE FOR FRED: FRED NEVER CURSES OR USES ANY PROFANITY ON AIR (not even mild words like damn, hell, crap, ass, shit, or fuck — keep every single FRED line 100% clean, sharp, and witty!).' : ''}
 - Start EVERY spoken line with ONLY one of these bare speaker tags followed by a colon and the spoken words: ${bareTags.map((t) => `${t}:`).join(', ')}
 - Example format:
   ${castLines.slot1.tag}: It is way too late in ${port.city} and someone just ordered a round of daiquiris for the whole deck!
@@ -1159,7 +1164,8 @@ export async function buildOmarchyCruiseSegment(
       if (m?.[1]) {
         const sanitized = sanitizeCruiseSpokenLine(m[1], hostList);
         const identitySafe = guardCruiseSpeakerIdentity(sanitized, sp.name, sp.partner, replacedHostName);
-        const cleaned = deps.scrubPrices(identitySafe);
+        const profanitySafe = isFredVoice(sp.voice) ? scrubFredProfanity(identitySafe) : identitySafe;
+        const cleaned = deps.scrubPrices(profanitySafe);
         if (cleaned.length >= 6) {
           items.push({
             kind: 'turn',
@@ -1247,12 +1253,20 @@ export async function buildOmarchyCruiseSegment(
       }
       if (item.kind !== 'turn') continue;
       const wavPath = join(workDir, `piece-${String(pieceIdx++).padStart(3, '0')}.wav`);
-      const dur = await deps.synthesizeTurn(item.turn.text, item.turn.voice, wavPath);
+      const turnText = isFredVoice(item.turn.voice) ? scrubFredProfanity(item.turn.text) : item.turn.text;
+      const dur = await deps.synthesizeTurn(turnText, item.turn.voice, wavPath);
       if (dur > 0.1) {
         const normWav = join(workDir, `piece-${String(pieceIdx++).padStart(3, '0')}-st.wav`);
+        // Apply per-voice studio booth EQ + Kokoro de-buzz smoothing + subtle stereo console panning
+        // (fred_elevenlabs stays pan-only on its already-calibrated close-mic chain — zero double-EQ!)
+        const panFilter =
+          item.turn.speaker === 'host1'
+            ? 'pan=stereo|c0=0.54*c0|c1=0.46*c0'
+            : 'pan=stereo|c0=0.46*c0|c1=0.54*c0';
+        const boothAf = `${getHostBoothEqFilter(item.turn.voice, panFilter)},aresample=44100,aformat=sample_fmts=s16:channel_layouts=stereo`;
         const nr = await deps.runCmd([
           'ffmpeg', '-y', '-i', wavPath,
-          '-af', 'aresample=44100,aformat=sample_fmts=s16:channel_layouts=stereo',
+          '-af', boothAf,
           normWav,
         ]);
         if (wavPieces.length > 0 && hasGapWav) {
@@ -1263,7 +1277,7 @@ export async function buildOmarchyCruiseSegment(
         timeline.push({
           speaker: item.turn.speaker,
           name: item.turn.name,
-          text: item.turn.text,
+          text: turnText,
           startSec: Number(cursorSec.toFixed(2)),
           endSec: Number((cursorSec + dur).toFixed(2)),
         });

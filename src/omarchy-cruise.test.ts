@@ -230,4 +230,37 @@ describe('The Omarchy World Cruise 2.0 (5 Big Arcs, 12 Parody Celebs, Exact IANA
       expect(c.accentVoice.endsWith('_f')).toBe(false);
     }
   });
+
+  test('all 200 scripts and 5 story arcs agree canonically that Fred is ON the never-ending cruise (zero Fred-in-Atlanta contradictions)', () => {
+    const forbiddenRe =
+      /(?:stuck with Fred|Atlanta with Fred|with Fred guarding|Fred and Larry (?:are|back|keeping|holding)|Larry and Fred (?:are|back|in Atlanta)|Fred is (?:probably )?asleep in Atlanta|flying home tomorrow|Tell Fred we|sends love back to Fred|Fred’s Status Report via Larry|secretly sneaking aboard)/i;
+
+    for (const arc of CRUISE_STORY_ARCS) {
+      expect(arc.summary).not.toMatch(forbiddenRe);
+      for (const m of arc.milestones) {
+        expect(m).not.toMatch(forbiddenRe);
+      }
+    }
+    for (const ep of CRUISE_EPISODES) {
+      const blob = JSON.stringify(ep);
+      expect(blob).not.toMatch(forbiddenRe);
+    }
+
+    const ep = CRUISE_EPISODES[0]!;
+    const port = CRUISE_PORTS[0]!;
+    const clock = getCruiseClockContext(new Date('2026-12-14T12:00:00Z'), port);
+    const { system } = buildCruisePrompt(
+      ep,
+      port,
+      clock,
+      {
+        slot1: { tag: 'MARCUS', name: 'Marcus', role: 'Host' },
+        slot2: { tag: 'FRED', name: 'Fred', role: 'Founder & Permanent Team Member' },
+      },
+      { includesFred: true },
+    );
+    expect(system).toContain('FRED NIX IS ON THE CRUISE SHIP');
+    expect(system).toContain('THE NEVER-ENDING CRUISE');
+    expect(system).toContain('FRED NEVER CURSES');
+  });
 });

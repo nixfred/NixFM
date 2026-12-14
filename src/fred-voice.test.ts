@@ -5,12 +5,14 @@ import { join } from 'node:path';
 import {
   FRED_CLOSE_MIC_MASTER_AF,
   FRED_CREW_HOST_INFO,
+  FRED_CREW_PERSONA_BLOCK,
   FRED_VOICE_KEY,
   FredCrewScheduler,
   isFredVoice,
   isFredVoiceEnabled,
   isQuestionAddressedToFred,
   prepareTextForFredElevenLabs,
+  scrubFredProfanity,
 } from './fred-voice.ts';
 import { buildLiveCruiseUndertonePrompt, isOmarchyCruiseAll200Mode } from './omarchy-cruise.ts';
 import { prepareForTts } from './pronunciation.ts';
@@ -99,5 +101,29 @@ describe('Fred Nix Permanent Every-3-Segments ElevenLabs v4 Voice & All-200 Ship
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+
+  test('permanently enforces ZERO profanity for Fred Nix in persona prompt, scrubFredProfanity(), and ElevenLabs prep without touching clean words', () => {
+    expect(FRED_CREW_PERSONA_BLOCK).toContain('ZERO PROFANITY');
+    expect(FRED_CREW_PERSONA_BLOCK).toContain('Fred NEVER curses');
+
+    expect(
+      scrubFredProfanity('What the hell is this bullshit? Holy shit, that damn build is badass and I am pissed off!'),
+    ).toBe('What on earth is this nonsense? No way, that darn build is awesome and I am ticked off!');
+
+    expect(
+      scrubFredProfanity('Stop talking shit about the fucking server, crap happens, hell yeah!'),
+    ).toBe('Stop talking trash about the seriously server, junk happens, heck yeah!');
+
+    // Must NEVER corrupt clean words containing curse substrings (Nassau, shell, hello, class, bass, assistant, scrap, damage)
+    const cleanLine = 'Hello from Nassau! Check the shell class, bass line, assistant, scrap logs, and shift damage.';
+    expect(scrubFredProfanity(cleanLine)).toBe(cleanLine);
+
+    // prepareTextForFredElevenLabs automatically enforces zero profanity before ElevenLabs v4
+    const fredPrepared = prepareTextForFredElevenLabs('Damn right, no bullshit on the SS Omarchy in Nassau!');
+    expect(fredPrepared).not.toMatch(/\b(?:damn|bullshit|shit|hell|fuck|crap|ass|pissed)\b/i);
+    expect(fredPrepared).toContain('Darn right');
+    expect(fredPrepared).toContain('nonsense');
+    expect(fredPrepared).toContain('Nah-saw');
   });
 });
