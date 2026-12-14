@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  enforceFredFirstPerson,
   FRED_CLOSE_MIC_MASTER_AF,
   FRED_CREW_HOST_INFO,
   FRED_CREW_PERSONA_BLOCK,
@@ -12,6 +13,7 @@ import {
   isFredVoiceEnabled,
   isQuestionAddressedToFred,
   prepareTextForFredElevenLabs,
+  sanitizeFredSpokenLine,
   scrubFredProfanity,
 } from './fred-voice.ts';
 import { buildLiveCruiseUndertonePrompt, isOmarchyCruiseAll200Mode } from './omarchy-cruise.ts';
@@ -125,5 +127,36 @@ describe('Fred Nix Permanent Every-3-Segments ElevenLabs v4 Voice & All-200 Ship
     expect(fredPrepared).toContain('Darn right');
     expect(fredPrepared).toContain('nonsense');
     expect(fredPrepared).toContain('Nah-saw');
+  });
+
+  test('enforces first-person speech for Fred Nix without breaking genuine self-intros or nixfred.com', () => {
+    expect(FRED_CREW_PERSONA_BLOCK).toContain('FIRST-PERSON SPEECH HARD RULE');
+
+    // Real OC-087 & OC-070 transcripts that slipped into third person
+    expect(
+      enforceFredFirstPerson('We all know Fred invented it, while Larry is back in Atlanta enforcing it.'),
+    ).toBe('We all know I invented it, while Larry is back in Atlanta enforcing it.');
+
+    expect(
+      enforceFredFirstPerson('A waiter just dropped a receipt addressed to Fred Nix and NixNet Cruise R&D!'),
+    ).toBe('A waiter just dropped a receipt addressed to me and NixNet Cruise R&D!');
+
+    expect(
+      enforceFredFirstPerson("Fred's hex box runs great and Fred loves Omarchy, so tell Fred if anything breaks."),
+    ).toBe('My hex box runs great and I love Omarchy, so tell me if anything breaks.');
+
+    expect(
+      enforceFredFirstPerson("Fred's been working on Fred's 200 repos while Fred and the crew sail."),
+    ).toBe("I've been working on my 200 repos while the crew and I sail.");
+
+    // Genuine self-introductions and nixfred.com MUST stay intact!
+    expect(
+      enforceFredFirstPerson("Hey everybody, I'm Fred Nix live from the SS Omarchy! Check out nixfred.com."),
+    ).toBe("Hey everybody, I'm Fred Nix live from the SS Omarchy! Check out nixfred.com.");
+
+    // Combined guard enforces BOTH first person AND zero profanity
+    expect(
+      sanitizeFredSpokenLine("Wait, what the hell? Fred built that damn box for Fred Nix!"),
+    ).toBe('Wait, what on earth? I built that darn box for me!');
   });
 });

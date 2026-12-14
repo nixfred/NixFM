@@ -18,7 +18,7 @@ import {
   FRED_CREW_HOST_INFO,
   FRED_CREW_PERSONA_BLOCK,
   isFredVoice,
-  scrubFredProfanity,
+  sanitizeFredSpokenLine,
   type FredCrewScheduler,
 } from './fred-voice.ts';
 import type { SegmentArtRequest, SegmentArtResult } from './segment-art.ts';
@@ -754,7 +754,7 @@ export function buildCruisePrompt(
     : `ANGRY LARRY RUNNING GAG: Ruthlessly tease Larry for being left behind ALL ALONE in Atlanta chained to hex while all 8 hosts AND Fred Nix party across ${port.city}! ("${ep.larryRoastLine}")`;
 
   const fredBlock = opts.includesFred
-    ? `\n${FRED_CREW_PERSONA_BLOCK}\n- FRED CO-LEAD RULE FOR THIS EPISODE: ${castLines.slot2.tag} IS FRED NIX! Give ${castLines.slot2.tag} (Fred) AT LEAST 6 to 8 meaty, funny, substantive turns (roughly HALF of the entire episode's spoken words!). Let Fred lead the Omarchy/tech news take, trade direct banter with ${castLines.slot1.name}${castLines.slot3 ? ` and ${castLines.slot3.name}` : ''}, roast Larry back in Atlanta, and deliver a killer wrap-up — NEVER sideline Fred to a 1-or-2-line cameo, and NEVER call Fred by any other host's name!\n`
+    ? `\n${FRED_CREW_PERSONA_BLOCK}\n- FRED CO-LEAD RULE FOR THIS EPISODE: ${castLines.slot2.tag} IS FRED NIX! Give ${castLines.slot2.tag} (Fred) AT LEAST 6 to 8 meaty, funny, substantive turns (roughly HALF of the entire episode's spoken words!). Let Fred lead the Omarchy/tech news take, trade direct banter with ${castLines.slot1.name}${castLines.slot3 ? ` and ${castLines.slot3.name}` : ''}, roast Larry back in Atlanta, and deliver a killer wrap-up — NEVER sideline Fred to a 1-or-2-line cameo, NEVER call Fred by any other host's name, and NEVER make Fred refer to himself in third person (Fred ALWAYS says "I", "me", "my", NEVER "Fred invented..." or "Fred's box")!\n`
     : '';
   const newsBlock = opts.newsBrief
     ? `LIVE OMARCHY & TECH NEWS BRIEFING TO WEAVE IN FROM THE SHIP DECK:
@@ -896,7 +896,9 @@ export function rewriteEpisodeForFredCoLead(
   replacedHostName: string,
 ): CruiseEpisodeSpec {
   const cleanReplaced = String(replacedHostName || '').trim();
-  if (!cleanReplaced || cleanReplaced.toLowerCase() === 'fred') return ep;
+  // NEVER replace Larry (e.g. on roast-larry Starlink check-ins where Larry is the Atlanta caller!) —
+  // Fred stays ON DECK aboard the SS Omarchy and roasts Larry alongside the human host!
+  if (!cleanReplaced || cleanReplaced.toLowerCase() === 'fred' || cleanReplaced.toLowerCase() === 'larry') return ep;
   const esc = cleanReplaced.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const re = new RegExp(`\\b${esc}\\b`, 'gi');
   const swap = (s: string) => s.replace(re, 'Fred');
@@ -1017,8 +1019,9 @@ export async function buildOmarchyCruiseSegment(
 
   const h1 = resolveHost(rawEp.hosts[0] || 'Devon', 'Devon');
   const h2 = resolveHost(rawEp.hosts[1] || 'Maya', 'Maya');
-  const replacedHostName = includeFred ? h2.name : '';
-  const ep = includeFred ? rewriteEpisodeForFredCoLead(rawEp, replacedHostName) : rawEp;
+  const h2IsLarry = h2.name.toLowerCase() === 'larry' || rawEp.includesLarryStarlink;
+  const replacedHostName = includeFred && !h2IsLarry ? h2.name : '';
+  const ep = includeFred && replacedHostName ? rewriteEpisodeForFredCoLead(rawEp, replacedHostName) : rawEp;
 
   const toTag = (name: string, fallback: string) =>
     name.split(/\s+/)[0]!.replace(/[^A-Za-z0-9]/g, '').toUpperCase() || fallback;
@@ -1043,7 +1046,15 @@ export async function buildOmarchyCruiseSegment(
       };
   let slot3: { tag: string; name: string; voice: string; role: string } | undefined;
 
-  if (!includeFred && ep.format === 'beginner-vs-expert' && ep.guestName && ep.guestAccentVoice?.includes('|')) {
+  if (includeFred && h2IsLarry) {
+    // On roast-larry Starlink check-ins, keep Larry as slot3 calling from Atlanta while Fred + slot1 host ON DECK!
+    slot3 = {
+      tag: 'LARRY',
+      name: 'Larry (Atlanta Starlink)',
+      voice: deps.larryVoice,
+      role: 'Furious Larry dialing in over Starlink from Atlanta because Fred and all 8 hosts sailed off on the never-ending cruise without him',
+    };
+  } else if (!includeFred && ep.format === 'beginner-vs-expert' && ep.guestName && ep.guestAccentVoice?.includes('|')) {
     const [bName, eName] = ep.guestName.split(/\s+vs\s+/i);
     const [bVoice, eVoice] = ep.guestAccentVoice.split('|');
     const bn = (bName || 'Guest Rookie').trim();
@@ -1201,8 +1212,8 @@ export async function buildOmarchyCruiseSegment(
       if (m?.[1]) {
         const sanitized = sanitizeCruiseSpokenLine(m[1], hostList);
         const identitySafe = guardCruiseSpeakerIdentity(sanitized, sp.name, sp.partner, replacedHostName);
-        const profanitySafe = isFredVoice(sp.voice) ? scrubFredProfanity(identitySafe) : identitySafe;
-        const cleaned = deps.scrubPrices(profanitySafe);
+        const fredSafe = isFredVoice(sp.voice) ? sanitizeFredSpokenLine(identitySafe) : identitySafe;
+        const cleaned = deps.scrubPrices(fredSafe);
         if (cleaned.length >= 6) {
           items.push({
             kind: 'turn',
@@ -1290,7 +1301,7 @@ export async function buildOmarchyCruiseSegment(
       }
       if (item.kind !== 'turn') continue;
       const wavPath = join(workDir, `piece-${String(pieceIdx++).padStart(3, '0')}.wav`);
-      const turnText = isFredVoice(item.turn.voice) ? scrubFredProfanity(item.turn.text) : item.turn.text;
+      const turnText = isFredVoice(item.turn.voice) ? sanitizeFredSpokenLine(item.turn.text) : item.turn.text;
       const dur = await deps.synthesizeTurn(turnText, item.turn.voice, wavPath);
       if (dur > 0.1) {
         const normWav = join(workDir, `piece-${String(pieceIdx++).padStart(3, '0')}-st.wav`);

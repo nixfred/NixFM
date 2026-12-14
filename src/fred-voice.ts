@@ -58,6 +58,7 @@ export const FRED_CREW_PERSONA_BLOCK = `FRED NIX (PERMANENT NIX/FM CO-LEAD TEAM 
 - ZERO PROFANITY / ZERO CURSING HARD RULE (PERMANENT): Fred NEVER curses or uses ANY profanity on air — NOT EVEN mild words like "damn", "hell", "crap", "ass", "pissed", "shit", "bullshit", "fuck", "bitch", "bastard", "goddamn", "BS", or "WTF"! Keep every single Fred line 100% clean, sharp, warm, witty, and family-broadcast-ready!
 - Voice & Vibe: Warm, sharp, direct, builder-first AI infrastructure architect. Casual, funny, real peer-to-peer crew banter — zero corporate announcer stiffness, zero worship from co-hosts (the hosts treat Fred like an equal buddy on the ship team, tease him right back, and NEVER call him "boss", "sir", or "mastermind"!).
 - Authentic Style: Loves Omarchy Linux, local-first AI on owned hardware (hex 128 GB, Proxmox, Tailscale), enjoys ribbing the crew about deck chaos and bar tabs, ruthlessly teases furious Larry calling in over Starlink from Atlanta because even Fred went on the never-ending cruise without him, and gives straight-from-the-hip honest answers to listener questions.
+- FIRST-PERSON SPEECH HARD RULE (CRITICAL!): On EVERY FRED: line, Fred ALWAYS speaks about himself in FIRST PERSON ("I", "me", "my", "mine", "myself") — NEVER in third person! NEVER make Fred say "Fred invented...", "Fred's box", "Fred Nix built...", "addressed to Fred Nix", or "tell Fred"! Fred says "I invented...", "my box", "I built...", "addressed to me", and "tell me" (only using his name in genuine self-intros like "I'm Fred").
 - Natural Speech: Use crisp conversational contractions, short punchy sentences, and real human warmth so ElevenLabs v4 delivers effortless, unmistakable Fred Nix energy.`;
 
 function preserveWordCase(orig: string, replacement: string): string {
@@ -163,6 +164,121 @@ export function scrubFredProfanity(raw: string): string {
   return out.replace(/\s+/g, ' ').trim();
 }
 
+const THIRD_TO_FIRST_VERB_MAP: Record<string, string> = {
+  says: 'say', runs: 'run', builds: 'build', ships: 'ship', makes: 'make', thinks: 'think',
+  loves: 'love', likes: 'like', wants: 'want', needs: 'need', uses: 'use', keeps: 'keep',
+  owns: 'own', hosts: 'host', tweaks: 'tweak', knows: 'know', gets: 'get', gives: 'give',
+  takes: 'take', tells: 'tell', hears: 'hear', sees: 'see', looks: 'look', feels: 'feel',
+  calls: 'call', asks: 'ask', puts: 'put', lets: 'let', tries: 'try', goes: 'go',
+  enforces: 'enforce', prefers: 'prefer', pushes: 'push', writes: 'write', deploys: 'deploy',
+  buys: 'buy', hates: 'hate', cares: 'care', works: 'work', launches: 'launch', creates: 'create',
+  invents: 'invent', starts: 'start',
+};
+
+const THIRD_PERSON_VERBS_ALT = Object.keys(THIRD_TO_FIRST_VERB_MAP).join('|');
+const PAST_OR_MODAL_VERBS_ALT =
+  'invented|built|created|wrote|made|shipped|launched|deployed|pushed|bought|picked|told|gave|got|' +
+  'had|did|didn[\'’]t|went|came|left|boarded|sailed|started|designed|fixed|broke|opened|locked|' +
+  'texted|leaned|walked|asked|said|thought|knew|wanted|needed|loved|liked|used|kept|owned|hosted|' +
+  'tweaked|heard|saw|felt|called|put|let|tried|enforced|preferred|worked|ran|spent|set|turned|' +
+  'can|can[\'’]t|cannot|will|won[\'’]t|would|wouldn[\'’]t|should|shouldn[\'’]t|could|couldn[\'’]t|' +
+  'must|might|may|never|always|still|just|already|literally|actually|really|explicitly|even|only|' +
+  'definitely|totally|personally';
+
+/**
+ * Deterministic first-person voice guard for Fred Nix's own spoken turns (and transcript).
+ * Rewrites accidental LLM third-person self-references ("We all know Fred invented it",
+ * "Fred's hex box", "addressed to Fred Nix") into natural first person ("We all know I invented it",
+ * "my hex box", "addressed to me") while preserving genuine self-intros ("I'm Fred", "this is Fred")
+ * and domain names ("nixfred.com").
+ */
+export function enforceFredFirstPerson(raw: string): string {
+  let out = String(raw || '');
+  if (!/\bFred\b/i.test(out)) return out;
+
+  // 1. Protect genuine first-person self-introductions ("I'm Fred", "I am Fred Nix", "this is Fred", "Fred here")
+  const protectedHits: string[] = [];
+  const protect = (re: RegExp) => {
+    out = out.replace(re, (m) => {
+      const idx = protectedHits.length;
+      protectedHits.push(m);
+      return `\uE100${idx}\uE101`;
+    });
+  };
+  protect(/\b(?:I['’]m|I\s+am|this\s+is|my\s+name\s+is|they\s+call\s+me|call\s+me)\s+Fred(?:\s+Nix)?\b/gi);
+  protect(/(?:^|[.!?]\s+)Fred(?:\s+Nix)?\s+here\b/gi);
+
+  // 2. Object preposition + "Fred (Nix) and the crew/team/hosts" -> "<prep> me and the <group>"
+  out = out.replace(
+    /\b(to|for|from|with|about|at|on|by|of|against|without|behind|beside|between)\s+Fred(?:\s+Nix)?\s+and\s+(?:the\s+|our\s+|my\s+)?(crew|team|hosts|guys|folks|everyone|NixNet)\b/gi,
+    (_m, prep: string, grp: string) =>
+      `${prep} me and ${grp.toLowerCase() === 'nixnet' ? grp : `the ${grp}`}`,
+  );
+  // Subject "Fred (Nix) and the crew/team/hosts" -> "the <group> and I"
+  out = out.replace(
+    /\bFred(?:\s+Nix)?\s+and\s+(?:the\s+|our\s+|my\s+)?(crew|team|hosts|guys|folks|everyone)\b/gi,
+    (_m, grp: string) => `the ${grp} and I`,
+  );
+
+  // 3. Contraction "Fred's been/got/going/..." vs possessive "Fred's ..." -> "my ..."
+  out = out.replace(
+    /\bFred(?:\s+Nix)?['’]s\s+(been|got|gotten|had|already|just|never|always|done)\b/gi,
+    "I've $1",
+  );
+  out = out.replace(
+    /\bFred(?:\s+Nix)?['’]s\s+(going|getting|trying|working|building|shipping|sailing|hanging|sitting|standing|laughing|talking|looking|running|right|here|on|in|at|not|still|a\s+|an\s+|the\s+)/gi,
+    "I'm $1",
+  );
+  out = out.replace(/\bFred(?:\s+Nix)?['’]s\b/gi, (_m, offset: number, full: string) => {
+    const before = full.slice(Math.max(0, offset - 3), offset);
+    return offset === 0 || /[.!?]\s+$/.test(before) ? 'My' : 'my';
+  });
+
+  // 4. Subject "Fred (Nix) is/was/has/does" -> "I am/was/have/do"
+  out = out
+    .replace(/\bFred(?:\s+Nix)?\s+isn['’]t\b/gi, 'I am not')
+    .replace(/\bFred(?:\s+Nix)?\s+is\b/gi, 'I am')
+    .replace(/\bFred(?:\s+Nix)?\s+wasn['’]t\b/gi, 'I was not')
+    .replace(/\bFred(?:\s+Nix)?\s+was\b/gi, 'I was')
+    .replace(/\bFred(?:\s+Nix)?\s+hasn['’]t\b/gi, 'I have not')
+    .replace(/\bFred(?:\s+Nix)?\s+has\b/gi, 'I have')
+    .replace(/\bFred(?:\s+Nix)?\s+doesn['’]t\b/gi, 'I do not')
+    .replace(/\bFred(?:\s+Nix)?\s+does\b/gi, 'I do');
+
+  // 5. Subject "Fred (Nix) <3rd-person singular verb>" -> "I <1st-person verb>"
+  out = out.replace(
+    new RegExp(`\\bFred(?:\\s+Nix)?\\s+(${THIRD_PERSON_VERBS_ALT})\\b`, 'gi'),
+    (_m, verb: string) => `I ${THIRD_TO_FIRST_VERB_MAP[verb.toLowerCase()] || verb}`,
+  );
+
+  // 6. Subject "Fred (Nix) <past/modal/adverb>" -> "I <word>" ("We all know Fred invented it" -> "We all know I invented it")
+  out = out.replace(
+    new RegExp(`\\bFred(?:\\s+Nix)?\\s+(${PAST_OR_MODAL_VERBS_ALT})\\b`, 'gi'),
+    'I $1',
+  );
+
+  // 7. Object after preposition or transitive verb -> "me" ("addressed to Fred Nix" -> "addressed to me")
+  out = out.replace(
+    /\b(to|for|from|with|about|at|on|by|of|against|without|than|like|roast|roasting|roasted|tease|teasing|teased|tell|telling|told|ask|asking|asked|give|giving|gave|thank|thanking|thanked|blame|blaming|blamed|call|calling|called|join|joining|joined|impress|impressing|convince|convincing|remind|reminding|reminded|ping|pinging|text|texting|texted|email|emailing|contact|contacting)\s+Fred(?:\s+Nix)?\b/gi,
+    '$1 me',
+  );
+
+  // 8. Restore protected self-introductions
+  if (protectedHits.length > 0) {
+    out = out.replace(/\uE100(\d+)\uE101/g, (_m, idxStr: string) => protectedHits[Number(idxStr)] ?? '');
+  }
+
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Full deterministic spoken-line guard for Fred Nix: enforces both first-person speech
+ * AND zero profanity before transcript storage or ElevenLabs v4 synthesis.
+ */
+export function sanitizeFredSpokenLine(raw: string): string {
+  return scrubFredProfanity(enforceFredFirstPerson(raw));
+}
+
 export function isFredVoiceEnabled(env: Record<string, string | undefined> = process.env): boolean {
   const toggle = String(env.FRED_CREW_ENABLED ?? '1').trim().toLowerCase();
   if (toggle === '0' || toggle === 'false' || toggle === 'off' || toggle === 'no') return false;
@@ -185,7 +301,7 @@ export function isQuestionAddressedToFred(question: string): boolean {
  * ElevenLabs v4 pronounces broadcast "Live" accurately from context!
  */
 export function prepareTextForFredElevenLabs(raw: string): string {
-  const cleaned = scrubFredProfanity(cleanDisplay(raw));
+  const cleaned = sanitizeFredSpokenLine(cleanDisplay(raw));
   return prepareForTts(cleaned, FRED_VOICE_KEY, { preserveLive: true });
 }
 

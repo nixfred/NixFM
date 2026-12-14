@@ -226,6 +226,14 @@ describe('The Omarchy World Cruise 2.0 (5 Big Arcs, 12 Parody Celebs, Exact IANA
       guardCruiseSpeakerIdentity('Hey Marcus, check out this rum cake.', 'Marcus', 'Fred', 'Claire'),
     ).toBe('Hey Fred, check out this rum cake.');
 
+    // CRITICAL: rewriteEpisodeForFredCoLead must NEVER replace Larry on roast-larry Starlink episodes!
+    const oc170 = CRUISE_EPISODES.find((e) => e.code === 'OC-170')!;
+    expect(oc170.hosts).toContain('Larry');
+    const safeOc170 = rewriteEpisodeForFredCoLead(oc170, 'Larry');
+    expect(safeOc170.title).toContain('Larry');
+    expect(safeOc170.hosts).toContain('Larry');
+    expect(safeOc170.premise).not.toContain('Calls Fred');
+
     // All 12 male parody celebs must have non-female voices (no _f suffix!)
     for (const c of CRUISE_PARODY_CELEBS) {
       expect(c.accentVoice.endsWith('_f')).toBe(false);
