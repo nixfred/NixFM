@@ -3483,6 +3483,10 @@
         cast: [],
         chat: { messages: [], pinned: null, rev: 0 },
         elapsedFetchedAt: performance.now(),
+        scriptRenderKey: '',
+        scriptLinesCache: [],
+        activeScriptIdx: -1,
+        userScrolledScriptAt: 0,
         reconnectTimer: null,
         waitingTimer: null,
         reconnectAttempts: 0,
@@ -4259,7 +4263,8 @@
           el.hostNames.textContent = hostStr;
           el.hostPic.src = hosts[0] ? castAvatarFor(hosts[0].name) : '/v2/cast/larry.jpg';
 
-          renderScriptLines(seg.lines || [], d.elapsedSec || 0, d.streamDelaySec || 0);
+          renderScriptLines(seg.id || '', seg.lines || []);
+          syncScriptHighlight(true);
           renderPoll(d.topicPoll);
           renderCh1Log(d.upcoming || [], d.history || []);
           updateMediaSession(seg.title, hostStr, art);
@@ -4329,6 +4334,9 @@
           el.hostNames.textContent = d.host || 'DJ nixfred';
           el.hostPic.src = '/v2/cast/larry.jpg';
 
+          state.scriptRenderKey = '';
+          state.scriptLinesCache = [];
+          state.activeScriptIdx = -1;
           el.scriptPane.textContent = '';
           [
             { head: 'DJ Intro', text: now.captionText },
@@ -4356,11 +4364,19 @@
         renderProgress();
       }
 
-      function renderScriptLines(lines, elapsedSec, delaySec) {
-        const effectiveSec = Math.max(0, (Number(elapsedSec) || 0) - (Number(delaySec) || 0));
+      function renderScriptLines(segId, lines) {
+        const list = Array.isArray(lines) ? lines : [];
+        const renderKey = `${segId}|${list.length}|${state.verifiedFredViewer ? 1 : 0}`;
+        if (state.scriptRenderKey === renderKey && el.scriptPane.children.length > 0) {
+          state.scriptLinesCache = list;
+          return;
+        }
+        state.scriptRenderKey = renderKey;
+        state.scriptLinesCache = list;
+        state.activeScriptIdx = -1;
         el.scriptPane.textContent = '';
 
-        if (!lines.length) {
+        if (!list.length) {
           const box = document.createElement('article');
           box.className = 'script-line';
           const h = document.createElement('div');
@@ -4374,16 +4390,10 @@
           return;
         }
 
-        let activeLine = lines[0];
-        lines.forEach(line => {
-          if (typeof line.startSec === 'number' && effectiveSec >= line.startSec) activeLine = line;
-        });
-
-        let activeEl = null;
-        lines.forEach(line => {
-          const isNow = line === activeLine;
+        list.forEach((line, idx) => {
           const box = document.createElement('article');
-          box.className = 'script-line' + (isNow ? ' is-speaking' : '');
+          box.className = 'script-line';
+          box.dataset.lineIdx = String(idx);
           const head = document.createElement('div');
           head.className = 'line-head';
           const nm = document.createElement('span');
@@ -4401,14 +4411,64 @@
           }
           box.append(head, p);
           el.scriptPane.appendChild(box);
-          if (isNow) activeEl = box;
         });
+      }
 
-        if (activeEl && state.centerMode === 'script') {
-          const targetTop = activeEl.offsetTop - el.scriptPane.clientHeight * 0.42;
-          el.scriptPane.scrollTop = Math.max(0, targetTop);
+      // 150ms real-time transcript sync: /api/now-playing elapsedSec ALREADY includes
+      // STREAM_PLAYOUT_DELAY_MS compensation, so NEVER double-subtract streamDelaySec!
+      function syncScriptHighlight(forceScroll = false) {
+        if (state.channel !== 1 || !state.ch1) return;
+        const lines = state.scriptLinesCache;
+        if (!lines || !lines.length) return;
+        const dt = Math.max(0, (performance.now() - state.elapsedFetchedAt) / 1000);
+        const duration = Number(state.ch1.nowPlaying?.durationSec) || 0;
+        const rawElapsed = (Number(state.ch1.elapsedSec) || 0) + dt - (Number(state.rewindBackSec) || 0);
+        const liveElapsed = duration > 0 ? Math.min(duration, Math.max(0, rawElapsed)) : Math.max(0, rawElapsed);
+
+        let activeIdx = -1;
+        for (let i = 0; i < lines.length; i++) {
+          const st = Number(lines[i].startSec || 0);
+          const en = Number(lines[i].endSec || 0);
+          if (liveElapsed >= st && en > st && liveElapsed < en) {
+            activeIdx = i;
+            break;
+          }
+          if (liveElapsed >= st) activeIdx = i;
+        }
+        if (activeIdx === -1) activeIdx = 0;
+
+        const changed = activeIdx !== state.activeScriptIdx;
+        if (!changed && !forceScroll) return;
+
+        if (changed) {
+          if (state.activeScriptIdx >= 0) {
+            const prevEl = el.scriptPane.children[state.activeScriptIdx];
+            if (prevEl) prevEl.classList.remove('is-speaking');
+          }
+          state.activeScriptIdx = activeIdx;
+        }
+
+        const activeEl = el.scriptPane.children[activeIdx];
+        if (activeEl) {
+          activeEl.classList.add('is-speaking');
+          const curLine = lines[activeIdx];
+          if (curLine && curLine.name) {
+            const pic = castAvatarFor(curLine.name);
+            if (pic && el.hostPic.getAttribute('data-active-src') !== pic) {
+              el.hostPic.setAttribute('data-active-src', pic);
+              el.hostPic.src = pic;
+            }
+          }
+          const recentlyScrolledManually = !forceScroll && (performance.now() - state.userScrolledScriptAt < 5000);
+          if (state.centerMode === 'script' && !recentlyScrolledManually) {
+            const targetTop = Math.max(0, activeEl.offsetTop - el.scriptPane.clientHeight * 0.28);
+            el.scriptPane.scrollTo({ top: targetTop, behavior: forceScroll ? 'auto' : 'smooth' });
+          }
         }
       }
+
+      el.scriptPane.addEventListener('wheel', () => { state.userScrolledScriptAt = performance.now(); }, { passive: true });
+      el.scriptPane.addEventListener('touchstart', () => { state.userScrolledScriptAt = performance.now(); }, { passive: true });
 
       function renderProgress() {
         const dt = (performance.now() - state.elapsedFetchedAt) / 1000;
@@ -4673,6 +4733,7 @@
       // =====================================================================
       async function pollNowPlaying() {
         try {
+          const fetchStartedAt = performance.now();
           const r = await fetch('/api/now-playing', { cache: 'no-store' });
           if (!r.ok) return;
           state.ch1 = await r.json();
@@ -4681,7 +4742,9 @@
           if (typeof state.ch1?.serverNowMs === 'number') {
             state.liveBoothSkewMs = state.ch1.serverNowMs - Date.now();
           }
-          state.elapsedFetchedAt = performance.now();
+          if (state.channel === 1) {
+            state.elapsedFetchedAt = (fetchStartedAt + performance.now()) / 2;
+          }
           if (state.ch1.geo) {
             state.geo = state.ch1.geo;
             renderGeo();
@@ -5842,12 +5905,17 @@
       // CLOCK & INTERACTIONS
       // =====================================================================
       let lastSec = performance.now();
+      let lastScriptSync = performance.now();
       function tick(now) {
         const d = new Date();
         const ff = String(Math.floor((d.getMilliseconds() / 1000) * 24)).padStart(2, '0');
         el.smpteClock.textContent =
           `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}:${ff}`;
 
+        if (now - lastScriptSync >= 150) {
+          lastScriptSync = now;
+          syncScriptHighlight(false);
+        }
         if (now - lastSec >= 1000) {
           lastSec = now;
           renderProgress();
@@ -6132,6 +6200,7 @@
         el.btnModeCrew.setAttribute('aria-selected', 'false');
         el.scriptPane.style.display = '';
         el.crewPane.style.display = 'none';
+        syncScriptHighlight(true);
       });
 
       el.btnModeCrew.addEventListener('click', () => {

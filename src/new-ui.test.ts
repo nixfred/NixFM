@@ -168,4 +168,12 @@ describe('NIX/FM /new Broadcast Transmission Monitor preview', () => {
     // 5. Dev Bait Hall of Fame has a single unique DOM id (no duplicate #dbHofWrap in Share Sheet)
     expect((html.match(/id="dbHofWrap"/g) || []).length).toBe(1);
   });
+
+  test('transcript sync runs every 150ms in place without double-subtracting server streamDelaySec', () => {
+    expect(html).toContain('function syncScriptHighlight(');
+    expect(html).toContain('now - lastScriptSync >= 150');
+    expect(html).toContain('state.scriptRenderKey === renderKey');
+    // /api/now-playing elapsedSec ALREADY subtracts STREAM_PLAYOUT_DELAY_MS — never double-subtract delaySec!
+    expect(html).not.toContain('(Number(elapsedSec) || 0) - (Number(delaySec) || 0)');
+  });
 });
