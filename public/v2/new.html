@@ -4816,9 +4816,9 @@
       function renderWire() {
         const hm = state.ch1?.hexMetrics || {};
         const od = state.ch1?.odometer || {};
-        const ch1L = state.ch1?.channelListeners?.ch1 ?? state.geo?.ch1Count ?? 0;
-        const ch2L = state.ch1?.channelListeners?.ch2 ?? state.geo?.ch2Count ?? 0;
-        const tot = Math.max(state.ch1?.listeners || 0, state.geo?.liveCount || 0, ch1L + ch2L);
+        const ch1L = Math.max(Number(state.ch1?.channelListeners?.ch1 || 0), Number(state.geo?.ch1Count || 0));
+        const ch2L = Math.max(Number(state.ch1?.channelListeners?.ch2 || 0), Number(state.geo?.ch2Count || 0));
+        const tot = Math.max(ch1L + ch2L, Number(state.geo?.liveCount || 0));
 
         el.ch1Count.textContent = `${ch1L} LIVE`;
         el.ch2Count.textContent = `${ch2L} LIVE`;
@@ -4856,7 +4856,7 @@
       async function pollNowPlaying() {
         try {
           const fetchStartedAt = performance.now();
-          const r = await fetch('/api/now-playing', { cache: 'no-store' });
+          const r = await fetch(`/api/now-playing?ch=${state.channel === 2 ? 2 : 1}`, { cache: 'no-store' });
           if (!r.ok) return;
           state.ch1 = await r.json();
           state.verifiedFredViewer = Boolean(state.ch1?.verifiedFredViewer);
@@ -4878,7 +4878,8 @@
 
       async function pollCh2() {
         try {
-          const r = await fetch('/api/ch2/state', { cache: 'no-store' });
+          const ch2Url = state.channel === 2 ? '/api/ch2/state' : '/api/ch2/state?passive=1';
+          const r = await fetch(ch2Url, { cache: 'no-store' });
           if (!r.ok) return;
           state.ch2 = await r.json();
           if (state.channel === 2) {

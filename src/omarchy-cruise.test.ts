@@ -234,6 +234,52 @@ describe('The Omarchy World Cruise 2.0 (5 Big Arcs, 12 Parody Celebs, Exact IANA
     expect(safeOc170.hosts).toContain('Larry');
     expect(safeOc170.premise).not.toContain('Calls Fred');
 
+    // Guard catches real OC-076 slip: Maya yelling "Larry, calm down, you are interrupting the demo!" at Fred when Larry is NOT on mic
+    expect(
+      guardCruiseSpeakerIdentity(
+        'Larry, calm down, you are interrupting the demo!',
+        'Maya',
+        'Fred',
+        'Devon',
+        ['Maya', 'Fred', 'Eleni'],
+      ),
+    ).toBe('Fred, calm down, you are interrupting the demo!');
+
+    // Guard catches calling Fred by ANY absent studio host name ("Hey Stuart," / ", Nora.")
+    expect(
+      guardCruiseSpeakerIdentity(
+        'Hey Stuart, tell Eleni how that screenshot tool works, Nora!',
+        'Maya',
+        'Fred',
+        'Devon',
+        ['Maya', 'Fred', 'Eleni'],
+      ),
+    ).toBe('Hey Fred, tell Eleni how that screenshot tool works, Fred!');
+
+    // Guard PRESERVES genuine distant-Larry Atlanta roasts when Larry is not on mic
+    const distantRoast = 'I would never do that, Larry, but I feel bad you are stuck guarding hex in Atlanta.';
+    expect(
+      guardCruiseSpeakerIdentity(distantRoast, 'Fred', 'Maya', 'Devon', ['Maya', 'Fred', 'Eleni']),
+    ).toBe(distantRoast);
+
+    // Prompt suppresses angry-larry-hijack mic intercept when Larry is NOT cast in slot3!
+    const oc076 = CRUISE_EPISODES.find((e) => e.gimmickType === 'angry-larry-hijack' && !e.includesLarryStarlink)!;
+    const port76 = CRUISE_PORTS.find((p) => p.id === oc076.portId)!;
+    const prompt76 = buildCruisePrompt(
+      oc076,
+      port76,
+      getCruiseClockContext(new Date('2026-12-14T16:00:00Z'), port76),
+      {
+        slot1: { tag: 'MAYA', name: 'Maya', role: 'Host' },
+        slot2: { tag: 'FRED', name: 'Fred', role: 'Co-Lead' },
+        slot3: { tag: 'ELENI', name: 'Eleni', role: 'Local Guest' },
+      },
+      { includesFred: true },
+    );
+    expect(prompt76.system).toContain('SHIP JUMBOTRON PRANK FROM ATLANTA');
+    expect(prompt76.system).toContain('ABSENT HOSTS NOT ON MIC');
+    expect(prompt76.system).not.toContain('ANGRY LARRY ATLANTA INTERCEPT');
+
     // All 12 male parody celebs must have non-female voices (no _f suffix!)
     for (const c of CRUISE_PARODY_CELEBS) {
       expect(c.accentVoice.endsWith('_f')).toBe(false);

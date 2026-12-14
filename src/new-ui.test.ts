@@ -189,5 +189,11 @@ describe('NIX/FM /new Broadcast Transmission Monitor preview', () => {
     expect(PUBLIC_CREW_PROFILES[0]?.id).toBe('fred');
     expect(PUBLIC_CREW_PROFILES[0]?.portraitUrl).toBe('/v2/cast/fred.jpg');
     expect(serverSrc).toContain('PUBLIC_CREW_PROFILES.map');
+
+    // Top bar CH 01/CH 02 listener counts reconcile with LIVE CITIES geo counts (never 1 LIVE vs 3 LIVE CITIES!)
+    expect(html).toContain('Math.max(Number(state.ch1?.channelListeners?.ch1 || 0), Number(state.geo?.ch1Count || 0))');
+    expect(html).toContain('/api/ch2/state?passive=1');
+    expect(serverSrc).toContain('const ch1Now = Math.max(ch1Icecast, geoSnap.ch1Count);');
+    expect(serverSrc).toContain("url.searchParams.get('passive') !== '1'");
   });
 });

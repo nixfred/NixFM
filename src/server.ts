@@ -3182,8 +3182,13 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         readPipelineAndOdometer(),
         getCachedCruiseStatus(),
       ]);
-      const ch1Now = Math.max(0, current.ch1Listeners - activeInternalStreamRelays);
-      const ch2Now = Math.max(0, current.ch2Listeners);
+      const ch1Icecast = Math.max(0, current.ch1Listeners - activeInternalStreamRelays);
+      const ch2Icecast = Math.max(0, current.ch2Listeners);
+      const geoSnap = geoAtlas.getSnapshot();
+      // Reconcile Icecast direct sockets with active Cloudflare/edge listener sessions so
+      // CH 01 LIVE + CH 02 LIVE === total listeners === LIVE CITIES count across every UI!
+      const ch1Now = Math.max(ch1Icecast, geoSnap.ch1Count);
+      const ch2Now = Math.max(ch2Icecast, geoSnap.ch2Count);
       return Response.json(
         {
           station: 'NIX/FM',
@@ -3199,7 +3204,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           chatRev: listenerChat.getRevision(),
           bookmarkCount: bmSummary ? bmSummary.count : 0,
           bookmarkedSegmentIds: verifiedFred && bmSummary ? bmSummary.segmentIds : [],
-          geo: geoAtlas.getSnapshot(),
+          geo: geoSnap,
           hexMetrics: latestHexMetrics,
           pipeline: pipeOdo.pipeline,
           odometer: pipeOdo.odometer,
@@ -3933,10 +3938,15 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       const host = (req.headers.get('host') || '').toLowerCase();
       const publicOrigin = host.startsWith('nixfm.') ? 'https://nixfm.nixfred.com' : defaultOrigin;
       const verifiedFred = isDirectVerifiedFred(req, peerIp);
-      geoAtlas.recordVisit(req, peerIp, verifiedFred, 2);
-      const ch1Now = Math.max(0, current.ch1Listeners - activeInternalStreamRelays);
-      const ch2Now = Math.max(0, current.ch2Listeners);
+      // Only mark listener on CH 2 when actively tuned to CH 2 (never let background metadata polls steal CH 1 listeners!)
+      if (url.searchParams.get('passive') !== '1') {
+        geoAtlas.recordVisit(req, peerIp, verifiedFred, 2);
+      }
+      const ch1Icecast = Math.max(0, current.ch1Listeners - activeInternalStreamRelays);
+      const ch2Icecast = Math.max(0, current.ch2Listeners);
       const geoSnap = geoAtlas.getSnapshot();
+      const ch1Now = Math.max(ch1Icecast, geoSnap.ch1Count);
+      const ch2Now = Math.max(ch2Icecast, geoSnap.ch2Count);
       const channelListeners = { ch1: ch1Now, ch2: ch2Now, total: ch1Now + ch2Now };
       const { lore, manifest, bsidesLore, bsidesManifest, clock } = await getCh2Assets();
       const recentRequests = ch2Requests.list(12);

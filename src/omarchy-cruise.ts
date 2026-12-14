@@ -749,12 +749,30 @@ export function buildCruisePrompt(
     ? `OVER-SERVED LATE-NIGHT COMEDY: ${ep.overServedHosts.join(' and ')} clearly had way too many ${ep.drinkOrVibe.replace(/^OVER-SERVED LATE NIGHT · /i, '')} tonight! Play them hilariously buzzed, over-confident, giggly, wildly emotional about dotfiles/Linux, and unhinged (clean broadcast-fun comedy, never unreadable slurred gibberish!). Explicitly name the exact real port time ("${clock.portLocalLabel}")!`
     : `LIVE CLOCK & PORT ENERGY: Explicitly ground the show in the real geographic local time right here on deck (${clock.portLocalLabel}), docked at ${port.city}, ${port.country} (${port.landmark}). NEVER say we are in an Atlanta studio!`;
 
-  const larryAngerNote = ep.includesLarryStarlink || ep.gimmickType === 'angry-larry-hijack'
-    ? `FURIOUS LARRY LEFT ALONE IN ATLANTA DIRECTIVE: Larry is GENUINELY MAD AS HELL that ALL 8 human hosts AND even Fred Nix boarded the SS Omarchy for ocean balconies, exotic ports, Mai Tais, and Tokyo ramen while Larry got left behind ALL ALONE in Atlanta guarding hex and Proxmox VM 105! Make Larry bitterly sarcastic, petty, hilarious, and plotting ridiculous remote revenge over Starlink while the ship crew and Fred laugh in paradise!`
-    : `ANGRY LARRY RUNNING GAG: Ruthlessly tease Larry for being left behind ALL ALONE in Atlanta chained to hex while all 8 hosts AND Fred Nix party across ${port.city}! ("${ep.larryRoastLine}")`;
+  const onMicNames = [
+    castLines.slot1.name,
+    castLines.slot2.name,
+    ...(castLines.slot3 ? [castLines.slot3.name] : []),
+  ];
+  const onMicFirstSet = new Set(onMicNames.map((n) => (n.trim().split(/\s+/)[0] || '').toLowerCase()).filter(Boolean));
+  const larryIsOnMic = onMicFirstSet.has('larry');
+  const absentStudioHosts = ['Larry', 'Maya', 'Marcus', 'Stuart', 'Anna', 'Devon', 'Vera', 'Claire', 'Nora']
+    .filter((n) => !onMicFirstSet.has(n.toLowerCase()));
+
+  // CRITICAL: If this episode's gimmick was "angry-larry-hijack" but Larry is NOT actually cast on mic
+  // (e.g. slot3 is a local port guest like Eleni), NEVER tell the LLM that Larry breaks in over the mic
+  // or the LLM will make another host call FRED "Larry"! Convert to a remote Jumbotron prank instead.
+  const effectiveGimmickCue =
+    ep.gimmickType === 'angry-larry-hijack' && !larryIsOnMic
+      ? `SHIP JUMBOTRON PRANK FROM ATLANTA: Angry Larry is NOT on the mic in this episode — instead he remotely flashes a petty green gecko banner on the Deck 12 Jumbotron mocking their ${port.city} paradise while ${onMicNames.join(' and ')} laugh at him from the ship!`
+      : ep.gimmickCue;
+
+  const larryAngerNote = larryIsOnMic
+    ? `FURIOUS LARRY LEFT ALONE IN ATLANTA DIRECTIVE: Larry is on the Starlink call right now and GENUINELY MAD that ALL 8 human hosts AND even Fred Nix boarded the SS Omarchy for ocean balconies, exotic ports, Mai Tais, and Tokyo ramen while Larry got left behind ALL ALONE in Atlanta guarding hex and Proxmox VM 105! Make Larry bitterly sarcastic, petty, hilarious, and plotting ridiculous remote revenge over Starlink while the ship crew and Fred laugh in paradise!`
+    : `ANGRY LARRY RUNNING GAG (LARRY IS NOT ON MIC — ONLY TALK ABOUT HIM IN 3RD PERSON!): Tease Larry for being left behind ALL ALONE in Atlanta chained to hex while all 8 hosts AND Fred Nix party across ${port.city}! ("${ep.larryRoastLine}") NEVER address ${castLines.slot2.name} as "Larry"!`;
 
   const fredBlock = opts.includesFred
-    ? `\n${FRED_CREW_PERSONA_BLOCK}\n- FRED CO-LEAD RULE FOR THIS EPISODE: ${castLines.slot2.tag} IS FRED NIX! Give ${castLines.slot2.tag} (Fred) AT LEAST 6 to 8 meaty, funny, substantive turns (roughly HALF of the entire episode's spoken words!). Let Fred lead the Omarchy/tech news take, trade direct banter with ${castLines.slot1.name}${castLines.slot3 ? ` and ${castLines.slot3.name}` : ''}, roast Larry back in Atlanta, and deliver a killer wrap-up — NEVER sideline Fred to a 1-or-2-line cameo, NEVER call Fred by any other host's name, and NEVER make Fred refer to himself in third person (Fred ALWAYS says "I", "me", "my", NEVER "Fred invented..." or "Fred's box")!\n`
+    ? `\n${FRED_CREW_PERSONA_BLOCK}\n- FRED CO-LEAD RULE FOR THIS EPISODE: ${castLines.slot2.tag} IS FRED NIX! Give ${castLines.slot2.tag} (Fred) AT LEAST 6 to 8 meaty, funny, substantive turns (roughly HALF of the entire episode's spoken words!). Let Fred lead the Omarchy/tech news take, trade direct banter with ${castLines.slot1.name}${castLines.slot3 ? ` and ${castLines.slot3.name}` : ''}, roast Larry back in Atlanta, and deliver a killer wrap-up — NEVER sideline Fred to a 1-or-2-line cameo, NEVER call Fred "Larry" or any other host's name, and NEVER make Fred refer to himself in third person (Fred ALWAYS says "I", "me", "my", NEVER "Fred invented..." or "Fred's box")!\n`
     : '';
   const newsBlock = opts.newsBrief
     ? `LIVE OMARCHY & TECH NEWS BRIEFING TO WEAVE IN FROM THE SHIP DECK:
@@ -789,29 +807,23 @@ ${opts.newsBrief.facts.slice(0, 4).map((f) => `  * ${f}`).join('\n')}
     ...(castLines.slot3 ? [castLines.slot3.tag] : []),
   ];
 
-  const onMicNames = [
-    castLines.slot1.name,
-    castLines.slot2.name,
-    ...(castLines.slot3 ? [castLines.slot3.name] : []),
-  ];
-
   const system = `You are writing a wildly entertaining, razor-sharp, unhinged-in-the-best-way live radio remote broadcast for NIX/FM's flagship global series: "NIX/FM AT SEA: THE OMARCHY WORLD CRUISE" aboard the SS Omarchy!
 
 CAST ON MIC (ONLY THESE SPEAKERS ARE PRESENT — ADDRESS EACH OTHER BY THEIR EXACT NAME BELOW!):
 ${castRoster}
-- HARD SPEAKER-IDENTITY RULE: There are ONLY ${onMicNames.length} voices on mic right now: ${onMicNames.join(', ')}. NEVER call ${castLines.slot2.name} by ${castLines.slot1.name}'s name or any absent host's name! NEVER call ${castLines.slot1.name} by ${castLines.slot2.name}'s name or any absent host's name! ${castLines.slot1.name} speaks ONLY on ${castLines.slot1.tag}: lines and addresses ${castLines.slot2.name} as "${castLines.slot2.name}". ${castLines.slot2.name} speaks ONLY on ${castLines.slot2.tag}: lines and addresses ${castLines.slot1.name} as "${castLines.slot1.name}".
+- HARD SPEAKER-IDENTITY RULE: There are ONLY ${onMicNames.length} voices on mic right now: ${onMicNames.join(', ')}. ABSENT HOSTS NOT ON MIC: ${absentStudioHosts.join(', ')}. NEVER address ANY absent host as if they are sitting here or interrupting! NEVER call ${castLines.slot2.name} "Larry", ${castLines.slot1.name}, or ANY absent host's name! ${castLines.slot1.name} speaks ONLY on ${castLines.slot1.tag}: lines and addresses ${castLines.slot2.name} as "${castLines.slot2.name}". ${castLines.slot2.name} speaks ONLY on ${castLines.slot2.tag}: lines and addresses ${castLines.slot1.name} as "${castLines.slot1.name}".
 ${fredBlock}
 SERIES BIBLE & LIVE WORLD STATE (HARD CANONICAL TRUTH — NEVER CONTRADICT!):
 - FRED NIX IS ON THE CRUISE SHIP: Fred Nix is RIGHT ON BOARD THE SS OMARCHY sailing around the world with all 8 human NIX/FM hosts (Maya, Marcus, Stuart, Anna, Devon, Vera, Claire, Nora)! NEVER say Fred stayed back in Atlanta, NEVER say "Larry and Fred in Atlanta", NEVER say "tell Fred back home"! ONLY FURIOUS LARRY got left behind ALL ALONE in Atlanta guarding hex and Proxmox VM 105!
 - THE NEVER-ENDING CRUISE: The SS Omarchy NEVER ends its voyage and the crew NEVER flies home to Atlanta! After Port 14 (Sydney and Bora Bora), the ship loops straight back into Port 1 (Miami) for the next fresh voyage forever until Fred announces a brand-new NIX/FM theme!
 - Current Geographic Port: ${port.city}, ${port.country} (${port.landmark}). Local flavor: ${port.localDrink}, ${port.localFood}, ${port.ambientSound}.
-- EXACT GEOGRAPHIC LOCAL TIME ON DECK: ${clock.portLocalLabel}. (Say times and time zones cleanly in plain spoken English like "ten thirty PM Australian Eastern Daylight Time" or "six oh five AM Eastern Standard Time" — NEVER read raw offsets like "GMT+11" or "GMT-5"! NEVER say we are broadcasting from an Atlanta studio!)${opts.voyageNumber && opts.voyageNumber > 1 ? `\n- WORLD TOUR ENCORE: This is Voyage #${opts.voyageNumber} of the SS Omarchy — generated 100% fresh right now with today's live weather, live local port clock, and today's breaking Omarchy news!` : ''}
+- EXACT GEOGRAPHIC LOCAL TIME ON DECK: ${clock.portLocalLabel}. (Say times and time zones cleanly in plain spoken English like "ten thirty PM Australian Eastern Daylight Time" or "six oh five AM Eastern Standard Time" — NEVER read raw offsets like "GMT+11" or "GMT-5"! NEVER say we are broadcasting from an Atlanta studio!)${opts.voyageNumber && opts.voyageNumber > 1 ? `\n- VOYAGE #${opts.voyageNumber} FRESH ENCORE: This is Voyage #${opts.voyageNumber} of the Never-Ending Cruise — take a BRAND-NEW comedic angle, fresh opening riff, and today's real live weather, local port clock, and breaking Omarchy news so it feels 100% new!` : ''}
 - ${weatherLine}
 - ${overServedNote}
 - ${larryAngerNote}
 - ACTIVE SEASON STORY ARC (${ep.storyArcTitle}, Chapter ${ep.storyArcChapter}): ${arc?.summary || ''}
   Current Arc Beat: ${ep.storyArcMilestone}
-- MANDATORY WILD GIMMICK (${ep.gimmickType}): ${ep.gimmickCue}
+- MANDATORY WILD GIMMICK (${ep.gimmickType}): ${effectiveGimmickCue}
 ${celebNote ? `- ${celebNote}` : ''}
 ${newsBlock ? `- ${newsBlock}` : ''}
 ${callbackList ? `- RECENT VOYAGE CALLBACKS (weave at least one natural callback!):\n${callbackList}` : `- VOYAGE CALLBACK SEED: ${ep.callbackRef}`}
@@ -839,7 +851,7 @@ KEY STORY BEATS:
 2. ${ep.keyBeats[1]}
 3. ${ep.keyBeats[2]}
 BIG STORY ARC MILESTONE: ${ep.storyArcMilestone}
-MANDATORY GIMMICK TO PLAY OUT LIVE: ${ep.gimmickCue}
+MANDATORY GIMMICK TO PLAY OUT LIVE: ${effectiveGimmickCue}
 LARRY ROAST ANGLE: ${ep.larryRoastLine}
 PRACTICAL TAKEAWAY: ${ep.teachingTakeaway}
 ${opts.beatSheetBlock ? `\n${opts.beatSheetBlock}` : ''}
@@ -915,18 +927,26 @@ export function rewriteEpisodeForFredCoLead(
   };
 }
 
+const CORE_HUMAN_HOST_FIRST_NAMES = ['Maya', 'Marcus', 'Stuart', 'Anna', 'Devon', 'Vera', 'Claire', 'Nora'];
+const DISTANT_LARRY_CONTEXT_RE =
+  /\b(?:atlanta|starlink|stuck|guarding|hex|proxmox|vm\s*105|monitor|jumbotron|jealous|sorry|back\s+home|back\s+in|server\s+(?:room|closet|rack)|left\s+behind|listening\s+from|watching\s+from)\b/i;
+
 /**
  * Deterministic post-parse speaker-identity guard:
- * 1. If a speaker addresses THEMSELVES in 2nd-person vocative (e.g. Marcus saying
- *    "It is a vulnerability, Marcus" while talking to Fred), rewrite to their co-host's name.
- * 2. If a speaker addresses a replaced/absent host (e.g. Fred calling Marcus "Claire" after
- *    Fred took Claire's chair), rewrite cleanly to the actual on-mic partner!
+ * 1. Rewrites any mention of a replaced/absent host (e.g. Claire after Fred took Claire's chair).
+ * 2. Fixes vocative self-address ("It is a vulnerability, Marcus" spoken by Marcus -> "Fred").
+ * 3. Rewrites direct vocative address of ANY absent studio host (Maya/Marcus/Stuart/Anna/Devon/Vera/Claire/Nora)
+ *    to the actual on-mic partner so hosts never accidentally call Fred by another host's name!
+ * 4. When Larry is NOT on the mic, catches direct in-room vocative address of "Larry" (e.g.
+ *    "Larry, calm down, you are interrupting the demo!") and rewrites it to partnerFirst (Fred),
+ *    while preserving genuine distant-Larry Atlanta roasts ("sorry, Larry, stuck guarding hex in Atlanta").
  */
 export function guardCruiseSpeakerIdentity(
   text: string,
   speakerName: string,
   partnerName: string,
   replacedHostName?: string,
+  onMicNames: string[] = [],
 ): string {
   let out = String(text || '');
   const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -934,23 +954,51 @@ export function guardCruiseSpeakerIdentity(
   const partnerFirst = partnerName.trim().split(/\s+/)[0] || '';
   const repFirst = (replacedHostName || '').trim().split(/\s+/)[0] || '';
 
-  // 1. Replace any vocative/direct-address mention of the replaced absent host
+  const presentFirstSet = new Set(
+    [spkFirst, partnerFirst, ...onMicNames.map((n) => n.trim().split(/\s+/)[0] || '')]
+      .map((n) => n.toLowerCase())
+      .filter(Boolean),
+  );
+
+  // 1. Replace any mention of the replaced absent host
   if (repFirst && repFirst.toLowerCase() !== spkFirst.toLowerCase() && repFirst.toLowerCase() !== partnerFirst.toLowerCase()) {
     const repRe = new RegExp(`\\b${esc(repFirst)}\\b`, 'gi');
     const target = spkFirst.toLowerCase() === 'fred' ? partnerFirst : 'Fred';
     out = out.replace(repRe, target);
   }
 
-  // 2. Fix vocative self-address (e.g. Marcus saying "Come on, Marcus," or "Listen Marcus," or "vulnerability, Marcus.")
-  if (spkFirst && partnerFirst && spkFirst.toLowerCase() !== partnerFirst.toLowerCase()) {
-    const sf = esc(spkFirst);
-    // Trailing or mid-sentence vocative: ", Marcus," / ", Marcus." / ", Marcus!" / ", Marcus?"
-    out = out.replace(new RegExp(`(,\\s*)${sf}(?=\\s*[,!.?]|$)`, 'gi'), `$1${partnerFirst}`);
-    // Leading vocative: "Marcus, you..." / "Hey Marcus," / "Listen Marcus," / "Wait Marcus,"
+  const replaceVocative = (sourceName: string, targetName: string) => {
+    const sn = esc(sourceName);
+    // Trailing or mid-sentence vocative: ", Name," / ", Name." / ", Name!" / ", Name?"
+    out = out.replace(new RegExp(`(,\\s*)${sn}(?=\\s*[,!.?]|$)`, 'gi'), `$1${targetName}`);
+    // Leading vocative: "Name, ..." / "Hey Name," / "Listen Name," / "Wait Name," / "Come on Name,"
     out = out.replace(
-      new RegExp(`^((?:hey|listen|wait|look|come on|seriously|honestly|relax|trust me|oh)\\s+)?${sf}(,\\s*)`, 'i'),
-      `$1${partnerFirst}$2`,
+      new RegExp(
+        `(^|[.!?]\\s+)((?:hey|listen|wait|look|come on|alright|okay|seriously|honestly|relax|trust me|oh|well|yeah|no|thanks|right)\\s+)?${sn}(,\\s*)`,
+        'gi',
+      ),
+      `$1$2${targetName}$3`,
     );
+  };
+
+  // 2. Fix vocative self-address (e.g. Marcus saying "Come on, Marcus," or "vulnerability, Marcus.")
+  if (spkFirst && partnerFirst && spkFirst.toLowerCase() !== partnerFirst.toLowerCase()) {
+    replaceVocative(spkFirst, partnerFirst);
+  }
+
+  // 3. Fix direct vocative address of ANY absent human studio host (never call Fred "Devon", "Stuart", "Maya", etc.!)
+  if (partnerFirst) {
+    for (const hostName of CORE_HUMAN_HOST_FIRST_NAMES) {
+      if (!presentFirstSet.has(hostName.toLowerCase())) {
+        replaceVocative(hostName, partnerFirst);
+      }
+    }
+  }
+
+  // 4. When Larry is NOT on the mic, catch direct in-room vocatives ("Larry, calm down, you are interrupting!")
+  //    and rewrite to partnerFirst (Fred), while preserving genuine roasts of distant Larry in Atlanta!
+  if (partnerFirst && !presentFirstSet.has('larry') && /\bLarry\b/i.test(out) && !DISTANT_LARRY_CONTEXT_RE.test(out)) {
+    replaceVocative('Larry', partnerFirst);
   }
 
   return out;
@@ -1211,7 +1259,7 @@ export async function buildOmarchyCruiseSegment(
       const m = sp.re.exec(line);
       if (m?.[1]) {
         const sanitized = sanitizeCruiseSpokenLine(m[1], hostList);
-        const identitySafe = guardCruiseSpeakerIdentity(sanitized, sp.name, sp.partner, replacedHostName);
+        const identitySafe = guardCruiseSpeakerIdentity(sanitized, sp.name, sp.partner, replacedHostName, hostList);
         const fredSafe = isFredVoice(sp.voice) ? sanitizeFredSpokenLine(identitySafe) : identitySafe;
         const cleaned = deps.scrubPrices(fredSafe);
         if (cleaned.length >= 6) {
