@@ -2928,8 +2928,9 @@
       "category": "linux"
     },
     {
-      "term": "Zoxide",
-      "spoken": "zoxide",
+      "term": "zoxide",
+      "spoken": "zox ide",
+      "caseSensitive": false,
       "category": "linux"
     },
     {
@@ -6204,7 +6205,8 @@
     {
       "term": "VA-API",
       "spoken": "V A A P I",
-      "category": "graphics"
+      "caseSensitive": false,
+      "category": "linux"
     },
     {
       "term": "NVENC",
@@ -6519,6 +6521,450 @@
       "spoken": "P S",
       "caseSensitive": true,
       "category": "linux"
+    },
+    {
+      "term": "RTT",
+      "spoken": "R T T",
+      "caseSensitive": true,
+      "category": "networking"
+    },
+    {
+      "term": "TZ",
+      "spoken": "T Z",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "DJ",
+      "spoken": "D J",
+      "caseSensitive": true,
+      "category": "broadcast"
+    },
+    {
+      "term": "DJs",
+      "spoken": "D Js",
+      "caseSensitive": true,
+      "category": "broadcast"
+    },
+    {
+      "term": "HN",
+      "spoken": "H N",
+      "caseSensitive": true,
+      "category": "tech"
+    },
+    {
+      "term": "MBA",
+      "spoken": "M B A",
+      "caseSensitive": true,
+      "category": "general"
+    },
+    {
+      "term": "DC",
+      "spoken": "D C",
+      "caseSensitive": true,
+      "category": "general"
+    },
+    {
+      "term": "AC",
+      "spoken": "A C",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "ER",
+      "spoken": "E R",
+      "caseSensitive": true,
+      "category": "general"
+    },
+    {
+      "term": "NSA",
+      "spoken": "N S A",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "FBI",
+      "spoken": "F B I",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "CIA",
+      "spoken": "C I A",
+      "caseSensitive": true,
+      "category": "security"
+    },
+    {
+      "term": "QR",
+      "spoken": "Q R",
+      "caseSensitive": true,
+      "category": "tech"
+    },
+    {
+      "term": "HP",
+      "spoken": "H P",
+      "caseSensitive": true,
+      "category": "hardware"
+    },
+    {
+      "term": "CV",
+      "spoken": "C V",
+      "caseSensitive": true,
+      "category": "general"
+    },
+    {
+      "term": "ISO",
+      "spoken": "eye so",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "ISOs",
+      "spoken": "eye soes",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "DRM",
+      "spoken": "D R M",
+      "caseSensitive": true,
+      "category": "linux"
+    },
+    {
+      "term": "DAC",
+      "spoken": "dack",
+      "caseSensitive": true,
+      "category": "audio"
+    },
+    {
+      "term": "ADC",
+      "spoken": "A D C",
+      "caseSensitive": true,
+      "category": "audio"
+    },
+    {
+      "term": "HEVC",
+      "spoken": "H E V C",
+      "caseSensitive": true,
+      "category": "media"
+    },
+    {
+      "term": "VAAPI",
+      "spoken": "V A A P I",
+      "caseSensitive": false,
+      "category": "linux"
+    },
+    {
+      "term": "AV1",
+      "spoken": "A V one",
+      "caseSensitive": true,
+      "category": "media"
+    },
+    {
+      "term": "H.264",
+      "spoken": "H two sixty four",
+      "caseSensitive": false,
+      "category": "media"
+    },
+    {
+      "term": "H.265",
+      "spoken": "H two sixty five",
+      "caseSensitive": false,
+      "category": "media"
+    },
+    {
+      "term": "H264",
+      "spoken": "H two sixty four",
+      "caseSensitive": false,
+      "category": "media"
+    },
+    {
+      "term": "H265",
+      "spoken": "H two sixty five",
+      "caseSensitive": false,
+      "category": "media"
+    },
+    {
+      "term": "HTML5",
+      "spoken": "H T M L five",
+      "caseSensitive": false,
+      "category": "web"
+    },
+    {
+      "term": "CSS3",
+      "spoken": "C S S three",
+      "caseSensitive": false,
+      "category": "web"
+    },
+    {
+      "term": "RAIDZ",
+      "spoken": "raid Z",
+      "caseSensitive": false,
+      "category": "storage"
+    },
+    {
+      "term": "nmcli",
+      "spoken": "N M C L I",
+      "caseSensitive": false,
+      "category": "linux"
+    },
+    {
+      "term": "OpenID",
+      "spoken": "open eye D",
+      "caseSensitive": false,
+      "category": "security"
+    },
+    {
+      "term": "37signals",
+      "spoken": "thirty seven signals",
+      "caseSensitive": false,
+      "category": "tech"
+    },
+    {
+      "term": "iOS",
+      "spoken": "eye O S",
+      "caseSensitive": true,
+      "category": "apple"
+    },
+    {
+      "term": "iPadOS",
+      "spoken": "eye pad O S",
+      "caseSensitive": false,
+      "category": "apple"
+    },
+    {
+      "term": "watchOS",
+      "spoken": "watch O S",
+      "caseSensitive": false,
+      "category": "apple"
+    },
+    {
+      "term": "tvOS",
+      "spoken": "T V O S",
+      "caseSensitive": false,
+      "category": "apple"
+    },
+    {
+      "term": "iMac",
+      "spoken": "eye mac",
+      "caseSensitive": false,
+      "category": "apple"
+    },
+    {
+      "term": "iCloud",
+      "spoken": "eye cloud",
+      "caseSensitive": false,
+      "category": "apple"
+    },
+    {
+      "term": "iTunes",
+      "spoken": "eye tunes",
+      "caseSensitive": false,
+      "category": "apple"
+    },
+    {
+      "term": "vSphere",
+      "spoken": "V sphere",
+      "caseSensitive": false,
+      "category": "infra"
+    },
+    {
+      "term": "readout",
+      "spoken": "reed out",
+      "caseSensitive": false,
+      "category": "broadcast"
+    },
+    {
+      "term": "readouts",
+      "spoken": "reed outs",
+      "caseSensitive": false,
+      "category": "broadcast"
+    },
+    {
+      "term": "mid-wit",
+      "spoken": "mid wit",
+      "caseSensitive": false,
+      "category": "slang"
+    },
+    {
+      "term": "midwit",
+      "spoken": "mid wit",
+      "caseSensitive": false,
+      "category": "slang"
+    },
+    {
+      "term": "Omacom",
+      "spoken": "oma com",
+      "caseSensitive": false,
+      "category": "omarchy"
+    },
+    {
+      "term": "Reykjavik",
+      "spoken": "rake ya veek",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Cozumel",
+      "spoken": "ko zoo mel",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Cartagena",
+      "spoken": "car ta hay na",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Copacabana",
+      "spoken": "ko pa ka bah na",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Akihabara",
+      "spoken": "ah kee ha bah ra",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Yokohama",
+      "spoken": "yo ko hah ma",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Santorini",
+      "spoken": "san toe ree nee",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Amalfi",
+      "spoken": "ah mahl fee",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "Ramblas",
+      "spoken": "rahm blas",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "izakaya",
+      "spoken": "ee zah kah ya",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "caipirinha",
+      "spoken": "kye pee reen ya",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "caipirinhas",
+      "spoken": "kye pee reen yas",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "aperitivo",
+      "spoken": "ah pair ee tee vo",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "ouzo",
+      "spoken": "oo zo",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "daiquiri",
+      "spoken": "dack er ee",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "daiquiris",
+      "spoken": "dack er ees",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "mojito",
+      "spoken": "mo hee toe",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "mojitos",
+      "spoken": "mo hee toes",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "karaoke",
+      "spoken": "carry oh key",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "tapas",
+      "spoken": "tah pas",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "fado",
+      "spoken": "fah doo",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "braai",
+      "spoken": "bry",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "ceviche",
+      "spoken": "seh vee chay",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "mezcal",
+      "spoken": "mez kal",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "limoncello",
+      "spoken": "lee mon chel lo",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "pisco",
+      "spoken": "pees ko",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "lido",
+      "spoken": "lee doe",
+      "caseSensitive": false,
+      "category": "cruise"
+    },
+    {
+      "term": "lanai",
+      "spoken": "la nye",
+      "caseSensitive": false,
+      "category": "cruise"
     }
   ]
 }

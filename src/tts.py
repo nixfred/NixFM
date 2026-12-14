@@ -63,6 +63,29 @@ STREET_VOICE_SPECS = {
     "atl_devante": {"blend": [("am_adam", 0.65), ("am_onyx", 0.35)],      "lively": [("am_adam", 0.75), ("am_michael", 0.25)],  "speed": 0.92, "lang": "en-us"},
     "atl_gemma":   {"blend": [("bf_emma", 0.72), ("bf_lily", 0.28)],      "lively": [("bf_lily", 0.55), ("bf_emma", 0.45)],     "speed": 0.96, "lang": "en-gb"},
     "atl_omar":    {"blend": [("bm_fable", 0.65), ("am_michael", 0.35)],  "lively": [("bm_fable", 0.80), ("am_puck", 0.20)],    "speed": 0.95, "lang": "en-us"},
+    # 20 dedicated Omarchy World Cruise international-accent locals & ship characters
+    # (blends Kokoro's real multilingual voice tensors with en-gb/en-us anchors so every exotic port
+    # has authentic, warm, 100% intelligible regional accents with zero studio-host overlap!)
+    "cruise_miami_f":     {"blend": [("ef_dora", 0.68), ("af_bella", 0.32)],     "lively": [("ef_dora", 0.58), ("af_heart", 0.42)],    "speed": 0.99, "lang": "en-us"},
+    "cruise_nassau_m":    {"blend": [("bm_fable", 0.62), ("am_onyx", 0.38)],     "lively": [("bm_fable", 0.72), ("am_puck", 0.28)],    "speed": 0.95, "lang": "en-gb"},
+    "cruise_cozumel_m":   {"blend": [("em_alex", 0.70), ("am_michael", 0.30)],   "lively": [("em_alex", 0.62), ("am_puck", 0.38)],     "speed": 0.97, "lang": "en-us"},
+    "cruise_cartagena_f": {"blend": [("ef_dora", 0.72), ("af_heart", 0.28)],     "lively": [("ef_dora", 0.65), ("af_nova", 0.35)],     "speed": 0.98, "lang": "en-us"},
+    "cruise_rio_m":       {"blend": [("pm_alex", 0.72), ("am_puck", 0.28)],      "lively": [("pm_alex", 0.65), ("am_liam", 0.35)],     "speed": 0.99, "lang": "en-us"},
+    "cruise_rio_f":       {"blend": [("pf_dora", 0.72), ("af_nova", 0.28)],      "lively": [("pf_dora", 0.64), ("af_bella", 0.36)],    "speed": 0.98, "lang": "en-us"},
+    "cruise_capetown_m":  {"blend": [("bm_daniel", 0.58), ("bm_lewis", 0.42)],   "lively": [("bm_lewis", 0.60), ("bm_fable", 0.40)],   "speed": 0.96, "lang": "en-gb"},
+    "cruise_lisbon_f":    {"blend": [("pf_dora", 0.68), ("bf_emma", 0.32)],      "lively": [("pf_dora", 0.58), ("bf_lily", 0.42)],     "speed": 0.95, "lang": "en-gb"},
+    "cruise_barcelona_m": {"blend": [("em_alex", 0.68), ("bm_fable", 0.32)],     "lively": [("em_alex", 0.60), ("bm_lewis", 0.40)],    "speed": 0.98, "lang": "en-gb"},
+    "cruise_italy_m":     {"blend": [("im_nicola", 0.72), ("bm_daniel", 0.28)],  "lively": [("im_nicola", 0.65), ("bm_fable", 0.35)],  "speed": 0.97, "lang": "en-gb"},
+    "cruise_italy_f":     {"blend": [("if_sara", 0.72), ("bf_isabella", 0.28)],  "lively": [("if_sara", 0.65), ("bf_emma", 0.35)],     "speed": 0.98, "lang": "en-gb"},
+    "cruise_greece_m":    {"blend": [("im_nicola", 0.58), ("bm_fable", 0.42)],   "lively": [("bm_fable", 0.55), ("im_nicola", 0.45)],  "speed": 0.95, "lang": "en-gb"},
+    "cruise_iceland_f":   {"blend": [("bf_lily", 0.58), ("ff_siwis", 0.42)],     "lively": [("ff_siwis", 0.52), ("bf_emma", 0.48)],    "speed": 0.95, "lang": "en-gb"},
+    "cruise_paris_f":     {"blend": [("ff_siwis", 0.74), ("bf_emma", 0.26)],     "lively": [("ff_siwis", 0.66), ("bf_lily", 0.34)],    "speed": 0.96, "lang": "en-gb"},
+    "cruise_singapore_f": {"blend": [("zf_xiaoxiao", 0.66), ("bf_alice", 0.34)], "lively": [("zf_xiaoxiao", 0.58), ("bf_lily", 0.42)], "speed": 0.98, "lang": "en-gb"},
+    "cruise_india_m":     {"blend": [("hm_omega", 0.72), ("bm_daniel", 0.28)],   "lively": [("hm_omega", 0.64), ("bm_fable", 0.36)],   "speed": 0.97, "lang": "en-gb"},
+    "cruise_tokyo_m":     {"blend": [("jm_kumo", 0.72), ("am_echo", 0.28)],      "lively": [("jm_kumo", 0.64), ("am_michael", 0.36)],  "speed": 0.95, "lang": "en-us"},
+    "cruise_tokyo_f":     {"blend": [("jf_alpha", 0.72), ("af_sky", 0.28)],      "lively": [("jf_alpha", 0.64), ("af_bella", 0.36)],   "speed": 0.97, "lang": "en-us"},
+    "cruise_sydney_m":    {"blend": [("bm_lewis", 0.62), ("am_puck", 0.38)],     "lively": [("am_puck", 0.52), ("bm_lewis", 0.48)],    "speed": 1.00, "lang": "en-gb"},
+    "cruise_dj_hype":     {"blend": [("am_puck", 0.60), ("bm_fable", 0.40)],     "lively": [("am_puck", 0.75), ("am_liam", 0.25)],     "speed": 1.03, "lang": "en-us"},
 }
 
 lock = threading.Lock()
@@ -707,7 +730,8 @@ class Handler(BaseHTTPRequestHandler):
                         "larry_engine": "pocket-tts-cloned" if "larry_cloned" in pocket_states else "kokoro-fallback",
                         "larry_ref_staged": os.path.isfile(LARRY_CLONE_WAV),
                         "voices": sorted(pocket_states.keys()),
-                        "street_voices": sorted(street_styles.keys()),
+                        "street_voices": sorted(k for k in street_styles.keys() if k.startswith("atl_")),
+                        "cruise_voices": sorted(k for k in street_styles.keys() if k.startswith("cruise_")),
                     }
                 ).encode(),
             )

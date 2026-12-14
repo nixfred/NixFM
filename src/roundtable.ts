@@ -85,6 +85,86 @@ export const ROUNDTABLE_TOPICS: RoundtableTopic[] = [
     targetMinutes: 3,
     preferredHosts: ['Devon', 'Stuart', 'Anna', 'Claire', 'Larry'],
   },
+  {
+    id: 'cruise-lido-deck-summit',
+    title: '5-Host Roundtable (At Sea): Lido Deck State of Omarchy Summit',
+    subtitle: '5 Hosts on the SS Omarchy · Starlink Call-In From Larry in Atlanta',
+    premise:
+      'Five hosts broadcast live from poolside loungers on the Omarchy World Cruise while Larry chimes in bitterly from Fred’s Atlanta rack room over Starlink, debating what first-time Linux beginners struggle with most and how Omarchy solves it.',
+    ratedR: false,
+    targetMinutes: 3,
+    preferredHosts: ['Maya', 'Marcus', 'Devon', 'Anna', 'Larry'],
+  },
+  {
+    id: 'cruise-overserved-confessions',
+    title: '5-Host Roundtable (Late Night At Sea): Two-Drinks-In Cruise Confessions',
+    subtitle: '5 Hosts After Midnight on Deck 12 · Rated-R Sea-Breeze Chaos',
+    premise:
+      'After an Omarchy World Cruise deck party, two hosts are clearly over-served on tropical cocktails while broadcasting under the stars — confessing hot takes on dotfiles, broken Waybar configs, and secretly missing Larry back in Atlanta (before immediately roasting him again).',
+    ratedR: true,
+    targetMinutes: 3,
+    preferredHosts: ['Stuart', 'Marcus', 'Vera', 'Devon', 'Larry'],
+  },
+  {
+    id: 'browser-and-terminal-war',
+    title: '5-Host Roundtable: Ghostty vs. Alacritty vs. Kitty & The Terminal Endgame',
+    subtitle: '5 Hosts in the Booth · Terminal & Multiplexer Fight Club',
+    premise:
+      'Five hosts argue fiercely over modern GPU terminals (Ghostty, Kitty, Alacritty), tmux vs. Zellij, Neovim vs. VS Code, and whether spending four hours tuning a prompt actually ships more software.',
+    ratedR: false,
+    targetMinutes: 3,
+    preferredHosts: ['Devon', 'Nora', 'Marcus', 'Stuart', 'Larry'],
+  },
+  {
+    id: 'security-paranoia-audit',
+    title: '5-Host Roundtable: Zero-Trust Paranoia vs. Shipping Fast',
+    subtitle: '5 Hosts in the Booth · Claire Puts Everyone’s Laptops on Trial',
+    premise:
+      'Claire audits the rest of the crew’s SSH keys, Tailscale ACLs, Wi-Fi habits at airports and cruise ports, and secret hygiene while the others defend their shortcuts.',
+    ratedR: false,
+    targetMinutes: 3,
+    preferredHosts: ['Claire', 'Stuart', 'Devon', 'Maya', 'Larry'],
+  },
+  {
+    id: 'self-hosted-family-tech',
+    title: '5-Host Roundtable: Running Home Tech That Normal Families Actually Use',
+    subtitle: '5 Hosts in the Booth · Zero-Downtime Wife-Approval Engineering',
+    premise:
+      'Five hosts debate where self-hosting shines (Pi-hole, Tailscale, local LLMs, Immich, Navidrome, private git) versus where over-engineered homelabs break dinner-table peace.',
+    ratedR: false,
+    targetMinutes: 3,
+    preferredHosts: ['Anna', 'Devon', 'Claire', 'Nora', 'Larry'],
+  },
+  {
+    id: 'ai-agents-2026-reality',
+    title: '5-Host Roundtable: Persistent AI Teammates vs. One-Shot Chatbots',
+    subtitle: '5 Hosts in the Booth · Memory, Rules & Autonomous Loops',
+    premise:
+      'Five hosts dissect why stateless chatbots feel like Groundhog Day while persistent agent systems with shared memory, constitutional rules, and local GPU offload actually compound over months.',
+    ratedR: false,
+    targetMinutes: 3,
+    preferredHosts: ['Nora', 'Anna', 'Stuart', 'Vera', 'Larry'],
+  },
+  {
+    id: 'open-source-burnout-and-joy',
+    title: '5-Host Roundtable: Why Weird Small Open-Source Tools Beat Enterprise Bloat',
+    subtitle: '5 Hosts in the Booth · Indie Builders & Weekend Repos',
+    premise:
+      'Five hosts celebrate tiny sharp single-purpose CLI/TUI tools, solo maintainers shipping faster than 400-person SaaS orgs, and why the joy of personal computing is roaring back.',
+    ratedR: false,
+    targetMinutes: 3,
+    preferredHosts: ['Vera', 'Maya', 'Marcus', 'Nora', 'Larry'],
+  },
+  {
+    id: 'midnight-tech-hot-takes',
+    title: '5-Host Roundtable: Unpopular Tech Opinions That Will Get Us Cancelled',
+    subtitle: '5 Hosts in the Booth · Rated-R Unfiltered Lightning Round',
+    premise:
+      'Every host drops their spiciest, most indefensible engineering opinion — from hating Kubernetes for 3-container apps to calling microservices resume-driven development — while the rest of the table tears it apart.',
+    ratedR: true,
+    targetMinutes: 3,
+    preferredHosts: ['Stuart', 'Vera', 'Devon', 'Maya', 'Larry'],
+  },
 ];
 
 export interface RoundtableStitchTurn {
@@ -153,9 +233,9 @@ export class RoundtableScheduler {
     topicDeck: [],
   };
 
-  constructor(stateDir: string, everyN = Number(process.env.ROUNDTABLE_EVERY_N_TALKS || '16')) {
+  constructor(stateDir: string, everyN = Number(process.env.ROUNDTABLE_EVERY_N_TALKS || '22')) {
     this.statePath = join(stateDir, 'roundtable-state.json');
-    this.everyNTalks = Number.isFinite(everyN) && everyN >= 4 ? Math.floor(everyN) : 16;
+    this.everyNTalks = Number.isFinite(everyN) && everyN >= 4 ? Math.floor(everyN) : 22;
   }
 
   async load(): Promise<void> {

@@ -585,6 +585,49 @@ export function fixReadHomograph(text: string): string {
   });
 }
 
+const LEAD_METAL_POST_RE = /^(?:[-\s]+(?:pipe|pipes|paint|acid|weight|weights|balloon|solder|free|shielding|lined|shot|sinker|poisoning|crystal|belly))\b/i;
+const LEAD_METAL_PRE_RE = /\b(?:(?:made|full|heavy|built)\s+(?:of|as|with)|pencil)\s+$/i;
+
+/**
+ * Fix remaining high-frequency English tech/broadcast homographs for PocketTTS:
+ * - "lead" (/liːd/ verb/front/time -> "leed" vs metal /lɛd/ "lead")
+ * - "bass" (/beɪs/ audio/music -> "base" vs fish /bæs/)
+ * - "tear" (/tɛər/ "tear down/apart/wear and tear" -> "tare" vs crying /tɪər/)
+ * - "sake" (Japanese drink -> "sah key" ONLY in explicit drink context, never "for God's sake")
+ */
+export function fixTechHomographs(text: string): string {
+  let s = text;
+
+  // 1. "lead" -> "leed" in tech/broadcast/verb contexts (preserve metal lead!)
+  s = s.replace(/\blead\b/gi, (match, offset: number, full: string) => {
+    const before = full.slice(Math.max(0, offset - 30), offset);
+    const after = full.slice(offset + match.length, offset + match.length + 30);
+    if (LEAD_METAL_POST_RE.test(after) || LEAD_METAL_PRE_RE.test(before)) return match;
+    const isLeed =
+      /^\s*(?:time|times|sec|secs|seconds?|engineer|dev|developer|architect|host|singer|guitar|role|story|into|to\b|with\b|by\b|the\b|us\b|you\b|them\b|it\b|out\b|off\b|up\b|on\b|from\b|through\b)/i.test(after)
+      || /\b(?:to|will|won['’]t|['’]ll|would|can|can['’]t|could|should|must|may|might|don['’]t|didn['’]t|doesn['’]t|take\s+the|in\s+the|hold\s+the|keep\s+the|tech|team|queued|big|huge|early|commanding|narrow|wide|slight|strong|clear)\s*$/i.test(before);
+    if (!isLeed) return match;
+    return match[0] === match[0]!.toUpperCase() && match[0] !== match[0]!.toLowerCase() ? 'Leed' : 'leed';
+  });
+
+  // 2. Audio/music "bass" (/beɪs/) -> "base"
+  s = s.replace(/\b(sub)[-\s]+bass\b/gi, '$1 base');
+  s = s.replace(/\bbass([-\s]+(?:drop|drops|line|lines|boost|boosted|heavy|guitar|speaker|speakers|beat|beats|drum|drums|hit|hits|note|notes|freq|frequency|frequencies|response|kick|punch|groove|thump|riff))\b/gi, 'base$1');
+  s = s.replace(/\b(heavy|deep|punchy|thumping|pumping|booming|low|tight|warm|fat|massive|drop\s+the|crank\s+the|feel\s+the)\s+bass\b/gi, '$1 base');
+  s = s.replace(/\bbassline(s?)\b/gi, 'base line$1');
+
+  // 3. "tear down / tear apart / wear and tear" (/tɛər/) -> "tare"
+  s = s.replace(/\btear(\s+(?:down|apart|up|through|into|off|out|open))\b/gi, 'tare$1');
+  s = s.replace(/\b(wear\s+and)\s+tear\b/gi, '$1 tare');
+  s = s.replace(/\bteardown(s?)\b/gi, 'tare down$1');
+
+  // 4. Japanese drink "sake" -> "sah key" ONLY in clear drink/Tokyo context (never "for God's sake")
+  s = s.replace(/\b(warm|cold|hot|chilled|cup\s+of|glass\s+of|shot\s+of|shots\s+of|bottle\s+of|sipping|drinking|pour(?:ing|ed)?|ordered|local|tokyo|japanese|izakaya|too\s+much)\s+sake\b/gi, '$1 sah key');
+  s = s.replace(/\bsake\s+(bar|bars|bomb|bombs|cup|cups|flight|flights|tasting|bottle|bottles|brewery)\b/gi, 'sah key $1');
+
+  return s;
+}
+
 const CORRECTIONS: Array<[RegExp, string]> = [
   [/\bblue\s*ally\b/gi, ''],
   [/\b127\.0\.0\.1\b/g, 'one twenty seven dot zero dot zero dot one'],
@@ -606,8 +649,9 @@ const CORRECTIONS: Array<[RegExp, string]> = [
   // Audited PocketTTS slang traps (raw "pwned" -> "pond", "uhg" -> "OGG"/"erg"; "uhh" keeps natural groan)
   [/\bpwned\b/gi, 'poaned'],
   [/\bugh\b/gi, 'uhh'],
-  // Channel shorthand & versioned model names (CH 01 -> Channel 1, Qwen4 -> Kwen 4)
+  // Channel shorthand & versioned model names (CH 01 -> Channel 1, bare uppercase CH -> channel, Qwen4 -> Kwen 4)
   [/\b(?:CH|Ch)\s*0?([12])\b/g, 'Channel $1'],
+  [/\bCH\b/g, 'channel'],
   [/\bQwen(\d+(?:\.\d+)?)\b/gi, 'Kwen $1'],
   ...UNIT_RULES,
   ...LEXICON_RULES,
@@ -640,6 +684,41 @@ function smoothVersionsAndSymbols(text: string): string {
   // (skip 4-octet IPv4 addresses like 127.0.0.1)
   s = s.replace(/\bv(\d+(?:\.\d+){1,2})\b/gi, (_, ver: string) => `version ${ver.replace(/\./g, ' point ')}`);
   s = s.replace(/(?<![\d.])(\d{1,3})\.(\d{1,3})\.(\d{1,3})(?![\d.])/g, '$1 point $2 point $3');
+  // Bare throughput/rate units BEFORE generic slash smoothing turns "tok/s" into "tok and s"
+  s = s
+    .replace(/\btok\/s\b/gi, 'tokens per second')
+    .replace(/\breq\/s\b/gi, 'requests per second')
+    .replace(/\bops\/s\b/gi, 'operations per second')
+    .replace(/\bTiB\/s\b/g, 'tebibytes per second')
+    .replace(/\bGiB\/s\b/g, 'gibibytes per second')
+    .replace(/\bMiB\/s\b/g, 'mebibytes per second')
+    .replace(/\bKiB\/s\b/g, 'kibibytes per second')
+    .replace(/\bTB\/s\b/g, 'terabytes per second')
+    .replace(/\bGB\/s\b/g, 'gigabytes per second')
+    .replace(/\bMB\/s\b/g, 'megabytes per second')
+    .replace(/\bKB\/s\b/g, 'kilobytes per second');
+  // Expand code/doc filenames (CHANGELOG.md -> "Changelog dot M D", radio.liq -> "radio dot lick", server.ts -> "server dot T S")
+  const FILE_EXT_SPOKEN: Record<string, string> = {
+    md: 'M D', ts: 'T S', tsx: 'T S X', js: 'J S', jsx: 'J S X', mjs: 'M J S', cjs: 'C J S',
+    json: 'jay sawn', jsonl: 'jay sawn L', yaml: 'yammel', yml: 'yammel', toml: 'tommel',
+    sh: 'S H', py: 'pie', rs: 'R S', sql: 'sequel', css: 'C S S', scss: 'S C S S',
+    html: 'H T M L', xml: 'X M L', csv: 'C S V', conf: 'conf', cfg: 'config', ini: 'I N I',
+    env: 'env', liq: 'lick', lua: 'loo ah', nix: 'nix', zig: 'zig', wasm: 'wazum',
+  };
+  s = s.replace(
+    /\b([A-Za-z][A-Za-z0-9_-]{1,36})\.(md|ts|tsx|js|jsx|mjs|cjs|json|jsonl|yaml|yml|toml|sh|py|rs|sql|css|scss|html|xml|csv|conf|cfg|ini|env|liq|lua|nix|zig|wasm)\b/gi,
+    (full, stem: string, ext: string) => {
+      const lowFull = full.toLowerCase();
+      if (lowFull === 'readme.md' || lowFull === 'lobste.rs') return full; // handled by LEXICON_RULES
+      const spExt = FILE_EXT_SPOKEN[ext.toLowerCase()] || ext;
+      const cleanStem = /^[A-Z]{2,}$/.test(stem) && !KNOWN_ACRONYMS.has(stem) ? stem[0]! + stem.slice(1).toLowerCase() : stem;
+      return `${cleanStem} dot ${spExt}`;
+    },
+  );
+  // Standalone short version tags (v0..v9, V0..V9 -> "V 8") and short uppercase tech codes (B2, S1, X2, T3, N1, Q4, KB7, L5P)
+  s = s.replace(/\b[vV](\d{1,2})\b/g, 'V $1');
+  s = s.replace(/\b(B2|S1|X2|T3|N1|Q4|Q8)\b/g, (_, code: string) => `${code[0]} ${code.slice(1)}`);
+  s = s.replace(/\b(KB7|L5P)\b/g, (_, code: string) => code.split('').join(' '));
   // Spoken rates like "20k/gpu", "100/sec", "5/min", "10/user" -> "per"
   s = s.replace(/\b(\d+(?:\.\d+)?[kKmMbB]?)\/(gpu|cpu|node|core|host|user|sec|second|min|minute|hr|hour|day|month|year|token|req|request)\b/gi, '$1 per $2');
   // Spoken operators & technical symbols
@@ -846,9 +925,16 @@ const CAMEL_BRAND_ALLOWLIST = new Set([
  * - Expands unknown Linux *ctl commands ("virtctl" -> "virt control")
  */
 export function expandUnknownCodeIdentifiers(text: string): string {
+  const applyLexiconToFragment = (frag: string): string => {
+    let out = frag;
+    for (const [re, rep] of LEXICON_RULES) {
+      out = out.replace(re, rep);
+    }
+    return out;
+  };
   let s = text;
-  // 1. Unknown snake_case identifiers -> clean spoken words
-  s = s.replace(/\b([A-Za-z0-9]+(?:_[A-Za-z0-9]+)+)\b/g, (m) => m.replace(/_+/g, ' '));
+  // 1. Unknown snake_case identifiers -> clean spoken words (and apply lexicon so omarchy_tableau -> "omartchi tableau")
+  s = s.replace(/\b([A-Za-z0-9]+(?:_[A-Za-z0-9]+)+)\b/g, (m) => applyLexiconToFragment(m.replace(/_+/g, ' ')));
   // 2. Strip any remaining stray standalone underscores
   s = s.replace(/_/g, '');
   // 3. Lowercase-initial camelCase code identifiers (e.g., strictNullChecks, startSec, prewarmSfxCache)
@@ -866,7 +952,7 @@ export function expandUnknownCodeIdentifiers(text: string): string {
         if (low === 'id') return 'I D';
         return low;
       });
-    return parts.join(' ');
+    return applyLexiconToFragment(parts.join(' '));
   });
   // 4. Unknown Linux *ctl CLI tools (e.g., virtctl -> "virt control")
   s = s.replace(/\b([a-z]{3,14})ctl\b/g, '$1 control');
@@ -934,6 +1020,7 @@ export function prepareForTts(raw: string, _voice = ''): string {
   }
   text = fixLiveHomograph(text);
   text = fixReadHomograph(text);
+  text = fixTechHomographs(text);
   return smoothBroadcastCadence(text);
 }
 

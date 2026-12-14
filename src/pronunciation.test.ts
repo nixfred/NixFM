@@ -148,7 +148,7 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
     expect(out2).toBe('Bind Tail scale zero and eth zero on R C 3 with Q 4 K M and Q 8 zero quant.');
 
     const out3 = prepareForTts('rav3ndust and P3N73S7 pwned strictNullChecks via prewarmSfxCache and virtctl plus foo_bar_baz', 'am_eric');
-    expect(out3).toBe('raven dust and pen test poaned strict null checks via prewarm S F X cache and virt control plus foo bar baz.');
+    expect(out3).toBe('raven dust and pen test poaned strict null checks via prewarm S F X cash and virt control plus foo bar baz.');
 
     // Known brand CamelCase stays intact & underscore lexicon rules now fire before snake_case cleanup
     expect(prepareForTts('OpenAI on macOS and iPhone via wpa_supplicant', 'am_eric')).toBe(
@@ -222,7 +222,7 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
     expect(line).not.toMatch(/\b(?:Xlr|Ipp|Ipc|Pcl|Ps|uhg)\b/);
     const camel = prepareForTts('Check endSec and queuedLeadSec cleanly.', 'anna');
     expect(camel).toContain('end seconds');
-    expect(camel).toContain('queued lead seconds');
+    expect(camel).toContain('queued leed seconds');
   });
 
   test('Say-It-Like-Fred studio overrides hot-reload into prepareForTts and outrank lexicon/ALL-CAPS', () => {
@@ -301,5 +301,60 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
       expect(spoken).toMatch(/\bread\b/i);
       expect(spoken).not.toMatch(/\breed\b/i);
     }
+  });
+
+  test('2026-12-14 top-to-bottom tech-speak audit: rates, filenames, ALL-CAPS acronyms, snake_case lexicon, homographs (lead/bass/tear/sake), and cruise ports', () => {
+    const out1 = prepareForTts(
+      'Check tok/s, req/s, GB/s, H.264, HEVC, VAAPI, AV1, HTML5, CSS3, nmcli, RAIDZ, RTT, TZ, DJ, HN, ISO, QR, DAC, ADC, DRM, and 37signals.',
+      'am_eric',
+    );
+    expect(out1).toContain('tokens per second');
+    expect(out1).toContain('requests per second');
+    expect(out1).toContain('gigabytes per second');
+    expect(out1).toContain('H two sixty four');
+    expect(out1).toContain('H E V C');
+    expect(out1).toContain('V A A P I');
+    expect(out1).toContain('A V one');
+    expect(out1).toContain('H T M L five');
+    expect(out1).toContain('C S S three');
+    expect(out1).toContain('N M C L I');
+    expect(out1).toContain('raid Z');
+    expect(out1).toContain('R T T');
+    expect(out1).toContain('T Z');
+    expect(out1).toContain('D J');
+    expect(out1).toContain('H N');
+    expect(out1).toContain('eye so');
+    expect(out1).toContain('Q R');
+    expect(out1).toContain('dack');
+    expect(out1).toContain('A D C');
+    expect(out1).toContain('D R M');
+    expect(out1).toContain('thirty seven signals');
+
+    // Filenames, version tags, snake_case lexicon re-application, Apple OS names
+    const out2 = prepareForTts(
+      'Edit AGENTS.md, radio.liq, and omarchy_tableau on iOS, iPadOS, vSphere, v8, and B2.',
+      'am_eric',
+    );
+    expect(out2).toContain('Agents dot M D');
+    expect(out2).toContain('radio dot lick');
+    expect(out2).toContain('omartchi tableau');
+    expect(out2).toContain('eye O S');
+    expect(out2).toContain('eye pad O S');
+    expect(out2).toContain('V sphere');
+    expect(out2).toContain('V 8');
+    expect(out2).toContain('B 2');
+
+    // Homographs: lead (/liːd/ vs metal), bass (/beɪs/), tear (/tɛər/), drink sake vs "for God's sake"
+    expect(prepareForTts('Check queuedLeadSec, lead time, and tech lead vs a lead pipe.', 'am_eric')).toBe(
+      'Check queued leed seconds, leed time, and tech leed vs a lead pipe.',
+    );
+    expect(prepareForTts('Wait for the heavy bass drop and bass line during the tear down.', 'am_eric')).toBe(
+      'Wait for the heavy base drop and base line during the tare down.',
+    );
+    expect(prepareForTts("Sipping warm sake in Akihabara, for God's sake!", 'am_eric')).toBe(
+      "Sipping warm sah key in ah kee ha bah ra, for God's sake!",
+    );
+    expect(prepareForTts('Sailing from Cozumel and Reykjavik to Santorini and Copacabana with caipirinhas on the lido deck.', 'am_eric'))
+      .toContain('ko zoo mel');
   });
 });

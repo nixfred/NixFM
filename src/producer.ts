@@ -84,6 +84,12 @@ import {
   StreetAtlScheduler,
   type StreetAtlDeps,
 } from './street-atl.ts';
+import {
+  buildOmarchyCruiseSegment,
+  OmarchyCruiseScheduler,
+  type CruiseHostVoiceMap,
+  type OmarchyCruiseDeps,
+} from './omarchy-cruise.ts';
 import { buildTakeoverSegment, TakeoverScheduler, type TakeoverDeps, type TakeoverFormat } from './takeover.ts';
 import {
   applyDeterministicFactFallback,
@@ -114,7 +120,7 @@ const KOKORO_URL = process.env.KOKORO_URL || 'http://127.0.0.1:8881';
 const TARGET_QUEUED_TALKS = Number(process.env.TARGET_QUEUED_TALKS || '4');
 const BUMPER_SEC = Number(process.env.BUMPER_SEC || '12');
 const TIME_OFFSET_MIN = Number(process.env.TIME_OFFSET_MIN || '8');
-const COMMERCIAL_EVERY_N_TALKS = Number(process.env.COMMERCIAL_EVERY_N_TALKS || '8');
+const COMMERCIAL_EVERY_N_TALKS = Number(process.env.COMMERCIAL_EVERY_N_TALKS || '14');
 
 // Dynamically calculate exact minutes until a newly rendered segment actually hits listeners' speakers
 // (remaining currently airing audio + Liquidsoap prefetched track + priority/normal queue + 4s Icecast buffer).
@@ -2047,6 +2053,13 @@ class OmarchyBumperPicker {
     );
   }
 
+  async pickRandomSafeTrack(): Promise<{ title: string; artist: string; path: string } | null> {
+    await this.load();
+    if (!this.tracks.length) return null;
+    const t = this.tracks[Math.floor(Math.random() * this.tracks.length)]!;
+    return { title: t.title, artist: t.artist, path: t.fullPath };
+  }
+
   async nextBumper(seq: number, seconds = BUMPER_SEC): Promise<SegmentMeta> {
     await this.load();
     const idx = this.cursor % this.tracks.length;
@@ -3233,6 +3246,7 @@ async function main() {
   const larryMirrorScheduler = new LarryMirrorScheduler(STATE_DIR);
   const deepDiveScheduler = new StationDeepDiveScheduler(STATE_DIR);
   const streetAtlScheduler = new StreetAtlScheduler(STATE_DIR);
+  const omarchyCruiseScheduler = new OmarchyCruiseScheduler(STATE_DIR);
   const roundtableScheduler = new RoundtableScheduler(STATE_DIR);
   await bumpers.load();
   await cast.load();
@@ -3243,6 +3257,7 @@ async function main() {
   await larryMirrorScheduler.load();
   await deepDiveScheduler.load();
   await streetAtlScheduler.load();
+  await omarchyCruiseScheduler.load();
   await roundtableScheduler.load();
   await artEngine.init();
   await loreJournal.load();
@@ -3349,6 +3364,24 @@ async function main() {
     probeDuration,
     runCmd,
     scrubPrices,
+    generateArt: (req) => artEngine.generateSegmentArt(req, ollamaChat),
+  };
+  const cruiseHostVoices: CruiseHostVoiceMap = Object.fromEntries(
+    [...MALE_CAST, ...FEMALE_CAST].map((m) => [m.name, { voice: m.voice, name: m.name }]),
+  );
+  const omarchyCruiseDeps: OmarchyCruiseDeps = {
+    stateDir: STATE_DIR,
+    tmpDir: TMP_DIR,
+    queueDir: QUEUE_DIR,
+    priorityDir: PRIORITY_DIR,
+    larryVoice: LARRY_GUEST_VOICE,
+    hostVoices: cruiseHostVoices,
+    ollamaChat,
+    synthesizeTurn,
+    probeDuration,
+    runCmd,
+    scrubPrices,
+    pickOmarchyMusicTrack: () => bumpers.pickRandomSafeTrack(),
     generateArt: (req) => artEngine.generateSegmentArt(req, ollamaChat),
   };
 
@@ -3496,6 +3529,19 @@ async function main() {
     ingestSegmentToRgms(meta);
     await loreJournal.record(hosts, `Studio Gimmick W${gimmick.wave} #${gimmick.slot} (${gimmick.title}): ${gimmick.callbackSeed}`);
     console.log(`[gimmick] PRIORITY READY: ${meta.id} (${meta.durationSec.toFixed(1)}s) — ${meta.title}`);
+    return;
+  }
+
+  // One-shot trigger: render one autonomous "NIX/FM At Sea: The Omarchy World Cruise" episode directly into PRIORITY_DIR!
+  if (process.argv.includes('--run-cruise-now')) {
+    const seqNow = await nextSeq();
+    await saveSeq(seqNow);
+    const meta = await buildOmarchyCruiseSegment(seqNow, omarchyCruiseScheduler, omarchyCruiseDeps, {
+      outDir: PRIORITY_DIR,
+      priorityPrefix: '000001',
+    });
+    ingestSegmentToRgms(meta);
+    console.log(`[omarchy-cruise] PRIORITY READY: ${meta.id} (${meta.durationSec.toFixed(1)}s) — ${meta.title}`);
     return;
   }
 
@@ -3858,12 +3904,20 @@ async function main() {
         const runMirrorNow = !pollWinner && !runDeepDiveNow && !runStreetAtlNow && larryMirrorScheduler.isDue(lastSegmentWasSpecial);
         const runRoundtableNow =
           !pollWinner && !runDeepDiveNow && !runStreetAtlNow && !runMirrorNow && roundtableScheduler.isDue(lastSegmentWasSpecial);
+        const runCruiseNow =
+          !pollWinner &&
+          !runDeepDiveNow &&
+          !runStreetAtlNow &&
+          !runMirrorNow &&
+          !runRoundtableNow &&
+          omarchyCruiseScheduler.isDue();
         const runGimmickNow =
           !pollWinner &&
           !runDeepDiveNow &&
           !runStreetAtlNow &&
           !runMirrorNow &&
           !runRoundtableNow &&
+          !runCruiseNow &&
           !lastSegmentWasSpecial &&
           gimmickEngine.isDue();
         let runTakeoverNow = false;
@@ -3879,6 +3933,7 @@ async function main() {
           await streetAtlScheduler.recordOtherTalk();
           await larryMirrorScheduler.recordOtherTalk();
           await roundtableScheduler.recordOtherTalk();
+          await omarchyCruiseScheduler.recordOtherTalk();
           await gimmickEngine.recordOtherTalk();
           await chatAirTracker.recordNonTalkSegment();
           lastSegmentWasSpecial = true;
@@ -4013,6 +4068,43 @@ async function main() {
             await gimmickEngine.recordOtherTalk();
             lastSegmentWasSpecial = false;
           }
+        } else if (runCruiseNow) {
+          seq += 1;
+          await saveSeq(seq);
+          try {
+            const cruiseMeta = await buildOmarchyCruiseSegment(seq, omarchyCruiseScheduler, omarchyCruiseDeps);
+            ingestSegmentToRgms(cruiseMeta);
+            await loreJournal
+              .record(
+                cruiseMeta.hosts.map((h) => h.name),
+                `Omarchy World Cruise: ${cruiseMeta.title} (${cruiseMeta.subtitle})`,
+              )
+              .catch(() => {});
+            await takeoverScheduler.recordNormalTalk();
+            await larryDropInScheduler.recordRegularTalk();
+            await deepDiveScheduler.recordOtherTalk();
+            await streetAtlScheduler.recordOtherTalk();
+            await larryMirrorScheduler.recordOtherTalk();
+            await roundtableScheduler.recordOtherTalk();
+            await gimmickEngine.recordOtherTalk();
+            await chatAirTracker.recordNonTalkSegment();
+            lastSegmentWasSpecial = false;
+            pendingTopic = null;
+            pendingTopicAttempts = 0;
+          } catch (err) {
+            console.error(`[producer] omarchy-cruise render failed, falling back to regular talk: ${(err as Error).message}`);
+            await omarchyCruiseScheduler.recordFailed();
+            const fallbackTopic = await harvester.nextTopic();
+            await buildTalkSegment(seq, fallbackTopic, cast, false, queuedNextTopic?.title);
+            await takeoverScheduler.recordNormalTalk();
+            await larryDropInScheduler.recordRegularTalk();
+            await deepDiveScheduler.recordOtherTalk();
+            await streetAtlScheduler.recordOtherTalk();
+            await larryMirrorScheduler.recordOtherTalk();
+            await roundtableScheduler.recordOtherTalk();
+            await gimmickEngine.recordOtherTalk();
+            lastSegmentWasSpecial = false;
+          }
         } else if (runGimmickNow) {
           seq += 1;
           await saveSeq(seq);
@@ -4094,6 +4186,7 @@ async function main() {
             await streetAtlScheduler.recordOtherTalk();
             await larryMirrorScheduler.recordOtherTalk();
             await roundtableScheduler.recordOtherTalk();
+            await omarchyCruiseScheduler.recordOtherTalk();
             await chatAirTracker.recordWovenMessages(gChatWeave).catch(() => {});
             if (gChatWeave?.messages.length) {
               void notifyChatOnAir(
@@ -4116,6 +4209,7 @@ async function main() {
             await streetAtlScheduler.recordOtherTalk();
             await larryMirrorScheduler.recordOtherTalk();
             await roundtableScheduler.recordOtherTalk();
+            await omarchyCruiseScheduler.recordOtherTalk();
             lastSegmentWasSpecial = false;
           }
         } else {
@@ -4180,6 +4274,7 @@ async function main() {
               await streetAtlScheduler.recordOtherTalk();
               await larryMirrorScheduler.recordOtherTalk();
               await roundtableScheduler.recordOtherTalk();
+              await omarchyCruiseScheduler.recordOtherTalk();
               await gimmickEngine.recordOtherTalk();
               lastSegmentWasSpecial = Boolean(juicyChat);
             }

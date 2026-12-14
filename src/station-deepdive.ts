@@ -301,7 +301,7 @@ export const STATION_DEEPDIVE_SCRIPTS: DeepDiveEpisodeScript[] = [
       {
         kind: 'turn',
         speaker: 'host2',
-        text: 'That wraps Part 4 of 12 on neural speech synthesis. Up next in Part 5: the 730-term pronunciation compiler that keeps our hosts from mangling Linux, repos, and Omarchy. Let’s roll a bumper track!',
+        text: 'That wraps Part 4 of 12 on neural speech synthesis. Up next in Part 5: the 1,270-term pronunciation compiler that keeps our hosts from mangling Linux, repos, and Omarchy. Let’s roll a bumper track!',
       },
     ],
   },
@@ -313,7 +313,7 @@ export const STATION_DEEPDIVE_SCRIPTS: DeepDiveEpisodeScript[] = [
     id: 'part-05-pronunciation-compiler',
     partNumber: 5,
     totalParts: 12,
-    title: 'Inside NIX/FM (Part 5 of 12): The Pronunciation Compiler, 730-Term Lexicon & Homograph Guards',
+    title: 'Inside NIX/FM (Part 5 of 12): The Pronunciation Compiler, 1,270-Term Lexicon & Homograph Guards',
     subtitle: 'Full-Stack Architecture Series · Longest-Term-First Regex, URL Compaction & Speech Polish',
     sourceUrl: 'https://github.com/nixfred/NixFM',
     sourceLabel: 'github.com/nixfred/NixFM',
@@ -358,7 +358,7 @@ export const STATION_DEEPDIVE_SCRIPTS: DeepDiveEpisodeScript[] = [
       {
         kind: 'turn',
         speaker: 'host2',
-        text: 'Then the 730-term lexicon in tech-pronunciation dot json fires longest-term-first so compound terms like PostgreSQL or JSONL always beat shorter stems. That is where Omarchy locks to soft-CH Oh-mar-chee, AIWatch maps cleanly, repos becomes re-pose, and Linux stays Lynnix even on British voices.',
+        text: 'Then the 1,270-term lexicon in tech-pronunciation dot json fires longest-term-first so compound terms like PostgreSQL or JSONL always beat shorter stems. That is where Omarchy locks to soft-CH Oh-mar-chee, AIWatch maps cleanly, repos becomes re-pose, and Linux stays Lynnix even on British voices.',
       },
       {
         kind: 'turn',
@@ -861,9 +861,9 @@ export class StationDeepDiveScheduler {
   readonly everyNTalks: number;
   private state: DeepDiveState;
 
-  constructor(stateDir: string, everyN = Number(process.env.DEEPDIVE_EVERY_N_TALKS || '14')) {
+  constructor(stateDir: string, everyN = Number(process.env.DEEPDIVE_EVERY_N_TALKS || '26')) {
     this.statePath = join(stateDir, 'deepdive-state.json');
-    this.everyNTalks = Number.isFinite(everyN) && everyN >= 3 ? Math.floor(everyN) : 14;
+    this.everyNTalks = Number.isFinite(everyN) && everyN >= 3 ? Math.floor(everyN) : 26;
     this.state = { talksSinceLast: 0, cursor: 0, completedCount: 0 };
   }
 
