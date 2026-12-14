@@ -253,4 +253,53 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  test('disambiguates "read" homograph (/riːd/ -> "reed" vs /rɛd/ past tense -> "read") across real NIX/FM lines while keeping display clean', () => {
+    const shouldBeReed: Array<[string, RegExp]> = [
+      ['Click the graphic to read the full breakdown.', /\bto reed the full breakdown\b/],
+      ['We will read your actual README and commits.', /\bwill reed your actual reed me\b/],
+      ["Larry and a co-host will actually read your README.", /\bwill actually reed\b/],
+      ["I'll never actually read them.", /\bnever actually reed them\b/],
+      ["Documentation is bloat for people who can't read assembly.", /\bcan't reed assembly\b/],
+      ['Click the graphic to open the link and read the code.', /\band reed the code\b/],
+      ['Tap the session, read what it needs, and confirm.', /, reed what it needs/],
+      ['Or just read the text like a normal person.', /\bor just reed the text\b/i],
+      ['Just make sure you read the changelog.', /\byou reed the changelog\b/],
+      ['While Larry and a co-host read your actual README.', /\band a co-host reed your\b/],
+      ['While a studio co-host and I read your actual README.', /\band I reed your\b/],
+      ['Never touch production with a read-only replica.', /\breed-only replica\b/],
+      ['It handles read-heavy workloads much better.', /\breed-heavy workloads\b/],
+      ['Check your memory read/write speeds.', /\breed and write speeds\b/],
+      ["It's read-only and zero-hype.", /\breed-only\b/],
+      ["It's a fascinating read for builders.", /\bfascinating reed\b/],
+      ['That is a mandatory read.', /\bmandatory reed\b/],
+      ['Did you read the paper?', /\bDid you reed the paper\?/],
+      ['Read the manual before deploying.', /^Reed the manual/],
+      ['I read Hacker News every morning.', /\bI reed Hacker News every morning\b/],
+    ];
+    for (const [input, pattern] of shouldBeReed) {
+      expect(cleanDisplay(input)).toMatch(/\bread\b/i);
+      const spoken = prepareForTts(input, 'am_eric');
+      expect(spoken).toMatch(pattern);
+    }
+
+    const shouldStayRead = [
+      'I just read this piece on Hacker News.',
+      "Like a librarian who has read every single one of Fred's repos.",
+      "It's being audited, not just read.",
+      'I have already read that article.',
+      'Have you read the spec yet?',
+      'Fred read the logs yesterday.',
+      'He read the error message twice.',
+      'The report was read on air.',
+      'Mark it as read.',
+      'She is very well-read on distributed systems.',
+      'I read that post earlier today.',
+    ];
+    for (const input of shouldStayRead) {
+      const spoken = prepareForTts(input, 'am_eric');
+      expect(spoken).toMatch(/\bread\b/i);
+      expect(spoken).not.toMatch(/\breed\b/i);
+    }
+  });
 });

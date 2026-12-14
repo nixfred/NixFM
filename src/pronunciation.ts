@@ -505,6 +505,86 @@ function fixLiveHomograph(text: string): string {
   return s;
 }
 
+const READ_PAST_COMPOUND_PRE_RE = /\b(?:well|widely|half|most|best|little|much|seldom|rarely|barely|broadly|extensively|heavily|thoroughly)[-\s]+$/i;
+const READ_TECH_POST_RE = /^(?:[-/](?:only|heavy|write|ahead|through|replicas?|mostly|first|back|out|in|only)\b|\s+(?:only|heavy|and\s+write|speeds?|latenc(?:y|ies)|throughput|access|permissions?|operations?|paths?|heads?|locks?|buffers?|caches?|quer(?:y|ies)|requests?|rates?|errors?|limits?|times?|budgets?|loops?|cycles?|patterns?|workloads?|modes?|replicas?|performance|bandwidth)\b)/i;
+const READ_NOUN_PRE_RE = /\b(?:must[-\s]+|(?:a|an|the|this|that|one|another)\s+(?:(?:pretty|really|very|super|truly|genuinely)\s+)?(?:good|great|solid|quick|short|long|deep|close|cold|first|second|fascinating|essential|mandatory|required|recommended|worthwhile|fantastic|awesome|brilliant|wild|fun|easy|tough|heavy|light|interesting|compelling|important|useful|helpful|clean|smart|sharp|brief|fast|slow|dirty|phantom|raw|sequential|random|disk|file|memory|cache|database|direct|full|brief)\s+|worth\s+a\s+|sequential\s+|random\s+|dirty\s+|phantom\s+|disk\s+|file\s+|memory\s+|cache\s+)$/i;
+const READ_MODAL_OR_INF_PRE_RE = /\b(?:to|will|won['’]t|['’]ll|would|wouldn['’]t|can|can['’]t|cannot|could|couldn['’]t|should|shouldn['’]t|must|mustn['’]t|may|might|shall|do|does|did|don['’]t|doesn['’]t|didn['’]t|let|lets|let['’]s|gonna|wanna|gotta|hafta|please|go|come)(?:\s+(?:not|never|actually|then|really|just|even|still|only|also|always|quickly|barely|ever|probably|definitely|gladly|easily|happily|fully|directly)){0,2}\s*$/i;
+const READ_PAST_AUX_PRE_RE = /\b(?:have|has|had|['’]ve|['’]d|is|are|was|were|be|been|being|get|gets|got|gotten|getting|seem|seems|seemed|stay|stays|stayed|remain|remains|remained)(?:\s+(?:not|n['’]t|never|ever|already|just|recently|previously|earlier|actually|finally|barely|hardly|even|still|only|also|really|completely|carefully|widely|thoroughly|half|mostly|partially|seldom|rarely)){0,3}\s*$/i;
+const READ_PERFECT_Q_PRE_RE = /\b(?:have|has|had)\s+(?:i|you|we|they|he|she|it|fred|larry|stuart|maya|marcus|devon|anna|claire|nora|vera|anyone|anybody|everyone|someone|[A-Z][a-z]+)(?:\s+(?:ever|never|already|just|really|actually|even|yet)){0,2}\s*$/i;
+const READ_PAST_SUBJ_ADV_PRE_RE = /\b(?:i|we|you|they|he|she|it|fred|larry|stuart|maya|marcus|devon|anna|claire|nora|vera|someone|somebody|nobody|everyone|everybody)\s+(?:just|already|recently|previously|earlier|once|finally|actually|literally)\s*$/i;
+const READ_3SG_PAST_PRE_RE = /\b(?:he|she|it|fred|larry|stuart|maya|marcus|devon|anna|claire|nora|vera|joe|someone|somebody|nobody|everyone|everybody)\s*$/i;
+const READ_HABITUAL_POST_RE = /\b(?:every\s+(?:day|morning|night|week|month|year|hour|time)|daily|weekly|monthly|always|often|usually|regularly|constantly|all\s+the\s+time)\b/i;
+const READ_PAST_TIME_POST_RE = /\b(?:yesterday|last\s+(?:night|week|month|year)|earlier\s+today|this\s+morning|an?\s+hour\s+ago|\d+\s+(?:minutes?|hours?|days?|weeks?)\s+ago|back\s+in\s+\d{4})\b/i;
+
+/**
+ * Fix the English "read" homograph (/riːd/ present/infinitive/noun vs /rɛd/ past tense/participle).
+ * PocketTTS defaults ambiguous "read" to past tense "red" (/rɛd/), causing hosts to say
+ * "click to red the breakdown" or "we will red your README". Convert /riːd/ uses to "reed"
+ * (matching README -> "reed me") while preserving genuine past-tense/past-participle "read" (/rɛd/).
+ * Never alters display transcripts (cleanDisplay stays untouched).
+ */
+export function fixReadHomograph(text: string): string {
+  return text.replace(/\bread\b/gi, (match, offset: number, full: string) => {
+    const asReed = () => (match[0] === match[0]!.toUpperCase() && match[0] !== match[0]!.toLowerCase() ? 'Reed' : 'reed');
+    const before = full.slice(Math.max(0, offset - 55), offset);
+    const after = full.slice(offset + match.length, offset + match.length + 55);
+
+    // 1. Compound past-participle adjectives & "marked as read" -> always /rɛd/ ("read")
+    if (READ_PAST_COMPOUND_PRE_RE.test(before) || /\bas\s*$/i.test(before)) {
+      return match;
+    }
+
+    // 2. Unambiguous /riːd/ tech compounds, noun phrases, infinitives ("to read"), and modals ("will/can/don't read")
+    if (READ_TECH_POST_RE.test(after) || READ_NOUN_PRE_RE.test(before) || READ_MODAL_OR_INF_PRE_RE.test(before)) {
+      return asReed();
+    }
+
+    // 3. Explicit past time markers right after ("read it yesterday", "read that last night") -> /rɛd/
+    if (READ_PAST_TIME_POST_RE.test(after)) {
+      return match;
+    }
+
+    // 4. Passive / perfect auxiliaries ("has read", "have already read", "was read", "been read", "Have you read")
+    //    and passive trailing contrast ("being audited, not just read.") -> /rɛd/
+    if (
+      READ_PAST_AUX_PRE_RE.test(before)
+      || READ_PERFECT_Q_PRE_RE.test(before)
+      || /\bnot\s+(?:just|merely|only)\s*$/i.test(before)
+    ) {
+      return match;
+    }
+
+    // 5. Subject + explicit past adverb ("I just read", "we already read", "he recently read") -> /rɛd/
+    if (READ_PAST_SUBJ_ADV_PRE_RE.test(before)) {
+      return match;
+    }
+
+    // 6. Plural coordinated subject ("while Larry and a co-host read", "while me and Nora read", "a co-host and I read")
+    //    or causative ("let Larry read", "watch Fred read") -> /riːd/
+    if (
+      /\b(?:and|or)\s+(?:i|a\s+[\w-]+\s+host|a\s+co-host|co-host|larry|stuart|maya|marcus|devon|anna|claire|nora|vera|fred)\s*$/i.test(before)
+      || /\b(?:let|lets|make|makes|made|help|helps|helped|watch|watches|watched|hear|hears|heard)\s+[\w'-]+\s*$/i.test(before)
+    ) {
+      return asReed();
+    }
+
+    // 7. 3rd-person singular subject + bare "read" ("he read", "Fred read", "Larry read") is grammatically
+    //    past tense in English (present would be "reads") -> /rɛd/
+    if (READ_3SG_PAST_PRE_RE.test(before)) {
+      return match;
+    }
+
+    // 8. Bare "I read ..." -> past tense /rɛd/ unless habitual ("I read Hacker News every morning")
+    if (/(?:^|[.!?,;:\s])i\s+$/i.test(before) && !READ_HABITUAL_POST_RE.test(after)) {
+      return match;
+    }
+
+    // 9. Remaining uses (imperatives, coordinated verbs "open the link and read", "if/when/make sure you read",
+    //    "while ... read", etc.) -> /riːd/ ("reed")
+    return asReed();
+  });
+}
+
 const CORRECTIONS: Array<[RegExp, string]> = [
   [/\bblue\s*ally\b/gi, ''],
   [/\b127\.0\.0\.1\b/g, 'one twenty seven dot zero dot zero dot one'],
@@ -853,6 +933,7 @@ export function prepareForTts(raw: string, _voice = ''): string {
     text = text.replace(/\uE000(\d+)\uE001/g, (_, idxStr: string) => studioHits[Number(idxStr)] ?? '');
   }
   text = fixLiveHomograph(text);
+  text = fixReadHomograph(text);
   return smoothBroadcastCadence(text);
 }
 
