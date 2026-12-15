@@ -12,6 +12,7 @@ import {
   buildLiveStationUndertonePrompt,
   getOrbitalClockContext,
   isNixStationSeason2Enabled,
+  selectStationSegmentCast,
 } from './nix-station.ts';
 import { STATION_PREMIERE_SCRIPTS } from './nix-station-premiere.ts';
 
@@ -105,6 +106,57 @@ describe('STATION NIX-1 Season 2 (Future-Ghetto Low Earth Orbit, 500 Episodes + 
       expect(prompt).toContain('NO CRUISE SHIP');
     } finally {
       await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('selectStationSegmentCast puts Fred in 100% of segments with 1-3 rotating hosts, all 8 orbital hosts, and frequent Larry', () => {
+    const recent: string[] = [];
+    const otherCounts = new Set<number>();
+    const humanSeen = new Map<string, number>();
+    let larryCount = 0;
+    const total = 30;
+
+    for (let i = 0; i < total; i++) {
+      const ep = STATION_EPISODES[10 + i]!;
+      const pick = selectStationSegmentCast({
+        ep,
+        rotationIndex: i,
+        recentHumanHosts: recent,
+        larryVoice: 'am_eric',
+        includeFred: true,
+      });
+
+      // Fred is ALWAYS in the cast
+      expect(pick.slots.some((s) => s.tag === 'FRED')).toBe(true);
+      // Strictly 1 to 3 other voices beside Fred (total 2 to 4 speakers)
+      const others = pick.slots.filter((s) => s.tag !== 'FRED');
+      expect(others.length).toBeGreaterThanOrEqual(1);
+      expect(others.length).toBeLessThanOrEqual(3);
+      expect(pick.otherCount).toBe(others.length);
+      otherCounts.add(others.length);
+
+      // Zero duplicate tags or voices in any segment
+      const tags = new Set(pick.slots.map((s) => s.tag));
+      expect(tags.size).toBe(pick.slots.length);
+
+      if (pick.includesLarry) larryCount++;
+      for (const h of pick.humanHostNames) {
+        humanSeen.set(h, (humanSeen.get(h) || 0) + 1);
+        recent.push(h);
+      }
+      if (recent.length > 24) recent.splice(0, recent.length - 24);
+    }
+
+    // All three group sizes (1, 2, and 3 others) appear across the rotation
+    expect(otherCounts.has(1)).toBe(true);
+    expect(otherCounts.has(2)).toBe(true);
+    expect(otherCounts.has(3)).toBe(true);
+    // Larry appears often (~55%-80% of segments) without taking over 100%
+    expect(larryCount).toBeGreaterThanOrEqual(17);
+    expect(larryCount).toBeLessThan(total);
+    // Every single one of the 8 human orbital hosts rotates in with Fred!
+    for (const host of ['Stuart', 'Marcus', 'Devon', 'Claire', 'Maya', 'Vera', 'Anna', 'Nora']) {
+      expect(humanSeen.get(host) || 0).toBeGreaterThanOrEqual(2);
     }
   });
 });

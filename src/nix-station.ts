@@ -12,10 +12,11 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   FRED_CREW_HOST_INFO,
-  FRED_CREW_PERSONA_BLOCK,
   type FredCrewScheduler,
   isFredVoice,
+  isFredVoiceEnabled,
   sanitizeFredSpokenLine,
+  STATION_FRED_PERSONA_BLOCK,
 } from './fred-voice.ts';
 import { isHexTtsEnabled, isHexTtsVoice, synthesizeHexTtsBatch } from './hex-tts.ts';
 import { getHostBoothEqFilter } from './studio-mix.ts';
@@ -177,6 +178,7 @@ export interface NixStationState {
     airedAt: string;
   }>;
   savedLibraryCodes: string[];
+  recentHumanHosts: string[];
   updatedAt: string;
 }
 
@@ -188,6 +190,7 @@ const DEFAULT_STATE: NixStationState = {
   lastFormat: null,
   recentCallbacks: [],
   savedLibraryCodes: [],
+  recentHumanHosts: [],
   updatedAt: new Date(0).toISOString(),
 };
 
@@ -208,6 +211,7 @@ export class NixStationScheduler {
         airedIds: Array.isArray(parsed.airedIds) ? parsed.airedIds : [],
         recentCallbacks: Array.isArray(parsed.recentCallbacks) ? parsed.recentCallbacks.slice(-12) : [],
         savedLibraryCodes: Array.isArray(parsed.savedLibraryCodes) ? parsed.savedLibraryCodes : [],
+        recentHumanHosts: Array.isArray(parsed.recentHumanHosts) ? parsed.recentHumanHosts.slice(-24) : [],
       };
     } catch {
       this.state = { ...DEFAULT_STATE };
@@ -270,11 +274,14 @@ export class NixStationScheduler {
     return { episode: arcPool[0]!, clock };
   }
 
-  async recordCompleted(episodeId: string, savedToLibrary = false): Promise<void> {
+  async recordCompleted(episodeId: string, savedToLibrary = false, humanHostsUsed: string[] = []): Promise<void> {
     await this.load();
     const ep = EP_BY_ID.get(episodeId);
     this.state.totalProduced += 1;
     this.state.lastEpisodeId = episodeId;
+    if (humanHostsUsed.length > 0) {
+      this.state.recentHumanHosts = [...this.state.recentHumanHosts, ...humanHostsUsed].slice(-24);
+    }
     if (ep) {
       this.state.lastFormat = ep.format;
       const mod = MODULE_BY_ID.get(ep.moduleId);
@@ -363,7 +370,7 @@ export async function buildLiveStationUndertonePrompt(
     `- ${clock.liveCityShoutout}.`,
     `- FUTURE-GHETTO AESTHETIC: Flickering 1998 fluorescent tubes beside 100Gb fiber, bungee-corded lawn chairs facing Earth in the Cupola, Velcro'd microwave, zip-tied sunshades, hex bolted to the -270C outer hull radiator, YubiKey-padlocked snack locker, and welded-shut Section 7B leaking MIR_GUEST_5G Wi-Fi.`,
     `- ${fredLine}`,
-    `- MANDATORY OPENER & URL RULE: Open naturally with "Live from Orbit aboard Station NIX One..." (NEVER mention the old SS Omarchy cruise ship and NEVER say "broadcasting from our Atlanta studio"!). Always give the station URL as NixFM.com (never radio.nixfred.com!).`,
+    `- MANDATORY OPENER & URL RULE: Open naturally with "On the air from Orbit aboard Station NIX One..." (NEVER mention the old SS Omarchy cruise ship and NEVER say "broadcasting from our Atlanta studio"!). Always give the station URL as NixFM.com (never radio.nixfred.com!).`,
     kind === 'station-id'
       ? '- STATION ID RULE: Name Station NIX One in Low Earth Orbit (254 miles up), the current flyover region, sunlit/eclipse status, and NixFM.com.'
       : '- KEEP IT BALANCED: Cover the real tech/Omarchy news, listener Q&A, or Dev Bait repo thoroughly while weaving natural future-ghetto zero-G space station color throughout.',
@@ -520,7 +527,8 @@ function parseStationScript(
       items.push({ kind: 'musicDrop' });
       continue;
     }
-    const m = /^([A-Za-z][A-Za-z0-9 _-]{1,24}):\s*(.+)$/.exec(line);
+    const cleanedLine = line.replace(/^(?:[-*•]+|\d+[.):-])\s+/, '').replace(/^(?:\*\*|__)/, '');
+    const m = /^([A-Za-z][A-Za-z0-9 _-]{0,24}?)(?:\*\*|__)?\s*:\s*(?:\*\*|__)?\s*(.+)$/.exec(cleanedLine);
     if (!m) continue;
     const rawTag = m[1]!.trim().toUpperCase().split(/\s+/)[0]!;
     const sl = byTag.get(rawTag);
@@ -543,6 +551,229 @@ function parseStationScript(
     });
   }
   return items;
+}
+
+export interface StationCastSlot {
+  tag: string;
+  speaker: 'host1' | 'host2' | 'larry';
+  name: string;
+  role: string;
+  voice: string;
+  evaHelmet: boolean;
+  capcomQuindar: boolean;
+}
+
+const ORBITAL_HUMAN_HOST_KEYS: StationHostKey[] = [
+  'stuart',
+  'marcus',
+  'devon',
+  'claire',
+  'maya',
+  'vera',
+  'anna',
+  'nora',
+];
+
+// Balanced 7-step cadence across 1, 2, and 3 other voices alongside Fred (~29% duo, ~43% trio, ~29% 4-way)
+const OTHER_SPEAKER_COUNT_CADENCE = [2, 3, 1, 2, 3, 2, 1] as const;
+
+/**
+ * Permanent Season 2 Cast Rotator (Fred's $0 local GPU mandate):
+ * - Fred Nix is in EVERY segment (100% when Fred voice is enabled)
+ * - Paired with 1 to 3 rotating others (total 2 to 4 speakers per segment)
+ * - Rotates fairly across all 8 human orbital hosts using persisted LRU history
+ * - Brings salty Atlanta Mission Control Larry in often (~65-70% of segments) on 2s Quindar radio delay
+ */
+export function selectStationSegmentCast(opts: {
+  ep: StationEpisodeSpec;
+  rotationIndex: number;
+  recentHumanHosts: string[];
+  larryVoice: string;
+  hostVoices?: Record<string, { name: string; voice: string; role: string }>;
+  includeFred?: boolean;
+}): {
+  slots: StationCastSlot[];
+  humanHostNames: string[];
+  includesLarry: boolean;
+  otherCount: number;
+} {
+  const { ep, rotationIndex, recentHumanHosts, larryVoice } = opts;
+  const includeFred = opts.includeFred ?? true;
+  const idx = Math.max(0, Math.floor(rotationIndex));
+  const otherCount = OTHER_SPEAKER_COUNT_CADENCE[idx % OTHER_SPEAKER_COUNT_CADENCE.length]!;
+  // Larry joins ~2 out of every 3 shows (or whenever the episode explicitly calls for CAPCOM Larry)
+  const larryScheduled = Boolean(ep.includesLarry) || idx % 3 !== 2;
+
+  const hasSpecialGuest = Boolean(ep.parodyCeleb || ep.relayGuest);
+  // Decide whether Larry joins on this exact headcount
+  let includeLarry = false;
+  let includeSpecialGuest = false;
+  let humanSlotsNeeded = otherCount;
+
+  if (otherCount === 1) {
+    // 1-other duos alternate between Fred + Larry (1-on-1 CAPCOM roast) and Fred + 1 orbital host
+    if (larryScheduled && !ep.evaHelmetHost && Math.floor(idx / OTHER_SPEAKER_COUNT_CADENCE.length) % 2 === 0) {
+      includeLarry = true;
+      humanSlotsNeeded = 0;
+    } else {
+      includeLarry = false;
+      humanSlotsNeeded = 1;
+    }
+  } else if (otherCount === 2) {
+    if (larryScheduled) {
+      includeLarry = true;
+      humanSlotsNeeded = 1;
+    } else if (hasSpecialGuest) {
+      includeSpecialGuest = true;
+      humanSlotsNeeded = 1;
+    } else {
+      humanSlotsNeeded = 2;
+    }
+  } else {
+    // otherCount === 3 (full 4-person orbital table!)
+    if (larryScheduled) {
+      includeLarry = true;
+      if (hasSpecialGuest) {
+        includeSpecialGuest = true;
+        humanSlotsNeeded = 1;
+      } else {
+        humanSlotsNeeded = 2;
+      }
+    } else if (hasSpecialGuest) {
+      includeSpecialGuest = true;
+      humanSlotsNeeded = 2;
+    } else {
+      humanSlotsNeeded = 3;
+    }
+  }
+
+  // Score all 8 human orbital hosts by least-recently-used so every host gets fair rotation with Fred
+  const lastSeenPos = new Map<string, number>();
+  recentHumanHosts.forEach((h, i) => lastSeenPos.set(h.toLowerCase(), i));
+  const veryRecent = new Set(recentHumanHosts.slice(-3).map((h) => h.toLowerCase()));
+  const epPref = new Set((ep.hosts || []).map((h) => h.toLowerCase()));
+  const evaKey = (ep.evaHelmetHost || '').toLowerCase();
+
+  const rankedKeys = [...ORBITAL_HUMAN_HOST_KEYS].sort((a, b) => {
+    const aEva = evaKey && a === evaKey ? -1000 : 0;
+    const bEva = evaKey && b === evaKey ? -1000 : 0;
+    if (aEva !== bEva) return aEva - bEva;
+    const aLast = lastSeenPos.get(a) ?? -1;
+    const bLast = lastSeenPos.get(b) ?? -1;
+    // Slight preference for episode-authored host if they haven't JUST spoken in the last 3 appearances
+    const aBonus = epPref.has(a) && !veryRecent.has(a) ? -3 : 0;
+    const bBonus = epPref.has(b) && !veryRecent.has(b) ? -3 : 0;
+    if (aLast + aBonus !== bLast + bBonus) return aLast + aBonus - (bLast + bBonus);
+    return (ORBITAL_HUMAN_HOST_KEYS.indexOf(a) + idx) % 8 - ((ORBITAL_HUMAN_HOST_KEYS.indexOf(b) + idx) % 8);
+  });
+
+  const pickedHumanKeys = rankedKeys.slice(0, humanSlotsNeeded);
+  const slots: StationCastSlot[] = [];
+  const usedTags = new Set<string>();
+  const pushUnique = (slot: StationCastSlot) => {
+    if (usedTags.has(slot.tag)) return;
+    usedTags.add(slot.tag);
+    slots.push(slot);
+  };
+
+  // Lead speaker opens Turn 1 (first human orbital host if present, otherwise Fred)
+  if (pickedHumanKeys[0]) {
+    const h = STATION_CAST[pickedHumanKeys[0]];
+    pushUnique({
+      tag: h.name.split(/\s+/)[0]!.toUpperCase(),
+      speaker: 'host1',
+      name: h.name,
+      role: h.role,
+      voice: h.voice,
+      evaHelmet: evaKey === pickedHumanKeys[0],
+      capcomQuindar: false,
+    });
+  }
+
+  if (includeFred) {
+    pushUnique({
+      tag: 'FRED',
+      speaker: slots.length === 0 ? 'host1' : 'host2',
+      name: FRED_CREW_HOST_INFO.name,
+      role: FRED_CREW_HOST_INFO.role,
+      voice: FRED_CREW_HOST_INFO.voice,
+      evaHelmet: false,
+      capcomQuindar: false,
+    });
+  }
+
+  for (let i = 1; i < pickedHumanKeys.length; i++) {
+    const k = pickedHumanKeys[i]!;
+    const h = STATION_CAST[k];
+    pushUnique({
+      tag: h.name.split(/\s+/)[0]!.toUpperCase(),
+      speaker: i % 2 === 1 ? 'host1' : 'host2',
+      name: h.name,
+      role: h.role,
+      voice: h.voice,
+      evaHelmet: evaKey === k,
+      capcomQuindar: false,
+    });
+  }
+
+  if (includeSpecialGuest && ep.parodyCeleb) {
+    const gTag = ep.parodyCeleb.name.split(/\s+/)[0]!.replace(/[^A-Za-z]/g, '').toUpperCase() || 'GUEST';
+    pushUnique({
+      tag: gTag,
+      speaker: 'larry',
+      name: ep.parodyCeleb.name,
+      role: ep.parodyCeleb.title,
+      voice: ep.parodyCeleb.voice,
+      evaHelmet: false,
+      capcomQuindar: false,
+    });
+  } else if (includeSpecialGuest && ep.relayGuest) {
+    const gTag = ep.relayGuest.name.split(/\s+/)[0]!.replace(/[^A-Za-z]/g, '').toUpperCase() || 'RELAY';
+    pushUnique({
+      tag: gTag,
+      speaker: 'larry',
+      name: ep.relayGuest.name,
+      role: ep.relayGuest.role,
+      voice: ep.relayGuest.voice,
+      evaHelmet: false,
+      capcomQuindar: false,
+    });
+  }
+
+  if (includeLarry) {
+    pushUnique({
+      tag: 'LARRY',
+      speaker: 'larry',
+      name: 'Larry (Atlanta CAPCOM)',
+      role: STATION_CAST.larry.role,
+      voice: larryVoice,
+      evaHelmet: false,
+      capcomQuindar: true,
+    });
+  }
+
+  // Safety guarantee: if Fred is disabled or tag dedup shrunk below 2, ensure at least 1 other speaker
+  if (slots.length < 2) {
+    const fallbackKey = rankedKeys.find((k) => !usedTags.has(k.toUpperCase())) || 'stuart';
+    const fb = STATION_CAST[fallbackKey];
+    pushUnique({
+      tag: fb.name.split(/\s+/)[0]!.toUpperCase(),
+      speaker: 'host1',
+      name: fb.name,
+      role: fb.role,
+      voice: fb.voice,
+      evaHelmet: false,
+      capcomQuindar: false,
+    });
+  }
+
+  const humanHostNames = pickedHumanKeys.map((k) => STATION_CAST[k].name);
+  return {
+    slots,
+    humanHostNames,
+    includesLarry: slots.some((s) => s.tag === 'LARRY'),
+    otherCount: Math.max(1, slots.length - (includeFred ? 1 : 0)),
+  };
 }
 
 export async function buildNixStationSegment(
@@ -591,7 +822,8 @@ export async function buildNixStationSegment(
   let sourceLabel = `Station NIX-1 · ${ep.code}`;
   let artPrompt = `Future-ghetto 1998 Low Earth Orbit space station ${mod.name} (${mod.vibe}) floating 254 miles above ${clock.sector.region}, glowing emerald and amber broadcast desk, zero people`;
   let usedHosts: HostInfo[] = [];
-  let includeFred = ep.includesFred;
+  let includeFred = true;
+  let humanHostsUsed: string[] = [];
 
   if (premiere) {
     // HAND-WRITTEN VERBATIM PREMIERE SCRIPT BY LARRY:PRIME (NX-001 through NX-010)!
@@ -632,87 +864,41 @@ export async function buildNixStationSegment(
     includeFred = usedHosts.some((h) => isFredVoice(h.voice));
     console.log(`[nix-station] Building HAND-WRITTEN PREMIERE ${ep.code} (${renderPlan.length} cues): ${title}`);
   } else {
-    // EPISODES NX-011 .. NX-500: Dynamic orbital show with real live Omarchy/AI news + live listener flyover radar!
+    // EPISODES NX-011 .. NX-500: Dynamic orbital show with Fred in EVERY segment + 1 to 3 rotating hosts + frequent Larry!
     if (deps.fredCrewScheduler) {
       await deps.fredCrewScheduler.load();
       includeFred = deps.fredCrewScheduler.isCrewDropDue();
+    } else {
+      includeFred = isFredVoiceEnabled();
     }
-    const resolveHost = (name: string): HostInfo => {
-      const k = name.toLowerCase() as StationHostKey;
-      if (STATION_CAST[k]) return STATION_CAST[k];
-      const hit = deps.hostVoices[name];
-      if (hit) return { slot: 'host1', name: hit.name, role: hit.role, voice: hit.voice };
-      return STATION_CAST.stuart;
-    };
-    const h1 = resolveHost(ep.hosts[0] || 'Stuart');
-    const h2Raw = resolveHost(ep.hosts[1] || 'Maya');
-    const slot1 = {
-      tag: h1.name.split(/\s+/)[0]!.toUpperCase(),
-      speaker: 'host1',
-      name: h1.name,
-      voice: h1.voice,
-      evaHelmet: ep.evaHelmetHost?.toLowerCase() === h1.name.toLowerCase(),
-      capcomQuindar: false,
-    };
-    const slot2 = includeFred
-      ? {
-          tag: 'FRED',
-          speaker: 'host2',
-          name: FRED_CREW_HOST_INFO.name,
-          voice: FRED_CREW_HOST_INFO.voice,
-          evaHelmet: false,
-          capcomQuindar: false,
-        }
-      : {
-          tag: h2Raw.name.split(/\s+/)[0]!.toUpperCase(),
-          speaker: 'host2',
-          name: h2Raw.name,
-          voice: h2Raw.voice,
-          evaHelmet: ep.evaHelmetHost?.toLowerCase() === h2Raw.name.toLowerCase(),
-          capcomQuindar: false,
-        };
-    const slots = [slot1, slot2];
-    if (ep.includesLarry) {
-      slots.push({
-        tag: 'LARRY',
-        speaker: 'larry',
-        name: 'Larry (Atlanta CAPCOM)',
-        voice: deps.larryVoice,
-        evaHelmet: false,
-        capcomQuindar: true,
-      });
-    } else if (ep.parodyCeleb) {
-      slots.push({
-        tag: ep.parodyCeleb.name.split(/\s+/)[0]!.replace(/[^A-Za-z]/g, '').toUpperCase() || 'GUEST',
-        speaker: 'larry',
-        name: ep.parodyCeleb.name,
-        voice: ep.parodyCeleb.voice,
-        evaHelmet: false,
-        capcomQuindar: false,
-      });
-    } else if (ep.relayGuest) {
-      slots.push({
-        tag: ep.relayGuest.name.split(/\s+/)[0]!.toUpperCase(),
-        speaker: 'larry',
-        name: ep.relayGuest.name,
-        voice: ep.relayGuest.voice,
-        evaHelmet: false,
-        capcomQuindar: false,
-      });
-    }
+    const stNow = scheduler.getState();
+    const castPick = selectStationSegmentCast({
+      ep,
+      rotationIndex: stNow.totalProduced,
+      recentHumanHosts: stNow.recentHumanHosts || [],
+      larryVoice: deps.larryVoice,
+      hostVoices: deps.hostVoices,
+      includeFred,
+    });
+    const slots = castPick.slots;
+    humanHostsUsed = castPick.humanHostNames;
+    const slot1 = slots[0]!;
+    const slot2 = slots[1] || slots[0]!;
 
-    usedHosts = slots.map((s) => ({ slot: s.speaker, name: s.name, role: mod.name, voice: s.voice }));
+    usedHosts = slots.map((s) => ({ slot: s.speaker, name: s.name, role: s.role, voice: s.voice }));
+    subtitle = `Station NIX-1 (${ep.code}) · ${mod.name} · ${slots.map((s) => s.name.replace(/\s*\([^)]*\)/, '')).join(', ')}`;
     const newsBrief = deps.fetchOmarchyNewsBrief ? await deps.fetchOmarchyNewsBrief().catch(() => null) : null;
     if (newsBrief?.sourceUrl) {
       sourceUrl = newsBrief.sourceUrl;
       sourceLabel = newsBrief.sourceLabel || `Station NIX-1 · ${ep.code}`;
     }
 
-    const recentCb = scheduler
-      .getState()
-      .recentCallbacks.slice(-3)
+    const recentCb = stNow.recentCallbacks
+      .slice(-3)
       .map((c) => `- Earlier (${c.code} in ${c.moduleName}): ${c.title}`)
       .join('\n');
+
+    const turnRange = slots.length >= 4 ? '15 to 17' : slots.length === 3 ? '13 to 15' : '11 to 13';
 
     const system = `You are writing an awesome, laugh-out-loud, technically grounded live radio broadcast for NIX/FM Season 2: "STATION NIX-1 — FUTURE GHETTO IN LOW EARTH ORBIT" (NixFM.com)!
 
@@ -725,16 +911,17 @@ CANONICAL TRUTH (NEVER CONTRADICT):
 - LIVE ORBITAL CLOCK: ${clock.phaseLabel} | Sector: ${clock.sector.region} (${clock.sector.relay}) | ${clock.liveCityShoutout}.
 - ACTIVE ARC (${ep.arcTitle}, Ch. ${ep.arcChapter}/50): ${arc.summary}
 - MANDATORY GIMMICK: ${ep.gimmickCue}
-${includeFred ? `\n${FRED_CREW_PERSONA_BLOCK}\n- FRED CO-LEAD: Give FRED 5 to 7 strong turns (~half the episode), strictly first-person ("I/me/my"), ZERO profanity!` : ''}
+${includeFred ? `\n${STATION_FRED_PERSONA_BLOCK}` : ''}
 ${newsBrief ? `\nLIVE TECH / OMARCHY NEWS TO WEAVE IN:\n- Story: "${newsBrief.title}" (${newsBrief.sourceLabel})\n${newsBrief.facts.slice(0, 3).map((f) => `  * ${f}`).join('\n')}` : ''}
 ${recentCb ? `\nRECENT STATION CALLBACKS:\n${recentCb}` : ''}
 
-CAST ON MIC (ONLY THESE TAGS ALLOWED):
-${slots.map((s) => `- ${s.tag}: ${s.name}${s.evaHelmet ? ' (TRANSMITTING FROM OUTSIDE THE HULL IN AN EVA SUIT)' : ''}${s.capcomQuindar ? ' (CALLING FROM ATLANTA MISSION CONTROL ON 2s DELAY)' : ''}`).join('\n')}
+CAST ON MIC (${slots.length} VOICES — EVERY SINGLE PERSON BELOW MUST SPEAK AT LEAST 2 TO 3 TIMES! ONLY THESE TAGS ALLOWED):
+${slots.map((s) => `- ${s.tag}: ${s.name} (${s.role})${s.evaHelmet ? ' [TRANSMITTING FROM OUTSIDE THE HULL IN AN EVA SUIT]' : ''}${s.capcomQuindar ? ' [CALLING FROM ATLANTA MISSION CONTROL ON 2s DELAY]' : ''}`).join('\n')}
 
 FORMAT RULES:
-- Open Turn 1 naturally with "Live from Orbit aboard Station NIX One..." naming the current flyover region (${clock.sector.region}) and ${mod.name}.
-- Write 11 to 14 punchy spoken turns (18 to 46 words per turn, zero stage directions in parentheses/asterisks, zero em-dashes, zero markdown).
+- Open Turn 1 naturally with "On the air from Orbit aboard Station NIX One..." naming the current flyover region (${clock.sector.region}) and ${mod.name}.
+- Write ${turnRange} punchy spoken turns (18 to 44 words per turn, zero stage directions in parentheses/asterisks, zero em-dashes, zero markdown).
+- Give EVERY speaker on mic multiple strong turns and natural cross-talk!
 - Start every turn ONLY with one of: ${slots.map((s) => `${s.tag}:`).join(', ')}.
 ${ep.playsOmarchyMusic ? '- Include [MUSIC_DROP] alone on one line in the second half to cue a 10-second Official Omarchy Radio Centrifuge drop!' : ''}
 - Weave in the practical engineering takeaway: "${ep.teachingTakeaway}".
@@ -746,7 +933,7 @@ PREMISE: ${ep.premise}
 HOOK: ${ep.openingHook}
 Write the complete spoken script now!`;
 
-    const raw = await deps.ollamaChat(system, user, 1700, { temperature: 0.78 });
+    const raw = await deps.ollamaChat(system, user, 1900, { temperature: 0.78 });
     const parsed = parseStationScript(raw, slots);
     if (isOrbitalSfx(String(ep.gimmickSfx))) {
       renderPlan.push({ kind: 'orbitalSfx', sfx: ep.gimmickSfx as OrbitalSfxKind });
@@ -761,10 +948,13 @@ Write the complete spoken script now!`;
           p.turn.text,
           p.turn.name,
           partnerFor(p.turn.name),
-          includeFred ? h2Raw.name : '',
+          '',
           presentNames,
         );
-        renderPlan.push({ kind: 'turn', turn: { ...p.turn, text: guardedText } });
+        const cleanText = isFredVoice(p.turn.voice)
+          ? sanitizeFredSpokenLine(cleanDisplay(guardedText))
+          : cleanDisplay(guardedText);
+        renderPlan.push({ kind: 'turn', turn: { ...p.turn, text: cleanText } });
       }
     }
     if (renderPlan.filter((x) => x.kind === 'turn').length < 4) {
@@ -775,7 +965,7 @@ Write the complete spoken script now!`;
           speaker: slot1.speaker,
           name: slot1.name,
           voice: slot1.voice,
-          text: `Live from Orbit aboard Station NIX One on NIX FM at NixFM.com! We are streaking two hundred fifty four miles above ${clock.sector.region} right inside ${mod.name}, dodging the ${ep.futureGhettoProp} while keeping local AI running at zero cloud spend.`,
+          text: `On the air from Orbit aboard Station NIX One with NIX FM at NixFM.com! We are streaking two hundred fifty four miles above ${clock.sector.region} right inside ${mod.name}, dodging the ${ep.futureGhettoProp} while keeping local AI running at zero cloud spend.`,
         },
       });
       renderPlan.push({
@@ -788,7 +978,9 @@ Write the complete spoken script now!`;
         },
       });
     }
-    console.log(`[nix-station] Building ${ep.code}${includeFred ? ' [+FRED]' : ''} (${ep.format} | ${mod.id} | over ${clock.sector.region}): ${ep.title}`);
+    console.log(
+      `[nix-station] Building ${ep.code} [${includeFred ? '+FRED + ' : ''}${castPick.otherCount} other(s): ${slots.filter((s) => s.tag !== 'FRED').map((s) => s.name).join(', ')}] (${ep.format} | ${mod.id} | over ${clock.sector.region}): ${ep.title}`,
+    );
   }
 
   try {
@@ -1003,7 +1195,7 @@ Write the complete spoken script now!`;
       }
     }
 
-    await scheduler.recordCompleted(ep.id, savedLib);
+    await scheduler.recordCompleted(ep.id, savedLib, humanHostsUsed);
     if (deps.fredCrewScheduler) {
       if (includeFred) {
         await deps.fredCrewScheduler.recordAppearance('station', `${ep.code}: ${title}`);

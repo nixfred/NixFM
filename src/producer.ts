@@ -1443,14 +1443,16 @@ async function buildTalkSegment(
   const id = opts.idOverride || `${String(seq).padStart(6, '0')}-talk-${Date.now()}`;
   const isNews = topic.kind === 'news';
   const isDeepDive = topic.id.startsWith('station-deepdive:');
-  // Keep Larry guest appearances on Nix Universe topics (or deep dives when scheduled naturally),
-  // and let Fred Nix jump onto the air ~2x/hour as a real member of the crew using his ElevenLabs v4 voice!
+  // Now that all 10 voices (including Fred) run $0/mo locally on hex GPU, Fred joins EVERY talk segment!
   await fredCrewScheduler.load();
-  const isFredCrewDrop = !isDeepDive && !forceLarry && fredCrewScheduler.isCrewDropDue();
-  const pickedPair = await cast.nextTalkPair(isNews || isFredCrewDrop ? false : forceLarry);
-  const host1: HostInfo = pickedPair.host1;
+  const isFredCrewDrop = !isDeepDive && fredCrewScheduler.isCrewDropDue();
+  const pickedPair = await cast.nextTalkPair(isNews ? false : forceLarry);
+  const host1: HostInfo =
+    isFredCrewDrop && forceLarry
+      ? { slot: 'host1', name: 'Larry', role: 'Salty Atlanta Mission Control CAPCOM', voice: LARRY_GUEST_VOICE }
+      : pickedPair.host1;
   const host2: HostInfo = isFredCrewDrop ? { ...FRED_CREW_HOST_INFO } : pickedPair.host2;
-  const isLarryGuest = isFredCrewDrop ? false : pickedPair.isLarryGuest;
+  const isLarryGuest = forceLarry || (!isFredCrewDrop && pickedPair.isLarryGuest);
   const h1 = host1.name.toUpperCase();
   const h2 = host2.name.toUpperCase();
 
@@ -1813,7 +1815,7 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
   await writeFileAtomic(join(targetDir, `${id}.json`), JSON.stringify(meta, null, 2));
   if (isFredCrewDrop) {
     await fredCrewScheduler.recordAppearance('talk', segTitle);
-    console.log(`[fred-crew] Permanent every-other-segment Fred Nix crew segment ready: ${id} (${durationSec.toFixed(1)}s)`);
+    console.log(`[fred-crew] Permanent every-segment Fred Nix crew segment ready: ${id} (${durationSec.toFixed(1)}s)`);
   } else {
     await fredCrewScheduler.recordOtherSegment();
   }

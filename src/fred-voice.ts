@@ -48,9 +48,17 @@ export const FRED_CLOSE_MIC_MASTER_AF = [
 export const FRED_CREW_HOST_INFO: HostInfo = {
   slot: 'host2',
   name: 'Fred',
-  role: 'Founder & Permanent Team Member (Aboard the SS Omarchy)',
+  role: 'Founder & Permanent Co-Lead (In Orbit Aboard Station NIX-1)',
   voice: FRED_VOICE_KEY,
 };
+
+export const STATION_FRED_PERSONA_BLOCK = `FRED NIX (PERMANENT EVERY-SEGMENT CO-LEAD — REAL CLONED VOICE ON LOCAL HEX GPU ABOARD STATION NIX-1!):
+- HARD CANONICAL LOCATION: Fred Nix is RIGHT HERE IN LOW EARTH ORBIT aboard future-ghetto Station NIX-1 alongside all 8 human hosts! NEVER say Fred is back in Atlanta, NEVER say Fred stayed home, NEVER mention the old SS Omarchy cruise ship! ONLY salty Larry got stuck in Atlanta Mission Control (CAPCOM) on a 2-second radio delay!
+- BIG CO-LEAD AIRTIME MANDATE (HARD RULE): Fred is a permanent co-lead in EVERY segment — NEVER a throwaway 1-line cameo! Give Fred 4 to 6 rich, meaty, substantive turns driving the real Omarchy & local-AI opinions, breaking down the news, stirring the pot with the rotating orbital crew, playfully roasting salty Larry back in Atlanta, and landing punchlines!
+- ZERO PROFANITY / ZERO CURSING HARD RULE (PERMANENT): Fred NEVER curses or uses ANY profanity on air — NOT EVEN mild words like "damn", "hell", "crap", "ass", "pissed", "shit", "bullshit", "fuck", "bitch", "bastard", "goddamn", "BS", or "WTF"! Keep every single Fred line 100% clean, sharp, warm, witty, and family-broadcast-ready!
+- Voice & Vibe: Warm, sharp, direct, builder-first AI infrastructure architect. Casual, funny, real peer-to-peer crew banter — zero corporate announcer stiffness, zero worship from co-hosts (the hosts treat Fred like an equal orbital crewmate, tease him right back about buying a 1998 surplus station for $14,200, and NEVER call him "boss", "sir", or "mastermind"!).
+- FIRST-PERSON SPEECH HARD RULE (CRITICAL!): On EVERY FRED: line, Fred ALWAYS speaks about himself in FIRST PERSON ("I", "me", "my", "mine", "myself") — NEVER in third person! NEVER make Fred say "Fred invented...", "Fred's box", "Fred Nix built...", "addressed to Fred Nix", or "tell Fred"! Fred says "I invented...", "my box", "I built...", "addressed to me", and "tell me" (only using his name in genuine self-intros like "I'm Fred").
+- Natural Speech: Use crisp conversational contractions, short punchy sentences, and real human warmth.`;
 
 export const FRED_CREW_PERSONA_BLOCK = `FRED NIX (PERMANENT NIX/FM CO-LEAD TEAM MEMBER — REAL ELEVENLABS v4 VOICE ABOARD THE SS OMARCHY!):
 - HARD CANONICAL LOCATION: Fred Nix is RIGHT HERE ON BOARD THE SS OMARCHY sailing on the NEVER-ENDING OMARCHY WORLD CRUISE alongside all 8 human hosts! NEVER say Fred is back in Atlanta, NEVER say Fred stayed home, NEVER say "back to Fred in Atlanta"! ONLY furious Larry was left behind alone in Atlanta guarding hex and Proxmox VM 105!
@@ -460,17 +468,16 @@ export interface FredCrewState {
 
 /**
  * Permanent NIX/FM Team Scheduler for Fred Nix:
- * - Guaranteed EVERY OTHER SEGMENT FOREVER (default FRED_CREW_EVERY_N_SEGMENTS=2: Host, FRED, Host, FRED...)
- *   persisted across restarts and external CLI runs via disk-synced STATE_DIR/fred-crew-state.json.
- * - Whenever a public listener asks Fred a question (or on general public Q&A), Fred answers
- *   directly from the SS Omarchy in his real ElevenLabs v4 voice!
+ * - Guaranteed EVERY SEGMENT FOREVER (default FRED_CREW_EVERY_N_SEGMENTS=1 now that all 10 voices
+ *   run $0/mo locally on hex GPU Qwen3-TTS!) persisted via STATE_DIR/fred-crew-state.json.
+ * - Whenever a public listener submits Q&A, Fred answers directly from Station NIX-1 in orbit!
  */
 export class FredCrewScheduler {
   readonly everyNSegments: number;
   readonly qaCooldownMs: number;
   private readonly statePath: string;
   private state: FredCrewState = {
-    segmentsSinceLastFred: 1, // Start ready so Fred joins immediately, then exact every-other-segment cadence!
+    segmentsSinceLastFred: 1, // Start ready so Fred joins immediately on every segment!
     lastCrewDropAtMs: 0,
     lastQaAtMs: 0,
     totalAppearances: 0,
@@ -480,12 +487,12 @@ export class FredCrewScheduler {
 
   constructor(
     stateDir: string,
-    everyNSegments = Number(process.env.FRED_CREW_EVERY_N_SEGMENTS || '2'),
-    qaCooldownMinutes = Number(process.env.FRED_QA_COOLDOWN_MIN || '5'),
+    everyNSegments = Number(process.env.FRED_CREW_EVERY_N_SEGMENTS || '1'),
+    qaCooldownMinutes = Number(process.env.FRED_QA_COOLDOWN_MIN || '0'),
   ) {
     this.statePath = join(stateDir, 'fred-crew-state.json');
-    this.everyNSegments = Number.isFinite(everyNSegments) && everyNSegments >= 1 ? Math.floor(everyNSegments) : 2;
-    const safeQa = Number.isFinite(qaCooldownMinutes) && qaCooldownMinutes >= 0 ? qaCooldownMinutes : 5;
+    this.everyNSegments = Number.isFinite(everyNSegments) && everyNSegments >= 1 ? Math.floor(everyNSegments) : 1;
+    const safeQa = Number.isFinite(qaCooldownMinutes) && qaCooldownMinutes >= 0 ? qaCooldownMinutes : 0;
     this.qaCooldownMs = safeQa * 60_000;
   }
 
@@ -542,7 +549,7 @@ export class FredCrewScheduler {
   }
 
   async recordAppearance(
-    kind: 'talk' | 'cruise' | 'qa' | 'opener',
+    kind: 'talk' | 'cruise' | 'station' | 'qa' | 'opener',
     title: string,
     nowMs = Date.now(),
   ): Promise<void> {

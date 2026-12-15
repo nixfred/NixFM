@@ -52,37 +52,45 @@ describe('Fred Nix Permanent Every-3-Segments ElevenLabs v4 Voice & All-200 Ship
     expect(pocketSpoken).toContain('S S omartchi');
   });
 
-  test('FredCrewScheduler defaults to exact every-other-segment (every 2) cadence forever and always lets Fred answer direct Q&A', async () => {
+  test('FredCrewScheduler defaults to every-segment (every 1) cadence on local GPU and supports explicit multi-segment cadences', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'nixfm-fred-crew-'));
     try {
       const env = { ELEVENLABS_API_KEY: 'sk_test_key' };
+      // Default ($0 local hex GPU): Fred is in EVERY segment and EVERY public Q&A!
       const sched = new FredCrewScheduler(dir);
-      expect(sched.everyNSegments).toBe(2);
+      expect(sched.everyNSegments).toBe(1);
       await sched.load();
-
-      // Fresh install starts ready, then exact alternating Host, FRED, Host, FRED...
       expect(sched.isCrewDropDue(env)).toBe(true);
-      await sched.recordAppearance('cruise', 'OC-001 (With Fred Nix)');
-      expect(sched.isCrewDropDue(env)).toBe(false);
-
-      await sched.recordOtherSegment(); // 1 non-Fred segment -> next segment is FRED!
+      await sched.recordAppearance('station', 'NX-011 (With Fred Nix)');
       expect(sched.isCrewDropDue(env)).toBe(true);
 
-      // Direct questions to Fred ALWAYS pass even inside general Q&A cooldown!
       const t0 = 1_800_000_000_000;
       await sched.recordAppearance('qa', 'General question', t0);
-      expect(sched.shouldJoinPublicQa('Random question about Wayland', t0 + 60_000, env)).toBe(false);
-      expect(sched.shouldJoinPublicQa('Hey Fred, how do you like the ship?', t0 + 60_000, env)).toBe(true);
-
-      // Q&A bonus answer never broke Fred's regular every-other-segment cadence!
-      expect(sched.isCrewDropDue(env)).toBe(true);
+      expect(sched.shouldJoinPublicQa('Random question about Wayland', t0 + 10_000, env)).toBe(true);
+      expect(sched.shouldJoinPublicQa('Hey Fred, how do you like orbit?', t0 + 10_000, env)).toBe(true);
 
       // Fresh instance reloads disk state cleanly
       const reloaded = new FredCrewScheduler(dir);
       await reloaded.load();
       expect(reloaded.getState().totalAppearances).toBe(2);
       expect(reloaded.getState().totalQaAnswers).toBe(1);
-      expect(reloaded.getState().segmentsSinceLastFred).toBe(1);
+
+      // Explicit every-2 cadence + 5-min QA cooldown still works when configured
+      const dir2 = await mkdtemp(join(tmpdir(), 'nixfm-fred-crew2-'));
+      try {
+        const alt = new FredCrewScheduler(dir2, 2, 5);
+        await alt.load();
+        expect(alt.isCrewDropDue(env)).toBe(true);
+        await alt.recordAppearance('cruise', 'OC-001');
+        expect(alt.isCrewDropDue(env)).toBe(false);
+        await alt.recordOtherSegment();
+        expect(alt.isCrewDropDue(env)).toBe(true);
+        await alt.recordAppearance('qa', 'General question', t0);
+        expect(alt.shouldJoinPublicQa('Random question about Wayland', t0 + 60_000, env)).toBe(false);
+        expect(alt.shouldJoinPublicQa('Hey Fred, how do you like orbit?', t0 + 60_000, env)).toBe(true);
+      } finally {
+        await rm(dir2, { recursive: true, force: true });
+      }
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
