@@ -1003,7 +1003,7 @@ FORMAT RULES:
 - Write ${turnRange} punchy spoken turns (18 to 44 words per turn, zero stage directions in parentheses/asterisks, zero em-dashes, zero markdown).
 - Give EVERY speaker on mic multiple strong turns and natural cross-talk!
 - Start every turn ONLY with one of: ${slots.map((s) => `${s.tag}:`).join(', ')}.
-${ep.playsOmarchyMusic ? '- Include [MUSIC_DROP] alone on one line in the second half to cue a 10-second Official Omarchy Radio Centrifuge drop!' : ''}
+- NEVER include [MUSIC_DROP] or mid-segment music breaks; Official Omarchy Radio music bumpers air cleanly between segments.
 - Weave in the practical engineering takeaway: "${ep.teachingTakeaway}".
 - Close tossing cleanly back to NixFM.com!`;
 
@@ -1022,7 +1022,8 @@ Write the complete spoken script now!`;
     const partnerFor = (name: string) => slots.find((s) => s.name !== name)?.name || slots[0]!.name;
     for (const p of parsed) {
       if (p.kind === 'musicDrop') {
-        renderPlan.push({ kind: 'musicDrop', durationSec: 10 });
+        // Music bumpers play strictly between segments (never spliced mid-conversation)
+        continue;
       } else {
         const guardedText = guardCruiseSpeakerIdentity(
           p.turn.text,
@@ -1162,25 +1163,8 @@ Write the complete spoken script now!`;
           }
         }
       } else if (it.kind === 'musicDrop') {
-        const track = deps.pickOmarchyMusicTrack ? await deps.pickOmarchyMusicTrack().catch(() => null) : null;
-        if (track) {
-          const mWav = join(workDir, `music-${i}.wav`);
-          const durSec = Math.max(6, Math.min(12, it.durationSec || 10));
-          const r = await deps.runCmd([
-            'ffmpeg', '-y', '-v', 'error',
-            '-ss', '25', '-t', String(durSec),
-            '-i', track.path,
-            '-af', `afade=t=in:st=0:d=0.9,afade=t=out:st=${(durSec - 1.4).toFixed(2)}:d=1.4,loudnorm=I=-16.0:TP=-1.5:LRA=11,aresample=44100,aformat=sample_fmts=s16:channel_layouts=stereo`,
-            mWav,
-          ]);
-          if (r.code === 0) {
-            const md = await deps.probeDuration(mWav);
-            if (md > 1) {
-              wavPieces.push(mWav);
-              cursorSec += md;
-            }
-          }
-        }
+        // Mid-segment music splicing disabled: Official Omarchy Radio bumpers play between talk segments.
+        continue;
       } else if (it.kind === 'turn') {
         const pre = preRendered.get(i);
         const rawWav = pre ? pre.wav : join(workDir, `turn-${String(i).padStart(2, '0')}-raw.wav`);
