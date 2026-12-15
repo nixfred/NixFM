@@ -207,7 +207,7 @@ describe('STATION NIX-1 Season 2 (Future-Ghetto Low Earth Orbit, 500 Episodes + 
       'We are crossing Tokyo at seventeen thousand miles per hour and the signal is crystal clear.',
       'VERA:',
       'Copy that Fred, the transponder lock is holding steady.',
-      'LARRY: Station NIX One this is CAPCOM checking in from Atlanta.',
+      'LARRY: (two second delay) Station NIX One this is CAPCOM checking in from Atlanta.',
       '[MUSIC_DROP]',
       'FRED: Back live on NixFM.com after the bumper.',
     ].join('\n');
@@ -223,6 +223,11 @@ describe('STATION NIX-1 Season 2 (Future-Ghetto Low Earth Orbit, 500 Episodes + 
     if (items[1]?.kind === 'turn') {
       expect(items[1].turn.name).toBe('Vera');
       expect(items[1].turn.text).toContain('transponder lock is holding steady.');
+    }
+    expect(items[2]?.kind).toBe('turn');
+    if (items[2]?.kind === 'turn') {
+      expect(items[2].turn.text).toBe('Station NIX One this is CAPCOM checking in from Atlanta.');
+      expect(items[2].turn.text.toLowerCase()).not.toContain('two second delay');
     }
     expect(items[3]?.kind).toBe('musicDrop');
   });

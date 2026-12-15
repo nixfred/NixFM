@@ -893,6 +893,12 @@ const LEADING_CHUCKLE_RE = new RegExp(`^\\s*(?:\\(\\s*${CHUCKLE_CUE_INNER}\\s*\\
 const EXCITED_TAG_RE = new RegExp(`(?:\\(\\s*${EXCITED_CUE_INNER}\\s*\\)|\\[\\s*${EXCITED_CUE_INNER}\\s*\\]|\\*\\s*${EXCITED_CUE_INNER}\\s*\\*)`, 'gi');
 const ANY_STAGE_TAG_RE = new RegExp(`(?:\\(\\s*${GENERAL_STAGE_CUE_INNER}\\s*\\)|\\[\\s*${GENERAL_STAGE_CUE_INNER}\\s*\\]|(?<!\\*)\\*\\s*${GENERAL_STAGE_CUE_INNER}\\s*\\*(?!\\*))`, 'gi');
 const SINGLE_ADVERB_STAGE_RE = /(?:\(\s*([a-z]{4,20}ly)\s*\)|\[\s*([a-z]{4,20}ly)\s*\]|(?<!\*)\*\s*([a-z]{4,20}ly)\s*\*(?!\*))/gi;
+// Broadcast/orbital radio timing & SFX stage directions the LLM sometimes leaks verbatim
+// (e.g. "(two second delay)", "(2-second delay)", "[quindar beep]", "(radio static)", "(pause)")
+const RADIO_TIMING_STAGE_TAG_RE =
+  /(?:\([^)]{2,64}\)|\[[^\]]{2,64}\]|(?<!\*)\*[^*\n]{2,64}\*(?!\*))/g;
+const RADIO_TIMING_STAGE_KEYWORDS_RE =
+  /\b(?:(?:one|two|three|four|five|\d+)(?:\s*[-–]\s*|\s+)(?:sec(?:ond)?s?|s)\s+(?:delay|pause|gap|lag|silence)|delay|quindar|beep(?:s|ing)?|tone|static|crackle(?:s|ing)?|radio\s+(?:hiss|click|delay|pause|beep|tone|check|interference)|mic\s+(?:click|key|check|cut|static)|eva\s+(?:helmet|mic|suit)|calling\s+from\s+atlanta|over\s+radio|transmission\s+(?:delay|pause|beep)|brief\s+(?:pause|silence|delay)|long\s+(?:pause|silence|delay)|short\s+(?:pause|silence|delay)|awkward\s+(?:pause|silence)|dead\s+air|sfx)\b/i;
 
 /**
  * Strip acting/script stage directions like `(giggles)`, `(excitedly)`, `(dry laugh)`,
@@ -920,14 +926,16 @@ export function stripStageDirections(raw: string): string {
   }
 
   text = text.replace(ANY_STAGE_TAG_RE, ' ');
+  text = text.replace(RADIO_TIMING_STAGE_TAG_RE, (full) => (RADIO_TIMING_STAGE_KEYWORDS_RE.test(full) ? ' ' : full));
   text = text.replace(SINGLE_ADVERB_STAGE_RE, (full, p1?: string, p2?: string, p3?: string) => {
     const word = (p1 || p2 || p3 || '').toLowerCase();
     if (!word || NON_STAGE_LY_WORDS.has(word)) return full;
     return ' ';
   });
 
-  // Strip bare leading action words like "Groans, ..." or "Sighs dramatically, ..." or "Eyes narrowing, ..."
+  // Strip bare leading action words or leaked delay prefixes like "Two second delay, ..." / "Groans, ..."
   text = text
+    .replace(/^(?:(?:one|two|three|four|five|\d+)(?:\s*[-–]\s*|\s+)(?:sec(?:ond)?s?|s)\s+(?:radio\s+|quindar\s+|nasa\s+)?(?:delay|pause)|quindar\s+beep|radio\s+static)[,:\s–—-]+(?=[A-Za-z"'])/i, '')
     .replace(/^(?:groans|laughs|chuckles|sighs|giggles|snickers|scoffs|smirks|blinks)(?:\s+(?:dramatically|softly|quietly|nervously|heavily|loudly|dryly))?[,:\s]+(?=[A-Za-z"'])/i, '')
     .replace(/^(?:eyes\s+narrowing|rolls\s+eyes|leans\s+in|shakes\s+head|clears\s+throat)[,:\-]+\s*/i, '')
     .replace(/^(?:excitedly|sarcastically|dryly|deadpan|enthusiastically|playfully|warmly|dramatically)[,:\-]+\s*/i, '')

@@ -430,4 +430,16 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
       'Head to NixFM.com/space or NixFM.com!',
     );
   });
+
+  test('strips orbital radio timing stage directions like "(two second delay)", "(2s delay)", and "[quindar beep]" while preserving normal dialogue', () => {
+    expect(cleanDisplay('(two second delay) Station NIX-1 this is CAPCOM.')).toBe('Station NIX-1 this is CAPCOM.');
+    expect(cleanDisplay('(Two second delay) I can see you all on the monitor.')).toBe('I can see you all on the monitor.');
+    expect(cleanDisplay('(2-second radio delay) [quindar beep] Check your docking clamps.')).toBe('Check your docking clamps.');
+    expect(cleanDisplay('Two second delay, Station NIX-1 CAPCOM here.')).toBe('Station NIX-1 CAPCOM here.');
+    expect(cleanDisplay('(radio static) Hold the thruster burns (brief pause) right now.')).toBe('Hold the thruster burns right now.');
+    // Real spoken reference to the delay in normal prose must NOT be mangled!
+    expect(cleanDisplay('Larry keeps complaining through that two second delay from Atlanta.')).toBe(
+      'Larry keeps complaining through that two second delay from Atlanta.',
+    );
+  });
 });

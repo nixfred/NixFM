@@ -951,7 +951,7 @@ export async function buildNixStationSegment(
 CANONICAL TRUTH (NEVER CONTRADICT):
 - Fred Nix won a beat-up 1998 6-module space station at GSA Government Surplus Auction Lot #407 for $14,200 + shipping ("zero latency to Starlink, free -270C cooling for hex, zero HOA").
 - ALL 8 human hosts (Stuart, Marcus, Devon, Claire, Maya, Vera, Anna, Nora) AND Fred Nix are IN ORBIT right now 254 miles up at 17,500 mph aboard future-ghetto Station NIX-1!
-- ONLY SALTY LARRY got left behind in Atlanta Mission Control (CAPCOM) after missing hatch-lock by 12 seconds refusing to close 47 terminal tabs on hex. Larry communicates over a 2-second NASA Quindar delay and holds docking clamps, coffee manifests, and thruster burns hostage behind Jira tickets.
+- ONLY SALTY LARRY got left behind in Atlanta Mission Control (CAPCOM) after missing hatch-lock by 12 seconds refusing to close 47 terminal tabs on hex. The broadcast audio mixer AUTOMATICALLY inserts the real 2-second NASA Quindar radio delay and beep before every LARRY turn, so NEVER write "(two second delay)", "(2s delay)", "(beep)", or "(pause)" in the dialogue! Larry holds docking clamps, coffee manifests, and thruster burns hostage behind Jira tickets.
 - NEVER mention the old SS Omarchy cruise ship! NEVER say "broadcasting from Atlanta studio"! ALWAYS use NixFM.com as the station URL (never radio.nixfred.com)!
 - FUTURE-GHETTO AESTHETIC: ${mod.name} (${mod.vibe}). Featured prop: ${ep.futureGhettoProp}.
 - LIVE ORBITAL CLOCK: ${clock.phaseLabel} | Sector: ${clock.sector.region} (${clock.sector.relay}) | ${clock.liveCityShoutout}.
@@ -962,7 +962,7 @@ ${newsBrief ? `\nLIVE TECH / OMARCHY NEWS TO WEAVE IN:\n- Story: "${newsBrief.ti
 ${recentCb ? `\nRECENT STATION CALLBACKS:\n${recentCb}` : ''}
 
 CAST ON MIC (${slots.length} VOICES — EVERY SINGLE PERSON BELOW MUST SPEAK AT LEAST 2 TO 3 TIMES! ONLY THESE TAGS ALLOWED):
-${slots.map((s) => `- ${s.tag}: ${s.name} (${s.role})${s.evaHelmet ? ' [TRANSMITTING FROM OUTSIDE THE HULL IN AN EVA SUIT]' : ''}${s.capcomQuindar ? ' [CALLING FROM ATLANTA MISSION CONTROL ON 2s DELAY]' : ''}`).join('\n')}
+${slots.map((s) => `- ${s.tag}: ${s.name} (${s.role})${s.evaHelmet ? ' [OUTSIDE THE HULL IN AN EVA SUIT — audio mixer applies helmet EQ automatically]' : ''}${s.capcomQuindar ? ' [ATLANTA MISSION CONTROL CAPCOM — audio mixer adds the real 2s radio delay + Quindar beep automatically; NEVER write "(two second delay)" or "(beep)" in dialogue!]' : ''}`).join('\n')}
 
 FORMAT RULES:
 - Open Turn 1 naturally with "On the air from Orbit aboard Station NIX One..." naming the current flyover region (${clock.sector.region}) and ${mod.name}.
@@ -1070,8 +1070,10 @@ Write the complete spoken script now!`;
       )
       .catch(() => null);
 
-    // 3. Build 0.34s studio breath gap + Quindar beeps cache
+    // 3. Build 0.34s studio breath gap, real 1.60s CAPCOM orbital radio delay gap, + Quindar beeps cache
+    // (0.34s breath + 1.60s radio propagation delay + ~0.25s Quindar beep = authentic ~2.0s Atlanta CAPCOM lag!)
     const TURN_GAP_SEC = 0.34;
+    const CAPCOM_DELAY_SEC = 1.60;
     const gapWav = join(workDir, 'gap.wav');
     const gapRes = await deps.runCmd([
       'ffmpeg', '-y', '-v', 'error',
@@ -1081,6 +1083,16 @@ Write the complete spoken script now!`;
       gapWav,
     ]);
     const hasGapWav = gapRes.code === 0;
+
+    const capcomDelayWav = join(workDir, 'capcom-delay.wav');
+    const capcomDelayRes = await deps.runCmd([
+      'ffmpeg', '-y', '-v', 'error',
+      '-f', 'lavfi', '-i', 'anoisesrc=color=pink:amplitude=0.0018:r=44100',
+      '-t', String(CAPCOM_DELAY_SEC),
+      '-af', 'highpass=f=320,lowpass=f=2400,afade=t=in:st=0:d=0.12,afade=t=out:st=1.45:d=0.15,aformat=sample_fmts=s16:channel_layouts=stereo',
+      capcomDelayWav,
+    ]);
+    const hasCapcomDelayWav = capcomDelayRes.code === 0;
 
     const quindarIntroWav = join(workDir, 'quindar-intro.wav');
     const quindarOutroWav = join(workDir, 'quindar-outro.wav');
@@ -1170,6 +1182,10 @@ Write the complete spoken script now!`;
         if (wavPieces.length > 0 && hasGapWav) {
           wavPieces.push(gapWav);
           cursorSec += TURN_GAP_SEC;
+        }
+        if (it.turn.capcomQuindar && wavPieces.length > 0 && hasCapcomDelayWav) {
+          wavPieces.push(capcomDelayWav);
+          cursorSec += CAPCOM_DELAY_SEC;
         }
         if (it.turn.capcomQuindar && qIntroDur > 0.05) {
           wavPieces.push(quindarIntroWav);
