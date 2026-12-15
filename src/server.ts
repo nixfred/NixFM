@@ -4794,15 +4794,16 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         const pathBsideMatch = /^\/omarchy\/bside\/(\d{1,2})\/?$/.exec(path);
         const requestedTrackNum = safeTrackNumber(pathTrackMatch?.[1] || url.searchParams.get('track'));
         const requestedBsideNum = safeBsideNumber(pathBsideMatch?.[1] || url.searchParams.get('bside'));
+        const OG_CARD_VER = '20261215-nix1';
         let ogTitle = seg?.title
-          ? `ON AIR: ${seg.title} | NIX/FM 2.0`
-          : 'NIX/FM 2.0 | 100% Local-AI Broadcast Studio by Fred Nix & Larry';
-        let ogDesc = seg?.subtitle
-          ? `${seg.subtitle} · 100% Local AI on a Minisforum MS-S1 MAX in Atlanta. Live local GPU art, 9 studio friends, synced transcripts & X video clips.`
-          : '100% self-hosted local-AI broadcast studio running in Atlanta. Meet Larry the Lizard and Fred\'s 8 studio friends, watch live local GPU artwork, and ask Larry on air.';
-        let ogImage = seg?.artUrl
-          ? (/^https?:\/\//i.test(seg.artUrl) ? seg.artUrl : `${v2Origin}${seg.artUrl}`)
-          : `${v2Origin}/v2/studio-hero-default.jpg`;
+          ? `ON AIR: ${seg.title} | NIX/FM (STATION NIX-1)`
+          : 'NIX/FM | Live 24/7 Local-AI Talk Radio from STATION NIX-1';
+        let ogDesc =
+          'Season 2 aboard STATION NIX-1 in low Earth orbit (500-segment storyline). 100% local-AI voices & GPU art ($0 cloud API), live chat replies & Call In at NixFM.com.';
+        let ogImage = `${v2Origin}/v2/og-station-nix1.jpg?v=${OG_CARD_VER}`;
+        let ogImageWidth = '1200';
+        let ogImageHeight = '630';
+        let ogImageAlt = 'NIX/FM Broadcast Control Wall live from STATION NIX-1 in low Earth orbit';
         let twitterCreator = '@nixfred';
         if (wantsCh2) {
           const { lore, bsidesLore } = await getCh2Assets();
@@ -4820,20 +4821,29 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
             ogImage = /^https?:\/\//i.test(bt.coverUrl)
               ? bt.coverUrl
               : `${v2Origin}${bt.coverUrl.startsWith('/') ? '' : '/'}${bt.coverUrl}`;
+            ogImageWidth = '1280';
+            ogImageHeight = '720';
+            ogImageAlt = `${bt.title} by ${bt.artist} on NIX/FM CH 2 B-Sides`;
           } else if (tr) {
             const pad = String(tr.track).padStart(2, '0');
             const trX = extractTrackXHandle(tr);
             if (trX) twitterCreator = `@${trX}`;
             const artistMeta = trX ? `${tr.artist} (@${trX})` : tr.artist;
             ogTitle = `#${pad} ${tr.title} by ${artistMeta} | NIX/FM CH 2: Omarchy Radio Behind the Music`;
-            ogDesc = `${tr.djHook} Hosted by DJ nixfred (@nixfred). Stream 24/7 or download the full MP4 right on radio.nixfred.com.`;
+            ogDesc = `${tr.djHook} Hosted by DJ nixfred (@nixfred). Stream 24/7 or download the full MP4 right on NixFM.com.`;
             ogImage = /^https?:\/\//i.test(tr.coverUrl)
               ? tr.coverUrl
               : `${v2Origin}${tr.coverUrl.startsWith('/') ? '' : '/'}${tr.coverUrl}`;
+            ogImageWidth = '1280';
+            ogImageHeight = '720';
+            ogImageAlt = `${tr.title} by ${tr.artist} on NIX/FM CH 2 Omarchy Radio`;
           } else {
             ogTitle = `NIX/FM CH 2: Official Omarchy Radio (${totalTr} to 1) + ${totalBs} B-Sides | Hosted by DJ nixfred`;
             ogDesc = `All ${totalTr} Official Omarchy Radio countdown hits PLUS ${totalBs} NIX/FM B-Sides community songs with DJ intros, custom cover art, and free downloadable MP4s. Hosted by @nixfred.`;
             ogImage = `${v2Origin}/art/bumper-cover-01.jpg`;
+            ogImageWidth = '1280';
+            ogImageHeight = '720';
+            ogImageAlt = 'NIX/FM CH 2 Official Omarchy Radio';
           }
         } else if (seg) {
           const segX = extractStoryXHandle({ title: seg.title, subtitle: seg.subtitle, sourceUrl: seg.sourceUrl, lines: seg.lines });
@@ -4856,14 +4866,20 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           `<meta property="og:title" content="${escMeta(ogTitle)}">`,
           `<meta property="og:description" content="${escMeta(ogDesc)}">`,
           `<meta property="og:image" content="${escMeta(ogImage)}">`,
+          `<meta property="og:image:secure_url" content="${escMeta(ogImage)}">`,
+          `<meta property="og:image:type" content="image/jpeg">`,
+          `<meta property="og:image:width" content="${ogImageWidth}">`,
+          `<meta property="og:image:height" content="${ogImageHeight}">`,
+          `<meta property="og:image:alt" content="${escMeta(ogImageAlt)}">`,
           `<meta name="twitter:card" content="summary_large_image">`,
           `<meta name="twitter:site" content="@nixfred">`,
           `<meta name="twitter:creator" content="${escMeta(twitterCreator)}">`,
           `<meta name="twitter:title" content="${escMeta(ogTitle)}">`,
           `<meta name="twitter:description" content="${escMeta(ogDesc)}">`,
           `<meta name="twitter:image" content="${escMeta(ogImage)}">`,
+          `<meta name="twitter:image:alt" content="${escMeta(ogImageAlt)}">`,
         ].join('\n');
-        const noscriptSummary = `<noscript><main style="max-width:780px;margin:2rem auto;padding:1.5rem;font-family:system-ui,sans-serif;color:#e9f2f9;background:#0a121b"><h1>NIX/FM 2.0 — 100% Local-AI 24/7 Broadcast Studio</h1><p>Self-hosted autonomous AI talk radio built by Fred Nix (@nixfred) and Larry in Atlanta, GA. Zero cloud LLM, TTS, or image spend: Ollama qwen3-coder:30b + MOSS-Image artwork run locally on a Minisforum MS-S1 MAX (AMD Radeon 8060S, 128 GB unified memory), paired with Kyutai PocketTTS (21 human voices) + Kokoro-82M + Icecast/Liquidsoap on Proxmox VM 130.</p><p><strong>Now Playing:</strong> ${escMeta(seg?.title || 'Live 24/7 rotation')}</p><ul><li><a href="/library">Public Broadcast Library (saved full specials &amp; MP4 clips)</a></li><li><a href="/performance">Hex Silicon Performance Cockpit</a></li><li><a href="/llms.txt">Full Machine-Readable Station Guide (/llms.txt)</a></li><li><a href="/api/now-playing">Live Now Playing JSON API</a></li></ul></main></noscript>`;
+        const noscriptSummary = `<noscript><main style="max-width:780px;margin:2rem auto;padding:1.5rem;font-family:system-ui,sans-serif;color:#e9f2f9;background:#0a121b"><h1>NIX/FM — 100% Local-AI 24/7 Broadcast Studio (STATION NIX-1)</h1><p>Self-hosted autonomous AI talk radio built by Fred Nix (@nixfred) and Larry. Season 2 broadcasts 24/7 from low Earth orbit aboard STATION NIX-1 with 100% local GPU voices (Qwen3-TTS) and local GPU artwork (MOSS-Image) on a Minisforum MS-S1 MAX.</p><p><strong>Now Playing:</strong> ${escMeta(seg?.title || 'Live 24/7 rotation')}</p><ul><li><a href="/library">Public Broadcast Library (saved full specials &amp; MP4 clips)</a></li><li><a href="/performance">Hex Silicon Performance Cockpit</a></li><li><a href="/llms.txt">Full Machine-Readable Station Guide (/llms.txt)</a></li><li><a href="/api/now-playing">Live Now Playing JSON API</a></li></ul></main></noscript>`;
         const resHeaders: Record<string, string> = {
           'Content-Type': 'text/html; charset=utf-8',
           'Cache-Control': 'no-cache, no-store, must-revalidate',
@@ -4878,8 +4894,13 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         if (teslaDecision.setCookie) {
           resHeaders['Set-Cookie'] = teslaDecision.setCookie;
         }
+        // Inject OG/Twitter meta tags right after </title> (~200 bytes into HTML) so Twitterbot/1.0
+        // (which truncates HTML reads at ~64 KB!) ALWAYS parses og:image before the inline <style> block!
+        const withOgHead = /<\/title>/i.test(html)
+          ? html.replace(/<\/title>/i, (m) => `${m}\n${ogTags}`)
+          : html.replace('</head>', `${ogTags}\n</head>`);
         return new Response(
-          html.replace('</head>', `${ogTags}\n</head>`).replace('<body>', `<body>\n${noscriptSummary}`),
+          withOgHead.replace('<body>', `<body>\n${noscriptSummary}`),
           { headers: resHeaders },
         );
       } catch {

@@ -237,5 +237,10 @@ describe('NIX/FM /new Broadcast Transmission Monitor preview', () => {
     expect(html).toContain("String(n).replace(/\\s*\\([^)]*\\)/g, '').trim()");
     expect(html).toContain('overflow-wrap: anywhere;');
     expect(html).toContain('if (activeBottom > targetTop + paneH - 12)');
+
+    // 4. OpenGraph / X sharesheet card injects right after </title> (well inside Twitterbot's 64 KB cap!)
+    expect(serverSrc).toContain('/v2/og-station-nix1.jpg?v=');
+    expect(serverSrc).toContain('html.replace(/<\\/title>/i');
+    expect(Buffer.byteLength(html.slice(0, html.indexOf('</title>')), 'utf8')).toBeLessThan(2048);
   });
 });
