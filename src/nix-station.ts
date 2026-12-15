@@ -617,6 +617,38 @@ const ORBITAL_HUMAN_HOST_KEYS: StationHostKey[] = [
   'nora',
 ];
 
+export const LARRY_CAPCOM_GRIEVANCES: readonly string[] = [
+  'arguing with Georgia Power because the backyard tracking dish tripped the garage breaker during a pass',
+  'babysitting Freya the dog on the Atlanta porch while she stares up at the sky wondering where Fred went',
+  'watching I-285 rush-hour traffic crawl outside the window while the crew brags about doing 17,500 mph with zero red lights',
+  'fighting an expired TLS certificate on the Peachtree ground-relay dish right before an orbital handover',
+  'explaining to the Atlanta HOA why a nine-foot surplus S-band tracking dish is bolted to the back deck',
+  'signing for three surprise pallets of freeze-dried espresso pouches from a very confused Atlanta delivery driver',
+  'replacing a screaming 40mm rack fan in the Atlanta closet while the crew complains about centrifuge bass shakers',
+  'tracking the station ground-track from a booth at an Atlanta Waffle House over scattered-smothered hashbrowns',
+  'blocking the crew from ordering a second Velcro-mounted air fryer on the station expense card',
+  'scraping thick yellow Georgia pine pollen off the backyard satellite dish because it tanked the S-band SNR by 4 dB',
+  'getting paged by Grafana because someone in orbit plugged a space heater into the UPS telemetry bus',
+  'sitting on FAA hold music explaining why a 1998 surplus space station is broadcasting Omarchy Linux hot takes over Europe',
+  'untangling ninety feet of yellow Cat6a patch cables in the Atlanta Mission Control garage',
+  'waiting on a stubborn kernel rebuild on the ground-station Pi while the crew demands instant failover',
+  'arguing with a rideshare launch broker after the snack resupply pod got bumped behind a weather satellite',
+  'watching a Georgia thunderstorm add 180 milliseconds of rain-fade jitter to the Atlanta uplink dish',
+  'auditing the orbital power budget because somebody left the centrifuge party LEDs running through three straight eclipses',
+  'fixing a squeaky azimuth rotor on the backyard antenna mount with WD-40 and channel locks',
+  'reviewing the crew\'s deeply questionable duct-tape patch schematic for Bulkhead 7B with zero safety sign-off',
+  'dealing with a surprise Cape Canaveral customs invoice for one lightly scorched surplus orbital microwave',
+  'babysitting the Atlanta UPS battery runtime during a Georgia brownout while nobody in orbit sends sympathy',
+  'nursing a 2014 ThinkPad ground console through an SSH drop across the South Atlantic Anomaly',
+  'staring at eight empty studio microphone arms in Atlanta while the crew flexes sixteen orbital sunrises a day',
+  'swapping a flaky SFP+ fiber transceiver on the Atlanta ground switch while getting zero thank-you cards from orbit',
+] as const;
+
+export function pickLarryCapcomGrievance(epNum: number, orbitCycle = 1): string {
+  const idx = Math.abs(Math.floor(epNum) + Math.floor(orbitCycle - 1) * 7) % LARRY_CAPCOM_GRIEVANCES.length;
+  return LARRY_CAPCOM_GRIEVANCES[idx]!;
+}
+
 // Balanced 7-step cadence across 1, 2, and 3 other voices alongside Fred (~29% duo, ~43% trio, ~29% 4-way)
 const OTHER_SPEAKER_COUNT_CADENCE = [2, 3, 1, 2, 3, 2, 1] as const;
 
@@ -945,13 +977,15 @@ export async function buildNixStationSegment(
       .join('\n');
 
     const turnRange = slots.length >= 4 ? '15 to 17' : slots.length === 3 ? '13 to 15' : '11 to 13';
+    const larryGrievance = pickLarryCapcomGrievance(ep.epNum, sched.orbitCycle);
 
     const system = `You are writing an awesome, laugh-out-loud, technically grounded live radio broadcast for NIX/FM Season 2: "STATION NIX-1 — FUTURE GHETTO IN LOW EARTH ORBIT" (NixFM.com)!
 
 CANONICAL TRUTH (NEVER CONTRADICT):
 - Fred Nix won a beat-up 1998 6-module space station at GSA Government Surplus Auction Lot #407 for $14,200 + shipping ("zero latency to Starlink, free -270C cooling for hex, zero HOA").
 - ALL 8 human hosts (Stuart, Marcus, Devon, Claire, Maya, Vera, Anna, Nora) AND Fred Nix are IN ORBIT right now 254 miles up at 17,500 mph aboard future-ghetto Station NIX-1!
-- ONLY SALTY LARRY got left behind in Atlanta Mission Control (CAPCOM) after missing hatch-lock by 12 seconds refusing to close 47 terminal tabs on hex. The broadcast audio mixer AUTOMATICALLY inserts the real 2-second NASA Quindar radio delay and beep before every LARRY turn, so NEVER write "(two second delay)", "(2s delay)", "(beep)", or "(pause)" in the dialogue! Larry holds docking clamps, coffee manifests, and thruster burns hostage behind Jira tickets.
+- ONLY SALTY LARRY got stuck alone in Atlanta Mission Control (CAPCOM) running the ground relay after missing launch hatch-lock. The broadcast audio mixer AUTOMATICALLY inserts the real 2-second NASA Quindar radio delay and beep before every LARRY turn, so NEVER write "(two second delay)", "(2s delay)", "(beep)", or "(pause)" in the dialogue!
+- FRESH LARRY CAPCOM ANGLE FOR THIS EPISODE ONLY: Tonight Larry is salty about ${larryGrievance}. NEVER reuse the stale "47 browser tabs" / "47 terminal tabs" / "coffee manifest" / "docking clamps" clichés! Keep Larry's Atlanta ground-control complaints fresh, witty, and varied!
 - NEVER mention the old SS Omarchy cruise ship! NEVER say "broadcasting from Atlanta studio"! ALWAYS use NixFM.com as the station URL (never radio.nixfred.com)!
 - FUTURE-GHETTO AESTHETIC: ${mod.name} (${mod.vibe}). Featured prop: ${ep.futureGhettoProp}.
 - LIVE ORBITAL CLOCK: ${clock.phaseLabel} | Sector: ${clock.sector.region} (${clock.sector.relay}) | ${clock.liveCityShoutout}.

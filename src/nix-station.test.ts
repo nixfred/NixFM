@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { scrubFredProfanity } from './fred-voice.ts';
 import {
+  LARRY_CAPCOM_GRIEVANCES,
   STATION_ARCS,
   STATION_EPISODES,
   STATION_MODULES,
@@ -13,6 +14,7 @@ import {
   getOrbitalClockContext,
   isNixStationSeason2Enabled,
   parseStationScript,
+  pickLarryCapcomGrievance,
   selectStationSegmentCast,
 } from './nix-station.ts';
 import { STATION_PREMIERE_SCRIPTS } from './nix-station-premiere.ts';
@@ -230,5 +232,20 @@ describe('STATION NIX-1 Season 2 (Future-Ghetto Low Earth Orbit, 500 Episodes + 
       expect(items[2].turn.text.toLowerCase()).not.toContain('two second delay');
     }
     expect(items[3]?.kind).toBe('musicDrop');
+  });
+
+  test('LARRY_CAPCOM_GRIEVANCES rotates 24 distinct Atlanta Mission Control angles with zero 47-tabs cliché repeats', () => {
+    expect(LARRY_CAPCOM_GRIEVANCES.length).toBeGreaterThanOrEqual(20);
+    const seen = new Set<string>();
+    for (let ep = 1; ep <= LARRY_CAPCOM_GRIEVANCES.length; ep++) {
+      const g = pickLarryCapcomGrievance(ep, 1);
+      expect(g.toLowerCase()).not.toContain('47');
+      expect(g.toLowerCase()).not.toContain('browser tab');
+      expect(g.toLowerCase()).not.toContain('terminal tab');
+      seen.add(g);
+    }
+    expect(seen.size).toBe(LARRY_CAPCOM_GRIEVANCES.length);
+    // Orbit Cycle 2 rotates offset so same episode number gets a fresh grievance
+    expect(pickLarryCapcomGrievance(15, 2)).not.toBe(pickLarryCapcomGrievance(15, 1));
   });
 });
