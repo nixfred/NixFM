@@ -264,7 +264,7 @@ export const CORE_CAST_PROFILES: CastProfile[] = [
 export const FRED_CAST_PROFILE: CastProfile = {
   id: 'fred',
   name: 'Fred',
-  voice: 'eleven_v4',
+  voice: 'hex_qwen3_0.6b',
   gender: 'M',
   role: 'Founder & Permanent Co-Host · Aboard the SS Omarchy',
   tagline: 'AI Infrastructure Architect sailing the Never-Ending Omarchy World Cruise every other segment (while Larry guards hex alone in Atlanta).',

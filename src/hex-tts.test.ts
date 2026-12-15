@@ -1,0 +1,126 @@
+import { afterEach, describe, expect, test } from 'bun:test';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  isHexTtsEnabled,
+  isHexTtsVoice,
+  prepareTextForHexTts,
+  synthesizeHexTtsBatch,
+  synthesizeHexTtsTurn,
+} from './hex-tts.ts';
+
+const cleanups: Array<() => Promise<void> | void> = [];
+
+afterEach(async () => {
+  while (cleanups.length > 0) {
+    await cleanups.pop()!();
+  }
+});
+
+describe('hex-tts local GPU Qwen3-TTS routing & batching', () => {
+  test('routes all 10 locked core cast voices to hex-tts while keeping cruise/atl guest voices on local CPU', () => {
+    for (const v of [
+      'fred_elevenlabs',
+      'stuart_bell',
+      'am_eric',
+      'jean',
+      'paul',
+      'fantine',
+      'cosette',
+      'vera',
+      'anna',
+      'eponine',
+    ]) {
+      expect(isHexTtsVoice(v)).toBe(true);
+    }
+    expect(isHexTtsVoice('cruise_tokyo_f')).toBe(false);
+    expect(isHexTtsVoice('cruise_dj_hype')).toBe(false);
+    expect(isHexTtsVoice('atl_barista_f')).toBe(false);
+    expect(isHexTtsEnabled({})).toBe(true);
+    expect(isHexTtsEnabled({ HEX_TTS_ENABLED: '0' })).toBe(false);
+  });
+
+  test('prepares clean neural pronunciation and enforces Fred zero-profanity + first-person', () => {
+    const fredLine = prepareTextForHexTts('Fred thinks this damn WiFi on the SS Omarchy is awesome on NIX/FM!', 'fred_elevenlabs');
+    expect(fredLine.toLowerCase()).not.toContain('damn');
+    expect(fredLine).toContain('I think');
+    expect(fredLine.toLowerCase()).toContain('omartchi');
+    expect(fredLine).toContain('Wi-Fi');
+    expect(fredLine).toContain('Nix F M');
+
+    const stuartLine = prepareTextForHexTts('Welcome to NIX/FM on the SS Omarchy!', 'stuart_bell');
+    expect(stuartLine.toLowerCase()).toContain('omartchi');
+    expect(stuartLine).toContain('Nix F M');
+  });
+
+  test('synthesizes single turn via /speak and batches multi-turn episodes via /speak-batch with clean fallback', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'nixfm-hex-tts-'));
+    cleanups.push(() => rm(dir, { recursive: true, force: true }));
+
+    const fakeWav = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(2048, 7)]);
+    let batchRequests = 0;
+    const srv = Bun.serve({
+      port: 0,
+      async fetch(req) {
+        const u = new URL(req.url);
+        if (u.pathname === '/speak') {
+          return new Response(fakeWav, { headers: { 'Content-Type': 'audio/wav' } });
+        }
+        if (u.pathname === '/speak-batch') {
+          batchRequests += 1;
+          const body = (await req.json()) as { items: Array<{ voice: string; text: string }> };
+          return Response.json({
+            ok: true,
+            results: body.items.map((_, i) => ({
+              index: i,
+              wavBase64: fakeWav.toString('base64'),
+              durationSec: 4.5 + i,
+            })),
+          });
+        }
+        return new Response('not found', { status: 404 });
+      },
+    });
+    cleanups.push(() => srv.stop(true));
+    const url = `http://127.0.0.1:${srv.port}`;
+
+    // 1. Single /speak
+    const singleOut = join(dir, 'single.wav');
+    const singleDur = await synthesizeHexTtsTurn('Hello NIX/FM!', 'am_eric', singleOut, {
+      url,
+      probeDuration: async () => 3.25,
+    });
+    expect(singleDur).toBe(3.25);
+    expect((await readFile(singleOut)).byteLength).toBe(fakeWav.byteLength);
+
+    // 2. Batched /speak-batch skips non-hex voices cleanly and writes eligible turns in order
+    const out0 = join(dir, 't0.wav');
+    const out1 = join(dir, 't1.wav');
+    const out2 = join(dir, 't2.wav');
+    const map = await synthesizeHexTtsBatch(
+      [
+        { text: 'Welcome aboard!', voice: 'stuart_bell', outWav: out0 },
+        { text: 'Local guest line!', voice: 'cruise_tokyo_f', outWav: out1 },
+        { text: 'Glad to be here!', voice: 'fred_elevenlabs', outWav: out2 },
+      ],
+      { url },
+    );
+    expect(batchRequests).toBe(1);
+    expect(map.get(0)).toBe(4.5);
+    expect(map.has(1)).toBe(false);
+    expect(map.get(2)).toBe(5.5);
+    expect((await readFile(out0)).byteLength).toBe(fakeWav.byteLength);
+    expect((await readFile(out2)).byteLength).toBe(fakeWav.byteLength);
+
+    // 3. Unreachable server returns empty map cleanly without throwing
+    const failMap = await synthesizeHexTtsBatch(
+      [
+        { text: 'Turn 1', voice: 'am_eric', outWav: join(dir, 'f0.wav') },
+        { text: 'Turn 2', voice: 'cosette', outWav: join(dir, 'f1.wav') },
+      ],
+      { url: 'http://127.0.0.1:1', timeoutMs: 500 },
+    );
+    expect(failMap.size).toBe(0);
+  });
+});

@@ -1,0 +1,121 @@
+[
+  {
+    "id": "fred",
+    "aliases": [
+      "fred_elevenlabs",
+      "fred"
+    ],
+    "model": "0.6B",
+    "pick": "FRED=C",
+    "desc": "Fred 7.1s Dry Cruise Ref (0.6B-Base)",
+    "wav": "/opt/hex-tts/cast-seeds/fred.wav",
+    "text": "It is technically much later than that for those of us actually awake on deck, but we will take the sunny weather as a win."
+  },
+  {
+    "id": "stuart",
+    "aliases": [
+      "stuart_bell",
+      "stuart"
+    ],
+    "model": "1.7B",
+    "pick": "STUART=A",
+    "desc": "VCTK p227 (English/Cumbria, age 38)",
+    "wav": "/opt/hex-tts/cast-seeds/stuart.wav",
+    "text": "She can scoop these things into three red bags, and we will go meet her Wednesday at the train station."
+  },
+  {
+    "id": "larry",
+    "aliases": [
+      "am_eric",
+      "larry",
+      "larry_cloned"
+    ],
+    "model": "1.7B",
+    "pick": "LARRY=A",
+    "desc": "Studio Actor Ryan (Native EN)",
+    "wav": "/opt/hex-tts/cast-seeds/larry.wav",
+    "text": "Yeah, must be nice watching the harbor in Reykjavik while I sit back here keeping hex cool and making sure both streams never drop."
+  },
+  {
+    "id": "marcus",
+    "aliases": [
+      "jean",
+      "marcus"
+    ],
+    "model": "1.7B",
+    "pick": "MARCUS=A",
+    "desc": "Expresso ex03 (48kHz US Conversational)",
+    "wav": "/opt/hex-tts/cast-seeds/marcus.wav",
+    "text": "You're not friends with the same kind of people that Andy and I are friends with."
+  },
+  {
+    "id": "devon",
+    "aliases": [
+      "paul",
+      "devon"
+    ],
+    "model": "1.7B",
+    "pick": "DEVON=A",
+    "desc": "LibriTTS-R 1188 (100Hz US Studio)",
+    "wav": "/opt/hex-tts/cast-seeds/devon.wav",
+    "text": "But in this vignette, copied from Turner, you have the two principles brought out perfectly."
+  },
+  {
+    "id": "claire",
+    "aliases": [
+      "fantine",
+      "claire"
+    ],
+    "model": "1.7B",
+    "pick": "CLAIRE=B",
+    "desc": "LibriTTS-R 3570 (190Hz US Studio)",
+    "wav": "/opt/hex-tts/cast-seeds/claire.wav",
+    "text": "Both are methods of demonstrating the possession of wealth, and the two are conventionally accepted as equivalents."
+  },
+  {
+    "id": "maya",
+    "aliases": [
+      "cosette",
+      "maya"
+    ],
+    "model": "1.7B",
+    "pick": "MAYA=A",
+    "desc": "Expresso ex04 (48kHz US Conversational)",
+    "wav": "/opt/hex-tts/cast-seeds/maya.wav",
+    "text": "Take six hours and two minutes off your fourteen hour and twenty seven minute timer, right?"
+  },
+  {
+    "id": "vera",
+    "aliases": [
+      "vera"
+    ],
+    "model": "1.7B",
+    "pick": "VERA=A",
+    "desc": "LibriTTS-R 5142 (198Hz US Studio)",
+    "wav": "/opt/hex-tts/cast-seeds/vera.wav",
+    "text": "They set up a crane over the fire and hung the pot upon it, and we sat and watched it boil while we joked."
+  },
+  {
+    "id": "anna",
+    "aliases": [
+      "anna"
+    ],
+    "model": "1.7B",
+    "pick": "ANNA=C",
+    "desc": "LibriTTS-R 5683 (210Hz US Studio)",
+    "wav": "/opt/hex-tts/cast-seeds/anna.wav",
+    "text": "There was something evil and shrinking in his aspect, which I felt with a sort of chill, like the commencing fascination of a serpent."
+  },
+  {
+    "id": "nora",
+    "aliases": [
+      "eponine",
+      "nora"
+    ],
+    "model": "1.7B",
+    "pick": "NORA=C",
+    "desc": "LibriTTS-R 3575 (194Hz US Studio)",
+    "wav": "/opt/hex-tts/cast-seeds/nora.wav",
+    "text": "mr t himself had been much abroad, both on business and to see the great continental galleries of paintings."
+  }
+]

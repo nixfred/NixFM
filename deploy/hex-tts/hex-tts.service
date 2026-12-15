@@ -1,0 +1,23 @@
+[Unit]
+Description=NIX/FM Local GPU Broadcast TTS Server (Qwen3-TTS 1.7B + 0.6B, ROCm)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+SupplementaryGroups=render video
+WorkingDirectory=/opt/hex-tts
+Environment=HF_HOME=/opt/hex-tts/models
+Environment=TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1
+Environment=PYTHONUNBUFFERED=1
+Environment=HEX_TTS_HOST=0.0.0.0
+Environment=HEX_TTS_PORT=8885
+Environment=HEX_TTS_MAX_BATCH=5
+ExecStart=/opt/hex-tts/venv/bin/python /opt/hex-tts/server.py
+Restart=on-failure
+RestartSec=5
+OOMScoreAdjust=550
+
+[Install]
+WantedBy=multi-user.target

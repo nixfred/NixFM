@@ -707,6 +707,7 @@ export interface OmarchyCruiseDeps {
   hostVoices: CruiseHostVoiceMap;
   ollamaChat: FactCheckLlmFn;
   synthesizeTurn: (text: string, voice: string, outWav: string) => Promise<number>;
+  synthesizeTurnsBatch?: (items: Array<{ text: string; voice: string; outWav: string }>) => Promise<Map<number, number>>;
   probeDuration: (filePath: string) => Promise<number>;
   runCmd: (args: string[]) => Promise<{ code: number; stdout: string; stderr: string }>;
   scrubPrices: (text: string) => string;
@@ -1327,7 +1328,33 @@ export async function buildOmarchyCruiseSegment(
     ]);
     const hasGapWav = gapRes.code === 0;
 
-    for (const item of items) {
+    // Pre-batch all hex-tts-eligible turns (Fred + all 9 core hosts) in ONE GPU call (~0.52x RTF!)
+    const cruiseBatchJobs: Array<{ itemIdx: number; text: string; voice: string; outWav: string }> = [];
+    for (let idx = 0; idx < items.length; idx++) {
+      const it = items[idx]!;
+      if (it.kind === 'turn') {
+        const turnText = isFredVoice(it.turn.voice) ? sanitizeFredSpokenLine(it.turn.text) : it.turn.text;
+        cruiseBatchJobs.push({
+          itemIdx: idx,
+          text: turnText,
+          voice: it.turn.voice,
+          outWav: join(workDir, `cruise-batch-${String(idx).padStart(3, '0')}.wav`),
+        });
+      }
+    }
+    const cruiseBatched = deps.synthesizeTurnsBatch
+      ? await deps.synthesizeTurnsBatch(cruiseBatchJobs)
+      : new Map<number, number>();
+    const cruisePreByItem = new Map<number, { wav: string; dur: number }>();
+    for (let j = 0; j < cruiseBatchJobs.length; j++) {
+      const d = cruiseBatched.get(j);
+      if (d && d > 0.1) {
+        cruisePreByItem.set(cruiseBatchJobs[j]!.itemIdx, { wav: cruiseBatchJobs[j]!.outWav, dur: d });
+      }
+    }
+
+    for (let itemIdx = 0; itemIdx < items.length; itemIdx++) {
+      const item = items[itemIdx]!;
       if (item.kind === 'music' && musicTrack) {
         const musicWav = join(workDir, `piece-${String(pieceIdx++).padStart(3, '0')}-music.wav`);
         const clipRes = await deps.runCmd([
@@ -1354,9 +1381,10 @@ export async function buildOmarchyCruiseSegment(
         continue;
       }
       if (item.kind !== 'turn') continue;
-      const wavPath = join(workDir, `piece-${String(pieceIdx++).padStart(3, '0')}.wav`);
+      const pre = cruisePreByItem.get(itemIdx);
+      const wavPath = pre ? pre.wav : join(workDir, `piece-${String(pieceIdx++).padStart(3, '0')}.wav`);
       const turnText = isFredVoice(item.turn.voice) ? sanitizeFredSpokenLine(item.turn.text) : item.turn.text;
-      const dur = await deps.synthesizeTurn(turnText, item.turn.voice, wavPath);
+      const dur = pre ? pre.dur : await deps.synthesizeTurn(turnText, item.turn.voice, wavPath);
       if (dur > 0.1) {
         const normWav = join(workDir, `piece-${String(pieceIdx++).padStart(3, '0')}-st.wav`);
         // Apply per-voice studio booth EQ + Kokoro de-buzz smoothing + subtle stereo console panning

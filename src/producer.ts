@@ -105,6 +105,13 @@ import {
   sanitizeFredSpokenLine,
   synthesizeFredElevenLabsWav,
 } from './fred-voice.ts';
+import {
+  isHexTtsEnabled,
+  isHexTtsVoice,
+  synthesizeHexTtsBatch,
+  synthesizeHexTtsTurn,
+  type HexTtsBatchItem,
+} from './hex-tts.ts';
 import { buildTakeoverSegment, TakeoverScheduler, type TakeoverDeps, type TakeoverFormat } from './takeover.ts';
 import {
   applyDeterministicFactFallback,
@@ -881,13 +888,25 @@ async function synthesizeTurn(text: string, voice: string, outWav: string): Prom
   if (safeTurn.patchedCount > 0) {
     console.warn(`[fact-check-tts-guard] patched last-line canonical error (${safeTurn.patchedCodes.join(', ')})`);
   }
-  // Route Fred Nix's on-air crew turns straight through his real ElevenLabs v4 CH2 DJ cloned voice!
+  // Primary 100% local GPU TTS on hex (ai CT 300 :8885 — Qwen3-TTS 1.7B + 0.6B, $0/mo, zero cloud credits!)
+  if (isHexTtsEnabled() && isHexTtsVoice(voice)) {
+    try {
+      return await synthesizeHexTtsTurn(safeText, voice, outWav, { probeDuration });
+    } catch (err) {
+      console.warn(`[hex-tts] single-turn failed for ${voice} (${err instanceof Error ? err.message : String(err)}); falling back locally`);
+    }
+  }
+  // ElevenLabs fallback for Fred ONLY if explicitly opted in via HEX_TTS_FRED_ELEVENLABS_FALLBACK=1
+  // (protects remaining Creator credits from silently draining if hex-tts restarts!)
   if (isFredVoice(voice)) {
-    return await synthesizeFredElevenLabsWav(safeText, outWav, {
-      runCmd,
-      probeDuration,
-      stateDir: STATE_DIR,
-    });
+    if (process.env.HEX_TTS_FRED_ELEVENLABS_FALLBACK === '1') {
+      return await synthesizeFredElevenLabsWav(safeText, outWav, {
+        runCmd,
+        probeDuration,
+        stateDir: STATE_DIR,
+      });
+    }
+    voice = 'jean';
   }
   const spoken = prepareForTts(safeText, voice);
   const temp = pickProsodyTemp(safeText);
@@ -904,6 +923,17 @@ async function synthesizeTurn(text: string, voice: string, outWav: string): Prom
   if (wavBytes.byteLength < 1000) throw new Error('TTS returned empty audio');
   await writeFile(outWav, wavBytes);
   return await probeDuration(outWav);
+}
+
+async function synthesizeTurnsBatch(items: HexTtsBatchItem[]): Promise<Map<number, number>> {
+  // Apply last-line deterministic fact guard across batched turns too
+  const guardedItems = items.map((it) => {
+    const safeTurn = applyDeterministicFactFallback([
+      { speaker: it.voice === LARRY_GUEST_VOICE ? 'Larry' : 'host', name: it.voice === LARRY_GUEST_VOICE ? 'Larry' : 'Host', text: it.text },
+    ]);
+    return { ...it, text: safeTurn.turns[0]?.text || cleanStrayQuotes(it.text) };
+  });
+  return await synthesizeHexTtsBatch(guardedItems, { probeDuration });
 }
 
 function escapeRe(s: string): string {
@@ -1155,7 +1185,30 @@ async function stitchSpokenMp3Inner(
       }
     }
   }
-  void setPipelineStage('voicing', `Synthesizing ${totalTurns} voice turns + painting local GPU art...`);
+  void setPipelineStage('voicing', `Synthesizing ${totalTurns} voice turns on hex GPU + painting local GPU art...`);
+
+  // Pre-batch all hex-tts-eligible turns in ONE GPU pass (~0.52x RTF on Radeon 8060S!)
+  const stitchBatchJobs: Array<{ itemIdx: number; text: string; voice: string; outWav: string }> = [];
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i]!;
+    if (it.kind === 'turn') {
+      const safeTurnText = isFredVoice(it.voice) ? sanitizeFredSpokenLine(it.text) : it.text;
+      stitchBatchJobs.push({
+        itemIdx: i,
+        text: safeTurnText,
+        voice: it.voice,
+        outWav: join(workDir, `turn-batch-${String(i).padStart(2, '0')}.wav`),
+      });
+    }
+  }
+  const prebatchedByJob = await synthesizeTurnsBatch(stitchBatchJobs);
+  const prebatchedByItem = new Map<number, { wav: string; dur: number }>();
+  for (let j = 0; j < stitchBatchJobs.length; j++) {
+    const dur = prebatchedByJob.get(j);
+    if (dur && dur > 0.1) {
+      prebatchedByItem.set(stitchBatchJobs[j]!.itemIdx, { wav: stitchBatchJobs[j]!.outWav, dur });
+    }
+  }
 
   for (let i = 0; i < items.length; i++) {
     const it = items[i]!;
@@ -1210,12 +1263,13 @@ async function stitchSpokenMp3Inner(
       continue;
     }
 
-    const turnMono = join(workDir, `turn-mono-${String(turnIdx).padStart(2, '0')}.wav`);
+    const pre = prebatchedByItem.get(i);
+    const turnMono = pre ? pre.wav : join(workDir, `turn-mono-${String(turnIdx).padStart(2, '0')}.wav`);
     const turnStereo = join(workDir, `turn-${String(turnIdx++).padStart(2, '0')}.wav`);
     // Permanent standing rules: Fred Nix NEVER curses on air and ALWAYS speaks in first person!
     const safeTurnText = isFredVoice(it.voice) ? sanitizeFredSpokenLine(it.text) : it.text;
     void setPipelineStage('voicing', `Voicing ${it.name} (${turnIdx}/${totalTurns}) + local GPU art...`);
-    const dur = await synthesizeTurn(safeTurnText, it.voice, turnMono);
+    const dur = pre ? pre.dur : await synthesizeTurn(safeTurnText, it.voice, turnMono);
     // Subtle stereo studio console panning (Host 1 -10% L, Host 2 +10% R) + per-host Shure SM7B/RE20 booth EQ
     const panFilter =
       it.speaker === 'host1'
@@ -3366,6 +3420,7 @@ async function main() {
     timeOffsetMin: TIME_OFFSET_MIN,
     ollamaChat,
     synthesizeTurn,
+    synthesizeTurnsBatch,
     probeDuration,
     runCmd,
     scrubPrices,
@@ -3379,6 +3434,7 @@ async function main() {
     timeOffsetMin: TIME_OFFSET_MIN,
     ollamaChat,
     synthesizeTurn,
+    synthesizeTurnsBatch,
     probeDuration,
     runCmd,
     generateArt: (req) => artEngine.generateSegmentArt(req, ollamaChat),
@@ -3422,6 +3478,7 @@ async function main() {
     larryVoice: LARRY_GUEST_VOICE,
     ollamaChat,
     synthesizeTurn,
+    synthesizeTurnsBatch,
     probeDuration,
     runCmd,
     fetchLiveHeadline: () => harvester.nextLiveHeadlineForHotTake(),
@@ -3450,6 +3507,7 @@ async function main() {
     larryVoice: LARRY_GUEST_VOICE,
     ollamaChat,
     synthesizeTurn,
+    synthesizeTurnsBatch,
     probeDuration,
     runCmd,
     scrubPrices,
@@ -3467,6 +3525,7 @@ async function main() {
     hostVoices: cruiseHostVoices,
     ollamaChat,
     synthesizeTurn,
+    synthesizeTurnsBatch,
     probeDuration,
     runCmd,
     scrubPrices,
