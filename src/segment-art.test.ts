@@ -10,6 +10,8 @@ import {
   isCruiseArtThemeActive,
   isPermanentArtId,
   isSpaceStationArtThemeActive,
+  ORBITAL_CAMERA_SHOTS,
+  pickOrbitalCameraShot,
   SegmentArtEngine,
   shouldScrapeSourceArt,
   shouldYieldMossToStudio,
@@ -204,5 +206,13 @@ describe('permanent bumper album cover cache', () => {
     expect(prompt.toLowerCase()).not.toContain('corkboard');
     expect(prompt.toLowerCase()).not.toContain('office');
     expect(prompt.toLowerCase()).not.toContain('teak');
+
+    // Consecutive even talk segment IDs (020032, 020034, 020036...) must rotate across ALL 16 distinct shots!
+    const seenShots = new Set<string>();
+    for (let i = 0; i < ORBITAL_CAMERA_SHOTS.length; i++) {
+      const segId = `${String(20032 + i * 2).padStart(6, '0')}-station-nx-${150 + i}-1797370000`;
+      seenShots.add(pickOrbitalCameraShot(segId).id);
+    }
+    expect(seenShots.size).toBe(ORBITAL_CAMERA_SHOTS.length);
   });
 });

@@ -62,11 +62,115 @@ export function shouldScrapeSourceArt(
 const BASE_ART_STYLE_SUFFIX =
   'optimistic near-future cyberpunk editorial illustration, object and environment focal composition, strictly no people, no human faces, no portraits, clean atmospheric realism, deep obsidian slate shadows, warm broadcast console amber key lighting, electric emerald-mint and cyber-teal rim light, crisp focal silhouette, ultra detailed, no text, no letters, no watermarks, no UI chrome';
 const SPACE_STATION_OVERTONE_SUFFIX =
-  'cinematic low Earth orbit space station environment aboard weathered future-ghetto Station NIX-1 floating 254 miles above the glowing curved blue horizon and city lights of Earth against a deep pitch-black starfield, riveted orbital hull plating, exposed conduit bundles, heavy glass cupola viewport, glowing emerald-mint and amber orbital broadcast console hardware, zero wooden decks, zero boats, ' +
-  BASE_ART_STYLE_SUFFIX;
+  'cinematic 16:9 sci-fi space photography and editorial illustration set in low Earth orbit around weathered 1998 future-ghetto Station NIX-1, rich varied lighting and depth of field, ultra detailed, strictly no people, no astronauts, no human faces, no portraits, no hands, no wooden decks, no boats, no text, no letters, no watermarks, no UI chrome';
 const CRUISE_OVERTONE_SUFFIX =
   'subtle luxury cyber-nautical cruise ship overtones aboard the SS Omarchy ocean liner, polished teak ship deck railing, illuminated maritime brass porthole accents, glowing neon Lido deck lights shimmering over ocean horizon reflections, ' +
   BASE_ART_STYLE_SUFFIX;
+
+// 16 radically distinct orbital locations, camera angles, and color palettes so consecutive
+// segments NEVER clone the same centered cupola-window frame!
+export const ORBITAL_CAMERA_SHOTS: readonly { id: string; scene: string; palette: string }[] = [
+  {
+    id: 'exterior-wide-solar',
+    scene: 'Dramatic wide exterior space photograph from 120 meters out in pitch-black space showing a sprawling patchwork 1998 modular space station with massive golden solar wings, patched thermal blankets, and tiny blinking emerald beacon lights above sunlit white cloud swirls far below',
+    palette: 'blinding solar gold rim light against deep ink-black void and bright cyan Earth glow',
+  },
+  {
+    id: 'zero-g-macro-hardware',
+    scene: 'Tight cinematic macro close-up inside a zero-gravity orbital cabin: a custom mechanical keyboard, tangled glowing fiber-optic patch cables, a stainless steel espresso flask, and glowing holographic telemetry cubes floating mid-air past a small circular bulkhead porthole',
+    palette: 'warm amber tungsten highlights with electric mint LED reflections on brushed titanium',
+  },
+  {
+    id: 'exterior-truss-spine',
+    scene: 'Vertigo-inducing wide-angle perspective looking straight down the length of an exterior aluminum space station girder truss wrapped in crinkled gold Kapton foil, frosted cooling radiators, and coiled yellow umbilical hoses extending into the blazing starfield',
+    palette: 'crisp high-contrast silver sunlight, metallic gold foil, and icy cobalt shadow',
+  },
+  {
+    id: 'docking-port-exterior',
+    scene: 'Exterior dramatic three-quarter close-up of a scarred heavy steel orbital docking ring with glowing amber laser alignment crosshairs, puffing white RCS thruster frost plumes, and a sleek silver cargo capsule lining up against deep stars',
+    palette: 'warm amber docking beacons, crisp white thruster vapor, and cold slate titanium',
+  },
+  {
+    id: 'outer-hull-hex-radiator',
+    scene: 'Atmospheric sci-fi closeup of a compact matte-black liquid-cooled local-AI compute cluster bolted to frosted -270C exterior hull radiator fins, shimmering crystalline vacuum frost coating glowing emerald-mint and violet optical heat-pipes',
+    palette: 'glacial cyan frost, emerald compute glow, and deep violet radiator reflections',
+  },
+  {
+    id: 'centrifuge-synth-corridor',
+    scene: 'Sweeping curved interior of a rotating 0.4G orbital centrifuge synth bay with tilted retro-futuristic analog synthesizers, glowing audio spectrum bars, and bungee-strapped vinyl crates lining the cylindrical titanium walls',
+    palette: 'vibrant neon-magenta, warm analog amber, and electric teal club rim light',
+  },
+  {
+    id: 'bulkhead-7b-hallway',
+    scene: 'Moody low-angle corridor shot down a narrow industrial 1998 orbital tunnel leading to a welded steel hazard-striped blast door (Section 7B), mysterious glowing cobalt-blue router LEDs flickering through a ventilation grate',
+    palette: 'noir industrial shadows, hazard yellow-crimson accents, and eerie cobalt LED spill',
+  },
+  {
+    id: 'antenna-dish-aurora',
+    scene: 'Dramatic exterior shot of towering high-gain parabolic radio dishes and copper microwave waveguides mounted on the station spine, aimed down toward ribbons of glowing green aurora borealis and tiny lightning flashes over Earth night clouds',
+    palette: 'luminous emerald aurora glow, burnished copper, and midnight indigo',
+  },
+  {
+    id: 'hydroponics-galley',
+    scene: 'Vibrant zero-gravity orbital hydroponics bay and galley with glowing purple-pink LED vertical herb pods, floating glass water droplets, brushed steel Velcro cabinets, and a retro bolted microwave humming softly',
+    palette: 'vivid magenta-violet grow-light bloom contrasted against cool steel and mint LEDs',
+  },
+  {
+    id: 'airlock-chamber',
+    scene: 'Architectural interior of a heavy circular orbital airlock chamber with massive locking wheel lugs, yellow-black safety chevrons, empty reflective flight helmets mounted on wall racks, and frosted analog pressure dials',
+    palette: 'dramatic orange-amber decompression warning strobe over dark steel',
+  },
+  {
+    id: 'eclipse-sunrise-silhouette',
+    scene: 'Epic backlit silhouette of the entire patchwork space station floating right across Earths razor-thin glowing crimson-and-gold orbital sunrise terminator, with the luminous Milky Way arc stretching across deep black space behind it',
+    palette: 'fiery crimson-gold atmospheric limb glow and crisp black station silhouette',
+  },
+  {
+    id: 'zero-g-workbench',
+    scene: 'Overhead editorial still-life of a magnetized zero-G electronics repair bench: exposed precision silicon circuit boards, glowing green oscilloscope waveform traces, bungee-tethered titanium calipers, and coiled solder floating softly',
+    palette: 'warm brass desk-lamp pool, phosphor-green oscilloscope glow, dark matte metal',
+  },
+  {
+    id: 'nadir-megacity-window',
+    scene: 'Dramatic straight-down nadir camera view through a heavy reinforced floor observation hatch looking 254 miles straight down at golden spiderwebs of nocturnal megacity lights, glowing coastline rivers, and moonlit clouds',
+    palette: 'glittering amber city webs on deep sapphire ocean darks framed by riveted dark steel',
+  },
+  {
+    id: 'power-battery-vault',
+    scene: 'Industrial sci-fi interior of the orbital solar battery vault filled with glowing modular power cells, thick braided orange high-voltage busbars, backlit analog needle voltmeters, and pulsing cyan coolant manifolds',
+    palette: 'industrial burnt-orange cables, electric cyan coolant glow, dark gunmetal steel',
+  },
+  {
+    id: 'vintage-tape-patchbay',
+    scene: 'Close-up editorial shot of a retro 1998 orbital broadcast patchbay with spinning metallic reel-to-reel tape decks, glowing green phosphor CRT audio monitors, braided XLR patch cables, and warm glowing vacuum tubes',
+    palette: 'warm vacuum-tube amber, vintage CRT phosphor green, brushed aluminum',
+  },
+  {
+    id: 'cupola-console-asymmetric',
+    scene: 'Asymmetric wide interior angle across battered mixing faders and suspended boom microphones inside an angular multi-pane glass orbital cupola looking out at Earths bright turquoise ocean curvature and wispy clouds',
+    palette: 'bright orbital daylight turquoise, warm analog console amber, crisp chrome',
+  },
+] as const;
+
+export function pickOrbitalCameraShot(segmentId: string): { id: string; scene: string; palette: string } {
+  // Deterministic non-repeating rotation keyed off segment sequence number or hash
+  const seqMatch = /^0*(\d+)-/.exec(String(segmentId || ''));
+  if (seqMatch?.[1]) {
+    const seqNum = Number.parseInt(seqMatch[1], 10);
+    if (Number.isFinite(seqNum)) {
+      // Spread odd/even seq numbers evenly (talk segments often jump by 2 because bumpers sit between them!)
+      const step = Math.floor(seqNum / 2) + (seqNum % 2);
+      return ORBITAL_CAMERA_SHOTS[Math.abs(step) % ORBITAL_CAMERA_SHOTS.length]!;
+    }
+  }
+  let h = 2166136261;
+  const s = String(segmentId || 'nix1');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ORBITAL_CAMERA_SHOTS[Math.abs(h) % ORBITAL_CAMERA_SHOTS.length]!;
+}
 export function activeArtStyleSuffix(env: Record<string, string | undefined> = process.env): string {
   if (isSpaceStationArtThemeActive(env)) return SPACE_STATION_OVERTONE_SUFFIX;
   return isCruiseArtThemeActive(env) ? CRUISE_OVERTONE_SUFFIX : BASE_ART_STYLE_SUFFIX;
@@ -284,29 +388,15 @@ export function buildDeterministicPrompt(
   const styleSuffix = activeArtStyleSuffix(env);
 
   if (req.kind === 'station' || isSpaceStationArtThemeActive(env)) {
-    const rawScene =
-      req.topicSummary &&
-      req.topicSummary.trim().length >= 30 &&
-      !HUMAN_LEAK_RE.test(req.topicSummary) &&
-      !NON_SPACE_LEAK_RE.test(req.topicSummary)
-        ? req.topicSummary.replace(/\s+/g, ' ').trim().slice(0, 260)
-        : '';
-    if (rawScene && /\b(?:orbit|space station|station nix-1|cupola|zero-g|centrifuge|bulkhead|airlock|solar|docking|earth|orbital|starfield)\b/i.test(rawScene)) {
-      return `Wide cinematic 16:9 low Earth orbit space station editorial scene: ${rawScene}, ${styleSuffix}`;
-    }
-    if (/\b(?:centrifuge|music|synth|dj|party|after-hours|vinyl|bass|audio|waveform)\b/i.test(t)) {
-      return `Wide cinematic 16:9 interior of a rotating future-ghetto space station centrifuge synth bay in low Earth orbit, glowing emerald-mint analog-digital broadcast deck and floating cassette crates bolted along curved weathered titanium walls beneath a panoramic cupola window overlooking Earth's glowing night-side city lights, ${styleSuffix}`;
-    }
-    if (/\b(?:docking|hatch|airlock|capsule|visitor|surprise|port b|bulkhead|7b|sealed)\b/i.test(t)) {
-      return `Wide cinematic 16:9 exterior and airlock view of a scrappy modular 1998 future-ghetto space station docking ring in low Earth orbit, warm amber docking beacons and emerald-mint laser alignment beams illuminating weathered thermal blankets and umbilical cables with the bright blue arc of Earth 254 miles below, ${styleSuffix}`;
-    }
-    if (/\b(?:solar|power|battery|eclipse|shadow|dark|thermal|radiator|truss)\b/i.test(t)) {
-      return `Wide cinematic 16:9 exterior shot of a sprawling patchwork low Earth orbit space station silhouette crossing into Earth's twilight eclipse terminator, massive golden solar arrays and patched radiator fins glinting with emerald-mint beacon strobes above glowing city grids and thin atmospheric aurora, ${styleSuffix}`;
-    }
-    if (/\b(?:q&a|question|caller|listener|atlanta|capcom|mission control|radio|signal|dish|antenna)\b/i.test(t)) {
-      return `Wide cinematic 16:9 future-ghetto orbital radio communications deck inside Station NIX-1, heavy high-gain parabolic dish visible outside a riveted cupola viewport aimed down at glowing Earth below, warm amber VU meters, exposed coax bundles, and holographic signal telemetry arcs floating above a battered steel console, ${styleSuffix}`;
-    }
-    return `Wide cinematic 16:9 interior of Station NIX-1 Cupola Broadcast Deck in low Earth orbit, battered modular aluminum control console with glowing emerald-mint spectrum displays, zip-tied fiber patch cables, and suspended broadcast microphones framing the dramatic curved blue horizon of Earth and deep starfield outside panoramic reinforced glass, ${styleSuffix}`;
+    const shot = pickOrbitalCameraShot(req.segmentId || req.title);
+    const topicCue =
+      req.title
+        .replace(/^With Fred Nix:\s*/i, '')
+        .replace(/^(?:Omarchy News|Tech News|Hacker News)\s*(?:\([^)]+\))?\s*:\s*/i, '')
+        .replace(/#\d+/g, '')
+        .trim()
+        .slice(0, 90);
+    return `${shot.scene}, subtle visual hardware nod to ${topicCue || 'local AI orbital engineering'}, color palette: ${shot.palette}, ${styleSuffix}`;
   }
 
   if (req.kind === 'cruise') {
@@ -364,12 +454,13 @@ async function buildPromptWithOllama(
   const styleSuffix = activeArtStyleSuffix();
   if (!ollamaChat) return buildDeterministicPrompt(req);
   try {
+    const shot = spaceMode ? pickOrbitalCameraShot(req.segmentId || req.title) : null;
     const sys = spaceMode
       ? [
           'You are the sci-fi editorial art director for NIX/FM Season 2: STATION NIX-1, a scrappy 1998 future-ghetto space station orbiting 254 miles above Earth.',
-          'Write ONE single visual image-generation prompt (35 to 60 words max) set UNMISTAKABLY IN SPACE aboard or outside Station NIX-1 in low Earth orbit.',
-          'EVERY image must feature bold space-station visuals: heavy riveted cupola windows framing the glowing curved Earth horizon and starfield, exterior solar wings, docking rings, zero-G broadcast consoles, exposed cable conduits, patched aluminum bulkheads, or orbital antenna arrays.',
-          'NEVER depict literal Earthbound scenes, office walls, corkboards, sandboxes, streets, cruise ships, wooden decks, or ordinary rooms. Keep any episode theme as a subtle orbital hardware or lighting cue, NOT a literal real-world scene.',
+          'Write ONE vivid visual image-generation prompt (40 to 65 words max) using the ASSIGNED CAMERA SHOT & LOCATION below so every single episode looks visually distinct and fresh!',
+          'DO NOT default to a generic centered cupola window looking at Earth unless the assigned shot explicitly asks for cupola-console-asymmetric. Follow the assigned shot camera angle, environment, and color palette closely while weaving in 1 or 2 subtle sci-fi hardware props inspired by the segment title.',
+          'NEVER depict literal Earthbound offices, corkboards, sandboxes, streets, cruise ships, wooden decks, or ordinary rooms.',
           'STRICT RULE: NEVER include any people, human beings, astronauts, faces, portraits, hands, or silhouettes.',
           'Do NOT include text, letters, logos, or UI labels.',
           'Output ONLY the raw prompt sentence with no quotes or preamble.',
@@ -383,20 +474,22 @@ async function buildPromptWithOllama(
           'Output ONLY the raw prompt sentence with no quotes or preamble.',
         ].join('\n');
     const user = [
+      shot ? `ASSIGNED CAMERA SHOT (${shot.id}): ${shot.scene}` : '',
+      shot ? `COLOR PALETTE: ${shot.palette}` : '',
       `Segment Title: ${req.title}`,
       req.subtitle ? `Subtitle: ${req.subtitle}` : '',
       !spaceMode && req.landmarkName ? `Atlanta Landmark: ${req.landmarkName}` : '',
-      req.topicSummary ? `Orbital Scene / Context: ${req.topicSummary.slice(0, 260)}` : '',
+      !spaceMode && req.topicSummary ? `Context: ${req.topicSummary.slice(0, 260)}` : '',
     ]
       .filter(Boolean)
       .join('\n');
-    const raw = (await ollamaChat(sys, user, 140)).replace(/^["'\s]+|["'\s]+$/g, '').replace(/\s+/g, ' ').trim();
+    const raw = (await ollamaChat(sys, user, 150)).replace(/^["'\s]+|["'\s]+$/g, '').replace(/\s+/g, ' ').trim();
     const spaceAnchored =
       !spaceMode ||
-      /\b(?:space|orbit|orbital|station|cupola|earth|starfield|zero-g|centrifuge|docking|airlock|solar array|bulkhead|hull|cosmos)\b/i.test(raw);
+      /\b(?:space|orbit|orbital|station|cupola|earth|starfield|zero-g|centrifuge|docking|airlock|solar|bulkhead|hull|cosmos|truss|hydroponics|antenna|patchbay|workbench|radiator|vault|nadir)\b/i.test(raw);
     if (
       raw.length >= 25 &&
-      raw.length <= 420 &&
+      raw.length <= 460 &&
       !HUMAN_LEAK_RE.test(raw) &&
       (!spaceMode || (!NON_SPACE_LEAK_RE.test(raw) && spaceAnchored))
     ) {
