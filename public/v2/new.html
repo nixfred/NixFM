@@ -5063,13 +5063,21 @@
           el.hexPill.textContent = `HEX ${temp}${vram ? ' · ' + vram : ''}`;
         }
 
+        const so = state.ch1?.stationOrbit;
         const cs = state.ch1?.cruiseStatus;
-        const cruiseLine = cs?.active && cs?.port
-          ? `${cs.port.city.toUpperCase()} (${cs.port.weather?.tempF ?? '--'}°F ${String(cs.port.weather?.condition || '').toUpperCase()}) · ${String(cs.port.localTime || '').replace(/\s+local time.*$/i, '').toUpperCase()} · ${cs.airedCount}/${cs.totalScripts} SCRIPTS`
-          : 'SHARED ICECAST CH 01 + CH 02 · LOCAL AI ON HEX (128GB)';
+        let wireLead = 'STREAM:';
+        let wireBody = 'SHARED ICECAST CH 01 + CH 02 · LOCAL AI ON HEX (128GB)';
+        if (so?.active && so?.clock?.sector) {
+          wireLead = 'STATION NIX-1:';
+          const sunTag = so.clock.isEclipse ? 'ECLIPSE' : `SUNRISE #${so.clock.sunriseNumberToday}/16`;
+          wireBody = `IN ORBIT OVER ${String(so.clock.sector.region || 'LEO').toUpperCase()} (${so.clock.altitudeMiles} MI · ${Number(so.clock.velocityMph || 17500).toLocaleString()} MPH · ${sunTag}) · ${so.airedCount}/${so.totalScripts} EPISODES`;
+        } else if (cs?.active && cs?.port) {
+          wireLead = 'SS OMARCHY:';
+          wireBody = `${cs.port.city.toUpperCase()} (${cs.port.weather?.tempF ?? '--'}°F ${String(cs.port.weather?.condition || '').toUpperCase()}) · ${String(cs.port.localTime || '').replace(/\s+local time.*$/i, '').toUpperCase()} · ${cs.airedCount}/${cs.totalScripts} SCRIPTS`;
+        }
 
         const bulletins = [
-          { lead: cs?.active ? 'SS OMARCHY:' : 'STREAM:', body: cruiseLine },
+          { lead: wireLead, body: wireBody },
           { lead: 'ODOMETER:', body: `${Math.round((od.totalTokens || 0) / 1e6)}M TOKENS · ${od.totalSegmentsBuilt || 0} SHOWS · $${Math.round(od.cloudDollarsSaved || 0)} SAVED` },
           { lead: 'KEYS:', body: 'SPACE TUNE · C SWITCH CH 1/2 · M MUTE' }
         ];

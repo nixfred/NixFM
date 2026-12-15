@@ -71,6 +71,13 @@ import {
   readLiveCruisePublicStatus,
   type LiveCruisePublicStatus,
 } from './omarchy-cruise.ts';
+import {
+  isNixStationSeason2Enabled,
+  readLiveStationPublicStatus,
+  STATION_ARCS,
+  STATION_MODULES,
+  STATION_SECTORS,
+} from './nix-station.ts';
 
 const PORT = Number(process.env.NIXFM_PORT || '7700');
 const STATE_DIR = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
@@ -456,6 +463,7 @@ await listenerChat.load();
 let cachedCruiseStatus: LiveCruisePublicStatus | null = null;
 let cachedCruiseStatusAt = 0;
 async function getCachedCruiseStatus(): Promise<LiveCruisePublicStatus | null> {
+  if (isNixStationSeason2Enabled()) return null;
   const now = Date.now();
   if (cachedCruiseStatus && now - cachedCruiseStatusAt < 60_000) return cachedCruiseStatus;
   try {
@@ -464,6 +472,23 @@ async function getCachedCruiseStatus(): Promise<LiveCruisePublicStatus | null> {
     return cachedCruiseStatus;
   } catch {
     return cachedCruiseStatus;
+  }
+}
+
+type LiveStationOrbitStatus = Awaited<ReturnType<typeof readLiveStationPublicStatus>> & { active: boolean };
+let cachedStationOrbit: LiveStationOrbitStatus | null = null;
+let cachedStationOrbitAt = 0;
+async function getCachedStationOrbitStatus(liveCities: string[] = []): Promise<LiveStationOrbitStatus | null> {
+  if (!isNixStationSeason2Enabled()) return null;
+  const now = Date.now();
+  if (cachedStationOrbit && now - cachedStationOrbitAt < 10_000) return cachedStationOrbit;
+  try {
+    const st = await readLiveStationPublicStatus(STATE_DIR, new Date(now), liveCities);
+    cachedStationOrbit = { ...st, active: true };
+    cachedStationOrbitAt = now;
+    return cachedStationOrbit;
+  } catch {
+    return cachedStationOrbit;
   }
 }
 
@@ -3223,14 +3248,16 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       const verifiedFred = isDirectVerifiedFred(req, peerIp);
       const reqChannel: 1 | 2 = url.searchParams.get('ch') === '2' ? 2 : 1;
       geoAtlas.recordVisit(req, peerIp, verifiedFred, reqChannel);
-      const [bmSummary, pipeOdo, cruiseStatus] = await Promise.all([
+      const geoSnap = geoAtlas.getSnapshot();
+      const liveCityNames = (geoSnap.cities || []).filter((c) => c.live > 0).map((c) => c.label).slice(0, 4);
+      const [bmSummary, pipeOdo, cruiseStatus, stationOrbit] = await Promise.all([
         clipEngine.getBookmarkSummary(),
         readPipelineAndOdometer(),
         getCachedCruiseStatus(),
+        getCachedStationOrbitStatus(liveCityNames),
       ]);
       const ch1Icecast = Math.max(0, current.ch1Listeners - activeInternalStreamRelays);
       const ch2Icecast = Math.max(0, current.ch2Listeners);
-      const geoSnap = geoAtlas.getSnapshot();
       // Reconcile Icecast direct sockets with active Cloudflare/edge listener sessions so
       // CH 01 LIVE + CH 02 LIVE === total listeners === LIVE CITIES count across every UI!
       const ch1Now = Math.max(ch1Icecast, geoSnap.ch1Count);
@@ -3246,6 +3273,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           studioBanner: getActiveStudioBanner(),
           liveBooth: liveBooth.getPublicState(),
           cruiseStatus,
+          stationOrbit,
           chat: listenerChat.getSummary(),
           chatRev: listenerChat.getRevision(),
           bookmarkCount: bmSummary ? bmSummary.count : 0,
@@ -3933,6 +3961,24 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         if (keepAlive) clearInterval(keepAlive);
         return new Response('Channel 2 stream unavailable', { status: 503 });
       }
+    }
+
+    // Live Station NIX-1 (Season 2 Low Earth Orbit) telemetry: ground track, 90-min orbital clock, modules & arcs
+    if (path === '/api/station-orbit' && req.method === 'GET') {
+      const geoSnap = geoAtlas.getSnapshot();
+      const liveCityNames = (geoSnap.cities || []).filter((c) => c.live > 0).map((c) => c.label).slice(0, 4);
+      const status = await getCachedStationOrbitStatus(liveCityNames);
+      return Response.json(
+        {
+          ok: true,
+          active: Boolean(status?.active),
+          status,
+          modules: STATION_MODULES,
+          sectors: STATION_SECTORS,
+          arcs: STATION_ARCS,
+        },
+        { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
+      );
     }
 
     // Live Omarchy World Cruise (SS Omarchy) telemetry: current port, exact IANA local time, live weather & 5 story arcs
