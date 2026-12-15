@@ -4485,11 +4485,13 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
                 ? 'image/svg+xml'
                 : ext === 'mp3'
                   ? 'audio/mpeg'
-                  : ext === 'css'
-                  ? 'text/css; charset=utf-8'
-                  : ext === 'js'
-                    ? 'application/javascript; charset=utf-8'
-                    : 'application/octet-stream';
+                  : ext === 'html'
+                    ? 'text/html; charset=utf-8'
+                    : ext === 'css'
+                      ? 'text/css; charset=utf-8'
+                      : ext === 'js'
+                        ? 'application/javascript; charset=utf-8'
+                        : 'application/octet-stream';
         return new Response(Bun.file(full), {
           headers: { 'Content-Type': ct, 'Cache-Control': 'public, max-age=86400', 'Access-Control-Allow-Origin': '*' },
         });
