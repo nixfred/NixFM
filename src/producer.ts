@@ -2816,7 +2816,7 @@ async function buildListenerQaSegment(
     : isStudioNote
       ? [
           `FRED JUST POSTED A LIVE STUDIO NOTE BANNER ACROSS THE TOP OF EVERY LISTENER'S SCREEN!
-- This is a live studio announcement/update from Fred (scrolling on screen for ${q.studioNoteDurationMin || 30} minutes), NOT a regular interview question — keep it crisp, lively, and natural like real FM hosts spotting a live studio note on the console!
+- This is a live studio announcement/update from Fred (${q.studioNoteDurationMin === 0 ? 'pinned at the top of the screen until Fred clears it' : `scrolling on screen for ${q.studioNoteDurationMin || 30} minutes`}), NOT a regular interview question — keep it crisp, lively, and natural like real FM hosts spotting a live studio note on the console!
 - Turn 1 (${h1}): Smoothly point listeners up to the amber Studio Note scrolling across their screen ("Hey, look up at the top of your screen — Fred just posted a live Studio Note..." or "Quick heads-up just lit up the console from Fred...") and READ FRED'S EXACT NOTE CLEARLY AND FAITHFULLY (keep every exact detail, speed/number, timeframe, abbreviation, @handle, and URL accurate — NEVER invent extra details Fred didn't write!).
 - Turn 2 (${h2}) & back-and-forth (4 to 6 punchy, peer-to-peer turns, ~45 to 75 seconds): React naturally with genuine energy, riff briefly on what Fred's update means for everyone tuned in, shout out any @handles or clickable links if he included them, and toss smoothly right back into NIX/FM!`,
           `A FRESH LIVE STUDIO NOTE FROM FRED JUST LIT UP THE STUDIO MONITOR AND EVERY LISTENER'S SCREEN!

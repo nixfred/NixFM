@@ -106,6 +106,42 @@ describe('studio-note', () => {
       nowMs,
     );
     expect(silentBlock).toBe('');
+
+    // Persistent ("Until I Clear It") banners stay active indefinitely and phrase prompt cleanly
+    const pinnedBlock = buildActiveStudioBannerPromptBlock(
+      {
+        id: 'sb-pinned',
+        text: 'Welcome to the live local GPU voice rollout!',
+        postedAt: '2026-12-04T01:25:00.000Z',
+        expiresAt: '2099-12-31T23:59:59.000Z',
+        durationMin: 0,
+        persistent: true,
+        readOnAir: true,
+        remainingSec: 0,
+        remainingMin: 0,
+      },
+      nowMs,
+    );
+    expect(pinnedBlock).toContain('pinned until cleared');
+    expect(pinnedBlock).not.toContain('~0m');
+  });
+
+  test('readActiveStudioBanner keeps persistent (Until Cleared) banners active indefinitely', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'nixfm-note-pin-'));
+    tempDirs.push(dir);
+    const pinnedRec: StudioBannerRecord = {
+      id: 'sb-pin-1',
+      text: 'Pinned broadcast notice until Fred clears it!',
+      postedAt: '2026-12-04T01:15:00.000Z',
+      expiresAt: '2099-12-31T23:59:59.000Z',
+      durationMin: 0,
+      persistent: true,
+    };
+    await writeFile(join(dir, 'studio-banner.json'), JSON.stringify(pinnedRec), 'utf8');
+    const farFuture = await readActiveStudioBanner(dir, Date.parse('2035-06-01T00:00:00.000Z'));
+    expect(farFuture).not.toBeNull();
+    expect(farFuture!.persistent).toBe(true);
+    expect(farFuture!.text).toBe(pinnedRec.text);
   });
 
   test('shouldSkipDuplicateStudioNoteReadout detects same text case-insensitively', () => {

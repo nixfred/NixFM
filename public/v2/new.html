@@ -1170,6 +1170,10 @@
       gap: 6px;
     }
 
+    .studio-note-ttl-btn[data-note-ttl="0"] {
+      grid-column: 1 / -1;
+    }
+
     .studio-note-ttl-btn {
       min-height: 30px;
       padding: 4px 6px;
@@ -3596,6 +3600,7 @@
                 <button type="button" class="studio-note-ttl-btn is-active" data-note-ttl="30">30 Min</button>
                 <button type="button" class="studio-note-ttl-btn" data-note-ttl="60">60 Min</button>
                 <button type="button" class="studio-note-ttl-btn" data-note-ttl="120">2 Hr</button>
+                <button type="button" id="studioNoteTtlUntilCleared" class="studio-note-ttl-btn" data-note-ttl="0">Until I Clear It (Pinned)</button>
               </div>
             </div>
             <button type="submit" id="studioNoteSubmitBtn" class="devbait-submit-btn">Post Banner Only (30 Min)</button>
@@ -6544,7 +6549,7 @@
 
       function syncStudioNoteControls() {
         const onAir = Boolean(state.studioNoteReadOnAir);
-        const mins = Number(state.studioNoteDurationMin) || 30;
+        const mins = Number.isFinite(Number(state.studioNoteDurationMin)) ? Number(state.studioNoteDurationMin) : 30;
         if (el.studioNoteModeBanner) {
           el.studioNoteModeBanner.classList.toggle('is-active', !onAir);
           el.studioNoteModeBanner.setAttribute('aria-checked', String(!onAir));
@@ -6557,10 +6562,16 @@
           btn.classList.toggle('is-active', Number(btn.getAttribute('data-note-ttl')) === mins);
         });
         if (el.studioNoteSubmitBtn) {
-          const ttlLabel = mins >= 120 ? '2 Hr' : `${mins} Min`;
-          el.studioNoteSubmitBtn.textContent = onAir
-            ? `Post Note & Cue Hosts (${ttlLabel})`
-            : `Post Banner Only (${ttlLabel})`;
+          if (mins === 0) {
+            el.studioNoteSubmitBtn.textContent = onAir
+              ? 'Post Note Until Cleared & Cue Hosts'
+              : 'Post Banner Until Cleared';
+          } else {
+            const ttlLabel = mins >= 120 ? '2 Hr' : `${mins} Min`;
+            el.studioNoteSubmitBtn.textContent = onAir
+              ? `Post Note & Cue Hosts (${ttlLabel})`
+              : `Post Banner Only (${ttlLabel})`;
+          }
         }
         if (el.studioNoteClearBtn) {
           el.studioNoteClearBtn.style.display = state.activeStudioBanner && state.verifiedFredViewer ? '' : 'none';
@@ -6648,7 +6659,8 @@
       });
       document.querySelectorAll('[data-note-ttl]').forEach(btn => {
         btn.addEventListener('click', () => {
-          state.studioNoteDurationMin = Number(btn.getAttribute('data-note-ttl')) || 30;
+          const v = Number(btn.getAttribute('data-note-ttl'));
+          state.studioNoteDurationMin = Number.isFinite(v) ? v : 30;
           syncStudioNoteControls();
         });
       });
@@ -6695,7 +6707,8 @@
           return;
         }
         const readOnAir = Boolean(state.studioNoteReadOnAir);
-        const durationMin = Number(state.studioNoteDurationMin) || 30;
+        const durationMin = Number.isFinite(Number(state.studioNoteDurationMin)) ? Number(state.studioNoteDurationMin) : 30;
+        const persistent = durationMin === 0;
         el.studioNoteSubmitBtn.disabled = true;
         el.studioAuthStatus.textContent = readOnAir
           ? 'Publishing Top Note & cueing hosts on air...'
@@ -6704,7 +6717,7 @@
           const r = await fetch('/api/studio-banner', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text, durationMin, readOnAir }),
+            body: JSON.stringify({ text, durationMin, persistent, readOnAir }),
           });
           const d = await r.json().catch(() => ({}));
           if (!r.ok || !d.ok) {
@@ -6713,11 +6726,12 @@
           }
           state.dismissedBannerId = null;
           el.studioNoteInput.value = '';
+          const pinSuffix = persistent ? ' (pinned until you clear it)' : '';
           el.studioAuthStatus.textContent = readOnAir
             ? (d.queuedOnAir
-              ? 'Top Note live + hosts cued to comment on air next!'
-              : 'Top Note updated across radio.nixfred.com!')
-            : 'Banner-only Top Note live across radio.nixfred.com (hosts will not run a segment).';
+              ? `Top Note live${pinSuffix} + hosts cued to comment on air next!`
+              : `Top Note updated across radio.nixfred.com${pinSuffix}!`)
+            : `Banner-only Top Note live across radio.nixfred.com${pinSuffix} (hosts will not run a segment).`;
           await pollNowPlaying();
         } catch {
           el.studioAuthStatus.textContent = 'Network error posting Studio Note.';

@@ -8,6 +8,7 @@ export interface StudioBannerRecord {
   postedAt: string;
   expiresAt: string;
   durationMin: number;
+  persistent?: boolean;
   readOnAir?: boolean;
 }
 
@@ -62,9 +63,20 @@ export async function readActiveStudioBanner(
   try {
     const raw = await readFile(join(stateDir, 'studio-banner.json'), 'utf8');
     const parsed = JSON.parse(raw) as StudioBannerRecord;
-    if (!parsed || typeof parsed.text !== 'string' || !parsed.text.trim() || !parsed.expiresAt) {
+    if (!parsed || typeof parsed.text !== 'string' || !parsed.text.trim()) {
       return null;
     }
+    const isPersistent = Boolean(parsed.persistent || parsed.durationMin === 0);
+    if (isPersistent) {
+      return {
+        ...parsed,
+        persistent: true,
+        durationMin: 0,
+        remainingSec: 0,
+        remainingMin: 0,
+      };
+    }
+    if (!parsed.expiresAt) return null;
     const expMs = Date.parse(parsed.expiresAt);
     if (!Number.isFinite(expMs) || expMs <= nowMs) return null;
     const remainingSec = Math.max(0, Math.ceil((expMs - nowMs) / 1000));
@@ -84,8 +96,12 @@ export function buildStudioNoteQueueRecord(rec: StudioBannerRecord): StudioNoteQ
   const ts = Date.parse(rec.postedAt) || Date.now();
   const id = `note-${ts}`;
 
+  const isPersistent = Boolean(rec.persistent || rec.durationMin === 0);
+  const durationPhrase = isPersistent
+    ? 'PINNED AT THE TOP OF EVERY LISTENER\'S SCREEN UNTIL FRED CLEARS IT'
+    : `SCROLLING AT THE TOP OF EVERY LISTENER'S SCREEN RIGHT NOW FOR ${rec.durationMin} MINUTES`;
   const facts: string[] = [
-    `LIVE STUDIO NOTE BANNER POSTED BY FRED (SCROLLING AT THE TOP OF EVERY LISTENER'S SCREEN RIGHT NOW FOR ${rec.durationMin} MINUTES): "${rec.text}"`,
+    `LIVE STUDIO NOTE BANNER POSTED BY FRED (${durationPhrase}): "${rec.text}"`,
     'This is an official live Studio Note posted by Fred from the verified Studio Mode NOTE button so every listener on Channel 1 and Channel 2 sees it at the top of their screen.',
     'Read Fred\'s note clearly and faithfully on the air (keep EVERY key detail, speed/number, timeframe, abbreviation, @handle, and URL accurate — do NOT invent extra outage times, technical claims, or specs that Fred did not write).',
   ];
@@ -129,8 +145,10 @@ export function buildActiveStudioBannerPromptBlock(
     .filter(Boolean)
     .join(' | ');
 
+  const isPersistent = Boolean(banner.persistent || banner.durationMin === 0);
+  const windowLabel = isPersistent ? 'pinned until cleared' : `active for ~${banner.remainingMin}m more`;
   return [
-    `LIVE STUDIO NOTE BANNER ON YOUR CONSOLE RIGHT NOW (posted by Fred ${age}, active for ~${banner.remainingMin}m more across all listener screens):`,
+    `LIVE STUDIO NOTE BANNER ON YOUR CONSOLE RIGHT NOW (posted by Fred ${age}, ${windowLabel} across all listener screens):`,
     `"${banner.text}"${extras ? ` (${extras})` : ''}`,
     '(Both hosts can see this amber banner scrolling at the top of the studio screen right now — feel free to mention or weave it in naturally if it fits the conversation, without robotically reading it word-for-word on every segment.)',
   ].join('\n');

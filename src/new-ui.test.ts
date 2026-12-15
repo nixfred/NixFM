@@ -202,8 +202,11 @@ describe('NIX/FM /new Broadcast Transmission Monitor preview', () => {
     expect(html).toContain('id="studioNoteModeOnAir"');
     expect(html).toContain('id="studioNoteClearBtn"');
     expect(html).toContain('id="studioBannerClearTopBtn"');
-    expect(html).toContain('body: JSON.stringify({ text, durationMin, readOnAir })');
+    expect(html).toContain('id="studioNoteTtlUntilCleared"');
+    expect(html).toContain('data-note-ttl="0"');
+    expect(html).toContain('body: JSON.stringify({ text, durationMin, persistent, readOnAir })');
     expect(html).toContain("fetch('/api/studio-banner', { method: 'DELETE' })");
     expect(serverSrc).toContain('readOnAir: wantOnAir');
+    expect(serverSrc).toContain('persistent: isPersistent');
   });
 });

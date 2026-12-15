@@ -100,7 +100,13 @@ async function loadStudioBannerFromDisk(): Promise<void> {
   try {
     const raw = await readFile(STUDIO_BANNER_FILE, 'utf8');
     const parsed = JSON.parse(raw) as StudioBannerRecord;
-    if (parsed && typeof parsed.text === 'string' && parsed.expiresAt && Date.parse(parsed.expiresAt) > Date.now()) {
+    const isPersistent = Boolean(parsed && (parsed.persistent || parsed.durationMin === 0));
+    if (
+      parsed &&
+      typeof parsed.text === 'string' &&
+      parsed.text.trim() &&
+      (isPersistent || (parsed.expiresAt && Date.parse(parsed.expiresAt) > Date.now()))
+    ) {
       cachedStudioBanner = parsed;
     } else {
       cachedStudioBanner = null;
@@ -112,6 +118,14 @@ async function loadStudioBannerFromDisk(): Promise<void> {
 
 function getActiveStudioBanner(nowMs = Date.now()): (StudioBannerRecord & { remainingSec: number }) | null {
   if (!cachedStudioBanner) return null;
+  if (cachedStudioBanner.persistent || cachedStudioBanner.durationMin === 0) {
+    return {
+      ...cachedStudioBanner,
+      persistent: true,
+      durationMin: 0,
+      remainingSec: 0,
+    };
+  }
   const expMs = Date.parse(cachedStudioBanner.expiresAt);
   if (!Number.isFinite(expMs) || expMs <= nowMs) {
     cachedStudioBanner = null;
@@ -1685,13 +1699,23 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           { status: 403, headers: CORS_HEADERS },
         );
       }
-      const body = (await req.json().catch(() => ({}))) as { text?: string; durationMin?: number; readOnAir?: boolean };
+      const body = (await req.json().catch(() => ({}))) as {
+        text?: string;
+        durationMin?: number;
+        persistent?: boolean;
+        readOnAir?: boolean;
+      };
       const cleanText = String(body?.text || '').replace(/[\r\n\t]+/g, ' ').replace(/\s{2,}/g, ' ').trim().slice(0, 260);
       if (cleanText.length < 2) {
         return Response.json({ ok: false, error: 'Enter a short message (at least 2 characters).' }, { status: 400, headers: CORS_HEADERS });
       }
       const reqMin = Number(body?.durationMin);
-      const durationMin = Number.isFinite(reqMin) ? Math.max(5, Math.min(120, Math.round(reqMin))) : 30;
+      const isPersistent = body?.persistent === true || (Number.isFinite(reqMin) && reqMin === 0);
+      const durationMin = isPersistent
+        ? 0
+        : Number.isFinite(reqMin)
+          ? Math.max(5, Math.min(120, Math.round(reqMin)))
+          : 30;
       const nowMs = Date.now();
       const prevActive = getActiveStudioBanner(nowMs);
       const wantOnAir = body?.readOnAir !== false;
@@ -1699,8 +1723,9 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         id: `sb-${nowMs}`,
         text: cleanText,
         postedAt: new Date(nowMs).toISOString(),
-        expiresAt: new Date(nowMs + durationMin * 60_000).toISOString(),
+        expiresAt: isPersistent ? '2099-12-31T23:59:59.000Z' : new Date(nowMs + durationMin * 60_000).toISOString(),
         durationMin,
+        persistent: isPersistent,
         readOnAir: wantOnAir,
       };
       await saveStudioBanner(rec);
@@ -1719,7 +1744,9 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         }
       }
 
-      console.log(`[studio-banner] Fred posted (${durationMin}m, readOnAir=${wantOnAir}, queuedOnAir=${queuedOnAir}): "${cleanText}"`);
+      console.log(
+        `[studio-banner] Fred posted (${isPersistent ? 'until-cleared' : `${durationMin}m`}, readOnAir=${wantOnAir}, queuedOnAir=${queuedOnAir}): "${cleanText}"`,
+      );
       return Response.json(
         { ok: true, banner: getActiveStudioBanner(nowMs), queuedOnAir, queueId },
         { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
