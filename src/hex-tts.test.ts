@@ -3,9 +3,11 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  isHexTtsCircuitOpen,
   isHexTtsEnabled,
   isHexTtsVoice,
   prepareTextForHexTts,
+  resetHexTtsCircuitBreaker,
   synthesizeHexTtsBatch,
   synthesizeHexTtsTurn,
 } from './hex-tts.ts';
@@ -122,5 +124,18 @@ describe('hex-tts local GPU Qwen3-TTS routing & batching', () => {
       { url: 'http://127.0.0.1:1', timeoutMs: 500 },
     );
     expect(failMap.size).toBe(0);
+
+    // 4. Circuit breaker trips immediately on default-env failure so a single timeout never stalls 10 turns!
+    resetHexTtsCircuitBreaker();
+    expect(isHexTtsCircuitOpen()).toBe(false);
+    await synthesizeHexTtsBatch(
+      [
+        { text: 'Turn 1', voice: 'am_eric', outWav: join(dir, 'cb0.wav') },
+        { text: 'Turn 2', voice: 'cosette', outWav: join(dir, 'cb1.wav') },
+      ],
+      { env: { HEX_TTS_URL: 'http://127.0.0.1:1' }, timeoutMs: 400 },
+    );
+    expect(isHexTtsCircuitOpen()).toBe(true);
+    resetHexTtsCircuitBreaker();
   });
 });

@@ -3,6 +3,21 @@ import { isFredVoice, sanitizeFredSpokenLine } from './fred-voice.ts';
 import { prepareForTts } from './pronunciation.ts';
 
 export const DEFAULT_HEX_TTS_URL = 'http://10.0.0.201:8885';
+const CIRCUIT_BREAKER_MS = 60_000;
+let hexTtsCircuitOpenUntilMs = 0;
+
+export function resetHexTtsCircuitBreaker(): void {
+  hexTtsCircuitOpenUntilMs = 0;
+}
+
+export function isHexTtsCircuitOpen(nowMs = Date.now()): boolean {
+  return nowMs < hexTtsCircuitOpenUntilMs;
+}
+
+function tripHexTtsCircuitBreaker(reason: string): void {
+  hexTtsCircuitOpenUntilMs = Date.now() + CIRCUIT_BREAKER_MS;
+  console.warn(`[hex-tts] circuit breaker tripped for 60s (${reason}); routing temporarily to local CPU TTS`);
+}
 
 /**
  * All 10 NIX/FM core cast voices hosted permanently on hex GPU (ai CT 300 :8885)
@@ -68,23 +83,35 @@ export async function synthesizeHexTtsTurn(
   outWav: string,
   opts: HexTtsTurnOpts,
 ): Promise<number> {
+  if (!opts.url && isHexTtsCircuitOpen()) {
+    throw new Error('hex-tts circuit breaker open');
+  }
   const baseUrl = (opts.url || getHexTtsUrl(opts.env)).replace(/\/+$/, '');
   const spoken = prepareTextForHexTts(text, voice);
-  const res = await fetch(`${baseUrl}/speak`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text: spoken, voice }),
-    signal: AbortSignal.timeout(opts.timeoutMs ?? 90_000),
-  });
-  if (!res.ok) {
-    throw new Error(`hex-tts /speak HTTP ${res.status}`);
+  try {
+    const res = await fetch(`${baseUrl}/speak`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: spoken, voice }),
+      signal: AbortSignal.timeout(opts.timeoutMs ?? 35_000),
+    });
+    if (!res.ok) {
+      if (res.status >= 500 && !opts.url) tripHexTtsCircuitBreaker(`HTTP ${res.status}`);
+      throw new Error(`hex-tts /speak HTTP ${res.status}`);
+    }
+    const wavBytes = new Uint8Array(await res.arrayBuffer());
+    if (wavBytes.byteLength < 1000) {
+      throw new Error('hex-tts returned empty audio');
+    }
+    await writeFile(outWav, wavBytes);
+    hexTtsCircuitOpenUntilMs = 0;
+    return await opts.probeDuration(outWav);
+  } catch (err) {
+    if (!opts.url && !isHexTtsCircuitOpen()) {
+      tripHexTtsCircuitBreaker(err instanceof Error ? err.message : String(err));
+    }
+    throw err;
   }
-  const wavBytes = new Uint8Array(await res.arrayBuffer());
-  if (wavBytes.byteLength < 1000) {
-    throw new Error('hex-tts returned empty audio');
-  }
-  await writeFile(outWav, wavBytes);
-  return await opts.probeDuration(outWav);
 }
 
 export interface HexTtsBatchItem {
@@ -110,6 +137,7 @@ export async function synthesizeHexTtsBatch(
 ): Promise<Map<number, number>> {
   const durations = new Map<number, number>();
   if (!isHexTtsEnabled(opts.env)) return durations;
+  if (!opts.url && isHexTtsCircuitOpen()) return durations;
 
   const eligible: Array<{ origIdx: number; item: HexTtsBatchItem; spoken: string }> = [];
   for (let i = 0; i < items.length; i++) {
@@ -128,10 +156,11 @@ export async function synthesizeHexTtsBatch(
       body: JSON.stringify({
         items: eligible.map((e) => ({ voice: e.item.voice, text: e.spoken })),
       }),
-      signal: AbortSignal.timeout(opts.timeoutMs ?? 240_000),
+      signal: AbortSignal.timeout(opts.timeoutMs ?? 120_000),
     });
     if (!res.ok) {
-      console.warn(`[hex-tts] /speak-batch HTTP ${res.status}; falling back to per-turn synthesis`);
+      if (!opts.url) tripHexTtsCircuitBreaker(`/speak-batch HTTP ${res.status}`);
+      else console.warn(`[hex-tts] /speak-batch HTTP ${res.status}; falling back to per-turn synthesis`);
       return durations;
     }
     const payload = (await res.json()) as {
@@ -139,7 +168,8 @@ export async function synthesizeHexTtsBatch(
       results?: Array<{ index: number; wavBase64: string; durationSec?: number }>;
     };
     if (!payload?.ok || !Array.isArray(payload.results)) {
-      console.warn('[hex-tts] /speak-batch invalid payload; falling back to per-turn synthesis');
+      if (!opts.url) tripHexTtsCircuitBreaker('/speak-batch invalid payload');
+      else console.warn('[hex-tts] /speak-batch invalid payload; falling back to per-turn synthesis');
       return durations;
     }
     for (const r of payload.results) {
@@ -155,9 +185,12 @@ export async function synthesizeHexTtsBatch(
         durations.set(target.origIdx, dur);
       }
     }
+    if (durations.size > 0) hexTtsCircuitOpenUntilMs = 0;
     console.log(`[hex-tts] batched ${durations.size}/${eligible.length} turns on hex GPU ($0/mo)`);
   } catch (err) {
-    console.warn(`[hex-tts] /speak-batch unavailable (${err instanceof Error ? err.message : String(err)}); falling back`);
+    const msg = err instanceof Error ? err.message : String(err);
+    if (!opts.url) tripHexTtsCircuitBreaker(msg);
+    else console.warn(`[hex-tts] /speak-batch unavailable (${msg}); falling back`);
   }
   return durations;
 }

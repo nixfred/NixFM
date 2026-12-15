@@ -13,7 +13,7 @@ Environment=TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1
 Environment=PYTHONUNBUFFERED=1
 Environment=HEX_TTS_HOST=0.0.0.0
 Environment=HEX_TTS_PORT=8885
-Environment=HEX_TTS_MAX_BATCH=5
+Environment=HEX_TTS_MAX_BATCH=4
 ExecStart=/opt/hex-tts/venv/bin/python /opt/hex-tts/server.py
 Restart=on-failure
 RestartSec=5

@@ -3,9 +3,11 @@
 NIX/FM Local GPU Broadcast TTS Server (Qwen3-TTS on AMD Radeon 8060S / ROCm)
 Listens on 0.0.0.0:8885 inside ai (CT 300) for nixfm (VM 130) LAN requests.
 
-- 9 core hosts (Stuart, Larry, Marcus, Devon, Claire, Maya, Vera, Anna, Nora): Qwen3-TTS-12Hz-1.7B-Base
-- Fred Nix: Qwen3-TTS-12Hz-0.6B-Base (Fred's Round-3 pick FRED=C, $0/mo local clone)
-- Supports single-turn POST /speak (returns 24kHz PCM16 WAV) and batched POST /speak-batch (~0.52x RTF).
+Hardened for 24/7 broadcast reliability:
+- Length-sorted GPU batches (MAX_BATCH=4) so short turns never pad behind long turns.
+- Strict per-chunk max_new_tokens derived from 12Hz codec rate (prevents runaway EOS loops!).
+- Fast 503 fail-fast if GPU_LOCK is busy > 5s so callers never pile up behind a slow batch.
+- Broadcast-clean -19 dBFS RMS mastering + 70Hz highpass + 95ms trailing breath.
 """
 from __future__ import annotations
 
@@ -29,14 +31,15 @@ from qwen_tts import Qwen3TTSModel
 HOST = os.environ.get("HEX_TTS_HOST", "0.0.0.0")
 PORT = int(os.environ.get("HEX_TTS_PORT", "8885"))
 CAST_CONFIG = os.environ.get("HEX_TTS_CONFIG", "/opt/hex-tts/cast-seeds/cast-voices.json")
-MAX_BATCH = max(1, min(8, int(os.environ.get("HEX_TTS_MAX_BATCH", "5"))))
+MAX_BATCH = max(1, min(6, int(os.environ.get("HEX_TTS_MAX_BATCH", "4"))))
 TARGET_RMS_DBFS = float(os.environ.get("HEX_TTS_TARGET_RMS_DBFS", "-19.0"))
 SAMPLE_RATE = 24000
+CODEC_HZ = 12  # Qwen3-TTS-12Hz emits 12 codec tokens per second of speech
 
 GPU_LOCK = threading.Lock()
 MODELS: dict[str, Qwen3TTSModel] = {}
-VOICE_PROMPTS: dict[str, dict[str, Any]] = {}  # canonical id -> {model, prompt, pick, desc}
-ALIAS_MAP: dict[str, str] = {}                 # lowercase alias -> canonical id
+VOICE_PROMPTS: dict[str, dict[str, Any]] = {}
+ALIAS_MAP: dict[str, str] = {}
 READY = False
 BOOT_STARTED_AT = time.time()
 READY_AT = 0.0
@@ -53,8 +56,15 @@ STATS: dict[str, Any] = {
 _HP_B, _HP_A = butter(2, 70.0 / (SAMPLE_RATE * 0.5), btype="highpass")
 
 
+def compute_safe_max_new_tokens(texts: list[str]) -> int:
+    """Hard ceiling on 12Hz audio tokens so a missed EOS can NEVER spin for minutes."""
+    longest_chars = max((len(t) for t in texts), default=40)
+    # Normal English speech is ~13-16 chars/s; allow generous ~7 chars/s + 4s margin, capped at 26s (312 tokens)
+    max_sec = min(26.0, max(6.5, (longest_chars / 7.0) + 4.0))
+    return int(round(max_sec * CODEC_HZ))
+
+
 def master_broadcast_wav(wav: np.ndarray, sr: int = SAMPLE_RATE) -> tuple[bytes, float]:
-    """Broadcast-clean 24kHz PCM16 WAV: 70Hz highpass, gentle edge trim + 95ms tail breath, -19 dBFS RMS, peak-safe."""
     y = np.asarray(wav, dtype=np.float32).reshape(-1)
     if y.size == 0:
         raise ValueError("Empty audio buffer")
@@ -65,7 +75,6 @@ def master_broadcast_wav(wav: np.ndarray, sr: int = SAMPLE_RATE) -> tuple[bytes,
         except Exception:
             pass
 
-    # Trim dead leading/trailing silence gently (-46 dB) while preserving natural breath!
     frame = max(1, int(sr * 0.015))
     n_frames = y.size // frame
     if n_frames > 4:
@@ -78,7 +87,6 @@ def master_broadcast_wav(wav: np.ndarray, sr: int = SAMPLE_RATE) -> tuple[bytes,
             if e_idx > s_idx + int(sr * 0.15):
                 y = y[s_idx:e_idx]
 
-    # Active-speech RMS leveling to -19.0 dBFS (matches nixfm-tts tts.py loudness floor 1:1!)
     abs_y = np.abs(y)
     loud_mask = abs_y > (10.0 ** (-42.0 / 20.0))
     ref = y[loud_mask] if np.count_nonzero(loud_mask) > int(sr * 0.1) else y
@@ -87,13 +95,11 @@ def master_broadcast_wav(wav: np.ndarray, sr: int = SAMPLE_RATE) -> tuple[bytes,
     gain = min(6.0, max(0.2, target_rms / rms))
     y = y * gain
 
-    # Soft peak safety at -1.5 dBFS (0.841)
     ceiling = 0.841
     peak = float(np.max(np.abs(y)))
     if peak > ceiling:
         y = np.tanh(y / ceiling) * ceiling
 
-    # Natural 35ms onset + 95ms trailing breath so sign-offs never clip
     lead = np.zeros(int(sr * 0.035), dtype=np.float32)
     tail = np.zeros(int(sr * 0.095), dtype=np.float32)
     y = np.concatenate([lead, y, tail])
@@ -108,8 +114,11 @@ def resolve_voice(raw_voice: str) -> str | None:
     return ALIAS_MAP.get(key)
 
 
+class BusyError(RuntimeError):
+    pass
+
+
 def synthesize_items(items: list[dict[str, str]]) -> list[tuple[bytes, float]]:
-    """Synthesize 1..N items, grouping same-model turns into GPU batches of up to MAX_BATCH."""
     resolved: list[tuple[int, str, str, str]] = []
     for idx, it in enumerate(items):
         cid = resolve_voice(it.get("voice", ""))
@@ -121,13 +130,16 @@ def synthesize_items(items: list[dict[str, str]]) -> list[tuple[bytes, float]]:
         model_key = VOICE_PROMPTS[cid]["model"]
         resolved.append((idx, cid, model_key, txt))
 
+    if not GPU_LOCK.acquire(timeout=5.0):
+        raise BusyError("hex-tts GPU busy with another request")
+
     out: list[tuple[bytes, float] | None] = [None] * len(items)
     t0 = time.time()
     tot_audio = 0.0
-
-    with GPU_LOCK:
+    try:
         for model_key in ("1.7B", "0.6B"):
-            group = [r for r in resolved if r[2] == model_key]
+            # Sort by text length so short turns batch with short turns and long turns batch with long turns!
+            group = sorted([r for r in resolved if r[2] == model_key], key=lambda x: len(x[3]))
             if not group:
                 continue
             model = MODELS[model_key]
@@ -135,17 +147,22 @@ def synthesize_items(items: list[dict[str, str]]) -> list[tuple[bytes, float]]:
                 chunk = group[start : start + MAX_BATCH]
                 texts = [c[3] for c in chunk]
                 prompts = [VOICE_PROMPTS[c[1]]["prompt"] for c in chunk]
+                max_tok = compute_safe_max_new_tokens(texts)
                 with torch.inference_mode():
                     wavs, sr = model.generate_voice_clone(
                         text=texts if len(chunk) > 1 else texts[0],
                         language=["English"] * len(chunk) if len(chunk) > 1 else "English",
                         voice_clone_prompt=prompts,
+                        max_new_tokens=max_tok,
+                        repetition_penalty=1.08,
                     )
                 for (orig_idx, _cid, _mk, _txt), w in zip(chunk, wavs):
                     wav_bytes, dur = master_broadcast_wav(w, sr)
                     out[orig_idx] = (wav_bytes, dur)
                     tot_audio += dur
         torch.cuda.empty_cache()
+    finally:
+        GPU_LOCK.release()
 
     dt = time.time() - t0
     STATS["turns"] += len(items)
@@ -195,6 +212,7 @@ class HexTtsHandler(BaseHTTPRequestHandler):
                 {
                     "ok": READY,
                     "ready": READY,
+                    "busy": GPU_LOCK.locked(),
                     "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "cpu",
                     "vramGb": vram_gb,
                     "models": sorted(MODELS.keys()),
@@ -246,6 +264,8 @@ class HexTtsHandler(BaseHTTPRequestHandler):
                 self.send_header("Connection", "close")
                 self.end_headers()
                 self.wfile.write(wav_bytes)
+            except BusyError as e:
+                self._send_json(503, {"ok": False, "error": str(e)})
             except Exception as e:
                 print(f"[hex-tts] /speak error: {e}", file=sys.stderr, flush=True)
                 self._send_json(500, {"ok": False, "error": str(e)})
@@ -272,6 +292,8 @@ class HexTtsHandler(BaseHTTPRequestHandler):
                         ],
                     },
                 )
+            except BusyError as e:
+                self._send_json(503, {"ok": False, "error": str(e)})
             except KeyError as e:
                 self._send_json(404, {"ok": False, "error": str(e)})
             except Exception as e:
@@ -320,17 +342,20 @@ def load_models_and_cast() -> None:
             ALIAS_MAP[a.lower()] = cid
         print(f"[hex-tts] Cached prompt: {cid:7s} ({v['pick']}, {mkey}) aliases={v['aliases']}", flush=True)
 
-    # Warm up both models with a 2-word line so first real turn is fast
     with torch.inference_mode():
-        _ = MODELS["1.7B"].generate_voice_clone(text="Mic check.", language="English", voice_clone_prompt=[VOICE_PROMPTS["larry"]["prompt"]])
-        _ = MODELS["0.6B"].generate_voice_clone(text="Mic check.", language="English", voice_clone_prompt=[VOICE_PROMPTS["fred"]["prompt"]])
+        _ = MODELS["1.7B"].generate_voice_clone(
+            text="Mic check.", language="English", voice_clone_prompt=[VOICE_PROMPTS["larry"]["prompt"]], max_new_tokens=48
+        )
+        _ = MODELS["0.6B"].generate_voice_clone(
+            text="Mic check.", language="English", voice_clone_prompt=[VOICE_PROMPTS["fred"]["prompt"]], max_new_tokens=48
+        )
     torch.cuda.empty_cache()
 
     READY = True
     READY_AT = time.time()
     print(
         f"[hex-tts] READY on http://{HOST}:{PORT} in {READY_AT - t0:.1f}s "
-        f"(VRAM={torch.cuda.memory_allocated()/1024**3:.2f} GB, voices={len(VOICE_PROMPTS)})",
+        f"(VRAM={torch.cuda.memory_allocated()/1024**3:.2f} GB, voices={len(VOICE_PROMPTS)}, maxBatch={MAX_BATCH})",
         flush=True,
     )
 
@@ -346,7 +371,6 @@ def main() -> None:
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)
 
-    # Start HTTP server immediately (returns 503 on /health while warming up, then 200)
     t_load = threading.Thread(target=load_models_and_cast, daemon=True)
     t_load.start()
     print(f"[hex-tts] HTTP listener bound on {HOST}:{PORT}", flush=True)
