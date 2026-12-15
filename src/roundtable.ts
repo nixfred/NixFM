@@ -488,7 +488,7 @@ export async function buildRoundtableSegment(
 - Be hilarious, razor-sharp, petty, specific, and affectionate-but-brutal — ZERO slurs, ZERO hate speech, pure authentic comedy roast energy!`
     : `ENERGY: Lively, sharp, fast-moving 5-way late-night FM roundtable with genuine disagreement, quick interruptions, and zero corporate fluff.`;
 
-  const system = `You are writing a tight, punchy, high-energy ${budget.clampedMinutes}-MINUTE 5-HOST LIVE RADIO ROUNDTABLE for NIX/FM (radio.nixfred.com).
+  const system = `You are writing a tight, punchy, high-energy ${budget.clampedMinutes}-MINUTE 5-HOST LIVE RADIO ROUNDTABLE for NIX/FM (NixFM.com).
 
 ${cruiseUndertone ? `${cruiseUndertone}\n\n` : ''}ALL FIVE HOSTS IN THE STUDIO BOOTH (EVERY SINGLE ONE MUST SPEAK 2 TO 4 TIMES!):
 ${bios}
@@ -515,7 +515,7 @@ FORMAT & PACING RULES (STRICT — DO NOT RAMBLE!):
     `\nROUNDTABLE TITLE: ${topic.title}`,
     `PREMISE: ${topic.premise}`,
     opts.customPrompt ? `FRED'S DIRECT STUDIO ORDER: "${opts.customPrompt}"` : '',
-    `\nWRITE THE COMPLETE, TIGHT ${budget.clampedMinutes}-MINUTE ROUNDTABLE NOW (${budget.targetMinTurns} to ${budget.targetMaxTurns} snappy turns, <= ${budget.hardMaxWords} words TOTAL): Open hot with all five hosts (${hosts.map((h) => h.name).join(', ')}) packed around the console, give EVERY host 2 to 4 sharp lines with ZERO repeated jokes, hit one hilarious climax, and close cleanly on the final 1-2 turns tossing straight back into NIX/FM (radio.nixfred.com)!`,
+    `\nWRITE THE COMPLETE, TIGHT ${budget.clampedMinutes}-MINUTE ROUNDTABLE NOW (${budget.targetMinTurns} to ${budget.targetMaxTurns} snappy turns, <= ${budget.hardMaxWords} words TOTAL): Open hot with all five hosts (${hosts.map((h) => h.name).join(', ')}) packed around the console, give EVERY host 2 to 4 sharp lines with ZERO repeated jokes, hit one hilarious climax, and close cleanly on the final 1-2 turns tossing straight back into NIX/FM (NixFM.com)!`,
   ]
     .filter(Boolean)
     .join('\n');

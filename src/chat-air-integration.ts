@@ -558,7 +558,7 @@ Return strict JSON only.`;
       facts: [
         `Sparked in the live NIX/FM listener chat by: ${whoStr}`,
         ...safeFacts,
-        'Listeners can jump into the CHAT tab anytime at radio.nixfred.com to keep the conversation rolling.',
+        'Listeners can jump into the CHAT tab anytime at NixFM.com to keep the conversation rolling.',
       ],
     };
 

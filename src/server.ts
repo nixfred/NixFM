@@ -4496,6 +4496,22 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       });
     }
 
+    // Serve STATION NIX-1 Season 2 blueprint review page at /space (also reachable via https://NixFM.com/space)
+    if ((path === '/space' || path === '/space/') && (req.method === 'GET' || req.method === 'HEAD')) {
+      const spaceFile = join(PUBLIC_DIR, 'v2', 'space.html');
+      const st = await stat(spaceFile).catch(() => null);
+      if (st && st.isFile()) {
+        return new Response(req.method === 'HEAD' ? null : Bun.file(spaceFile), {
+          headers: {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            'Access-Control-Allow-Origin': '*',
+          },
+        });
+      }
+      return new Response('Not found', { status: 404 });
+    }
+
     // Serve static NIX/FM 2.0 assets (/v2/cast/*.jpg, /v2/studio-hero-default.jpg, etc.)
     if (path.startsWith('/v2/') && path !== '/v2/' && !path.includes('..')) {
       const rel = path.slice('/v2/'.length).replace(/^\/+/, '');
@@ -4512,15 +4528,18 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
                 ? 'image/svg+xml'
                 : ext === 'mp3'
                   ? 'audio/mpeg'
-                  : ext === 'html'
-                    ? 'text/html; charset=utf-8'
-                    : ext === 'css'
-                      ? 'text/css; charset=utf-8'
-                      : ext === 'js'
-                        ? 'application/javascript; charset=utf-8'
-                        : 'application/octet-stream';
+                  : ext === 'wav'
+                    ? 'audio/wav'
+                    : ext === 'html'
+                      ? 'text/html; charset=utf-8'
+                      : ext === 'css'
+                        ? 'text/css; charset=utf-8'
+                        : ext === 'js'
+                          ? 'application/javascript; charset=utf-8'
+                          : 'application/octet-stream';
+        const cacheCtrl = ext === 'html' ? 'no-cache, no-store, must-revalidate' : 'public, max-age=86400';
         return new Response(Bun.file(full), {
-          headers: { 'Content-Type': ct, 'Cache-Control': 'public, max-age=86400', 'Access-Control-Allow-Origin': '*' },
+          headers: { 'Content-Type': ct, 'Cache-Control': cacheCtrl, 'Access-Control-Allow-Origin': '*' },
         });
       }
       return new Response('Not found', { status: 404 });

@@ -847,7 +847,7 @@ STRICT FORMAT RULES:
 - ZERO stage directions in parentheses/brackets/asterisks like (laughs), *chuckles*, [applause] (EXCEPT [MUSIC_DROP] once if requested above).
 - ZERO markdown, ZERO bullet lists, ZERO em-dashes or en-dashes. Clean spoken broadcast English.
 - Weave in the practical Omarchy/Linux takeaway ("${ep.teachingTakeaway}") cleanly amid the comedy!
-- Close tossing cleanly back to the NIX/FM Broadcast Control Wall at radio.nixfred.com.`;
+- Close tossing cleanly back to the NIX/FM Broadcast Control Wall at NixFM.com.`;
 
   const user = `EPISODE ${ep.code}: ${ep.title}
 FORMAT: ${ep.format} | DECK/SPOT: ${ep.deckLocation} (${port.city}, ${port.country})

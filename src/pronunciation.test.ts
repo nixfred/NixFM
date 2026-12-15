@@ -414,4 +414,20 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
     expect(clockLine).not.toContain('Central Time 131');
     expect(clockLine).not.toContain('Atlantic Standard Time parsing');
   });
+
+  test('speaks NixFM.com as "Nix F M dot com" and rewrites legacy radio.nixfred.com mentions automatically', () => {
+    for (const voice of ['am_eric', 'stuart_bell', 'fantine', 'fred_elevenlabs']) {
+      const direct = prepareForTts('Tune in at NixFM.com or review NixFM.com/space right now', voice);
+      expect(direct).toContain('Nix F M dot com');
+      expect(direct).toContain('Nix F M dot com slash space');
+
+      const legacy = prepareForTts('Check radio.nixfred.com and https://radio.nixfred.com/library anytime', voice);
+      expect(legacy).toContain('Nix F M dot com');
+      expect(legacy).toContain('Nix F M dot com slash library');
+      expect(legacy.toLowerCase()).not.toContain('radio dot nix fred');
+    }
+    expect(cleanDisplay('Head to https://radio.nixfred.com/space or radio.nixfred.com!')).toBe(
+      'Head to NixFM.com/space or NixFM.com!',
+    );
+  });
 });

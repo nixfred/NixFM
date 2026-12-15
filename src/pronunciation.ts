@@ -237,6 +237,7 @@ const TLD_SET = new Set([
 ]);
 
 const LABEL_MAP: Record<string, string> = {
+  nixfm: 'Nix F M',
   nixfred: 'nix fred',
   nixnet: 'nix net',
   omarchy: 'omartchi',
@@ -309,9 +310,23 @@ export function stripMarkdownLinks(text: string): string {
   });
 }
 
+export function normalizeSpokenStationUrl(text: string): string {
+  // Station spoken-brand cutover: always render & speak "NixFM.com" instead of legacy "radio.nixfred.com"
+  // so old RGMS memories or LLM habits never slip back to the old subdomain on air.
+  return text.replace(
+    /\b(?:https?:\/\/)?(?:www\.)?radio\.nixfred\.com(\/[A-Za-z0-9._~/-]*)?/gi,
+    (_full, rawPath: string | undefined) => {
+      const cleaned = rawPath ? rawPath.replace(/\/+$/, '') : '';
+      return cleaned ? `NixFM.com${cleaned}` : 'NixFM.com';
+    },
+  );
+}
+
 export function sanitizeStaleVersions(text: string): string {
   // Ground truth: live upstream Omarchy Linux version (never let hosts cite outdated 3.x versions like 3.14).
-  return text.replace(/\bOmarchy\s+(?:v|version\s+)?3(?:\.\d+){1,2}(?:[-a-z0-9]*)?\b/gi, `Omarchy ${formatSpokenOmarchyVersion()}`);
+  return normalizeSpokenStationUrl(
+    text.replace(/\bOmarchy\s+(?:v|version\s+)?3(?:\.\d+){1,2}(?:[-a-z0-9]*)?\b/gi, `Omarchy ${formatSpokenOmarchyVersion()}`),
+  );
 }
 
 // Final script safety boundary before English TTS (inspired by SUB/WAVE spoken-script-policy #2432):

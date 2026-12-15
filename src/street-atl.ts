@@ -1657,7 +1657,7 @@ export async function buildStreetAtlSegment(
       `Landmark setting: ${landmark.name} in ${landmark.neighborhood} (${landmark.vibe}; ambient sounds: ${landmark.soundCueDesc}).`,
       `Part 1 focus (${guest1Cast.name}, ${basic.role}): ${format.act1Rule} Topic nuance: ${topic.act1Angle}`,
       `Part 2 focus (${activeGuest2Cast.name}, ${isSingleGuestStory ? basic.role : expert.role}): ${format.act2Rule} Topic nuance: ${topic.act2Angle}`,
-      topic.sourceUrl ? `Clickable link on station site: ${topic.sourceUrl}` : 'Station URL: radio.nixfred.com',
+      topic.sourceUrl ? `Clickable link on station site: ${topic.sourceUrl}` : 'Station URL: NixFM.com',
     ],
     avoid: [
       'NEVER say "find someone to argue the other side" or "see if the next person completely disagrees"',
@@ -1772,7 +1772,7 @@ export async function buildStreetAtlSegment(
           'Beat sheet for Part 2:',
           `1. LARRY checks back in from ${landmark.name} and meets ${guest2Cast.name}, a ${expert.role} (${expert.workflow}).`,
           `2. LARRY and ${guest2Cast.name} trade two sharp production engineering tips: ${expert.expertAngles[0]} and ${expert.expertAngles[1]}.`,
-          `3. FINAL TURN (LARRY): thanks ${guest2Cast.name}, signs off warmly from ${landmark.name} in Atlanta, reminds listeners to tune in at radio.nixfred.com and click the graphic to open the link, and tosses back to Official Omarchy Radio. STOP IMMEDIATELY after this line.`,
+          `3. FINAL TURN (LARRY): thanks ${guest2Cast.name}, signs off warmly from ${landmark.name} in Atlanta, reminds listeners to tune in at NixFM.com and click the graphic to open the link, and tosses back to Official Omarchy Radio. STOP IMMEDIATELY after this line.`,
         ].join('\n')
       : [
           `Write PART 2 of the SAME 5-minute "Larry on the Streets of ATL" episode (${format.label}) at ${landmark.name} in ${landmark.neighborhood} (${atlTimeLabel}).`,
@@ -1787,7 +1787,7 @@ export async function buildStreetAtlSegment(
           'Beat sheet for Part 2:',
           `1. LARRY picks up seamlessly right after the 2-second street walk at ${landmark.name}, connecting smoothly to Part 1.`,
           `2. Larry and ${activeGuest2Cast.name} deliver the twist, reveal, game round, confession, or creative payoff of "${format.label}" with sharp back-and-forth logic.`,
-          `3. FINAL TURN (LARRY): wraps the whole episode's payoff cleanly, thanks ${isSingleGuestStory ? guest1Cast.name : `${guest1Cast.name} and ${guest2Cast.name}`}, reminds listeners to tune in at radio.nixfred.com${topic.sourceUrl ? ` and just click the graphic to open the link for ${topic.sourceUrl.replace(/^https?:\/\//, '')}` : ' and click the graphic to open the link'}, and tosses back to Official Omarchy Radio. STOP IMMEDIATELY after this line.`,
+          `3. FINAL TURN (LARRY): wraps the whole episode's payoff cleanly, thanks ${isSingleGuestStory ? guest1Cast.name : `${guest1Cast.name} and ${guest2Cast.name}`}, reminds listeners to tune in at NixFM.com${topic.sourceUrl ? ` and just click the graphic to open the link for ${topic.sourceUrl.replace(/^https?:\/\//, '')}` : ' and click the graphic to open the link'}, and tosses back to Official Omarchy Radio. STOP IMMEDIATELY after this line.`,
         ].join('\n');
 
     const act2Turns = await generateCleanAct(2, act2User, activeGuest2Label, activeGuest2Cast.name);
@@ -1801,7 +1801,7 @@ export async function buildStreetAtlSegment(
     if (lastAct2.speaker !== 'LARRY' && !alreadySignedOff) {
       act2Turns.push({
         speaker: 'LARRY',
-        text: `Appreciate you stopping to talk shop out here at ${landmark.name}, ${activeGuest2Cast.name}. For everyone tuned in at radio.nixfred.com, just click the graphic to open the link or tap the Clip button to drop this on X, and let's toss it back to Official Omarchy Radio!`,
+        text: `Appreciate you stopping to talk shop out here at ${landmark.name}, ${activeGuest2Cast.name}. For everyone tuned in at NixFM.com, just click the graphic to open the link or tap the Clip button to drop this on X, and let's toss it back to Official Omarchy Radio!`,
       });
     }
     // Run station-wide self-fact-check across both Atlanta field acts before TTS

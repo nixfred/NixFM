@@ -26,7 +26,7 @@ export const NEW_LOOK_META = {
   title: 'SPECIAL BROADCAST: Welcome to the All-New NIX/FM Broadcast Control Wall',
   subtitle: 'Maya, Stuart & Larry · Zero-Drop Cutover, Live World Map, Share Sheet, Tesla Theme & Classic Toggle',
   sourceUrl: 'https://radio.nixfred.com',
-  sourceLabel: 'radio.nixfred.com · New Look & /classic',
+  sourceLabel: 'NixFM.com · New Look & /classic',
 };
 
 export const NEW_LOOK_SCRIPT: NewLookTurn[] = [

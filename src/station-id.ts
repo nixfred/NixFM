@@ -183,18 +183,18 @@ export async function buildStationIdSegment(
   }).catch(() => '');
 
   const system = cruiseActive && cruiseStatus
-    ? `You are writing a crisp, ultra-cool 12-to-18-second Top-of-the-Hour FM Station ID for NIX/FM (radio.nixfred.com) broadcasting 100% from aboard the SS Omarchy World Cruise!
+    ? `You are writing a crisp, ultra-cool 12-to-18-second Top-of-the-Hour FM Station ID for NIX/FM (NixFM.com) broadcasting 100% from aboard the SS Omarchy World Cruise!
 Write 2 to 3 punchy spoken sentences (35 to 55 words total) read by one confident FM voice.
 MUST include:
 1. Open directly with "Live from the Omarchy Cruise aboard the SS Omarchy in ${cruiseStatus.port.city}, ${cruiseStatus.port.country}..."!
 2. Announce the SS Omarchy's real local time (${cruiseStatus.port.localTime.split(' local')[0]}) and real live weather (${cruiseStatus.port.weather.tempF} degrees Fahrenheit, ${cruiseStatus.port.weather.condition}).
-3. Station callout: NIX/FM at radio.nixfred.com (nonstop Omarchy, Linux, and local-AI talk across 200 world cruise episodes).
+3. Station callout: NIX/FM at NixFM.com (nonstop Omarchy, Linux, and local-AI talk across 200 world cruise episodes).
 4. NEVER say we are in an Atlanta studio! Output plain spoken text only. No markdown, no labels, no stage directions, no quotes.
 ${cruiseUndertone}`
-    : `You are writing a crisp, ultra-cool 12-to-18-second Top-of-the-Hour FM Station ID for NIX/FM (radio.nixfred.com).
+    : `You are writing a crisp, ultra-cool 12-to-18-second Top-of-the-Hour FM Station ID for NIX/FM (NixFM.com).
 Write 2 to 3 punchy spoken sentences (35 to 55 words total) read by one confident FM voice.
 MUST include:
-1. Station callout: NIX/FM at radio.nixfred.com (nonstop tech, Linux, Omarchy, and AI talk from the Nix Universe).
+1. Station callout: NIX/FM at NixFM.com (nonstop tech, Linux, Omarchy, and AI talk from the Nix Universe).
 2. Exact top-of-the-hour Eastern Time provided below (and Atlanta weather if provided).
 3. If an upcoming event note is provided, include a tight 1-line plug for it.
 4. Keep it sleek, modern cyberpunk FM radio — zero cheesy radio clichés, zero "wild"/"terrifying"/"insane".
@@ -222,13 +222,13 @@ Write the crisp 12-to-18-second Station ID now.`;
     script = mixUpOverusedAdjectives(cleanDisplay(await deps.ollamaChat(system, user, 220)));
   } catch {
     script = cruiseActive && cruiseStatus
-      ? `Live from the Omarchy Cruise aboard the SS Omarchy in ${cruiseStatus.port.city}! It is ${cruiseStatus.port.localTime.split(' local')[0]} with ${cruiseStatus.port.weather.tempF} degrees and ${cruiseStatus.port.weather.condition}. You are locked into NIX/FM at radio.nixfred.com.`
-      : `You are locked into NIX/FM at radio.nixfred.com. It is ${timeInfo.spokenHour}${weather ? `, sitting at ${weather}` : ''}. ${timeInfo.sundaySpaceNote || 'Stay tuned for nonstop Linux, Omarchy, and AI talk.'}`;
+      ? `Live from the Omarchy Cruise aboard the SS Omarchy in ${cruiseStatus.port.city}! It is ${cruiseStatus.port.localTime.split(' local')[0]} with ${cruiseStatus.port.weather.tempF} degrees and ${cruiseStatus.port.weather.condition}. You are locked into NIX/FM at NixFM.com.`
+      : `You are locked into NIX/FM at NixFM.com. It is ${timeInfo.spokenHour}${weather ? `, sitting at ${weather}` : ''}. ${timeInfo.sundaySpaceNote || 'Stay tuned for nonstop Linux, Omarchy, and AI talk.'}`;
   }
   if (script.length < 30) {
     script = cruiseActive && cruiseStatus
-      ? `Live from the Omarchy Cruise aboard the SS Omarchy in ${cruiseStatus.port.city}, ${cruiseStatus.port.weather.tempF} degrees and ${cruiseStatus.port.weather.condition}. Nonstop Omarchy and AI radio rolls on at radio.nixfred.com.`
-      : `You are locked into NIX/FM at radio.nixfred.com. It is ${timeInfo.spokenHour}${weather ? ` with ${weather}` : ''}. ${timeInfo.sundaySpaceNote || 'Nonstop Linux, Omarchy, and AI talk keeps rolling right now.'}`;
+      ? `Live from the Omarchy Cruise aboard the SS Omarchy in ${cruiseStatus.port.city}, ${cruiseStatus.port.weather.tempF} degrees and ${cruiseStatus.port.weather.condition}. Nonstop Omarchy and AI radio rolls on at NixFM.com.`
+      : `You are locked into NIX/FM at NixFM.com. It is ${timeInfo.spokenHour}${weather ? ` with ${weather}` : ''}. ${timeInfo.sundaySpaceNote || 'Nonstop Linux, Omarchy, and AI talk keeps rolling right now.'}`;
   }
   const sidFc = await factCheckScriptTurns({
     turns: [{ speaker: 'announcer', name: voiceHost.name, text: script }],
@@ -339,7 +339,7 @@ Write the crisp 12-to-18-second Station ID now.`;
       seq,
       type: 'commercial',
       title: `NIX/FM Station ID (${timeInfo.spokenHour.replace(/ P M/, ' PM').replace(/ A M/, ' AM')})`,
-      subtitle: weather ? `Top of the Hour · ${weather}` : 'Top of the Hour · radio.nixfred.com',
+      subtitle: weather ? `Top of the Hour · ${weather}` : 'Top of the Hour · NixFM.com',
       sourceUrl: timeInfo.sundaySpaceNote ? 'https://spaces.nixfred.com' : 'https://radio.nixfred.com',
       sourceLabel: 'NIX/FM Station ID',
       durationSec: Number(durationSec.toFixed(1)),

@@ -700,7 +700,7 @@ export class GimmickEngine {
     recentContext = '',
   ): Promise<StudioGimmick[]> {
     const collected: StudioGimmick[] = [];
-    const sys = `You are the head comedy showrunner for NIX/FM (radio.nixfred.com), a 24/7 local-AI Linux/Omarchy/tech talk radio station out of Atlanta with 9 wild hosts (Larry the deadpan emerald lizard, Stuart, Anna, Devon, Vera, Claire, Maya, Marcus, Nora).
+    const sys = `You are the head comedy showrunner for NIX/FM (NixFM.com), a 24/7 local-AI Linux/Omarchy/tech talk radio station out of Atlanta with 9 wild hosts (Larry the deadpan emerald lizard, Stuart, Anna, Devon, Vera, Claire, Maya, Marcus, Nora).
 Generate EXACTLY ${targetCount} BRAND-NEW, laugh-out-loud funny, creative, technically grounded radio show gimmicks for Wave ${wave}!
 RULES:
 - Output STRICT VALID JSON array ONLY (no markdown fences, no commentary, double-quote every key and value, avoid unescaped double quotes inside string values): [{"title":"...","tagline":"...","format":"comedy-bit|mock-courtroom|quiz-show|hot-seat-debate|mystery-investigation|persona-swap|disaster-roulette|speedrun-showdown|studio-tribunal|mythbusters","premise":"...","twist":"...","realTechAnchors":"...","callbackSeed":"...","artCue":"..."}]
@@ -1013,7 +1013,7 @@ export async function buildGimmickSegment(
   const freshnessBlock = await deps.freshness.buildEpisodeFreshnessBlock([h1, h2]);
   const cruiseUndertone = await buildLiveCruiseUndertonePrompt(deps.stateDir, { segmentKind: 'gimmick' }).catch(() => '');
 
-  const system = `You are writing a laugh-out-loud, razor-sharp, 100% TECHNICALLY GROUNDED NIX/FM Studio Comedy Bit (radio.nixfred.com) between ${h1} and ${h2}!
+  const system = `You are writing a laugh-out-loud, razor-sharp, 100% TECHNICALLY GROUNDED NIX/FM Studio Comedy Bit (NixFM.com) between ${h1} and ${h2}!
 
 SHOW TITLE: "${gimmick.title}" — ${gimmick.tagline}
 FORMAT: ${gimmick.format}

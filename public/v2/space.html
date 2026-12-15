@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#05090e">
+<title>STATION NIX-1 | NIX/FM Season 2 Master Plan (500 Segments)</title>
+<meta name="description" content="Review blueprint for NIX/FM Season 2: STATION NIX-1. 500 zero-cost local AI orbital radio segments, 10 story arcs, 6 station modules, 15 orbital DSP audio gimmicks, and 90-minute live listener flyover tracking.">
+<meta property="og:title" content="STATION NIX-1 | NIX/FM Season 2 Blueprint (500 Segments)">
+<meta property="og:description" content="Fred won a 1998 6-module Low-Earth-Orbit space station at GSA Auction Lot #407 for $14,200 + shipping. Full 500-segment Season 2 review plan on NixFM.com/space.">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+  :root {
+    --bg: #05090e;
+    --bg-panel: #0a111a;
+    --bg-card: #0e1824;
+    --bg-card-hi: #132131;
+    --border: rgba(88, 166, 255, 0.18);
+    --border-hi: rgba(0, 230, 145, 0.38);
+    --text: #e6eef7;
+    --muted: #8da2b8;
+    --dim: #5d7389;
+    --green: #00e691;
+    --green-soft: rgba(0, 230, 145, 0.12);
+    --cyan: #38bdf8;
+    --cyan-soft: rgba(56, 189, 248, 0.12);
+    --amber: #ffb84d;
+    --amber-soft: rgba(255, 184, 77, 0.14);
+    --red: #ff5c6c;
+    --red-soft: rgba(255, 92, 108, 0.14);
+    --violet: #a78bfa;
+    --mono: ui-monospace, 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+    --sans: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background-image:
+      radial-gradient(ellipse 900px 520px at 14% -5%, rgba(56, 189, 248, 0.10), transparent 65%),
+      radial-gradient(ellipse 760px 440px at 88% 8%, rgba(0, 230, 145, 0.08), transparent 60%),
+      linear-gradient(180deg, #05090e 0%, #070d15 100%);
+    min-height: 100vh;
+  }
+
+  a { color: var(--cyan); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    backdrop-filter: blur(12px);
+    background: rgba(5, 9, 14, 0.90);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .topbar-inner {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 12px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, rgba(0,230,145,0.22), rgba(56,189,248,0.22));
+    border: 1px solid var(--border-hi);
+    display: grid;
+    place-items: center;
+    font-family: var(--mono);
+    font-weight: 800;
+    font-size: 13px;
+    color: var(--green);
+    letter-spacing: 0.04em;
+  }
+
+  .brand-title {
+    font-family: var(--mono);
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: 0.08em;
+    color: var(--text);
+  }
+
+  .brand-sub {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+  }
+
+  .topbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--text);
+  }
+
+  .pill.amber {
+    border-color: rgba(255, 184, 77, 0.45);
+    background: var(--amber-soft);
+    color: var(--amber);
+  }
+
+  .pill.green {
+    border-color: var(--border-hi);
+    background: var(--green-soft);
+    color: var(--green);
+  }
+
+  .pill.cyan {
+    border-color: rgba(56, 189, 248, 0.40);
+    background: var(--cyan-soft);
+    color: var(--cyan);
+  }
+
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 8px currentColor;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 13px;
+    border-radius: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    border: 1px solid var(--border-hi);
+    background: var(--green-soft);
+    color: var(--green);
+    cursor: pointer;
+    transition: background 0.15s, transform 0.15s;
+  }
+
+  .btn:hover {
+    background: rgba(0, 230, 145, 0.20);
+    text-decoration: none;
+    transform: translateY(-1px);
+  }
+
+  .wrap {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 24px 20px 64px;
+  }
+
+  .telemetry-bar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 10px;
+    padding: 14px;
+    border-radius: 12px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    margin-bottom: 22px;
+  }
+
+  .t-cell {
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(14, 24, 36, 0.78);
+    border: 1px solid rgba(88, 166, 255, 0.10);
+  }
+
+  .t-k {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .t-v {
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    margin-top: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .t-v.green { color: var(--green); }
+  .t-v.cyan { color: var(--cyan); }
+  .t-v.amber { color: var(--amber); }
+
+  .hero {
+    display: grid;
+    grid-template-columns: 1.35fr 0.95fr;
+    gap: 18px;
+    padding: 26px;
+    border-radius: 16px;
+    background: linear-gradient(155deg, rgba(14, 24, 36, 0.96), rgba(8, 15, 24, 0.96));
+    border: 1px solid var(--border-hi);
+    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.45);
+    margin-bottom: 24px;
+  }
+
+  @media (max-width: 940px) {
+    .hero { grid-template-columns: 1fr; }
+  }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--green);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  h1 {
+    margin: 0 0 12px;
+    font-size: clamp(26px, 4vw, 40px);
+    line-height: 1.12;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+  }
+
+  .hero-lead {
+    margin: 0 0 16px;
+    font-size: 15px;
+    color: #c7d6e6;
+    max-width: 68ch;
+  }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .stat-box {
+    padding: 14px;
+    border-radius: 11px;
+    background: rgba(5, 9, 14, 0.72);
+    border: 1px solid var(--border);
+  }
+
+  .stat-num {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--cyan);
+    line-height: 1.15;
+  }
+
+  .stat-num.green { color: var(--green); }
+  .stat-num.amber { color: var(--amber); }
+
+  .stat-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  .review-notice {
+    margin-top: 14px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--amber-soft);
+    border: 1px solid rgba(255, 184, 77, 0.36);
+    font-size: 13px;
+    color: #ffe3b5;
+  }
+
+  .nav-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .tab-btn {
+    padding: 9px 14px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--bg-panel);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: all 0.14s;
+  }
+
+  .tab-btn:hover {
+    color: var(--text);
+    border-color: rgba(56, 189, 248, 0.45);
+  }
+
+  .tab-btn.active {
+    background: var(--green-soft);
+    border-color: var(--border-hi);
+    color: var(--green);
+  }
+
+  .section {
+    display: none;
+    animation: fadeIn 0.16s ease-out;
+  }
+
+  .section.active { display: block; }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  h2 {
+    margin: 0 0 6px;
+    font-size: 22px;
+    color: #ffffff;
+    letter-spacing: -0.01em;
+  }
+
+  .sec-sub {
+    margin: 0 0 18px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 14px;
+  }
+
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 14px;
+  }
+
+  .card {
+    padding: 18px;
+    border-radius: 12px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+  }
+
+  .card.hi {
+    border-color: var(--border-hi);
+    background: linear-gradient(160deg, rgba(14, 28, 34, 0.96), rgba(10, 18, 28, 0.96));
+  }
+
+  .card-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .card-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: #ffffff;
+    margin: 0;
+  }
+
+  .tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    padding: 3px 8px;
+    border-radius: 6px;
+    background: var(--cyan-soft);
+    color: var(--cyan);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    white-space: nowrap;
+  }
+
+  .tag.green {
+    background: var(--green-soft);
+    color: var(--green);
+    border-color: var(--border-hi);
+  }
+
+  .tag.amber {
+    background: var(--amber-soft);
+    color: var(--amber);
+    border-color: rgba(255, 184, 77, 0.36);
+  }
+
+  .tag.red {
+    background: var(--red-soft);
+    color: var(--red);
+    border-color: rgba(255, 92, 108, 0.38);
+  }
+
+  .card p {
+    margin: 0 0 10px;
+    font-size: 13.5px;
+    color: #c2d2e3;
+  }
+
+  .card p:last-child { margin-bottom: 0; }
+
+  .meta-line {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed rgba(88, 166, 255, 0.18);
+  }
+
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 16px;
+    align-items: center;
+  }
+
+  .search-input {
+    flex: 1 1 260px;
+    padding: 10px 14px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: var(--bg-panel);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    outline: none;
+  }
+
+  .search-input:focus {
+    border-color: var(--green);
+    box-shadow: 0 0 0 2px rgba(0, 230, 145, 0.16);
+  }
+
+  .sample-list {
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .sample-list li {
+    font-size: 12.5px;
+    color: #b7cadf;
+    padding: 5px 0;
+    border-top: 1px solid rgba(88, 166, 255, 0.09);
+  }
+
+  .sample-list li code {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--green);
+    margin-right: 6px;
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--bg-panel);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  th, td {
+    text-align: left;
+    padding: 11px 13px;
+    border-bottom: 1px solid rgba(88, 166, 255, 0.12);
+    vertical-align: top;
+  }
+
+  th {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    background: rgba(14, 24, 36, 0.92);
+  }
+
+  tr:last-child td { border-bottom: 0; }
+
+  .mono { font-family: var(--mono); }
+
+  .sector-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 10px;
+  }
+
+  .sector-card {
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+  }
+
+  .sector-card.now {
+    border-color: var(--green);
+    background: linear-gradient(155deg, rgba(0, 230, 145, 0.14), rgba(14, 24, 36, 0.96));
+    box-shadow: 0 0 18px rgba(0, 230, 145, 0.14);
+  }
+
+  .checklist {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 10px;
+  }
+
+  .checklist li {
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    font-size: 13.5px;
+    color: #c7d6e6;
+  }
+
+  .chk-badge {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 800;
+    padding: 3px 7px;
+    border-radius: 6px;
+    background: var(--green-soft);
+    color: var(--green);
+    border: 1px solid var(--border-hi);
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  .chk-badge.hold {
+    background: var(--amber-soft);
+    color: var(--amber);
+    border-color: rgba(255, 184, 77, 0.42);
+  }
+
+  .footer {
+    margin-top: 38px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 10px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--dim);
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark">NX-1</div>
+      <div>
+        <div class="brand-title">STATION NIX-1 // SEASON 2 MASTER PLAN</div>
+        <div class="brand-sub">NIXFM.COM/SPACE &middot; 500-SEGMENT ORBITAL BROADCAST BLUEPRINT</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span class="pill amber"><span class="dot"></span>REVIEW DRAFT (CRUISE STILL ON AIR)</span>
+      <span class="pill green"><span class="dot"></span>$0.00 / MO LOCAL GPU</span>
+      <a class="btn" href="/">RETURN TO LIVE STUDIO</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="telemetry-bar" aria-label="Simulated Station Orbital Telemetry">
+    <div class="t-cell">
+      <div class="t-k">ORBITAL CALLSIGN</div>
+      <div class="t-v green">STATION NIX-1 (LOT #407)</div>
+    </div>
+    <div class="t-cell">
+      <div class="t-k">ALTITUDE / VELOCITY</div>
+      <div class="t-v cyan">254 MI &middot; 17,500 MPH</div>
+    </div>
+    <div class="t-cell">
+      <div class="t-k">ACTIVE FLYOVER SECTOR</div>
+      <div class="t-v green" id="t-sector">CALCULATING...</div>
+    </div>
+    <div class="t-cell">
+      <div class="t-k">ORBITAL PHASE (90 MIN)</div>
+      <div class="t-v amber" id="t-phase">SUNLIT</div>
+    </div>
+    <div class="t-cell">
+      <div class="t-k">ATLANTA CAPCOM DELAY</div>
+      <div class="t-v">2.0s + JIRA TICKET</div>
+    </div>
+    <div class="t-cell">
+      <div class="t-k">LIVE LISTENERS BELOW</div>
+      <div class="t-v cyan" id="t-listeners">SYNCING GEO RADAR...</div>
+    </div>
+  </section>
+
+  <section class="hero">
+    <div>
+      <div class="eyebrow">SEASON 2 ARCHITECTURE REVIEW FOR FRED NIX</div>
+      <h1>Fred Won a 1998 Space Station in a Government Surplus Auction.</h1>
+      <p class="hero-lead">
+        While the SS Omarchy Cruise finishes Voyage 2 at Cape Canaveral, Fred places a 2:14 AM bid on
+        <strong>GSA Government Surplus Auction Lot #407</strong> ("Slightly Used 1998 6-Module Low-Earth-Orbit Research Station, As-Is, Buyer Arranges Launch").
+        Nobody else bids. Fred wins <strong>STATION NIX-1</strong> for <strong>$14,200 + shipping</strong> for three rational engineering reasons:
+        zero latency to Starlink, free -270C outer-space vacuum cooling for <code>hex</code>, and zero HOA.
+      </p>
+      <div class="review-notice">
+        <strong>Review Mode Only:</strong> Live air on <strong>NixFM.com</strong> stays on the SS Omarchy World Cruise until you review this plan and say the word to launch <code>NX-000</code>. All 500 segments run 100% locally on <code>hex</code> (<code>gemma4</code> + <code>hex-tts</code> Qwen3-TTS + Kokoro guests + Flux art) at $0/mo cloud spend.
+      </div>
+    </div>
+    <div class="stat-grid">
+      <div class="stat-box">
+        <div class="stat-num green">500</div>
+        <div class="stat-label">UNIQUE SEGMENTS (NX-001..500)</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num cyan">10 ARCS</div>
+        <div class="stat-label">50-EPISODE MULTI-PART SERIALS</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num amber">6 MODULES</div>
+        <div class="stat-label">CONFINED CAST TURF &amp; FEUDS</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num green">15 SFX</div>
+        <div class="stat-label">DETERMINISTIC $0 ORBITAL DSP</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num cyan">90 MIN</div>
+        <div class="stat-label">16 LIVE GROUND-TRACK SECTORS</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num amber">1 IN 2</div>
+        <div class="stat-label">FRED ON BOARD EVERY OTHER SEG</div>
+      </div>
+    </div>
+  </section>
+
+  <nav class="nav-tabs" role="tablist" aria-label="Station NIX-1 Plan Sections">
+    <button class="tab-btn active" data-tab="premise">1. PREMISE &amp; LARRY TWIST</button>
+    <button class="tab-btn" data-tab="modules">2. 6 MODULES &amp; CAST</button>
+    <button class="tab-btn" data-tab="formats">3. 500 SEGMENTS (10x50)</button>
+    <button class="tab-btn" data-tab="arcs">4. 10 STORY ARCS</button>
+    <button class="tab-btn" data-tab="gimmicks">5. 15 AUDIO GIMMICKS</button>
+    <button class="tab-btn" data-tab="orbit">6. 90-MIN ORBITAL ENGINE</button>
+    <button class="tab-btn" data-tab="ship">7. LAUNCH CHECKLIST</button>
+  </nav>
+
+  <!-- TAB 1: PREMISE -->
+  <section class="section active" id="tab-premise">
+    <h2>Premise Bible &amp; Non-Negotiable Rules</h2>
+    <p class="sec-sub">Built to keep every win from the SS Omarchy Cruise while cranking up cast friction, live geography, and audio theater for 500 fresh segments.</p>
+    <div class="grid-2">
+      <article class="card hi">
+        <div class="card-head">
+          <h3 class="card-title">NX-000: The 8-Minute Cape Canaveral Transition Special</h3>
+          <span class="tag green">LAUNCH OPENER</span>
+        </div>
+        <p>
+          SS Omarchy docks at Port Canaveral. The crew thinks they are taking a nice Florida shore excursion until Fred reveals the GSA Auction Lot #407 invoice, ten surplus flight suits, and a rideshare rocket manifest.
+        </p>
+        <p>
+          All 10 cast members introduce what they are packing into Low Earth Orbit, Devon insists on bolting the spare <code>hex</code> node straight to the hull truss, Claire audits the 1998 airlock telnet daemon mid-countdown, and Stuart reads the FAA waiver in deadpan British English.
+        </p>
+      </article>
+
+      <article class="card hi">
+        <div class="card-head">
+          <h3 class="card-title">The Larry Leverage Twist: Atlanta Mission Control</h3>
+          <span class="tag amber">POWER REVERSAL</span>
+        </div>
+        <p>
+          On the Cruise, Larry got left behind with nothing to do except stew and hijack the Jumbotron. For Season 2, Larry actually had a reserved capsule seat, refused to close 47 terminal tabs on <code>hex</code>, missed hatch-lock by <strong>12 seconds</strong>, and got stuck running <strong>Atlanta Mission Control (CAPCOM)</strong> over a 2-second NASA radio delay.
+        </p>
+        <p>
+          The hilarious twist: this time <strong>Larry holds all the leverage</strong>. He controls the docking clamps, resupply manifests, thruster re-boosts, and re-entry burn, and flatly refuses every orbital request until Stuart files a properly tagged Jira ticket.
+        </p>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h3 class="card-title">Permanent Station Laws (Inherited &amp; Locked)</h3>
+          <span class="tag">CANON LOCKED</span>
+        </div>
+        <ul class="sample-list">
+          <li><code>FRED CO-LEAD</code> Fred Nix is ON BOARD Station NIX-1 every other segment (<code>FRED_CREW_EVERY_N_SEGMENTS=2</code>), speaking strictly in first person.</li>
+          <li><code>ZERO PROFANITY</code> Hard prompt + post-generation filter guarantees Fred never curses on air.</li>
+          <li><code>NIXFM.COM URL</code> Every spoken promo, sign-off, Dev Bait callout, and listener mention uses <strong>NixFM.com</strong> (pronounced cleanly as "Nix F M dot com").</li>
+          <li><code>LIVE NEWS + TECH</code> Real Omarchy Linux news, GitHub releases, Hacker News, Dev Bait repo drops, and listener Q&amp;A stay live inside every orbital broadcast.</li>
+          <li><code>NEVER-ENDING ORBIT</code> When <code>NX-500</code> wraps, Orbit Cycle 2 begins automatically with fresh live news, live listener flyovers, and Cycle 2 callbacks until Season 3 is ordered.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h3 class="card-title">100% Local $0/mo Production Stack on hex</h3>
+          <span class="tag green">ZERO CLOUD SPEND</span>
+        </div>
+        <ul class="sample-list">
+          <li><code>SCRIPTS</code> <code>gemma4:26b-a4b-it-qat</code> (with <code>gemma4:31b</code> fallback) on <code>ai (CT 300)</code>.</li>
+          <li><code>CORE 10 VOICES</code> <code>hex-tts.service</code> Qwen3-TTS on Radeon 8060S (Fred on 0.6B-Base; 9 studio hosts on 1.7B-Base, 0.61x RTF, 0 ElevenLabs credits).</li>
+          <li><code>GUEST VOICES</code> Kokoro-82M international ground-relay controllers (ESA, JAXA, ISRO, CSA, Sydney DSN) and eccentric billionaire capsule visitors.</li>
+          <li><code>ORBITAL ART</code> Local Flux / MOSS-Image per-segment Cupola, hull spacewalk, and Docking Port B artwork.</li>
+          <li><code>LOUDNESS</code> Unified <code>-16.0 LUFS / -1.5 dBTP</code> across hosts, guests, bumpers, and orbital SFX.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <!-- TAB 2: MODULES & CAST -->
+  <section class="section" id="tab-modules">
+    <h2>6 Station Modules &amp; Cast Beef Map</h2>
+    <p class="sec-sub">Six tight metal cylinders 254 miles above Earth turn all 12 RGMS host feuds up to eleven.</p>
+    <div class="grid-3" id="modules-grid"></div>
+    <h2 style="margin-top:26px;">10-Person Orbital Crew &amp; Local Voice Casting</h2>
+    <p class="sec-sub">Your Round-3 hand-picked studio voices carry straight onto Station NIX-1 with zero re-casting.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Cast Member</th>
+            <th>Orbital Role &amp; Module</th>
+            <th>Signature Season 2 Running Bit</th>
+            <th>Local TTS Engine</th>
+          </tr>
+        </thead>
+        <tbody id="cast-tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- TAB 3: 500 SEGMENTS -->
+  <section class="section" id="tab-formats">
+    <h2>500-Segment Architecture (NX-001 through NX-500)</h2>
+    <p class="sec-sub">10 distinct broadcast formats x 50 unique, non-repeating scripts each. Filter by keyword, format, or episode code below.</p>
+    <div class="filter-bar">
+      <input type="search" id="format-search" class="search-input" placeholder="Filter 500 segments (e.g. Larry, airlock, Dev Bait, Section 7B, spacewalk, billionaire, centrifuge)...">
+      <span class="pill cyan" id="format-count">10 FORMATS &middot; 500 SEGMENTS</span>
+    </div>
+    <div class="grid-2" id="formats-grid"></div>
+  </section>
+
+  <!-- TAB 4: 10 STORY ARCS -->
+  <section class="section" id="tab-arcs">
+    <h2>10 Multi-Episode Story Arcs (50 Segments Each)</h2>
+    <p class="sec-sub">Every 50 segments advances a serialized station storyline while still weaving in that hour's live Omarchy/AI news, Dev Bait, and listener questions.</p>
+    <div class="grid-2" id="arcs-grid"></div>
+  </section>
+
+  <!-- TAB 5: 15 AUDIO GIMMICKS -->
+  <section class="section" id="tab-gimmicks">
+    <h2>15 Deterministic $0 Orbital Audio Gimmicks &amp; DSP SFX</h2>
+    <p class="sec-sub">Pure FFmpeg DSP and synthesized audio cues rendered locally with zero licensing fees and strict -16 LUFS mastering.</p>
+    <div class="grid-3" id="gimmicks-grid"></div>
+  </section>
+
+  <!-- TAB 6: ORBITAL ENGINE -->
+  <section class="section" id="tab-orbit">
+    <h2>Real-Time 90-Minute Orbital Clock &amp; 16 Ground-Track Sectors</h2>
+    <p class="sec-sub">Zero external orbital API needed. Deterministic Keplerian 90-minute phase cycles 16 global flyover bands and cross-references live listener cities from <code>geoAtlas.liveCities</code> so hosts shout out real people 254 miles straight below the Cupola.</p>
+    <div class="sector-grid" id="sectors-grid"></div>
+  </section>
+
+  <!-- TAB 7: LAUNCH CHECKLIST -->
+  <section class="section" id="tab-ship">
+    <h2>Implementation Guardrails &amp; Green-Light Checklist</h2>
+    <p class="sec-sub">Nothing touches live air until you review this blueprint and give the go-ahead.</p>
+    <ul class="checklist">
+      <li>
+        <span class="chk-badge">DONE</span>
+        <div><strong><code>NixFM.com</code> Spoken-URL Cutover + Phonetic Rule:</strong> Hosts cut over from <code>radio.nixfred.com</code> to <code>NixFM.com</code> across all prompt files with <code>nixfm: 'Nix F M'</code> in <code>src/pronunciation.ts</code> and a post-generation rewrite guard.</div>
+      </li>
+      <li>
+        <span class="chk-badge">DONE</span>
+        <div><strong><code>NixFM.com/space</code> Review Page Live:</strong> Served directly via <code>GET /space</code> on <code>nixfm (VM 130)</code> behind the existing Cloudflare 301 redirect from <code>nixfm.com/*</code>.</div>
+      </li>
+      <li>
+        <span class="chk-badge hold">AWAITING GO</span>
+        <div><strong>Generate <code>data/nix-station-500.json</code> (500 Unique Episode Blueprints):</strong> 100% unique hooks, zero repeated jokes, balanced rotation across all 10 formats, 10 arcs, 15 gimmicks, and 16 ground-track sectors, locked by a 500/500 uniqueness unit test.</div>
+      </li>
+      <li>
+        <span class="chk-badge hold">AWAITING GO</span>
+        <div><strong>Build <code>src/nix-station.ts</code> + <code>src/nix-station-opener.ts</code> + Orbital DSP:</strong> 90-minute orbital clock, live listener flyover matcher, NASA Quindar 2525/2475 Hz tone generator, EVA Helmet-Mic bandpass EQ for Devon, 2-second CAPCOM lag cues for Larry, and strict speaker-identity / zero-Fred-profanity gates.</div>
+      </li>
+      <li>
+        <span class="chk-badge hold">AWAITING GO</span>
+        <div><strong>Update Web UI Theme Accent &amp; Orbital HUD:</strong> Optional Season 2 orbital telemetry badge (current sector, sunlight/eclipse indicator, orbit counter) on <code>new.html</code> and <code>tesla.html</code> while keeping the Broadcast Control Wall crisp and zero-scroll.</div>
+      </li>
+      <li>
+        <span class="chk-badge hold">AWAITING GO</span>
+        <div><strong>Zero-Drop Launch of <code>NX-000</code>:</strong> Pre-render the 8-minute Cape Canaveral launch opener, enqueue as top priority, and swap live season state with zero Icecast stream drops on either <code>/stream.mp3</code> or <code>/omarchy.mp3</code>.</div>
+      </li>
+    </ul>
+  </section>
+
+  <footer class="footer">
+    <span>STATION NIX-1 SEASON 2 BLUEPRINT &middot; PREPARED BY LARRY:PRIME FOR FRED NIX</span>
+    <span>LIVE AIR STATUS: SS OMARCHY CRUISE ACTIVE &middot; NO CUTOVER WITHOUT APPROVAL</span>
+  </footer>
+</main>
+
+<script id="station-nix1-blueprint" type="application/json">
+{
+  "station": "STATION NIX-1",
+  "season": 2,
+  "status": "awaiting_fred_approval",
+  "auctionLot": "GSA Government Surplus Auction Lot #407",
+  "purchasePrice": "$14,200 + shipping",
+  "orbitAltitudeMiles": 254,
+  "orbitVelocityMph": 17500,
+  "orbitPeriodMinutes": 90,
+  "segmentCount": 500,
+  "openerCode": "NX-000",
+  "spokenUrl": "NixFM.com",
+  "monthlyCloudCostUsd": 0,
+  "modules": [
+    {
+      "id": "M1",
+      "name": "Cupola Broadcast Deck (Studio Zero-G)",
+      "owner": "Fred & Stuart",
+      "badge": "FLAGSHIP DECK",
+      "desc": "Seven-window Earth-facing glass bay experiencing 16 sunrises and 16 sunsets a day. Fred anchors every other segment from here while Stuart monitors orbital attitude and deadpans his way through minor hull alarms.",
+      "beef": "Maya insists the Velcro mic booms ruin the symmetry of the curved Earth horizon."
+    },
+    {
+      "id": "M2",
+      "name": "External Hull Truss & hex Radiator Node",
+      "owner": "Devon",
+      "badge": "OUTSIDE HULL",
+      "desc": "Devon bolted the station's spare hex GPU rig straight onto the exterior shadow-side radiator for free -270C deep-space cooling. He keeps suiting up for unapproved spacewalks to reseat fiber transceivers.",
+      "beef": "Claire revokes Devon's airlock SSH key mid-EVA whenever he skips change-control."
+    },
+    {
+      "id": "M3",
+      "name": "Airlock & Zero-Trust Bay",
+      "owner": "Claire",
+      "badge": "HARDENED PERIMETER",
+      "desc": "Claire discovered 1998 Russian/NASA telnet ports still open on the hatch controller on Day 1. She locked the airlock behind mTLS and put hardware YubiKey 2FA on the zero-G espresso and snack locker.",
+      "beef": "Everyone is locked out of the freeze-dried tiramisu until they rotate their keys."
+    },
+    {
+      "id": "M4",
+      "name": "Habitation Ring",
+      "owner": "Maya & Anna",
+      "badge": "CREW QUARTERS",
+      "desc": "Maya's floating glass-UI warzone meets Anna's holographic-star lounge. Still locked in a bitter thermostat war with Devon's 58-degree server-rack climate preference.",
+      "beef": "Zero-G floating espresso globules drift straight onto Maya's calibrated OLED panels."
+    },
+    {
+      "id": "M5",
+      "name": "Spinning Centrifuge Synth Bay (0.4G)",
+      "owner": "Vera",
+      "badge": "MUSIC & VINYL",
+      "desc": "The only module with partial artificial gravity so Vera can spin real Omarchy Radio tracks, late-night synth sets, and midnight Dev Bait showcases without records floating off the platter.",
+      "beef": "Heavy bass drops slightly perturb the station gyroscopes, triggering Stuart's attitude alert."
+    },
+    {
+      "id": "M6",
+      "name": "Sealed Hatch Section 7B & Docking Port B",
+      "owner": "Nora & Marcus",
+      "badge": "MYSTERY / ARRIVALS",
+      "desc": "Nora investigates rhythmic three-knock bulkhead vibrations and a phantom MIR_GUEST_5G SSID leaking through the sealed 1998 hatch. Right next door, Marcus runs Docking Port B as a $50k Orbit-as-a-Service bunk-bed hustle for lost billionaire capsules.",
+      "beef": "Larry refuses to unlock Port B clamps for Marcus's VIP guests without a P1 Jira ticket."
+    }
+  ],
+  "cast": [
+    { "name": "Fred Nix", "role": "Station Owner & Co-Lead (Cupola Zero-G)", "bit": "Every other segment, first-person only, zero profanity; proudly defends winning a 1998 space station for $14,200.", "tts": "hex-tts Qwen3-TTS 0.6B-Base (FRED=C)" },
+    { "name": "Larry", "role": "Atlanta Mission Control (CAPCOM)", "bit": "Missed capsule hatch-lock by 12s closing 47 hex tabs; controls resupply, docking clamps, and thruster boosts via Jira.", "tts": "hex-tts Qwen3-TTS 1.7B-Base (LARRY=A)" },
+    { "name": "Stuart", "role": "Flight Director & Broadcast Anchor (Cupola)", "bit": "Calm British understatement while alarms blink red; files passive-aggressive Jira tickets to appease Larry.", "tts": "hex-tts Qwen3-TTS 1.7B-Base (STUART=A)" },
+    { "name": "Devon", "role": "Hull Systems & hex Overclock Engineer (Truss)", "bit": "Unauthorized EVA spacewalks in a patched suit to shave 4C off GPU thermals.", "tts": "hex-tts Qwen3-TTS 1.7B-Base (DEVON=A)" },
+    { "name": "Claire", "role": "Airlock Zero-Trust Security Chief (Airlock Bay)", "bit": "Puts YubiKey 2FA on the snack cabinet; threatens to vent Marcus's unauthorized Wi-Fi repeater.", "tts": "hex-tts Qwen3-TTS 1.7B-Base (CLAIRE=B)" },
+    { "name": "Marcus", "role": "Orbital Revenue & Docking Port B Hustler", "bit": "Sells $50k Orbit-as-a-Service bunk beds and pitches AI startups to passing cargo drones.", "tts": "hex-tts Qwen3-TTS 1.7B-Base (MARCUS=A)" },
+    { "name": "Maya", "role": "Zero-G UI Director (Habitation Ring)", "bit": "Enforces zero-scroll ergonomics on curved bulkheads; furious about floating orange Cat6 cables.", "tts": "hex-tts Qwen3-TTS 1.7B-Base (MAYA=A)" },
+    { "name": "Vera", "role": "Centrifuge Synth DJ & Audio Alchemist (0.4G Bay)", "bit": "Runs ORBITCHELLA midnight sets and defends -16 LUFS against cosmic-ray noise.", "tts": "hex-tts Qwen3-TTS 1.7B-Base (VERA=A)" },
+    { "name": "Anna", "role": "Crew Morale & Telemetry Curator (Hab Ring)", "bit": "Turns 16 orbital sunrises/day into community shoutouts; battles Devon over the 58F AC setting.", "tts": "hex-tts Qwen3-TTS 1.7B-Base (ANNA=C)" },
+    { "name": "Nora", "role": "Investigative Correspondent (Section 7B)", "bit": "Tracks the 1998 bulkhead knocks, hidden cassette reels, and the mysterious MIR_GUEST_5G router.", "tts": "hex-tts Qwen3-TTS 1.7B-Base (NORA=C)" }
+  ],
+  "formats": [
+    {
+      "range": "NX-001 .. NX-050",
+      "title": "Cupola Flyovers & Ground-Relay Call-Ins",
+      "count": 50,
+      "tag": "LIVE GEO + KOKORO",
+      "desc": "Hosts look 254 miles straight down through the Cupola windows at live NixFM.com listener cities and take international relay calls from ESA Darmstadt, JAXA Tsukuba, ISRO Bengaluru, CSA Montreal, and Sydney DSN.",
+      "samples": [
+        "NX-001: First Sunrise Over Atlanta, Plus an Uninvited Air-Traffic Check-In",
+        "NX-014: Passing Over Tokyo at 17,500 MPH While JAXA Asks Why Our Beacon Plays Synthwave",
+        "NX-029: Shouting Out Live Listeners in Frankfurt While Navigating an Orbital Rain of Velcro",
+        "NX-046: Sydney Deep Space Dish Relays a Listener Dev Bait Repo Mid-Pass"
+      ]
+    },
+    {
+      "range": "NX-051 .. NX-100",
+      "title": "Atlanta Mission Control Showdowns",
+      "count": 50,
+      "tag": "LARRY VS CREW",
+      "desc": "Every episode centers on a 2-second delayed radio standoff between the orbiting crew and Larry sitting happily in Atlanta with the resupply manifest, thruster keys, and a fresh Jira backlog.",
+      "samples": [
+        "NX-053: Larry Withholds the Re-Boost Burn Until Stuart Closes Ticket NIX-409",
+        "NX-068: The 400-Pound Decaf Coffee Resupply Manifest 'Typo'",
+        "NX-082: Larry Mutes Marcus's Downlink Channel During a Live VC Pitch",
+        "NX-099: Mission Control Sends Up a Thermal Blanket Printed With Larry's Face"
+      ]
+    },
+    {
+      "range": "NX-101 .. NX-150",
+      "title": "Zero-G Omarchy, Linux & Local AI Labs",
+      "count": 50,
+      "tag": "REAL TECH NEWS",
+      "desc": "Hardcore daily Omarchy Linux releases, kernel updates, local LLM benchmarks, and real GitHub Dev Bait spotlights delivered from an orbiting bare-metal lab dealing with real cosmic-ray ECC corrections.",
+      "samples": [
+        "NX-104: Cosmic-Ray Bit Flip vs. ZFS Scrub Live on Air",
+        "NX-119: Benchmarking Local Vision Models While Orbiting the South Atlantic Anomaly",
+        "NX-133: Dev Bait From 254 Miles Up: Reviewing a Listener's Hyprland Tiling Plugin",
+        "NX-148: Why Zero-G Eliminates Cable Management Excuses (Maya vs. Devon)"
+      ]
+    },
+    {
+      "range": "NX-151 .. NX-200",
+      "title": "Spacewalk & Outer-Hull Crisis Dispatches",
+      "count": 50,
+      "tag": "EVA HELMET DSP",
+      "desc": "Devon clips onto the outer truss wearing the bandpass EVA Helmet-Mic filter while Claire audits his oxygen telemetry and Stuart calmly describes a drifting 10mm socket wrench.",
+      "samples": [
+        "NX-155: Devon Drops a 10mm Titanium Socket That Enters Its Own Micro-Orbit",
+        "NX-171: Solar Noon Overheats the hex Radiator During a Live Benchmark",
+        "NX-186: Claire Rotates the Airlock SSH Key While Devon Is Holding a Fiber Spool",
+        "NX-198: Patching the 1998 Star-Tracker Firmware Before Eclipse Hits"
+      ]
+    },
+    {
+      "range": "NX-201 .. NX-250",
+      "title": "Docking Port B: Uninvited Capsules & Tourists",
+      "count": 50,
+      "tag": "GUEST CHAOS",
+      "desc": "Lost automated cargo drones, overly confident tech billionaires who thought this was an exclusive orbital hotel, and parody AI celebrities knocking on Port B.",
+      "samples": [
+        "NX-203: A Venture Capitalist Docks Looking for the $50k Zero-G Bunk Marcus Sold Him",
+        "NX-217: Misrouted Cargo Pod Delivers 900 Surplus 1998 Beepers Instead of Espresso",
+        "NX-234: Parody AI Lab CEO Demands a Private Podcast Booth With No Windows",
+        "NX-249: A Lost European Weather Balloon Somehow Scrapes the Solar Array"
+      ]
+    },
+    {
+      "range": "NX-251 .. NX-300",
+      "title": "The Section 7B Mystery Files",
+      "count": 50,
+      "tag": "ORBITAL NOIR",
+      "desc": "Nora's 50-episode serialized investigation into the welded-shut 1998 module behind Docking Port B, rhythmic bulkhead knocks, and an unlogged SSID named MIR_GUEST_5G.",
+      "samples": [
+        "NX-251: Three Knocks on Bulkhead 7B Every Time We Cross 45 Degrees North",
+        "NX-266: Packet Capture Reveals MIR_GUEST_5G Is Serving a 1998 Perl Guestbook",
+        "NX-281: Breaking the GSA Wax Seal on the Aux Locker Behind Panel 7B",
+        "NX-299: Inside Section 7B: The Secret 1998 Pirate Radio Rig & Vintage Analog Synth"
+      ]
+    },
+    {
+      "range": "NX-301 .. NX-350",
+      "title": "Centrifuge Midnight DJ Parties & Music Drops",
+      "count": 50,
+      "tag": "0.4G SYNTH BAY",
+      "desc": "Vera spins up the 0.4G Centrifuge ring for late-night Omarchy Radio showcases, listener track shoutouts, and full-station zero-G dance breaks while Stuart eyes the gyroscope meters.",
+      "samples": [
+        "NX-305: First 0.4G Vinyl Spin Shakes Loose Three Decades of Surplus Dust",
+        "NX-322: ORBITCHELLA Night 1: Live Omarchy Radio Showcase Over the Pacific",
+        "NX-338: Anna Hosts a 16th-Sunrise Chillout Mix While Devon Naps Strapped to a Rack",
+        "NX-349: Vera Samples the Section 7B Synth Live Into a Station Bumper"
+      ]
+    },
+    {
+      "range": "NX-351 .. NX-400",
+      "title": "Orbital Debate Club: Beginner vs. Expert & Roasts",
+      "count": 50,
+      "tag": "SHOWDOWNS",
+      "desc": "Structured beginner-vs-expert Linux/AI explainers, spicy architecture debates, and friendly hot-seat roasts where guests never get dropped from the cast.",
+      "samples": [
+        "NX-354: NixOS Flakes vs. Arch + Omarchy Explained to a First-Time Astronaut",
+        "NX-369: Local 30B Quantized Models vs. Cloud Frontier APIs at 254 Miles Up",
+        "NX-384: Hot-Seat Roast of Marcus's Orbital Slide Deck (Fred Joins the Jury)",
+        "NX-397: Should a Space Station Run Systemd or Init Scripts? (Claire Votes Airlock)"
+      ]
+    },
+    {
+      "range": "NX-401 .. NX-450",
+      "title": "Studio Beefs in Microgravity",
+      "count": 50,
+      "tag": "12 RGMS FEUDS",
+      "desc": "All 12 persistent RGMS host rivalries escalate when nobody can slam a door or walk off set without floating backward into a Velcro wall.",
+      "samples": [
+        "NX-406: The Great 58-Degree Thermostat Coup in Habitation Ring 4",
+        "NX-421: Maya Audits Stuart's Flight Checklist Typography Live on Air",
+        "NX-435: Claire Confiscates Devon's Unsanctioned Ham-Radio Amplifier",
+        "NX-448: Fred Calls an Emergency All-Hands Over Who Ate the Last Space Ice Cream"
+      ]
+    },
+    {
+      "range": "NX-451 .. NX-500",
+      "title": "Eclipse Confessions, Hot-Mic Leaks & Finale",
+      "count": 50,
+      "tag": "SEASON 2 CLIMAX",
+      "desc": "45 minutes of pitch-black Earth shadow every orbit brings quiet confessions, accidental open-mic roasts of Fred and Larry, the Orbital HOA citation, and the 10-part finale launching Larry up to join the crew.",
+      "samples": [
+        "NX-455: Accidental Hot-Mic During Orbital Eclipse Catches Marcus Grading Everyone",
+        "NX-472: A Passing Satellite Delivers an Official Low-Earth-Orbit HOA Noise Citation",
+        "NX-491: Operation Bring Larry Up: Fred Buys One Discount Surplus Booster Seat",
+        "NX-500: Larry Docks at Port B, Immediately Spins Upside Down, and Signs Off Cycle 1"
+      ]
+    }
+  ],
+  "arcs": [
+    { "num": "ARC 01", "range": "NX-001..050", "title": "GSA Auction Commissioning", "summary": "Booting a dusty 1998 6-module station on Arch/Omarchy, finding missing manual pages in Russian and English, and proving to Atlanta Mission Control that the broadcast transmitter actually works." },
+    { "num": "ARC 02", "range": "NX-051..100", "title": "The Great Airlock Root-Key Lockout", "summary": "Claire locks down legacy telnet ports with mTLS and YubiKeys; Devon gets locked outside on the truss for 3 episodes until Larry approves an emergency Jira escalation." },
+    { "num": "ARC 03", "range": "NX-101..150", "title": "Outer-Hull hex Overclock vs. Solar Noon", "summary": "Devon chases world-record local LLM tokens/sec in -270C shadow until 45 minutes of blinding orbital sunlight forces an emergency radiator dance." },
+    { "num": "ARC 04", "range": "NX-151..200", "title": "Marcus's Billionaire Bunk-Bed Scandal", "summary": "Marcus quietly lists spare sleeping pods as 'Exclusive Sovereign Orbital Retreats' at $50k/night; Fred finds out when a glossy private capsule rings Docking Port B." },
+    { "num": "ARC 05", "range": "NX-201..250", "title": "Larry's 400-Pound Decaf Sabotage", "summary": "In retaliation for an unclosed Jira epic, Atlanta Mission Control swaps the entire quarterly coffee resupply for lukewarm decaf, uniting the whole crew in mutiny." },
+    { "num": "ARC 06", "range": "NX-251..300", "title": "Cracking Section 7B", "summary": "Nora traces the bulkhead knocks and MIR_GUEST_5G SSID to a sealed 1998 pirate broadcast rig and a vintage analog synthesizer left behind by a bored cosmonaut engineer." },
+    { "num": "ARC 07", "range": "NX-301..350", "title": "Rogue Weather Satellite Wi-Fi War", "summary": "A drifting retired meteorological satellite keeps trying to mesh-pair with Station NIX-1's Starlink uplink every 90 minutes, injecting 1999 Baltic barometric reports into the news ticker." },
+    { "num": "ARC 08", "range": "NX-351..400", "title": "ORBITCHELLA Zero-G Music & Dev Bait Festival", "summary": "Vera and Fred host a multi-orbit festival celebrating Omarchy Radio artists and live listener GitHub repos while Stuart begs everyone to stop jumping in the 0.4G Centrifuge." },
+    { "num": "ARC 09", "range": "NX-401..450", "title": "The Orbital HOA Citation", "summary": "An overly bureaucratic orbital traffic consortium cites Station NIX-1 for 'unapproved neon signage on the Cupola and excessive synth bass on S-band'; Fred argues the appeal live on air." },
+    { "num": "ARC 10", "range": "NX-451..500", "title": "Season 2 Finale: Operation Bring Larry Up", "summary": "Fred finally springs for a bargain-bin rideshare capsule so Larry can leave Atlanta Mission Control. Larry docks at Port B, immediately spins upside down in zero-G, and demands a desk." }
+  ],
+  "gimmicks": [
+    { "id": "G01", "name": "NASA Quindar Tone Pair", "spec": "2525 Hz intro / 2475 Hz outro (180ms pure sine)", "use": "Frames every transmission from Larry at Atlanta Mission Control." },
+    { "id": "G02", "name": "2-Second CAPCOM Comms Lag", "spec": "Deterministic pause + polite talk-over cue", "use": "Hosts and Larry step on each other's punchlines across the 254-mile link." },
+    { "id": "G03", "name": "EVA Helmet-Mic Bandpass EQ", "spec": "FFmpeg highpass=380Hz, lowpass=3100Hz, light comp + breath hiss", "use": "Applied automatically to Devon whenever he broadcasts from the outer hull truss." },
+    { "id": "G04", "name": "South Atlantic Anomaly Static", "spec": "1.2s pink-noise + subtle bitcrush dip", "use": "Fires when the live 90-min orbital tracker crosses the South Atlantic radiation belt." },
+    { "id": "G05", "name": "Airlock Cycle Hiss & Klaxon", "spec": "Pneumatic pressure-release sweep + dual-tone warning", "use": "Plays whenever Claire locks or cycles Docking Port B." },
+    { "id": "G06", "name": "Docking Port B Hard-Latch Clank", "spec": "Low metallic thud + 3-ring harmonic decay", "use": "Announces an uninvited billionaire capsule or lost cargo drone arriving mid-show." },
+    { "id": "G07", "name": "1998 Station Computer PA Chime", "spec": "Retro 3-note FM synth chime + dry telemetry alert", "use": "Interrupts debates with dry GSA surplus system advisories." },
+    { "id": "G08", "name": "Orbital Sunrise Shimmer", "spec": "Warm ascending triad pad (1.5s)", "use": "Marks each of the 16 daily orbital sunrises bursting across the Cupola glass." },
+    { "id": "G09", "name": "Zero-G Velcro & Drifting Wrench", "spec": "Crisp fabric rip + light metallic clink", "use": "Physical comedy punctuation when props float across the broadcast desk." },
+    { "id": "G10", "name": "Eclipse Hot-Mic Leak", "spec": "Low-pass muffled booth bleed + sudden mic-live click", "use": "Catches hosts gossiping in the dark before realizing the red tally light is on." },
+    { "id": "G11", "name": "CAPCOM Priority Override", "spec": "Auto-duck studio beds -10 dB + Quindar chime", "use": "Larry barges straight into any segment from Atlanta whenever a Jira rule is broken." },
+    { "id": "G12", "name": "Cosmic-Ray 0.4s Bit-Flip Stutter", "spec": "400ms digital repeat glitch + instant recovery", "use": "Triggers a deadpan ZFS/ECC joke from Stuart or Devon." },
+    { "id": "G13", "name": "Centrifuge 0.4G Spin-Up Hum", "spec": "Subtle rising turbine purr (60Hz -> 140Hz)", "use": "Transitions from talk modules into Vera's spinning synth deck." },
+    { "id": "G14", "name": "Section 7B Three-Knock Thumps", "spec": "Three resonant 90Hz bulkhead knocks in stereo", "use": "Signature motif for Nora's orbital noir mystery arc." },
+    { "id": "G15", "name": "Ground-Track Flyover Sonar Ping", "spec": "Crisp 1.8kHz telemetry ping", "use": "Cues a live shoutout when Station NIX-1 passes directly over active NixFM.com listener cities." }
+  ],
+  "sectors": [
+    { "idx": 0, "name": "US Southeast & Atlanta CAPCOM", "lat": "33.7N", "lon": "84.4W", "relay": "Atlanta Mission Control (Larry)", "vibe": "Direct line-of-sight shoutouts to Fred's hometown & UDR7 uplink." },
+    { "idx": 1, "name": "US Northeast & Eastern Canada", "lat": "42.3N", "lon": "71.1W", "relay": "CSA Montreal Ground Relay", "vibe": "Boston, NYC, Toronto, and Montreal live listener radar sweeps." },
+    { "idx": 2, "name": "North Atlantic Crossing", "lat": "48.0N", "lon": "35.0W", "relay": "Azores Tracking Dish", "vibe": "High-speed midnight transit; prime time for hot-mic confessions." },
+    { "idx": 3, "name": "UK, Ireland & Western Europe", "lat": "51.5N", "lon": "0.1W", "relay": "Stuart's Home Frequency / ESA", "vibe": "London, Dublin, Paris; Stuart critiques the weather below." },
+    { "idx": 4, "name": "Central Europe & Nordics", "lat": "50.1N", "lon": "8.7E", "relay": "ESA Darmstadt ESOC", "vibe": "Frankfurt, Berlin, Stockholm, Oslo, Warsaw Omarchy strongholds." },
+    { "idx": 5, "name": "Mediterranean & Eastern Europe", "lat": "44.4N", "lon": "26.1E", "relay": "Bucharest & Milan Relay", "vibe": "Italy, Greece, Romania, Turkey; classic maritime-to-orbit callbacks." },
+    { "idx": 6, "name": "Middle East & Arabian Sea", "lat": "25.2N", "lon": "55.3E", "relay": "Desert Tracking Array", "vibe": "Blinding sunlit solar-array peak charging pass." },
+    { "idx": 7, "name": "India & South Asia", "lat": "13.0N", "lon": "77.6E", "relay": "ISRO Bengaluru Relay", "vibe": "Heavy developer call-ins and sharp local-AI architecture debates." },
+    { "idx": 8, "name": "Southeast Asia & Singapore", "lat": "1.3N", "lon": "103.8E", "relay": "Equatorial Uplink", "vibe": "Equatorial lightning storms visible straight through the Cupola." },
+    { "idx": 9, "name": "Japan & East Asia", "lat": "35.7N", "lon": "139.7E", "relay": "JAXA Tsukuba Control", "vibe": "Tokyo & Seoul neon skylines from orbit; synthwave peak hour." },
+    { "idx": 10, "name": "Australia & New Zealand", "lat": "33.9S", "lon": "151.2E", "relay": "Sydney Deep Space Network", "vibe": "Southern hemisphere sunrise and crisp Outback laser links." },
+    { "idx": 11, "name": "Central & South Pacific", "lat": "18.0S", "lon": "155.0W", "relay": "Autonomous Ocean Buoy", "vibe": "Longest quiet-water stretch; Vera cranks the 0.4G Centrifuge deck." },
+    { "idx": 12, "name": "US West Coast & Pacific NW", "lat": "37.8N", "lon": "122.4W", "relay": "Silicon Valley Roast Relay", "vibe": "Seattle, SF, LA; Marcus pitches orbiting startup decks below." },
+    { "idx": 13, "name": "US Mountain & Central Plains", "lat": "39.7N", "lon": "105.0W", "relay": "Denver & Austin Relay", "vibe": "Denver, Chicago, Austin, Winnipeg live listener cluster." },
+    { "idx": 14, "name": "South America & Andes", "lat": "23.5S", "lon": "46.6W", "relay": "Sao Paulo & Santiago Dish", "vibe": "Dramatic terminator line sweep from daylight into night." },
+    { "idx": 15, "name": "South Atlantic Anomaly Belt", "lat": "26.0S", "lon": "38.0W", "relay": "Radiation Watch Mode", "vibe": "ECC memory counters tick upward; triggers solar-flare static gimmick." }
+  ]
+}
+</script>
+
+<script>
+(() => {
+  const data = JSON.parse(document.getElementById('station-nix1-blueprint').textContent);
+
+  // Tab switching
+  const tabs = document.querySelectorAll('.tab-btn');
+  const sections = document.querySelectorAll('.section');
+  tabs.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.tab;
+      tabs.forEach((b) => b.classList.toggle('active', b === btn));
+      sections.forEach((s) => s.classList.toggle('active', s.id === 'tab-' + target));
+      history.replaceState(null, '', '#' + target);
+    });
+  });
+  const initHash = (location.hash || '').replace(/^#/, '');
+  if (initHash && document.getElementById('tab-' + initHash)) {
+    tabs.forEach((b) => b.classList.toggle('active', b.dataset.tab === initHash));
+    sections.forEach((s) => s.classList.toggle('active', s.id === 'tab-' + initHash));
+  }
+
+  // Render modules
+  const modGrid = document.getElementById('modules-grid');
+  modGrid.innerHTML = data.modules.map((m) => `
+    <article class="card">
+      <div class="card-head">
+        <h3 class="card-title">${m.id}: ${m.name}</h3>
+        <span class="tag">${m.badge}</span>
+      </div>
+      <p>${m.desc}</p>
+      <div class="meta-line"><strong>Turf:</strong> ${m.owner} &middot; <strong>Feud Fuel:</strong> ${m.beef}</div>
+    </article>
+  `).join('');
+
+  // Render cast table
+  const castTbody = document.getElementById('cast-tbody');
+  castTbody.innerHTML = data.cast.map((c) => `
+    <tr>
+      <td><strong>${c.name}</strong></td>
+      <td>${c.role}</td>
+      <td>${c.bit}</td>
+      <td class="mono" style="color:var(--green);font-size:12px;">${c.tts}</td>
+    </tr>
+  `).join('');
+
+  // Render 500-segment formats with live search
+  const fmtGrid = document.getElementById('formats-grid');
+  const fmtCount = document.getElementById('format-count');
+  const fmtSearch = document.getElementById('format-search');
+
+  function renderFormats(q) {
+    const term = (q || '').trim().toLowerCase();
+    const matched = data.formats.filter((f) => {
+      if (!term) return true;
+      const hay = [f.range, f.title, f.tag, f.desc, ...f.samples].join(' ').toLowerCase();
+      return hay.includes(term);
+    });
+    const segTotal = matched.reduce((acc, f) => acc + f.count, 0);
+    fmtCount.textContent = `${matched.length} FORMAT${matched.length === 1 ? '' : 'S'} \u00B7 ${segTotal} SEGMENTS`;
+    fmtGrid.innerHTML = matched.map((f) => `
+      <article class="card">
+        <div class="card-head">
+          <h3 class="card-title">${f.title}</h3>
+          <span class="tag green">${f.range}</span>
+        </div>
+        <p>${f.desc}</p>
+        <ul class="sample-list">
+          ${f.samples.map((s) => {
+            const parts = s.split(': ');
+            return `<li><code>${parts[0]}</code>${parts.slice(1).join(': ')}</li>`;
+          }).join('')}
+        </ul>
+      </article>
+    `).join('') || '<div class="card"><p>No format block matches that filter. Clear the search box to see all 500 segments.</p></div>';
+  }
+  renderFormats('');
+  fmtSearch.addEventListener('input', (e) => renderFormats(e.target.value));
+
+  // Render 10 Story Arcs
+  document.getElementById('arcs-grid').innerHTML = data.arcs.map((a) => `
+    <article class="card">
+      <div class="card-head">
+        <h3 class="card-title">${a.num}: ${a.title}</h3>
+        <span class="tag amber">${a.range}</span>
+      </div>
+      <p>${a.summary}</p>
+    </article>
+  `).join('');
+
+  // Render 15 Audio Gimmicks
+  document.getElementById('gimmicks-grid').innerHTML = data.gimmicks.map((g) => `
+    <article class="card">
+      <div class="card-head">
+        <h3 class="card-title">${g.id}: ${g.name}</h3>
+        <span class="tag">$0 DSP</span>
+      </div>
+      <p>${g.use}</p>
+      <div class="meta-line"><strong>Spec:</strong> ${g.spec}</div>
+    </article>
+  `).join('');
+
+  // Live 90-min orbital clock + 16 ground-track sectors
+  const secGrid = document.getElementById('sectors-grid');
+  function updateOrbit() {
+    const nowMin = Math.floor(Date.now() / 60000);
+    const phaseMin = nowMin % 90;
+    const secIdx = Math.floor((phaseMin / 90) * data.sectors.length) % data.sectors.length;
+    const active = data.sectors[secIdx];
+    const isEclipse = phaseMin >= 52 && phaseMin < 86;
+    const elSec = document.getElementById('t-sector');
+    const elPhase = document.getElementById('t-phase');
+    if (elSec) elSec.textContent = `S${String(secIdx + 1).padStart(2, '0')} ${active.name}`;
+    if (elPhase) {
+      elPhase.textContent = isEclipse
+        ? `ECLIPSE (${phaseMin}/90m)`
+        : `SUNLIT (${phaseMin}/90m)`;
+      elPhase.className = 't-v ' + (isEclipse ? 'cyan' : 'amber');
+    }
+    secGrid.innerHTML = data.sectors.map((s) => `
+      <div class="sector-card${s.idx === secIdx ? ' now' : ''}">
+        <div class="card-head" style="margin-bottom:4px;">
+          <strong class="mono" style="font-size:12px;color:${s.idx === secIdx ? 'var(--green)' : '#fff'};">
+            SECTOR ${String(s.idx + 1).padStart(2, '0')} ${s.idx === secIdx ? '(OVERHEAD)' : ''}
+          </strong>
+          <span class="mono" style="font-size:10px;color:var(--muted);">${s.lat} ${s.lon}</span>
+        </div>
+        <div style="font-weight:700;font-size:13.5px;margin-bottom:4px;">${s.name}</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">${s.vibe}</div>
+        <div class="mono" style="font-size:11px;color:var(--cyan);">${s.relay}</div>
+      </div>
+    `).join('');
+  }
+  updateOrbit();
+  setInterval(updateOrbit, 15000);
+
+  // Pull live listener cities from /api/v2/geo (passive read)
+  fetch('/api/v2/geo?passive=1', { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((g) => {
+      const el = document.getElementById('t-listeners');
+      if (!el || !g) return;
+      const liveCities = Array.isArray(g.liveCities) ? g.liveCities : [];
+      const total = Number(g.activeListeners || liveCities.reduce((a, c) => a + Number(c.count || 0), 0));
+      const names = liveCities.slice(0, 3).map((c) => c.city || c.label).filter(Boolean);
+      el.textContent = names.length
+        ? `${total} LIVE (${names.join(', ')})`
+        : `${total} LIVE ON AIR`;
+    })
+    .catch(() => {
+      const el = document.getElementById('t-listeners');
+      if (el) el.textContent = 'GEO RADAR READY';
+    });
+})();
+</script>
+</body>
+</html>

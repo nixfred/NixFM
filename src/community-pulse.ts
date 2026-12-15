@@ -178,7 +178,7 @@ export class CommunityPulseHarvester {
       `Primary language/stack: ${picked.language}${picked.stars > 0 ? ` (${picked.stars} GitHub stars)` : ''}.`,
       `Latest GitHub activity recorded on ${pushedDate}.`,
       ...(picked.topics.length ? [`Topics tagged on the repo: ${picked.topics.join(', ')}.`] : []),
-      'Shout out the builder handle cleanly by name and remind them they can press the Clip button on radio.nixfred.com to share this mention on X!',
+      'Shout out the builder handle cleanly by name and remind them they can press the Clip button on NixFM.com to share this mention on X!',
     ];
 
     return {

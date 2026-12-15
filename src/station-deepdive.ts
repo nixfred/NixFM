@@ -656,13 +656,13 @@ export const STATION_DEEPDIVE_SCRIPTS: DeepDiveEpisodeScript[] = [
     title: 'Inside NIX/FM (Part 10 of 12): Zero-Scroll Cockpit, On-Demand Clip Engine & Podcast RSS',
     subtitle: 'Full-Stack Architecture Series · Buffer-Compensated Transcripts, FFmpeg Bumper Clips & /feed.xml',
     sourceUrl: 'https://radio.nixfred.com/feed.xml',
-    sourceLabel: 'radio.nixfred.com/feed.xml',
+    sourceLabel: 'NixFM.com/feed.xml',
     script: [
       { kind: 'sfx', sfx: 'CAMERA_CLICK_DOUBLE' },
       {
         kind: 'turn',
         speaker: 'host1',
-        text: 'Welcome to Part 10 of 12 on Inside NIX/FM! Today we are moving up from the audio backend right into the browser cockpit at radio.nixfred.com and the on-demand Clip Engine.',
+        text: 'Welcome to Part 10 of 12 on Inside NIX/FM! Today we are moving up from the audio backend right into the browser cockpit at NixFM.com and the on-demand Clip Engine.',
       },
       {
         kind: 'turn',
@@ -703,7 +703,7 @@ export const STATION_DEEPDIVE_SCRIPTS: DeepDiveEpisodeScript[] = [
       {
         kind: 'turn',
         speaker: 'host1',
-        text: 'You can just click the graphic to open the link and inspect the live RSS feed at radio.nixfred.com/feed.xml or try the Clip button right now. Coming up in Part 11: our 70/30 Omarchy News pipeline and live X API v2 integration. Roll the bumper!',
+        text: 'You can just click the graphic to open the link and inspect the live RSS feed at NixFM.com/feed.xml or try the Clip button right now. Coming up in Part 11: our 70/30 Omarchy News pipeline and live X API v2 integration. Roll the bumper!',
       },
     ],
   },
@@ -718,7 +718,7 @@ export const STATION_DEEPDIVE_SCRIPTS: DeepDiveEpisodeScript[] = [
     title: 'Inside NIX/FM (Part 11 of 12): 70/30 Omarchy News, Budget-Capped X API v2 & Listener Control',
     subtitle: 'Full-Stack Architecture Series · Engagement Scoring, Upstream PRs & Two-Way Studio Polls',
     sourceUrl: 'https://radio.nixfred.com/',
-    sourceLabel: 'radio.nixfred.com',
+    sourceLabel: 'NixFM.com',
     script: [
       { kind: 'sfx', sfx: 'NEWSROOM_TELETYPE' },
       {
@@ -765,7 +765,7 @@ export const STATION_DEEPDIVE_SCRIPTS: DeepDiveEpisodeScript[] = [
       {
         kind: 'turn',
         speaker: 'host1',
-        text: 'Just click the graphic to open the link at radio.nixfred.com to cast a vote or drop a question right now, and if you liked this deep dive, share it on X, just press the clip button! Next is our grand finale, Part 12 of 12: zero-public-ports networking, Cloudflare Tunnel, Tailscale, and zero-drop ops!',
+        text: 'Just click the graphic to open the link at NixFM.com to cast a vote or drop a question right now, and if you liked this deep dive, share it on X, just press the clip button! Next is our grand finale, Part 12 of 12: zero-public-ports networking, Cloudflare Tunnel, Tailscale, and zero-drop ops!',
       },
     ],
   },
@@ -796,7 +796,7 @@ export const STATION_DEEPDIVE_SCRIPTS: DeepDiveEpisodeScript[] = [
       {
         kind: 'turn',
         speaker: 'host1',
-        text: 'So how does a listener on a phone halfway across the world stream 192k MP3 audio from radio.nixfred.com with zero port forwarding?',
+        text: 'So how does a listener on a phone halfway across the world stream 192k MP3 audio from NixFM.com with zero port forwarding?',
       },
       {
         kind: 'turn',

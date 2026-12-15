@@ -476,7 +476,7 @@ const PORTAL_AND_NIXNET: TopicBrief[] = [
     facts: [
       'nixfred.com is Fred Nix’s canonical portal on the open web — linking his resume, Cognition Mesh, My Own Data Center, NixNet (nixfred.cloud), Blip, Infomarchy, Omarchy Builders, and over 80 live interactive sites and labs.',
       'Every surface on the portal (nixfred.com, /portfolio, and the interactive star map at galaxy.nixfred.com) reads from a single master JSON registry at nixfred.com/sites.json.',
-      'Even NIX/FM (radio.nixfred.com) pulls directly from nixfred.com/sites.json live, so every new app or website Fred ships automatically enters the radio conversation.',
+      'Even NIX/FM (NixFM.com) pulls directly from nixfred.com/sites.json live, so every new app or website Fred ships automatically enters the radio conversation.',
       'Other highlights on the portal include Interactive Labs like The Great Filter (filter.nixfred.com), Where Physics Starts Sweating (physics.nixfred.com), YouTube Library (youtube.nixfred.com), and AI Signal (aiwatch.nixfred.com).',
     ],
     angle: 'Explain why building a rich personal web portal with 80+ living experiments beats hiding your work inside rented social media feeds.',
@@ -533,9 +533,9 @@ const PORTAL_AND_NIXNET: TopicBrief[] = [
     title: 'Behind the Scenes: How NIX/FM Runs 24/7 on 100% Local AI',
     subtitle: 'Ollama gemma4 + 2-Stage Writers Room + Kyutai PocketTTS + Liquidsoap + Icecast2',
     sourceUrl: 'https://radio.nixfred.com',
-    sourceLabel: 'radio.nixfred.com',
+    sourceLabel: 'NixFM.com',
     facts: [
-      'NIX/FM (radio.nixfred.com) runs 100% locally at zero per-token cloud cost on a dedicated Debian 13 Proxmox VM talking to Ollama on Fred’s quiet 128GB unified-memory Minisforum MS-S1 MAX workstation.',
+      'NIX/FM (NixFM.com) runs 100% locally at zero per-token cloud cost on a dedicated Debian 13 Proxmox VM talking to Ollama on Fred’s quiet 128GB unified-memory Minisforum MS-S1 MAX workstation.',
       'Scripts and listener Q&A answers run through a 2-stage Writers Room beat-sheet planner and fact/coherence gate on local gemma4:26b-a4b-it-qat (with gemma4:31b automatic fallback), and listener Q&A retrieval runs local nomic-embed-text vector RAG across 175+ public site and GitHub README chunks.',
       'Every human-sounding voice is synthesized locally on CPU using Kyutai PocketTTS (~0.38x real-time on 4 CPUs, dynamic prosody temp 0.70-0.78, 19 rotating voices plus smooth marius reserved exclusively for Larry, with Kokoro-82M ONNX fallback).',
       'Audio is mastered through FFmpeg (75Hz highpass, studio compressor, -16 LUFS loudnorm), streamed continuously by Liquidsoap 2.3.2 into Icecast2 at 192 kbps MP3, and broadcast to the internet over an outbound Cloudflare Tunnel with zero open home ports.',

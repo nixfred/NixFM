@@ -817,7 +817,7 @@ STRUCTURE:
 5. Turns 15 to 20: Clean return to normal — ${h1}, ${h2}, and LARRY act like nothing happened and toss smoothly into the next Omarchy music track!`;
   }
 
-  const system = `You are writing a sharp, hilarious, 100% TECHNICALLY ACCURATE engineering comedy takeover segment for NIX/FM (radio.nixfred.com).
+  const system = `You are writing a sharp, hilarious, 100% TECHNICALLY ACCURATE engineering comedy takeover segment for NIX/FM (NixFM.com).
 
 ${formatInstructions}
 

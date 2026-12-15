@@ -808,7 +808,7 @@ export class StoryArcEngine {
 
     if (deps.llmChat) {
       try {
-        const sys = `You are the head comedy showrunner for NIX/FM (radio.nixfred.com), a 24/7 Atlanta Linux & local-AI talk radio station with 9 studio hosts (Marcus, Anna, Devon, Vera, Stuart, Maya, Claire, Nora, Larry).
+        const sys = `You are the head comedy showrunner for NIX/FM (NixFM.com), a 24/7 Atlanta Linux & local-AI talk radio station with 9 studio hosts (Marcus, Anna, Devon, Vera, Stuart, Maya, Claire, Nora, Larry).
 Create ONE brand-new, hilarious, 100% grounded 5-chapter serialized studio story arc!
 Return ONLY valid JSON object (no markdown):
 {"title":"...","genre":"studio-mystery|sitcom-war|whodunit|creative-bet|meta-comedy","leadHosts":["Host1","Host2","Host3","Host4"],"premise":"...","chapters":[{"chapter":1,"stage":"hook","beat":"...","cliffhanger":"..."},{"chapter":2,"stage":"escalation","beat":"...","cliffhanger":"..."},{"chapter":3,"stage":"twist","beat":"...","cliffhanger":"..."},{"chapter":4,"stage":"showdown","beat":"...","cliffhanger":"..."},{"chapter":5,"stage":"epilogue","beat":"...","cliffhanger":"..."}]}

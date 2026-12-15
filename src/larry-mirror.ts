@@ -68,7 +68,7 @@ export const MIRROR_LENSES: MirrorCritiqueLens[] = [
     id: 'under-the-hood-changelog',
     label: 'Under the Hood: Listener Impact Audit',
     angle:
-      'Focus on how the real recent station upgrades change what a listener actually hears or sees on radio.nixfred.com, with the critic challenging Larry on whether listeners even notice the plumbing.',
+      'Focus on how the real recent station upgrades change what a listener actually hears or sees on NixFM.com, with the critic challenging Larry on whether listeners even notice the plumbing.',
     openingStyle:
       'Lead with one listener-facing change (in plain everyday English, zero raw filenames or code symbols) and invite the critic to stress-test the claim.',
     closingStyle:
@@ -92,7 +92,7 @@ export const MIRROR_LENSES: MirrorCritiqueLens[] = [
     openingStyle:
       'Open by calling out the pacing of a specific recent show and asking the critic whether it moved fast enough.',
     closingStyle:
-      'Larry grades the station pacing and tells listeners to check radio.nixfred.com; the critic closes with a tight timing joke.',
+      'Larry grades the station pacing and tells listeners to check NixFM.com; the critic closes with a tight timing joke.',
   },
   {
     id: 'larry-on-trial',
@@ -711,7 +711,7 @@ export async function buildLarryMirrorSegment(
     segmentKind: 'mirror',
   }).catch(() => '');
 
-  const system = `You are writing "Larry Looks in the Mirror" — a recurring 2.5-to-3.5-minute meta review segment on NIX/FM (radio.nixfred.com) where Special Guest LARRY reviews NIX/FM itself, the hosts, and the station upgrades he runs on, paired with ${cLabel} as the sharp "show critic" who pushes back, defends the hosts, and holds Larry accountable.
+  const system = `You are writing "Larry Looks in the Mirror" — a recurring 2.5-to-3.5-minute meta review segment on NIX/FM (NixFM.com) where Special Guest LARRY reviews NIX/FM itself, the hosts, and the station upgrades he runs on, paired with ${cLabel} as the sharp "show critic" who pushes back, defends the hosts, and holds Larry accountable.
 
 ${cruiseUndertone ? `${cruiseUndertone}\n\n` : ''}TODAY'S ASSIGNED EDITORIAL LENS (STAY LOCKED ON THIS ANGLE — DO NOT FALL BACK TO GENERIC STOCK LINES!):
 - LENS: ${lens.label}
@@ -729,7 +729,7 @@ REQUIRED 4-BEAT STRUCTURE (10 to 14 alternating turns, roughly 420 to 560 words 
 1. SHARP COLD OPEN (2 turns): Drop directly into today's "${lens.label}" lens — establish the central tension cleanly without wasting turns on throat-clearing.
 2. CONTEXTUAL SHOW REVIEW (4-5 turns): Discuss 1 to 2 SPECIFIC real moments from the 24-hour exchanges below (explain briefly what the hosts were actually arguing about so a listener tuning in right now follows every word!), then tackle the real observed weakness below. ${cLabel} pushes back and debates Larry's take.
 3. PLAIN-ENGLISH STATION UPGRADE CHECK (2-3 turns): Translate 1 or 2 real recent commits below into plain everyday spoken radio English (what changed for the listener's ear or screen — NEVER recite commit logs, GitHub handles, camelCase/PascalCase code symbols, class names, function names, or filenames aloud!). If the commit list is empty, say plainly it was a quiet stretch for the code.
-4. VERDICT & WINK CLOSE (final 2 turns, MUST fit inside 14 turns total): Land the thesis cleanly with an honest grade or verdict, remind listeners to click the graphic to check out radio.nixfred.com, and make the FINAL TURN ${cLabel} delivering a quick, crisp, playful closing line into an Omarchy music track.
+4. VERDICT & WINK CLOSE (final 2 turns, MUST fit inside 14 turns total): Land the thesis cleanly with an honest grade or verdict, remind listeners to click the graphic to check out NixFM.com, and make the FINAL TURN ${cLabel} delivering a quick, crisp, playful closing line into an Omarchy music track.
 
 COHERENCE & HARD RULES:
 - TURN-TO-TURN LOGIC LAW: Every single line MUST directly answer, challenge, or build on the exact sentence spoken right before it. ZERO non-sequiturs, ZERO unexplained name-drops (never mention a random author handle or repo name without explaining it), and ZERO gibberish fragments!

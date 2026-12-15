@@ -400,7 +400,7 @@ export function buildDevBaitXShareUrl(
   const handleTag = /^[A-Za-z0-9_]{1,25}$/.test(cleanHandle) && cleanHandle.toLowerCase() !== 'nixfred'
     ? ` by @${cleanHandle}`
     : '';
-  const text = `I took the Dev Bait on NIX/FM and Larry just did a full 4-minute on-air review of ${repoFullName}${handleTag}! Drop your own GitHub repo at radio.nixfred.com to get yours + an auto-downloaded MP4.\n\nListen: ${clipUrl}`;
+  const text = `I took the Dev Bait on NIX/FM and Larry just did a full 4-minute on-air review of ${repoFullName}${handleTag}! Drop your own GitHub repo at NixFM.com to get yours + an auto-downloaded MP4.\n\nListen: ${clipUrl}`;
   const replyParam = inReplyToStatusId ? `in_reply_to=${encodeURIComponent(inReplyToStatusId)}&` : '';
   return `https://x.com/intent/post?${replyParam}text=${encodeURIComponent(text)}`;
 }
@@ -416,18 +416,18 @@ export const DEV_BAIT_PROMO_ANGLES: DevBaitPromoAngle[] = [
     id: 'devbait-honest-bribe',
     title: 'DEV BAIT! Drop Your Repo on NIX/FM',
     angle:
-      'Openly laugh about calling it "Dev Bait!" — admit straight up it is a shameless win-win deal: devs paste ONLY their public GitHub repo URL into the Drop Your Repo button on radio.nixfred.com, hit submit, and Larry + a co-host do a full 4-to-5-minute deep dive on their actual README and recent commits, save it permanently to the Broadcast Library, and auto-download the MP4 video straight to their computer so they can post it on their X timeline.',
+      'Openly laugh about calling it "Dev Bait!" — admit straight up it is a shameless win-win deal: devs paste ONLY their public GitHub repo URL into the Drop Your Repo button on NixFM.com, hit submit, and Larry + a co-host do a full 4-to-5-minute deep dive on their actual README and recent commits, save it permanently to the Broadcast Library, and auto-download the MP4 video straight to their computer so they can post it on their X timeline.',
   },
   {
     id: 'devbait-free-pr-machine',
     title: 'DEV BAIT! Free 5-Minute Radio Review + X Video for Devs',
     angle:
-      'Speak directly to indie builders, Omarchy plugin authors, and open-source devs who hate writing marketing threads: instead of begging for stars, click the big glowing Drop Your Repo Dev Bait button at the bottom of radio.nixfred.com, paste ONLY your GitHub repo link, and let Larry turn your code into a 4-to-5-minute radio spotlight with custom local GPU artwork and an automatic MP4 download ready to post on X.',
+      'Speak directly to indie builders, Omarchy plugin authors, and open-source devs who hate writing marketing threads: instead of begging for stars, click the big glowing Drop Your Repo Dev Bait button at the bottom of NixFM.com, paste ONLY your GitHub repo link, and let Larry turn your code into a 4-to-5-minute radio spotlight with custom local GPU artwork and an automatic MP4 download ready to post on X.',
   },
   {
     id: 'devbait-win-win-flywheel',
     title: 'DEV BAIT! Promote Your Repo & NIX/FM at the Same Time',
     angle:
-      'Be totally transparent and cheeky about the flywheel: yes, we want you to share the MP4 on X because it promotes NIX/FM AND promotes your repo at the exact same time! Walk through the exact 10-second workflow: tap Drop Your Repo on radio.nixfred.com, paste your GitHub repo URL (nothing else needed), stay tuned while Larry reviews your code for 4 to 5 minutes, and grab the auto-downloaded MP4 plus permanent Broadcast Library link.',
+      'Be totally transparent and cheeky about the flywheel: yes, we want you to share the MP4 on X because it promotes NIX/FM AND promotes your repo at the exact same time! Walk through the exact 10-second workflow: tap Drop Your Repo on NixFM.com, paste your GitHub repo URL (nothing else needed), stay tuned while Larry reviews your code for 4 to 5 minutes, and grab the auto-downloaded MP4 plus permanent Broadcast Library link.',
   },
 ];
