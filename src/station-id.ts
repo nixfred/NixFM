@@ -7,6 +7,11 @@ import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promis
 import { join } from 'node:path';
 import { buildCanonicalFactAnchor, factCheckScriptTurns, type FactCheckLlmFn } from './fact-check.ts';
 import { buildLiveCruiseUndertonePrompt, isOmarchyCruiseEnabled, readLiveCruisePublicStatus } from './omarchy-cruise.ts';
+import {
+  buildLiveStationUndertonePrompt,
+  isNixStationSeason2Enabled,
+  readLiveStationPublicStatus,
+} from './nix-station.ts';
 import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
 import type { HostInfo, SegmentMeta, TranscriptLine } from './producer.ts';
 import type { SegmentArtRequest, SegmentArtResult } from './segment-art.ts';
@@ -172,17 +177,35 @@ export async function buildStationIdSegment(
   const forecastAirDate = new Date(
     Date.now() + Math.max((Number(deps.timeOffsetMin) || 0) * 60, 28) * 1000 + 8_000,
   );
-  const cruiseActive = isOmarchyCruiseEnabled();
+  const stationActive = isNixStationSeason2Enabled();
+  const stationStatus = stationActive
+    ? await readLiveStationPublicStatus(deps.stateDir, forecastAirDate).catch(() => null)
+    : null;
+  const cruiseActive = !stationActive && isOmarchyCruiseEnabled();
   const cruiseStatus = cruiseActive
     ? await readLiveCruisePublicStatus(deps.stateDir, forecastAirDate).catch(() => null)
     : null;
-  const weather = cruiseActive ? null : await fetchAtlantaWeather();
-  const cruiseUndertone = await buildLiveCruiseUndertonePrompt(deps.stateDir, {
-    now: forecastAirDate,
-    segmentKind: 'station-id',
-  }).catch(() => '');
+  const weather = stationActive || cruiseActive ? null : await fetchAtlantaWeather();
+  const cruiseUndertone = stationActive
+    ? await buildLiveStationUndertonePrompt(deps.stateDir, {
+        now: forecastAirDate,
+        segmentKind: 'station-id',
+      }).catch(() => '')
+    : await buildLiveCruiseUndertonePrompt(deps.stateDir, {
+        now: forecastAirDate,
+        segmentKind: 'station-id',
+      }).catch(() => '');
 
-  const system = cruiseActive && cruiseStatus
+  const system = stationActive && stationStatus
+    ? `You are writing a crisp, ultra-cool 12-to-18-second Top-of-the-Hour FM Station ID for NIX/FM (NixFM.com) broadcasting 100% from Low Earth Orbit aboard future-ghetto Station NIX-1!
+Write 2 to 3 punchy spoken sentences (35 to 55 words total) read by one confident FM voice.
+MUST include:
+1. Open directly with "Live from Orbit aboard Station NIX One, two hundred fifty four miles above ${stationStatus.clock.sector.region}..."!
+2. Mention orbital phase (${stationStatus.clock.isEclipse ? 'Earth shadow eclipse' : `orbital sunrise ${stationStatus.clock.sunriseNumberToday} of sixteen today`}) and salty Larry keeping watch down at Atlanta Mission Control.
+3. Station callout: NIX/FM at NixFM.com (nonstop Omarchy, Linux, and zero-cloud local AI radio across 500 orbital episodes).
+4. NEVER mention the old cruise ship and NEVER say we are in an Atlanta studio! Output plain spoken text only. No markdown, no labels, no stage directions, no quotes.
+${cruiseUndertone}`
+    : cruiseActive && cruiseStatus
     ? `You are writing a crisp, ultra-cool 12-to-18-second Top-of-the-Hour FM Station ID for NIX/FM (NixFM.com) broadcasting 100% from aboard the SS Omarchy World Cruise!
 Write 2 to 3 punchy spoken sentences (35 to 55 words total) read by one confident FM voice.
 MUST include:
@@ -200,7 +223,16 @@ MUST include:
 4. Keep it sleek, modern cyberpunk FM radio — zero cheesy radio clichés, zero "wild"/"terrifying"/"insane".
 ${cruiseUndertone ? `${cruiseUndertone}\n` : ''}Output plain spoken text only. No markdown, no labels, no stage directions, no quotes.`;
 
-  const user = cruiseActive && cruiseStatus
+  const user = stationActive && stationStatus
+    ? `${buildCanonicalFactAnchor()}
+
+ORBITAL SECTOR: ${stationStatus.clock.sector.region} (${stationStatus.clock.sector.relay})
+ORBITAL PHASE: ${stationStatus.clock.phaseLabel}
+EPISODE PROGRESS: Station NIX-1 Episode ${stationStatus.airedCount}/${stationStatus.totalScripts} (Orbit Cycle ${stationStatus.orbitCycle})
+UPCOMING EVENT NOTE: ${timeInfo.sundaySpaceNote || 'none'}
+
+Write the crisp 12-to-18-second Station NIX-1 Orbital Station ID now (NO cruise ship, NO Atlanta studio!).`
+    : cruiseActive && cruiseStatus
     ? `${buildCanonicalFactAnchor()}
 
 SHIP PORT: ${cruiseStatus.port.city}, ${cruiseStatus.port.country} (SS Omarchy Episode ${cruiseStatus.airedCount}/${cruiseStatus.totalScripts})
@@ -221,12 +253,16 @@ Write the crisp 12-to-18-second Station ID now.`;
   try {
     script = mixUpOverusedAdjectives(cleanDisplay(await deps.ollamaChat(system, user, 220)));
   } catch {
-    script = cruiseActive && cruiseStatus
+    script = stationActive && stationStatus
+      ? `Live from Orbit aboard Station NIX One, two hundred fifty four miles above ${stationStatus.clock.sector.region}! ${stationStatus.clock.isEclipse ? 'Cruising through Earth shadow eclipse' : `Catching orbital sunrise ${stationStatus.clock.sunriseNumberToday} of sixteen today`} while salty Larry guards Mission Control in Atlanta. You are locked into NIX FM at NixFM.com.`
+      : cruiseActive && cruiseStatus
       ? `Live from the Omarchy Cruise aboard the SS Omarchy in ${cruiseStatus.port.city}! It is ${cruiseStatus.port.localTime.split(' local')[0]} with ${cruiseStatus.port.weather.tempF} degrees and ${cruiseStatus.port.weather.condition}. You are locked into NIX/FM at NixFM.com.`
       : `You are locked into NIX/FM at NixFM.com. It is ${timeInfo.spokenHour}${weather ? `, sitting at ${weather}` : ''}. ${timeInfo.sundaySpaceNote || 'Stay tuned for nonstop Linux, Omarchy, and AI talk.'}`;
   }
   if (script.length < 30) {
-    script = cruiseActive && cruiseStatus
+    script = stationActive && stationStatus
+      ? `Live from Orbit aboard Station NIX One above ${stationStatus.clock.sector.region}. Nonstop Omarchy, Linux, and zero-cloud local AI radio rolls on at NixFM.com.`
+      : cruiseActive && cruiseStatus
       ? `Live from the Omarchy Cruise aboard the SS Omarchy in ${cruiseStatus.port.city}, ${cruiseStatus.port.weather.tempF} degrees and ${cruiseStatus.port.weather.condition}. Nonstop Omarchy and AI radio rolls on at NixFM.com.`
       : `You are locked into NIX/FM at NixFM.com. It is ${timeInfo.spokenHour}${weather ? ` with ${weather}` : ''}. ${timeInfo.sundaySpaceNote || 'Nonstop Linux, Omarchy, and AI talk keeps rolling right now.'}`;
   }

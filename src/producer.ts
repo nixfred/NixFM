@@ -98,6 +98,13 @@ import {
   type OmarchyCruiseDeps,
 } from './omarchy-cruise.ts';
 import {
+  buildLiveStationUndertonePrompt,
+  buildNixStationSegment,
+  isNixStationSeason2Enabled,
+  NixStationScheduler,
+  type NixStationDeps,
+} from './nix-station.ts';
+import {
   FRED_CREW_HOST_INFO,
   FRED_CREW_PERSONA_BLOCK,
   FredCrewScheduler,
@@ -1504,11 +1511,17 @@ ${FRED_CREW_PERSONA_BLOCK}`
   // BEFORE building the cruise undertone so BOTH spoken Atlanta time and Cruise port time match listener air time!
   const leadMin = await estimateLeadMinutes(opts.outDir === PRIORITY_DIR);
   const { airDate: talkAirDate } = computeForecastAirDate(Date.now(), leadMin * 60, 65, 12);
-  const cruiseUndertone = await buildLiveCruiseUndertonePrompt(STATE_DIR, {
-    now: talkAirDate,
-    isFredInBooth: isFredCrewDrop,
-    segmentKind: isNews ? 'news' : 'talk',
-  }).catch(() => '');
+  const cruiseUndertone = isNixStationSeason2Enabled()
+    ? await buildLiveStationUndertonePrompt(STATE_DIR, {
+        now: talkAirDate,
+        isFredInBooth: isFredCrewDrop,
+        segmentKind: isNews ? 'news' : 'talk',
+      }).catch(() => '')
+    : await buildLiveCruiseUndertonePrompt(STATE_DIR, {
+        now: talkAirDate,
+        isFredInBooth: isFredCrewDrop,
+        segmentKind: isNews ? 'news' : 'talk',
+      }).catch(() => '');
 
   const system = `${stationIntro}
 
@@ -2544,10 +2557,15 @@ async function buildDevBaitSegment(seq: number, q: ListenerQuestionRecord, cast:
   const topicsText = brief.topics.length > 0 ? brief.topics.join(', ') : 'none listed';
   const devBaitLeadMin = await estimateLeadMinutes(true);
   const { airDate: devBaitAirDate } = computeForecastAirDate(Date.now(), devBaitLeadMin * 60, 85, 12);
-  const devBaitCruiseUndertone = await buildLiveCruiseUndertonePrompt(STATE_DIR, {
-    now: devBaitAirDate,
-    segmentKind: 'dev-bait',
-  }).catch(() => '');
+  const devBaitCruiseUndertone = isNixStationSeason2Enabled()
+    ? await buildLiveStationUndertonePrompt(STATE_DIR, {
+        now: devBaitAirDate,
+        segmentKind: 'devbait',
+      }).catch(() => '')
+    : await buildLiveCruiseUndertonePrompt(STATE_DIR, {
+        now: devBaitAirDate,
+        segmentKind: 'dev-bait',
+      }).catch(() => '');
 
   const system = `You are writing a FULL, LONG 4-to-5-minute "DEV BAIT! Drop Your Repo!" deep-dive broadcast segment on NIX/FM (NixFM.com) between ${h1} (FM Anchor) and Special Guest ${h2} (Larry — Fred's razor-sharp, deadpan, warm AI co-host).
 
@@ -2908,11 +2926,17 @@ async function buildListenerQaSegment(
 
   const qaLeadMin = await estimateLeadMinutes(true);
   const { airDate: qaAirDate } = computeForecastAirDate(Date.now(), qaLeadMin * 60, 50, 12);
-  const qaCruiseUndertone = await buildLiveCruiseUndertonePrompt(STATE_DIR, {
-    now: qaAirDate,
-    isFredInBooth: isFredAnsweringQa,
-    segmentKind: 'qa',
-  }).catch(() => '');
+  const qaCruiseUndertone = isNixStationSeason2Enabled()
+    ? await buildLiveStationUndertonePrompt(STATE_DIR, {
+        now: qaAirDate,
+        isFredInBooth: isFredAnsweringQa,
+        segmentKind: 'qa',
+      }).catch(() => '')
+    : await buildLiveCruiseUndertonePrompt(STATE_DIR, {
+        now: qaAirDate,
+        isFredInBooth: isFredAnsweringQa,
+        segmentKind: 'qa',
+      }).catch(() => '');
 
   const system = `You are writing a ${isHeatedShowdown ? 'fiery, unfiltered, high-heat live studio showdown' : 'tight, honest, laser-focused live audience Q&A drop-in'} for NIX/FM (NixFM.com) that slides seamlessly into the 24/7 broadcast.
 
@@ -3557,6 +3581,58 @@ async function main() {
     generateArt: (req) => artEngine.generateSegmentArt(req, ollamaChat),
   };
 
+  const nixStationScheduler = new NixStationScheduler(STATE_DIR);
+  await nixStationScheduler.load();
+  let cachedLiveGeoCities: string[] = [];
+  const refreshLiveGeoCities = async (): Promise<void> => {
+    try {
+      const r = await fetch(`${WEB_INTERNAL_URL}/api/v2/geo`, { signal: AbortSignal.timeout(3_000) });
+      if (!r.ok) return;
+      const d = (await r.json()) as { liveCities?: Array<{ city?: string; label?: string }> };
+      if (Array.isArray(d?.liveCities)) {
+        cachedLiveGeoCities = d.liveCities.map((c) => String(c.city || c.label || '').trim()).filter(Boolean).slice(0, 6);
+      }
+    } catch {}
+  };
+  await refreshLiveGeoCities();
+  const nixStationDeps: NixStationDeps = {
+    stateDir: STATE_DIR,
+    queueDir: QUEUE_DIR,
+    priorityDir: PRIORITY_DIR,
+    tmpDir: TMP_DIR,
+    larryVoice: LARRY_GUEST_VOICE,
+    hostVoices: Object.fromEntries(
+      [...MALE_CAST, ...FEMALE_CAST].map((m) => [m.name, { name: m.name, voice: m.voice, role: m.role }]),
+    ),
+    artEngine,
+    ollamaChat,
+    synthesizeTurn,
+    probeDuration,
+    runCmd,
+    pickOmarchyMusicTrack: () => bumpers.pickRandomSafeTrack(),
+    fetchOmarchyNewsBrief: async () => {
+      const t = await harvester.nextTopic().catch(() => null);
+      if (!t) return null;
+      return {
+        title: t.title,
+        sourceLabel: t.sourceLabel,
+        sourceUrl: t.sourceUrl,
+        facts: t.facts,
+      };
+    },
+    getLiveListenerCities: () => cachedLiveGeoCities,
+    fredCrewScheduler,
+    autoSaveToLibrary: async (segmentId: string) => {
+      const bmRes = await fetch(`${WEB_INTERNAL_URL}/api/bookmarks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ segmentId }),
+        signal: AbortSignal.timeout(45_000),
+      }).catch(() => null);
+      return Boolean(bmRes?.ok);
+    },
+  };
+
   if (isTestWave1) {
     const testOutDir = '/tmp/nixfm-wave1-test';
     await mkdir(testOutDir, { recursive: true });
@@ -3747,6 +3823,38 @@ async function main() {
     console.log(
       `[cruise-grand-opener] READY: ${meta.id} (${meta.durationSec.toFixed(1)}s / ${(meta.durationSec / 60).toFixed(2)}m) | libraryBookmark=${Boolean(bmRes?.ok)} clipId=${bmData?.bookmark?.clipId || 'none'}`,
     );
+    return;
+  }
+
+  // One-shot trigger: render the 10-episode Station NIX-1 Season 2 Grand Launch Pack (NX-001..NX-010)
+  // in exact sequential order, queuing NX-001..NX-005 as top priority for immediate sequential playout
+  // and NX-006..NX-010 right behind in QUEUE_DIR, while auto-saving ALL 10 permanently to /library!
+  if (process.argv.includes('--launch-station-premiere')) {
+    const startArg = process.argv.find((a) => a.startsWith('--from='));
+    const endArg = process.argv.find((a) => a.startsWith('--to='));
+    const fromEp = startArg ? Math.max(1, Math.min(10, Number(startArg.slice('--from='.length)) || 1)) : 1;
+    const toEp = endArg ? Math.max(fromEp, Math.min(10, Number(endArg.slice('--to='.length)) || 10)) : 10;
+    console.log(`[nix-station] Launching Season 2 Premiere Pack (NX-${String(fromEp).padStart(3, '0')}..NX-${String(toEp).padStart(3, '0')})!`);
+    for (let epNum = fromEp; epNum <= toEp; epNum++) {
+      await refreshLiveGeoCities();
+      const seqNow = await nextSeq();
+      await saveSeq(seqNow);
+      const isFirstOpener = epNum === 1;
+      const meta = await buildNixStationSegment(seqNow, nixStationScheduler, nixStationDeps, {
+        outDir: isFirstOpener ? PRIORITY_DIR : QUEUE_DIR,
+        forceEpisodeNum: epNum,
+        idPrefix: isFirstOpener ? '000001' : undefined,
+      });
+      ingestSegmentToRgms(meta);
+      console.log(
+        `[nix-station-launch] ${epNum}/${toEp} READY: ${meta.id} (${meta.durationSec.toFixed(1)}s) -> ${isFirstOpener ? 'PRIORITY' : 'QUEUE'} | "${meta.title}"`,
+      );
+      if (epNum < toEp) {
+        const bSeq = await nextSeq();
+        await saveSeq(bSeq);
+        await bumpers.nextBumper(bSeq).catch(() => {});
+      }
+    }
     return;
   }
 
@@ -4114,12 +4222,12 @@ async function main() {
           }
         }
 
-        // 1. ALL-200 SHIP-ONLY CRUISE MODE (default ON): retire ALL old Atlanta studio segments
-        //    (Deep Dives, Street ATL, Larry Mirror, Atlanta Roundtables, Gimmicks, Takeovers) and
-        //    run ALL 200 Omarchy World Cruise episodes continuously back-to-back from the SS Omarchy
-        //    with live Omarchy/tech news woven into every episode and Fred Nix (ElevenLabs v4)
-        //    joining automatically every 3 segments forever!
-        const all200CruiseOnly = isOmarchyCruiseAll200Mode();
+        // 1. SEASON 2 STATION NIX-1 ORBITAL MODE (default ON; supersedes SS Omarchy Cruise cleanly!)
+        //    Runs all 500 future-ghetto orbital episodes back-to-back (NX-001..010 hand-written premiere
+        //    strictly sequential + saved to Library, then NX-011..500 with live Omarchy/AI news &
+        //    90-min global listener flyovers, looping Orbit Cycle 2+ forever!).
+        const stationSeason2 = isNixStationSeason2Enabled();
+        const all200CruiseOnly = stationSeason2 || isOmarchyCruiseAll200Mode();
         const pollWinner = await consumeTopicPollWinner();
         const runDeepDiveNow = !all200CruiseOnly && !pollWinner && (await deepDiveScheduler.isDueFresh());
         const runStreetAtlNow = !all200CruiseOnly && !pollWinner && !runDeepDiveNow && streetAtlScheduler.isDue();
@@ -4302,12 +4410,15 @@ async function main() {
           seq += 1;
           await saveSeq(seq);
           try {
-            const cruiseMeta = await buildOmarchyCruiseSegment(seq, omarchyCruiseScheduler, omarchyCruiseDeps);
-            ingestSegmentToRgms(cruiseMeta);
+            await refreshLiveGeoCities();
+            const seasonMeta = stationSeason2
+              ? await buildNixStationSegment(seq, nixStationScheduler, nixStationDeps)
+              : await buildOmarchyCruiseSegment(seq, omarchyCruiseScheduler, omarchyCruiseDeps);
+            ingestSegmentToRgms(seasonMeta);
             await loreJournal
               .record(
-                cruiseMeta.hosts.map((h) => h.name),
-                `Omarchy World Cruise: ${cruiseMeta.title} (${cruiseMeta.subtitle})`,
+                seasonMeta.hosts.map((h) => h.name),
+                `${stationSeason2 ? 'Station NIX-1 (Orbit)' : 'Omarchy World Cruise'}: ${seasonMeta.title} (${seasonMeta.subtitle})`,
               )
               .catch(() => {});
             await takeoverScheduler.recordNormalTalk();

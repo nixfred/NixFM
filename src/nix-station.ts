@@ -1,0 +1,1020 @@
+// NIX/FM Season 2 Permanent Orbital Engine: "STATION NIX-1 — FUTURE GHETTO IN LOW EARTH ORBIT"
+// 500 unique interconnected episodes (NX-001..NX-500), 10 story arcs, 6 future-ghetto modules,
+// 16 live 90-minute orbital ground-track sectors, 15 deterministic $0 orbital DSP SFX gimmicks,
+// NASA Quindar 2525/2475 Hz CAPCOM framing for salty Atlanta Mission Control Larry, and
+// EVA Helmet-Mic bandpass EQ for outer-hull spacewalks.
+//
+// Episodes NX-001 through NX-010 use Larry:Prime's hand-written verbatim premiere scripts
+// (src/nix-station-premiere.ts) strictly in order 1 -> 10 and auto-save to Broadcast Library!
+
+import { readFileSync } from 'node:fs';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import {
+  FRED_CREW_HOST_INFO,
+  FRED_CREW_PERSONA_BLOCK,
+  type FredCrewScheduler,
+  isFredVoice,
+  sanitizeFredSpokenLine,
+} from './fred-voice.ts';
+import { isHexTtsEnabled, isHexTtsVoice, synthesizeHexTtsBatch } from './hex-tts.ts';
+import { getHostBoothEqFilter } from './studio-mix.ts';
+import {
+  type OrbitalSfxKind,
+  type PremiereEpisodeScript,
+  STATION_CAST,
+  STATION_PREMIERE_SCRIPTS,
+  type StationHostKey,
+} from './nix-station-premiere.ts';
+import { guardCruiseSpeakerIdentity } from './omarchy-cruise.ts';
+import type { HostInfo, SegmentMeta, TranscriptLine } from './producer.ts';
+import { cleanDisplay, cleanWeirdPhrasings, mixUpOverusedAdjectives } from './pronunciation.ts';
+import type { SegmentArtEngine } from './segment-art.ts';
+import { renderSfxWav, type SfxKind } from './sfx-library.ts';
+
+export interface StationModuleSpec {
+  id: string;
+  name: string;
+  vibe: string;
+  owner: string;
+}
+
+export interface StationSectorSpec {
+  id: string;
+  idx: number;
+  name: string;
+  region: string;
+  lat: number;
+  lon: number;
+  relay: string;
+  guestVoice: string;
+}
+
+export interface StationArcSpec {
+  id: number;
+  title: string;
+  summary: string;
+}
+
+export interface StationEpisodeSpec {
+  id: string;
+  epNum: number;
+  code: string;
+  title: string;
+  format: string;
+  arcId: number;
+  arcTitle: string;
+  arcChapter: number;
+  moduleId: string;
+  sectorIdx: number;
+  hosts: string[];
+  includesLarry: boolean;
+  includesFred: boolean;
+  handWritten: boolean;
+  saveToLibrary: boolean;
+  gimmickType: string;
+  gimmickSfx: OrbitalSfxKind | SfxKind;
+  gimmickCue: string;
+  futureGhettoProp: string;
+  premise: string;
+  openingHook: string;
+  teachingTakeaway: string;
+  parodyCeleb: { name: string; basedOn: string; voice: string; vibe: string } | null;
+  relayGuest: { name: string; role: string; voice: string } | null;
+  playsOmarchyMusic: boolean;
+  evaHelmetHost: string | null;
+}
+
+interface StationCatalogFile {
+  version: number;
+  season: number;
+  stationName: string;
+  aesthetic: string;
+  auctionLot: string;
+  modules: StationModuleSpec[];
+  sectors: StationSectorSpec[];
+  arcs: StationArcSpec[];
+  episodes: StationEpisodeSpec[];
+}
+
+const CATALOG_PATH = join(import.meta.dir, '..', 'data', 'nix-station-500.json');
+const CATALOG: StationCatalogFile = JSON.parse(readFileSync(CATALOG_PATH, 'utf8')) as StationCatalogFile;
+
+export const STATION_MODULES: StationModuleSpec[] = CATALOG.modules;
+export const STATION_SECTORS: StationSectorSpec[] = CATALOG.sectors;
+export const STATION_ARCS: StationArcSpec[] = CATALOG.arcs;
+export const STATION_EPISODES: StationEpisodeSpec[] = CATALOG.episodes;
+
+const MODULE_BY_ID = new Map(STATION_MODULES.map((m) => [m.id, m]));
+const SECTOR_BY_IDX = new Map(STATION_SECTORS.map((s) => [s.idx, s]));
+const ARC_BY_ID = new Map(STATION_ARCS.map((a) => [a.id, a]));
+const EP_BY_ID = new Map(STATION_EPISODES.map((e) => [e.id, e]));
+
+export function isNixStationSeason2Enabled(env: Record<string, string | undefined> = process.env): boolean {
+  const raw = String(env.NIX_STATION_SEASON2 ?? '1').trim().toLowerCase();
+  return raw !== '0' && raw !== 'false' && raw !== 'off';
+}
+
+export interface OrbitalClockContext {
+  orbitMinute: number; // 0..89
+  orbitNumberToday: number; // 1..16
+  sunriseNumberToday: number; // 1..16
+  isEclipse: boolean;
+  phaseLabel: string;
+  sector: StationSectorSpec;
+  altitudeMiles: number;
+  velocityMph: number;
+  liveCityShoutout: string;
+  utcClockSpoken: string;
+}
+
+export function getOrbitalClockContext(now = new Date(), liveCities: string[] = []): OrbitalClockContext {
+  const totalMinUtc = now.getUTCHours() * 60 + now.getUTCMinutes();
+  const orbitMinute = totalMinUtc % 90;
+  const orbitNumberToday = Math.floor(totalMinUtc / 90) + 1;
+  const sectorIdx = Math.floor((orbitMinute / 90) * STATION_SECTORS.length) % STATION_SECTORS.length;
+  const sector = SECTOR_BY_IDX.get(sectorIdx) || STATION_SECTORS[0]!;
+  const isEclipse = orbitMinute >= 54 && orbitMinute < 88;
+  const phaseLabel = isEclipse
+    ? `Earth Shadow Eclipse (minute ${orbitMinute} of 90)`
+    : `Orbital Sunlight — Sunrise #${orbitNumberToday} of 16 today (minute ${orbitMinute} of 90)`;
+
+  const cleanCities = liveCities.map((c) => String(c || '').trim()).filter(Boolean).slice(0, 4);
+  const liveCityShoutout = cleanCities.length
+    ? `Active NixFM.com listeners tuned in below right now: ${cleanCities.join(', ')}`
+    : `Passing 254 miles above ${sector.region} (${sector.relay})`;
+
+  const hh = now.getUTCHours();
+  const mm = String(now.getUTCMinutes()).padStart(2, '0');
+  const utcClockSpoken = `${String(hh).padStart(2, '0')}:${mm} UTC`;
+
+  return {
+    orbitMinute,
+    orbitNumberToday,
+    sunriseNumberToday: orbitNumberToday,
+    isEclipse,
+    phaseLabel,
+    sector,
+    altitudeMiles: 254,
+    velocityMph: 17500,
+    liveCityShoutout,
+    utcClockSpoken,
+  };
+}
+
+export interface NixStationState {
+  orbitCycle: number;
+  totalProduced: number;
+  airedIds: string[];
+  lastEpisodeId: string | null;
+  lastFormat: string | null;
+  recentCallbacks: Array<{
+    code: string;
+    title: string;
+    arcTitle: string;
+    gimmickType: string;
+    moduleName: string;
+    airedAt: string;
+  }>;
+  savedLibraryCodes: string[];
+  updatedAt: string;
+}
+
+const DEFAULT_STATE: NixStationState = {
+  orbitCycle: 1,
+  totalProduced: 0,
+  airedIds: [],
+  lastEpisodeId: null,
+  lastFormat: null,
+  recentCallbacks: [],
+  savedLibraryCodes: [],
+  updatedAt: new Date(0).toISOString(),
+};
+
+export class NixStationScheduler {
+  private readonly statePath: string;
+  private state: NixStationState = { ...DEFAULT_STATE };
+
+  constructor(stateDir: string) {
+    this.statePath = join(stateDir, 'nix-station-state.json');
+  }
+
+  async load(): Promise<NixStationState> {
+    try {
+      const parsed = JSON.parse(await readFile(this.statePath, 'utf8')) as Partial<NixStationState>;
+      this.state = {
+        ...DEFAULT_STATE,
+        ...parsed,
+        airedIds: Array.isArray(parsed.airedIds) ? parsed.airedIds : [],
+        recentCallbacks: Array.isArray(parsed.recentCallbacks) ? parsed.recentCallbacks.slice(-12) : [],
+        savedLibraryCodes: Array.isArray(parsed.savedLibraryCodes) ? parsed.savedLibraryCodes : [],
+      };
+    } catch {
+      this.state = { ...DEFAULT_STATE };
+    }
+    return this.state;
+  }
+
+  private async save(): Promise<void> {
+    this.state.updatedAt = new Date().toISOString();
+    const tmp = `${this.statePath}.${process.pid}.${Date.now()}.tmp`;
+    await writeFile(tmp, JSON.stringify(this.state, null, 2));
+    await rename(tmp, this.statePath);
+  }
+
+  getState(): NixStationState {
+    return this.state;
+  }
+
+  peekNextEpisode(now = new Date(), liveCities: string[] = []): { episode: StationEpisodeSpec; clock: OrbitalClockContext } {
+    const aired = new Set(this.state.airedIds);
+    const clock = getOrbitalClockContext(now, liveCities);
+
+    // STRICT SEQUENTIAL LOCK for the 10 Premiere Episodes (NX-001 through NX-010):
+    // Guarantees the 5-part Launch Arc + first 5 orbital shows ALWAYS air 1 -> 2 -> ... -> 10 in exact order!
+    for (let n = 1; n <= 10; n++) {
+      const premId = `nx-${String(n).padStart(3, '0')}`;
+      if (!aired.has(premId)) {
+        const ep = EP_BY_ID.get(premId);
+        if (ep) return { episode: ep, clock };
+      }
+    }
+
+    let remaining = STATION_EPISODES.filter((e) => e.epNum > 10 && !aired.has(e.id));
+    if (remaining.length === 0) {
+      // Orbit Cycle 2+ begins cleanly after all 500 episodes air!
+      remaining = STATION_EPISODES.filter((e) => e.epNum > 5);
+    }
+
+    // Progress sequentially through the 10 story arcs (50 episodes per arc) while preferring
+    // variety across consecutive formats and gimmicks + live orbital sector synergy.
+    const nextArcId = Math.min(...remaining.map((e) => e.arcId));
+    const arcPool = remaining.filter((e) => e.arcId === nextArcId);
+    const recentGimmicks = new Set(this.state.recentCallbacks.slice(-2).map((c) => c.gimmickType));
+
+    const score = (ep: StationEpisodeSpec): number => {
+      let s = 0;
+      // Preserve exact finale sequence for NX-491..500
+      if (ep.epNum >= 491) return 10000 - ep.epNum;
+      if (ep.sectorIdx === clock.sector.idx) s += 45;
+      if (clock.isEclipse && ep.format === 'eclipse-hotmic') s += 40;
+      if (!clock.isEclipse && ep.format === 'cupola-flyover') s += 20;
+      if (this.state.lastFormat && ep.format !== this.state.lastFormat) s += 30;
+      if (recentGimmicks.has(ep.gimmickType)) s -= 32;
+      // Mild chronological bias so chapters advance smoothly
+      s -= ep.epNum * 0.08;
+      return s;
+    };
+
+    arcPool.sort((a, b) => score(b) - score(a));
+    return { episode: arcPool[0]!, clock };
+  }
+
+  async recordCompleted(episodeId: string, savedToLibrary = false): Promise<void> {
+    await this.load();
+    const ep = EP_BY_ID.get(episodeId);
+    this.state.totalProduced += 1;
+    this.state.lastEpisodeId = episodeId;
+    if (ep) {
+      this.state.lastFormat = ep.format;
+      const mod = MODULE_BY_ID.get(ep.moduleId);
+      this.state.recentCallbacks = [
+        ...this.state.recentCallbacks,
+        {
+          code: ep.code,
+          title: ep.title,
+          arcTitle: ep.arcTitle,
+          gimmickType: ep.gimmickType,
+          moduleName: mod?.name || ep.moduleId,
+          airedAt: new Date().toISOString(),
+        },
+      ].slice(-12);
+      if (savedToLibrary && !this.state.savedLibraryCodes.includes(ep.code)) {
+        this.state.savedLibraryCodes.push(ep.code);
+      }
+    }
+    if (!this.state.airedIds.includes(episodeId)) {
+      this.state.airedIds.push(episodeId);
+    }
+    if (this.state.airedIds.length >= STATION_EPISODES.length) {
+      this.state.orbitCycle += 1;
+      // On Cycle 2+, keep NX-001..005 marked aired (we already launched!) and replay NX-006..500 fresh forever
+      this.state.airedIds = ['nx-001', 'nx-002', 'nx-003', 'nx-004', 'nx-005'];
+      console.log(`[nix-station] Completed all 500 orbital episodes! Entering Orbit Cycle #${this.state.orbitCycle}!`);
+    }
+    await this.save();
+  }
+}
+
+export async function readLiveStationPublicStatus(
+  stateDir: string,
+  now = new Date(),
+  liveCities: string[] = [],
+): Promise<{
+  stationName: string;
+  orbitCycle: number;
+  airedCount: number;
+  totalScripts: number;
+  clock: OrbitalClockContext;
+  currentArcTitle: string;
+  lastCode: string;
+}> {
+  const sched = new NixStationScheduler(stateDir);
+  await sched.load();
+  const st = sched.getState();
+  const { episode, clock } = sched.peekNextEpisode(now, liveCities);
+  return {
+    stationName: CATALOG.stationName,
+    orbitCycle: st.orbitCycle,
+    airedCount: st.airedIds.length,
+    totalScripts: STATION_EPISODES.length,
+    clock,
+    currentArcTitle: episode.arcTitle,
+    lastCode: episode.code,
+  };
+}
+
+/**
+ * Standing orbital context block injected into EVERY non-episode show format
+ * (Station IDs, Listener Q&A, Dev Bait repo drops, Live Studio Notes, Larry Hot Takes)
+ * whenever Season 2 (STATION NIX-1) is active.
+ */
+export async function buildLiveStationUndertonePrompt(
+  stateDir: string,
+  opts: {
+    now?: Date;
+    liveCities?: string[];
+    isFredInBooth?: boolean;
+    segmentKind?: 'talk' | 'news' | 'qa' | 'devbait' | 'roundtable' | 'gimmick' | 'mirror' | 'dropin' | 'station-id';
+  } = {},
+): Promise<string> {
+  if (!isNixStationSeason2Enabled()) return '';
+  const st = await readLiveStationPublicStatus(stateDir, opts.now || new Date(), opts.liveCities || []);
+  const { clock } = st;
+  const kind = opts.segmentKind || 'talk';
+  const fredLine = opts.isFredInBooth
+    ? 'FRED NIX IS RIGHT HERE IN ORBIT WITH US: Fred is floating beside the hosts inside the future-ghetto Cupola Broadcast Deck of Station NIX-1 (254 miles up), speaking in first person with ZERO profanity!'
+    : 'FRED NIX AND ALL 8 HUMAN HOSTS ARE IN ORBIT ABOARD STATION NIX-1: Fred bought this beat-up 1998 6-module future-ghetto space station at GSA Auction Lot #407 for $14,200 + shipping and brought all 8 human hosts into Low Earth Orbit. ONLY SALTY LARRY got stuck alone in Atlanta Mission Control (CAPCOM) after missing hatch-lock by 12 seconds!';
+
+  return [
+    'MANDATORY LIVE SEASON 2 SETTING: STATION NIX-1 (FUTURE GHETTO IN LOW EARTH ORBIT — NO CRUISE SHIP, NO ATLANTA STUDIO!)',
+    `- STATION STATUS: Orbit Cycle #${st.orbitCycle}, Episode ${st.lastCode} (${st.airedCount}/${st.totalScripts} aired), Active Arc: "${st.currentArcTitle}".`,
+    `- LIVE ORBITAL TELEMETRY: 254 miles up, 17,500 mph, ${clock.phaseLabel}, streaking directly over ${clock.sector.region} (${clock.sector.relay}).`,
+    `- ${clock.liveCityShoutout}.`,
+    `- FUTURE-GHETTO AESTHETIC: Flickering 1998 fluorescent tubes beside 100Gb fiber, bungee-corded lawn chairs facing Earth in the Cupola, Velcro'd microwave, zip-tied sunshades, hex bolted to the -270C outer hull radiator, YubiKey-padlocked snack locker, and welded-shut Section 7B leaking MIR_GUEST_5G Wi-Fi.`,
+    `- ${fredLine}`,
+    `- MANDATORY OPENER & URL RULE: Open naturally with "Live from Orbit aboard Station NIX One..." (NEVER mention the old SS Omarchy cruise ship and NEVER say "broadcasting from our Atlanta studio"!). Always give the station URL as NixFM.com (never radio.nixfred.com!).`,
+    kind === 'station-id'
+      ? '- STATION ID RULE: Name Station NIX One in Low Earth Orbit (254 miles up), the current flyover region, sunlit/eclipse status, and NixFM.com.'
+      : '- KEEP IT BALANCED: Cover the real tech/Omarchy news, listener Q&A, or Dev Bait repo thoroughly while weaving natural future-ghetto zero-G space station color throughout.',
+  ].join('\n');
+}
+
+export const EVA_HELMET_AF =
+  'highpass=f=380,lowpass=f=3100,equalizer=f=1500:t=q:w=1.4:g=4.0,acompressor=threshold=-20dB:ratio=4.0:attack=4:release=80,volume=-1.5dB';
+
+const ORBITAL_SFX_SET = new Set<string>([
+  'QUINDAR_INTRO',
+  'QUINDAR_OUTRO',
+  'ROCKET_IGNITION',
+  'DOCKING_CLANK',
+  'AIRLOCK_HISS',
+  'SAA_STATIC',
+  'SURPLUS_PA_CHIME',
+  'ORBITAL_SUNRISE',
+  'COSMIC_BITFLIP',
+  'CENTRIFUGE_HUM',
+  'SECTION_7B_KNOCKS',
+  'FLYOVER_PING',
+]);
+
+export function isOrbitalSfx(sfx: string): sfx is OrbitalSfxKind {
+  return ORBITAL_SFX_SET.has(sfx);
+}
+
+/**
+ * Synthesizes 100% deterministic $0 orbital broadcast SFX WAVs (44.1kHz stereo, cleanly leveled)
+ * via FFmpeg lavfi so Station NIX-1 has authentic NASA Quindar tones, rocket ignition, docking clanks,
+ * airlock hisses, and Section 7B bulkhead knocks with zero licensing spend.
+ */
+export async function renderOrbitalSfxWav(
+  sfx: OrbitalSfxKind,
+  outWav: string,
+  runCmd: (args: string[]) => Promise<{ code: number; stdout: string; stderr: string }>,
+): Promise<number> {
+  const specs: Record<OrbitalSfxKind, { input: string; dur: number; af: string }> = {
+    QUINDAR_INTRO: {
+      input: 'sine=frequency=2525:sample_rate=44100:duration=0.18',
+      dur: 0.18,
+      af: 'afade=t=in:st=0:d=0.01,afade=t=out:st=0.15:d=0.03,volume=-14dB',
+    },
+    QUINDAR_OUTRO: {
+      input: 'sine=frequency=2475:sample_rate=44100:duration=0.18',
+      dur: 0.18,
+      af: 'afade=t=in:st=0:d=0.01,afade=t=out:st=0.15:d=0.03,volume=-15dB',
+    },
+    ROCKET_IGNITION: {
+      input: 'anoisesrc=color=brown:sample_rate=44100:amplitude=0.75:duration=2.4',
+      dur: 2.4,
+      af: 'lowpass=f=340,highpass=f=32,afade=t=in:st=0:d=0.45,afade=t=out:st=1.7:d=0.7,volume=-8dB',
+    },
+    DOCKING_CLANK: {
+      input: "aevalsrc='0.7*sin(2*PI*118*t)*exp(-7*t)+0.45*sin(2*PI*312*t)*exp(-11*t)+0.35*sin(2*PI*740*t)*exp(-16*t)':s=44100:d=0.85",
+      dur: 0.85,
+      af: 'highpass=f=50,lowpass=f=3600,aecho=0.8:0.5:45:0.35,volume=-7dB',
+    },
+    AIRLOCK_HISS: {
+      input: 'anoisesrc=color=pink:sample_rate=44100:amplitude=0.55:duration=1.15',
+      dur: 1.15,
+      af: 'highpass=f=900,lowpass=f=6800,afade=t=in:st=0:d=0.08,afade=t=out:st=0.55:d=0.60,volume=-12dB',
+    },
+    SAA_STATIC: {
+      input: 'anoisesrc=color=white:sample_rate=44100:amplitude=0.45:duration=0.85',
+      dur: 0.85,
+      af: 'bandpass=f=2200:width_type=h:w=2800,afade=t=in:st=0:d=0.04,afade=t=out:st=0.65:d=0.20,volume=-14dB',
+    },
+    SURPLUS_PA_CHIME: {
+      input: "aevalsrc='if(lt(t,0.22),0.5*sin(2*PI*659.25*t)*exp(-5*t),if(lt(t,0.44),0.5*sin(2*PI*523.25*t)*exp(-5*(t-0.22)),0.5*sin(2*PI*783.99*t)*exp(-4*(t-0.44))))':s=44100:d=0.85",
+      dur: 0.85,
+      af: 'bandpass=f=1200:width_type=h:w=1800,volume=-12dB',
+    },
+    ORBITAL_SUNRISE: {
+      input: "aevalsrc='0.30*sin(2*PI*440*t)+0.25*sin(2*PI*554.37*t)+0.25*sin(2*PI*659.25*t)+0.15*sin(2*PI*880*t)':s=44100:d=1.35",
+      dur: 1.35,
+      af: 'afade=t=in:st=0:d=0.35,afade=t=out:st=0.75:d=0.60,volume=-13dB',
+    },
+    COSMIC_BITFLIP: {
+      input: "aevalsrc='0.45*sin(2*PI*(1800+900*sin(2*PI*38*t))*t)':s=44100:d=0.38",
+      dur: 0.38,
+      af: 'afade=t=in:st=0:d=0.01,afade=t=out:st=0.32:d=0.06,volume=-14dB',
+    },
+    CENTRIFUGE_HUM: {
+      input: "aevalsrc='0.45*sin(2*PI*(65+65*t)*t)+0.20*sin(2*PI*(130+130*t)*t)':s=44100:d=1.2",
+      dur: 1.2,
+      af: 'lowpass=f=600,afade=t=in:st=0:d=0.25,afade=t=out:st=0.85:d=0.35,volume=-11dB',
+    },
+    SECTION_7B_KNOCKS: {
+      input: "aevalsrc='0.8*sin(2*PI*92*t)*exp(-14*mod(t,0.42))+0.4*sin(2*PI*240*t)*exp(-22*mod(t,0.42))':s=44100:d=1.26",
+      dur: 1.26,
+      af: 'lowpass=f=800,aecho=0.8:0.5:55:0.3,volume=-7dB',
+    },
+    FLYOVER_PING: {
+      input: "aevalsrc='0.55*sin(2*PI*1760*t)*exp(-6.5*t)':s=44100:d=0.55",
+      dur: 0.55,
+      af: 'aecho=0.8:0.5:110:0.35,volume=-12dB',
+    },
+  };
+  const sp = specs[sfx];
+  const res = await runCmd([
+    'ffmpeg', '-y', '-v', 'error',
+    '-f', 'lavfi', '-i', sp.input,
+    '-af', `${sp.af},pan=stereo|c0=0.70*c0|c1=0.70*c0,aformat=sample_fmts=s16:channel_layouts=stereo`,
+    '-ar', '44100', '-ac', '2',
+    outWav,
+  ]);
+  return res.code === 0 ? sp.dur : 0;
+}
+
+export interface NixStationDeps {
+  stateDir: string;
+  queueDir: string;
+  priorityDir: string;
+  tmpDir: string;
+  larryVoice: string;
+  hostVoices: Record<string, { name: string; voice: string; role: string }>;
+  artEngine: SegmentArtEngine;
+  ollamaChat: (system: string, user: string, maxTokens: number, opts?: { temperature?: number }) => Promise<string>;
+  synthesizeTurn: (text: string, voice: string, outWav: string) => Promise<number>;
+  probeDuration: (filePath: string) => Promise<number>;
+  runCmd: (args: string[]) => Promise<{ code: number; stdout: string; stderr: string }>;
+  pickOmarchyMusicTrack?: () => Promise<{ title: string; artist: string; path: string } | null>;
+  fetchOmarchyNewsBrief?: () => Promise<{ title: string; sourceUrl: string; sourceLabel: string; facts: string[] } | null>;
+  getLiveListenerCities?: () => string[];
+  fredCrewScheduler?: FredCrewScheduler;
+  autoSaveToLibrary?: (segmentId: string) => Promise<boolean>;
+}
+
+interface ParsedTurn {
+  speaker: string;
+  name: string;
+  voice: string;
+  text: string;
+  evaHelmet?: boolean;
+  capcomQuindar?: boolean;
+}
+
+function parseStationScript(
+  raw: string,
+  slots: Array<{ tag: string; speaker: string; name: string; voice: string; evaHelmet?: boolean; capcomQuindar?: boolean }>,
+): Array<{ kind: 'turn'; turn: ParsedTurn } | { kind: 'musicDrop' }> {
+  const byTag = new Map<string, (typeof slots)[number]>();
+  for (const sl of slots) {
+    byTag.set(sl.tag.toUpperCase(), sl);
+    byTag.set(sl.name.split(/\s+/)[0]!.toUpperCase(), sl);
+  }
+  const items: Array<{ kind: 'turn'; turn: ParsedTurn } | { kind: 'musicDrop' }> = [];
+  for (const rawLine of raw.split('\n')) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (/^\[?MUSIC[_\s-]*DROP\]?$/i.test(line)) {
+      items.push({ kind: 'musicDrop' });
+      continue;
+    }
+    const m = /^([A-Za-z][A-Za-z0-9 _-]{1,24}):\s*(.+)$/.exec(line);
+    if (!m) continue;
+    const rawTag = m[1]!.trim().toUpperCase().split(/\s+/)[0]!;
+    const sl = byTag.get(rawTag);
+    if (!sl) continue;
+    let text = mixUpOverusedAdjectives(cleanWeirdPhrasings(cleanDisplay(m[2]!)));
+    if (isFredVoice(sl.voice)) {
+      text = sanitizeFredSpokenLine(text);
+    }
+    if (text.length < 4) continue;
+    items.push({
+      kind: 'turn',
+      turn: {
+        speaker: sl.speaker,
+        name: sl.name,
+        voice: sl.voice,
+        text,
+        evaHelmet: sl.evaHelmet,
+        capcomQuindar: sl.capcomQuindar,
+      },
+    });
+  }
+  return items;
+}
+
+export async function buildNixStationSegment(
+  seq: number,
+  scheduler: NixStationScheduler,
+  deps: NixStationDeps,
+  opts: { outDir?: string; forceEpisodeNum?: number; idPrefix?: string } = {},
+): Promise<SegmentMeta> {
+  await scheduler.load();
+  const liveCities = deps.getLiveListenerCities ? deps.getLiveListenerCities() : [];
+  const now = new Date();
+  let ep: StationEpisodeSpec;
+  let clock: OrbitalClockContext;
+  if (opts.forceEpisodeNum) {
+    const found = STATION_EPISODES.find((e) => e.epNum === opts.forceEpisodeNum);
+    if (!found) throw new Error(`Unknown Station NIX-1 episode #${opts.forceEpisodeNum}`);
+    ep = found;
+    clock = getOrbitalClockContext(now, liveCities);
+  } else {
+    const picked = scheduler.peekNextEpisode(now, liveCities);
+    ep = picked.episode;
+    clock = picked.clock;
+  }
+
+  const mod = MODULE_BY_ID.get(ep.moduleId) || STATION_MODULES[0]!;
+  const arc = ARC_BY_ID.get(ep.arcId) || STATION_ARCS[0]!;
+  const premiere: PremiereEpisodeScript | undefined = STATION_PREMIERE_SCRIPTS[ep.epNum];
+
+  const seqPrefix = opts.idPrefix || String(seq).padStart(6, '0');
+  const id = `${seqPrefix}-station-${ep.id}-${Date.now()}`;
+  const outDir = opts.outDir || deps.queueDir;
+  await mkdir(outDir, { recursive: true });
+  const workDir = join(deps.tmpDir, id);
+  await mkdir(workDir, { recursive: true });
+
+  const renderPlan: Array<
+    | { kind: 'orbitalSfx'; sfx: OrbitalSfxKind }
+    | { kind: 'studioSfx'; sfx: SfxKind }
+    | { kind: 'musicDrop'; durationSec: number }
+    | { kind: 'turn'; turn: ParsedTurn }
+  > = [];
+
+  let title = ep.title;
+  let subtitle = `Station NIX-1 (${ep.code}) · ${mod.name} · 254 mi Up`;
+  let sourceUrl = 'https://NixFM.com/space';
+  let sourceLabel = `Station NIX-1 · ${ep.code}`;
+  let artPrompt = `Future-ghetto 1998 Low Earth Orbit space station ${mod.name} (${mod.vibe}) floating 254 miles above ${clock.sector.region}, glowing emerald and amber broadcast desk, zero people`;
+  let usedHosts: HostInfo[] = [];
+  let includeFred = ep.includesFred;
+
+  if (premiere) {
+    // HAND-WRITTEN VERBATIM PREMIERE SCRIPT BY LARRY:PRIME (NX-001 through NX-010)!
+    title = premiere.title;
+    subtitle = premiere.subtitle;
+    sourceLabel = premiere.sourceLabel;
+    artPrompt = premiere.artPrompt;
+    const seenHosts = new Set<string>();
+    for (const item of premiere.items) {
+      if (item.kind === 'orbitalSfx') {
+        renderPlan.push({ kind: 'orbitalSfx', sfx: item.sfx });
+      } else if (item.kind === 'studioSfx') {
+        renderPlan.push({ kind: 'studioSfx', sfx: item.sfx });
+      } else if (item.kind === 'musicDrop') {
+        renderPlan.push({ kind: 'musicDrop', durationSec: item.durationSec });
+      } else if (item.kind === 'turn') {
+        const info = STATION_CAST[item.host as StationHostKey];
+        const safeText = isFredVoice(info.voice)
+          ? sanitizeFredSpokenLine(cleanDisplay(item.text))
+          : cleanDisplay(item.text);
+        if (!seenHosts.has(info.name)) {
+          seenHosts.add(info.name);
+          usedHosts.push(info);
+        }
+        renderPlan.push({
+          kind: 'turn',
+          turn: {
+            speaker: info.slot,
+            name: info.name,
+            voice: info.voice,
+            text: safeText,
+            evaHelmet: item.evaHelmet,
+            capcomQuindar: item.capcomQuindar,
+          },
+        });
+      }
+    }
+    includeFred = usedHosts.some((h) => isFredVoice(h.voice));
+    console.log(`[nix-station] Building HAND-WRITTEN PREMIERE ${ep.code} (${renderPlan.length} cues): ${title}`);
+  } else {
+    // EPISODES NX-011 .. NX-500: Dynamic orbital show with real live Omarchy/AI news + live listener flyover radar!
+    if (deps.fredCrewScheduler) {
+      await deps.fredCrewScheduler.load();
+      includeFred = deps.fredCrewScheduler.isCrewDropDue();
+    }
+    const resolveHost = (name: string): HostInfo => {
+      const k = name.toLowerCase() as StationHostKey;
+      if (STATION_CAST[k]) return STATION_CAST[k];
+      const hit = deps.hostVoices[name];
+      if (hit) return { slot: 'host1', name: hit.name, role: hit.role, voice: hit.voice };
+      return STATION_CAST.stuart;
+    };
+    const h1 = resolveHost(ep.hosts[0] || 'Stuart');
+    const h2Raw = resolveHost(ep.hosts[1] || 'Maya');
+    const slot1 = {
+      tag: h1.name.split(/\s+/)[0]!.toUpperCase(),
+      speaker: 'host1',
+      name: h1.name,
+      voice: h1.voice,
+      evaHelmet: ep.evaHelmetHost?.toLowerCase() === h1.name.toLowerCase(),
+      capcomQuindar: false,
+    };
+    const slot2 = includeFred
+      ? {
+          tag: 'FRED',
+          speaker: 'host2',
+          name: FRED_CREW_HOST_INFO.name,
+          voice: FRED_CREW_HOST_INFO.voice,
+          evaHelmet: false,
+          capcomQuindar: false,
+        }
+      : {
+          tag: h2Raw.name.split(/\s+/)[0]!.toUpperCase(),
+          speaker: 'host2',
+          name: h2Raw.name,
+          voice: h2Raw.voice,
+          evaHelmet: ep.evaHelmetHost?.toLowerCase() === h2Raw.name.toLowerCase(),
+          capcomQuindar: false,
+        };
+    const slots = [slot1, slot2];
+    if (ep.includesLarry) {
+      slots.push({
+        tag: 'LARRY',
+        speaker: 'larry',
+        name: 'Larry (Atlanta CAPCOM)',
+        voice: deps.larryVoice,
+        evaHelmet: false,
+        capcomQuindar: true,
+      });
+    } else if (ep.parodyCeleb) {
+      slots.push({
+        tag: ep.parodyCeleb.name.split(/\s+/)[0]!.replace(/[^A-Za-z]/g, '').toUpperCase() || 'GUEST',
+        speaker: 'larry',
+        name: ep.parodyCeleb.name,
+        voice: ep.parodyCeleb.voice,
+        evaHelmet: false,
+        capcomQuindar: false,
+      });
+    } else if (ep.relayGuest) {
+      slots.push({
+        tag: ep.relayGuest.name.split(/\s+/)[0]!.toUpperCase(),
+        speaker: 'larry',
+        name: ep.relayGuest.name,
+        voice: ep.relayGuest.voice,
+        evaHelmet: false,
+        capcomQuindar: false,
+      });
+    }
+
+    usedHosts = slots.map((s) => ({ slot: s.speaker, name: s.name, role: mod.name, voice: s.voice }));
+    const newsBrief = deps.fetchOmarchyNewsBrief ? await deps.fetchOmarchyNewsBrief().catch(() => null) : null;
+    if (newsBrief?.sourceUrl) {
+      sourceUrl = newsBrief.sourceUrl;
+      sourceLabel = newsBrief.sourceLabel || `Station NIX-1 · ${ep.code}`;
+    }
+
+    const recentCb = scheduler
+      .getState()
+      .recentCallbacks.slice(-3)
+      .map((c) => `- Earlier (${c.code} in ${c.moduleName}): ${c.title}`)
+      .join('\n');
+
+    const system = `You are writing an awesome, laugh-out-loud, technically grounded live radio broadcast for NIX/FM Season 2: "STATION NIX-1 — FUTURE GHETTO IN LOW EARTH ORBIT" (NixFM.com)!
+
+CANONICAL TRUTH (NEVER CONTRADICT):
+- Fred Nix won a beat-up 1998 6-module space station at GSA Government Surplus Auction Lot #407 for $14,200 + shipping ("zero latency to Starlink, free -270C cooling for hex, zero HOA").
+- ALL 8 human hosts (Stuart, Marcus, Devon, Claire, Maya, Vera, Anna, Nora) AND Fred Nix are IN ORBIT right now 254 miles up at 17,500 mph aboard future-ghetto Station NIX-1!
+- ONLY SALTY LARRY got left behind in Atlanta Mission Control (CAPCOM) after missing hatch-lock by 12 seconds refusing to close 47 terminal tabs on hex. Larry communicates over a 2-second NASA Quindar delay and holds docking clamps, coffee manifests, and thruster burns hostage behind Jira tickets.
+- NEVER mention the old SS Omarchy cruise ship! NEVER say "broadcasting from Atlanta studio"! ALWAYS use NixFM.com as the station URL (never radio.nixfred.com)!
+- FUTURE-GHETTO AESTHETIC: ${mod.name} (${mod.vibe}). Featured prop: ${ep.futureGhettoProp}.
+- LIVE ORBITAL CLOCK: ${clock.phaseLabel} | Sector: ${clock.sector.region} (${clock.sector.relay}) | ${clock.liveCityShoutout}.
+- ACTIVE ARC (${ep.arcTitle}, Ch. ${ep.arcChapter}/50): ${arc.summary}
+- MANDATORY GIMMICK: ${ep.gimmickCue}
+${includeFred ? `\n${FRED_CREW_PERSONA_BLOCK}\n- FRED CO-LEAD: Give FRED 5 to 7 strong turns (~half the episode), strictly first-person ("I/me/my"), ZERO profanity!` : ''}
+${newsBrief ? `\nLIVE TECH / OMARCHY NEWS TO WEAVE IN:\n- Story: "${newsBrief.title}" (${newsBrief.sourceLabel})\n${newsBrief.facts.slice(0, 3).map((f) => `  * ${f}`).join('\n')}` : ''}
+${recentCb ? `\nRECENT STATION CALLBACKS:\n${recentCb}` : ''}
+
+CAST ON MIC (ONLY THESE TAGS ALLOWED):
+${slots.map((s) => `- ${s.tag}: ${s.name}${s.evaHelmet ? ' (TRANSMITTING FROM OUTSIDE THE HULL IN AN EVA SUIT)' : ''}${s.capcomQuindar ? ' (CALLING FROM ATLANTA MISSION CONTROL ON 2s DELAY)' : ''}`).join('\n')}
+
+FORMAT RULES:
+- Open Turn 1 naturally with "Live from Orbit aboard Station NIX One..." naming the current flyover region (${clock.sector.region}) and ${mod.name}.
+- Write 11 to 14 punchy spoken turns (18 to 46 words per turn, zero stage directions in parentheses/asterisks, zero em-dashes, zero markdown).
+- Start every turn ONLY with one of: ${slots.map((s) => `${s.tag}:`).join(', ')}.
+${ep.playsOmarchyMusic ? '- Include [MUSIC_DROP] alone on one line in the second half to cue a 10-second Official Omarchy Radio Centrifuge drop!' : ''}
+- Weave in the practical engineering takeaway: "${ep.teachingTakeaway}".
+- Close tossing cleanly back to NixFM.com!`;
+
+    const user = `EPISODE ${ep.code}: ${ep.title}
+MODULE: ${mod.name}
+PREMISE: ${ep.premise}
+HOOK: ${ep.openingHook}
+Write the complete spoken script now!`;
+
+    const raw = await deps.ollamaChat(system, user, 1700, { temperature: 0.78 });
+    const parsed = parseStationScript(raw, slots);
+    if (isOrbitalSfx(String(ep.gimmickSfx))) {
+      renderPlan.push({ kind: 'orbitalSfx', sfx: ep.gimmickSfx as OrbitalSfxKind });
+    }
+    const presentNames = slots.map((s) => s.name);
+    const partnerFor = (name: string) => slots.find((s) => s.name !== name)?.name || slots[0]!.name;
+    for (const p of parsed) {
+      if (p.kind === 'musicDrop') {
+        renderPlan.push({ kind: 'musicDrop', durationSec: 10 });
+      } else {
+        const guardedText = guardCruiseSpeakerIdentity(
+          p.turn.text,
+          p.turn.name,
+          partnerFor(p.turn.name),
+          includeFred ? h2Raw.name : '',
+          presentNames,
+        );
+        renderPlan.push({ kind: 'turn', turn: { ...p.turn, text: guardedText } });
+      }
+    }
+    if (renderPlan.filter((x) => x.kind === 'turn').length < 4) {
+      // Safe deterministic fallback if LLM output was malformed
+      renderPlan.push({
+        kind: 'turn',
+        turn: {
+          speaker: slot1.speaker,
+          name: slot1.name,
+          voice: slot1.voice,
+          text: `Live from Orbit aboard Station NIX One on NIX FM at NixFM.com! We are streaking two hundred fifty four miles above ${clock.sector.region} right inside ${mod.name}, dodging the ${ep.futureGhettoProp} while keeping local AI running at zero cloud spend.`,
+        },
+      });
+      renderPlan.push({
+        kind: 'turn',
+        turn: {
+          speaker: slot2.speaker,
+          name: slot2.name,
+          voice: slot2.voice,
+          text: `And remember the engineering takeaway for this orbit: ${ep.teachingTakeaway}. Stay tuned right here at NixFM.com for nonstop future-ghetto orbital radio!`,
+        },
+      });
+    }
+    console.log(`[nix-station] Building ${ep.code}${includeFred ? ' [+FRED]' : ''} (${ep.format} | ${mod.id} | over ${clock.sector.region}): ${ep.title}`);
+  }
+
+  try {
+    // 1. Pre-render hex-tts voices in ONE fast GPU batch (~0.6x RTF on ai CT 300)
+    const batchItems: Array<{ planIdx: number; voice: string; text: string; outWav: string }> = [];
+    for (let i = 0; i < renderPlan.length; i++) {
+      const it = renderPlan[i]!;
+      if (it.kind === 'turn' && isHexTtsEnabled() && isHexTtsVoice(it.turn.voice)) {
+        batchItems.push({
+          planIdx: i,
+          voice: it.turn.voice,
+          text: it.turn.text,
+          outWav: join(workDir, `turn-${String(i).padStart(2, '0')}-raw.wav`),
+        });
+      }
+    }
+    const batchDurMap = batchItems.length >= 2
+      ? await synthesizeHexTtsBatch(
+          batchItems.map((b) => ({ text: b.text, voice: b.voice, outWav: b.outWav })),
+          { probeDuration: deps.probeDuration },
+        )
+      : new Map<number, number>();
+    const preRendered = new Map<number, { wav: string; dur: number }>();
+    for (const [bIdx, dur] of batchDurMap) {
+      const bi = batchItems[bIdx];
+      if (bi) preRendered.set(bi.planIdx, { wav: bi.outWav, dur });
+    }
+
+    // 2. Render bespoke local GPU orbital artwork in parallel while FFmpeg stitches turns
+    const artPromise = deps.artEngine
+      .generateSegmentArt(
+        {
+          segmentId: id,
+          title,
+          subtitle,
+          topicSummary: artPrompt,
+          sourceUrl,
+          kind: 'talk',
+        },
+        deps.ollamaChat,
+      )
+      .catch(() => null);
+
+    // 3. Build 0.34s studio breath gap + Quindar beeps cache
+    const TURN_GAP_SEC = 0.34;
+    const gapWav = join(workDir, 'gap.wav');
+    const gapRes = await deps.runCmd([
+      'ffmpeg', '-y', '-v', 'error',
+      '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo',
+      '-t', String(TURN_GAP_SEC),
+      '-c:a', 'pcm_s16le',
+      gapWav,
+    ]);
+    const hasGapWav = gapRes.code === 0;
+
+    const quindarIntroWav = join(workDir, 'quindar-intro.wav');
+    const quindarOutroWav = join(workDir, 'quindar-outro.wav');
+    const qIntroDur = await renderOrbitalSfxWav('QUINDAR_INTRO', quindarIntroWav, deps.runCmd);
+    const qOutroDur = await renderOrbitalSfxWav('QUINDAR_OUTRO', quindarOutroWav, deps.runCmd);
+
+    const wavPieces: string[] = [];
+    const timeline: TranscriptLine[] = [];
+    let cursorSec = 0;
+
+    for (let i = 0; i < renderPlan.length; i++) {
+      const it = renderPlan[i]!;
+      if (it.kind === 'orbitalSfx') {
+        const sfxWav = join(workDir, `osfx-${String(i).padStart(2, '0')}.wav`);
+        const d = await renderOrbitalSfxWav(it.sfx, sfxWav, deps.runCmd);
+        if (d > 0.05) {
+          wavPieces.push(sfxWav);
+          cursorSec += d;
+        }
+      } else if (it.kind === 'studioSfx') {
+        const rawSfx = join(workDir, `ssfx-raw-${i}.wav`);
+        const normSfx = join(workDir, `ssfx-${i}.wav`);
+        const d = await renderSfxWav(it.sfx, rawSfx).catch(() => 0);
+        if (d > 0.05) {
+          const r = await deps.runCmd([
+            'ffmpeg', '-y', '-v', 'error', '-i', rawSfx,
+            '-af', 'pan=stereo|c0=0.55*c0|c1=0.55*c0,aresample=44100,aformat=sample_fmts=s16:channel_layouts=stereo',
+            normSfx,
+          ]);
+          if (r.code === 0) {
+            wavPieces.push(normSfx);
+            cursorSec += d;
+          }
+        }
+      } else if (it.kind === 'musicDrop') {
+        const track = deps.pickOmarchyMusicTrack ? await deps.pickOmarchyMusicTrack().catch(() => null) : null;
+        if (track) {
+          const mWav = join(workDir, `music-${i}.wav`);
+          const durSec = Math.max(6, Math.min(12, it.durationSec || 10));
+          const r = await deps.runCmd([
+            'ffmpeg', '-y', '-v', 'error',
+            '-ss', '25', '-t', String(durSec),
+            '-i', track.path,
+            '-af', `afade=t=in:st=0:d=0.9,afade=t=out:st=${(durSec - 1.4).toFixed(2)}:d=1.4,loudnorm=I=-16.0:TP=-1.5:LRA=11,aresample=44100,aformat=sample_fmts=s16:channel_layouts=stereo`,
+            mWav,
+          ]);
+          if (r.code === 0) {
+            const md = await deps.probeDuration(mWav);
+            if (md > 1) {
+              wavPieces.push(mWav);
+              cursorSec += md;
+            }
+          }
+        }
+      } else if (it.kind === 'turn') {
+        const pre = preRendered.get(i);
+        const rawWav = pre ? pre.wav : join(workDir, `turn-${String(i).padStart(2, '0')}-raw.wav`);
+        const normWav = join(workDir, `turn-${String(i).padStart(2, '0')}-norm.wav`);
+        const dur = pre ? pre.dur : await deps.synthesizeTurn(it.turn.text, it.turn.voice, rawWav);
+        if (!(dur > 0.1)) continue;
+
+        const pan =
+          it.turn.speaker === 'host1'
+            ? 'pan=stereo|c0=0.54*c0|c1=0.46*c0'
+            : it.turn.speaker === 'host2'
+              ? 'pan=stereo|c0=0.46*c0|c1=0.54*c0'
+              : 'pan=stereo|c0=0.50*c0|c1=0.50*c0';
+        const baseEq = it.turn.evaHelmet
+          ? `${EVA_HELMET_AF},${pan}`
+          : getHostBoothEqFilter(it.turn.voice, pan);
+        const nr = await deps.runCmd([
+          'ffmpeg', '-y', '-v', 'error', '-i', rawWav,
+          '-af', `${baseEq},aresample=44100,aformat=sample_fmts=s16:channel_layouts=stereo`,
+          normWav,
+        ]);
+        let finalTurn = nr.code === 0 ? normWav : '';
+        if (!finalTurn) {
+          const fb = await deps.runCmd([
+            'ffmpeg', '-y', '-v', 'error', '-i', rawWav,
+            '-af', 'aresample=44100,aformat=sample_fmts=s16:channel_layouts=stereo',
+            normWav,
+          ]);
+          if (fb.code === 0) finalTurn = normWav;
+        }
+        if (!finalTurn) continue;
+
+        if (wavPieces.length > 0 && hasGapWav) {
+          wavPieces.push(gapWav);
+          cursorSec += TURN_GAP_SEC;
+        }
+        if (it.turn.capcomQuindar && qIntroDur > 0.05) {
+          wavPieces.push(quindarIntroWav);
+          cursorSec += qIntroDur;
+        }
+        wavPieces.push(finalTurn);
+        timeline.push({
+          speaker: it.turn.speaker,
+          name: it.turn.name,
+          text: it.turn.text,
+          startSec: Number(cursorSec.toFixed(2)),
+          endSec: Number((cursorSec + dur).toFixed(2)),
+        });
+        cursorSec += dur;
+        if (it.turn.capcomQuindar && qOutroDur > 0.05) {
+          wavPieces.push(quindarOutroWav);
+          cursorSec += qOutroDur;
+        }
+      }
+    }
+
+    if (wavPieces.length === 0) {
+      throw new Error(`No audio pieces rendered for Station NIX-1 ${ep.code}`);
+    }
+
+    const concatList = join(workDir, 'concat.txt');
+    await writeFile(concatList, wavPieces.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join('\n') + '\n');
+    const outMp3 = join(outDir, `${id}.mp3`);
+    const stagedMp3 = join(workDir, `${id}.mp3`);
+    const enc = await deps.runCmd([
+      'ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', concatList,
+      '-af', 'loudnorm=I=-16.0:TP=-1.5:LRA=11,apad=pad_dur=0.95',
+      '-ar', '44100', '-ac', '2', '-c:a', 'libmp3lame', '-b:a', '192k',
+      stagedMp3,
+    ]);
+    if (enc.code !== 0) {
+      throw new Error(`Station NIX-1 ffmpeg master failed for ${ep.code}: ${enc.stderr.slice(-240)}`);
+    }
+    const finalDur = await deps.probeDuration(stagedMp3);
+    if (!(finalDur > 2)) throw new Error(`Station NIX-1 ${ep.code} unreadable duration ${finalDur}`);
+
+    const artRes = await artPromise;
+    const meta: SegmentMeta = {
+      id,
+      seq,
+      type: 'talk',
+      title,
+      subtitle,
+      sourceUrl,
+      sourceLabel,
+      hosts: usedHosts,
+      lines: timeline,
+      durationSec: Number(finalDur.toFixed(1)),
+      createdAt: new Date().toISOString(),
+      ...(artRes?.artUrl ? { artUrl: artRes.artUrl } : {}),
+    };
+
+    const metaStaged = join(workDir, `${id}.json`);
+    await writeFile(metaStaged, JSON.stringify(meta, null, 2));
+    await rename(stagedMp3, outMp3);
+    await rename(metaStaged, join(outDir, `${id}.json`));
+
+    // Automatically bookmark the first 10 Season 2 premiere episodes to Broadcast Library (/library)!
+    let savedLib = false;
+    if (ep.saveToLibrary && deps.autoSaveToLibrary) {
+      savedLib = await deps.autoSaveToLibrary(id).catch(() => false);
+      if (savedLib) {
+        console.log(`[nix-station] Auto-saved ${ep.code} (${id}) to Broadcast Library (/library)!`);
+      }
+    }
+
+    await scheduler.recordCompleted(ep.id, savedLib);
+    if (deps.fredCrewScheduler) {
+      if (includeFred) {
+        await deps.fredCrewScheduler.recordAppearance('station', `${ep.code}: ${title}`);
+      } else {
+        await deps.fredCrewScheduler.recordOtherSegment();
+      }
+    }
+
+    console.log(`[nix-station] READY ${ep.code} (${finalDur.toFixed(1)}s, lib=${savedLib}) -> ${outMp3}`);
+    return meta;
+  } finally {
+    await rm(workDir, { recursive: true, force: true }).catch(() => {});
+  }
+}

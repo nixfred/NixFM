@@ -1,0 +1,110 @@
+import { describe, expect, test } from 'bun:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { scrubFredProfanity } from './fred-voice.ts';
+import {
+  STATION_ARCS,
+  STATION_EPISODES,
+  STATION_MODULES,
+  STATION_SECTORS,
+  NixStationScheduler,
+  buildLiveStationUndertonePrompt,
+  getOrbitalClockContext,
+  isNixStationSeason2Enabled,
+} from './nix-station.ts';
+import { STATION_PREMIERE_SCRIPTS } from './nix-station-premiere.ts';
+
+describe('STATION NIX-1 Season 2 (Future-Ghetto Low Earth Orbit, 500 Episodes + 10 Hand-Written Premieres)', () => {
+  test('catalog holds 500 unique episodes, 6 modules, 16 orbital sectors, and 10 story arcs', () => {
+    expect(STATION_EPISODES.length).toBe(500);
+    expect(STATION_MODULES.length).toBe(6);
+    expect(STATION_SECTORS.length).toBe(16);
+    expect(STATION_ARCS.length).toBe(10);
+
+    const uniqueIds = new Set(STATION_EPISODES.map((e) => e.id));
+    const uniqueTitles = new Set(STATION_EPISODES.map((e) => e.title));
+    expect(uniqueIds.size).toBe(500);
+    expect(uniqueTitles.size).toBe(500);
+
+    // First 10 episodes are explicitly marked handWritten + saveToLibrary
+    for (let n = 1; n <= 10; n++) {
+      const ep = STATION_EPISODES[n - 1]!;
+      expect(ep.epNum).toBe(n);
+      expect(ep.handWritten).toBe(true);
+      expect(ep.saveToLibrary).toBe(true);
+    }
+  });
+
+  test('all 10 hand-written premiere scripts (NX-001..NX-010) uphold NixFM.com, zero Fred profanity, and zero em-dash/stage-direction leaks', () => {
+    for (let n = 1; n <= 10; n++) {
+      const sc = STATION_PREMIERE_SCRIPTS[n];
+      expect(sc).toBeTruthy();
+      const turns = sc!.items.filter((i) => i.kind === 'turn');
+      expect(turns.length).toBeGreaterThanOrEqual(10);
+      const joined = turns.map((t) => (t.kind === 'turn' ? t.text : '')).join(' ');
+      expect(joined).toContain('NixFM.com');
+      expect(joined).not.toContain('radio.nixfred.com');
+      expect(joined).not.toContain('—');
+      expect(joined).not.toContain('–');
+      expect(joined).not.toMatch(/\((?:laughs|chuckles|sighs|giggles)\)/i);
+
+      // Fred turns must pass profanity filter untouched (zero profanity!)
+      for (const t of turns) {
+        if (t.kind === 'turn' && t.host === 'fred') {
+          expect(scrubFredProfanity(t.text)).toBe(t.text);
+        }
+      }
+    }
+    // Verify 5-part launch sequence narrative beats
+    expect(STATION_PREMIERE_SCRIPTS[1]!.title).toContain('AUCTION');
+    expect(STATION_PREMIERE_SCRIPTS[2]!.title).toContain('SUITING UP');
+    expect(STATION_PREMIERE_SCRIPTS[3]!.title).toContain('BLAST OFF');
+    expect(STATION_PREMIERE_SCRIPTS[4]!.title).toContain('IN ORBIT');
+    expect(STATION_PREMIERE_SCRIPTS[5]!.title).toContain('GRAND TOUR');
+  });
+
+  test('NixStationScheduler locks NX-001..NX-010 strictly sequentially before dynamic arc scheduling and Orbit Cycle 2 rollover', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'nixfm-station-sched-'));
+    try {
+      const sched = new NixStationScheduler(dir);
+      await sched.load();
+      for (let n = 1; n <= 10; n++) {
+        const { episode } = sched.peekNextEpisode(new Date('2026-12-15T16:00:00Z'), ['Atlanta, GA']);
+        expect(episode.epNum).toBe(n);
+        await sched.recordCompleted(episode.id, true);
+      }
+      expect(sched.getState().savedLibraryCodes.length).toBe(10);
+      const ep11 = sched.peekNextEpisode(new Date('2026-12-15T16:00:00Z')).episode;
+      expect(ep11.epNum).toBeGreaterThan(10);
+      expect(ep11.arcId).toBe(1);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test('getOrbitalClockContext cycles 16 ground-track sectors over 90 minutes and buildLiveStationUndertonePrompt frames orbit cleanly', async () => {
+    expect(isNixStationSeason2Enabled({})).toBe(true);
+    expect(isNixStationSeason2Enabled({ NIX_STATION_SEASON2: '0' })).toBe(false);
+
+    const seen = new Set<number>();
+    for (let m = 0; m < 90; m += 5) {
+      const d = new Date(Date.UTC(2026, 11, 15, 12, m, 0));
+      const ctx = getOrbitalClockContext(d, ['Boston, MA', 'Atlanta, GA']);
+      seen.add(ctx.sector.idx);
+      expect(ctx.liveCityShoutout).toContain('Boston, MA');
+    }
+    expect(seen.size).toBe(16);
+
+    const dir = await mkdtemp(join(tmpdir(), 'nixfm-station-under-'));
+    try {
+      const prompt = await buildLiveStationUndertonePrompt(dir, { isFredInBooth: true, segmentKind: 'qa' });
+      expect(prompt).toContain('STATION NIX-1');
+      expect(prompt).toContain('FUTURE GHETTO');
+      expect(prompt).toContain('NixFM.com');
+      expect(prompt).toContain('NO CRUISE SHIP');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
