@@ -120,7 +120,7 @@
     font-family: var(--font-display); font-size: 25px; font-weight: 800;
     letter-spacing: 0.04em; line-height: 1; white-space: nowrap;
   }
-  .t-logo-hex { width: 26px; height: 26px; display: block; flex-shrink: 0; }
+  .t-logo-hex { width: 30px; height: 30px; display: block; flex-shrink: 0; border-radius: 5px; }
   .t-logo-slash { color: var(--mint); }
   body.ch2-active .t-logo-slash { color: var(--amber); }
 
@@ -984,7 +984,7 @@
   <!-- COMPACT SINGLE-ROW HARDWARE TOP BAR -->
   <header class="t-topbar">
     <div class="t-left-nav">
-      <span class="t-logo"><img class="t-logo-hex" src="/v2/brand/nixfred-favicon.svg" alt="NixNet" width="26" height="26"><span>NIX<span class="t-logo-slash">/</span>FM</span></span>
+      <span class="t-logo"><img class="t-logo-hex" src="/v2/brand/nixfred-favicon.svg" alt="NixNet" width="30" height="30"><span>NIX<span class="t-logo-slash">/</span>FM</span></span>
       <div class="t-ch-switch" role="tablist" aria-label="Radio Channels">
         <button id="ch1Btn" type="button" class="t-ch-btn ch1 active">
           <span class="dot"></span><span class="ch-full">CH 01 TALK</span><span class="ch-short">CH 1</span>
@@ -996,6 +996,7 @@
     </div>
 
     <div class="t-center-status">
+      <a id="tSeasonPill" class="t-tuned-pill" href="/space" target="_blank" rel="noopener noreferrer" style="display:none;border-color:var(--amber);color:var(--amber);text-decoration:none;">S2 · 0/500</a>
       <span id="tTunedPill" class="t-tuned-pill"><span class="dot"></span><span id="tTunedCnt">LIVE</span></span>
       <span id="tClock" class="t-clock">--:--</span>
     </div>
@@ -1990,6 +1991,19 @@
 
     bookmarkedIds = new Set(Array.isArray(d.bookmarkedSegmentIds) ? d.bookmarkedSegmentIds : []);
     document.getElementById('tLibCnt').textContent = String(d.bookmarkCount || 0);
+    const tSeasonPill = document.getElementById('tSeasonPill');
+    if (tSeasonPill) {
+      const so = d.stationOrbit;
+      if (so && so.active && Number(so.totalScripts) > 0) {
+        const aired = Math.max(1, Number(so.airedCount) || 0);
+        const total = Number(so.totalScripts) || 500;
+        const cyc = Number(so.orbitCycle) || 1;
+        tSeasonPill.textContent = cyc > 1 ? `S2 C${cyc} · ${aired}/${total}` : `S2 · ${aired}/${total}`;
+        tSeasonPill.style.display = 'inline-flex';
+      } else {
+        tSeasonPill.style.display = 'none';
+      }
+    }
 
     const bn = document.getElementById('tBanner');
     const bnTag = document.getElementById('tBannerTag');

@@ -951,10 +951,11 @@
     }
 
     .station-hex-logo {
-      width: 28px;
-      height: 28px;
+      width: 34px;
+      height: 34px;
       display: block;
       flex: none;
+      border-radius: 6px;
     }
 
     .station-slash {
@@ -1463,6 +1464,24 @@
       gap: 6px;
       pointer-events: auto;
       flex: none;
+    }
+
+    .hud-btn-season {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      text-decoration: none;
+      border-color: rgba(245, 158, 11, 0.72);
+      background: rgba(13, 17, 23, 0.94);
+      color: var(--amber);
+      font-weight: 800;
+      letter-spacing: 0.05em;
+    }
+
+    .hud-btn-season:hover {
+      border-color: var(--signal);
+      color: var(--signal);
+      text-decoration: none;
     }
 
     .hud-btn {
@@ -3418,7 +3437,7 @@
     <!-- TOP ROUTING BUS -->
     <header class="top-bus" aria-label="NIX/FM channel routing">
       <div class="station-id">
-        <span class="station-mark"><img class="station-hex-logo" src="/v2/brand/nixfred-favicon.svg" alt="NixNet" width="28" height="28"><span>NIX<span class="station-slash">/</span>FM</span></span>
+        <span class="station-mark"><img class="station-hex-logo" src="/v2/brand/nixfred-favicon.svg" alt="NixNet" width="34" height="34"><span>NIX<span class="station-slash">/</span>FM</span></span>
         <span id="onAirPill" class="tally-pill" role="status" aria-live="polite">
           <span class="tally-dot" aria-hidden="true"></span>
           <span id="onAirLabel">STANDBY</span>
@@ -3507,6 +3526,9 @@
               <span id="channelHudHosts">NIX/FM STUDIO</span>
             </div>
             <div class="hud-actions">
+              <a id="seasonProgressBadge" class="hud-btn hud-btn-season tab-num" href="/space" target="_blank" rel="noopener noreferrer" style="display:none" title="Season 2 · STATION NIX-1 progress — click to view the full 500-segment blueprint">
+                <span id="seasonProgressLabel">S2 · 0/500</span>
+              </a>
               <button type="button" id="scopeModeBtn" class="hud-btn" aria-label="Audio visualizer mode: Spectrum">
                 <span id="scopeModeLabel">Spectrum</span>
               </button>
@@ -4155,6 +4177,8 @@
         smpteClock: document.getElementById('smpteClock'),
         channelHudTag: document.getElementById('channelHudTag'),
         channelHudHosts: document.getElementById('channelHudHosts'),
+        seasonProgressBadge: document.getElementById('seasonProgressBadge'),
+        seasonProgressLabel: document.getElementById('seasonProgressLabel'),
         scopeModeBtn: document.getElementById('scopeModeBtn'),
         scopeModeLabel: document.getElementById('scopeModeLabel'),
         shareXBtn: document.getElementById('shareXBtn'),
@@ -4926,6 +4950,19 @@
           const compactHostStr = shortHostNames.join(' · ') || 'NIX/FM Studio';
           el.channelHudTag.textContent = 'CH 01';
           el.channelHudHosts.textContent = hostStr.toUpperCase();
+          if (el.seasonProgressBadge && el.seasonProgressLabel) {
+            const so = d.stationOrbit;
+            if (so && so.active && Number(so.totalScripts) > 0) {
+              const aired = Math.max(1, Number(so.airedCount) || 0);
+              const total = Number(so.totalScripts) || 500;
+              const cyc = Number(so.orbitCycle) || 1;
+              el.seasonProgressLabel.textContent = cyc > 1 ? `S2 C${cyc} · ${aired}/${total}` : `S2 · ${aired}/${total}`;
+              el.seasonProgressBadge.title = `Season 2 · ${so.stationName || 'STATION NIX-1'} (${aired} of ${total} segments aired, Orbit Cycle ${cyc}) — click to see how Season 2 is made`;
+              el.seasonProgressBadge.style.display = 'inline-flex';
+            } else {
+              el.seasonProgressBadge.style.display = 'none';
+            }
+          }
 
           el.segTitle.textContent = seg.title || 'Live 24/7 Local AI Broadcast';
           el.segTitle.title = el.segTitle.textContent;
@@ -4966,6 +5003,7 @@
         } else {
           el.ch1Reacts.style.display = 'none';
           el.ch2Actions.style.display = '';
+          if (el.seasonProgressBadge) el.seasonProgressBadge.style.display = 'none';
           const d = state.ch2;
           const spin = state.ch2SpinTrack;
           if (el.ch2ReturnLiveBtn) {

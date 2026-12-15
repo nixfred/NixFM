@@ -1227,6 +1227,7 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
 <div class="shell">
   <header>
     <a class="brand" href="/">
+      <img src="/v2/brand/nixfred-favicon.svg" alt="NixNet" width="30" height="30" style="display:block;border-radius:6px;flex-shrink:0">
       <span class="logo">NIX/FM</span>
       <span class="brand-tag">FULL SEGMENT CLIP &middot; OMARCHY OUTRO BUMPER</span>
     </a>
@@ -1956,6 +1957,7 @@ export function renderLibraryPageHtml(): string {
 <div class="shell">
   <header>
     <div class="hdr-left">
+      <img src="/v2/brand/nixfred-favicon.svg" alt="NixNet" width="28" height="28" style="display:block;border-radius:6px;flex-shrink:0">
       <span class="logo">&#9733; NIX/FM LIBRARY</span>
       <span class="hdr-title">BROADCAST ARCHIVE</span>
       <span id="libCount" class="hdr-cnt">0 saved</span>
