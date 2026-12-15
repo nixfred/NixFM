@@ -27,7 +27,7 @@ export interface SegmentArtRequest {
   sourceUrl?: string;
   landmarkName?: string;
   hosts?: string[];
-  kind?: 'talk' | 'street' | 'qa' | 'takeover' | 'deepdive' | 'larry' | 'cruise';
+  kind?: 'talk' | 'street' | 'qa' | 'takeover' | 'deepdive' | 'larry' | 'cruise' | 'station';
 }
 
 export interface SegmentArtResult {
@@ -41,24 +41,44 @@ export interface SegmentArtResult {
 
 const MOSS_URL = (process.env.MOSS_URL || 'http://10.0.0.201:7860').replace(/\/+$/, '');
 const MOSS_MODEL = process.env.MOSS_MODEL || '/opt/moss-image/models/MOSS-Image-SFT';
+export function isSpaceStationArtThemeActive(env: Record<string, string | undefined> = process.env): boolean {
+  const v = String(env.NIX_STATION_SEASON2 ?? '1').trim().toLowerCase();
+  return v !== '0' && v !== 'false' && v !== 'off' && v !== 'no';
+}
 export function isCruiseArtThemeActive(env: Record<string, string | undefined> = process.env): boolean {
+  if (isSpaceStationArtThemeActive(env)) return false;
   const v = String(env.OMARCHY_CRUISE_THEME ?? '1').trim().toLowerCase();
   return v !== '0' && v !== 'false' && v !== 'off' && v !== 'no';
 }
+export function shouldScrapeSourceArt(
+  req: Pick<SegmentArtRequest, 'sourceUrl' | 'kind'>,
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  if (!req.sourceUrl) return false;
+  if (req.kind === 'cruise' || req.kind === 'station') return false;
+  if (isSpaceStationArtThemeActive(env)) return false;
+  return true;
+}
 const BASE_ART_STYLE_SUFFIX =
-  'optimistic near-future cyberpunk editorial illustration, object and environment focal composition, strictly no people, no human faces, no portraits, clean atmospheric realism, deep obsidian slate shadows, warm broadcast console amber key lighting, electric emerald-mint and cyber-teal rim light, crisp focal silhouette, glass-walled modern tech aesthetic, ultra detailed, no text, no letters, no watermarks, no UI chrome';
+  'optimistic near-future cyberpunk editorial illustration, object and environment focal composition, strictly no people, no human faces, no portraits, clean atmospheric realism, deep obsidian slate shadows, warm broadcast console amber key lighting, electric emerald-mint and cyber-teal rim light, crisp focal silhouette, ultra detailed, no text, no letters, no watermarks, no UI chrome';
+const SPACE_STATION_OVERTONE_SUFFIX =
+  'cinematic low Earth orbit space station environment aboard weathered future-ghetto Station NIX-1 floating 254 miles above the glowing curved blue horizon and city lights of Earth against a deep pitch-black starfield, riveted orbital hull plating, exposed conduit bundles, heavy glass cupola viewport, glowing emerald-mint and amber orbital broadcast console hardware, zero wooden decks, zero boats, ' +
+  BASE_ART_STYLE_SUFFIX;
 const CRUISE_OVERTONE_SUFFIX =
   'subtle luxury cyber-nautical cruise ship overtones aboard the SS Omarchy ocean liner, polished teak ship deck railing, illuminated maritime brass porthole accents, glowing neon Lido deck lights shimmering over ocean horizon reflections, ' +
   BASE_ART_STYLE_SUFFIX;
-function activeArtStyleSuffix(): string {
-  return isCruiseArtThemeActive() ? CRUISE_OVERTONE_SUFFIX : BASE_ART_STYLE_SUFFIX;
+export function activeArtStyleSuffix(env: Record<string, string | undefined> = process.env): string {
+  if (isSpaceStationArtThemeActive(env)) return SPACE_STATION_OVERTONE_SUFFIX;
+  return isCruiseArtThemeActive(env) ? CRUISE_OVERTONE_SUFFIX : BASE_ART_STYLE_SUFFIX;
 }
-const ART_STYLE_SUFFIX = activeArtStyleSuffix();
 const NEGATIVE_PROMPT =
-  'person, people, human, man, woman, face, portrait, head, eyes, beard, hoodie, dj, streamer, crowd, silhouette of person, hands, text, letters, words, watermark, signature, blurry, distorted, ugly, lowres, messy UI';
+  'person, people, human, astronaut, man, woman, child, toddler, face, portrait, head, eyes, beard, hoodie, dj, streamer, crowd, silhouette of person, hands, corkboard, bulletin board, office wall, sandbox, playground, cruise ship, ocean liner, yacht, boat, wooden floor, teak deck, harbor, text, letters, words, watermark, signature, blurry, distorted, ugly, lowres, messy UI';
 
 const HUMAN_LEAK_RE =
-  /\b(?:man|men|woman|women|person|people|human|humans|face|faces|portrait|portraits|guy|girl|boy|developer|engineer|programmer|hacker|host|hosts|dj|streamer|passerby|crowd|pedestrian|hoodie|bearded|smiling|staring|sitting at)\b/i;
+  /\b(?:man|men|woman|women|person|people|human|humans|astronaut|astronauts|cosmonaut|child|children|toddler|baby|face|faces|portrait|portraits|guy|girl|boy|developer|engineer|programmer|hacker|host|hosts|dj|streamer|passerby|crowd|pedestrian|hoodie|bearded|smiling|staring|sitting at|hand|hands)\b/i;
+
+const NON_SPACE_LEAK_RE =
+  /\b(?:corkboard|bulletin board|red string|conspiracy board|sandbox|playground|office wall|suburban|cruise ship|ocean liner|teak deck|lido deck|yacht|sailboat|harbor|marina|wooden deck|porch)\b/i;
 
 async function runCmd(args: string[]): Promise<{ code: number; stdout: string; stderr: string }> {
   const p = Bun.spawn(args, { stdout: 'pipe', stderr: 'pipe' });
@@ -256,84 +276,134 @@ function extractStampLabel(req: SegmentArtRequest): string {
   return trimWordBoundary(cleanTitle, 38) || 'NIX/FM LIVE';
 }
 
-function buildDeterministicPrompt(req: SegmentArtRequest): string {
+export function buildDeterministicPrompt(
+  req: SegmentArtRequest,
+  env: Record<string, string | undefined> = process.env,
+): string {
   const t = `${req.title} ${req.subtitle || ''} ${req.topicSummary || ''}`.toLowerCase();
+  const styleSuffix = activeArtStyleSuffix(env);
+
+  if (req.kind === 'station' || isSpaceStationArtThemeActive(env)) {
+    const rawScene =
+      req.topicSummary &&
+      req.topicSummary.trim().length >= 30 &&
+      !HUMAN_LEAK_RE.test(req.topicSummary) &&
+      !NON_SPACE_LEAK_RE.test(req.topicSummary)
+        ? req.topicSummary.replace(/\s+/g, ' ').trim().slice(0, 260)
+        : '';
+    if (rawScene && /\b(?:orbit|space station|station nix-1|cupola|zero-g|centrifuge|bulkhead|airlock|solar|docking|earth|orbital|starfield)\b/i.test(rawScene)) {
+      return `Wide cinematic 16:9 low Earth orbit space station editorial scene: ${rawScene}, ${styleSuffix}`;
+    }
+    if (/\b(?:centrifuge|music|synth|dj|party|after-hours|vinyl|bass|audio|waveform)\b/i.test(t)) {
+      return `Wide cinematic 16:9 interior of a rotating future-ghetto space station centrifuge synth bay in low Earth orbit, glowing emerald-mint analog-digital broadcast deck and floating cassette crates bolted along curved weathered titanium walls beneath a panoramic cupola window overlooking Earth's glowing night-side city lights, ${styleSuffix}`;
+    }
+    if (/\b(?:docking|hatch|airlock|capsule|visitor|surprise|port b|bulkhead|7b|sealed)\b/i.test(t)) {
+      return `Wide cinematic 16:9 exterior and airlock view of a scrappy modular 1998 future-ghetto space station docking ring in low Earth orbit, warm amber docking beacons and emerald-mint laser alignment beams illuminating weathered thermal blankets and umbilical cables with the bright blue arc of Earth 254 miles below, ${styleSuffix}`;
+    }
+    if (/\b(?:solar|power|battery|eclipse|shadow|dark|thermal|radiator|truss)\b/i.test(t)) {
+      return `Wide cinematic 16:9 exterior shot of a sprawling patchwork low Earth orbit space station silhouette crossing into Earth's twilight eclipse terminator, massive golden solar arrays and patched radiator fins glinting with emerald-mint beacon strobes above glowing city grids and thin atmospheric aurora, ${styleSuffix}`;
+    }
+    if (/\b(?:q&a|question|caller|listener|atlanta|capcom|mission control|radio|signal|dish|antenna)\b/i.test(t)) {
+      return `Wide cinematic 16:9 future-ghetto orbital radio communications deck inside Station NIX-1, heavy high-gain parabolic dish visible outside a riveted cupola viewport aimed down at glowing Earth below, warm amber VU meters, exposed coax bundles, and holographic signal telemetry arcs floating above a battered steel console, ${styleSuffix}`;
+    }
+    return `Wide cinematic 16:9 interior of Station NIX-1 Cupola Broadcast Deck in low Earth orbit, battered modular aluminum control console with glowing emerald-mint spectrum displays, zip-tied fiber patch cables, and suspended broadcast microphones framing the dramatic curved blue horizon of Earth and deep starfield outside panoramic reinforced glass, ${styleSuffix}`;
+  }
 
   if (req.kind === 'cruise') {
     const place = req.landmarkName || 'exotic ocean harbor';
     const rawScene = req.topicSummary && !HUMAN_LEAK_RE.test(req.topicSummary)
       ? req.topicSummary.replace(/\s+/g, ' ').trim().slice(0, 240)
       : `luxury cruise ship broadcast console and glowing Linux laptop overlooking ${place} harbor twilight waters`;
-    return `Wide cinematic 16:9 nautical broadcast editorial scene at ${place}: ${rawScene}, ${activeArtStyleSuffix()}`;
+    return `Wide cinematic 16:9 nautical broadcast editorial scene at ${place}: ${rawScene}, ${styleSuffix}`;
   }
   if (req.kind === 'street' || req.landmarkName) {
     const place = req.landmarkName || 'downtown Atlanta street';
-    return `Wide cinematic architectural twilight view of ${place} in Atlanta Georgia, a matte-black broadcast field microphone resting on a stone ledge in the foreground, glowing warm streetlamps and subtle emerald-mint skyline reflections across glass and brick, empty quiet scene with zero people, ${activeArtStyleSuffix()}`;
+    return `Wide cinematic architectural twilight view of ${place} in Atlanta Georgia, a matte-black broadcast field microphone resting on a stone ledge in the foreground, glowing warm streetlamps and subtle emerald-mint skyline reflections across glass and brick, empty quiet scene with zero people, ${styleSuffix}`;
   }
   if (req.kind === 'takeover' || /\b(?:coup|takeover)\b/i.test(t)) {
-    return `Dramatic glass-walled futuristic radio control booth with an illuminated analog-digital broadcast mixing console, glowing amber and neon-mint toggle switches, twin studio VU meters, and floating holographic frequency curves overlooking twilight Atlanta, ${ART_STYLE_SUFFIX}`;
+    return `Dramatic glass-walled futuristic radio control booth with an illuminated analog-digital broadcast mixing console, glowing amber and neon-mint toggle switches, twin studio VU meters, and floating holographic frequency curves overlooking twilight Atlanta, ${styleSuffix}`;
   }
   if (req.kind === 'deepdive' || /\b(?:inside nix\/fm|minisforum|proxmox)\b/i.test(t)) {
-    return `Cutaway architectural view of a sleek compact matte-black local AI mini-supercomputer glowing with emerald-mint cooling light beside an analog-digital radio mixing console overlooking the Atlanta twilight skyline, ${ART_STYLE_SUFFIX}`;
+    return `Cutaway architectural view of a sleek compact matte-black local AI mini-supercomputer glowing with emerald-mint cooling light beside an analog-digital radio mixing console overlooking the Atlanta twilight skyline, ${styleSuffix}`;
   }
   // When a special segment provides an explicit descriptive topicSummary, honor it directly
   // instead of falling into a narrow generic keyword bucket!
   if (req.topicSummary && req.topicSummary.trim().length >= 45 && !HUMAN_LEAK_RE.test(req.topicSummary)) {
     const scene = req.topicSummary.replace(/\s+/g, ' ').trim().slice(0, 220);
-    return `Wide cinematic 16:9 editorial scene: ${scene}, ${ART_STYLE_SUFFIX}`;
+    return `Wide cinematic 16:9 editorial scene: ${scene}, ${styleSuffix}`;
   }
   if (/\b(?:audio|pulse|sound|waveform|music|dsp|radio|lamplight|lamp|lightshow|rgb|latency|ping|network)\b/i.test(t)) {
-    return `Macro editorial still life on a sleek dark desk: a sculpted warm-glowing ambient brass desk lamp casting golden light beside a precision glowing emerald-mint audio oscilloscope waveform display and luminous fiber-optic latency light trails arching across dark glass, ${ART_STYLE_SUFFIX}`;
+    return `Macro editorial still life on a sleek dark desk: a sculpted warm-glowing ambient brass desk lamp casting golden light beside a precision glowing emerald-mint audio oscilloscope waveform display and luminous fiber-optic latency light trails arching across dark glass, ${styleSuffix}`;
   }
   if (/\b(?:iphone|smartphone|ios app|mobile phone)\b/i.test(t)) {
-    return `Sleek futuristic smartphone resting on a glowing dark obsidian desk, thin luminous mint light streams linking the device to a compact local AI desktop supercomputer in front of a twilight city window, ${ART_STYLE_SUFFIX}`;
+    return `Sleek futuristic smartphone resting on a glowing dark obsidian desk, thin luminous mint light streams linking the device to a compact local AI desktop supercomputer in front of a twilight city window, ${styleSuffix}`;
   }
   if (/\b(?:storage|nas|zfs|btrfs|raid|datacenter|data center|server|vm|container|docker|podman|cluster)\b/i.test(t)) {
-    return `Sleek matte-black personal home server rack and glowing modular drive bays on a dark architectural desk, translucent cyan and amber holographic virtual machine cubes floating softly above illuminated fiber patch cables, ${ART_STYLE_SUFFIX}`;
+    return `Sleek matte-black personal home server rack and glowing modular drive bays on a dark architectural desk, translucent cyan and amber holographic virtual machine cubes floating softly above illuminated fiber patch cables, ${styleSuffix}`;
   }
   if (/\b(?:omarchy|linux|hyprland|distro|arch|kernel|terminal|herdr|dotfiles|github)\b/i.test(t)) {
-    return `Minimalist dark-glass ultrawide tiling desktop workstation overlooking a glowing twilight skyline, crisp geometric emerald-mint window grids illuminating a custom mechanical keyboard and compact local GPU workstation on warm dark walnut, ${ART_STYLE_SUFFIX}`;
+    return `Minimalist dark-glass ultrawide tiling desktop workstation overlooking a glowing twilight skyline, crisp geometric emerald-mint window grids illuminating a custom mechanical keyboard and compact local GPU workstation on warm dark walnut, ${styleSuffix}`;
   }
   if (/\b(?:security|firewall|tailscale|zero-trust|encryption|privacy|vpn|mesh)\b/i.test(t)) {
-    return `Crystalline glowing emerald-mint geometric network shield enclosing a sleek compact home server tower inside a calm modern glass studio, warm amber status LEDs and luminous mesh nodes, ${ART_STYLE_SUFFIX}`;
+    return `Crystalline glowing emerald-mint geometric network shield enclosing a sleek compact home server tower inside a calm modern glass studio, warm amber status LEDs and luminous mesh nodes, ${styleSuffix}`;
   }
   if (/\b(?:gpu|nvidia|dgx|radeon|ollama|benchmark|local ai|neural|silicon|chip|arm64|cpu)\b/i.test(t)) {
-    return `Macro architectural hero shot of an exposed precision silicon die and sleek compact desktop AI supercomputer with luminous emerald-mint and warm amber optical heat-pipes resting on dark brushed aluminum, ${ART_STYLE_SUFFIX}`;
+    return `Macro architectural hero shot of an exposed precision silicon die and sleek compact desktop AI supercomputer with luminous emerald-mint and warm amber optical heat-pipes resting on dark brushed aluminum, ${styleSuffix}`;
   }
   if (/\b(?:monolith|liam|thomas|daisy|peer ai|children|agent|swarm)\b/i.test(t)) {
-    return `Four distinct glowing crystalline desktop computing nodes arranged in a clean geometric arc inside a twilight glass observatory, linked by subtle emerald-mint light beams converging over a central holographic command console, ${ART_STYLE_SUFFIX}`;
+    return `Four distinct glowing crystalline desktop computing nodes arranged in a clean geometric arc inside a twilight glass observatory, linked by subtle emerald-mint light beams converging over a central holographic command console, ${styleSuffix}`;
   }
-  return `Bespoke editorial hardware and conceptual still-life visual representing ${req.title.slice(0, 100)}, sleek glowing physical devices, optical light geometry, and atmospheric dark studio lighting, ${ART_STYLE_SUFFIX}`;
+  return `Bespoke editorial hardware and conceptual still-life visual representing ${req.title.slice(0, 100)}, sleek glowing physical devices, optical light geometry, and atmospheric dark studio lighting, ${styleSuffix}`;
 }
 
 async function buildPromptWithOllama(
   req: SegmentArtRequest,
   ollamaChat?: (system: string, user: string, maxTokens?: number) => Promise<string>,
 ): Promise<string> {
+  const spaceMode = req.kind === 'station' || isSpaceStationArtThemeActive();
+  const styleSuffix = activeArtStyleSuffix();
   if (!ollamaChat) return buildDeterministicPrompt(req);
   try {
-    const sys = [
-      'You are an editorial art director for NIX/FM 2.0 (a modern local-AI technology radio station).',
-      'Write ONE single visual image-generation prompt (35 to 60 words max) that visually illustrates the EXACT topic of this segment.',
-      'STRICT RULE: NEVER include any people, human beings, faces, portraits, developers, engineers, DJs, hosts, hoodies, or silhouettes of people.',
-      'Focus 100% on concrete physical objects, hardware, architecture, light metaphors, landscapes, or studio environments that directly represent the segment topic (for example: glowing audio waveforms and a warm desk lamp for Audio Pulse and Lamplight; silicon wafers and cooling pipes for GPU/AI news; glowing server racks for homelab/data centers; architectural streets for Atlanta landmarks).',
-      'Do NOT include text, letters, logos, or UI labels.',
-      'Output ONLY the raw prompt sentence with no quotes or preamble.',
-    ].join('\n');
+    const sys = spaceMode
+      ? [
+          'You are the sci-fi editorial art director for NIX/FM Season 2: STATION NIX-1, a scrappy 1998 future-ghetto space station orbiting 254 miles above Earth.',
+          'Write ONE single visual image-generation prompt (35 to 60 words max) set UNMISTAKABLY IN SPACE aboard or outside Station NIX-1 in low Earth orbit.',
+          'EVERY image must feature bold space-station visuals: heavy riveted cupola windows framing the glowing curved Earth horizon and starfield, exterior solar wings, docking rings, zero-G broadcast consoles, exposed cable conduits, patched aluminum bulkheads, or orbital antenna arrays.',
+          'NEVER depict literal Earthbound scenes, office walls, corkboards, sandboxes, streets, cruise ships, wooden decks, or ordinary rooms. Keep any episode theme as a subtle orbital hardware or lighting cue, NOT a literal real-world scene.',
+          'STRICT RULE: NEVER include any people, human beings, astronauts, faces, portraits, hands, or silhouettes.',
+          'Do NOT include text, letters, logos, or UI labels.',
+          'Output ONLY the raw prompt sentence with no quotes or preamble.',
+        ].join('\n')
+      : [
+          'You are an editorial art director for NIX/FM 2.0 (a modern local-AI technology radio station).',
+          'Write ONE single visual image-generation prompt (35 to 60 words max) that visually illustrates the EXACT topic of this segment.',
+          'STRICT RULE: NEVER include any people, human beings, faces, portraits, developers, engineers, DJs, hosts, hoodies, or silhouettes of people.',
+          'Focus 100% on concrete physical objects, hardware, architecture, light metaphors, landscapes, or studio environments that directly represent the segment topic.',
+          'Do NOT include text, letters, logos, or UI labels.',
+          'Output ONLY the raw prompt sentence with no quotes or preamble.',
+        ].join('\n');
     const user = [
       `Segment Title: ${req.title}`,
       req.subtitle ? `Subtitle: ${req.subtitle}` : '',
-      req.landmarkName ? `Atlanta Landmark: ${req.landmarkName}` : '',
-      req.topicSummary ? `Context: ${req.topicSummary.slice(0, 260)}` : '',
+      !spaceMode && req.landmarkName ? `Atlanta Landmark: ${req.landmarkName}` : '',
+      req.topicSummary ? `Orbital Scene / Context: ${req.topicSummary.slice(0, 260)}` : '',
     ]
       .filter(Boolean)
       .join('\n');
     const raw = (await ollamaChat(sys, user, 140)).replace(/^["'\s]+|["'\s]+$/g, '').replace(/\s+/g, ' ').trim();
-    if (raw.length >= 25 && raw.length <= 420 && !HUMAN_LEAK_RE.test(raw)) {
-      return `${raw}, ${ART_STYLE_SUFFIX}`;
+    const spaceAnchored =
+      !spaceMode ||
+      /\b(?:space|orbit|orbital|station|cupola|earth|starfield|zero-g|centrifuge|docking|airlock|solar array|bulkhead|hull|cosmos)\b/i.test(raw);
+    if (
+      raw.length >= 25 &&
+      raw.length <= 420 &&
+      !HUMAN_LEAK_RE.test(raw) &&
+      (!spaceMode || (!NON_SPACE_LEAK_RE.test(raw) && spaceAnchored))
+    ) {
+      return `${raw}, ${styleSuffix}`;
     }
-    if (HUMAN_LEAK_RE.test(raw)) {
-      console.log(`[art] rejected human-containing Ollama art prompt for ${req.segmentId}, using topic-pure fallback`);
+    if (HUMAN_LEAK_RE.test(raw) || (spaceMode && (NON_SPACE_LEAK_RE.test(raw) || !spaceAnchored))) {
+      console.log(`[art] rejected non-orbital/human Ollama art prompt for ${req.segmentId}, using space-station fallback`);
     }
   } catch {}
   return buildDeterministicPrompt(req);
@@ -428,8 +498,8 @@ export class SegmentArtEngine {
       const stampLabel = extractStampLabel(req);
 
       // Source-first artwork: pull real article sharesheet (og:image) or GitHub README hero graphic
-      // before falling back to local MOSS-Image generation on hex GPU (skip for custom Cruise harbor art).
-      if (req.sourceUrl && req.kind !== 'cruise') {
+      // ONLY outside themed Season 1 Cruise / Season 2 Space Station runs (never override orbital art with literal news stock photos!).
+      if (shouldScrapeSourceArt(req)) {
         const srcArt = await fetchSourceGraphic(req.sourceUrl, req.kind, workDir).catch(() => null);
         if (srcArt) {
           const stagedSrcJpg = join(workDir, `${safeId}-src.jpg`);

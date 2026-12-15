@@ -3,10 +3,15 @@ import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  activeArtStyleSuffix,
   analyzeArtPixelsRgb24,
+  buildDeterministicPrompt,
   bumperCoverId,
+  isCruiseArtThemeActive,
   isPermanentArtId,
+  isSpaceStationArtThemeActive,
   SegmentArtEngine,
+  shouldScrapeSourceArt,
   shouldYieldMossToStudio,
 } from './segment-art.ts';
 
@@ -169,5 +174,35 @@ describe('permanent bumper album cover cache', () => {
         queue_depth: 2,
       }).yield,
     ).toBe(false);
+  });
+
+  test('Season 2 Space Station art theme disables literal news og:image scraping and generates pure orbital prompts with zero cruise/Earth leaks', () => {
+    const season2Env = { NIX_STATION_SEASON2: '1', OMARCHY_CRUISE_THEME: '1' };
+    expect(isSpaceStationArtThemeActive(season2Env)).toBe(true);
+    expect(isCruiseArtThemeActive(season2Env)).toBe(false);
+    expect(shouldScrapeSourceArt({ sourceUrl: 'https://www.theregister.com/2026/12/15/story/', kind: 'station' }, season2Env)).toBe(false);
+    expect(shouldScrapeSourceArt({ sourceUrl: 'https://www.theregister.com/2026/12/15/story/', kind: 'talk' }, season2Env)).toBe(false);
+
+    const style = activeArtStyleSuffix(season2Env);
+    expect(style.toLowerCase()).toContain('station nix-1');
+    expect(style.toLowerCase()).toContain('low earth orbit');
+    expect(style.toLowerCase()).not.toContain('ss omarchy');
+    expect(style.toLowerCase()).not.toContain('lido deck');
+
+    const prompt = buildDeterministicPrompt(
+      {
+        segmentId: '019999-station-nx-165',
+        title: 'Earth Eclipse Hot-Mic #165: Caught Gossiping in the Dark Over Denver, Austin & Winnipeg',
+        subtitle: 'Station NIX-1 (NX-165)',
+        topicSummary: 'A man pointing at a corkboard with red string in an office',
+        sourceUrl: 'https://www.theregister.com/2026/12/15/story/',
+        kind: 'station',
+      },
+      season2Env,
+    );
+    expect(prompt.toLowerCase()).toContain('low earth orbit');
+    expect(prompt.toLowerCase()).not.toContain('corkboard');
+    expect(prompt.toLowerCase()).not.toContain('office');
+    expect(prompt.toLowerCase()).not.toContain('teak');
   });
 });

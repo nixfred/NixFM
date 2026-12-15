@@ -863,7 +863,10 @@ export async function buildNixStationSegment(
   let subtitle = `Station NIX-1 (${ep.code}) · ${mod.name} · 254 mi Up`;
   let sourceUrl = 'https://NixFM.com/space';
   let sourceLabel = `Station NIX-1 · ${ep.code}`;
-  let artPrompt = `Future-ghetto 1998 Low Earth Orbit space station ${mod.name} (${mod.vibe}) floating 254 miles above ${clock.sector.region}, glowing emerald and amber broadcast desk, zero people`;
+  const orbitLighting = clock.isEclipse
+    ? `passing through Earth shadow eclipse with glowing city lights glittering on the dark curved horizon 254 miles below over ${clock.sector.region} and vivid starfield`
+    : `bathed in crisp orbital sunrise light over the bright curved blue atmosphere of Earth 254 miles below above ${clock.sector.region}`;
+  let artPrompt = `Future-ghetto 1998 Low Earth Orbit space station ${mod.name} (${mod.vibe}), ${orbitLighting}, weathered riveted hull and exposed cable bundles, glowing emerald-mint and warm amber zero-G broadcast console, zero people`;
   let usedHosts: HostInfo[] = [];
   let includeFred = true;
   let humanHostsUsed: string[] = [];
@@ -1061,7 +1064,7 @@ Write the complete spoken script now!`;
           subtitle,
           topicSummary: artPrompt,
           sourceUrl,
-          kind: 'talk',
+          kind: 'station',
         },
         deps.ollamaChat,
       )
