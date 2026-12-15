@@ -54,6 +54,21 @@ describe('hex-tts local GPU Qwen3-TTS routing & batching', () => {
     const stuartLine = prepareTextForHexTts('Welcome to NIX/FM on the SS Omarchy!', 'stuart_bell');
     expect(stuartLine.toLowerCase()).toContain('omartchi');
     expect(stuartLine).toContain('Nix F M');
+
+    // Qwen3-TTS drifts broadcast "Live on/from" to verb /lɪv/ ("live in a house"),
+    // so prepareTextForHexTts MUST rewrite broadcast "live" across ALL voices (including Fred)!
+    for (const voice of ['fred_elevenlabs', 'stuart_bell', 'am_eric', 'jean', 'fantine', 'cosette', 'vera']) {
+      const onNix = prepareTextForHexTts('Live on NIX/FM at NixFM.com!', voice);
+      expect(onNix).not.toMatch(/\blive\b/i);
+      expect(onNix).toContain('On the air with Nix F M at Nix F M dot com');
+
+      const fromOrbit = prepareTextForHexTts('Live from Orbit aboard Station NIX-1 on NIX FM!', voice);
+      expect(fromOrbit).not.toMatch(/\blive\b/i);
+      expect(fromOrbit).toContain('On the air from Orbit aboard Station Nix One on Nix F M');
+
+      const verbKeep = prepareTextForHexTts('We live in Atlanta right now.', voice);
+      expect(verbKeep).toMatch(/\blive in Atlanta\b/i);
+    }
   });
 
   test('synthesizes single turn via /speak and batches multi-turn episodes via /speak-batch with clean fallback', async () => {

@@ -63,11 +63,13 @@ export function isHexTtsVoice(voice: string): boolean {
  * Clean neural-TTS pronunciation prep for Qwen3-TTS on hex:
  * - Enforces Fred's permanent first-person + zero-profanity rule on Fred lines
  * - Applies neural-friendly pronunciation rules (Omarchy -> Oh-mar-key, NIX/FM -> Nix F M,
- *   Wi-Fi, read/reed homograph, spoken times & time zones) without PocketTTS hacks.
+ *   Wi-Fi, read/reed homograph, spoken times & time zones)
+ * - Runs fixLiveHomograph (preserveLive: false) because Qwen3-TTS drifts broadcast "Live on/from NixFM"
+ *   into verb /lɪv/ ("live in a house") just like PocketTTS does!
  */
 export function prepareTextForHexTts(text: string, voice: string): string {
   const base = isFredVoice(voice) ? sanitizeFredSpokenLine(text) : String(text || '').trim();
-  return prepareForTts(base, 'fred_elevenlabs', { preserveLive: true });
+  return prepareForTts(base, 'fred_elevenlabs', { preserveLive: false });
 }
 
 export interface HexTtsTurnOpts {

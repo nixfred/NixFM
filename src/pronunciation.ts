@@ -495,13 +495,21 @@ function fixLiveHomograph(text: string): string {
   s = s.replace(/\blive[- ]?streams\b/gi, 'real-time streams');
   s = s.replace(/\blive[- ]?stream\b/gi, 'real-time stream');
 
+  const matchCase = (src: string, rep: string): string =>
+    /^[A-Z]/.test(src) ? rep.charAt(0).toUpperCase() + rep.slice(1) : rep;
+
   // 2. Explicit broadcast idioms FIRST (prevents double "on the air on air")
-  s = s.replace(/\blive\s+on\s+(?:the\s+)?air\b/gi, 'on the air');
-  s = s.replace(/\blive\s+on\s+(Nix|NIX)\b/g, 'on the air on $1');
+  s = s.replace(/\blive\s+on\s+(?:the\s+)?air\b/gi, (m) => matchCase(m, 'on the air'));
+  s = s.replace(/\blive\s+on\s+(Nix(?:\s+F\s+M)?|NIX(?:\s+F\s+M)?|Channel\s+\w+|CH\s*\d+|Station\s+\w+|the\s+radio)\b/gi, (m, dest: string) =>
+    matchCase(m, `on the air with ${dest}`),
+  );
+  s = s.replace(/\blive\s+at\s+(Nix(?:\s+F\s+M)?|NIX(?:\s+F\s+M)?)\b/gi, (m, dest: string) =>
+    matchCase(m, `on the air at ${dest}`),
+  );
   s = s.replace(/\b(we are|we['’]re|you are|you['’]re|they are|they['’]re|it is|it['’]s|that is|that['’]s|coming|back|stay|go|going|went|broadcasting|rolling|here)\s+live\b/gi, '$1 on the air');
-  s = s.replace(/\b(call|calling|called|tuned|tuning|listen|listening|watch|watching)\s+(in\s+)?live\b/gi, (_, v: string, p: string = '') => `${v} ${p}on the air`);
+  s = s.replace(/\b(call|calling|called|dial|dialing|dialed|tuned|tuning|listen|listening|watch|watching|reporting|joining|checking)\s+(in\s+)?live\b/gi, (_, v: string, p: string = '') => `${v} ${p}on the air`);
   s = s.replace(/\b(answer|answering|ask|asking)(\s+(?:larry|us|them|it|questions?))?\s+live\b/gi, (_, v: string, obj: string = '') => `${v}${obj} on the air`);
-  s = s.replace(/\blive\s+from\b/gi, 'on the air from');
+  s = s.replace(/\blive\s+from\b/gi, (m) => matchCase(m, 'on the air from'));
 
   // 3. Adverbial verb + "live" -> "in real time"
   s = s.replace(/\b(running|runs|run|happening|correcting\s+it|fixing\s+it|updating|streaming|working|testing|debugging|shipping|deploying|building)\s+live\b/gi, '$1 in real time');
@@ -1143,7 +1151,8 @@ export function prepareForTts(
     .replace(/[*`#>~|]/g, '')
     .replace(/\[[^\]]{1,40}\]/g, ' ')
     .replace(/[—–]/g, ', ')
-    .replace(/\bNIX\/FM\b/gi, 'Nix F M')
+    .replace(/\bNIX(?:\s*\/\s*|\s+)FM\b/gi, 'Nix F M')
+    .replace(/\bStation\s+NIX[- ]1\b/gi, 'Station Nix One')
     .replace(/\b24\/7\b/g, 'twenty four seven')
     .replace(/\bhttps?:\/\/(www\.)?/gi, '')
     .replace(/\s+/g, ' ')
@@ -1191,7 +1200,7 @@ export function prepareForTts(
   if (studioHits.length > 0) {
     text = text.replace(/\uE000(\d+)\uE001/g, (_, idxStr: string) => studioHits[Number(idxStr)] ?? '');
   }
-  const keepLive = Boolean(opts.preserveLive || isElevenLabs);
+  const keepLive = opts.preserveLive !== undefined ? Boolean(opts.preserveLive) : isElevenLabs;
   if (!keepLive) {
     text = fixLiveHomograph(text);
   }
