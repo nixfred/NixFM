@@ -143,11 +143,69 @@
     }
 
     .studio-banner-text {
+      position: relative;
       color: #fef3c7;
       min-width: 0;
+      flex: 1;
+      height: 24px;
       overflow: hidden;
-      text-overflow: ellipsis;
+      mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+      -webkit-mask-image: linear-gradient(90deg, transparent, #000 14px, #000 calc(100% - 14px), transparent);
+    }
+
+    .studio-banner-track {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      width: max-content;
       white-space: nowrap;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #fef3c7;
+      line-height: 24px;
+      animation: studioNoteCrawl var(--sn-dur, 18s) linear infinite;
+      will-change: transform;
+    }
+
+    .studio-banner-bar:hover .studio-banner-track {
+      animation-play-state: paused;
+    }
+
+    .studio-banner-group {
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .studio-banner-copy {
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+      padding-right: 48px;
+    }
+
+    .studio-banner-sep {
+      color: var(--amber);
+      opacity: 0.9;
+      margin-left: 48px;
+    }
+
+    @keyframes studioNoteCrawl {
+      0% { transform: translate3d(0, 0, 0); }
+      100% { transform: translate3d(-50%, 0, 0); }
+    }
+
+    .studio-banner-meta {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: #fcd34d;
+      opacity: 0.85;
+      white-space: nowrap;
+      flex: none;
     }
 
     .studio-banner-actions {
@@ -1914,6 +1972,17 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      line-height: 1.15;
+    }
+
+    .col-heading.is-cast-3 {
+      font-size: 16px;
+      letter-spacing: 0.02em;
+    }
+
+    .col-heading.is-cast-4 {
+      font-size: 14px;
+      letter-spacing: 0.015em;
     }
 
     .seg-toggle-group {
@@ -1961,7 +2030,8 @@
 
     .script-feed {
       position: relative;
-      padding: 12px 14px;
+      padding: 10px 14px 36px;
+      scroll-padding-bottom: 24px;
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -1980,8 +2050,10 @@
 
     .line-head {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
+      gap: 4px 8px;
       margin-bottom: 4px;
       font-family: var(--font-mono);
       font-size: 11px;
@@ -2004,6 +2076,8 @@
       font-size: 14px;
       line-height: 1.46;
       color: var(--ink);
+      overflow-wrap: anywhere;
+      word-break: break-word;
     }
 
     .crew-list {
@@ -2210,6 +2284,108 @@
 
     .chat-msg.is-fred .chat-author {
       color: var(--signal);
+    }
+
+    .chat-msg.is-jump-hi {
+      border-color: var(--signal);
+      box-shadow: 0 0 0 1px var(--signal) inset;
+      background: rgba(16, 217, 129, 0.16);
+      transition: background 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .chat-reply-quote {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      width: 100%;
+      margin: 0 0 5px;
+      padding: 4px 7px;
+      background: rgba(16, 217, 129, 0.06);
+      border: 0;
+      border-left: 2px solid var(--signal);
+      color: var(--ink-muted);
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      line-height: 1.3;
+      text-align: left;
+      cursor: pointer;
+      overflow: hidden;
+    }
+
+    .chat-reply-quote:hover {
+      background: rgba(16, 217, 129, 0.14);
+      color: var(--ink);
+    }
+
+    .chat-reply-quote-author {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--signal);
+      flex: none;
+      white-space: nowrap;
+    }
+
+    .chat-reply-quote-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .chat-reply-btn {
+      color: var(--ink-muted);
+      border-color: var(--mullion);
+    }
+
+    .chat-reply-btn:hover {
+      color: var(--signal);
+      border-color: var(--signal);
+    }
+
+    .chat-reply-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      padding: 5px 8px;
+      background: rgba(16, 217, 129, 0.10);
+      border: 1px solid rgba(16, 217, 129, 0.42);
+      border-left: 3px solid var(--signal);
+      font-size: 11.5px;
+      color: #d1fae5;
+    }
+
+    .chat-reply-bar.is-open {
+      display: flex;
+    }
+
+    .chat-reply-label {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    .chat-reply-cancel {
+      flex: none;
+      padding: 1px 6px;
+      background: var(--void);
+      border: 1px solid rgba(16, 217, 129, 0.45);
+      color: var(--signal);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .chat-reply-cancel:hover {
+      background: var(--signal);
+      color: var(--signal-ink);
     }
 
     .chat-text {
@@ -3199,13 +3375,16 @@
       </div>
     </header>
 
-    <!-- FULL-WIDTH TOP STUDIO NOTE BANNER FROM FRED -->
+    <!-- FULL-WIDTH TOP STUDIO NOTE BANNER FROM FRED (SMOOTH CRAWLING MARQUEE) -->
     <div id="studioBannerBar" class="studio-banner-bar" role="status" aria-live="polite">
       <div class="studio-banner-left">
         <span class="studio-banner-badge">NOTE FROM FRED</span>
-        <span id="studioBannerText" class="studio-banner-text"></span>
+        <div id="studioBannerText" class="studio-banner-text">
+          <div id="studioBannerTrack" class="studio-banner-track"></div>
+        </div>
       </div>
       <div class="studio-banner-actions">
+        <span id="studioBannerMeta" class="studio-banner-meta tab-num"></span>
         <button type="button" id="studioBannerClearTopBtn" class="studio-banner-clear-btn" style="display:none" title="Clear this Studio Note for all listeners">Clear Note</button>
         <button type="button" id="studioBannerRefreshBtn" class="studio-banner-btn" style="display:none">Refresh Now</button>
         <button type="button" id="studioBannerCloseBtn" class="studio-banner-close" aria-label="Dismiss note">&#10005;</button>
@@ -3421,6 +3600,10 @@
             </div>
             <div id="devBaitLiveSub" class="devbait-live-sub"></div>
             <div id="devBaitLiveActs" class="devbait-live-acts"></div>
+          </div>
+          <div id="chatReplyBar" class="chat-reply-bar" role="status" aria-live="polite">
+            <span id="chatReplyLabel" class="chat-reply-label"></span>
+            <button type="button" id="chatReplyCancelBtn" class="chat-reply-cancel" aria-label="Cancel reply" title="Cancel reply (Esc)">&#10005;</button>
           </div>
           <form id="chatForm" class="inline-form" novalidate>
             <input id="chatAuthor" class="field-input name-col-input" type="text" maxlength="24" placeholder="Handle" autocomplete="nickname" />
@@ -3781,6 +3964,8 @@
         ch1FetchedAt: performance.now(),
         ch2FetchedAt: performance.now(),
         studioBanner: null,
+        lastRenderedBannerKey: '',
+        chatReplyTo: null,
         scriptRenderKey: '',
         scriptLinesCache: [],
         activeScriptIdx: -1,
@@ -3879,6 +4064,8 @@
         shareXBtn: document.getElementById('shareXBtn'),
         studioBannerBar: document.getElementById('studioBannerBar'),
         studioBannerText: document.getElementById('studioBannerText'),
+        studioBannerTrack: document.getElementById('studioBannerTrack'),
+        studioBannerMeta: document.getElementById('studioBannerMeta'),
         studioBannerClearTopBtn: document.getElementById('studioBannerClearTopBtn'),
         studioBannerRefreshBtn: document.getElementById('studioBannerRefreshBtn'),
         studioBannerCloseBtn: document.getElementById('studioBannerCloseBtn'),
@@ -3974,6 +4161,9 @@
         chatPinned: document.getElementById('chatPinned'),
         chatList: document.getElementById('chatList'),
         chatForm: document.getElementById('chatForm'),
+        chatReplyBar: document.getElementById('chatReplyBar'),
+        chatReplyLabel: document.getElementById('chatReplyLabel'),
+        chatReplyCancelBtn: document.getElementById('chatReplyCancelBtn'),
         chatAuthor: document.getElementById('chatAuthor'),
         chatInput: document.getElementById('chatInput'),
         chatSubmitBtn: document.getElementById('chatSubmitBtn'),
@@ -4481,17 +4671,34 @@
         }
       }
 
+      function formatBannerPostedMeta(banner) {
+        if (!banner) return '';
+        if (banner.permanent) return 'PINNED';
+        if (!banner.postedAt) return '';
+        try {
+          const d = new Date(banner.postedAt);
+          if (Number.isNaN(d.getTime())) return '';
+          return 'Posted ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        } catch {
+          return '';
+        }
+      }
+
       function renderStudioBanner(banner) {
         const bText = banner && banner.text ? String(banner.text).trim() : '';
         state.activeStudioBanner = bText ? banner : null;
         const active = Boolean(bText && banner.id !== state.dismissedBannerId);
         if (active) {
-          appendRichText(el.studioBannerText, bText);
           el.studioBannerText.title = bText;
           el.studioBannerBar.dataset.bannerId = banner.id || '';
           el.studioBannerRefreshBtn.style.display = /refresh|reload|new look|update/i.test(bText) ? '' : 'none';
+          if (el.studioBannerMeta) {
+            el.studioBannerMeta.textContent = formatBannerPostedMeta(banner);
+          }
         } else {
+          state.lastRenderedBannerKey = '';
           el.studioBannerText.title = '';
+          if (el.studioBannerMeta) el.studioBannerMeta.textContent = '';
         }
         if (el.studioBannerClearTopBtn) {
           el.studioBannerClearTopBtn.style.display = active && state.verifiedFredViewer ? '' : 'none';
@@ -4500,6 +4707,39 @@
           el.studioNoteClearBtn.style.display = state.activeStudioBanner && state.verifiedFredViewer ? '' : 'none';
         }
         el.studioBannerBar.classList.toggle('is-open', active);
+        if (active && el.studioBannerTrack) {
+          const bKey = `${banner.id || ''}:${bText}`;
+          if (bKey !== state.lastRenderedBannerKey) {
+            state.lastRenderedBannerKey = bKey;
+            el.studioBannerTrack.textContent = '';
+            const grp1 = document.createElement('div');
+            grp1.className = 'studio-banner-group';
+            const reps = Math.max(2, Math.ceil(110 / Math.max(12, bText.length)));
+            for (let i = 0; i < reps; i++) {
+              const copy = document.createElement('span');
+              copy.className = 'studio-banner-copy';
+              const bodySpan = document.createElement('span');
+              appendRichText(bodySpan, bText);
+              const sep = document.createElement('span');
+              sep.className = 'studio-banner-sep';
+              sep.textContent = '\u2605';
+              copy.append(bodySpan, sep);
+              grp1.appendChild(copy);
+            }
+            const grp2 = grp1.cloneNode(true);
+            grp2.setAttribute('aria-hidden', 'true');
+            el.studioBannerTrack.append(grp1, grp2);
+            // Measure single-group pixel width after .is-open reveals the bar -> smooth classic 68 px/s crawl!
+            requestAnimationFrame(() => {
+              const grpW = grp1.getBoundingClientRect().width || 900;
+              const durSec = Math.max(8, Number((grpW / 68).toFixed(2)));
+              el.studioBannerTrack.style.setProperty('--sn-dur', `${durSec}s`);
+              el.studioBannerTrack.style.animation = 'none';
+              void el.studioBannerTrack.offsetWidth;
+              el.studioBannerTrack.style.animation = '';
+            });
+          }
+        }
       }
 
       function renderLiveBoothCurtain() {
@@ -4582,7 +4822,12 @@
           state.lastSegId = seg.id || null;
 
           const hosts = Array.isArray(seg.hosts) ? seg.hosts : [];
-          const hostStr = hosts.map(h => h.name).filter(Boolean).join(' & ') || 'NIX/FM Studio';
+          const fullHostNames = hosts.map(h => h.name).filter(Boolean);
+          const hostStr = fullHostNames.join(' & ') || 'NIX/FM Studio';
+          const shortHostNames = fullHostNames
+            .map(n => String(n).replace(/\s*\([^)]*\)/g, '').trim())
+            .filter(Boolean);
+          const compactHostStr = shortHostNames.join(' · ') || 'NIX/FM Studio';
           el.channelHudTag.textContent = 'CH 01';
           el.channelHudHosts.textContent = hostStr.toUpperCase();
 
@@ -4607,7 +4852,10 @@
           el.reactHotCount.textContent = String(rx.hottake || 0);
           el.reactFactCount.textContent = String(rx.factcheck || 0);
 
-          el.hostNames.textContent = hostStr;
+          el.hostNames.textContent = compactHostStr;
+          el.hostNames.title = hostStr;
+          el.hostNames.classList.toggle('is-cast-3', shortHostNames.length === 3);
+          el.hostNames.classList.toggle('is-cast-4', shortHostNames.length >= 4);
           const fallbackPic = hosts[0] ? castAvatarFor(hosts[0].name) : '/v2/cast/larry.jpg';
           if (segChanged || !el.hostPic.getAttribute('data-active-src')) {
             el.hostPic.setAttribute('data-active-src', fallbackPic);
@@ -4640,6 +4888,8 @@
             }
             el.ch2Mp4Link.style.display = 'none';
             el.hostNames.textContent = 'DJ nixfred';
+            el.hostNames.title = 'DJ nixfred';
+            el.hostNames.classList.remove('is-cast-3', 'is-cast-4');
             el.hostPic.src = '/v2/cast/larry.jpg';
             renderWire();
             renderProgress();
@@ -4683,6 +4933,8 @@
           }
 
           el.hostNames.textContent = d.host || 'DJ nixfred';
+          el.hostNames.title = el.hostNames.textContent;
+          el.hostNames.classList.remove('is-cast-3', 'is-cast-4');
           el.hostPic.src = '/v2/cast/larry.jpg';
 
           state.scriptRenderKey = '';
@@ -4812,7 +5064,20 @@
           }
           const recentlyScrolledManually = !forceScroll && (performance.now() - state.userScrolledScriptAt < 5000);
           if (state.centerMode === 'script' && !recentlyScrolledManually) {
-            const targetTop = Math.max(0, activeEl.offsetTop - el.scriptPane.clientHeight * 0.28);
+            const paneH = el.scriptPane.clientHeight || 300;
+            const activeTop = activeEl.offsetTop;
+            const activeH = activeEl.offsetHeight || 0;
+            let targetTop;
+            if (activeH >= paneH - 20) {
+              targetTop = Math.max(0, activeTop - 8);
+            } else {
+              const headroom = Math.min(48, Math.max(10, Math.round((paneH - activeH) * 0.22)));
+              targetTop = Math.max(0, activeTop - headroom);
+              const activeBottom = activeTop + activeH;
+              if (activeBottom > targetTop + paneH - 12) {
+                targetTop = Math.max(0, activeBottom - paneH + 16);
+              }
+            }
             el.scriptPane.scrollTo({ top: targetTop, behavior: forceScroll ? 'auto' : 'smooth' });
           }
         }
@@ -4912,6 +5177,40 @@
         });
       }
 
+      function setChatReplyTarget(msg) {
+        if (!msg || !msg.id) return;
+        const who = msg.author || 'Listener';
+        const snippet = String(msg.text || '').trim().slice(0, 72);
+        state.chatReplyTo = { id: msg.id, author: who, text: snippet };
+        if (el.chatReplyLabel) {
+          el.chatReplyLabel.textContent = `\u21A9 Replying to ${who}: "${snippet}${String(msg.text || '').length > 72 ? '...' : ''}"`;
+        }
+        if (el.chatReplyBar) el.chatReplyBar.classList.add('is-open');
+        if (el.chatInput) {
+          el.chatInput.placeholder = `Reply to ${who}...`;
+          el.chatInput.focus();
+        }
+      }
+
+      function clearChatReplyTarget() {
+        state.chatReplyTo = null;
+        if (el.chatReplyBar) el.chatReplyBar.classList.remove('is-open');
+        if (el.chatReplyLabel) el.chatReplyLabel.textContent = '';
+        if (el.chatInput) {
+          el.chatInput.placeholder = 'Say hello or drop github.com/owner/repo...';
+        }
+      }
+
+      function jumpToChatMessage(id) {
+        const target = el.chatList?.querySelector(`[data-chat-id="${CSS.escape(String(id))}"]`);
+        if (!target) return;
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.classList.remove('is-jump-hi');
+        void target.offsetWidth;
+        target.classList.add('is-jump-hi');
+        setTimeout(() => target.classList.remove('is-jump-hi'), 1600);
+      }
+
       function renderChat() {
         const msgs = state.chat.messages || [];
         el.chatCountMeta.textContent = `${msgs.length} msgs`;
@@ -4935,6 +5234,7 @@
         msgs.slice(-40).reverse().forEach(m => {
           const card = document.createElement('article');
           card.className = 'chat-msg' + (m.verifiedFred ? ' is-fred' : '') + (m.onAir ? ' is-on-air' : '');
+          card.dataset.chatId = String(m.id);
           const meta = document.createElement('div');
           meta.className = 'chat-meta';
           const author = document.createElement('span');
@@ -4945,6 +5245,24 @@
           const tStr = m.ts ? new Date(m.ts).toTimeString().slice(0, 5) : '';
           right.textContent = m.city ? `${m.city} · ${tStr}` : tStr;
           meta.append(author, right);
+
+          card.appendChild(meta);
+
+          if (m.replyTo && m.replyTo.text) {
+            const quoteBtn = document.createElement('button');
+            quoteBtn.type = 'button';
+            quoteBtn.className = 'chat-reply-quote';
+            quoteBtn.title = `Jump to ${m.replyTo.author}'s message`;
+            const qAuthor = document.createElement('span');
+            qAuthor.className = 'chat-reply-quote-author';
+            qAuthor.textContent = `\u21A9 ${m.replyTo.author || 'Listener'}:`;
+            const qText = document.createElement('span');
+            qText.className = 'chat-reply-quote-text';
+            qText.textContent = m.replyTo.text;
+            quoteBtn.append(qAuthor, qText);
+            quoteBtn.addEventListener('click', () => jumpToChatMessage(m.replyTo.id));
+            card.appendChild(quoteBtn);
+          }
 
           const body = document.createElement('p');
           body.className = 'chat-text';
@@ -4961,6 +5279,15 @@
             btn.addEventListener('click', () => reactChat(m.id, em));
             reacts.appendChild(btn);
           });
+
+          const replyBtn = document.createElement('button');
+          replyBtn.type = 'button';
+          replyBtn.className = 'chat-react-btn chat-reply-btn';
+          replyBtn.title = `Reply to ${m.author || 'Listener'}`;
+          replyBtn.textContent = '\u21A9 Reply';
+          replyBtn.addEventListener('click', () => setChatReplyTarget(m));
+          reacts.appendChild(replyBtn);
+
           if (m.onAir) {
             const pill = document.createElement('a');
             pill.className = 'chat-onair-pill';
@@ -4974,7 +5301,7 @@
             reacts.appendChild(pill);
           }
 
-          card.append(meta, body, reacts);
+          card.append(body, reacts);
           el.chatList.appendChild(card);
         });
       }
@@ -5948,6 +6275,18 @@
         }
       });
 
+      if (el.chatReplyCancelBtn) {
+        el.chatReplyCancelBtn.addEventListener('click', clearChatReplyTarget);
+      }
+      if (el.chatInput) {
+        el.chatInput.addEventListener('keydown', e => {
+          if (e.key === 'Escape' && state.chatReplyTo) {
+            e.preventDefault();
+            clearChatReplyTarget();
+          }
+        });
+      }
+
       el.chatForm.addEventListener('submit', async e => {
         e.preventDefault();
         const text = el.chatInput.value.trim();
@@ -5962,11 +6301,12 @@
         el.chatInput.classList.remove('is-invalid');
         try { localStorage.setItem('nixfm_listener_name', author); } catch {}
         el.chatSubmitBtn.disabled = true;
+        const replyToId = state.chatReplyTo?.id || undefined;
         try {
           const r = await fetch('/api/chat', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ author, text, clientId })
+            body: JSON.stringify({ author, text, clientId, ...(replyToId ? { replyToId } : {}) })
           });
           const d = await r.json();
           if (!r.ok || !d.ok) {
@@ -5974,6 +6314,8 @@
             el.chatFeedback.className = 'form-feedback is-err';
           } else {
             el.chatInput.value = '';
+            const repliedWho = state.chatReplyTo?.author || '';
+            clearChatReplyTarget();
             const detectedRepo = extractGithubRepoUrl(text, false);
             if (d.ch2Spin) {
               el.chatFeedback.textContent = `CH 2 Spin queued: ${d.ch2Spin.code} ${d.ch2Spin.title} (switch to CH 02 to listen!)`;
@@ -5984,7 +6326,7 @@
               pollChat();
               await submitDevBaitRepo(detectedRepo, { fromChat: true });
             } else {
-              el.chatFeedback.textContent = 'Posted to live room.';
+              el.chatFeedback.textContent = repliedWho ? `Replied to ${repliedWho}.` : 'Posted to live room.';
               el.chatFeedback.className = 'form-feedback is-ok';
               pollChat();
             }

@@ -99,7 +99,7 @@ export async function synthesizeHexTtsTurn(
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text: spoken, voice }),
-      signal: AbortSignal.timeout(opts.timeoutMs ?? 35_000),
+      signal: AbortSignal.timeout(opts.timeoutMs ?? 60_000),
     });
     if (!res.ok) {
       if (res.status >= 500 && !opts.url) tripHexTtsCircuitBreaker(`HTTP ${res.status}`);
@@ -170,7 +170,7 @@ export async function synthesizeHexTtsBatch(
         body: JSON.stringify({
           items: slice.map((e) => ({ voice: e.item.voice, text: e.spoken })),
         }),
-        signal: AbortSignal.timeout(opts.timeoutMs ?? 120_000),
+        signal: AbortSignal.timeout(opts.timeoutMs ?? 180_000),
       });
       if (!res.ok) {
         if (res.status >= 500 && !opts.url) tripHexTtsCircuitBreaker(`/speak-batch HTTP ${res.status}`);

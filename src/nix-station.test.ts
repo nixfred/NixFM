@@ -12,6 +12,7 @@ import {
   buildLiveStationUndertonePrompt,
   getOrbitalClockContext,
   isNixStationSeason2Enabled,
+  parseStationScript,
   selectStationSegmentCast,
 } from './nix-station.ts';
 import { STATION_PREMIERE_SCRIPTS } from './nix-station-premiere.ts';
@@ -193,5 +194,36 @@ describe('STATION NIX-1 Season 2 (Future-Ghetto Low Earth Orbit, 500 Episodes + 
       expect(json.gimmicks.length).toBe(15);
       expect(json.sectors.length).toBe(16);
     }
+  });
+
+  test('parseStationScript preserves wrapped multi-line turns and NAME:\\nbody splits without cutting off host text', () => {
+    const slots = [
+      { tag: 'FRED', speaker: 'host1', name: 'Fred', voice: 'fred_elevenlabs' },
+      { tag: 'VERA', speaker: 'host2', name: 'Vera', voice: 'vera' },
+      { tag: 'LARRY', speaker: 'larry', name: 'Larry (Atlanta CAPCOM)', voice: 'am_eric', capcomQuindar: true },
+    ];
+    const raw = [
+      'FRED: Look out the cupola window right now.',
+      'We are crossing Tokyo at seventeen thousand miles per hour and the signal is crystal clear.',
+      'VERA:',
+      'Copy that Fred, the transponder lock is holding steady.',
+      'LARRY: Station NIX One this is CAPCOM checking in from Atlanta.',
+      '[MUSIC_DROP]',
+      'FRED: Back live on NixFM.com after the bumper.',
+    ].join('\n');
+    const items = parseStationScript(raw, slots);
+    expect(items.length).toBe(5);
+    expect(items[0]?.kind).toBe('turn');
+    if (items[0]?.kind === 'turn') {
+      expect(items[0].turn.name).toBe('Fred');
+      expect(items[0].turn.text).toContain('cupola window right now.');
+      expect(items[0].turn.text).toContain('signal is crystal clear.');
+    }
+    expect(items[1]?.kind).toBe('turn');
+    if (items[1]?.kind === 'turn') {
+      expect(items[1].turn.name).toBe('Vera');
+      expect(items[1].turn.text).toContain('transponder lock is holding steady.');
+    }
+    expect(items[3]?.kind).toBe('musicDrop');
   });
 });

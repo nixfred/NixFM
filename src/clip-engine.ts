@@ -763,7 +763,7 @@ export async function renderAudiogramMp4File(
   }
 }
 
-function buildAudiogramAss(clip: ClipRecord, hasArt = false): string {
+export function buildAudiogramAss(clip: ClipRecord, hasArt = false): string {
   const endT = fmtAssTime(Math.max(2, Number(clip.durationSec) || 10));
   const xHandle = extractStoryXHandle(clip);
   let titleText = String(clip.title || 'NIX/FM Studio Clip').trim();
@@ -802,7 +802,7 @@ function buildAudiogramAss(clip: ClipRecord, hasArt = false): string {
     `Dialogue: 0,0:00:00.00,${endT},BrandR,,0,0,0,,{\\c&H004DB8FF&}ON AIR CLIP  {\\c&H00B8A48A&}|  {\\c&H00A0F500&}by @nixfred`,
     `Dialogue: 0,0:00:00.00,${endT},Title,,0,0,0,,${wrappedTitle}`,
     `Dialogue: 0,0:00:00.00,${endT},Handle,,0,0,0,,${handleLine}`,
-    `Dialogue: 0,0:00:00.00,${endT},Footer,,0,0,0,,Listen live and ask Larry your own question at {\\c&H00A0F500&}radio.nixfred.com`,
+    `Dialogue: 0,0:00:00.00,${endT},Footer,,0,0,0,,Listen live and ask Larry your own question at {\\c&H00A0F500&}NixFM.com`,
   ];
 
   const hostMap = new Map<string, string>();
@@ -821,12 +821,13 @@ function buildAudiogramAss(clip: ClipRecord, hasArt = false): string {
     const nextStart = i + 1 < lines.length ? Math.max(start + 0.4, Number(lines[i + 1]!.startSec) || 0) : Math.max(start + 0.5, Number(clip.segmentSec) || start + 3);
     const end = Math.max(start + 0.4, Number(ln.endSec) || nextStart);
     const rawSpk = String(ln.speaker || 'NIX/FM').trim();
-    const resolvedSpk = hostMap.get(rawSpk.toLowerCase()) || rawSpk;
+    const explicitName = String((ln as { name?: string }).name || '').trim();
+    const resolvedSpk = explicitName || hostMap.get(rawSpk.toLowerCase()) || rawSpk;
     const spk = escAssText(resolvedSpk).toUpperCase();
     const isLarry = spk.includes('LARRY');
     const spkColor = isLarry ? '{\\c&H00A0F500&}' : '{\\c&H004DB8FF&}';
 
-    const chunks = chunkCaptionWords(ln.text || '', 20);
+    const chunks = chunkCaptionWords(ln.text || '', 14);
     const totalWords = chunks.reduce((acc, c) => acc + c.split(' ').length, 0) || 1;
     let cursor = start;
     for (let cIdx = 0; cIdx < chunks.length; cIdx++) {
@@ -835,7 +836,7 @@ function buildAudiogramAss(clip: ClipRecord, hasArt = false): string {
       const cEnd = cIdx === chunks.length - 1 ? end : Math.min(end, cursor + Math.max(0.5, (end - start) * frac));
       const t0 = fmtAssTime(cursor);
       const t1 = fmtAssTime(cEnd);
-      const wrapped = wrapAssLines(ch, 58, 3);
+      const wrapped = wrapAssLines(ch, 54, 3);
       events.push(`Dialogue: 1,${t0},${t1},Speaker,,0,0,0,,${spkColor}${spk}`);
       events.push(`Dialogue: 1,${t0},${t1},Caption,,0,0,0,,${wrapped}`);
       cursor = cEnd;
@@ -848,7 +849,7 @@ function buildAudiogramAss(clip: ClipRecord, hasArt = false): string {
     const t0 = fmtAssTime(outroStart);
     const outroName = escAssText(clip.outroBumperTitle || 'Official Omarchy Radio');
     events.push(`Dialogue: 1,${t0},${endT},Speaker,,0,0,0,,{\\c&H004DB8FF&}OFFICIAL OMARCHY RADIO OUTRO`);
-    events.push(`Dialogue: 1,${t0},${endT},Caption,,0,0,0,,${wrapAssLines(`${outroName} | Listen live 24/7 at radio.nixfred.com`, 58, 2)}`);
+    events.push(`Dialogue: 1,${t0},${endT},Caption,,0,0,0,,${wrapAssLines(`${outroName} | Listen live 24/7 at NixFM.com`, 58, 2)}`);
   }
 
   return [...header, ...events, ''].join('\n');

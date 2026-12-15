@@ -212,4 +212,30 @@ describe('NIX/FM /new Broadcast Transmission Monitor preview', () => {
     expect(serverSrc).toContain('readOnAir: wantOnAir');
     expect(serverSrc).toContain('persistent: isPersistent');
   });
+
+  test('NOTE banner crawls continuously, public chat supports threaded replies for anyone, and transcript header/scroll never clip hosts', () => {
+    // 1. Crawling NOTE marquee on Broadcast Control Wall + Tesla UI
+    expect(html).toContain('id="studioBannerTrack"');
+    expect(html).toContain('@keyframes studioNoteCrawl');
+    expect(html).toContain('state.lastRenderedBannerKey');
+    expect(teslaHtml).toContain('id="tBannerTrack"');
+    expect(teslaHtml).toContain('@keyframes tBannerCrawl');
+
+    // 2. Public threaded chat replies for ANYONE (not gated to Verified Fred)
+    expect(html).toContain('id="chatReplyBar"');
+    expect(html).toContain('id="chatReplyCancelBtn"');
+    expect(html).toContain('chat-reply-quote');
+    expect(html).toContain('const replyToId = state.chatReplyTo?.id || undefined;');
+    expect(html).toContain('setChatReplyTarget');
+    expect(teslaHtml).toContain('id="tChatReplyBar"');
+    expect(teslaHtml).toContain('t-chat-reply-quote');
+    expect(teslaHtml).toContain('replyToId: teslaChatReplyTo.id');
+
+    // 3. Transcript header shows all hosts compactly without truncating & sync scroll keeps active card unclipped
+    expect(html).toContain('is-cast-3');
+    expect(html).toContain('is-cast-4');
+    expect(html).toContain("String(n).replace(/\\s*\\([^)]*\\)/g, '').trim()");
+    expect(html).toContain('overflow-wrap: anywhere;');
+    expect(html).toContain('if (activeBottom > targetTop + paneH - 12)');
+  });
 });

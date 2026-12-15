@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  buildAudiogramAss,
   buildClipXShare,
   extractStoryXStatusId,
   renderClipPageHtml,
@@ -221,5 +222,46 @@ describe('Global Segment X Share Links (buildClipXShare + /clip/:id)', () => {
     }
     const indexHtml = readFileSync(join(import.meta.dir, '../public/v2/index.html'), 'utf8');
     expect(indexHtml).toContain('id="libFrame" class="lib-frame" allow="clipboard-write; autoplay"');
+  });
+
+  test('buildAudiogramAss preserves per-line host names in 4-host episodes and never truncates long caption lines with ellipsis', () => {
+    const ass = buildAudiogramAss({
+      clipId: 'clip-4host-test',
+      segmentId: 'seg-4host-test',
+      title: 'Station NIX-1 Four-Host Test',
+      subtitle: 'Marcus, Fred, Vera & Larry',
+      sourceUrl: 'https://radio.nixfred.com',
+      createdAt: new Date().toISOString(),
+      durationSec: 60,
+      segmentSec: 50,
+      hosts: [
+        { slot: 'host1', name: 'Marcus' },
+        { slot: 'host1', name: 'Fred' },
+        { slot: 'host2', name: 'Vera' },
+        { slot: 'larry', name: 'Larry (Atlanta CAPCOM)' },
+      ],
+      lines: [
+        {
+          speaker: 'host1',
+          name: 'Marcus',
+          startSec: 0,
+          endSec: 12,
+          text: 'Welcome aboard Station NIX One where we are testing long orbital transcriptions so not a single word gets dropped at the end.',
+        },
+        {
+          speaker: 'host1',
+          name: 'Fred',
+          startSec: 12.5,
+          endSec: 28,
+          text: 'Even with our high-speed link you are dealing with the physics of the signal traveling down through the atmosphere through a ground station and all the way to Atlanta or Seoul.',
+        },
+      ],
+    } as unknown as ClipRecord);
+
+    expect(ass).toContain('MARCUS');
+    expect(ass).toContain('FRED');
+    expect(ass).toContain('Atlanta or Seoul.');
+    expect(ass).not.toContain('...');
+    expect(ass).toContain('NixFM.com');
   });
 });

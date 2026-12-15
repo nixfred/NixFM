@@ -510,7 +510,7 @@ interface ParsedTurn {
   capcomQuindar?: boolean;
 }
 
-function parseStationScript(
+export function parseStationScript(
   raw: string,
   slots: Array<{ tag: string; speaker: string; name: string; voice: string; evaHelmet?: boolean; capcomQuindar?: boolean }>,
 ): Array<{ kind: 'turn'; turn: ParsedTurn } | { kind: 'musicDrop' }> {
@@ -520,35 +520,78 @@ function parseStationScript(
     byTag.set(sl.name.split(/\s+/)[0]!.toUpperCase(), sl);
   }
   const items: Array<{ kind: 'turn'; turn: ParsedTurn } | { kind: 'musicDrop' }> = [];
+  let pendingSlot: (typeof slots)[number] | null = null;
   for (const rawLine of raw.split('\n')) {
     const line = rawLine.trim();
     if (!line) continue;
     if (/^\[?MUSIC[_\s-]*DROP\]?$/i.test(line)) {
+      pendingSlot = null;
       items.push({ kind: 'musicDrop' });
       continue;
     }
     const cleanedLine = line.replace(/^(?:[-*•]+|\d+[.):-])\s+/, '').replace(/^(?:\*\*|__)/, '');
-    const m = /^([A-Za-z][A-Za-z0-9 _-]{0,24}?)(?:\*\*|__)?\s*:\s*(?:\*\*|__)?\s*(.+)$/.exec(cleanedLine);
-    if (!m) continue;
-    const rawTag = m[1]!.trim().toUpperCase().split(/\s+/)[0]!;
-    const sl = byTag.get(rawTag);
-    if (!sl) continue;
-    let text = mixUpOverusedAdjectives(cleanWeirdPhrasings(cleanDisplay(m[2]!)));
-    if (isFredVoice(sl.voice)) {
-      text = sanitizeFredSpokenLine(text);
+    const m = /^([A-Za-z][A-Za-z0-9 _-]{0,24}?)(?:\*\*|__)?\s*:\s*(?:\*\*|__)?\s*(.*)$/.exec(cleanedLine);
+    if (m) {
+      const rawTag = m[1]!.trim().toUpperCase().split(/\s+/)[0]!;
+      const sl = byTag.get(rawTag);
+      if (sl) {
+        const body = m[2]!.trim();
+        if (!body) {
+          pendingSlot = sl;
+          continue;
+        }
+        pendingSlot = null;
+        let text = mixUpOverusedAdjectives(cleanWeirdPhrasings(cleanDisplay(body)));
+        if (isFredVoice(sl.voice)) {
+          text = sanitizeFredSpokenLine(text);
+        }
+        if (text.length < 4) continue;
+        items.push({
+          kind: 'turn',
+          turn: {
+            speaker: sl.speaker,
+            name: sl.name,
+            voice: sl.voice,
+            text,
+            evaHelmet: sl.evaHelmet,
+            capcomQuindar: sl.capcomQuindar,
+          },
+        });
+        continue;
+      }
     }
-    if (text.length < 4) continue;
-    items.push({
-      kind: 'turn',
-      turn: {
-        speaker: sl.speaker,
-        name: sl.name,
-        voice: sl.voice,
-        text,
-        evaHelmet: sl.evaHelmet,
-        capcomQuindar: sl.capcomQuindar,
-      },
-    });
+    if (pendingSlot) {
+      let text = mixUpOverusedAdjectives(cleanWeirdPhrasings(cleanDisplay(cleanedLine)));
+      if (isFredVoice(pendingSlot.voice)) {
+        text = sanitizeFredSpokenLine(text);
+      }
+      if (text.length >= 4) {
+        items.push({
+          kind: 'turn',
+          turn: {
+            speaker: pendingSlot.speaker,
+            name: pendingSlot.name,
+            voice: pendingSlot.voice,
+            text,
+            evaHelmet: pendingSlot.evaHelmet,
+            capcomQuindar: pendingSlot.capcomQuindar,
+          },
+        });
+      }
+      pendingSlot = null;
+      continue;
+    }
+    // Continuation line wrapped across a newline inside an active host turn
+    const prev = items[items.length - 1];
+    if (prev && prev.kind === 'turn' && !/^\[?[A-Z0-9 _-]{2,24}\]?$/.test(cleanedLine)) {
+      let extra = mixUpOverusedAdjectives(cleanWeirdPhrasings(cleanDisplay(cleanedLine)));
+      if (isFredVoice(prev.turn.voice)) {
+        extra = sanitizeFredSpokenLine(extra);
+      }
+      if (extra.length >= 2) {
+        prev.turn.text = `${prev.turn.text} ${extra}`.replace(/\s+/g, ' ').trim();
+      }
+    }
   }
   return items;
 }
@@ -1129,15 +1172,17 @@ Write the complete spoken script now!`;
           wavPieces.push(quindarIntroWav);
           cursorSec += qIntroDur;
         }
+        const probedFinalDur = await deps.probeDuration(finalTurn);
+        const turnDur = probedFinalDur > 0.1 ? probedFinalDur : dur;
         wavPieces.push(finalTurn);
         timeline.push({
           speaker: it.turn.speaker,
           name: it.turn.name,
           text: it.turn.text,
           startSec: Number(cursorSec.toFixed(2)),
-          endSec: Number((cursorSec + dur).toFixed(2)),
+          endSec: Number((cursorSec + turnDur).toFixed(2)),
         });
-        cursorSec += dur;
+        cursorSec += turnDur;
         if (it.turn.capcomQuindar && qOutroDur > 0.05) {
           wavPieces.push(quindarOutroWav);
           cursorSec += qOutroDur;

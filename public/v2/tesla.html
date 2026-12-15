@@ -177,18 +177,46 @@
   .t-tool-btn.fs { border-color: var(--mint); color: var(--mint); display: none; }
   body.real-tesla .t-tool-btn.fs { display: inline-flex; }
 
-  /* OPTIONAL STUDIO NOTE BANNER */
+  /* OPTIONAL STUDIO NOTE BANNER (CLASSIC CONTINUOUS MARQUEE CRAWL) */
   .t-banner {
     display: none; align-items: center; gap: 10px;
     padding: 7px 12px;
     background: var(--amber-bg); border-bottom: 1px solid var(--amber); color: var(--text);
     font-size: 13px; font-weight: 700; min-width: 0; flex-shrink: 0;
+    overflow: hidden;
   }
   .t-banner.show { display: flex; }
   .t-banner.booth-live { background: var(--tally); border-bottom-color: var(--tally-bright); color: #ffffff; }
   .t-banner.booth-live .t-banner-tag { color: #ffffff; }
-  .t-banner-tag { font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--amber); flex-shrink: 0; }
-  .t-banner-msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .t-banner-tag { font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--amber); flex-shrink: 0; letter-spacing: 0.06em; }
+  .t-banner-viewport {
+    position: relative; flex: 1; min-width: 0; overflow: hidden;
+    mask-image: linear-gradient(90deg, transparent 0%, #000 22px, #000 calc(100% - 22px), transparent 100%);
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 22px, #000 calc(100% - 22px), transparent 100%);
+  }
+  .t-banner-track {
+    display: inline-flex; align-items: center; width: max-content; white-space: nowrap;
+    will-change: transform;
+    animation: tBannerCrawl var(--tb-dur, 18s) linear infinite;
+  }
+  .t-banner:hover .t-banner-track { animation-play-state: paused; }
+  .t-banner-group {
+    display: inline-flex; align-items: center; gap: 36px; padding-right: 36px; flex-shrink: 0;
+  }
+  .t-banner-item {
+    display: inline-flex; align-items: center; gap: 10px; white-space: nowrap;
+  }
+  .t-banner-sep {
+    color: var(--amber); font-family: var(--font-mono); font-size: 10px; opacity: 0.7;
+  }
+  .t-banner.booth-live .t-banner-sep { color: #ffffff; }
+  @keyframes tBannerCrawl {
+    0%   { transform: translate3d(0, 0, 0); }
+    100% { transform: translate3d(-50%, 0, 0); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .t-banner-track { animation: none; }
+  }
 
   /* SIDE-BY-SIDE 2-COLUMN BROADCAST COCKPIT AT 773x601 AND UP */
   .t-main {
@@ -538,6 +566,43 @@
   .t-chat-city { color: var(--dim); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .t-chat-ts { margin-left: auto; color: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; flex-shrink: 0; }
   .t-chat-body { font-size: 14px; line-height: 1.38; color: var(--text); word-break: break-word; }
+  .t-chat-reply-quote {
+    display: flex; align-items: baseline; gap: 6px; margin: 2px 0 3px;
+    padding: 4px 8px; border-left: 2px solid var(--mint);
+    background: rgba(255,255,255,0.03); border-radius: 3px;
+    font-size: 12px; color: var(--muted); cursor: pointer;
+    overflow: hidden;
+  }
+  .t-chat-reply-quote-author {
+    font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--mint); flex-shrink: 0;
+  }
+  .t-chat-reply-quote-text {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;
+  }
+  .t-chat-msg-foot {
+    display: flex; align-items: center; justify-content: flex-end; gap: 6px; margin-top: 2px;
+  }
+  .t-chat-reply-btn {
+    padding: 3px 8px; border-radius: 4px;
+    border: 1px solid var(--border-strong); background: transparent; color: var(--muted);
+    font-family: var(--font-mono); font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  .t-chat-reply-btn:active, .t-chat-reply-btn:hover {
+    border-color: var(--mint); color: var(--mint); background: var(--mint-bg);
+  }
+  .t-chat-reply-bar {
+    display: none; align-items: center; gap: 8px; flex-shrink: 0;
+    padding: 6px 10px; border-radius: var(--radius);
+    background: var(--mint-bg); border: 1px solid var(--mint);
+    font-size: 12px; color: var(--text);
+  }
+  .t-chat-reply-bar.show { display: flex; }
+  .t-chat-reply-bar-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .t-chat-reply-bar-x {
+    border: 1px solid var(--border-strong); background: var(--bg2); color: var(--text);
+    border-radius: 4px; padding: 2px 8px; font-family: var(--font-mono); font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  .t-chat-msg.jump-hi { border-color: var(--mint); box-shadow: 0 0 0 1px var(--mint); }
   .t-chat-quick {
     display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; flex-shrink: 0;
   }
@@ -946,10 +1011,12 @@
     </div>
   </header>
 
-  <!-- OPTIONAL LIVE STUDIO NOTE -->
+  <!-- OPTIONAL LIVE STUDIO NOTE (CRAWLING MARQUEE) -->
   <div id="tBanner" class="t-banner" role="status">
-    <span class="t-banner-tag">STUDIO NOTE</span>
-    <span id="tBannerMsg" class="t-banner-msg"></span>
+    <span id="tBannerTag" class="t-banner-tag">NOTE FROM FRED</span>
+    <div class="t-banner-viewport">
+      <div id="tBannerTrack" class="t-banner-track"></div>
+    </div>
   </div>
 
   <!-- 2-COLUMN TESLA COCKPIT: MONITOR LEFT + 5-TAB BROADCAST DECK RIGHT -->
@@ -1053,6 +1120,10 @@
           <button type="button" class="t-chat-chip" data-quick-chat="Checking in from a Tesla!">From a Tesla!</button>
           <button type="button" class="t-chat-chip" data-quick-chat="Great segment crew!">Great segment!</button>
           <button type="button" class="t-chat-chip" data-quick-chat="Wild hot take, keep going!">Hot take!</button>
+        </div>
+        <div id="tChatReplyBar" class="t-chat-reply-bar" aria-live="polite">
+          <span id="tChatReplyBarTxt" class="t-chat-reply-bar-txt"></span>
+          <button id="tChatReplyCancel" type="button" class="t-chat-reply-bar-x">CANCEL</button>
         </div>
         <div class="t-chat-compose">
           <input id="tChatInp" class="t-inp" type="text" maxlength="280" readonly inputmode="none" autocomplete="off" placeholder="Tap to post in live chat...">
@@ -1913,19 +1984,60 @@
     document.getElementById('tLibCnt').textContent = String(d.bookmarkCount || 0);
 
     const bn = document.getElementById('tBanner');
+    const bnTag = document.getElementById('tBannerTag');
+    const bnTrack = document.getElementById('tBannerTrack');
     const lb = d.liveBooth;
     const tCam = document.getElementById('tLiveCam');
+    let nextBannerText = '';
+    let nextBannerTag = 'NOTE FROM FRED';
+    let nextBannerLive = false;
     if (lb && (lb.phase === 'countdown' || lb.phase === 'live')) {
-      const lbl = lb.phase === 'countdown'
+      nextBannerText = lb.phase === 'countdown'
         ? `FRED'S GOING LIVE IN ${Math.max(1, Number(lb.countdownRemainingSec || 3))}... - ${lb.title || 'Live in the Booth'}`
         : `● FRED LIVE IN BOOTH - ${lb.title || 'Live Drop-In'}`;
-      document.getElementById('tBannerMsg').textContent = lbl;
-      bn.classList.add('show', 'booth-live');
+      nextBannerTag = 'LIVE BOOTH';
+      nextBannerLive = true;
     } else if (d.studioBanner?.text) {
-      document.getElementById('tBannerMsg').textContent = d.studioBanner.text;
-      bn.classList.remove('booth-live');
+      nextBannerText = String(d.studioBanner.text).trim();
+      nextBannerTag = 'NOTE FROM FRED';
+      nextBannerLive = false;
+    }
+    const nextBannerKey = nextBannerText ? `${nextBannerLive ? '1' : '0'}|${nextBannerTag}|${nextBannerText}` : '';
+    if (nextBannerKey) {
+      if (bnTag) bnTag.textContent = nextBannerTag;
+      bn.classList.toggle('booth-live', nextBannerLive);
       bn.classList.add('show');
+      if (bn.dataset.crawlKey !== nextBannerKey && bnTrack) {
+        bn.dataset.crawlKey = nextBannerKey;
+        const repeatCount = nextBannerText.length < 48 ? 3 : nextBannerText.length < 100 ? 2 : 1;
+        const makeGroup = (ariaHidden) => {
+          const g = document.createElement('span');
+          g.className = 't-banner-group';
+          if (ariaHidden) g.setAttribute('aria-hidden', 'true');
+          for (let i = 0; i < repeatCount; i++) {
+            const it = document.createElement('span');
+            it.className = 't-banner-item';
+            const txtSpan = document.createElement('span');
+            txtSpan.textContent = nextBannerText;
+            const sep = document.createElement('span');
+            sep.className = 't-banner-sep';
+            sep.textContent = '◆';
+            it.append(txtSpan, sep);
+            g.appendChild(it);
+          }
+          return g;
+        };
+        bnTrack.textContent = '';
+        bnTrack.append(makeGroup(false), makeGroup(true));
+        requestAnimationFrame(() => {
+          const firstGroup = bnTrack.firstElementChild;
+          const distPx = firstGroup ? firstGroup.getBoundingClientRect().width : 600;
+          const durSec = Math.max(9, Math.min(60, distPx / 68));
+          bnTrack.style.setProperty('--tb-dur', durSec.toFixed(2) + 's');
+        });
+      }
     } else {
+      bn.dataset.crawlKey = '';
       bn.classList.remove('show', 'booth-live');
     }
     if (tCam) {
@@ -2104,6 +2216,29 @@
     updateChatUnreadUi();
   }
 
+  let teslaChatReplyTo = null;
+  const chatReplyBar = document.getElementById('tChatReplyBar');
+  const chatReplyBarTxt = document.getElementById('tChatReplyBarTxt');
+  const chatReplyCancel = document.getElementById('tChatReplyCancel');
+
+  function setTeslaChatReply(target) {
+    teslaChatReplyTo = target && target.id ? {
+      id: Number(target.id),
+      author: String(target.author || 'Listener'),
+      text: String(target.text || '').slice(0, 90),
+    } : null;
+    if (chatReplyBar && chatReplyBarTxt) {
+      if (teslaChatReplyTo) {
+        chatReplyBarTxt.textContent = `Replying to ${teslaChatReplyTo.author}: "${teslaChatReplyTo.text}"`;
+        chatReplyBar.classList.add('show');
+      } else {
+        chatReplyBarTxt.textContent = '';
+        chatReplyBar.classList.remove('show');
+      }
+    }
+  }
+  if (chatReplyCancel) chatReplyCancel.addEventListener('click', () => setTeslaChatReply(null));
+
   function renderChat(messages, pinnedMsg) {
     if (pinnedMsg?.text) {
       chatPinTxt.textContent = (pinnedMsg.author ? pinnedMsg.author + ': ' : '') + pinnedMsg.text;
@@ -2121,17 +2256,50 @@
       const roleTag = isFred ? '<span class="t-chat-role">STUDIO</span>' : '';
       const city = m.city ? '<span class="t-chat-city">' + esc(m.city) + '</span>' : '';
       const ts = fmtShortClock(m.ts);
-      return '<div class="t-chat-msg' + (isFred ? ' boss' : '') + '">' +
+      const quoteHtml = m.replyTo && m.replyTo.text
+        ? '<div class="t-chat-reply-quote" data-jump-id="' + esc(String(m.replyTo.id || '')) + '">' +
+            '<span class="t-chat-reply-quote-author">↩ ' + esc(m.replyTo.author || 'Listener') + '</span>' +
+            '<span class="t-chat-reply-quote-text">' + esc(m.replyTo.text) + '</span>' +
+          '</div>'
+        : '';
+      return '<div class="t-chat-msg' + (isFred ? ' boss' : '') + '" data-msg-id="' + esc(String(m.id || '')) + '">' +
         '<div class="t-chat-msg-top">' +
           '<span class="t-chat-author">' + esc(m.author || 'Listener') + '</span>' +
           roleTag + city +
           (ts ? '<span class="t-chat-ts">' + esc(ts) + '</span>' : '') +
         '</div>' +
+        quoteHtml +
         '<div class="t-chat-body">' + esc(m.text) + '</div>' +
+        '<div class="t-chat-msg-foot">' +
+          '<button type="button" class="t-chat-reply-btn" data-reply-id="' + esc(String(m.id || '')) + '">↩ Reply</button>' +
+        '</div>' +
       '</div>';
     }).join('');
     if (atBottom || !chatBooted) chatScroll.scrollTop = chatScroll.scrollHeight;
   }
+
+  chatScroll.addEventListener('click', (e) => {
+    const rbtn = e.target.closest('[data-reply-id]');
+    if (rbtn) {
+      const rid = Number(rbtn.getAttribute('data-reply-id') || 0);
+      const found = chatMessages.find((m) => Number(m.id) === rid);
+      if (found) {
+        setTeslaChatReply(found);
+        toast('Replying to ' + (found.author || 'Listener') + ' · tap chat box or quick chip');
+      }
+      return;
+    }
+    const q = e.target.closest('[data-jump-id]');
+    if (q) {
+      const jid = q.getAttribute('data-jump-id');
+      const target = chatScroll.querySelector(`.t-chat-msg[data-msg-id="${jid}"]`);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.classList.add('jump-hi');
+        setTimeout(() => target.classList.remove('jump-hi'), 1600);
+      }
+    }
+  });
 
   let lastChatSig = '';
   async function pollChat() {
@@ -2179,11 +2347,13 @@
           text: clean,
           source: 'web',
           clientId: chatClientId,
+          ...(teslaChatReplyTo?.id ? { replyToId: teslaChatReplyTo.id } : {}),
         }),
       });
       const d = await r.json();
       if (!r.ok || !d.ok) throw new Error(d.error || 'Could not post chat');
       chatInp.value = '';
+      setTeslaChatReply(null);
       toast('Posted to live chat');
       await pollChat();
       chatScroll.scrollTop = chatScroll.scrollHeight;
