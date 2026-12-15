@@ -9,7 +9,14 @@ set -euo pipefail
 
 STATE_DIR="/var/lib/nixfm-multistream"
 mkdir -p "$STATE_DIR"
+YT_ENV_FILE="/etc/nixfm-youtube/env"
 X_ENV_FILE="/etc/nixfm-youtube/x-live.env"
+YOUTUBE_LIVE_ENABLED=0
+if [[ -f "$YT_ENV_FILE" ]]; then
+  # shellcheck disable=SC1090
+  source "$YT_ENV_FILE"
+fi
+export YOUTUBE_LIVE_ENABLED="${YOUTUBE_LIVE_ENABLED:-0}"
 
 # Router-reboot / WAN-outage guard: if WAN (1.1.1.1:443 & 8.8.8.8:443) is unreachable,
 # likely a UDM7 router firmware/code update reboot is in progress. Hold destructive
@@ -85,7 +92,7 @@ check_service_stream() {
     {
       if (match($0, /pid=[0-9]+,/)) {
         pid = substr($0, RSTART + 4, RLENGTH - 5)
-        if (index(pids, "," pid ",") > 0 && $5 ~ /:(1935|443)$/) {
+        if (index(pids, "," pid ",") > 0 && $5 ~ /:(1935|443|80)$/) {
           hit = 1
           active_pid = pid
           next
@@ -163,9 +170,71 @@ EOF
   fi
 }
 
-# Always watch primary YouTube Live encoder
-check_service_stream "nixfm-youtube.service" "youtube" || true
-alert_if_stuck "nixfm-youtube.service" "youtube"
+check_shared_encoder_hls() {
+  local svc="nixfm-youtube.service"
+  local tag="encoder"
+  local fails_file="${STATE_DIR}/${tag}.fails"
+  local m3u8="/dev/shm/nixfm-hls/ch1/stream.m3u8"
+  local prev_fails=0
+  [[ -f "$fails_file" ]] && prev_fails="$(cat "$fails_file" 2>/dev/null || echo 0)"
+
+  if ! systemctl is-active --quiet "$svc"; then
+    echo "[watchdog] ${svc} (shared encoder) is NOT active — restarting..."
+    systemctl restart "$svc" || true
+    echo $((prev_fails + 1)) > "$fails_file"
+    return 1
+  fi
+
+  local main_pid cg has_ff=0
+  main_pid="$(systemctl show -p MainPID --value "$svc" 2>/dev/null || echo 0)"
+  cg="$(systemctl show -p ControlGroup --value "$svc" 2>/dev/null || true)"
+  if [[ -n "$cg" && -f "/sys/fs/cgroup${cg}/cgroup.procs" ]]; then
+    while read -r p; do
+      if [[ -r "/proc/${p}/comm" ]] && [[ "$(cat "/proc/${p}/comm" 2>/dev/null)" == "ffmpeg" ]]; then
+        has_ff=1; break
+      fi
+    done < "/sys/fs/cgroup${cg}/cgroup.procs"
+  elif [[ "$main_pid" -gt 1 ]] && pgrep -P "$main_pid" -f "ffmpeg" >/dev/null 2>&1; then
+    has_ff=1
+  fi
+
+  if [[ "$has_ff" -eq 0 ]]; then
+    echo "[watchdog] ${svc} active but NO ffmpeg encoder child found — restarting..."
+    systemctl restart "$svc" || true
+    echo $((prev_fails + 1)) > "$fails_file"
+    return 1
+  fi
+
+  if [[ -f "$m3u8" ]]; then
+    local age
+    age="$(( $(date +%s) - $(stat -c %Y "$m3u8" 2>/dev/null || echo 0) ))"
+    if [[ "$age" -gt 30 ]]; then
+      local next_fails=$((prev_fails + 1))
+      echo "$next_fails" > "$fails_file"
+      if [[ "$next_fails" -ge 2 ]]; then
+        echo "[watchdog] ${svc} shared encoder HLS output STALE (${age}s, strike ${next_fails}/2) — restarting!"
+        systemctl restart "$svc" || true
+        return 1
+      fi
+      echo "[watchdog] WARN ${svc} CH1 HLS age=${age}s (strike 1/2 — observing before restart)"
+      return 0
+    fi
+    echo "[watchdog] OK ${svc} shared encoder (YouTube disabled; CH1 HLS fresh ${age}s)"
+  else
+    echo "[watchdog] OK ${svc} shared encoder running (YouTube disabled)"
+  fi
+  echo 0 > "$fails_file"
+  return 0
+}
+
+# Watch primary shared encoder (YouTube RTMP bytes when YOUTUBE_LIVE_ENABLED=1, else local HLS liveness)
+if [[ "$YOUTUBE_LIVE_ENABLED" == "1" ]]; then
+  check_service_stream "nixfm-youtube.service" "youtube" || true
+  alert_if_stuck "nixfm-youtube.service" "youtube"
+else
+  check_shared_encoder_hls || true
+  alert_if_stuck "nixfm-youtube.service" "encoder"
+fi
 
 # Watch X Live relay ONLY when enabled & configured
 X_LIVE_ENABLED=0
@@ -213,14 +282,15 @@ def svc_active(u):
     r = subprocess.run(["systemctl", "is-active", u], capture_output=True, text=True)
     return r.stdout.strip() == "active"
 
+yt_enabled = os.environ.get("YOUTUBE_LIVE_ENABLED", "0") == "1"
 yt_st = rdj("/var/lib/nixfm-multistream/yt-live-state.json")
 x_st = rdj("/var/lib/nixfm-multistream/x-live-state.json")
 payload = {
     "updatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     "youtube": {
-        "active": svc_active("nixfm-youtube.service"),
-        "phase": yt_st.get("phase") or ("streaming" if svc_active("nixfm-youtube.service") else "stopped"),
-        "bytesAcked": rd_bytes("/var/lib/nixfm-multistream/youtube.bytes"),
+        "active": svc_active("nixfm-youtube.service") if yt_enabled else False,
+        "phase": (yt_st.get("phase") or ("streaming" if svc_active("nixfm-youtube.service") else "stopped")) if yt_enabled else "disabled",
+        "bytesAcked": rd_bytes("/var/lib/nixfm-multistream/youtube.bytes") if yt_enabled else 0,
     },
     "xLive": {
         "active": svc_active("nixfm-x-live.service"),

@@ -256,10 +256,24 @@ async function masterBsideEpisode(
   const rawSongDur = await probeDuration(origSongPath);
   const fadeOutStart = Math.max(1, rawSongDur - 2.6);
 
+  let songAf = `afade=t=out:st=${fadeOutStart.toFixed(2)}:d=2.5,loudnorm=I=-16.0:TP=-1.5:LRA=11`;
+  const measRes = await runCmd([
+    'nice', '-n', '10', 'ffmpeg', '-hide_banner', '-i', origSongPath,
+    '-af', 'loudnorm=I=-16.0:TP=-1.5:LRA=11:print_format=json', '-f', 'null', '-',
+  ]);
+  const jMatch = /\{[\s\S]*"input_i"[\s\S]*\}/.exec(measRes.stderr);
+  if (jMatch) {
+    try {
+      const m = JSON.parse(jMatch[0]) as Record<string, string>;
+      if (m.input_i && m.input_tp && m.input_lra && m.input_thresh && m.target_offset) {
+        songAf = `loudnorm=I=-16.0:TP=-1.5:LRA=11:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true,afade=t=out:st=${fadeOutStart.toFixed(2)}:d=2.5`;
+      }
+    } catch {}
+  }
   const sRes = await runCmd([
     'nice', '-n', '10', 'ffmpeg', '-y', '-v', 'error',
     '-i', origSongPath,
-    '-af', `loudnorm=I=-16:TP=-1.5:LRA=11,afade=t=out:st=${fadeOutStart.toFixed(2)}:d=2.5`,
+    '-af', songAf,
     '-ar', '44100', '-ac', '2', songWav,
   ]);
   if (sRes.code !== 0) throw new Error(`song wav failed B${pad}: ${sRes.stderr}`);

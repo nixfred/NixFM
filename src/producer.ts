@@ -1235,12 +1235,12 @@ async function stitchSpokenMp3Inner(
       const clickDur = await renderSfxWav('MIC_SWITCH', clickWav).catch(() => 0);
       if (clickDur > 0.02) {
         const clickStereo = join(workDir, `line-open-st-${sfxIdx}.wav`);
-        await runCmd(['ffmpeg', '-y', '-v', 'error', '-i', clickWav, '-af', 'volume=0.55,pan=stereo|c0=0.50*c0|c1=0.50*c0', '-ar', '24000', '-ac', '2', clickStereo]);
+        await runCmd(['ffmpeg', '-y', '-v', 'error', '-i', clickWav, '-af', 'pan=stereo|c0=0.50*c0|c1=0.50*c0', '-ar', '24000', '-ac', '2', clickStereo]);
         stagedClips.push({ path: clickStereo, candidate: { kind: 'sfx', durationSec: clickDur } });
       }
       await runCmd([
         'ffmpeg', '-y', '-v', 'error', '-i', it.audioPath,
-        '-af', 'aresample=24000,afade=t=in:st=0:d=0.02,pan=stereo|c0=0.92*c0|c1=0.92*c1',
+        '-af', 'aresample=24000,afade=t=in:st=0:d=0.02,pan=stereo|c0=0.50*c0|c1=0.50*c1',
         '-ar', '24000', '-ac', '2', callerStereo,
       ]);
       const dur = await probeDuration(callerStereo);
@@ -1270,6 +1270,10 @@ async function stitchSpokenMp3Inner(
     const safeTurnText = isFredVoice(it.voice) ? sanitizeFredSpokenLine(it.text) : it.text;
     void setPipelineStage('voicing', `Voicing ${it.name} (${turnIdx}/${totalTurns}) + local GPU art...`);
     const dur = pre ? pre.dur : await synthesizeTurn(safeTurnText, it.voice, turnMono);
+    if (!(dur > 0.1)) {
+      console.warn(`[stitch] skipping turn ${turnIdx} (${it.name}): unusable duration ${dur}`);
+      continue;
+    }
     // Subtle stereo studio console panning (Host 1 -10% L, Host 2 +10% R) + per-host Shure SM7B/RE20 booth EQ
     const panFilter =
       it.speaker === 'host1'
@@ -1278,7 +1282,11 @@ async function stitchSpokenMp3Inner(
           ? 'pan=stereo|c0=0.45*c0|c1=0.55*c0'
           : 'pan=stereo|c0=0.50*c0|c1=0.50*c0';
     const boothFilter = getHostBoothEqFilter(it.voice, panFilter);
-    await runCmd(['ffmpeg', '-y', '-i', turnMono, '-af', boothFilter, '-ar', '24000', '-ac', '2', turnStereo]);
+    const eqRes = await runCmd(['ffmpeg', '-y', '-i', turnMono, '-af', boothFilter, '-ar', '24000', '-ac', '2', turnStereo]);
+    if (eqRes.code !== 0) {
+      console.warn(`[stitch] booth EQ ffmpeg failed for turn ${turnIdx} (${it.name}, rc=${eqRes.code}); skipping turn`);
+      continue;
+    }
 
     stagedClips.push({
       path: turnStereo,
@@ -2173,6 +2181,9 @@ class OmarchyBumperPicker {
 
   async nextBumper(seq: number, seconds = BUMPER_SEC): Promise<SegmentMeta> {
     await this.load();
+    if (this.tracks.length === 0) {
+      throw new Error('No bumper music tracks available in music directory');
+    }
     const idx = this.cursor % this.tracks.length;
     const track = this.tracks[idx]!;
     this.cursor = (idx + 1) % this.tracks.length;
@@ -2222,7 +2233,7 @@ class OmarchyBumperPicker {
         '-ss', String(startAt),
         '-t', String(seconds),
         '-i', track.fullPath,
-        '-af', `loudnorm=I=-16:TP=-1.5:LRA=11,afade=t=in:st=0:d=1.2:curve=qsin,afade=t=out:st=${fadeOutStart.toFixed(2)}:d=2.2:curve=qsin`,
+        '-af', `afade=t=in:st=0:d=1.2:curve=qsin,afade=t=out:st=${fadeOutStart.toFixed(2)}:d=2.2:curve=qsin,loudnorm=I=-16:TP=-1.5:LRA=11`,
         '-ar', '44100', '-ac', '2', '-c:a', 'libmp3lame', '-b:a', '192k',
         stagedMp3,
       ]);

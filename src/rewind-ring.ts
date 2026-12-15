@@ -62,6 +62,12 @@ export class Mp3RewindRing {
 
     for (const ctrl of Array.from(this.subscribers)) {
       try {
+        // Drop stalled/slow rewind subscribers before unbounded RAM growth!
+        if (typeof ctrl.desiredSize === 'number' && ctrl.desiredSize <= -64) {
+          this.subscribers.delete(ctrl);
+          try { ctrl.close(); } catch {}
+          continue;
+        }
         ctrl.enqueue(copy);
       } catch {
         this.subscribers.delete(ctrl);
@@ -103,15 +109,25 @@ export class Mp3RewindRing {
       start: (controller) => {
         controllerRef = controller;
         const history = this.snapshotFromBack(backSec);
-        for (let idx = 0; idx < history.length; idx++) {
-          let chunk = history[idx]!;
-          if (idx === 0 && chunk.byteLength >= 4) {
-            for (let i = 0; i < chunk.byteLength - 2; i++) {
-              if (chunk[i] === 0xff && (chunk[i + 1] === 0xfb || chunk[i + 1] === 0xfa)) {
-                if (i > 0) chunk = chunk.subarray(i);
-                break;
-              }
+        // Find the first real MP3 frame sync (0xFF 0xFB/FA/F3/F2) across buffered history so browsers
+        // never decode a mid-frame garbage fragment; if none found (e.g. synthetic chunks), start at 0.
+        let startChunkIdx = 0;
+        let startByteOffset = 0;
+        outer: for (let idx = 0; idx < history.length; idx++) {
+          const c = history[idx]!;
+          for (let i = 0; i < c.byteLength - 1; i++) {
+            const b1 = c[i + 1]!;
+            if (c[i] === 0xff && (b1 === 0xfb || b1 === 0xfa || b1 === 0xf3 || b1 === 0xf2)) {
+              startChunkIdx = idx;
+              startByteOffset = i;
+              break outer;
             }
+          }
+        }
+        for (let idx = startChunkIdx; idx < history.length; idx++) {
+          let chunk = history[idx]!;
+          if (idx === startChunkIdx && startByteOffset > 0) {
+            chunk = chunk.subarray(startByteOffset);
           }
           controller.enqueue(chunk);
         }

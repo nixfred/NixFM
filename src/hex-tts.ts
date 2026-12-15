@@ -88,6 +88,10 @@ export async function synthesizeHexTtsTurn(
   }
   const baseUrl = (opts.url || getHexTtsUrl(opts.env)).replace(/\/+$/, '');
   const spoken = prepareTextForHexTts(text, voice);
+  if (!spoken) {
+    throw new Error('hex-tts empty text after prep');
+  }
+  let wavBytes: Uint8Array;
   try {
     const res = await fetch(`${baseUrl}/speak`, {
       method: 'POST',
@@ -97,21 +101,24 @@ export async function synthesizeHexTtsTurn(
     });
     if (!res.ok) {
       if (res.status >= 500 && !opts.url) tripHexTtsCircuitBreaker(`HTTP ${res.status}`);
-      throw new Error(`hex-tts /speak HTTP ${res.status}`);
+      throw Object.assign(new Error(`hex-tts /speak HTTP ${res.status}`), { httpStatus: res.status });
     }
-    const wavBytes = new Uint8Array(await res.arrayBuffer());
+    wavBytes = new Uint8Array(await res.arrayBuffer());
     if (wavBytes.byteLength < 1000) {
+      if (!opts.url) tripHexTtsCircuitBreaker('empty audio');
       throw new Error('hex-tts returned empty audio');
     }
-    await writeFile(outWav, wavBytes);
     hexTtsCircuitOpenUntilMs = 0;
-    return await opts.probeDuration(outWav);
   } catch (err) {
-    if (!opts.url && !isHexTtsCircuitOpen()) {
+    const httpStatus = Number((err as { httpStatus?: number })?.httpStatus || 0);
+    // Only trip the remote GPU circuit breaker on network failures or 5xx responses (never 4xx input errors)
+    if (!opts.url && !isHexTtsCircuitOpen() && (httpStatus === 0 || httpStatus >= 500)) {
       tripHexTtsCircuitBreaker(err instanceof Error ? err.message : String(err));
     }
     throw err;
   }
+  await writeFile(outWav, wavBytes);
+  return await opts.probeDuration(outWav);
 }
 
 export interface HexTtsBatchItem {
@@ -142,55 +149,68 @@ export async function synthesizeHexTtsBatch(
   const eligible: Array<{ origIdx: number; item: HexTtsBatchItem; spoken: string }> = [];
   for (let i = 0; i < items.length; i++) {
     const it = items[i]!;
-    if (isHexTtsVoice(it.voice) && it.text.trim()) {
-      eligible.push({ origIdx: i, item: it, spoken: prepareTextForHexTts(it.text, it.voice) });
+    if (!isHexTtsVoice(it.voice) || !it.text.trim()) continue;
+    const spoken = prepareTextForHexTts(it.text, it.voice);
+    if (spoken) {
+      eligible.push({ origIdx: i, item: it, spoken });
     }
   }
   if (eligible.length < 2) return durations;
 
   const baseUrl = (opts.url || getHexTtsUrl(opts.env)).replace(/\/+$/, '');
-  try {
-    const res = await fetch(`${baseUrl}/speak-batch`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        items: eligible.map((e) => ({ voice: e.item.voice, text: e.spoken })),
-      }),
-      signal: AbortSignal.timeout(opts.timeoutMs ?? 120_000),
-    });
-    if (!res.ok) {
-      if (!opts.url) tripHexTtsCircuitBreaker(`/speak-batch HTTP ${res.status}`);
-      else console.warn(`[hex-tts] /speak-batch HTTP ${res.status}; falling back to per-turn synthesis`);
-      return durations;
-    }
-    const payload = (await res.json()) as {
-      ok?: boolean;
-      results?: Array<{ index: number; wavBase64: string; durationSec?: number }>;
-    };
-    if (!payload?.ok || !Array.isArray(payload.results)) {
-      if (!opts.url) tripHexTtsCircuitBreaker('/speak-batch invalid payload');
-      else console.warn('[hex-tts] /speak-batch invalid payload; falling back to per-turn synthesis');
-      return durations;
-    }
-    for (const r of payload.results) {
-      const target = eligible[r.index];
-      if (!target || typeof r.wavBase64 !== 'string' || r.wavBase64.length < 200) continue;
-      const wavBuf = Buffer.from(r.wavBase64, 'base64');
-      if (wavBuf.byteLength < 1000) continue;
-      await writeFile(target.item.outWav, wavBuf);
-      const dur = opts.probeDuration
-        ? await opts.probeDuration(target.item.outWav)
-        : Number(r.durationSec || 0);
-      if (dur > 0.1) {
-        durations.set(target.origIdx, dur);
+  const BATCH_CHUNK_MAX = 32;
+  for (let offset = 0; offset < eligible.length; offset += BATCH_CHUNK_MAX) {
+    const slice = eligible.slice(offset, offset + BATCH_CHUNK_MAX);
+    try {
+      const res = await fetch(`${baseUrl}/speak-batch`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          items: slice.map((e) => ({ voice: e.item.voice, text: e.spoken })),
+        }),
+        signal: AbortSignal.timeout(opts.timeoutMs ?? 120_000),
+      });
+      if (!res.ok) {
+        if (res.status >= 500 && !opts.url) tripHexTtsCircuitBreaker(`/speak-batch HTTP ${res.status}`);
+        else console.warn(`[hex-tts] /speak-batch HTTP ${res.status}; falling back to per-turn synthesis`);
+        break;
       }
+      const payload = (await res.json()) as {
+        ok?: boolean;
+        results?: Array<{ index: number; wavBase64: string; durationSec?: number }>;
+      };
+      if (!payload?.ok || !Array.isArray(payload.results)) {
+        if (!opts.url) tripHexTtsCircuitBreaker('/speak-batch invalid payload');
+        else console.warn('[hex-tts] /speak-batch invalid payload; falling back to per-turn synthesis');
+        break;
+      }
+      for (const r of payload.results) {
+        const target = slice[r.index];
+        if (!target || typeof r.wavBase64 !== 'string' || r.wavBase64.length < 200) continue;
+        try {
+          const wavBuf = Buffer.from(r.wavBase64, 'base64');
+          if (wavBuf.byteLength < 1000) continue;
+          await writeFile(target.item.outWav, wavBuf);
+          const dur = opts.probeDuration
+            ? await opts.probeDuration(target.item.outWav)
+            : Number(r.durationSec || 0);
+          if (dur > 0.1) {
+            durations.set(target.origIdx, dur);
+          }
+        } catch (itemErr) {
+          console.warn(`[hex-tts] per-item write/probe failed for idx=${target.origIdx}: ${itemErr instanceof Error ? itemErr.message : String(itemErr)}`);
+        }
+      }
+      if (durations.size > 0) hexTtsCircuitOpenUntilMs = 0;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!opts.url) tripHexTtsCircuitBreaker(msg);
+      else console.warn(`[hex-tts] /speak-batch unavailable (${msg}); falling back`);
+      break;
     }
-    if (durations.size > 0) hexTtsCircuitOpenUntilMs = 0;
+  }
+  if (durations.size > 0) {
     console.log(`[hex-tts] batched ${durations.size}/${eligible.length} turns on hex GPU ($0/mo)`);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (!opts.url) tripHexTtsCircuitBreaker(msg);
-    else console.warn(`[hex-tts] /speak-batch unavailable (${msg}); falling back`);
   }
   return durations;
 }

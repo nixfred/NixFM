@@ -1512,7 +1512,8 @@
     grid-template-rows: minmax(0, 1fr) !important;
     gap: 0;
   }
-  body.perf-embed .perf-topbar {
+  body.perf-embed .perf-topbar,
+  body.perf-embed .perf-mob-foot {
     display: none !important;
   }
   .perf-topbar {
@@ -4258,7 +4259,9 @@ function drawViz() {
     }
   }
 }
-drawViz();
+if (!isPerfEmbed) {
+  drawViz();
+}
 
 // === TABS & LIVE LISTENER CHAT ===
 let activeTab = 'onair';
@@ -5548,9 +5551,10 @@ async function refreshPerfCockpit() {
     // Multistream Heartbeat (read-only YT / X / HLS telemetry pushed from larry)
     const ms = d.multistream;
     if (ms) {
+      const ytPhase = String(ms.youtube?.phase || '').toLowerCase();
       const ytMb = Math.round(Number(ms.youtube?.bytesAcked || 0) / 1048576);
       const ytEl = document.getElementById('msYtVal');
-      if (ytEl) ytEl.textContent = ms.youtube?.active ? `${String(ms.youtube.phase || 'LIVE').toUpperCase()} · ${ytMb} MB` : 'OFFLINE';
+      if (ytEl) ytEl.textContent = ytPhase === 'disabled' ? 'DISABLED' : (ms.youtube?.active ? `${ytPhase.toUpperCase() || 'LIVE'} · ${ytMb} MB` : 'OFFLINE');
       const xEl = document.getElementById('msXVal');
       if (xEl) xEl.textContent = ms.xLive?.active ? String(ms.xLive.phase || 'LIVE').toUpperCase() : 'OFFLINE';
       const c1El = document.getElementById('msCh1Val');
@@ -5571,13 +5575,24 @@ function openPerfCockpit() {
   perfOverlay.classList.add('open');
   refreshPerfCockpit();
   if (!perfTimer) perfTimer = setInterval(refreshPerfCockpit, 2500);
-  if (!wasOpen) {
+  if (!wasOpen && !isPerfEmbed) {
     try {
       history.pushState({ nixfmPerf: true }, '');
       perfHistoryPushed = true;
     } catch {}
   }
 }
+
+window.addEventListener('message', (ev) => {
+  if (!isPerfEmbed || ev.origin !== window.location.origin) return;
+  const tp = ev.data?.type;
+  if (tp === 'nixfm-perf-pause') {
+    if (perfTimer) { clearInterval(perfTimer); perfTimer = null; }
+  } else if (tp === 'nixfm-perf-resume') {
+    refreshPerfCockpit();
+    if (!perfTimer) perfTimer = setInterval(refreshPerfCockpit, 2500);
+  }
+});
 
 function closePerfCockpit(fromPopState = false) {
   if (isPerfEmbed && window.parent !== window) {
@@ -8116,33 +8131,37 @@ function syncTranscriptHighlight() {
   });
 }
 
-loadCast().then(() => {
-  pollNowPlaying();
-  setInterval(pollNowPlaying, isTvMode ? 1000 : 3000);
-  setInterval(syncTranscriptHighlight, 150);
-  const qp = new URLSearchParams(location.search);
-  const wantTab = qp.get('tab');
-  if (wantTab && ['onair', 'chat', 'listeners', 'crew', 'upnext'].includes(wantTab)) setTab(wantTab);
-  // Keep Ask Larry placeholder crisp and unclipped on narrow phone screens
-  const syncMobilePlaceholders = () => {
-    const inp = document.getElementById('askInput');
-    if (!inp || isBossViewer) return;
-    inp.placeholder = window.matchMedia('(max-width: 920px)').matches
-      ? 'Ask Larry on air...'
-      : "Ask Larry or the crew a question (or drop an X link if you're Fred)...";
-  };
-  syncMobilePlaceholders();
-  window.addEventListener('resize', syncMobilePlaceholders);
-  const wantCast = qp.get('cast');
-  if (wantCast) openCastDossier(wantCast);
-  if (qp.get('hud') === '1' || location.pathname.replace(/\/+$/, '') === '/performance') openPerfCockpit();
-  if (qp.get('library') === '1') openLibraryCockpit();
-  if (/\bTesla\/|TESLA_AUTO_|\bQtCarBrowser\b|\bTeslaCar\b/i.test(navigator.userAgent || '') ||
-      (/Linux x86_64/i.test(navigator.userAgent || '') && (Number(navigator.maxTouchPoints || 0) > 0 || (Number(window.devicePixelRatio || 1) > 1.505 && Number(window.devicePixelRatio || 1) < 1.56) || window.innerWidth <= 1020))) {
-    const trb = document.getElementById('teslaReturnBtn');
-    if (trb) trb.style.display = '';
-  }
-});
+if (isPerfEmbed) {
+  openPerfCockpit();
+} else {
+  loadCast().then(() => {
+    pollNowPlaying();
+    setInterval(pollNowPlaying, isTvMode ? 1000 : 3000);
+    setInterval(syncTranscriptHighlight, 150);
+    const qp = new URLSearchParams(location.search);
+    const wantTab = qp.get('tab');
+    if (wantTab && ['onair', 'chat', 'listeners', 'crew', 'upnext'].includes(wantTab)) setTab(wantTab);
+    // Keep Ask Larry placeholder crisp and unclipped on narrow phone screens
+    const syncMobilePlaceholders = () => {
+      const inp = document.getElementById('askInput');
+      if (!inp || isBossViewer) return;
+      inp.placeholder = window.matchMedia('(max-width: 920px)').matches
+        ? 'Ask Larry on air...'
+        : "Ask Larry or the crew a question (or drop an X link if you're Fred)...";
+    };
+    syncMobilePlaceholders();
+    window.addEventListener('resize', syncMobilePlaceholders);
+    const wantCast = qp.get('cast');
+    if (wantCast) openCastDossier(wantCast);
+    if (qp.get('hud') === '1' || location.pathname.replace(/\/+$/, '') === '/performance') openPerfCockpit();
+    if (qp.get('library') === '1') openLibraryCockpit();
+    if (/\bTesla\/|TESLA_AUTO_|\bQtCarBrowser\b|\bTeslaCar\b/i.test(navigator.userAgent || '') ||
+        (/Linux x86_64/i.test(navigator.userAgent || '') && (Number(navigator.maxTouchPoints || 0) > 0 || (Number(window.devicePixelRatio || 1) > 1.505 && Number(window.devicePixelRatio || 1) < 1.56) || window.innerWidth <= 1020))) {
+      const trb = document.getElementById('teslaReturnBtn');
+      if (trb) trb.style.display = '';
+    }
+  });
+}
 
 // Edge Maintenance & Live Reboot Countdown Poller (keeps existing web + ?tv=1 YT/X viewers informed during VM reboots AND modem swaps!)
 (function () {

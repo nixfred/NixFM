@@ -385,7 +385,6 @@ function buildMaintenanceHtml(env, { preview = false, reason = "failover", origi
       <div class="actions">
         <button type="button" class="btn" id="checkBtn">Check Now</button>
         <a class="btn x-pill" href="https://x.com/NixFred" target="_blank" rel="noopener noreferrer">@NixFred on X</a>
-        <a class="btn" href="https://www.youtube.com/@nixfred/live" target="_blank" rel="noopener noreferrer">YouTube Live</a>
       </div>
     </div>
   </main>
@@ -561,6 +560,10 @@ export default {
     }
 
     if (mode === "force" || mode === "on" || mode === "maintenance") {
+      // Keep live CT 131 standby Icecast mounts & edge status readable even in force-maintenance mode
+      if (pathname === "/stream.mp3" || pathname === "/omarchy.mp3" || pathname === "/edge/status.json") {
+        return fetch(request);
+      }
       return buildMaintenanceResponse(request, env, pathname, {
         preview: false,
         reason: "force",

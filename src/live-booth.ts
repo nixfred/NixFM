@@ -219,6 +219,7 @@ export class LiveBoothManager {
   private readonly audioBridgeReady: boolean;
   private state: PersistedBoothState = emptyState();
   private persistChain: Promise<void> = Promise.resolve();
+  private audioDisconnectedAtMs: number | null = null;
 
   constructor(cfg: LiveBoothConfig) {
     this.statePath = join(cfg.stateDir, 'live-booth-state.json');
@@ -238,12 +239,19 @@ export class LiveBoothManager {
         this.state = {
           ...base,
           ...parsed,
+          // A newly started server process has zero live audio WebSocket/FFmpeg bridge yet!
+          // Never inherit stale audioIngestConnected=true across restarts or phase='live' can stick forever.
+          audioIngestConnected: false,
+          videoActive: false,
           tvCamDelayMs: clampSyncDelayMs(parsed.tvCamDelayMs, base.tvCamDelayMs),
           webCamDelayMs: clampSyncDelayMs(parsed.webCamDelayMs, base.webCamDelayMs),
           recentSessions: Array.isArray(parsed.recentSessions)
             ? parsed.recentSessions.slice(0, MAX_HISTORY_ENTRIES)
             : [],
         };
+        if (this.state.phase === 'live' && this.audioBridgeReady) {
+          this.audioDisconnectedAtMs = this.state.lastHeartbeatMs ?? nowMs;
+        }
       }
     } catch {
       this.state = emptyState();
@@ -289,6 +297,7 @@ export class LiveBoothManager {
     const hist = keepHistory ? this.state.recentSessions : [];
     const tvDelay = this.state.tvCamDelayMs;
     const webDelay = this.state.webCamDelayMs;
+    this.audioDisconnectedAtMs = null;
     this.state = { ...emptyState(tvDelay, webDelay), recentSessions: hist };
   }
 
@@ -313,8 +322,17 @@ export class LiveBoothManager {
         changed = true;
       }
     } else if (s.phase === 'live') {
-      if (!s.audioIngestConnected && s.lastHeartbeatMs && nowMs - s.lastHeartbeatMs > this.heartbeatTimeoutMs) {
-        this.archiveSession(nowMs, 'heartbeat-timeout');
+      const hbTimedOut = Boolean(
+        !s.audioIngestConnected && s.lastHeartbeatMs && nowMs - s.lastHeartbeatMs > this.heartbeatTimeoutMs,
+      );
+      const audioTimedOut = Boolean(
+        this.audioBridgeReady &&
+          !s.audioIngestConnected &&
+          this.audioDisconnectedAtMs !== null &&
+          nowMs - this.audioDisconnectedAtMs > this.heartbeatTimeoutMs,
+      );
+      if (hbTimedOut || audioTimedOut) {
+        this.archiveSession(nowMs, hbTimedOut ? 'heartbeat-timeout' : 'audio-timeout');
         this.resetToIdle();
         changed = true;
       }
@@ -473,7 +491,13 @@ export class LiveBoothManager {
       this.state.peakDb = Math.max(-96, Math.min(0, Number(opts.peakDb.toFixed(1))));
     }
     if (typeof opts.audioIngestConnected === 'boolean' && this.audioBridgeReady) {
+      const wasConnected = this.state.audioIngestConnected;
       this.state.audioIngestConnected = opts.audioIngestConnected;
+      if (opts.audioIngestConnected) {
+        this.audioDisconnectedAtMs = null;
+      } else if (wasConnected || this.audioDisconnectedAtMs === null) {
+        this.audioDisconnectedAtMs = nowMs;
+      }
     }
     // Check if countdown crossed 0 on this tick
     this.reconcile(nowMs);
@@ -574,11 +598,14 @@ export class LiveBoothManager {
     this.reconcile(nowMs);
     this.state.audioIngestConnected = Boolean(connected);
     if (connected) {
+      this.audioDisconnectedAtMs = null;
       this.state.lastHeartbeatMs = nowMs;
       if (this.state.phase === 'countdown') {
         this.state.phase = 'live';
         this.state.liveStartedAtMs = nowMs;
       }
+    } else if (this.state.phase === 'live' && this.audioDisconnectedAtMs === null) {
+      this.audioDisconnectedAtMs = nowMs;
     }
     this.queuePersist();
     return this.getPublicState(nowMs);

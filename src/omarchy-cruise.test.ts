@@ -266,6 +266,12 @@ describe('The Omarchy World Cruise 2.0 (5 Big Arcs, 12 Parody Celebs, Exact IANA
       ),
     ).toBe('Hey Fred, tell Eleni how that screenshot tool works, Fred!');
 
+    // Guard PRESERVES comma-separated crew roll-calls (never clones "Fred, Fred, Fred"!)
+    const crewList = 'Maya, Marcus, Stuart, and Anna are all still on Deck 12.';
+    expect(
+      guardCruiseSpeakerIdentity(crewList, 'Devon', 'Fred', 'Vera', ['Devon', 'Fred']),
+    ).toBe(crewList);
+
     // Guard PRESERVES genuine distant-Larry Atlanta roasts when Larry is not on mic
     const distantRoast = 'I would never do that, Larry, but I feel bad you are stuck guarding hex in Atlanta.';
     expect(

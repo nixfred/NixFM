@@ -1635,7 +1635,7 @@ if (dlMp4Btn) {
 }
 async function pollLiveBanner() {
   try {
-    const r = await fetch('/api/now-playing', { cache: 'no-store' });
+    const r = await fetch('/api/now-playing?passive=1', { cache: 'no-store' });
     if (!r.ok) return;
     const d = await r.json();
     const el = document.getElementById('liveNowTitle');

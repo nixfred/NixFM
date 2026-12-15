@@ -508,23 +508,33 @@ export class OmarchyCruiseScheduler {
     }
 
     const activePort = this.getCurrentPort();
-    const clock = getCruiseClockContext(now, activePort);
     const recentGimmicks = new Set(this.state.recentCallbacks.slice(-2).map((c) => c.gimmickType));
     const recentArcs = new Set(this.state.recentCallbacks.slice(-2).map((c) => c.arcTitle));
+    const portClockCache = new Map<string, CruiseClockContext>();
+    const clockForPort = (portId: string): CruiseClockContext => {
+      let c = portClockCache.get(portId);
+      if (!c) {
+        c = getCruiseClockContext(now, PORT_BY_ID.get(portId) || activePort);
+        portClockCache.set(portId, c);
+      }
+      return c;
+    };
 
     const scoreEpisode = (ep: CruiseEpisodeSpec): number => {
+      const candClock = clockForPort(ep.portId);
       let score = 0;
       if (preferredFormat && ep.format === preferredFormat) score += 200;
-      if (ep.portId === activePort.id) score += 45;
-      // Match EITHER Atlanta ET slot OR real geographic port local time slot!
-      if (ep.timeSlot === clock.etSlot) score += 55;
-      if (ep.timeSlot === clock.portLocalSlot) score += 35;
-      if (clock.isLateNight && (ep.format === 'overserved-night' || ep.format === 'deck-party')) score += 45;
+      // Keep the ship docked at activePort until that port's episodes are finished (no off-port teleports)
+      if (ep.portId === activePort.id) score += 140;
+      // Match EITHER Atlanta ET slot OR that candidate port's real geographic local time slot!
+      if (ep.timeSlot === candClock.etSlot) score += 55;
+      if (ep.timeSlot === candClock.portLocalSlot) score += 35;
+      if (candClock.isLateNight && (ep.format === 'overserved-night' || ep.format === 'deck-party')) score += 45;
       if (this.state.lastFormat && ep.format !== this.state.lastFormat) score += 28;
       // Keep back-to-back segments rotating across distinct gimmick categories and story arcs!
       if (recentGimmicks.has(ep.gimmickType)) score -= 34;
       if (ep.storyArcTitle && recentArcs.has(ep.storyArcTitle)) score -= 26;
-      if (!clock.isLateNight && !clock.isPortLateNight && ep.format === 'overserved-night') score -= 80;
+      if (!candClock.isLateNight && !candClock.isPortLateNight && ep.format === 'overserved-night') score -= 80;
       score += Math.max(0, 10 - (ep.epNum % 10)) * 0.2;
       return score;
     };
@@ -817,7 +827,7 @@ ${opts.newsBrief.facts.slice(0, 4).map((f) => `  * ${f}`).join('\n')}
 
 CAST ON MIC (ONLY THESE SPEAKERS ARE PRESENT — ADDRESS EACH OTHER BY THEIR EXACT NAME BELOW!):
 ${castRoster}
-- HARD SPEAKER-IDENTITY RULE: There are ONLY ${onMicNames.length} voices on mic right now: ${onMicNames.join(', ')}. ABSENT HOSTS NOT ON MIC: ${absentStudioHosts.join(', ')}. NEVER address ANY absent host as if they are sitting here or interrupting! NEVER call ${castLines.slot2.name} "Larry", ${castLines.slot1.name}, or ANY absent host's name! ${castLines.slot1.name} speaks ONLY on ${castLines.slot1.tag}: lines and addresses ${castLines.slot2.name} as "${castLines.slot2.name}". ${castLines.slot2.name} speaks ONLY on ${castLines.slot2.tag}: lines and addresses ${castLines.slot1.name} as "${castLines.slot1.name}".
+- HARD SPEAKER-IDENTITY RULE: There are ONLY ${onMicNames.length} voices on mic right now: ${onMicNames.join(', ')}. ABSENT HOSTS NOT ON MIC: ${absentStudioHosts.join(', ')}. NEVER address ANY absent host as if they are sitting here or interrupting! NEVER call ${castLines.slot2.name} ${larryIsOnMic ? `${castLines.slot1.name}` : `"Larry", ${castLines.slot1.name}`}, or ANY absent host's name! ${castLines.slot1.name} speaks ONLY on ${castLines.slot1.tag}: lines and addresses ${castLines.slot2.name} as "${castLines.slot2.name}". ${castLines.slot2.name} speaks ONLY on ${castLines.slot2.tag}: lines and addresses ${castLines.slot1.name} as "${castLines.slot1.name}".
 ${fredBlock}
 SERIES BIBLE & LIVE WORLD STATE (HARD CANONICAL TRUTH — NEVER CONTRADICT!):
 - FRED NIX IS ON THE CRUISE SHIP: Fred Nix is RIGHT ON BOARD THE SS OMARCHY sailing around the world with all 8 human NIX/FM hosts (Maya, Marcus, Stuart, Anna, Devon, Vera, Claire, Nora)! NEVER say Fred stayed back in Atlanta, NEVER say "Larry and Fred in Atlanta", NEVER say "tell Fred back home"! ONLY FURIOUS LARRY got left behind ALL ALONE in Atlanta guarding hex and Proxmox VM 105!
@@ -974,17 +984,35 @@ export function guardCruiseSpeakerIdentity(
     out = out.replace(repRe, target);
   }
 
+  const allHostAlt = ['Larry', 'Fred', ...CORE_HUMAN_HOST_FIRST_NAMES].map(esc).join('|');
+  const crewListNeighborBeforeRe = new RegExp(`\\b(?:${allHostAlt})\\s*,\\s*$`, 'i');
+  const crewListNeighborAfterRe = new RegExp(`^\\s*,\\s*(?:(?:and|or)\\s+)?(?:${allHostAlt})\\b`, 'i');
+
   const replaceVocative = (sourceName: string, targetName: string) => {
     const sn = esc(sourceName);
     // Trailing or mid-sentence vocative: ", Name," / ", Name." / ", Name!" / ", Name?"
-    out = out.replace(new RegExp(`(,\\s*)${sn}(?=\\s*[,!.?]|$)`, 'gi'), `$1${targetName}`);
+    // Skip comma-separated crew roll-calls like "Maya, Marcus, Stuart, and Anna"!
+    out = out.replace(new RegExp(`(,\\s*)${sn}(?=\\s*[,!.?]|$)`, 'gi'), (full, prefix: string, offset: number, whole: string) => {
+      const before = whole.slice(Math.max(0, offset - 28), offset + prefix.length);
+      const after = whole.slice(offset + full.length, offset + full.length + 28);
+      if (crewListNeighborBeforeRe.test(before) || crewListNeighborAfterRe.test(after)) {
+        return full;
+      }
+      return `${prefix}${targetName}`;
+    });
     // Leading vocative: "Name, ..." / "Hey Name," / "Listen Name," / "Wait Name," / "Come on Name,"
     out = out.replace(
       new RegExp(
         `(^|[.!?]\\s+)((?:hey|listen|wait|look|come on|alright|okay|seriously|honestly|relax|trust me|oh|well|yeah|no|thanks|right)\\s+)?${sn}(,\\s*)`,
         'gi',
       ),
-      `$1$2${targetName}$3`,
+      (full, lead: string, interj: string | undefined, comma: string, offset: number, whole: string) => {
+        const after = whole.slice(offset + full.length, offset + full.length + 24);
+        if (!interj && new RegExp(`^(?:(?:and|or)\\s+)?(?:${allHostAlt})\\b`, 'i').test(after)) {
+          return full;
+        }
+        return `${lead}${interj || ''}${targetName}${comma}`;
+      },
     );
   };
 
@@ -1064,10 +1092,12 @@ export async function buildOmarchyCruiseSegment(
     return first ? { name: first.name, voice: first.voice } : { name: 'Devon', voice: 'paul' };
   };
 
-  // Permanent Team Member Fred Nix (ElevenLabs v4): automatically joins EVERY 3rd segment aboard the ship
+  // Permanent Team Member Fred Nix: automatically joins EVERY other segment aboard the ship
   // ALWAYS cast as primary co-lead (never buried as a minor cameo!) so Fred owns 45-55% of his episodes!
+  // On 2-guest beginner-vs-expert showdowns (OC-181..200), defer Fred by 1 episode so neither guest is dropped.
   let includeFred = false;
-  if (deps.fredCrewScheduler) {
+  const isTwoGuestShowdown = rawEp.format === 'beginner-vs-expert' && Boolean(rawEp.guestName && rawEp.guestAccentVoice?.includes('|'));
+  if (deps.fredCrewScheduler && !isTwoGuestShowdown) {
     await deps.fredCrewScheduler.load();
     includeFred = deps.fredCrewScheduler.isCrewDropDue();
   }
@@ -1173,11 +1203,16 @@ export async function buildOmarchyCruiseSegment(
   );
 
   const hostList = [slot1.name, slot2.name, ...(slot3 ? [slot3.name] : [])];
+  const castHasLarry = hostList.some((n) => (n.trim().split(/\s+/)[0] || '').toLowerCase() === 'larry');
+  const beatGimmickCue =
+    ep.gimmickType === 'angry-larry-hijack' && !castHasLarry
+      ? `SHIP JUMBOTRON PRANK FROM ATLANTA: Angry Larry is NOT on the mic — instead he remotely flashes a petty green gecko banner on the Deck 12 Jumbotron mocking their ${port.city} paradise.`
+      : ep.gimmickCue;
   const beatSheet = await planSegmentBeatSheet({
     format: 'talk',
     title: ep.title,
     hosts: hostList,
-    angle: `${ep.premise} Local time: ${clock.portLocalLabel}. Weather: ${weather.spokenSummary}. Gimmick: ${ep.gimmickCue}`,
+    angle: `${ep.premise} Local time: ${clock.portLocalLabel}. Weather: ${weather.spokenSummary}. Gimmick: ${beatGimmickCue}`,
     facts: [
       `Location: ${ep.deckLocation} in ${port.city}, ${port.country}. Weather: ${weather.spokenSummary}.`,
       `Story Arc (${ep.storyArcTitle}): ${ep.storyArcMilestone}`,
@@ -1399,11 +1434,25 @@ export async function buildOmarchyCruiseSegment(
           '-af', boothAf,
           normWav,
         ]);
+        let finalTurnWav = nr.code === 0 ? normWav : '';
+        if (!finalTurnWav) {
+          // Never push raw 24kHz mono into 44.1kHz stereo concat.txt — attempt resample-only fallback first
+          const fb = await deps.runCmd([
+            'ffmpeg', '-y', '-i', wavPath,
+            '-af', 'aresample=44100,aformat=sample_fmts=s16:channel_layouts=stereo',
+            normWav,
+          ]);
+          if (fb.code === 0) finalTurnWav = normWav;
+        }
+        if (!finalTurnWav) {
+          console.warn(`[omarchy-cruise] Skipping turn ${item.turn.name}: resample to 44.1kHz stereo failed`);
+          continue;
+        }
         if (wavPieces.length > 0 && hasGapWav) {
           wavPieces.push(gapWav);
           cursorSec += TURN_GAP_SEC;
         }
-        wavPieces.push(nr.code === 0 ? normWav : wavPath);
+        wavPieces.push(finalTurnWav);
         timeline.push({
           speaker: item.turn.speaker,
           name: item.turn.name,

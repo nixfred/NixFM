@@ -1,21 +1,32 @@
 #!/usr/bin/env bash
 # NIX/FM Zero-Extra-CPU Fault-Isolated Multistream Primary Encoder
-# Encodes 1280x720@24fps Chromium ?tv=1 + Icecast MP3 ONCE, then fans out ONLY over reliable
-# localhost UDP (onfail=ignore) so NO external RTMP blip can ever kill Chromium, libx264, X Live, or HLS:
-#   - Loopback UDP :19350 -> Dedicated YouTube Live zero-copy RTMP pusher (auto-reconnects independently)
+# Encodes 1280x720@15fps (1200k video + 128k AAC) Chromium ?tv=1 + Icecast MP3 ONCE, then fans out
+# ONLY over reliable localhost UDP (onfail=ignore) so NO external RTMP blip can ever kill Chromium,
+# libx264, X Live, or HLS:
+#   - Loopback UDP :19350 -> Dedicated YouTube Live zero-copy RTMP pusher (only when YOUTUBE_LIVE_ENABLED=1)
 #   - Loopback UDP :19351 -> X Live zero-copy remuxer (nixfm-x-live.service)
 #   - Loopback UDP :19352 -> Twitch zero-copy slot (reserved, dedicated)
 #   - Loopback UDP :19353 -> CH 1 Live HLS segmenter (nixfm-ch1-hls.service, dedicated)
 set -euo pipefail
 
-: "${YOUTUBE_RTMP_URL:?missing YOUTUBE_RTMP_URL}"
-: "${YOUTUBE_STREAM_KEY:?missing YOUTUBE_STREAM_KEY}"
+: "${YOUTUBE_LIVE_ENABLED:=0}"
+: "${YOUTUBE_RTMP_URL:=}"
+: "${YOUTUBE_STREAM_KEY:=}"
+if [[ "$YOUTUBE_LIVE_ENABLED" == "1" ]]; then
+  : "${YOUTUBE_RTMP_URL:?missing YOUTUBE_RTMP_URL}"
+  : "${YOUTUBE_STREAM_KEY:?missing YOUTUBE_STREAM_KEY}"
+fi
 : "${NIXFM_TV_URL:=http://10.0.0.47:7700/?tv=1}"
 : "${NIXFM_AUDIO_URL:=http://10.0.0.47:8000/stream.mp3}"
 : "${YT_LOCAL_UDP_PORT:=19350}"
 : "${X_LOCAL_UDP_PORT:=19351}"
 : "${TWITCH_LOCAL_UDP_PORT:=19352}"
 : "${CH1_HLS_UDP_PORT:=19353}"
+: "${VIDEO_FPS:=15}"
+: "${VIDEO_BITRATE:=1200k}"
+: "${VIDEO_MAXRATE:=1500k}"
+: "${VIDEO_BUFSIZE:=3000k}"
+: "${VIDEO_GOP:=30}"
 
 STATE_DIR="/var/lib/nixfm-multistream"
 YT_STATE_FILE="${STATE_DIR}/yt-live-state.json"
@@ -125,21 +136,26 @@ yt_push_loop() {
   done
 }
 
-yt_push_loop &
-YT_LOOP_PID=$!
+TEE_TARGET=""
+if [[ "$YOUTUBE_LIVE_ENABLED" == "1" ]]; then
+  yt_push_loop &
+  YT_LOOP_PID=$!
+  TEE_TARGET="[f=mpegts:mpegts_flags=+resend_headers:bsfs/v=h264_mp4toannexb:onfail=ignore]udp://127.0.0.1:${YT_LOCAL_UDP_PORT}?pkt_size=1316|"
+else
+  write_yt_state "disabled" "YouTube Live disabled by operator (X Live + CH1 HLS active)"
+fi
 
-TEE_TARGET="[f=mpegts:mpegts_flags=+resend_headers:bsfs/v=h264_mp4toannexb:onfail=ignore]udp://127.0.0.1:${YT_LOCAL_UDP_PORT}?pkt_size=1316"
-TEE_TARGET="${TEE_TARGET}|[f=mpegts:mpegts_flags=+resend_headers:bsfs/v=h264_mp4toannexb:onfail=ignore]udp://127.0.0.1:${X_LOCAL_UDP_PORT}?pkt_size=1316"
+TEE_TARGET="${TEE_TARGET}[f=mpegts:mpegts_flags=+resend_headers:bsfs/v=h264_mp4toannexb:onfail=ignore]udp://127.0.0.1:${X_LOCAL_UDP_PORT}?pkt_size=1316"
 TEE_TARGET="${TEE_TARGET}|[f=mpegts:mpegts_flags=+resend_headers:bsfs/v=h264_mp4toannexb:onfail=ignore]udp://127.0.0.1:${TWITCH_LOCAL_UDP_PORT}?pkt_size=1316"
 TEE_TARGET="${TEE_TARGET}|[f=mpegts:mpegts_flags=+resend_headers:bsfs/v=h264_mp4toannexb:onfail=ignore]udp://127.0.0.1:${CH1_HLS_UDP_PORT}?pkt_size=1316"
 
-echo "[nixfm-youtube] Fault-isolated single-encode 1280x720@24fps -> UDP fanout (:${YT_LOCAL_UDP_PORT} YT, :${X_LOCAL_UDP_PORT} X, :${TWITCH_LOCAL_UDP_PORT} Twitch, :${CH1_HLS_UDP_PORT} CH1-HLS)"
+echo "[nixfm-youtube] Fault-isolated single-encode 1280x720@${VIDEO_FPS}fps ${VIDEO_BITRATE} -> UDP fanout (YT=${YOUTUBE_LIVE_ENABLED}, :${X_LOCAL_UDP_PORT} X, :${TWITCH_LOCAL_UDP_PORT} Twitch, :${CH1_HLS_UDP_PORT} CH1-HLS)"
 ffmpeg -hide_banner -loglevel warning -nostats \
-  -thread_queue_size 512 -f x11grab -framerate 24 -video_size 1280x720 -draw_mouse 0 -i "${DISP}.0+0,0" \
+  -thread_queue_size 512 -f x11grab -framerate "$VIDEO_FPS" -video_size 1280x720 -draw_mouse 0 -i "${DISP}.0+0,0" \
   -thread_queue_size 1024 -reconnect 1 -reconnect_streamed 1 -reconnect_delay_max 5 -i "$NIXFM_AUDIO_URL" \
   -map 0:v:0 -map 1:a:0 \
-  -c:v libx264 -preset veryfast -tune zerolatency -b:v 2500k -maxrate 3000k -bufsize 6000k \
-  -g 48 -keyint_min 48 -sc_threshold 0 -pix_fmt yuv420p -flags +global_header \
+  -c:v libx264 -preset veryfast -tune zerolatency -b:v "$VIDEO_BITRATE" -maxrate "$VIDEO_MAXRATE" -bufsize "$VIDEO_BUFSIZE" \
+  -g "$VIDEO_GOP" -keyint_min "$VIDEO_GOP" -sc_threshold 0 -pix_fmt yuv420p -flags +global_header \
   -c:a aac -b:a 128k -ar 44100 -ac 2 \
   -f tee "$TEE_TARGET" &
 FFMPEG_PID=$!

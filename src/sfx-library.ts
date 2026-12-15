@@ -1004,7 +1004,7 @@ export const SFX_CATALOG: Record<SfxKind, SfxSpec> = {
       af:
         'bandpass=f=2600:width_type=h:w=3400,' +
         "volume='if(between(t,0.05,0.08),1.2,if(between(t,0.26,0.28),0.95,0.22*sin(PI*t/0.56)))':eval=frame," +
-        DEFAULT_LIMITER,
+        `volume=+8dB,${DEFAULT_LIMITER}`,
     },
   },
 
@@ -1255,7 +1255,7 @@ export const SFX_CATALOG: Record<SfxKind, SfxSpec> = {
       af:
         'highpass=f=2200,lowpass=f=7200,' +
         "volume='sin(PI*t/0.58)*sin(PI*t/0.58)':eval=frame," +
-        `volume=-8dB,${DEFAULT_LIMITER}`,
+        DEFAULT_LIMITER,
     },
   },
   SUB_THUMP_CLEAN: {

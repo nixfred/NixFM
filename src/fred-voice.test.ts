@@ -31,7 +31,8 @@ describe('Fred Nix Permanent Every-3-Segments ElevenLabs v4 Voice & All-200 Ship
     expect(FRED_CLOSE_MIC_MASTER_AF).toContain('start_threshold=-52dB');
     expect(FRED_CLOSE_MIC_MASTER_AF).toContain('apad=pad_dur=0.14');
     expect(isFredVoiceEnabled({ ELEVENLABS_API_KEY: 'sk_test_123' })).toBe(true);
-    expect(isFredVoiceEnabled({ ELEVENLABS_API_KEY: '' })).toBe(false);
+    expect(isFredVoiceEnabled({ ELEVENLABS_API_KEY: '', HEX_TTS_ENABLED: '1' })).toBe(true);
+    expect(isFredVoiceEnabled({ ELEVENLABS_API_KEY: '', HEX_TTS_ENABLED: '0' })).toBe(false);
     expect(isFredVoiceEnabled({ ELEVENLABS_API_KEY: 'sk_test_123', FRED_CREW_ENABLED: '0' })).toBe(false);
 
     expect(isQuestionAddressedToFred('Hey Fred, what GPU runs on hex?')).toBe(true);

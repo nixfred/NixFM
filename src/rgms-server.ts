@@ -128,7 +128,12 @@ Bun.serve({
     }
 
     if (path.startsWith('/v1/segments/') && req.method === 'GET') {
-      const segId = decodeURIComponent(path.slice('/v1/segments/'.length));
+      let segId = '';
+      try {
+        segId = decodeURIComponent(path.slice('/v1/segments/'.length));
+      } catch {
+        return Response.json({ ok: false, error: 'Invalid segment id encoding' }, { status: 400 });
+      }
       const seg = store.getSegmentById(segId);
       if (!seg) return Response.json({ ok: false, error: 'Segment not found' }, { status: 404 });
       return Response.json({ ok: true, segment: seg });

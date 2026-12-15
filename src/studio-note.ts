@@ -49,10 +49,12 @@ export function extractXHandlesFromText(text: string): string[] {
 }
 
 export function shouldSkipDuplicateStudioNoteReadout(
-  prevActive: Pick<StudioBannerRecord, 'text'> | null | undefined,
+  prevActive: Pick<StudioBannerRecord, 'text' | 'readOnAir'> | null | undefined,
   newText: string,
 ): boolean {
   if (!prevActive?.text) return false;
+  // If the previous banner was silent (Banner Only), upgrading the same note to Hosts Comment MUST read on air!
+  if (prevActive.readOnAir === false) return false;
   return prevActive.text.trim().toLowerCase() === String(newText || '').trim().toLowerCase();
 }
 

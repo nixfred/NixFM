@@ -282,7 +282,9 @@ export function sanitizeFredSpokenLine(raw: string): string {
 export function isFredVoiceEnabled(env: Record<string, string | undefined> = process.env): boolean {
   const toggle = String(env.FRED_CREW_ENABLED ?? '1').trim().toLowerCase();
   if (toggle === '0' || toggle === 'false' || toggle === 'off' || toggle === 'no') return false;
-  return Boolean((env.ELEVENLABS_API_KEY || '').trim());
+  const hexRaw = String(env.HEX_TTS_ENABLED ?? '1').trim().toLowerCase();
+  const hexOn = hexRaw !== '0' && hexRaw !== 'false' && hexRaw !== 'off';
+  return hexOn || Boolean((env.ELEVENLABS_API_KEY || '').trim());
 }
 
 export function isFredVoice(voice: string): boolean {

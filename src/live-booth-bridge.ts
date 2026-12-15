@@ -114,7 +114,7 @@ export function buildLiveBoothFfmpegArgs(opts: {
 }): string[] {
   const sr = Math.max(16000, Math.min(96000, Math.round(opts.sampleRate || 48000)));
   const dspFilter =
-    'highpass=f=75,lowpass=f=15000,acompressor=threshold=-20dB:ratio=3.2:attack=10:release=120:makeup=4.5,alimiter=limit=0.89:attack=3:release=40';
+    'highpass=f=75,lowpass=f=15000,acompressor=threshold=-20dB:ratio=3.2:attack=10:release=120:makeup=1.5,alimiter=limit=0.72:attack=3:release=40';
 
   const args: string[] = [
     'ffmpeg',
@@ -270,17 +270,33 @@ async function waitProcExit(proc: ReturnType<typeof Bun.spawn>, timeoutMs = 6_00
         proc.stdin.end();
       } catch {}
     }
-    await Promise.race([
-      proc.exited,
-      new Promise<void>((resolve) =>
-        setTimeout(() => {
-          try {
-            proc.kill('SIGTERM');
-          } catch {}
-          resolve();
-        }, timeoutMs),
-      ),
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const exitedCleanly = await Promise.race([
+      proc.exited.then(() => true),
+      new Promise<boolean>((resolve) => {
+        timer = setTimeout(() => resolve(false), timeoutMs);
+      }),
     ]);
+    if (timer) clearTimeout(timer);
+    if (!exitedCleanly) {
+      try {
+        proc.kill('SIGTERM');
+      } catch {}
+      let killTimer: ReturnType<typeof setTimeout> | null = null;
+      const exitedAfterTerm = await Promise.race([
+        proc.exited.then(() => true),
+        new Promise<boolean>((resolve) => {
+          killTimer = setTimeout(() => resolve(false), 1_500);
+        }),
+      ]);
+      if (killTimer) clearTimeout(killTimer);
+      if (!exitedAfterTerm) {
+        try {
+          proc.kill('SIGKILL');
+        } catch {}
+        await Promise.race([proc.exited, new Promise<void>((r) => setTimeout(r, 500))]);
+      }
+    }
   } catch {}
 }
 

@@ -144,8 +144,9 @@ describe('studio-note', () => {
     expect(farFuture!.text).toBe(pinnedRec.text);
   });
 
-  test('shouldSkipDuplicateStudioNoteReadout detects same text case-insensitively', () => {
+  test('shouldSkipDuplicateStudioNoteReadout detects same text case-insensitively and allows silent-to-on-air upgrade', () => {
     expect(shouldSkipDuplicateStudioNoteReadout({ text: 'Back in 15 mins!' }, '  back in 15 mins! ')).toBe(true);
+    expect(shouldSkipDuplicateStudioNoteReadout({ text: 'Back in 15 mins!', readOnAir: false }, 'Back in 15 mins!')).toBe(false);
     expect(shouldSkipDuplicateStudioNoteReadout({ text: 'Back in 15 mins!' }, 'Back in 5 mins!')).toBe(false);
     expect(shouldSkipDuplicateStudioNoteReadout(null, 'Back in 15 mins!')).toBe(false);
   });

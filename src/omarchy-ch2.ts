@@ -915,33 +915,52 @@ async function runBroadcasterDaemon(): Promise<void> {
     const localUrl = `icecast://source:${icecastPass}@${localHost}:${port}${mount}`;
     const edgeUrl = edgeHost ? `icecast://source:${icecastPass}@${edgeHost}:${port}${mount}` : '';
 
-    const teeSlaveOpts = [
-      'f=mp3',
-      'onfail=ignore',
-      'content_type=audio/mpeg',
-      'ice_name=NIX/FM CH 2 - Official Omarchy Radio + B-Sides',
-      'ice_description=33 to 1 Official Omarchy Radio Countdown + 69 B-Sides hosted by DJ nixfred (@nixfred)',
-      'ice_genre=Omarchy Radio',
-    ].join(':');
+    // Decoupled Edge relay: push primary ffmpeg to local Icecast ONLY, and run an independent
+    // zero-transcode HTTP->Icecast relay to Edge that auto-reconnects forever on any Edge hiccup
+    // (eliminates ffmpeg tee onfail=ignore permanently disabling Edge after a 1s blip!).
+    let edgeRelayStopped = false;
+    let edgeRelayProc: ReturnType<typeof Bun.spawn> | null = null;
+    if (edgeUrl) {
+      const localReadUrl = `http://${localHost}:${port}${mount}`;
+      void (async () => {
+        await Bun.sleep(1500);
+        while (!edgeRelayStopped) {
+          edgeRelayProc = Bun.spawn(
+            [
+              'ffmpeg', '-hide_banner', '-loglevel', 'warning',
+              '-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5',
+              '-i', localReadUrl,
+              '-map', '0:a', '-c:a', 'copy',
+              '-content_type', 'audio/mpeg',
+              '-ice_name', 'NIX/FM CH 2 - Official Omarchy Radio + B-Sides',
+              '-ice_description', '33 to 1 Official Omarchy Radio Countdown + 69 B-Sides hosted by DJ nixfred (@nixfred)',
+              '-ice_genre', 'Omarchy Radio',
+              '-ice_url', 'https://NixFM.com/?ch=2',
+              '-f', 'mp3',
+              edgeUrl,
+            ],
+            { stdout: 'ignore', stderr: 'inherit' },
+          );
+          const rc = await edgeRelayProc.exited;
+          edgeRelayProc = null;
+          if (edgeRelayStopped) break;
+          console.warn(`[ch2-edge-relay] Edge Icecast relay exited (rc=${rc}); reconnecting in 3s (local mount untouched)`);
+          await Bun.sleep(3000);
+        }
+      })();
+    }
 
-    const outputArgs = edgeUrl
-      ? [
-          '-map', '0:a',
-          '-c:a', 'copy',
-          '-f', 'tee',
-          `[${teeSlaveOpts}]${edgeUrl}|[${teeSlaveOpts}]${localUrl}`,
-        ]
-      : [
-          '-map', '0:a',
-          '-c:a', 'copy',
-          '-content_type', 'audio/mpeg',
-          '-ice_name', 'NIX/FM CH 2 - Official Omarchy Radio + B-Sides',
-          '-ice_description', '33 to 1 Official Omarchy Radio Countdown + 69 B-Sides hosted by DJ nixfred (@nixfred)',
-          '-ice_genre', 'Omarchy Radio',
-          '-ice_url', 'https://radio.nixfred.com/?ch=2',
-          '-f', 'mp3',
-          localUrl,
-        ];
+    const outputArgs = [
+      '-map', '0:a',
+      '-c:a', 'copy',
+      '-content_type', 'audio/mpeg',
+      '-ice_name', 'NIX/FM CH 2 - Official Omarchy Radio + B-Sides',
+      '-ice_description', '33 to 1 Official Omarchy Radio Countdown + 69 B-Sides hosted by DJ nixfred (@nixfred)',
+      '-ice_genre', 'Omarchy Radio',
+      '-ice_url', 'https://NixFM.com/?ch=2',
+      '-f', 'mp3',
+      localUrl,
+    ];
 
     const args = [
       'ffmpeg', '-hide_banner', '-loglevel', 'warning',
@@ -994,6 +1013,8 @@ async function runBroadcasterDaemon(): Promise<void> {
     }
 
     const code = await proc.exited;
+    edgeRelayStopped = true;
+    try { edgeRelayProc?.kill('SIGTERM'); } catch {}
     console.warn(`[ch2] FFmpeg exited with code ${code}; preserving position ${lastKnownTotalSec.toFixed(1)}s and restarting in 2s...`);
     await writeAtomic(clockFile, JSON.stringify({
       running: false,

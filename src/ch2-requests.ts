@@ -160,7 +160,7 @@ export class Ch2RequestStore {
 
   private async save(): Promise<void> {
     await mkdir(dirname(this.statePath), { recursive: true });
-    const tmp = `${this.statePath}.${process.pid}.tmp`;
+    const tmp = `${this.statePath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 6)}.tmp`;
     await writeFile(tmp, JSON.stringify({ updatedAt: new Date().toISOString(), spins: this.spins }, null, 2));
     await rename(tmp, this.statePath);
   }
@@ -184,6 +184,17 @@ export class Ch2RequestStore {
         return { ok: false, status: 429, error: 'Wait 20 seconds between CH 2 request spins.' };
       }
       this.rates.set(opts.clientKey, now);
+      if (this.rates.size > 500) {
+        const cutoff = now - REQUEST_COOLDOWN_MS * 3;
+        for (const [k, ts] of this.rates) {
+          if (ts < cutoff) this.rates.delete(k);
+        }
+        while (this.rates.size > 500) {
+          const oldest = this.rates.keys().next().value;
+          if (!oldest) break;
+          this.rates.delete(oldest);
+        }
+      }
     }
     const spin: Ch2SpinRecord = {
       ...opts.target,

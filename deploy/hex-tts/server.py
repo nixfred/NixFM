@@ -32,7 +32,9 @@ HOST = os.environ.get("HEX_TTS_HOST", "0.0.0.0")
 PORT = int(os.environ.get("HEX_TTS_PORT", "8885"))
 CAST_CONFIG = os.environ.get("HEX_TTS_CONFIG", "/opt/hex-tts/cast-seeds/cast-voices.json")
 MAX_BATCH = max(1, min(6, int(os.environ.get("HEX_TTS_MAX_BATCH", "4"))))
-TARGET_RMS_DBFS = float(os.environ.get("HEX_TTS_TARGET_RMS_DBFS", "-19.0"))
+TARGET_ACTIVE_RMS = float(os.environ.get("HEX_TTS_TARGET_ACTIVE_RMS", "0.132"))
+SOFT_LIMIT_KNEE = 0.72
+SOFT_LIMIT_CEIL = 0.90
 SAMPLE_RATE = 24000
 CODEC_HZ = 12  # Qwen3-TTS-12Hz emits 12 codec tokens per second of speech
 
@@ -64,6 +66,38 @@ def compute_safe_max_new_tokens(texts: list[str]) -> int:
     return int(round(max_sec * CODEC_HZ))
 
 
+def active_speech_rms(arr: np.ndarray, sr: int) -> float:
+    """ITU-style 20ms active-speech gated RMS matching src/tts.py (Kokoro/PocketTTS)."""
+    if arr.size == 0:
+        return 0.0
+    win = max(1, int(sr * 0.020))
+    n_frames = arr.size // win
+    if n_frames <= 0:
+        return float(np.sqrt(np.mean(arr * arr)))
+    frames = arr[: n_frames * win].reshape(n_frames, win)
+    frame_pow = np.mean(frames * frames, axis=1)
+    peak_pow = float(np.max(frame_pow))
+    if peak_pow <= 1e-10:
+        return 0.0
+    gate = max(peak_pow * 0.0063, 6.3e-6)
+    active = frame_pow[frame_pow >= gate]
+    if active.size == 0:
+        active = frame_pow
+    return float(np.sqrt(np.mean(active)))
+
+
+def soft_limit(arr: np.ndarray, knee: float = SOFT_LIMIT_KNEE, ceil: float = SOFT_LIMIT_CEIL) -> np.ndarray:
+    headroom = max(0.01, ceil - knee)
+    mag = np.abs(arr)
+    over = mag > knee
+    if not np.any(over):
+        return arr
+    out = arr.copy()
+    excess = (mag[over] - knee) / headroom
+    out[over] = np.sign(arr[over]) * (knee + headroom * np.tanh(excess))
+    return out
+
+
 def master_broadcast_wav(wav: np.ndarray, sr: int = SAMPLE_RATE) -> tuple[bytes, float]:
     y = np.asarray(wav, dtype=np.float32).reshape(-1)
     if y.size == 0:
@@ -87,18 +121,23 @@ def master_broadcast_wav(wav: np.ndarray, sr: int = SAMPLE_RATE) -> tuple[bytes,
             if e_idx > s_idx + int(sr * 0.15):
                 y = y[s_idx:e_idx]
 
-    abs_y = np.abs(y)
-    loud_mask = abs_y > (10.0 ** (-42.0 / 20.0))
-    ref = y[loud_mask] if np.count_nonzero(loud_mask) > int(sr * 0.1) else y
-    rms = float(np.sqrt(np.mean(ref ** 2) + 1e-12))
-    target_rms = 10.0 ** (TARGET_RMS_DBFS / 20.0)
-    gain = min(6.0, max(0.2, target_rms / rms))
-    y = y * gain
+    # Exact 2-pass ITU active-speech leveling matching src/tts.py so hex-tts and Kokoro land dead-even
+    rms = active_speech_rms(y, sr)
+    if rms > 0.002:
+        gain = min(6.8, max(0.32, TARGET_ACTIVE_RMS / rms))
+        y = y * gain
+    y = soft_limit(y)
+    rms2 = active_speech_rms(y, sr)
+    if rms2 > 0.004 and abs(rms2 - TARGET_ACTIVE_RMS) / TARGET_ACTIVE_RMS > 0.06:
+        trim_gain = min(1.35, max(0.75, TARGET_ACTIVE_RMS / rms2))
+        y = soft_limit(y * trim_gain)
 
-    ceiling = 0.841
-    peak = float(np.max(np.abs(y)))
-    if peak > ceiling:
-        y = np.tanh(y / ceiling) * ceiling
+    fin = min(int(sr * 0.018), y.size // 4)
+    fout = min(int(sr * 0.024), y.size // 4)
+    if fin > 1:
+        y[:fin] *= 0.5 * (1.0 - np.cos(np.linspace(0.0, np.pi, fin, dtype=np.float32)))
+    if fout > 1:
+        y[-fout:] *= 0.5 * (1.0 + np.cos(np.linspace(0.0, np.pi, fout, dtype=np.float32)))
 
     lead = np.zeros(int(sr * 0.035), dtype=np.float32)
     tail = np.zeros(int(sr * 0.095), dtype=np.float32)
@@ -118,22 +157,24 @@ class BusyError(RuntimeError):
     pass
 
 
-def synthesize_items(items: list[dict[str, str]]) -> list[tuple[bytes, float]]:
+def synthesize_items(items: list[dict[str, str]]) -> list[tuple[int, bytes, float]]:
     resolved: list[tuple[int, str, str, str]] = []
     for idx, it in enumerate(items):
+        if not isinstance(it, dict):
+            raise ValueError(f"Item {idx} must be an object")
         cid = resolve_voice(it.get("voice", ""))
         if not cid:
             raise KeyError(f"Unsupported voice for hex-tts: {it.get('voice')}")
         txt = str(it.get("text", "")).strip()
         if not txt:
-            raise ValueError("Empty text")
+            raise ValueError(f"Empty text at item {idx}")
         model_key = VOICE_PROMPTS[cid]["model"]
         resolved.append((idx, cid, model_key, txt))
 
     if not GPU_LOCK.acquire(timeout=5.0):
         raise BusyError("hex-tts GPU busy with another request")
 
-    out: list[tuple[bytes, float] | None] = [None] * len(items)
+    out: dict[int, tuple[bytes, float]] = {}
     t0 = time.time()
     tot_audio = 0.0
     try:
@@ -156,23 +197,28 @@ def synthesize_items(items: list[dict[str, str]]) -> list[tuple[bytes, float]]:
                         max_new_tokens=max_tok,
                         repetition_penalty=1.08,
                     )
+                if len(wavs) != len(chunk):
+                    raise RuntimeError(f"hex-tts batch mismatch: expected {len(chunk)} wavs, got {len(wavs)}")
                 for (orig_idx, _cid, _mk, _txt), w in zip(chunk, wavs):
                     wav_bytes, dur = master_broadcast_wav(w, sr)
                     out[orig_idx] = (wav_bytes, dur)
                     tot_audio += dur
-        torch.cuda.empty_cache()
     finally:
+        try:
+            torch.cuda.empty_cache()
+        except Exception:
+            pass
         GPU_LOCK.release()
 
     dt = time.time() - t0
-    STATS["turns"] += len(items)
+    STATS["turns"] += len(out)
     STATS["totalAudioSec"] = round(STATS["totalAudioSec"] + tot_audio, 2)
     STATS["totalGenSec"] = round(STATS["totalGenSec"] + dt, 2)
     STATS["lastCallAt"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     if len(items) > 1:
         STATS["batchCalls"] += 1
         print(
-            f"[hex-tts] batch={len(items)} audio={tot_audio:.1f}s gen={dt:.1f}s rtf={dt/max(0.1,tot_audio):.2f}",
+            f"[hex-tts] batch={len(out)}/{len(items)} audio={tot_audio:.1f}s gen={dt:.1f}s rtf={dt/max(0.1,tot_audio):.2f}",
             flush=True,
         )
     else:
@@ -181,7 +227,7 @@ def synthesize_items(items: list[dict[str, str]]) -> list[tuple[bytes, float]]:
             f"[hex-tts] speak voice={resolved[0][1]} ({resolved[0][2]}) audio={tot_audio:.1f}s gen={dt:.1f}s",
             flush=True,
         )
-    return [x for x in out if x is not None]
+    return [(i, out[i][0], out[i][1]) for i in sorted(out.keys())]
 
 
 class HexTtsHandler(BaseHTTPRequestHandler):
@@ -236,7 +282,11 @@ class HexTtsHandler(BaseHTTPRequestHandler):
         if not READY:
             self._send_json(503, {"ok": False, "error": "hex-tts warming up"})
             return
-        length = int(self.headers.get("Content-Length", "0") or 0)
+        try:
+            length = int(self.headers.get("Content-Length", "0") or 0)
+        except ValueError:
+            self._send_json(400, {"ok": False, "error": "Invalid Content-Length"})
+            return
         if length <= 0 or length > 2_000_000:
             self._send_json(400, {"ok": False, "error": "Invalid body length"})
             return
@@ -244,6 +294,9 @@ class HexTtsHandler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(length).decode("utf-8"))
         except Exception:
             self._send_json(400, {"ok": False, "error": "Invalid JSON"})
+            return
+        if not isinstance(body, dict):
+            self._send_json(400, {"ok": False, "error": "JSON body must be an object"})
             return
 
         route = self.path.split("?")[0]
@@ -257,7 +310,7 @@ class HexTtsHandler(BaseHTTPRequestHandler):
                 self._send_json(400, {"ok": False, "error": "Empty text"})
                 return
             try:
-                wav_bytes, _dur = synthesize_items([{"voice": voice, "text": text}])[0]
+                _idx, wav_bytes, _dur = synthesize_items([{"voice": voice, "text": text}])[0]
                 self.send_response(200)
                 self.send_header("Content-Type", "audio/wav")
                 self.send_header("Content-Length", str(len(wav_bytes)))
@@ -266,6 +319,8 @@ class HexTtsHandler(BaseHTTPRequestHandler):
                 self.wfile.write(wav_bytes)
             except BusyError as e:
                 self._send_json(503, {"ok": False, "error": str(e)})
+            except ValueError as e:
+                self._send_json(400, {"ok": False, "error": str(e)})
             except Exception as e:
                 print(f"[hex-tts] /speak error: {e}", file=sys.stderr, flush=True)
                 self._send_json(500, {"ok": False, "error": str(e)})
@@ -277,18 +332,18 @@ class HexTtsHandler(BaseHTTPRequestHandler):
                 self._send_json(400, {"ok": False, "error": "items must be a non-empty array (<= 32)"})
                 return
             try:
-                pairs = synthesize_items(items)
+                triples = synthesize_items(items)
                 self._send_json(
                     200,
                     {
                         "ok": True,
                         "results": [
                             {
-                                "index": i,
+                                "index": orig_idx,
                                 "wavBase64": base64.b64encode(wb).decode("ascii"),
                                 "durationSec": round(dur, 3),
                             }
-                            for i, (wb, dur) in enumerate(pairs)
+                            for orig_idx, wb, dur in triples
                         ],
                     },
                 )
@@ -296,6 +351,8 @@ class HexTtsHandler(BaseHTTPRequestHandler):
                 self._send_json(503, {"ok": False, "error": str(e)})
             except KeyError as e:
                 self._send_json(404, {"ok": False, "error": str(e)})
+            except ValueError as e:
+                self._send_json(400, {"ok": False, "error": str(e)})
             except Exception as e:
                 print(f"[hex-tts] /speak-batch error: {e}", file=sys.stderr, flush=True)
                 self._send_json(500, {"ok": False, "error": str(e)})
@@ -360,6 +417,14 @@ def load_models_and_cast() -> None:
     )
 
 
+def load_models_and_cast_safe() -> None:
+    try:
+        load_models_and_cast()
+    except Exception as e:
+        print(f"[hex-tts] FATAL model load failed: {e}", file=sys.stderr, flush=True)
+        os._exit(1)
+
+
 def main() -> None:
     httpd = ThreadingHTTPServer((HOST, PORT), HexTtsHandler)
     httpd.daemon_threads = True
@@ -371,7 +436,7 @@ def main() -> None:
     signal.signal(signal.SIGTERM, _stop)
     signal.signal(signal.SIGINT, _stop)
 
-    t_load = threading.Thread(target=load_models_and_cast, daemon=True)
+    t_load = threading.Thread(target=load_models_and_cast_safe, daemon=True)
     t_load.start()
     print(f"[hex-tts] HTTP listener bound on {HOST}:{PORT}", flush=True)
     httpd.serve_forever()

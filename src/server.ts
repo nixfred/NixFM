@@ -138,17 +138,21 @@ function getActiveStudioBanner(nowMs = Date.now()): (StudioBannerRecord & { rema
 }
 
 async function saveStudioBanner(rec: StudioBannerRecord | null): Promise<void> {
-  cachedStudioBanner = rec;
   try {
     await mkdir(STATE_DIR, { recursive: true });
     if (!rec) {
       await rm(STUDIO_BANNER_FILE, { force: true });
+      cachedStudioBanner = null;
       return;
     }
-    const tmp = `${STUDIO_BANNER_FILE}.${process.pid}.tmp`;
+    const tmp = `${STUDIO_BANNER_FILE}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 6)}.tmp`;
     await writeFile(tmp, JSON.stringify(rec, null, 2), 'utf8');
     await rename(tmp, STUDIO_BANNER_FILE);
-  } catch {}
+    cachedStudioBanner = rec;
+  } catch (err) {
+    console.error('[studio-banner] failed to persist banner:', err instanceof Error ? err.message : String(err));
+    cachedStudioBanner = rec;
+  }
 }
 void loadStudioBannerFromDisk();
 void liveBooth.load();
@@ -628,6 +632,7 @@ function getListenerHeardState(
 }
 
 let prefetchedPriority: SegmentMeta | null = null;
+const lastPoppedPriorityIds = new Map<string, number>();
 let prefetchedNormal: SegmentMeta | null = null;
 
 interface FullOmarchyTrack {
@@ -1709,11 +1714,16 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       if (cleanText.length < 2) {
         return Response.json({ ok: false, error: 'Enter a short message (at least 2 characters).' }, { status: 400, headers: CORS_HEADERS });
       }
-      const reqMin = Number(body?.durationMin);
-      const isPersistent = body?.persistent === true || (Number.isFinite(reqMin) && reqMin === 0);
+      const rawDur = body?.durationMin;
+      const hasExplicitDur =
+        typeof rawDur === 'number'
+          ? Number.isFinite(rawDur)
+          : typeof rawDur === 'string' && rawDur.trim() !== '' && Number.isFinite(Number(rawDur));
+      const reqMin = hasExplicitDur ? Number(rawDur) : Number.NaN;
+      const isPersistent = body?.persistent === true || (hasExplicitDur && reqMin === 0);
       const durationMin = isPersistent
         ? 0
-        : Number.isFinite(reqMin)
+        : hasExplicitDur
           ? Math.max(5, Math.min(120, Math.round(reqMin)))
           : 30;
       const nowMs = Date.now();
@@ -1913,6 +1923,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         return Response.json({ ok: false, error: 'Studio Mode required.' }, { status: 403, headers: CORS_HEADERS });
       }
       const body = (await req.json().catch(() => ({}))) as Record<string, any>;
+      const wasLiveBeforeCancel = liveBooth.getPublicState().phase === 'live';
       const res = liveBooth.cancel({
         sessionToken: typeof body?.sessionToken === 'string' ? body.sessionToken : undefined,
         force: Boolean(body?.force),
@@ -1920,8 +1931,14 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       if (!res.ok) {
         return Response.json({ ok: false, error: res.error, booth: res.state }, { status: 409, headers: CORS_HEADERS });
       }
-      void liveBoothBridge.stopSession('canceled');
-      liveBooth.setVideoActive(false);
+      if (wasLiveBeforeCancel) {
+        const syncCfg = liveBooth.getSyncConfig();
+        const drainDelayMs = Math.max(syncCfg.tvCamDelayMs, syncCfg.webCamDelayMs);
+        void liveBoothBridge.stopSession('canceled', { drainDelayMs });
+      } else {
+        void liveBoothBridge.stopSession('canceled');
+        liveBooth.setVideoActive(false);
+      }
       console.log('[live-booth] countdown/standby canceled by Fred');
       return Response.json({ ok: true, booth: res.state }, { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } });
     }
@@ -2479,7 +2496,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         // CRITICAL: NEVER apply silenceremove to caller audio — callers speak softly at sentence ends and silenceremove
         // (even reversed) chopped 4+ seconds off real call-ins. Play 100% of the caller's clip intact from 0.00s to end!
         const fmFullAf =
-          'afftdn=nf=-34,highpass=f=240,lowpass=f=3800,equalizer=f=1600:t=q:w=1.2:g=2.4,acompressor=threshold=-20dB:ratio=3.5:attack=4:release=60,afade=t=in:st=0:d=0.02,loudnorm=I=-16.0:TP=-1.5:LRA=8';
+          'afftdn=nf=-34,highpass=f=240,lowpass=f=3800,equalizer=f=1600:t=q:w=1.2:g=2.4,acompressor=threshold=-20dB:ratio=3.5:attack=4:release=60,afade=t=in:st=0:d=0.02,loudnorm=I=-19.0:TP=-2.0:LRA=8';
         const [sttConv, fmConv] = await Promise.all([
           runFfmpegCmd(['ffmpeg', '-y', '-v', 'error', '-i', inAudio, '-t', '35', '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', sttWav]),
           runFfmpegCmd([
@@ -3339,8 +3356,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
     }
 
     if (path === '/api/v2/geo' && req.method === 'GET') {
-      const verifiedFred = isDirectVerifiedFred(req, peerIp);
-      geoAtlas.recordVisit(req, peerIp, verifiedFred);
+      // Pure read-only snapshot: never recordVisit here or CH 2 listeners polling the map get re-attributed to CH 1!
       return Response.json(geoAtlas.getSnapshot(), { headers: CORS_HEADERS });
     }
 
@@ -3637,6 +3653,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
     if (path === '/internal/next-priority') {
       const { path: filePath, meta } = await popPriorityForLiquidsoap();
       if (!filePath) return new Response('', { status: 204 });
+      if (meta?.id) lastPoppedPriorityIds.set(meta.id, Date.now());
       return new Response(formatLiquidsoapUri(filePath, meta), {
         headers: { 'Content-Type': 'text/plain; charset=utf-8' },
       });
@@ -3666,8 +3683,11 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           const metaPath = join(AIRING_DIR, `${id}.json`);
           const meta = JSON.parse(await readFile(metaPath, 'utf8')) as SegmentMeta;
           const nowMs = Date.now();
+          for (const [pid, ts] of lastPoppedPriorityIds) {
+            if (nowMs - ts > 180_000) lastPoppedPriorityIds.delete(pid);
+          }
           const isPriorityId = (segId: string) =>
-            /^000000-boss-|-qa-|-devbait-|-roundtable-/.test(segId);
+            lastPoppedPriorityIds.has(segId) || /^000000-boss-|-qa-|-devbait-|-roundtable-/.test(segId);
           // Guard against Liquidsoap fallback race: when priority_queue preempts normal_queue
           // at the exact same second, normal_queue's prefetched bumper can fire on_track a few ms
           // AFTER priority_queue. Never let a non-priority bumper/track overwrite a priority segment
@@ -4912,6 +4932,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
     },
     close(ws) {
       console.log(`[live-booth-ws] Fred booth stream disconnected (session=${ws.data.sessionId})`);
+      liveBooth.setHarborConnected(false);
       const syncCfg = liveBooth.getSyncConfig();
       const drainDelayMs = Math.max(syncCfg.tvCamDelayMs, syncCfg.webCamDelayMs);
       void liveBoothBridge.stopSession('ws-closed', { drainDelayMs });

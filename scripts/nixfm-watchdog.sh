@@ -72,10 +72,20 @@ check_and_heal "icecast2" 2 \
   'curl -sf --max-time 4 http://127.0.0.1:8000/status-json.xsl | jq -e ".icestats"' \
   'systemctl restart icecast2 && sleep 1 && systemctl restart nixfm-radio'
 
-# 2. Liquidsoap connected to Icecast /stream.mp3 mount
+# 2. Liquidsoap connected to Icecast /stream.mp3 mount (checked explicitly so /omarchy.mp3 alone cannot mask a dead CH 1!)
 check_and_heal "mount" 2 \
-  'curl -sf --max-time 4 http://127.0.0.1:8000/status-json.xsl | jq -e ".icestats.source | if type == \"array\" then length > 0 else . != null end"' \
+  'curl -sf --max-time 4 http://127.0.0.1:8000/status-json.xsl | jq -e "(.icestats.source | if type == \"array\" then . else [.] end) | any(.listenurl | endswith(\"/stream.mp3\"))"' \
   'systemctl restart nixfm-radio'
+
+# 2b. CH 2 Official Omarchy Radio connected to Icecast /omarchy.mp3 mount
+check_and_heal "ch2-mount" 2 \
+  'curl -sf --max-time 4 http://127.0.0.1:8000/status-json.xsl | jq -e "(.icestats.source | if type == \"array\" then . else [.] end) | any(.listenurl | endswith(\"/omarchy.mp3\"))"' \
+  'systemctl restart nixfm-ch2'
+
+# 2c. RGMS memory sidecar (zero stream drop on restart)
+check_and_heal "rgms" 2 \
+  'curl -sf --max-time 4 http://127.0.0.1:8890/health | jq -e ".ok == true"' \
+  'systemctl restart nixfm-rgms'
 
 # 3. Web/API coordinator (zero stream drop on restart)
 check_and_heal "web" 2 \
