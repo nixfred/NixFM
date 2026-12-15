@@ -55,6 +55,9 @@ describe('NIX/FM /new Broadcast Transmission Monitor preview', () => {
     expect(html).toContain('id="perfOverlay"');
     expect(html).toContain('id="perfFrame"');
     expect(html).toContain("el.perfFrame.src = '/performance?embed=1';");
+    // Embedded /performance?embed=1 hides its inner .perf-topbar so Hex Perf never renders 2x titles
+    expect(indexHtml).toContain('body.perf-embed .perf-topbar');
+    expect(indexHtml).toContain("document.body.classList.add('perf-embed');");
     expect(html).toContain('a[href="/performance"]');
     expect(html).toContain('nixfm-perf-close');
     expect(indexHtml).toContain("const isPerfEmbed = new URLSearchParams(location.search).get('embed') === '1';");
