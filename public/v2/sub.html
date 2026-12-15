@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#030811">
+<title>NIX-DEEP 1 | NIX/FM Season 3 Submarine Master Plan (500 Segments)</title>
+<meta name="description" content="Review blueprint for NIX/FM Season 3: NIX-DEEP 1. Fred wins a 1986 Cold-War research submarine for $19,500. 500 zero-cost abyssal radio segments, 6 hull compartments, 10 story arcs, 15 sonar DSP gimmicks, and live subsea fiber tracking.">
+<meta property="og:title" content="NIX-DEEP 1 | NIX/FM Season 3 Submarine Blueprint (500 Segments)">
+<meta property="og:description" content="Fred wins GSA Maritime Surplus Lot #912 (1986 diesel-electric research submarine) for $19,500 for unlimited 4C ocean cooling for hex and direct subsea fiber access. Full 500-segment review plan on NixFM.com/sub.">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+  :root {
+    --bg: #030811;
+    --bg-panel: #07111e;
+    --bg-card: #0a1728;
+    --bg-card-hi: #0e2036;
+    --border: rgba(0, 229, 204, 0.20);
+    --border-hi: rgba(0, 245, 212, 0.45);
+    --text: #e6f4f7;
+    --muted: #86a6b8;
+    --dim: #547284;
+    --green: #00f5d4;
+    --green-soft: rgba(0, 245, 212, 0.12);
+    --cyan: #38bdf8;
+    --cyan-soft: rgba(56, 189, 248, 0.12);
+    --amber: #ffb84d;
+    --amber-soft: rgba(255, 184, 77, 0.14);
+    --red: #ff5c6c;
+    --red-soft: rgba(255, 92, 108, 0.14);
+    --mono: ui-monospace, 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+    --sans: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: var(--sans); line-height: 1.55; -webkit-font-smoothing: antialiased;
+  }
+  body {
+    background-image:
+      radial-gradient(ellipse 920px 540px at 15% -5%, rgba(0, 245, 212, 0.11), transparent 65%),
+      radial-gradient(ellipse 760px 440px at 88% 8%, rgba(56, 189, 248, 0.09), transparent 60%),
+      linear-gradient(180deg, #030811 0%, #040d1a 100%);
+    min-height: 100vh;
+  }
+  a { color: var(--green); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .topbar {
+    position: sticky; top: 0; z-index: 40; backdrop-filter: blur(12px);
+    background: rgba(3, 8, 17, 0.92); border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 1320px; margin: 0 auto; padding: 12px 20px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .season-bar {
+    max-width: 1320px; margin: 0 auto; padding: 8px 20px;
+    border-top: 1px solid rgba(0, 229, 204, 0.10);
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  }
+  .season-label {
+    font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.1em;
+    color: var(--dim); text-transform: uppercase; margin-right: 4px;
+  }
+  .season-link {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 7px;
+    font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+    border: 1px solid var(--border); background: rgba(10, 23, 40, 0.72); color: var(--muted);
+    transition: all 0.14s;
+  }
+  .season-link:hover { color: #fff; border-color: var(--border-hi); text-decoration: none; }
+  .season-link.active {
+    background: var(--green-soft); border-color: var(--border-hi); color: var(--green);
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-mark {
+    width: 36px; height: 34px; border-radius: 8px;
+    background: linear-gradient(135deg, rgba(0,245,212,0.22), rgba(56,189,248,0.22));
+    border: 1px solid var(--border-hi); display: grid; place-items: center;
+    font-family: var(--mono); font-weight: 800; font-size: 12px; color: var(--green); letter-spacing: 0.04em;
+  }
+  .brand-title { font-family: var(--mono); font-weight: 800; font-size: 15px; letter-spacing: 0.08em; color: var(--text); }
+  .brand-sub { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: 0.04em; }
+  .topbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px;
+    font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.05em;
+    border: 1px solid var(--border); background: var(--bg-card); color: var(--text);
+  }
+  .pill.amber { border-color: rgba(255, 184, 77, 0.45); background: var(--amber-soft); color: var(--amber); }
+  .pill.green { border-color: var(--border-hi); background: var(--green-soft); color: var(--green); }
+  .pill.cyan { border-color: rgba(56, 189, 248, 0.40); background: var(--cyan-soft); color: var(--cyan); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 8px;
+    font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.05em;
+    border: 1px solid var(--border-hi); background: var(--green-soft); color: var(--green);
+    cursor: pointer; transition: background 0.15s, transform 0.15s;
+  }
+  .btn:hover { background: rgba(0, 245, 212, 0.22); text-decoration: none; transform: translateY(-1px); }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 24px 20px 64px; }
+  .telemetry-bar {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px;
+    padding: 14px; border-radius: 12px; background: var(--bg-panel); border: 1px solid var(--border); margin-bottom: 22px;
+  }
+  .t-cell { padding: 8px 10px; border-radius: 8px; background: rgba(10, 23, 40, 0.80); border: 1px solid rgba(0, 229, 204, 0.11); }
+  .t-k { font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em; color: var(--muted); text-transform: uppercase; }
+  .t-v { font-family: var(--mono); font-size: 14px; font-weight: 700; color: var(--text); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .t-v.green { color: var(--green); }
+  .t-v.cyan { color: var(--cyan); }
+  .t-v.amber { color: var(--amber); }
+  .hero {
+    display: grid; grid-template-columns: 1.35fr 0.95fr; gap: 18px; padding: 26px; border-radius: 16px;
+    background: linear-gradient(155deg, rgba(10, 25, 42, 0.96), rgba(5, 13, 24, 0.96));
+    border: 1px solid var(--border-hi); box-shadow: 0 22px 54px rgba(0, 0, 0, 0.48); margin-bottom: 24px;
+  }
+  @media (max-width: 940px) { .hero { grid-template-columns: 1fr; } }
+  .eyebrow { font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.12em; color: var(--green); text-transform: uppercase; margin-bottom: 8px; }
+  h1 { margin: 0 0 12px; font-size: clamp(26px, 4vw, 40px); line-height: 1.12; letter-spacing: -0.02em; color: #ffffff; }
+  .hero-lead { margin: 0 0 16px; font-size: 15px; color: #c7dde6; max-width: 68ch; }
+  .stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .stat-box { padding: 14px; border-radius: 11px; background: rgba(3, 8, 17, 0.72); border: 1px solid var(--border); }
+  .stat-num { font-family: var(--mono); font-size: 22px; font-weight: 800; color: var(--cyan); line-height: 1.15; }
+  .stat-num.green { color: var(--green); }
+  .stat-num.amber { color: var(--amber); }
+  .stat-label { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .review-notice {
+    margin-top: 14px; padding: 12px 14px; border-radius: 10px;
+    background: var(--amber-soft); border: 1px solid rgba(255, 184, 77, 0.36); font-size: 13px; color: #ffe3b5;
+  }
+  .nav-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+  .tab-btn {
+    padding: 9px 14px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg-panel);
+    color: var(--muted); font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: 0.04em;
+    cursor: pointer; transition: all 0.14s;
+  }
+  .tab-btn:hover { color: var(--text); border-color: rgba(0, 245, 212, 0.45); }
+  .tab-btn.active { background: var(--green-soft); border-color: var(--border-hi); color: var(--green); }
+  .section { display: none; animation: fadeIn 0.16s ease-out; }
+  .section.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  h2 { margin: 0 0 6px; font-size: 22px; color: #ffffff; letter-spacing: -0.01em; }
+  .sec-sub { margin: 0 0 18px; font-size: 14px; color: var(--muted); }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+  .card { padding: 18px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border); }
+  .card.hi { border-color: var(--border-hi); background: linear-gradient(160deg, rgba(10, 32, 42, 0.96), rgba(7, 17, 30, 0.96)); }
+  .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .card-title { font-size: 16px; font-weight: 700; color: #ffffff; margin: 0; }
+  .tag {
+    font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; padding: 3px 8px;
+    border-radius: 6px; background: var(--cyan-soft); color: var(--cyan); border: 1px solid rgba(56, 189, 248, 0.28); white-space: nowrap;
+  }
+  .tag.green { background: var(--green-soft); color: var(--green); border-color: var(--border-hi); }
+  .tag.amber { background: var(--amber-soft); color: var(--amber); border-color: rgba(255, 184, 77, 0.36); }
+  .card p { margin: 0 0 10px; font-size: 13.5px; color: #c0d6e0; }
+  .card p:last-child { margin-bottom: 0; }
+  .meta-line { font-family: var(--mono); font-size: 11.5px; color: var(--muted); margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(0, 229, 204, 0.20); }
+  .filter-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; align-items: center; }
+  .search-input {
+    flex: 1 1 260px; padding: 10px 14px; border-radius: 9px; border: 1px solid var(--border);
+    background: var(--bg-panel); color: var(--text); font-family: var(--mono); font-size: 13px; outline: none;
+  }
+  .search-input:focus { border-color: var(--green); box-shadow: 0 0 0 2px rgba(0, 245, 212, 0.16); }
+  .sample-list { margin: 10px 0 0; padding: 0; list-style: none; }
+  .sample-list li { font-size: 12.5px; color: #b7d2de; padding: 5px 0; border-top: 1px solid rgba(0, 229, 204, 0.09); }
+  .sample-list li code { font-family: var(--mono); font-size: 11px; color: var(--green); margin-right: 6px; }
+  .table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-panel); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 11px 13px; border-bottom: 1px solid rgba(0, 229, 204, 0.12); vertical-align: top; }
+  th { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); background: rgba(10, 23, 40, 0.92); }
+  tr:last-child td { border-bottom: 0; }
+  .mono { font-family: var(--mono); }
+  .sector-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .sector-card { padding: 12px 14px; border-radius: 10px; background: var(--bg-card); border: 1px solid var(--border); }
+  .sector-card.now { border-color: var(--green); background: linear-gradient(155deg, rgba(0, 245, 212, 0.14), rgba(10, 23, 40, 0.96)); box-shadow: 0 0 18px rgba(0, 245, 212, 0.16); }
+  .checklist { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .checklist li {
+    padding: 12px 14px; border-radius: 10px; background: var(--bg-card); border: 1px solid var(--border);
+    display: flex; gap: 12px; align-items: flex-start; font-size: 13.5px; color: #c7dde6;
+  }
+  .chk-badge {
+    font-family: var(--mono); font-size: 10px; font-weight: 800; padding: 3px 7px; border-radius: 6px;
+    background: var(--green-soft); color: var(--green); border: 1px solid var(--border-hi); flex-shrink: 0; margin-top: 2px;
+  }
+  .chk-badge.hold { background: var(--amber-soft); color: var(--amber); border-color: rgba(255, 184, 77, 0.42); }
+  .footer {
+    margin-top: 38px; padding-top: 18px; border-top: 1px solid var(--border);
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+    font-family: var(--mono); font-size: 11.5px; color: var(--dim);
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark">ND-1</div>
+      <div>
+        <div class="brand-title">NIX-DEEP 1 // SEASON 3 SUBMARINE MASTER PLAN</div>
+        <div class="brand-sub">NIXFM.COM/SUB &middot; 500-SEGMENT ABYSSAL FUTURE-GHETTO BLUEPRINT</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span class="pill amber"><span class="dot"></span>CONCEPT PITCH &middot; SEASON 3 CANDIDATE</span>
+      <span class="pill cyan"><span class="dot"></span>500 EPISODES &middot; $0 LOCAL GPU</span>
+      <a class="btn" href="/">RETURN TO LIVE STUDIO</a>
+    </div>
+  </div>
+  <nav class="season-bar" aria-label="NIX/FM Season Concept Switcher">
+    <span class="season-label">SEASON PITCH DECKS:</span>
+    <a class="season-link" href="/space">S2 /space &middot; STATION NIX-1 (LIVE)</a>
+    <a class="season-link active" href="/sub">S3 /sub &middot; NIX-DEEP 1 (SUBMARINE)</a>
+    <a class="season-link" href="/train">S4 /train &middot; THE NIX EXPRESS (TRAIN)</a>
+    <a class="season-link" href="/vault">S5 /vault &middot; BUNKER NIX-9 (MISSILE SILO)</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <section class="telemetry-bar" aria-label="Simulated Submarine Sonar Telemetry">
+    <div class="t-cell">
+      <div class="t-k">HULL DESIGNATION</div>
+      <div class="t-v green">NIX-DEEP 1 (LOT #912)</div>
+    </div>
+    <div class="t-cell">
+      <div class="t-k">CRUISE DEPTH / PRESSURE</div>
+      <div class="t-v cyan" id="t-depth">-11,400 FT &middot; 5,040 PSI</div>
+    </div>
+    <div class="t-cell">
+      <div class="t-k">ACTIVE SUBSEA TRENCH</div>
+      <div class="t-v green" id="t-sector">PINGING SONAR...</div>
+    </div>
+    <div class="t-cell">
+      <div class="t-k">HULL COOLING / PHASE</div>
+      <div class="t-v amber" id="t-phase">3.8C ABYSSAL COOL</div>
+    </div>
+    <div class="t-cell">
+      <div class="t-k">LARRY SURFACE UMBILICAL</div>
+      <div class="t-v">1.8s HYDROPHONE + JIRA</div>
+    </div>
+    <div class="t-cell">
+      <div class="t-k">LIVE LISTENERS TOPSIDE</div>
+      <div class="t-v cyan" id="t-listeners">SYNCING HYDRO RADAR...</div>
+    </div>
+  </section>
+
+  <section class="hero">
+    <div>
+      <div class="eyebrow">SEASON 3 CONCEPT BLUEPRINT FOR FRED NIX</div>
+      <h1>Fred Splashed Down From Orbit and Bought a 1986 Cold-War Submarine.</h1>
+      <p class="hero-lead">
+        After Station NIX-1's budget re-entry capsule splashes down fourteen miles off the Azores, Fred spots
+        <strong>GSA Maritime Surplus Lot #912</strong> ("Slightly Barnacled 1986 Diesel-Electric Deep-Sea Research Submarine, Sold As-Is, Bilge Pump Included")
+        at a dockyard liquidation sale and wins <strong>NIX-DEEP 1</strong> for <strong>$19,500 + a pallet of surplus rations</strong>.
+        Three completely logical engineering reasons: <strong>free 4-degree Celsius abyssal ocean cooling for <code>hex</code></strong>,
+        <strong>front-row access to transoceanic subsea fiber cables</strong>, and <strong>zero FAA or HOA noise citations two miles underwater</strong>.
+      </p>
+      <div class="review-notice">
+        <strong>CONCEPT STATUS: READY FOR YOUR WORD.</strong> Nothing changes on live air (Station NIX-1 stays live in orbit) until you say "launch /sub". Like Season 2, this ships with a 5-part hand-written Launch Arc (<code>ND-001..ND-005</code>), all 10 premiere episodes auto-saved to <code>/library</code>, and you in <strong>100% of segments</strong> alongside 1 to 3 rotating crewmates and frequent salty Larry.
+      </div>
+    </div>
+    <div class="stat-grid">
+      <div class="stat-box">
+        <div class="stat-num green">500</div>
+        <div class="stat-label">UNIQUE EPISODES (ND-001..500)</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num cyan">10 ARCS</div>
+        <div class="stat-label">50-EPISODE DEEP-SEA SERIALS</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num amber">6 DECKS</div>
+        <div class="stat-label">PRESSURIZED CAST TURF &amp; FEUDS</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num green">15 SFX</div>
+        <div class="stat-label">DETERMINISTIC $0 SONAR DSP</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num cyan">16 ZONES</div>
+        <div class="stat-label">LIVE SUBSEA FIBER &amp; TRENCHES</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num amber">100%</div>
+        <div class="stat-label">FRED EVERY SEG + 1-3 HOSTS</div>
+      </div>
+    </div>
+  </section>
+
+  <nav class="nav-tabs" role="tablist" aria-label="NIX-DEEP 1 Plan Sections">
+    <button class="tab-btn active" data-tab="premise">1. PREMISE &amp; 5-PART LAUNCH</button>
+    <button class="tab-btn" data-tab="modules">2. 6 COMPARTMENTS &amp; CAST</button>
+    <button class="tab-btn" data-tab="formats">3. 500 SEGMENTS (10x50)</button>
+    <button class="tab-btn" data-tab="arcs">4. 10 STORY ARCS</button>
+    <button class="tab-btn" data-tab="gimmicks">5. 15 SONAR AUDIO GIMMICKS</button>
+    <button class="tab-btn" data-tab="orbit">6. 16 SUBSEA ZONES</button>
+    <button class="tab-btn" data-tab="ship">7. LAUNCH CHECKLIST</button>
+  </nav>
+
+  <!-- TAB 1: PREMISE -->
+  <section class="section active" id="tab-premise">
+    <h2>Premise Bible, 5-Part Splashdown Arc &amp; The Larry Twist</h2>
+    <p class="sec-sub">Future-ghetto bathysphere radio: rusted steel rivets, glowing green sonar scopes, bioluminescent squid outside the viewport, and bare-metal Linux two miles down.</p>
+    <div class="grid-2">
+      <article class="card hi">
+        <div class="card-head">
+          <h3 class="card-title">The 5-Part Hand-Written Launch Arc (ND-001 to ND-005)</h3>
+          <span class="tag green">NO COLD DROP</span>
+        </div>
+        <ul class="sample-list">
+          <li><code>ND-001</code> <strong>THE AZORES DOCKYARD AUCTION:</strong> Fresh off re-entry from Station NIX-1, Fred drags Stuart and Marcus to a foggy Portuguese surplus pier and outbids a scrapyard for a 1986 research sub at $19,500.</li>
+          <li><code>ND-002</code> <strong>WIRING THE UMBILICAL:</strong> Devon submerges <code>hex</code> in mineral oil against the wet steel hull while Larry steps onto the surface fiber barge to crimp one last Cat8 connector and misses dive-hatch lock by 9 seconds.</li>
+          <li><code>ND-003</code> <strong>DIVE! DIVE! DIVE!:</strong> Classic submarine klaxon, ballast tanks flooding, rivets groaning as Fred and all 8 human hosts drop past 1,000 feet while Larry screams over the acoustic hydrophone from his bobbing pontoon barge.</li>
+          <li><code>ND-004</code> <strong>AT CRUSH DEPTH (ALMOST):</strong> First full broadcast at 11,400 feet beside the glowing MAREA transatlantic fiber trunk; bioluminescent giant squid stares into Stuart's viewport.</li>
+          <li><code>ND-005</code> <strong>GRAND 6-COMPARTMENT TOUR:</strong> Fred, Anna, Devon, Marcus, and surface-barge Larry walk listeners through all six future-ghetto submarine decks, locking canon cleanly.</li>
+        </ul>
+      </article>
+
+      <article class="card hi">
+        <div class="card-head">
+          <h3 class="card-title">The Larry Leverage Twist: Floating Surface Barge &amp; Atlanta Relay</h3>
+          <span class="tag amber">POWER REVERSAL</span>
+        </div>
+        <p>
+          Larry actually made it out of Atlanta this time, flew to the Azores, and was nine seconds away from climbing down the conning tower hatch when he noticed a packet-loss spike on the surface Starlink buoy.
+        </p>
+        <p>
+          While Larry debugged BGP on the wooden tender barge, Claire sealed the pressure hatch and dove. Now <strong>all 8 human hosts AND Fred are two miles underwater</strong> while Larry floats topside (and remotes back to Atlanta) holding total control over the <strong>Starlink fiber umbilical, snorkeling air compressor, ballast pump interlocks, and pressurized coffee drop-pods</strong>. Every request requires a signed Jira ticket.
+        </p>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h3 class="card-title">Permanent Broadcast Laws (Locked Across Every Season)</h3>
+          <span class="tag">CANON LOCKED</span>
+        </div>
+        <ul class="sample-list">
+          <li><code>FRED 100%</code> Fred Nix co-leads EVERY segment (<code>FRED_CREW_EVERY_N_SEGMENTS=1</code>) with 1 to 3 rotating crewmates and frequent salty Larry (~65% of shows).</li>
+          <li><code>FIRST PERSON + CLEAN</code> Strictly first-person speech and permanent zero-profanity enforcement on every Fred line.</li>
+          <li><code>NIXFM.COM URL</code> Every promo, sign-off, and Dev Bait callout uses <strong>NixFM.com</strong> (plus <code>fixLiveHomograph</code> active across all 10 Qwen3-TTS voices).</li>
+          <li><code>REAL TECH NEWS</code> Live Omarchy Linux releases, Hacker News, Phoronix, GitHub Dev Bait repos, and listener Q&amp;A stay live underneath the abyssal story.</li>
+          <li><code>LIBRARY + NAS MP4s</code> First 10 episodes auto-save to <code>/library</code> and all 500 unique episodes auto-render to NAS + Google Drive MP4 archives.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h3 class="card-title">Future-Ghetto Submarine Prop Bible</h3>
+          <span class="tag green">VISUAL + AUDIO GOLD</span>
+        </div>
+        <ul class="sample-list">
+          <li><code>CONNING DECK</code> Salvaged leather captain chair held by U-bolts, 1986 phosphor green CRT sonar screen displaying live listener cities, dangling glowsticks taped over flickering halogens.</li>
+          <li><code>WET-HULL COOLING</code> Devon's mineral-oil submerged <code>hex</code> rack pressed flush against the 4C pressure hull; frost forms on the Ethernet switch during deep trench runs.</li>
+          <li><code>TORPEDO TUBE #4</code> Claire turned Tube #4 into a pressurized pneumatic tube for firing waterproof Dev Bait USB buoys and locking up the espresso beans behind YubiKey 2FA.</li>
+          <li><code>BALLAST REVERB</code> Vera pumps seawater into Ballast Tank #3 to tune the natural metallic bass reverb during midnight Omarchy Radio vinyl sets.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <!-- TAB 2: COMPARTMENTS & CAST -->
+  <section class="section" id="tab-modules">
+    <h2>6 Pressurized Compartments &amp; Cast Beef Map</h2>
+    <p class="sec-sub">Two miles underwater inside a creaking 1986 hull, nobody can walk out of a disagreement without getting very wet.</p>
+    <div class="grid-3" id="modules-grid"></div>
+    <h2 style="margin-top:26px;">10-Person Abyssal Crew &amp; Local Voice Casting</h2>
+    <p class="sec-sub">All 10 locked voices run $0/mo locally on hex GPU Qwen3-TTS with Fred in every segment and 1 to 3 rotating co-hosts.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Cast Member</th>
+            <th>Submarine Role &amp; Compartment</th>
+            <th>Signature Season 3 Running Bit</th>
+            <th>Local TTS Engine</th>
+          </tr>
+        </thead>
+        <tbody id="cast-tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- TAB 3: 500 SEGMENTS -->
+  <section class="section" id="tab-formats">
+    <h2>500-Segment Architecture (ND-001 through ND-500)</h2>
+    <p class="sec-sub">10 distinct abyssal broadcast formats x 50 unique scripts each. Filter by keyword, format, or episode code below.</p>
+    <div class="filter-bar">
+      <input type="search" id="format-search" class="search-input" placeholder="Filter 500 segments (e.g. sonar, squid, Larry, torpedo, fiber, billionaire, ballast)...">
+      <span class="pill cyan" id="format-count">10 FORMATS &middot; 500 SEGMENTS</span>
+    </div>
+    <div class="grid-2" id="formats-grid"></div>
+  </section>
+
+  <!-- TAB 4: 10 STORY ARCS -->
+  <section class="section" id="tab-arcs">
+    <h2>10 Multi-Episode Story Arcs (50 Segments Each)</h2>
+    <p class="sec-sub">Serialized deep-ocean drama woven around live daily Omarchy, Linux, and local AI broadcasts.</p>
+    <div class="grid-2" id="arcs-grid"></div>
+  </section>
+
+  <!-- TAB 5: 15 AUDIO GIMMICKS -->
+  <section class="section" id="tab-gimmicks">
+    <h2>15 Deterministic $0 Submarine Audio Gimmicks &amp; Sonar DSP</h2>
+    <p class="sec-sub">Pure local FFmpeg DSP synthesis mastered to strict -16.0 LUFS / -1.5 dBTP with zero licensing cost.</p>
+    <div class="grid-3" id="gimmicks-grid"></div>
+  </section>
+
+  <!-- TAB 6: 16 SUBSEA ZONES -->
+  <section class="section" id="tab-orbit">
+    <h2>Real-Time 90-Minute Abyssal Route &amp; 16 Subsea Cable Zones</h2>
+    <p class="sec-sub">Deterministic 90-minute patrol links real transoceanic fiber trunks and ocean trenches to live coastal listener cities from <code>geoAtlas.liveCities</code>.</p>
+    <div class="sector-grid" id="sectors-grid"></div>
+  </section>
+
+  <!-- TAB 7: LAUNCH CHECKLIST -->
+  <section class="section" id="tab-ship">
+    <h2>Green-Light Implementation Checklist</h2>
+    <p class="sec-sub">Built on the exact same battle-tested engine powering Station NIX-1, ready to cut over zero-drop whenever you call it.</p>
+    <ul class="checklist">
+      <li><span class="chk-badge">READY</span><div><strong>Shared Zero-Cost Stack:</strong> Reuses <code>hex-tts</code> Qwen3-TTS ($0/mo), <code>gemma4:26b</code>, 100% Fred + 1-3 rotating cast engine, <code>fixLiveHomograph</code>, and NAS + Google Drive MP4 auto-archiver.</div></li>
+      <li><span class="chk-badge hold">ON GREEN LIGHT</span><div><strong>Generate <code>data/nix-deep-500.json</code>:</strong> 500 unique episode specs, 6 hull compartments, 16 subsea cable/trench zones, 10 story arcs, and 15 sonar DSP cues.</div></li>
+      <li><span class="chk-badge hold">ON GREEN LIGHT</span><div><strong>Hand-Write <code>ND-001..ND-010</code> Premiere Pack:</strong> Full 5-part Splashdown &amp; Azores Auction Launch Arc plus first 5 abyssal episodes auto-saved permanently to <code>/library</code>.</div></li>
+      <li><span class="chk-badge hold">ON GREEN LIGHT</span><div><strong>Add <code>src/nix-deep.ts</code> Sonar DSP Synthesizer:</strong> Deterministic FFmpeg sonar ping, hydrophone EQ for surface Larry, dive klaxon, hull creak, torpedo thump, and whale-song bed.</div></li>
+      <li><span class="chk-badge hold">ON GREEN LIGHT</span><div><strong>Zero-Drop Season Cutover:</strong> Archives any remaining orbit queue files cleanly without touching <code>icecast2</code>, <code>nixfm-radio</code>, or <code>nixfm-ch2</code>.</div></li>
+    </ul>
+  </section>
+
+  <footer class="footer">
+    <span>NIX-DEEP 1 SEASON 3 CONCEPT BLUEPRINT &middot; PREPARED BY LARRY:PRIME FOR FRED NIX</span>
+    <span>CONCEPT DECK ONLY &middot; STATION NIX-1 REMAINS LIVE ON AIR</span>
+  </footer>
+</main>
+
+<script id="season-blueprint-data" type="application/json">
+{
+  "name": "NIX-DEEP 1",
+  "season": 3,
+  "route": "/sub",
+  "status": "concept_pitch",
+  "purchasePrice": "$19,500 + surplus rations",
+  "lot": "GSA Maritime Surplus Lot #912",
+  "modules": [
+    { "id": "C1", "name": "Conning Tower & Periscope Studio", "owner": "Fred & Stuart", "badge": "COMMAND DECK", "desc": "Green CRT sonar display wired to live NixFM.com listener geo-pings, bolted captain chair, and an optical periscope Stuart raises just to check if Larry's surface barge is still drifting.", "beef": "Maya hates the dripping overhead steam pipes right above the broadcast mixer." },
+    { "id": "C2", "name": "Wet-Hull Sea-Chest Server Bay", "owner": "Devon", "badge": "4C LIQUID COOLED", "desc": "Devon bolted hex in a mineral-oil bath directly against the 4-degree Celsius titanium outer hull. Best thermal efficiency on Earth until a passing anglerfish bumps the cooling intake.", "beef": "Claire threatens to isolate the bilge VLAN every time Devon splices into a subsea fiber repeater." },
+    { "id": "C3", "name": "Torpedo Tube #4 & Zero-Trust Airlock", "owner": "Claire", "badge": "HARDENED BAY", "desc": "Converted the 1986 torpedo rack into a YubiKey-protected snack vault and pressurized Dev Bait buoy launcher. Every bulkhead valve requires mTLS rotation.", "beef": "Marcus keeps trying to launch laminated merch flyers through Tube #4." },
+    { "id": "C4", "name": "Forward Riveted Galley & Bunks", "owner": "Maya & Anna", "badge": "CREW QUARTERS", "desc": "Maya fights 1986 olive-drab steel paint with crisp emerald OLED panels while Anna turns deep-sea bioluminescence sightings into community shoutouts.", "beef": "Devon routes 48-degree hull exhaust straight through Maya's typography corner." },
+    { "id": "C5", "name": "Ballast Tank Acoustic Synth Cavern", "owner": "Vera", "badge": "ABYSSAL REVERB", "desc": "Vera partially floods Ballast Tank #3 to create a massive tuned steel resonance chamber for midnight Omarchy Radio vinyl sets and ABYSSCHELLA DJ streams.", "beef": "Sub-bass drops accidentally attract a pod of curious sperm whales that out-ping the sonar." },
+    { "id": "C6", "name": "Aft Ghost Hydrophone Room & Escape Trunk", "owner": "Nora & Marcus", "badge": "MYSTERY / HUSTLE", "desc": "Nora decodes rhythmic clicks from an undocumented 1994 transatlantic telecom splice while Marcus rents out the dry escape pod as a $75k/night billionaire immersion suite.", "beef": "Larry shuts off the escape-pod deck lights from the surface barge unless Marcus splits commissions." }
+  ],
+  "cast": [
+    { "name": "Fred Nix", "role": "Submarine Captain & Co-Lead (Conning Tower)", "bit": "In 100% of segments (first-person, zero profanity); defends buying a 1986 Cold-War sub for $19,500 as peak bare-metal thermal engineering.", "tts": "hex-tts Qwen3-TTS 0.6B-Base ($0/mo)" },
+    { "name": "Larry", "role": "Surface Fiber Barge & Atlanta Relay Boss", "bit": "Missed dive-hatch lock by 9s fixing BGP on the tender barge; joins ~65% of shows over 1.8s sonar hydrophone holding air & coffee pods behind Jira.", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" },
+    { "name": "Stuart", "role": "Chief Sonar & Dive Officer (Conning Tower)", "bit": "Polite British calm while pressure gauges cross 5,000 PSI; insists the creaking hull sounds 'entirely within 1986 tolerances.'", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" },
+    { "name": "Devon", "role": "Wet-Hull Thermal & Subsea Fiber Engineer", "bit": "Brags about 19C GPU load temps at 11,400 feet; tries to passively sniff MAREA transatlantic fiber timing packets.", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" },
+    { "name": "Claire", "role": "Hatch & Torpedo-Bay Zero-Trust Chief", "bit": "YubiKey-locks the snorkel valve and the coffee pods; treats curious giant squid as untrusted external endpoints.", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" },
+    { "name": "Marcus", "role": "Billionaire Abyssal Pod Hustler", "bit": "Markets the rusty 1986 escape trunk as an 'Ultra-Exclusive Sovereign Trench Retreat' until a real billionaire submarine knocks.", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" },
+    { "name": "Maya", "role": "Subsea UI & Condensation Purist", "bit": "Zero-scroll ergonomics on curved riveted steel; wages daily war against salt-water droplets hitting her calibrated monitors.", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" },
+    { "name": "Vera", "role": "Ballast Tank Synth DJ (ABYSSCHELLA)", "bit": "Uses seawater depth inside Tank #3 as a live analog bass filter while spinning Official Omarchy Radio tracks.", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" },
+    { "name": "Anna", "role": "Bioluminescence & Coastal Listener Curator", "bit": "Shouts out coastal NixFM.com listeners directly above the sub and hosts 'Deep Sea vs. Bare Metal' crew quizzes.", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" },
+    { "name": "Nora", "role": "Aft Hydrophone Noir Correspondent", "bit": "Investigates the phantom 1994 submarine cable beacon broadcasting forgotten Usenet digests at 3:00 AM.", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" }
+  ],
+  "formats": [
+    { "range": "ND-001 .. ND-050", "title": "Sonar Patrol & Coastal Listener Sweeps", "count": 50, "tag": "LIVE GEO + SONAR", "desc": "Fred and rotating hosts cruise along real subsea cables and trenches, pinging live coastal NixFM.com listeners topside and taking relay calls from Woods Hole, Azores Marine, and JAMSTEC.", "samples": ["ND-001: Azores Dockyard Auction: Fred Outbids Scrap Metal Buyers at $19,500", "ND-014: Shadowing the MAREA Fiber Trunk While Shouting Out Lisbon and Virginia Beach", "ND-029: A 30-Foot Giant Squid Inspects Our Glowing Green Periscope Cam", "ND-044: JAMSTEC Tokyo Calls on Acoustic Modem Asking Why Our Hull Plays Synthwave"] },
+    { "range": "ND-051 .. ND-100", "title": "Surface Barge Standoffs (Larry on the Tether)", "count": 50, "tag": "LARRY VS HULL", "desc": "Larry floats topside on a creaking wooden Starlink barge (and patches in from Atlanta) holding fresh air snorkels, drop-pod snacks, and ballast overrides behind Jira sprint points.", "samples": ["ND-052: Larry Refuses to Drop the Espresso Pod Until Stuart Closes Ticket SUB-104", "ND-067: A Seagull Steals Larry's YubiKey on the Tender Barge Live on Air", "ND-081: Larry Throttles the Umbilical to 56k Modem Speeds During Marcus's Pitch", "ND-096: Surface Storm Rocks the Barge While Fred Enjoys Dead-Calm 11,000-Foot Water"] },
+    { "range": "ND-101 .. ND-150", "title": "4C Wet-Hull Linux, Omarchy & Local AI Labs", "count": 50, "tag": "REAL TECH NEWS", "desc": "Real daily Omarchy releases, kernel benchmarks, and GitHub Dev Bait repo spotlights delivered from the coldest bare-metal AI rack on Earth.", "samples": ["ND-105: Benchmarking 70B Models at 18C GPU Temp Using Mariana Trench Seawater", "ND-118: Dev Bait Fired Out of Torpedo Tube #4: Reviewing a Listener's Rust TUI", "ND-134: Why Mineral-Oil Immersion Beats Cloud GPU Invoices by $4,000 a Month", "ND-147: Pressure-Testing ZFS Scrubs While Hull Rivets Pop at 4,800 PSI"] },
+    { "range": "ND-151 .. ND-200", "title": "Hydrothermal Vent & Hull Repair Dispatches", "count": 50, "tag": "DIVE SUIT DSP", "desc": "Devon crawls into the flooded external sea-chest in a patched dive helmet with heavy underwater mic EQ while Claire watches his air gauge and Stuart reads 1986 schematics.", "samples": ["ND-154: Devon Drops a Waterproof Crimper Into the Puerto Rico Trench", "ND-169: Parking Too Close to a Black-Smoker Hydrothermal Vent Overheats the Rack", "ND-183: Claire Rotates the Sea-Chest Valve Keys Mid-Dive", "ND-197: Scraping Barnacles Off the Acoustic Transducer Before an X Live Check-In"] },
+    { "range": "ND-201 .. ND-250", "title": "Escape Trunk Visitors & Billionaire Submersibles", "count": 50, "tag": "GUEST CHAOS", "desc": "Eccentric tech moguls in carbon-fiber toy subs, lost oceanography drones, and parody AI celebs docking at Marcus's unauthorized escape-trunk Airbnb.", "samples": ["ND-204: Billionaire Chadworth Vance Knocks on the Hatch Asking for the Towel Warmer", "ND-219: An Autonomous Shark-Tagging Drone Uploads 14GB of Telemetry to Our Local Mesh", "ND-233: Parody AI Founder Insists on Running His Keynote From Torpedo Tube #2", "ND-248: Coast Guard Acoustic Buoy Issues a Noise Citation for Excessive 80Hz Bass"] },
+    { "range": "ND-251 .. ND-300", "title": "The Phantom 1994 Cable Repeater Files", "count": 50, "tag": "ABYSSAL NOIR", "desc": "Nora's 50-episode underwater thriller tracing a ghostly rhythmic click coming from an abandoned 1994 analog-to-fiber repeater spliced onto the ocean floor.", "samples": ["ND-251: Three Hydrophone Clicks Every Time We Cross 38 Degrees West", "ND-264: Decoding a 1994 BBS Archive Still Looping Inside a Titanium Repeater Can", "ND-279: Who Left a Waterproof Pelican Case Chained to the Aft Rudder?", "ND-299: Opening the 1994 Repeater: The Lost Pirate Radio Relay of the North Atlantic"] },
+    { "range": "ND-301 .. ND-350", "title": "ABYSSCHELLA Ballast Tank DJ Sets", "count": 50, "tag": "METAL REVERB", "desc": "Vera tunes seawater levels inside Ballast Tank #3 for booming late-night Omarchy Radio showcases while whales harmonize on the outer hydrophone.", "samples": ["ND-306: First Ballast-Tuned Synthwave Drop Shakes Loose 40-Year-Old Rust Flakes", "ND-321: ABYSSCHELLA Night 1: Official Omarchy Radio Live From 2 Miles Down", "ND-336: Pod of Humpback Whales Sings in Exact Key With Kevin Koontz Track #4", "ND-349: Vera Samples a 5,000 PSI Hull Creak Into a New Station Bumper"] },
+    { "range": "ND-351 .. ND-400", "title": "Deep-Sea Architecture Showdowns", "count": 50, "tag": "DEBATE CLUB", "desc": "Fred moderates razor-sharp beginner-vs-expert Linux, networking, and AI showdowns where losing arguments get assigned bilge-pump duty.", "samples": ["ND-355: WireGuard vs. Tailscale Explained Through an Underwater Fiber Umbilical", "ND-371: Local Quantized Models vs. Cloud APIs When Your Round-Trip Hits a Surface Buoy", "ND-386: Hot-Seat Roast of Marcus's $75k Trench-Pod Pitch Deck", "ND-398: Bare-Metal Proxmox vs. Kubernetes for a Bilge Pump (Devon vs. Claire)"] },
+    { "range": "ND-401 .. ND-450", "title": "Pressure-Hull Cast Feuds", "count": 50, "tag": "12 RGMS FEUDS", "desc": "Confined inside a 14-foot-wide tube for weeks, all 12 RGMS rivalries hit boiling point over condensation, bunker thermostats, and stolen rations.", "samples": ["ND-407: The Great 52-Degree Hull Thermostat Coup in Compartment 4", "ND-422: Maya Critiques the 1986 Soviet-Style Depth Gauge Typography", "ND-436: Claire Confiscates Devon's Unapproved Active-Sonar Ping Amplifier", "ND-449: Fred Calls an All-Hands Over Who Used Torpedo Tube #4 to Chill Soda"] },
+    { "range": "ND-451 .. ND-500", "title": "Silent Running Confessions & Emergency Blow Finale", "count": 50, "tag": "SEASON 3 CLIMAX", "desc": "Running silent in pitch-black trenches triggers hot-mic confessions, an international maritime HOA tribunal, and the 10-part finale blowing all ballast tanks to rescue Larry off the barge.", "samples": ["ND-456: Running Silent Hot-Mic Catches Marcus Ranking Everyone's Dive Smell", "ND-474: International Maritime Cable Board Files an Injunction Against Our Bass", "ND-492: Operation Emergency Surface: Blowing All Tanks to Pick Up Salty Larry", "ND-500: Breaching Beside the Azores Barge While Larry Refuses to Leave His Chair"] }
+  ],
+  "arcs": [
+    { "num": "ARC 01", "range": "ND-001..050", "title": "Azores Dockyard Refit & First Dive", "summary": "Converting a rusty 1986 research sub into a live Omarchy broadcast boat while Larry gets stranded topside on the fiber barge." },
+    { "num": "ARC 02", "range": "ND-051..100", "title": "The Snorkel Valve YubiKey Lockout", "summary": "Claire locks the fresh-air snorkel behind hardware 2FA; Devon forgets his token in the sea-chest right as CO2 sensors blink amber." },
+    { "num": "ARC 03", "range": "ND-101..150", "title": "Sub-Ambient hex World Record vs. Hydrothermal Vent", "summary": "Devon chases insane local token throughput in 3.8C water until Stuart drifts the boat directly over a 350C volcanic vent." },
+    { "num": "ARC 04", "range": "ND-151..200", "title": "Marcus's $75k Trench-Pod Hustle", "summary": "Marcus lists the dry escape trunk on billionaire concierge apps; Fred finds out when a glossy private submersible clamps onto the aft hatch." },
+    { "num": "ARC 05", "range": "ND-201..250", "title": "Larry's Salty Sardine Drop-Pod Sabotage", "summary": "Angry over an unclosed Jira epic, surface-barge Larry replaces the pressurized coffee resupply capsule with 80 tins of Azores sardines." },
+    { "num": "ARC 06", "range": "ND-251..300", "title": "The Phantom 1994 Transatlantic Repeater", "summary": "Nora tracks mysterious three-click acoustic pings to a forgotten 1994 submarine repeater still looping pirate synth tracks and old Usenet posts." },
+    { "num": "ARC 07", "range": "ND-301..350", "title": "Whale-Song Sonar Jamming War", "summary": "Vera's ballast-tank synth sets attract a pod of whales whose calls accidentally trigger the sub's automated Morse decoder into spamming the chat wall." },
+    { "num": "ARC 08", "range": "ND-351..400", "title": "ABYSSCHELLA & Torpedo Dev Bait Festival", "summary": "Fred and Vera launch waterproof Dev Bait buoys packed with listener GitHub reviews while streaming 24 hours of deep-sea Omarchy Radio." },
+    { "num": "ARC 09", "range": "ND-401..450", "title": "The Maritime Cable Consortium Citation", "summary": "Subsea telecom regulators accuse NIX-DEEP 1 of 'unsanctioned fiber admiration and excessive trench reverb'; Fred argues the appeal live on air." },
+    { "num": "ARC 10", "range": "ND-451..500", "title": "Season 3 Finale: Emergency Ballast Blow", "summary": "Full-pressure breach straight up to the Azores surface barge to finally haul Larry aboard, only for Larry to reveal he already bought a decommissioned train." }
+  ],
+  "gimmicks": [
+    { "id": "S01", "name": "Classic 1.4 kHz Active Sonar Ping", "spec": "1400 Hz sine burst (90ms) + 2.4s abyssal exponential echo tail", "use": "Marks new subsea zone entries and live coastal listener radar sweeps." },
+    { "id": "S02", "name": "1.8s Acoustic Hydrophone Larry Filter", "spec": "FFmpeg highpass=450, lowpass=2400, aphaser + metallic reverb", "use": "Frames every transmission from Larry on the surface Starlink barge." },
+    { "id": "S03", "name": "DIVE! DIVE! Klaxon Horn", "spec": "Dual-frequency sawtooth sweep (380 Hz -> 220 Hz x2)", "use": "Fires whenever Fred orders a deeper dive to escape surface storms or HOA buoys." },
+    { "id": "S04", "name": "5,000 PSI Hull Rivet Creak", "spec": "Sub-bass 55 Hz wood/metal groan + crisp micro-snap", "use": "Drops right after Stuart declares the 1986 steel hull 'completely trustworthy.'" },
+    { "id": "S05", "name": "Torpedo Tube #4 Pneumatic Launch", "spec": "Low pressurized whoosh + heavy steel latch clunk", "use": "Fires whenever the crew launches a listener Dev Bait buoy or snack probe." },
+    { "id": "S06", "name": "Sea-Chest Dive Helmet Mic EQ", "spec": "Bandpass 350-2600 Hz + rhythmic regulator bubble hiss", "use": "Applied automatically to Devon during wet-hull fiber & radiator repairs." },
+    { "id": "S07", "name": "Ballast Tank Seawater Flood Roar", "spec": "Filtered pink noise low-pass sweep (1800 Hz -> 240 Hz)", "use": "Transitions from talk decks into Vera's resonant Ballast Tank DJ bay." },
+    { "id": "S08", "name": "Distant Whale-Song Bleed", "spec": "Slow pitch-gliding harmonic sine swell (180 Hz -> 420 Hz)", "use": "Drifts through the hull during quiet midnight trench confessions." },
+    { "id": "S09", "name": "Galley Overhead Pipe Drip", "spec": "Resonant 1.1 kHz water droplet ping on hollow steel", "use": "Drives Maya slowly insane during UI critiques." },
+    { "id": "S10", "name": "Periscope Hydraulic Whine", "spec": "Short rising electric servo hum + brass click", "use": "Plays when Stuart raises the scope to spy on Larry's surface barge." },
+    { "id": "S11", "name": "Surface Umbilical Winch Jerk", "spec": "Taut steel cable twang + brief audio bitcrush stutter", "use": "Fires whenever Larry threatens to throttle the surface Starlink fiber." },
+    { "id": "S12", "name": "1994 Cable Repeater Three-Click", "spec": "Three crisp 2.2 kHz sonar ticks in stereo pan", "use": "Signature noir cue for Nora's Phantom Repeater investigation." },
+    { "id": "S13", "name": "Silent Running Whisper Mode", "spec": "Instant -8 dB ambience drop + crisp close-mic intimacy", "use": "Triggers accidental hot-mic confessions while sneaking past regulator buoys." },
+    { "id": "S14", "name": "Escape Trunk Docking Clank", "spec": "Hollow triple metallic knock on outer steel hatch", "use": "Announces an uninvited billionaire submersible arriving for Marcus's AirBnB." },
+    { "id": "S15", "name": "Emergency Blow Air Blast", "spec": "High-pressure compressed air burst + rising bubble rush", "use": "Punctuates big punchlines and rapid ascent maneuvers." }
+  ],
+  "sectors": [
+    { "idx": 0, "name": "Azores Mid-Atlantic Ridge", "lat": "38.5N", "lon": "28.6W", "relay": "Larry's Surface Fiber Barge", "vibe": "Home base trench; direct line-of-sight tether to Larry's floating Starlink." },
+    { "idx": 1, "name": "MAREA Cable Trunk (Virginia Beach)", "lat": "36.8N", "lon": "75.9W", "relay": "US East Coast Landing", "vibe": "200 Tbps subsea highway; shouting out Atlanta, DC, Boston, and NYC." },
+    { "idx": 2, "name": "Puerto Rico Abyssal Trench", "lat": "19.7N", "lon": "66.5W", "relay": "Caribbean Hydrophone Buoy", "vibe": "Deepest Atlantic point (-27,480 ft); Devon tests extreme 2.9C hull cooling." },
+    { "idx": 3, "name": "Reykjanes Geothermal Ridge (Iceland)", "lat": "63.5N", "lon": "23.5W", "relay": "Reykjavik Geothermal Relay", "vibe": "Volcanic vents meet icy Arctic water; peak Nordic Omarchy shoutouts." },
+    { "idx": 4, "name": "Strait of Gibraltar Choke Point", "lat": "35.9N", "lon": "5.6W", "relay": "Algeciras Traffic Sonar", "vibe": "Tight canyon traffic dodging supertankers and Europe-Africa fiber bundles." },
+    { "idx": 5, "name": "North Sea Oil & Fiber Shelf", "lat": "56.0N", "lon": "3.0E", "relay": "London-Frankfurt Subsea Ring", "vibe": "Shallow 300 ft dash; Stuart critiques UK weather through the periscope." },
+    { "idx": 6, "name": "Mediterranean Ionian Basin", "lat": "36.5N", "lon": "18.5E", "relay": "Sicily-Greece Cable Hub", "vibe": "Warm deep currents; callbacks to the old SS Omarchy days right overhead." },
+    { "idx": 7, "name": "Red Sea Bab-el-Mandeb Alley", "lat": "12.6N", "lon": "43.3E", "relay": "Eurasia Fiber Corridor", "vibe": "Claire goes full zero-trust silent running past fifteen parallel trunk cables." },
+    { "idx": 8, "name": "Arabian Sea & Mumbai Landing", "lat": "18.9N", "lon": "72.5E", "relay": "Mumbai Subsea NOC", "vibe": "Massive developer Q&A and Dev Bait wave from India and Middle East." },
+    { "idx": 9, "name": "Malacca Strait & Singapore Hub", "lat": "1.2N", "lon": "103.8E", "relay": "Singapore Cable Exchange", "vibe": "Busiest shipping lane on Earth; hydrophones pick up nonstop container props." },
+    { "idx": 10, "name": "Mariana Trench Challenger Rim", "lat": "11.3N", "lon": "142.2E", "relay": "Guam Pacific Relay", "vibe": "Ultimate deep-water test; every bolt groans as Vera drops heavy synth bass." },
+    { "idx": 11, "name": "Japan Trench & Tokyo Fiber", "lat": "35.6N", "lon": "142.0E", "relay": "JAMSTEC Yokosuka Relay", "vibe": "High-speed Pacific cables and midnight Tokyo synthwave tribute sets." },
+    { "idx": 12, "name": "Tasman Sea & Sydney Cable", "lat": "33.8S", "lon": "153.0E", "relay": "Sydney Subsea Landing", "vibe": "Crystal-clear Southern Ocean waters; lively Aussie builder call-ins." },
+    { "idx": 13, "name": "Monterey Submarine Canyon", "lat": "36.8N", "lon": "122.1W", "relay": "Silicon Valley Coastal Buoy", "vibe": "Two miles offshore from Big Tech; Marcus tries to pitch VCs via sonar." },
+    { "idx": 14, "name": "Juan de Fuca Hydrothermal Vents", "lat": "46.0N", "lon": "130.0W", "relay": "Seattle-Vancouver Relay", "vibe": "Glowing deep-sea chimneys outside the Cupola; Pacific NW listener roll call." },
+    { "idx": 15, "name": "South Atlantic Ghost Cable Belt", "lat": "25.0S", "lon": "20.0W", "relay": "Abandoned 1994 Repeater", "vibe": "Nora's noir hotspot where the phantom three-click signal grows loudest." }
+  ]
+}
+</script>
+
+<script>
+(() => {
+  const data = JSON.parse(document.getElementById('season-blueprint-data').textContent);
+  const tabs = document.querySelectorAll('.tab-btn');
+  const sections = document.querySelectorAll('.section');
+  tabs.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.tab;
+      tabs.forEach((b) => b.classList.toggle('active', b === btn));
+      sections.forEach((s) => s.classList.toggle('active', s.id === 'tab-' + target));
+      history.replaceState(null, '', '#' + target);
+    });
+  });
+  const initHash = (location.hash || '').replace(/^#/, '');
+  if (initHash && document.getElementById('tab-' + initHash)) {
+    tabs.forEach((b) => b.classList.toggle('active', b.dataset.tab === initHash));
+    sections.forEach((s) => s.classList.toggle('active', s.id === 'tab-' + initHash));
+  }
+
+  document.getElementById('modules-grid').innerHTML = data.modules.map((m) => `
+    <article class="card">
+      <div class="card-head"><h3 class="card-title">${m.id}: ${m.name}</h3><span class="tag">${m.badge}</span></div>
+      <p>${m.desc}</p>
+      <div class="meta-line"><strong>Turf:</strong> ${m.owner} &middot; <strong>Feud Fuel:</strong> ${m.beef}</div>
+    </article>`).join('');
+
+  document.getElementById('cast-tbody').innerHTML = data.cast.map((c) => `
+    <tr>
+      <td><strong>${c.name}</strong></td><td>${c.role}</td><td>${c.bit}</td>
+      <td class="mono" style="color:var(--green);font-size:12px;">${c.tts}</td>
+    </tr>`).join('');
+
+  const fmtGrid = document.getElementById('formats-grid');
+  const fmtCount = document.getElementById('format-count');
+  const fmtSearch = document.getElementById('format-search');
+  function renderFormats(q) {
+    const term = (q || '').trim().toLowerCase();
+    const matched = data.formats.filter((f) => !term || [f.range, f.title, f.tag, f.desc, ...f.samples].join(' ').toLowerCase().includes(term));
+    const segTotal = matched.reduce((acc, f) => acc + f.count, 0);
+    fmtCount.textContent = `${matched.length} FORMAT${matched.length === 1 ? '' : 'S'} \u00B7 ${segTotal} SEGMENTS`;
+    fmtGrid.innerHTML = matched.map((f) => `
+      <article class="card">
+        <div class="card-head"><h3 class="card-title">${f.title}</h3><span class="tag green">${f.range}</span></div>
+        <p>${f.desc}</p>
+        <ul class="sample-list">${f.samples.map((s) => { const p = s.split(': '); return `<li><code>${p[0]}</code>${p.slice(1).join(': ')}</li>`; }).join('')}</ul>
+      </article>`).join('') || '<div class="card"><p>No format block matches that filter.</p></div>';
+  }
+  renderFormats('');
+  fmtSearch.addEventListener('input', (e) => renderFormats(e.target.value));
+
+  document.getElementById('arcs-grid').innerHTML = data.arcs.map((a) => `
+    <article class="card">
+      <div class="card-head"><h3 class="card-title">${a.num}: ${a.title}</h3><span class="tag amber">${a.range}</span></div>
+      <p>${a.summary}</p>
+    </article>`).join('');
+
+  document.getElementById('gimmicks-grid').innerHTML = data.gimmicks.map((g) => `
+    <article class="card">
+      <div class="card-head"><h3 class="card-title">${g.id}: ${g.name}</h3><span class="tag">$0 DSP</span></div>
+      <p>${g.use}</p>
+      <div class="meta-line"><strong>Spec:</strong> ${g.spec}</div>
+    </article>`).join('');
+
+  const secGrid = document.getElementById('sectors-grid');
+  function updatePatrol() {
+    const nowMin = Math.floor(Date.now() / 60000);
+    const phaseMin = nowMin % 90;
+    const secIdx = Math.floor((phaseMin / 90) * data.sectors.length) % data.sectors.length;
+    const active = data.sectors[secIdx];
+    const isSilent = phaseMin >= 58 && phaseMin < 82;
+    const depthFt = 6400 + Math.round(Math.sin((phaseMin / 90) * Math.PI) * 9800);
+    const psi = Math.round(depthFt * 0.445);
+    document.getElementById('t-sector').textContent = `Z${String(secIdx + 1).padStart(2, '0')} ${active.name}`;
+    document.getElementById('t-depth').textContent = `-${depthFt.toLocaleString()} FT \u00B7 ${psi.toLocaleString()} PSI`;
+    const elPhase = document.getElementById('t-phase');
+    elPhase.textContent = isSilent ? `SILENT RUN (${phaseMin}/90m)` : `SONAR ACTIVE (${phaseMin}/90m)`;
+    elPhase.className = 't-v ' + (isSilent ? 'cyan' : 'amber');
+    secGrid.innerHTML = data.sectors.map((s) => `
+      <div class="sector-card${s.idx === secIdx ? ' now' : ''}">
+        <div class="card-head" style="margin-bottom:4px;">
+          <strong class="mono" style="font-size:12px;color:${s.idx === secIdx ? 'var(--green)' : '#fff'};">ZONE ${String(s.idx + 1).padStart(2, '0')} ${s.idx === secIdx ? '(CURRENT)' : ''}</strong>
+          <span class="mono" style="font-size:10px;color:var(--muted);">${s.lat} ${s.lon}</span>
+        </div>
+        <div style="font-weight:700;font-size:13.5px;margin-bottom:4px;">${s.name}</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">${s.vibe}</div>
+        <div class="mono" style="font-size:11px;color:var(--cyan);">${s.relay}</div>
+      </div>`).join('');
+  }
+  updatePatrol();
+  setInterval(updatePatrol, 15000);
+
+  fetch('/api/v2/geo?passive=1', { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((g) => {
+      const el = document.getElementById('t-listeners');
+      if (!el || !g) return;
+      const liveCities = Array.isArray(g.liveCities) ? g.liveCities : [];
+      const total = Number(g.activeListeners || liveCities.reduce((a, c) => a + Number(c.count || 0), 0));
+      const names = liveCities.slice(0, 3).map((c) => c.city || c.label).filter(Boolean);
+      el.textContent = names.length ? `${total} LIVE (${names.join(', ')})` : `${total} LIVE TOPSIDE`;
+    })
+    .catch(() => { document.getElementById('t-listeners').textContent = 'HYDRO RADAR READY'; });
+})();
+</script>
+</body>
+</html>

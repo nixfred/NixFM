@@ -159,4 +159,39 @@ describe('STATION NIX-1 Season 2 (Future-Ghetto Low Earth Orbit, 500 Episodes + 
       expect(humanSeen.get(host) || 0).toBeGreaterThanOrEqual(2);
     }
   });
+
+  test('all four Season Blueprint concept pages (/space, /sub, /train, /vault) exist, cross-link cleanly, and hold valid 500-segment JSON blueprints', async () => {
+    const { readFile } = await import('node:fs/promises');
+    const serverSrc = await readFile(join(import.meta.dir, 'server.ts'), 'utf8');
+    for (const [route, file] of [
+      ['/space', 'space.html'],
+      ['/sub', 'sub.html'],
+      ['/train', 'train.html'],
+      ['/vault', 'vault.html'],
+    ] as const) {
+      expect(serverSrc).toContain(`'${route}': '${file}'`);
+      const html = await readFile(join(import.meta.dir, '..', 'public', 'v2', file), 'utf8');
+      expect(html).toContain('href="/space"');
+      expect(html).toContain('href="/sub"');
+      expect(html).toContain('href="/train"');
+      expect(html).toContain('href="/vault"');
+      const m = /<script[^>]+type="application\/json">([\s\S]*?)<\/script>/.exec(html);
+      expect(m).toBeTruthy();
+      const json = JSON.parse(m![1]!) as {
+        modules: unknown[];
+        cast: unknown[];
+        formats: Array<{ count: number }>;
+        arcs: unknown[];
+        gimmicks: unknown[];
+        sectors: unknown[];
+      };
+      expect(json.modules.length).toBe(6);
+      expect(json.cast.length).toBe(10);
+      expect(json.formats.length).toBe(10);
+      expect(json.formats.reduce((a, f) => a + f.count, 0)).toBe(500);
+      expect(json.arcs.length).toBe(10);
+      expect(json.gimmicks.length).toBe(15);
+      expect(json.sectors.length).toBe(16);
+    }
+  });
 });

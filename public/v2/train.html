@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0a0806">
+<title>THE NIX EXPRESS | NIX/FM Season 4 Bunker Train Master Plan (500 Segments)</title>
+<meta name="description" content="Review blueprint for NIX/FM Season 4: THE NIX EXPRESS. Fred buys a decommissioned 1979 8-car Cold-War command and dining train for $28,400. 500 zero-cost rolling radio segments, 6 railcars, 10 arcs, 15 railroad DSP gimmicks, and 16 live whistle-stop corridors.">
+<meta property="og:title" content="THE NIX EXPRESS | NIX/FM Season 4 Rolling Studio Blueprint (500 Segments)">
+<meta property="og:description" content="Fred wins Amtrak / DoD Surplus Lot #777 (1979 8-car mobile command train) for $28,400 for 110 MPH ram-air hex cooling, unlimited rack tonnage, and a real waffle griddle. Full 500-segment review plan on NixFM.com/train.">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+  :root {
+    --bg: #0a0806;
+    --bg-panel: #14100b;
+    --bg-card: #1b150f;
+    --bg-card-hi: #241c13;
+    --border: rgba(255, 184, 77, 0.22);
+    --border-hi: rgba(255, 184, 77, 0.50);
+    --text: #f5efe6;
+    --muted: #b5a38d;
+    --dim: #7c6c58;
+    --green: #00e691;
+    --green-soft: rgba(0, 230, 145, 0.12);
+    --cyan: #ffb84d;
+    --cyan-soft: rgba(255, 184, 77, 0.14);
+    --amber: #ff8c42;
+    --amber-soft: rgba(255, 140, 66, 0.15);
+    --red: #ff5c6c;
+    --mono: ui-monospace, 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+    --sans: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: var(--sans); line-height: 1.55; -webkit-font-smoothing: antialiased;
+  }
+  body {
+    background-image:
+      radial-gradient(ellipse 920px 540px at 14% -5%, rgba(255, 184, 77, 0.11), transparent 65%),
+      radial-gradient(ellipse 760px 440px at 88% 8%, rgba(0, 230, 145, 0.08), transparent 60%),
+      linear-gradient(180deg, #0a0806 0%, #110d09 100%);
+    min-height: 100vh;
+  }
+  a { color: var(--cyan); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .topbar {
+    position: sticky; top: 0; z-index: 40; backdrop-filter: blur(12px);
+    background: rgba(10, 8, 6, 0.92); border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 1320px; margin: 0 auto; padding: 12px 20px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .season-bar {
+    max-width: 1320px; margin: 0 auto; padding: 8px 20px;
+    border-top: 1px solid rgba(255, 184, 77, 0.11);
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  }
+  .season-label {
+    font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.1em;
+    color: var(--dim); text-transform: uppercase; margin-right: 4px;
+  }
+  .season-link {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 7px;
+    font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+    border: 1px solid var(--border); background: rgba(27, 21, 15, 0.78); color: var(--muted);
+    transition: all 0.14s;
+  }
+  .season-link:hover { color: #fff; border-color: var(--border-hi); text-decoration: none; }
+  .season-link.active { background: var(--cyan-soft); border-color: var(--border-hi); color: var(--cyan); }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-mark {
+    width: 36px; height: 34px; border-radius: 8px;
+    background: linear-gradient(135deg, rgba(255,184,77,0.24), rgba(0,230,145,0.18));
+    border: 1px solid var(--border-hi); display: grid; place-items: center;
+    font-family: var(--mono); font-weight: 800; font-size: 12px; color: var(--cyan); letter-spacing: 0.04em;
+  }
+  .brand-title { font-family: var(--mono); font-weight: 800; font-size: 15px; letter-spacing: 0.08em; color: var(--text); }
+  .brand-sub { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: 0.04em; }
+  .topbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px;
+    font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.05em;
+    border: 1px solid var(--border); background: var(--bg-card); color: var(--text);
+  }
+  .pill.amber { border-color: rgba(255, 184, 77, 0.45); background: var(--cyan-soft); color: var(--cyan); }
+  .pill.green { border-color: rgba(0, 230, 145, 0.42); background: var(--green-soft); color: var(--green); }
+  .pill.cyan { border-color: rgba(255, 140, 66, 0.45); background: var(--amber-soft); color: var(--amber); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 8px;
+    font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.05em;
+    border: 1px solid var(--border-hi); background: var(--cyan-soft); color: var(--cyan);
+    cursor: pointer; transition: background 0.15s, transform 0.15s;
+  }
+  .btn:hover { background: rgba(255, 184, 77, 0.24); text-decoration: none; transform: translateY(-1px); }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 24px 20px 64px; }
+  .telemetry-bar {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px;
+    padding: 14px; border-radius: 12px; background: var(--bg-panel); border: 1px solid var(--border); margin-bottom: 22px;
+  }
+  .t-cell { padding: 8px 10px; border-radius: 8px; background: rgba(27, 21, 15, 0.84); border: 1px solid rgba(255, 184, 77, 0.12); }
+  .t-k { font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em; color: var(--muted); text-transform: uppercase; }
+  .t-v { font-family: var(--mono); font-size: 14px; font-weight: 700; color: var(--text); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .t-v.green { color: var(--green); }
+  .t-v.cyan { color: var(--cyan); }
+  .t-v.amber { color: var(--amber); }
+  .hero {
+    display: grid; grid-template-columns: 1.35fr 0.95fr; gap: 18px; padding: 26px; border-radius: 16px;
+    background: linear-gradient(155deg, rgba(28, 22, 15, 0.96), rgba(14, 11, 8, 0.96));
+    border: 1px solid var(--border-hi); box-shadow: 0 22px 54px rgba(0, 0, 0, 0.48); margin-bottom: 24px;
+  }
+  @media (max-width: 940px) { .hero { grid-template-columns: 1fr; } }
+  .eyebrow { font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.12em; color: var(--cyan); text-transform: uppercase; margin-bottom: 8px; }
+  h1 { margin: 0 0 12px; font-size: clamp(26px, 4vw, 40px); line-height: 1.12; letter-spacing: -0.02em; color: #ffffff; }
+  .hero-lead { margin: 0 0 16px; font-size: 15px; color: #e2d5c4; max-width: 68ch; }
+  .stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .stat-box { padding: 14px; border-radius: 11px; background: rgba(10, 8, 6, 0.72); border: 1px solid var(--border); }
+  .stat-num { font-family: var(--mono); font-size: 22px; font-weight: 800; color: var(--cyan); line-height: 1.15; }
+  .stat-num.green { color: var(--green); }
+  .stat-num.amber { color: var(--amber); }
+  .stat-label { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .review-notice {
+    margin-top: 14px; padding: 12px 14px; border-radius: 10px;
+    background: var(--cyan-soft); border: 1px solid rgba(255, 184, 77, 0.40); font-size: 13px; color: #ffebd0;
+  }
+  .nav-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+  .tab-btn {
+    padding: 9px 14px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg-panel);
+    color: var(--muted); font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: 0.04em;
+    cursor: pointer; transition: all 0.14s;
+  }
+  .tab-btn:hover { color: var(--text); border-color: var(--border-hi); }
+  .tab-btn.active { background: var(--cyan-soft); border-color: var(--border-hi); color: var(--cyan); }
+  .section { display: none; animation: fadeIn 0.16s ease-out; }
+  .section.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  h2 { margin: 0 0 6px; font-size: 22px; color: #ffffff; letter-spacing: -0.01em; }
+  .sec-sub { margin: 0 0 18px; font-size: 14px; color: var(--muted); }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+  .card { padding: 18px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border); }
+  .card.hi { border-color: var(--border-hi); background: linear-gradient(160deg, rgba(38, 28, 17, 0.96), rgba(20, 16, 11, 0.96)); }
+  .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .card-title { font-size: 16px; font-weight: 700; color: #ffffff; margin: 0; }
+  .tag {
+    font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; padding: 3px 8px;
+    border-radius: 6px; background: var(--cyan-soft); color: var(--cyan); border: 1px solid rgba(255, 184, 77, 0.36); white-space: nowrap;
+  }
+  .tag.green { background: var(--green-soft); color: var(--green); border-color: rgba(0, 230, 145, 0.40); }
+  .tag.amber { background: var(--amber-soft); color: var(--amber); border-color: rgba(255, 140, 66, 0.42); }
+  .card p { margin: 0 0 10px; font-size: 13.5px; color: #dcd0c0; }
+  .card p:last-child { margin-bottom: 0; }
+  .meta-line { font-family: var(--mono); font-size: 11.5px; color: var(--muted); margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(255, 184, 77, 0.22); }
+  .filter-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; align-items: center; }
+  .search-input {
+    flex: 1 1 260px; padding: 10px 14px; border-radius: 9px; border: 1px solid var(--border);
+    background: var(--bg-panel); color: var(--text); font-family: var(--mono); font-size: 13px; outline: none;
+  }
+  .search-input:focus { border-color: var(--cyan); box-shadow: 0 0 0 2px rgba(255, 184, 77, 0.18); }
+  .sample-list { margin: 10px 0 0; padding: 0; list-style: none; }
+  .sample-list li { font-size: 12.5px; color: #d5c7b4; padding: 5px 0; border-top: 1px solid rgba(255, 184, 77, 0.10); }
+  .sample-list li code { font-family: var(--mono); font-size: 11px; color: var(--green); margin-right: 6px; }
+  .table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-panel); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 11px 13px; border-bottom: 1px solid rgba(255, 184, 77, 0.12); vertical-align: top; }
+  th { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); background: rgba(27, 21, 15, 0.94); }
+  tr:last-child td { border-bottom: 0; }
+  .mono { font-family: var(--mono); }
+  .sector-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .sector-card { padding: 12px 14px; border-radius: 10px; background: var(--bg-card); border: 1px solid var(--border); }
+  .sector-card.now { border-color: var(--green); background: linear-gradient(155deg, rgba(0, 230, 145, 0.12), rgba(27, 21, 15, 0.96)); box-shadow: 0 0 18px rgba(0, 230, 145, 0.14); }
+  .checklist { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .checklist li {
+    padding: 12px 14px; border-radius: 10px; background: var(--bg-card); border: 1px solid var(--border);
+    display: flex; gap: 12px; align-items: flex-start; font-size: 13.5px; color: #e2d5c4;
+  }
+  .chk-badge {
+    font-family: var(--mono); font-size: 10px; font-weight: 800; padding: 3px 7px; border-radius: 6px;
+    background: var(--green-soft); color: var(--green); border: 1px solid rgba(0, 230, 145, 0.40); flex-shrink: 0; margin-top: 2px;
+  }
+  .chk-badge.hold { background: var(--cyan-soft); color: var(--cyan); border-color: var(--border-hi); }
+  .footer {
+    margin-top: 38px; padding-top: 18px; border-top: 1px solid var(--border);
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+    font-family: var(--mono); font-size: 11.5px; color: var(--dim);
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark">NX-T</div>
+      <div>
+        <div class="brand-title">THE NIX EXPRESS // SEASON 4 BUNKER TRAIN MASTER PLAN</div>
+        <div class="brand-sub">NIXFM.COM/TRAIN &middot; 500-SEGMENT NONSTOP TRANSCONTINENTAL RADIO BLUEPRINT</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span class="pill amber"><span class="dot"></span>CONCEPT PITCH &middot; SEASON 4 CANDIDATE</span>
+      <span class="pill green"><span class="dot"></span>110 MPH RAM-AIR HEX COOLING</span>
+      <a class="btn" href="/">RETURN TO LIVE STUDIO</a>
+    </div>
+  </div>
+  <nav class="season-bar" aria-label="NIX/FM Season Concept Switcher">
+    <span class="season-label">SEASON PITCH DECKS:</span>
+    <a class="season-link" href="/space">S2 /space &middot; STATION NIX-1 (LIVE)</a>
+    <a class="season-link" href="/sub">S3 /sub &middot; NIX-DEEP 1 (SUBMARINE)</a>
+    <a class="season-link active" href="/train">S4 /train &middot; THE NIX EXPRESS (TRAIN)</a>
+    <a class="season-link" href="/vault">S5 /vault &middot; BUNKER NIX-9 (MISSILE SILO)</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <section class="telemetry-bar" aria-label="Simulated Train Dispatch Telemetry">
+    <div class="t-cell">
+      <div class="t-k">CONSIST CALLSIGN</div>
+      <div class="t-v cyan">NIX EXPRESS #777</div>
+    </div>
+    <div class="t-cell">
+      <div class="t-k">SPEED / ELEVATION</div>
+      <div class="t-v green" id="t-speed">108 MPH &middot; 5,280 FT</div>
+    </div>
+    <div class="t-cell">
+      <div class="t-k">ACTIVE RAIL CORRIDOR</div>
+      <div class="t-v cyan" id="t-sector">LOCKING MILEPOST...</div>
+    </div>
+    <div class="t-cell">
+      <div class="t-k">SIGNAL / UPLINK</div>
+      <div class="t-v amber" id="t-phase">CLEAR GREEN &middot; DUAL STARLINK</div>
+    </div>
+    <div class="t-cell">
+      <div class="t-k">LARRY DISPATCH RADIO</div>
+      <div class="t-v">VHF MDC-1200 + SWITCHES</div>
+    </div>
+    <div class="t-cell">
+      <div class="t-k">LIVE LISTENERS TRACKSIDE</div>
+      <div class="t-v green" id="t-listeners">SYNCING CORRIDOR RADAR...</div>
+    </div>
+  </section>
+
+  <section class="hero">
+    <div>
+      <div class="eyebrow">SEASON 4 CONCEPT BLUEPRINT FOR FRED NIX</div>
+      <h1>Fred Bought an 8-Car 1979 Cold-War Command Train That Never Stops Rolling.</h1>
+      <p class="hero-lead">
+        At a dusty Cheyenne railyard liquidation sale, Fred wins <strong>Amtrak / DoD Surplus Lot #777</strong>
+        ("Decommissioned 1979 8-Car Mobile Command, Vista-Dome &amp; Diner Consist, Steel Wheels Still Round") for
+        <strong>$28,400</strong> and bolts a locomotive turbo-alternator straight to 42U of local AI racks.
+        Why? <strong>Unlimited 100-ton bare-metal rack capacity</strong>, <strong>110 MPH cold mountain ram-air intake cooling for <code>hex</code></strong>,
+        <strong>a real cast-iron waffle griddle in Car 4</strong>, and <strong>zero property taxes because the studio never stays in one county past midnight</strong>.
+      </p>
+      <div class="review-notice">
+        <strong>CONCEPT STATUS: READY FOR YOUR WORD.</strong> Nothing touches live air until you green-light it. Ships zero-drop with a 5-part hand-written Railyard Launch Arc (<code>TR-001..TR-005</code>), all 10 premiere episodes auto-saved to <code>/library</code>, and you in <strong>100% of segments</strong> alongside 1 to 3 rotating crewmates and frequent Dispatch Larry.
+      </div>
+    </div>
+    <div class="stat-grid">
+      <div class="stat-box">
+        <div class="stat-num green">500</div>
+        <div class="stat-label">UNIQUE EPISODES (TR-001..500)</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num cyan">10 ARCS</div>
+        <div class="stat-label">50-EPISODE RAIL SAGA SERIALS</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num amber">6 CARS</div>
+        <div class="stat-label">ROLLING CAST TURF &amp; FEUDS</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num green">15 SFX</div>
+        <div class="stat-label">DETERMINISTIC $0 RAIL DSP</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num cyan">16 ROUTES</div>
+        <div class="stat-label">WHISTLE-STOP CORRIDORS</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num amber">100%</div>
+        <div class="stat-label">FRED EVERY SEG + 1-3 HOSTS</div>
+      </div>
+    </div>
+  </section>
+
+  <nav class="nav-tabs" role="tablist" aria-label="NIX Express Plan Sections">
+    <button class="tab-btn active" data-tab="premise">1. PREMISE &amp; 5-PART LAUNCH</button>
+    <button class="tab-btn" data-tab="modules">2. 6 RAILCARS &amp; CAST</button>
+    <button class="tab-btn" data-tab="formats">3. 500 SEGMENTS (10x50)</button>
+    <button class="tab-btn" data-tab="arcs">4. 10 STORY ARCS</button>
+    <button class="tab-btn" data-tab="gimmicks">5. 15 RAIL AUDIO GIMMICKS</button>
+    <button class="tab-btn" data-tab="orbit">6. 16 RAIL CORRIDORS</button>
+    <button class="tab-btn" data-tab="ship">7. LAUNCH CHECKLIST</button>
+  </nav>
+
+  <!-- TAB 1: PREMISE -->
+  <section class="section active" id="tab-premise">
+    <h2>Premise Bible, 5-Part Railyard Launch Arc &amp; The Larry Twist</h2>
+    <p class="sec-sub">Snowpiercer meets a 1979 Waffle House meets a 128 GB rolling bare-metal datacenter screaming through mountain tunnels at 110 MPH.</p>
+    <div class="grid-2">
+      <article class="card hi">
+        <div class="card-head">
+          <h3 class="card-title">The 5-Part Hand-Written Launch Arc (TR-001 to TR-005)</h3>
+          <span class="tag green">NO COLD DROP</span>
+        </div>
+        <ul class="sample-list">
+          <li><code>TR-001</code> <strong>CHEYENNE RAILYARD AUCTION:</strong> Fred walks Stuart and Marcus past rusty freight boxcars to a gleaming-ish 1979 Vista-Dome command train and steals Lot #777 at $28,400.</li>
+          <li><code>TR-002</code> <strong>COUPLING THE RACKS &amp; THE ESCAPED KEYCAP:</strong> Devon welds the ram-air cooling scoop onto Car 2 while Larry steps onto the platform for 18 seconds to chase a dropped mechanical Escape key and watches the last vestibule door slam shut.</li>
+          <li><code>TR-003</code> <strong>ALL ABOARD! AIR HORN AT 110 MPH:</strong> Leslie RS3L locomotive horn blasts across Wyoming as Fred notches the throttle to Run 8 while Larry sprints fifty yards in socks screaming into a Motorola VHF handset.</li>
+          <li><code>TR-004</code> <strong>FIRST TUNNEL &amp; WAFFLE GRIDDLE LIVE:</strong> Full rolling broadcast from the glass Vista-Dome streaking into the Rockies; brief 3-second Moffat Tunnel Starlink blackout triggers pure booth comedy.</li>
+          <li><code>TR-005</code> <strong>GRAND 6-CAR WALKTHROUGH:</strong> Fred, Anna, Devon, Marcus, and Atlanta Rail-Dispatch Larry give listeners the car-by-car tour from the locomotive generator all the way to the armored caboose.</li>
+        </ul>
+      </article>
+
+      <article class="card hi">
+        <div class="card-head">
+          <h3 class="card-title">The Larry Leverage Twist: Atlanta Central Rail Dispatch</h3>
+          <span class="tag amber">POWER REVERSAL</span>
+        </div>
+        <p>
+          Left standing on the Cheyenne gravel holding one cherry-red keycap, Larry marched straight into the regional rail dispatch center and patched himself directly into <strong>Atlanta Master Switchyard Control</strong>.
+        </p>
+        <p>
+          Now <strong>all 8 human hosts AND Fred are rolling nonstop across North America</strong> while Larry controls every <strong>track switch, freight siding priority, drawbridge span, and diesel tanker hookup</strong> over vintage VHF dispatch radio (complete with Motorola MDC-1200 chirp!). If Stuart misses one sprint retro, Larry quietly diverts the NIX Express onto a scenic 40-mile Nebraska corn loop for three hours.
+        </p>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h3 class="card-title">Permanent Broadcast Laws (Locked Across Every Season)</h3>
+          <span class="tag">CANON LOCKED</span>
+        </div>
+        <ul class="sample-list">
+          <li><code>FRED 100%</code> Fred Nix co-leads EVERY segment with 1 to 3 rotating crewmates and frequent Dispatch Larry (~65% of shows) at $0/mo on local hex GPU.</li>
+          <li><code>FIRST PERSON + CLEAN</code> Strictly first-person speech and permanent zero-profanity enforcement on every Fred line.</li>
+          <li><code>NIXFM.COM URL</code> Spoken as "Nix F M dot com" with full <code>fixLiveHomograph</code> active across all 10 Qwen3-TTS voices.</li>
+          <li><code>REAL TECH NEWS</code> Daily Omarchy Linux releases, Hacker News, Phoronix, GitHub Dev Bait drops, and live listener Q&amp;A roll seamlessly from the Vista-Dome.</li>
+          <li><code>LIBRARY + NAS MP4s</code> First 10 episodes auto-save to <code>/library</code> and all 500 unique episodes auto-render to NAS + Google Drive MP4 archives.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h3 class="card-title">Future-Ghetto Rolling Prop Bible</h3>
+          <span class="tag green">VISUAL + AUDIO GOLD</span>
+        </div>
+        <ul class="sample-list">
+          <li><code>VISTA-DOME DECK</code> 1979 orange vinyl booths bolted beside 4K broadcast monitors and glowing emerald LED strips reflected in the curved overhead glass.</li>
+          <li><code>RAM-AIR SCOOP</code> Sheet-metal cold-air intake ducted straight from the locomotive roof into Devon's <code>hex</code> rack; faster train speed literally lowers GPU temperatures.</li>
+          <li><code>DINER GRIDDLE</code> Real cast-iron waffle iron wired next to Maya's color-calibrated monitor; every switch-frog bump launches maple syrup bottles sideways.</li>
+          <li><code>FLATCAR STAGE</code> Pneumatic shock-mounted turntables on Car 5 so Vera can drop heavy Omarchy Radio beats under open night skies at 95 MPH.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <!-- TAB 2: RAILCARS & CAST -->
+  <section class="section" id="tab-modules">
+    <h2>6 Rolling Railcars &amp; Cast Beef Map</h2>
+    <p class="sec-sub">Six coupled steel cars screaming through mountain passes at 110 MPH turn every hallway walk into an action movie.</p>
+    <div class="grid-3" id="modules-grid"></div>
+    <h2 style="margin-top:26px;">10-Person Rail Crew &amp; Local Voice Casting</h2>
+    <p class="sec-sub">All 10 locked voices run $0/mo locally on hex GPU Qwen3-TTS with Fred in every segment and 1 to 3 rotating co-hosts.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Cast Member</th>
+            <th>Train Role &amp; Railcar</th>
+            <th>Signature Season 4 Running Bit</th>
+            <th>Local TTS Engine</th>
+          </tr>
+        </thead>
+        <tbody id="cast-tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- TAB 3: 500 SEGMENTS -->
+  <section class="section" id="tab-formats">
+    <h2>500-Segment Architecture (TR-001 through TR-500)</h2>
+    <p class="sec-sub">10 rolling broadcast formats x 50 unique scripts each. Filter by keyword, format, or episode code below.</p>
+    <div class="filter-bar">
+      <input type="search" id="format-search" class="search-input" placeholder="Filter 500 segments (e.g. tunnel, waffle, Larry, horn, switch, Dev Bait, flatcar)...">
+      <span class="pill cyan" id="format-count">10 FORMATS &middot; 500 SEGMENTS</span>
+    </div>
+    <div class="grid-2" id="formats-grid"></div>
+  </section>
+
+  <!-- TAB 4: 10 STORY ARCS -->
+  <section class="section" id="tab-arcs">
+    <h2>10 Multi-Episode Story Arcs (50 Segments Each)</h2>
+    <p class="sec-sub">Cross-continental serialized rail chaos blended with daily real Omarchy, Linux, and local AI broadcasts.</p>
+    <div class="grid-2" id="arcs-grid"></div>
+  </section>
+
+  <!-- TAB 5: 15 AUDIO GIMMICKS -->
+  <section class="section" id="tab-gimmicks">
+    <h2>15 Deterministic $0 Railroad Audio Gimmicks &amp; VHF DSP</h2>
+    <p class="sec-sub">Pure local FFmpeg DSP synthesis mastered to strict -16.0 LUFS / -1.5 dBTP with zero licensing cost.</p>
+    <div class="grid-3" id="gimmicks-grid"></div>
+  </section>
+
+  <!-- TAB 6: 16 RAIL CORRIDORS -->
+  <section class="section" id="tab-orbit">
+    <h2>Real-Time 90-Minute Transcontinental Loop &amp; 16 Rail Corridors</h2>
+    <p class="sec-sub">Deterministic 90-minute schedule moves the NIX Express across 16 iconic corridors and shouts out live trackside <code>NixFM.com</code> listener cities.</p>
+    <div class="sector-grid" id="sectors-grid"></div>
+  </section>
+
+  <!-- TAB 7: LAUNCH CHECKLIST -->
+  <section class="section" id="tab-ship">
+    <h2>Green-Light Implementation Checklist</h2>
+    <p class="sec-sub">Zero touch on live streams until you say "build /train". Ready for instant Season 4 execution.</p>
+    <ul class="checklist">
+      <li><span class="chk-badge">READY</span><div><strong>Shared Zero-Cost Stack:</strong> Reuses <code>hex-tts</code> Qwen3-TTS ($0/mo), <code>gemma4:26b</code>, 100% Fred + 1-3 rotating cast engine, <code>fixLiveHomograph</code>, and NAS + Google Drive MP4 auto-archiver.</div></li>
+      <li><span class="chk-badge hold">ON GREEN LIGHT</span><div><strong>Generate <code>data/nix-train-500.json</code>:</strong> 500 unique rolling episode specs, 6 railcars, 16 live rail corridors, 10 story arcs, and 15 railroad DSP cues.</div></li>
+      <li><span class="chk-badge hold">ON GREEN LIGHT</span><div><strong>Hand-Write <code>TR-001..TR-010</code> Premiere Pack:</strong> Full 5-part Cheyenne Railyard Launch Arc plus first 5 whistle-stop episodes auto-saved permanently to <code>/library</code>.</div></li>
+      <li><span class="chk-badge hold">ON GREEN LIGHT</span><div><strong>Add <code>src/nix-train.ts</code> Rail DSP Synthesizer:</strong> Deterministic FFmpeg Motorola MDC-1200 dispatch squelch, Doppler crossing bell, Leslie air horn, clickety-clack bed, and tunnel echo.</div></li>
+      <li><span class="chk-badge hold">ON GREEN LIGHT</span><div><strong>Zero-Drop Season Cutover:</strong> Smoothly transitions queue files without touching <code>icecast2</code>, <code>nixfm-radio</code>, or <code>nixfm-ch2</code>.</div></li>
+    </ul>
+  </section>
+
+  <footer class="footer">
+    <span>THE NIX EXPRESS SEASON 4 CONCEPT BLUEPRINT &middot; PREPARED BY LARRY:PRIME FOR FRED NIX</span>
+    <span>CONCEPT DECK ONLY &middot; STATION NIX-1 REMAINS LIVE ON AIR</span>
+  </footer>
+</main>
+
+<script id="season-blueprint-data" type="application/json">
+{
+  "name": "THE NIX EXPRESS",
+  "season": 4,
+  "route": "/train",
+  "status": "concept_pitch",
+  "purchasePrice": "$28,400 (Lot #777)",
+  "modules": [
+    { "id": "R1", "name": "Glass Vista-Dome Broadcast Car", "owner": "Fred & Stuart", "badge": "FLAGSHIP DOME", "desc": "Panoramic 1979 curved glass dome flying past mountain peaks and neon cities at 110 MPH while Stuart balances hot tea over every track switch.", "beef": "Maya refuses to forgive the original 1979 burnt-orange upholstery." },
+    { "id": "R2", "name": "Locomotive Alternator & Ram-Air Rack Car", "owner": "Devon", "badge": "110 MPH COOLED", "desc": "42U steel server racks fed directly by a roof-mounted mountain air scoop and a 3,000-horsepower diesel-electric generator. Faster speeds mean cooler GPUs.", "beef": "Claire kills the roof scoop servo every time Devon asks Fred to hit 120 MPH through a snowbank." },
+    { "id": "R3", "name": "Armored Baggage & Zero-Trust Vestibule", "owner": "Claire", "badge": "LOCKED GANGWAY", "desc": "Biometric steel vestibule doors between cars, directional Starlink roof tracker, and a YubiKey-protected waffle-batter and espresso safe.", "beef": "Nobody can reach the dining car without passing Claire's daily SSH key audit." },
+    { "id": "R4", "name": "1979 Wood-Paneled Diner & Waffle Car", "owner": "Maya & Anna", "badge": "DINER & DESIGN", "desc": "Real cast-iron waffle griddle humming beside Maya's zero-scroll dark-mode wall displays while Anna interviews trackside builders waving from overpasses.", "beef": "Devon leaves greasy torque wrenches next to Maya's calibrated studio displays." },
+    { "id": "R5", "name": "Open-Air Flatcar Stage & Vinyl Lounge", "owner": "Vera", "badge": "RAILCHELLA BAY", "desc": "Pneumatic shock-mounted DJ booth where Vera spins Official Omarchy Radio tracks under open stars while rural crossing bells ring past at midnight.", "beef": "Crossing towns keep waving glowsticks from pickup beds and requesting encores." },
+    { "id": "R6", "name": "Locked Federal Mail Car #7 & Observation Caboose", "owner": "Nora & Marcus", "badge": "MYSTERY / HUSTLE", "desc": "Nora cracks a sealed 1979 mailbag filled with COBOL punchcards and strange axle-sensor Morse ticks, while Marcus sells $5,000 whistle-stop founder pitch seats on the rear deck.", "beef": "Larry switches the train onto a dusty freight siding mid-pitch unless Marcus pays a dispatch toll." }
+  ],
+  "cast": [
+    { "name": "Fred Nix", "role": "Chief Engineer & Co-Lead (Vista-Dome)", "bit": "In 100% of segments (first-person, zero profanity); proudly defends buying an 8-car 1979 train for ram-air hex cooling and zero property tax.", "tts": "hex-tts Qwen3-TTS 0.6B-Base ($0/mo)" },
+    { "name": "Larry", "role": "Atlanta Central Rail Dispatch Boss", "bit": "Missed boarding in Cheyenne chasing a mechanical keycap; dials in ~65% of shows via VHF MDC-1200 holding switches and siding clearances hostage.", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" },
+    { "name": "Stuart", "role": "Chief Conductor & Broadcast Anchor (Vista-Dome)", "bit": "Impeccable British rail etiquette while announcing 110 MPH turns and apologizing for 'minor gravitational excursions in the diner.'", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" },
+    { "name": "Devon", "role": "Locomotive Power & Ram-Air Rack Engineer", "bit": "Begs Fred to notch the throttle to Run 8 purely to drop hex GPU temps by 6 degrees Celsius.", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" },
+    { "name": "Claire", "role": "Armored Vestibule & RF Security Chief", "bit": "Audits every passing cell tower as a rogue base station; puts YubiKey locks on the Car 4 waffle iron.", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" },
+    { "name": "Marcus", "role": "Whistle-Stop Pitch & Caboose Hustler", "bit": "Charges Silicon Valley VCs $5,000 to sprint onto the rear observation deck at 15 MPH for a 3-minute AI pitch.", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" },
+    { "name": "Maya", "role": "Diner Aesthetics & Zero-Scroll Director", "bit": "Slowly winning a war against 1979 faux-wood laminate and burnt-orange curtains with crisp obsidian monitors.", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" },
+    { "name": "Vera", "role": "Flatcar Synthwave DJ (RAILCHELLA)", "bit": "Rides pneumatic turntables on Car 5 mixing Official Omarchy Radio tracks in exact BPM sync with the steel rail joints.", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" },
+    { "name": "Anna", "role": "Whistle-Stop Listener & Diner Host", "bit": "Shouts out trackside NixFM.com listeners in every county we blow through and rates regional coffee shops at every water stop.", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" },
+    { "name": "Nora", "role": "Mail Car #7 Noir Investigator", "bit": "Unravels the mystery of the 1979 sealed government mail pouch and the phantom Morse code clicking from the caboose axle.", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" }
+  ],
+  "formats": [
+    { "range": "TR-001 .. TR-050", "title": "Vista-Dome Whistle-Stops & Trackside Shoutouts", "count": 50, "tag": "LIVE CORRIDORS", "desc": "Fred and rotating crewmates broadcast live from the glass Vista-Dome, shouting out NixFM.com listeners in the exact cities and mountain passes streaking past the windows.", "samples": ["TR-001: Cheyenne Railyard Auction: Fred Steals an 8-Car Command Train for $28,400", "TR-015: Blasting Past Chicago Union Yard at Midnight While Builders Wave Laptops", "TR-028: Crossing the Continental Divide at 104 MPH With Zero Dropped Packets", "TR-045: Pacific Coast Cliffs Sunset Broadcast With Live California Q&A"] },
+    { "range": "TR-051 .. TR-100", "title": "Dispatch Radio Wars (Larry Controls the Switches)", "count": 50, "tag": "LARRY VS RAIL", "desc": "VHF MDC-1200 bursts interrupt the show as Dispatch Larry threatens to shunt the NIX Express behind a 2-mile coal drag unless the crew closes Jira tickets.", "samples": ["TR-053: Larry Routes Us onto the Nebraska Corn Loop for 45 Minutes Out of Spite", "TR-068: Holding the Mississippi Drawbridge Up Until Stuart Admits He Broke DNS", "TR-082: Larry Schedules a 3:00 AM Refuel Stop Behind a Chicken Freight Train", "TR-097: Dispatch Sends an Official Morse-Code Warning About Marcus's Merch Stand"] },
+    { "range": "TR-101 .. TR-150", "title": "110 MPH Ram-Air Omarchy & Local AI Labs", "count": 50, "tag": "REAL TECH NEWS", "desc": "Daily Omarchy Linux releases, kernel breakthroughs, and live GitHub Dev Bait repo reviews running off a 3,000 HP diesel-electric alternator.", "samples": ["TR-104: Why 110 MPH Rocky Mountain Air Beats Liquid Nitrogen for Local Inference", "TR-119: Dev Bait Through Moffat Tunnel: Reviewing a Listener's Zig Terminal Multiplexer", "TR-133: Failover Test: Dual Starlink + Directional 5G Handover at 105 MPH", "TR-148: Measuring Disk Vibration Tolerance While Running ZFS Over Freight Switches"] },
+    { "range": "TR-151 .. TR-200", "title": "Rooftop Antenna & Tunnel Blackout Crises", "count": 50, "tag": "WIND-GUST DSP", "desc": "Devon harnesses up on the roof of Car 2 in whipping 100 MPH wind-mic EQ to re-aim the Starlink dish before the train plunges into a 6-mile mountain bore.", "samples": ["TR-156: Devon Reseats a Fiber Patch Cord on the Roof Before Donner Pass Tunnel", "TR-172: Low Railroad Overpass Forces an Emergency Dish Retract Live on Air", "TR-185: Claire Locks the Roof Hatch While Devon Is Arguing About Ground Loops", "TR-199: Ice Storm in the Cascades Coats the Generator Louvers Mid-Benchmark"] },
+    { "range": "TR-201 .. TR-250", "title": "Caboose Hitchhikers & Whistle-Stop VCs", "count": 50, "tag": "GUEST CHAOS", "desc": "Tech billionaires trying to jog alongside the rear platform for Marcus's $5k rolling pitch slot, eccentric railfans, and parody AI celebs.", "samples": ["TR-203: Parody AI Founder Sprints Down the Denver Platform Holding a Pitch Deck", "TR-218: Lost Local Sheriff Boards Looking for the 'Unregistered Mobile Waffle House'", "TR-234: Tech Bro Demands a Quiet Car While Vera Cranks 140 BPM Synthwave Next Door", "TR-247: A Freight Yard Inspector Grades Our Cable Management With an A-Minus"] },
+    { "range": "TR-251 .. TR-300", "title": "The Locked 1979 Mail Car #7 Mystery", "count": 50, "tag": "RAILROAD NOIR", "desc": "Nora's 50-part thriller uncovering why a sealed 1979 federal mail pouch stayed aboard Lot #777 and who is sending Morse telemetry through the rail axles.", "samples": ["TR-251: Rhythmic Morse Dots Clicking Up Through the Caboose Floor at 88 MPH", "TR-266: Cracking the Brass Padlock on Mailbag #079: 400 Vintage Punchcards", "TR-281: Running the 1979 COBOL Cards on an Emulator Reveals a Hidden Siding Coordinate", "TR-299: The Secret Underground Roundhouse Built for Cold-War Emergency Radio"] },
+    { "range": "TR-301 .. TR-350", "title": "RAILCHELLA Midnight Flatcar DJ Sets", "count": 50, "tag": "110 MPH VINYL", "desc": "Vera locks the shock-mounted decks on Car 5 and blasts Official Omarchy Radio across midnight valleys, bridges, and glowing city overpasses.", "samples": ["TR-304: Matching 124 BPM Synthwave to Exact Steel Rail-Joint Clicks", "TR-322: RAILCHELLA Night 1 Rolling Past the Kansas Prairie Under a Full Moon", "TR-337: Small-Town Crossing Crowd Throws Glowsticks Onto the Flatcar Live on Air", "TR-349: Vera Samples the Leslie Air Horn Into a Brand-New NIX/FM Bumper"] },
+    { "range": "TR-351 .. TR-400", "title": "Dining Car Architecture Showdowns", "count": 50, "tag": "DEBATE CLUB", "desc": "Fred hosts spicy beginner-vs-expert Linux, networking, and AI debates over fresh waffles in Car 4 while dishes slide across the booths.", "samples": ["TR-354: Systemd vs. Classic Init Explained Like Coupling Eight Vintage Railcars", "TR-370: Local 30B Models on Diesel Alternator Power vs. $10k Cloud GPU Bills", "TR-385: Hot-Seat Roast of Marcus's 'Rail-as-a-Service' Tokenomics Deck", "TR-399: Arch + Omarchy vs. Immutable Distros When You Lose Cell Signal in Montana"] },
+    { "range": "TR-401 .. TR-450", "title": "Hallway Feuds at 110 MPH", "count": 50, "tag": "12 RGMS FEUDS", "desc": "All 12 persistent RGMS cast rivalries collide in narrow swaying corridors between the waffle griddle and the server car.", "samples": ["TR-406: The Great Diner Waffle Iron Breaker-Trip Coup", "TR-421: Maya Audits the 1979 Brass Dining-Car Menu Kerning Live on Air", "TR-435: Claire Confiscates Devon's Unsanctioned Locomotive Horn MIDI Controller", "TR-448: Fred Calls an Emergency All-Hands Over Who Ate the Last Pecan Waffle"] },
+    { "range": "TR-451 .. TR-500", "title": "Night-Train Confessions & Atlanta Union Finale", "count": 50, "tag": "SEASON 4 CLIMAX", "desc": "3:00 AM prairie stretches spark accidental hot-mic roasts, a federal rail noise hearing, and the 10-part finale pulling straight into Atlanta to finally board Larry.", "samples": ["TR-455: Midnight Siding Hot-Mic Catches Marcus Practicing His Conductor Voice", "TR-473: Federal Rail Board Cites NIX Express for 'Unauthorized Rolling Synth Concerts'", "TR-491: Final Sprint Down the Blue Ridge Grade Toward Atlanta Peachtree Station", "TR-500: Pulling Into Atlanta Only to Find Larry Already Bought a 1962 Missile Silo"] }
+  ],
+  "arcs": [
+    { "num": "ARC 01", "range": "TR-001..050", "title": "Cheyenne Auction & Run-8 Commissioning", "summary": "Wiring 1979 locomotive power to modern bare-metal racks while Dispatch Larry vows revenge from the gravel platform." },
+    { "num": "ARC 02", "range": "TR-051..100", "title": "The Dining Car Waffle-Iron Security Lockdown", "summary": "Claire locks Car 4 behind YubiKey badges after Devon trips the main alternator running a 120B quant alongside four waffle irons." },
+    { "num": "ARC 03", "range": "TR-101..150", "title": "The 120 MPH Ram-Air Thermal Record", "summary": "Devon convinces Fred to chase the land-speed record for local LLM inference across the Bonneville Salt Flats straightaway." },
+    { "num": "ARC 04", "range": "TR-151..200", "title": "Marcus's Whistle-Stop Billionaire Pitch Hustle", "summary": "Tech founders keep sprinting alongside slowing sidings trying to hand Marcus $5,000 cash for three minutes on mic with Fred." },
+    { "num": "ARC 05", "range": "TR-201..250", "title": "Larry's 40-Mile Nebraska Loop Detour", "summary": "Larry silently flips one remote switch in Atlanta, trapping the NIX Express in a scenic circular freight loop for six hilarious episodes." },
+    { "num": "ARC 06", "range": "TR-251..300", "title": "The Sealed 1979 Mail Car #7 Mystery", "summary": "Nora decodes vintage COBOL punchcards leading to a hidden 1970s underground emergency broadcast roundhouse." },
+    { "num": "ARC 07", "range": "TR-301..350", "title": "Moffat Tunnel Six-Mile Blackout Games", "summary": "Every mountain tunnel forces pure local-only zero-internet radio games while Larry pretends he 'forgot' to re-route the return relay." },
+    { "num": "ARC 08", "range": "TR-351..400", "title": "RAILCHELLA Transcontinental Dev Bait Tour", "summary": "Vera and Fred blast Official Omarchy Radio from the open flatcar while reviewing trackside listeners' GitHub repos live." },
+    { "num": "ARC 09", "range": "TR-401..450", "title": "The Federal Rail Noise & Waffle Citation", "summary": "Overly serious rail regulators try to impound the studio for 'unsanctioned midnight synth bass and mobile diner operations'; Fred wins the appeal live." },
+    { "num": "ARC 10", "range": "TR-451..500", "title": "Season 4 Finale: Express to Atlanta Peachtree", "summary": "Full-throttle return to Atlanta to pick up Larry, only for Larry to hand Fred the keys to a decommissioned 1962 Titan Missile Silo." }
+  ],
+  "gimmicks": [
+    { "id": "R01", "name": "Motorola MDC-1200 Dispatch Burst", "spec": "Classic 1200-baud FSK chirp (1200/1800 Hz, 180ms) + VHF bandpass", "use": "Frames every transmission from Dispatch Larry in Atlanta." },
+    { "id": "R02", "name": "Leslie RS3L Triple-Chime Air Horn", "spec": "Triad chord (311 Hz + 370 Hz + 466 Hz) with Doppler fade", "use": "Blasts across grade crossings and big episode punchlines." },
+    { "id": "R03", "name": "Doppler Crossing-Bell Flyby", "spec": "Rapid 780 Hz metallic dings pitching down 14% across stereo pan", "use": "Whizzes past the Vista-Dome during trackside listener shoutouts." },
+    { "id": "R04", "name": "Rhythmic Rail-Joint Clickety-Clack", "spec": "Soft -26 dB rhythmic double-tap percussive bed synced to speed", "use": "Subtle rolling texture under Vista-Dome conversations." },
+    { "id": "R05", "name": "Mountain Tunnel Echo & Whoosh", "spec": "Instant bandpass cavern reflection + 1.2s Starlink buffer hiccup", "use": "Triggers whenever the consist plunges into a mountain bore." },
+    { "id": "R06", "name": "100 MPH Roof Wind-Mic EQ", "spec": "Highpass 420 Hz + modulated pink-noise wind gusts", "use": "Applied to Devon whenever he climbs atop Car 2 to align Starlink." },
+    { "id": "R07", "name": "Heavy Track-Switch Frog Clunk", "spec": "Dual 95 Hz iron thud + brief glassware rattle", "use": "Drops right as Larry diverts the train onto a surprise freight siding." },
+    { "id": "R08", "name": "Air-Brake Emergency Hiss", "spec": "Sharp 1.4s high-pressure pneumatic release sweep", "use": "Stops a debate dead in its tracks during hot-seat roasts." },
+    { "id": "R09", "name": "1979 Dining Car Brass Chime", "spec": "Warm 4-note ascending xylophone dinner call", "use": "Announces fresh waffles or a new Dev Bait repo hitting the table." },
+    { "id": "R10", "name": "Mail Car #7 Axle Morse Clicks", "spec": "Crisp 1.6 kHz mechanical relay Morse cadence", "use": "Signature noir cue for Nora's 1979 mailbag investigation." },
+    { "id": "R11", "name": "Locomotive Run-8 Turbo Spool", "spec": "Deep 65 Hz -> 125 Hz diesel-electric turbine whine", "use": "Fires when Fred punches the throttle to help Devon's ram-air cooling." },
+    { "id": "R12", "name": "Steel Vestibule Slam", "spec": "Heavy sliding metal door + echo transition", "use": "Marks cast members walking between the Vista-Dome and Flatcar." },
+    { "id": "R13", "name": "Siding Hot-Mic Idle Hum", "spec": "Soft 50 Hz generator idle + sudden unmute click", "use": "Catches crew gossiping during 3:00 AM water stops." },
+    { "id": "R14", "name": "Flatcar Crowd Cheer Flyby", "spec": "Stereo-panned whoosh + distant glowstick crowd roar", "use": "Fires when Vera blasts Omarchy Radio past midnight rural towns." },
+    { "id": "R15", "name": "Waffle Iron Timer Ding", "spec": "Crisp cast-iron bell ding", "use": "Interrupts serious architecture debates at the worst possible moment." }
+  ],
+  "sectors": [
+    { "idx": 0, "name": "Atlanta Peachtree Master Yard", "lat": "33.8N", "lon": "84.4W", "relay": "Atlanta Rail Dispatch (Larry)", "vibe": "Larry's home switchboard; maximum frequency of petty freight detours." },
+    { "idx": 1, "name": "Blue Ridge Saluda Mountain Grade", "lat": "35.2N", "lon": "82.3W", "relay": "Appalachian Ridge Tower", "vibe": "Steep winding climbs and emerald forest fog outside the Vista-Dome." },
+    { "idx": 2, "name": "Northeast Corridor High-Speed Track", "lat": "40.7N", "lon": "74.0W", "relay": "Boston-NYC-DC Switch", "vibe": "Neon skyline blur shouting out East Coast NixFM.com listeners." },
+    { "idx": 3, "name": "Chicago Union Mega-Yard", "lat": "41.8N", "lon": "87.6W", "relay": "Midwest Hub Dispatch", "vibe": "120 parallel tracks; Claire audits every passing RF beacon." },
+    { "idx": 4, "name": "Great Plains Nebraska Loop", "lat": "41.1N", "lon": "100.7W", "relay": "Larry's Favorite Detour", "vibe": "Flat 110 MPH straightaways where Larry traps the train for sport." },
+    { "idx": 5, "name": "Cheyenne Historic Railyard", "lat": "41.1N", "lon": "104.8W", "relay": "Wyoming Lot #777 Yard", "vibe": "Where Fred bought the train and Larry dropped his sacred Escape key." },
+    { "idx": 6, "name": "Rocky Mountain Moffat Tunnel", "lat": "39.9N", "lon": "105.6W", "relay": "6-Mile Granite Bore", "vibe": "Zero-signal tunnel dash; pure local-only AI chaos under 4,000 ft of rock." },
+    { "idx": 7, "name": "Bonneville Salt Flats Straight", "lat": "40.7N", "lon": "113.8W", "relay": "Thermal Speed Test Track", "vibe": "Run-8 full throttle! Devon chases sub-30C ram-air GPU records." },
+    { "idx": 8, "name": "Sierra Nevada Donner Pass", "lat": "39.3N", "lon": "120.3W", "relay": "Snowshed High Relay", "vibe": "Wooden snowsheds and icy peaks cooling the locomotive racks for free." },
+    { "idx": 9, "name": "Silicon Valley Caltrain Corridor", "lat": "37.4N", "lon": "122.1W", "relay": "VC Siding Platform", "vibe": "Marcus leans off the caboose shouting bare-metal hot takes at Big Tech." },
+    { "idx": 10, "name": "Pacific Coast Starlight Cliffs", "lat": "35.4N", "lon": "120.9W", "relay": "Ocean Bluff Repeater", "vibe": "Sunset waves crashing 40 feet below the rails; golden-hour synth sets." },
+    { "idx": 11, "name": "Cascade Pines & Seattle Approach", "lat": "47.6N", "lon": "122.3W", "relay": "Pacific NW Signal Box", "vibe": "Rain-slick steel and massive Linux builder shoutouts from Seattle & Portland." },
+    { "idx": 12, "name": "Canadian Rockies Banff Spiral", "lat": "51.4N", "lon": "116.3W", "relay": "Spiral Tunnel Tower", "vibe": "The train literally loops over itself inside a mountain; Stuart loses track of north." },
+    { "idx": 13, "name": "Winnipeg Frozen Prairie Run", "lat": "49.9N", "lon": "97.1W", "relay": "Manitoba Frost Relay", "vibe": "-20C Arctic wind slams the scoop; Devon declares Nirvana achieved." },
+    { "idx": 14, "name": "Texas Gulf & Austin Night Spur", "lat": "30.3N", "lon": "97.7W", "relay": "Lone Star Night Yard", "vibe": "Midnight barbecue smoke drifts into Car 4; big Texas Dev Bait wave." },
+    { "idx": 15, "name": "Appalachian Midnight Mail Siding", "lat": "36.2N", "lon": "81.7W", "relay": "Ghost Telegraph Line", "vibe": "Nora's noir corridor where the 1979 Morse clicks rattle loudest." }
+  ]
+}
+</script>
+
+<script>
+(() => {
+  const data = JSON.parse(document.getElementById('season-blueprint-data').textContent);
+  const tabs = document.querySelectorAll('.tab-btn');
+  const sections = document.querySelectorAll('.section');
+  tabs.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.tab;
+      tabs.forEach((b) => b.classList.toggle('active', b === btn));
+      sections.forEach((s) => s.classList.toggle('active', s.id === 'tab-' + target));
+      history.replaceState(null, '', '#' + target);
+    });
+  });
+  const initHash = (location.hash || '').replace(/^#/, '');
+  if (initHash && document.getElementById('tab-' + initHash)) {
+    tabs.forEach((b) => b.classList.toggle('active', b.dataset.tab === initHash));
+    sections.forEach((s) => s.classList.toggle('active', s.id === 'tab-' + initHash));
+  }
+
+  document.getElementById('modules-grid').innerHTML = data.modules.map((m) => `
+    <article class="card">
+      <div class="card-head"><h3 class="card-title">${m.id}: ${m.name}</h3><span class="tag">${m.badge}</span></div>
+      <p>${m.desc}</p>
+      <div class="meta-line"><strong>Turf:</strong> ${m.owner} &middot; <strong>Feud Fuel:</strong> ${m.beef}</div>
+    </article>`).join('');
+
+  document.getElementById('cast-tbody').innerHTML = data.cast.map((c) => `
+    <tr>
+      <td><strong>${c.name}</strong></td><td>${c.role}</td><td>${c.bit}</td>
+      <td class="mono" style="color:var(--green);font-size:12px;">${c.tts}</td>
+    </tr>`).join('');
+
+  const fmtGrid = document.getElementById('formats-grid');
+  const fmtCount = document.getElementById('format-count');
+  const fmtSearch = document.getElementById('format-search');
+  function renderFormats(q) {
+    const term = (q || '').trim().toLowerCase();
+    const matched = data.formats.filter((f) => !term || [f.range, f.title, f.tag, f.desc, ...f.samples].join(' ').toLowerCase().includes(term));
+    const segTotal = matched.reduce((acc, f) => acc + f.count, 0);
+    fmtCount.textContent = `${matched.length} FORMAT${matched.length === 1 ? '' : 'S'} \u00B7 ${segTotal} SEGMENTS`;
+    fmtGrid.innerHTML = matched.map((f) => `
+      <article class="card">
+        <div class="card-head"><h3 class="card-title">${f.title}</h3><span class="tag green">${f.range}</span></div>
+        <p>${f.desc}</p>
+        <ul class="sample-list">${f.samples.map((s) => { const p = s.split(': '); return `<li><code>${p[0]}</code>${p.slice(1).join(': ')}</li>`; }).join('')}</ul>
+      </article>`).join('') || '<div class="card"><p>No format block matches that filter.</p></div>';
+  }
+  renderFormats('');
+  fmtSearch.addEventListener('input', (e) => renderFormats(e.target.value));
+
+  document.getElementById('arcs-grid').innerHTML = data.arcs.map((a) => `
+    <article class="card">
+      <div class="card-head"><h3 class="card-title">${a.num}: ${a.title}</h3><span class="tag amber">${a.range}</span></div>
+      <p>${a.summary}</p>
+    </article>`).join('');
+
+  document.getElementById('gimmicks-grid').innerHTML = data.gimmicks.map((g) => `
+    <article class="card">
+      <div class="card-head"><h3 class="card-title">${g.id}: ${g.name}</h3><span class="tag">$0 DSP</span></div>
+      <p>${g.use}</p>
+      <div class="meta-line"><strong>Spec:</strong> ${g.spec}</div>
+    </article>`).join('');
+
+  const secGrid = document.getElementById('sectors-grid');
+  function updateRail() {
+    const nowMin = Math.floor(Date.now() / 60000);
+    const phaseMin = nowMin % 90;
+    const secIdx = Math.floor((phaseMin / 90) * data.sectors.length) % data.sectors.length;
+    const active = data.sectors[secIdx];
+    const isTunnel = secIdx === 6 || secIdx === 12;
+    const mph = isTunnel ? 74 : 96 + (phaseMin % 18);
+    const elev = 840 + Math.round(Math.abs(Math.sin(phaseMin / 14)) * 7400);
+    document.getElementById('t-sector').textContent = `C${String(secIdx + 1).padStart(2, '0')} ${active.name}`;
+    document.getElementById('t-speed').textContent = `${mph} MPH \u00B7 ${elev.toLocaleString()} FT`;
+    const elPhase = document.getElementById('t-phase');
+    elPhase.textContent = isTunnel ? `TUNNEL ECHO (${phaseMin}/90m)` : `RUN-8 CLEAR (${phaseMin}/90m)`;
+    elPhase.className = 't-v ' + (isTunnel ? 'amber' : 'green');
+    secGrid.innerHTML = data.sectors.map((s) => `
+      <div class="sector-card${s.idx === secIdx ? ' now' : ''}">
+        <div class="card-head" style="margin-bottom:4px;">
+          <strong class="mono" style="font-size:12px;color:${s.idx === secIdx ? 'var(--green)' : '#fff'};">CORRIDOR ${String(s.idx + 1).padStart(2, '0')} ${s.idx === secIdx ? '(ROLLING)' : ''}</strong>
+          <span class="mono" style="font-size:10px;color:var(--muted);">${s.lat} ${s.lon}</span>
+        </div>
+        <div style="font-weight:700;font-size:13.5px;margin-bottom:4px;">${s.name}</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">${s.vibe}</div>
+        <div class="mono" style="font-size:11px;color:var(--cyan);">${s.relay}</div>
+      </div>`).join('');
+  }
+  updateRail();
+  setInterval(updateRail, 15000);
+
+  fetch('/api/v2/geo?passive=1', { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((g) => {
+      const el = document.getElementById('t-listeners');
+      if (!el || !g) return;
+      const liveCities = Array.isArray(g.liveCities) ? g.liveCities : [];
+      const total = Number(g.activeListeners || liveCities.reduce((a, c) => a + Number(c.count || 0), 0));
+      const names = liveCities.slice(0, 3).map((c) => c.city || c.label).filter(Boolean);
+      el.textContent = names.length ? `${total} LIVE (${names.join(', ')})` : `${total} LIVE TRACKSIDE`;
+    })
+    .catch(() => { document.getElementById('t-listeners').textContent = 'CORRIDOR RADAR READY'; });
+})();
+</script>
+</body>
+</html>

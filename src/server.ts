@@ -4562,12 +4562,21 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       });
     }
 
-    // Serve STATION NIX-1 Season 2 blueprint review page at /space (also reachable via https://NixFM.com/space)
-    if ((path === '/space' || path === '/space/') && (req.method === 'GET' || req.method === 'HEAD')) {
-      const spaceFile = join(PUBLIC_DIR, 'v2', 'space.html');
-      const st = await stat(spaceFile).catch(() => null);
+    // Serve NIX/FM Season Blueprint pitch pages: /space (S2 Live), /sub (S3), /train (S4), /vault (S5)
+    // All four are also reachable via https://NixFM.com/<slug> through the Cloudflare 301 redirect.
+    const seasonDeckMap: Record<string, string> = {
+      '/space': 'space.html',
+      '/sub': 'sub.html',
+      '/train': 'train.html',
+      '/vault': 'vault.html',
+    };
+    const normalizedSeasonPath = path.length > 1 ? path.replace(/\/+$/, '') : path;
+    const seasonDeckFile = seasonDeckMap[normalizedSeasonPath];
+    if (seasonDeckFile && (req.method === 'GET' || req.method === 'HEAD')) {
+      const deckPath = join(PUBLIC_DIR, 'v2', seasonDeckFile);
+      const st = await stat(deckPath).catch(() => null);
       if (st && st.isFile()) {
-        return new Response(req.method === 'HEAD' ? null : Bun.file(spaceFile), {
+        return new Response(req.method === 'HEAD' ? null : Bun.file(deckPath), {
           headers: {
             'Content-Type': 'text/html; charset=utf-8',
             'Cache-Control': 'no-cache, no-store, must-revalidate',

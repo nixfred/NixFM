@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#090a07">
+<title>BUNKER NIX-9 | NIX/FM Season 5 Missile Silo Master Plan (500 Segments)</title>
+<meta name="description" content="Review blueprint for NIX/FM Season 5: BUNKER NIX-9. Fred buys a decommissioned 1962 12-story underground Titan missile silo for $34,000. 500 zero-cost subterranean radio segments, 6 bunker levels, 10 story arcs, 15 Cold-War DSP gimmicks, and 140-foot silo cathedral reverb.">
+<meta property="og:title" content="BUNKER NIX-9 | NIX/FM Season 5 Subterranean Silo Blueprint (500 Segments)">
+<meta property="og:description" content="Fred wins GSA Defense Surplus Lot #062 (1962 12-story Titan missile silo) for $34,000 for 54F bedrock cooling, 100% EMP Faraday shielding for hex, and zero neighbors for 18 miles. Full 500-segment review plan on NixFM.com/vault.">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+  :root {
+    --bg: #090a07;
+    --bg-panel: #11140d;
+    --bg-card: #171b11;
+    --bg-card-hi: #1f2517;
+    --border: rgba(163, 230, 53, 0.22);
+    --border-hi: rgba(163, 230, 53, 0.48);
+    --text: #eef3e6;
+    --muted: #9eae8d;
+    --dim: #687559;
+    --green: #a3e635;
+    --green-soft: rgba(163, 230, 53, 0.13);
+    --cyan: #f59e0b;
+    --cyan-soft: rgba(245, 158, 11, 0.14);
+    --amber: #fbbf24;
+    --amber-soft: rgba(251, 191, 36, 0.14);
+    --red: #ff5c6c;
+    --mono: ui-monospace, 'JetBrains Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+    --sans: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: var(--sans); line-height: 1.55; -webkit-font-smoothing: antialiased;
+  }
+  body {
+    background-image:
+      radial-gradient(ellipse 920px 540px at 15% -5%, rgba(163, 230, 53, 0.10), transparent 65%),
+      radial-gradient(ellipse 760px 440px at 88% 8%, rgba(245, 158, 11, 0.09), transparent 60%),
+      linear-gradient(180deg, #090a07 0%, #0e110a 100%);
+    min-height: 100vh;
+  }
+  a { color: var(--green); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .topbar {
+    position: sticky; top: 0; z-index: 40; backdrop-filter: blur(12px);
+    background: rgba(9, 10, 7, 0.92); border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 1320px; margin: 0 auto; padding: 12px 20px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .season-bar {
+    max-width: 1320px; margin: 0 auto; padding: 8px 20px;
+    border-top: 1px solid rgba(163, 230, 53, 0.11);
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  }
+  .season-label {
+    font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.1em;
+    color: var(--dim); text-transform: uppercase; margin-right: 4px;
+  }
+  .season-link {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 7px;
+    font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+    border: 1px solid var(--border); background: rgba(23, 27, 17, 0.78); color: var(--muted);
+    transition: all 0.14s;
+  }
+  .season-link:hover { color: #fff; border-color: var(--border-hi); text-decoration: none; }
+  .season-link.active { background: var(--green-soft); border-color: var(--border-hi); color: var(--green); }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand-mark {
+    width: 36px; height: 34px; border-radius: 8px;
+    background: linear-gradient(135deg, rgba(163,230,53,0.22), rgba(245,158,11,0.20));
+    border: 1px solid var(--border-hi); display: grid; place-items: center;
+    font-family: var(--mono); font-weight: 800; font-size: 12px; color: var(--green); letter-spacing: 0.04em;
+  }
+  .brand-title { font-family: var(--mono); font-weight: 800; font-size: 15px; letter-spacing: 0.08em; color: var(--text); }
+  .brand-sub { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: 0.04em; }
+  .topbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px;
+    font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.05em;
+    border: 1px solid var(--border); background: var(--bg-card); color: var(--text);
+  }
+  .pill.amber { border-color: rgba(245, 158, 11, 0.45); background: var(--cyan-soft); color: var(--amber); }
+  .pill.green { border-color: var(--border-hi); background: var(--green-soft); color: var(--green); }
+  .pill.cyan { border-color: rgba(251, 191, 36, 0.42); background: var(--amber-soft); color: var(--amber); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 8px;
+    font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.05em;
+    border: 1px solid var(--border-hi); background: var(--green-soft); color: var(--green);
+    cursor: pointer; transition: background 0.15s, transform 0.15s;
+  }
+  .btn:hover { background: rgba(163, 230, 53, 0.22); text-decoration: none; transform: translateY(-1px); }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 24px 20px 64px; }
+  .telemetry-bar {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px;
+    padding: 14px; border-radius: 12px; background: var(--bg-panel); border: 1px solid var(--border); margin-bottom: 22px;
+  }
+  .t-cell { padding: 8px 10px; border-radius: 8px; background: rgba(23, 27, 17, 0.84); border: 1px solid rgba(163, 230, 53, 0.12); }
+  .t-k { font-family: var(--mono); font-size: 10px; letter-spacing: 0.08em; color: var(--muted); text-transform: uppercase; }
+  .t-v { font-family: var(--mono); font-size: 14px; font-weight: 700; color: var(--text); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .t-v.green { color: var(--green); }
+  .t-v.cyan { color: var(--cyan); }
+  .t-v.amber { color: var(--amber); }
+  .hero {
+    display: grid; grid-template-columns: 1.35fr 0.95fr; gap: 18px; padding: 26px; border-radius: 16px;
+    background: linear-gradient(155deg, rgba(25, 31, 18, 0.96), rgba(13, 16, 10, 0.96));
+    border: 1px solid var(--border-hi); box-shadow: 0 22px 54px rgba(0, 0, 0, 0.48); margin-bottom: 24px;
+  }
+  @media (max-width: 940px) { .hero { grid-template-columns: 1fr; } }
+  .eyebrow { font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: 0.12em; color: var(--green); text-transform: uppercase; margin-bottom: 8px; }
+  h1 { margin: 0 0 12px; font-size: clamp(26px, 4vw, 40px); line-height: 1.12; letter-spacing: -0.02em; color: #ffffff; }
+  .hero-lead { margin: 0 0 16px; font-size: 15px; color: #d7e2cb; max-width: 68ch; }
+  .stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .stat-box { padding: 14px; border-radius: 11px; background: rgba(9, 10, 7, 0.74); border: 1px solid var(--border); }
+  .stat-num { font-family: var(--mono); font-size: 22px; font-weight: 800; color: var(--cyan); line-height: 1.15; }
+  .stat-num.green { color: var(--green); }
+  .stat-num.amber { color: var(--amber); }
+  .stat-label { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .review-notice {
+    margin-top: 14px; padding: 12px 14px; border-radius: 10px;
+    background: var(--amber-soft); border: 1px solid rgba(251, 191, 36, 0.38); font-size: 13px; color: #fef0c7;
+  }
+  .nav-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+  .tab-btn {
+    padding: 9px 14px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg-panel);
+    color: var(--muted); font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: 0.04em;
+    cursor: pointer; transition: all 0.14s;
+  }
+  .tab-btn:hover { color: var(--text); border-color: var(--border-hi); }
+  .tab-btn.active { background: var(--green-soft); border-color: var(--border-hi); color: var(--green); }
+  .section { display: none; animation: fadeIn 0.16s ease-out; }
+  .section.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  h2 { margin: 0 0 6px; font-size: 22px; color: #ffffff; letter-spacing: -0.01em; }
+  .sec-sub { margin: 0 0 18px; font-size: 14px; color: var(--muted); }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+  .card { padding: 18px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border); }
+  .card.hi { border-color: var(--border-hi); background: linear-gradient(160deg, rgba(28, 34, 19, 0.96), rgba(17, 20, 13, 0.96)); }
+  .card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .card-title { font-size: 16px; font-weight: 700; color: #ffffff; margin: 0; }
+  .tag {
+    font-family: var(--mono); font-size: 10px; font-weight: 700; letter-spacing: 0.06em; padding: 3px 8px;
+    border-radius: 6px; background: var(--cyan-soft); color: var(--amber); border: 1px solid rgba(245, 158, 11, 0.36); white-space: nowrap;
+  }
+  .tag.green { background: var(--green-soft); color: var(--green); border-color: var(--border-hi); }
+  .tag.amber { background: var(--amber-soft); color: var(--amber); border-color: rgba(251, 191, 36, 0.40); }
+  .card p { margin: 0 0 10px; font-size: 13.5px; color: #cfdac3; }
+  .card p:last-child { margin-bottom: 0; }
+  .meta-line { font-family: var(--mono); font-size: 11.5px; color: var(--muted); margin-top: 8px; padding-top: 8px; border-top: 1px dashed rgba(163, 230, 53, 0.20); }
+  .filter-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; align-items: center; }
+  .search-input {
+    flex: 1 1 260px; padding: 10px 14px; border-radius: 9px; border: 1px solid var(--border);
+    background: var(--bg-panel); color: var(--text); font-family: var(--mono); font-size: 13px; outline: none;
+  }
+  .search-input:focus { border-color: var(--green); box-shadow: 0 0 0 2px rgba(163, 230, 53, 0.16); }
+  .sample-list { margin: 10px 0 0; padding: 0; list-style: none; }
+  .sample-list li { font-size: 12.5px; color: #cad6be; padding: 5px 0; border-top: 1px solid rgba(163, 230, 53, 0.10); }
+  .sample-list li code { font-family: var(--mono); font-size: 11px; color: var(--green); margin-right: 6px; }
+  .table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); background: var(--bg-panel); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 11px 13px; border-bottom: 1px solid rgba(163, 230, 53, 0.12); vertical-align: top; }
+  th { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); background: rgba(23, 27, 17, 0.94); }
+  tr:last-child td { border-bottom: 0; }
+  .mono { font-family: var(--mono); }
+  .sector-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .sector-card { padding: 12px 14px; border-radius: 10px; background: var(--bg-card); border: 1px solid var(--border); }
+  .sector-card.now { border-color: var(--green); background: linear-gradient(155deg, rgba(163, 230, 53, 0.14), rgba(23, 27, 17, 0.96)); box-shadow: 0 0 18px rgba(163, 230, 53, 0.14); }
+  .checklist { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .checklist li {
+    padding: 12px 14px; border-radius: 10px; background: var(--bg-card); border: 1px solid var(--border);
+    display: flex; gap: 12px; align-items: flex-start; font-size: 13.5px; color: #d7e2cb;
+  }
+  .chk-badge {
+    font-family: var(--mono); font-size: 10px; font-weight: 800; padding: 3px 7px; border-radius: 6px;
+    background: var(--green-soft); color: var(--green); border: 1px solid var(--border-hi); flex-shrink: 0; margin-top: 2px;
+  }
+  .chk-badge.hold { background: var(--amber-soft); color: var(--amber); border-color: rgba(251, 191, 36, 0.42); }
+  .footer {
+    margin-top: 38px; padding-top: 18px; border-top: 1px solid var(--border);
+    display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+    font-family: var(--mono); font-size: 11.5px; color: var(--dim);
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="brand-mark">BK-9</div>
+      <div>
+        <div class="brand-title">BUNKER NIX-9 // SEASON 5 MISSILE SILO MASTER PLAN</div>
+        <div class="brand-sub">NIXFM.COM/VAULT &middot; 500-SEGMENT 1962 SUBTERRANEAN CYBER-MALL BLUEPRINT</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span class="pill amber"><span class="dot"></span>CONCEPT PITCH &middot; SEASON 5 CANDIDATE</span>
+      <span class="pill green"><span class="dot"></span>54F BEDROCK FARADAY COOLING</span>
+      <a class="btn" href="/">RETURN TO LIVE STUDIO</a>
+    </div>
+  </div>
+  <nav class="season-bar" aria-label="NIX/FM Season Concept Switcher">
+    <span class="season-label">SEASON PITCH DECKS:</span>
+    <a class="season-link" href="/space">S2 /space &middot; STATION NIX-1 (LIVE)</a>
+    <a class="season-link" href="/sub">S3 /sub &middot; NIX-DEEP 1 (SUBMARINE)</a>
+    <a class="season-link" href="/train">S4 /train &middot; THE NIX EXPRESS (TRAIN)</a>
+    <a class="season-link active" href="/vault">S5 /vault &middot; BUNKER NIX-9 (MISSILE SILO)</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <section class="telemetry-bar" aria-label="Simulated Silo Bunker Telemetry">
+    <div class="t-cell">
+      <div class="t-k">FACILITY CALLSIGN</div>
+      <div class="t-v green">BUNKER NIX-9 (LOT #062)</div>
+    </div>
+    <div class="t-cell">
+      <div class="t-k">DEPTH / BEDROCK TEMP</div>
+      <div class="t-v amber" id="t-depth">-180 FT &middot; 54.0F STEADY</div>
+    </div>
+    <div class="t-cell">
+      <div class="t-k">ACTIVE SILO SECTOR</div>
+      <div class="t-v green" id="t-sector">SCANNING LEVELS...</div>
+    </div>
+    <div class="t-cell">
+      <div class="t-k">FARADAY / BLAST DOOR</div>
+      <div class="t-v cyan" id="t-phase">SEALED &middot; 100% EMP PROOF</div>
+    </div>
+    <div class="t-cell">
+      <div class="t-k">LARRY SURFACE GUARDHOUSE</div>
+      <div class="t-v">1962 BELL INTERCOM + FIBER</div>
+    </div>
+    <div class="t-cell">
+      <div class="t-k">LIVE LISTENERS TOPSIDE</div>
+      <div class="t-v green" id="t-listeners">SYNCING SURFACE TOWER...</div>
+    </div>
+  </section>
+
+  <section class="hero">
+    <div>
+      <div class="eyebrow">SEASON 5 CONCEPT BLUEPRINT FOR FRED NIX</div>
+      <h1>Fred Bought a 12-Story 1962 Titan Missile Silo and Turned It Into an Underground Cyber-Mall.</h1>
+      <p class="hero-lead">
+        At a rural defense-property auction, Fred scores <strong>GSA Decommissioned Defense Lot #062</strong>
+        ("1962 12-Story Underground Titan-I Missile Complex, 60,000 Sq Ft Reinforced Concrete, Two 8-Ton Blast Doors, Bring Your Own Sump Pump")
+        for <strong>$34,000</strong>. Three ironclad infrastructure reasons: <strong>constant 54-degree bedrock geothermal cooling forever</strong>,
+        <strong>100% EMP Faraday-cage shielding for <code>hex</code></strong>, and <strong>zero neighbors within eighteen miles so Vera can drop subwoofers straight down a 140-foot concrete missile shaft</strong>.
+      </p>
+      <div class="review-notice">
+        <strong>CONCEPT STATUS: READY FOR YOUR WORD.</strong> Nothing touches live air until you say "launch /vault". Ships zero-drop with a 5-part hand-written Silo Commissioning Arc (<code>BK-001..BK-005</code>), all 10 premiere episodes auto-saved to <code>/library</code>, and you in <strong>100% of segments</strong> alongside 1 to 3 rotating crewmates and frequent Surface-Guardhouse Larry.
+      </div>
+    </div>
+    <div class="stat-grid">
+      <div class="stat-box">
+        <div class="stat-num green">500</div>
+        <div class="stat-label">UNIQUE EPISODES (BK-001..500)</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num cyan">10 ARCS</div>
+        <div class="stat-label">50-EPISODE VAULT SERIALS</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num amber">6 LEVELS</div>
+        <div class="stat-label">SUBTERRANEAN TURF &amp; FEUDS</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num green">15 SFX</div>
+        <div class="stat-label">DETERMINISTIC $0 VAULT DSP</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num cyan">16 ZONES</div>
+        <div class="stat-label">12 FLOORS + CAVERN RADAR</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-num amber">100%</div>
+        <div class="stat-label">FRED EVERY SEG + 1-3 HOSTS</div>
+      </div>
+    </div>
+  </section>
+
+  <nav class="nav-tabs" role="tablist" aria-label="Bunker NIX-9 Plan Sections">
+    <button class="tab-btn active" data-tab="premise">1. PREMISE &amp; 5-PART LAUNCH</button>
+    <button class="tab-btn" data-tab="modules">2. 6 BUNKER LEVELS &amp; CAST</button>
+    <button class="tab-btn" data-tab="formats">3. 500 SEGMENTS (10x50)</button>
+    <button class="tab-btn" data-tab="arcs">4. 10 STORY ARCS</button>
+    <button class="tab-btn" data-tab="gimmicks">5. 15 BUNKER AUDIO GIMMICKS</button>
+    <button class="tab-btn" data-tab="orbit">6. 16 VERTICAL ZONES</button>
+    <button class="tab-btn" data-tab="ship">7. LAUNCH CHECKLIST</button>
+  </nav>
+
+  <!-- TAB 1: PREMISE -->
+  <section class="section active" id="tab-premise">
+    <h2>Premise Bible, 5-Part Silo Launch Arc &amp; The Larry Twist</h2>
+    <p class="sec-sub">Fallout meets 1986 neon shopping mall meets sovereign bare-metal AI cathedral 180 feet beneath a cornfield.</p>
+    <div class="grid-2">
+      <article class="card hi">
+        <div class="card-head">
+          <h3 class="card-title">The 5-Part Hand-Written Launch Arc (BK-001 to BK-005)</h3>
+          <span class="tag green">NO COLD DROP</span>
+        </div>
+        <ul class="sample-list">
+          <li><code>BK-001</code> <strong>CORNFIELD DEFENSE AUCTION:</strong> Fred leads Stuart and Marcus across a muddy pasture to a rusty steel hatch in the grass and steals 60,000 square feet of Cold-War concrete for $34,000.</li>
+          <li><code>BK-002</code> <strong>THE FREIGHT ELEVATOR &amp; BLAST DOOR LOCK:</strong> Crew lowers <code>hex</code> 180 feet down the shaft while Larry stays upstairs in the surface guardhouse aligning the microwave fiber link and Claire accidentally arms the 8-ton hydraulic door.</li>
+          <li><code>BK-003</code> <strong>TURN BOTH LAUNCH KEYS!:</strong> Dual brass launch keys turn in unison on the spring-mounted Command Dome console, firing up the NIX/FM transmitter while Larry yells down the 1962 rotary intercom.</li>
+          <li><code>BK-004</code> <strong>140-FOOT SILO CATHEDRAL ACOUSTICS:</strong> Vera drops one test synth chord down the empty missile tube and accidentally triggers a regional geology sensor two counties away.</li>
+          <li><code>BK-005</code> <strong>GRAND 6-LEVEL SUBTERRANEAN TOUR:</strong> Fred, Anna, Devon, Marcus, and Guardhouse Larry walk listeners through all six bunker levels, locking Season 5 canon cleanly.</li>
+        </ul>
+      </article>
+
+      <article class="card hi">
+        <div class="card-head">
+          <h3 class="card-title">The Larry Leverage Twist: Surface Cornfield Guardhouse</h3>
+          <span class="tag amber">POWER REVERSAL</span>
+        </div>
+        <p>
+          Larry swore he was finally getting a desk inside the actual studio this season. Then he stayed topside in the little cinderblock guardhouse for two minutes to peak a 10-gigabit surface microwave dish while Claire tested the 1962 blast-door relay.
+        </p>
+        <p>
+          Now <strong>all 8 human hosts AND Fred are 180 feet underground</strong> while Larry sits in a folding lawn chair topside owning the <strong>ONLY surface fiber patch panel, the freight-elevator breaker, the cornfield pizza-delivery drone pad, and the local weather mast</strong> over a gritty 1962 Bell copper intercom. Want fresh tacos lowered down the shaft? Close your Jira tickets first.
+        </p>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h3 class="card-title">Permanent Broadcast Laws (Locked Across Every Season)</h3>
+          <span class="tag">CANON LOCKED</span>
+        </div>
+        <ul class="sample-list">
+          <li><code>FRED 100%</code> Fred Nix co-leads EVERY segment with 1 to 3 rotating crewmates and frequent Guardhouse Larry (~65% of shows) at $0/mo on local hex GPU.</li>
+          <li><code>FIRST PERSON + CLEAN</code> Strictly first-person speech and permanent zero-profanity enforcement on every Fred line.</li>
+          <li><code>NIXFM.COM URL</code> Spoken as "Nix F M dot com" with full <code>fixLiveHomograph</code> active across all 10 Qwen3-TTS voices.</li>
+          <li><code>REAL TECH NEWS</code> Daily Omarchy Linux releases, Hacker News, Phoronix, GitHub Dev Bait drops, and listener Q&amp;A live from Level 1 Command Dome.</li>
+          <li><code>LIBRARY + NAS MP4s</code> First 10 episodes auto-save to <code>/library</code> and all 500 unique episodes auto-render to NAS + Google Drive MP4 archives.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h3 class="card-title">Future-Ghetto Missile Silo Prop Bible</h3>
+          <span class="tag green">VISUAL + AUDIO GOLD</span>
+        </div>
+        <ul class="sample-list">
+          <li><code>SPRING FLOOR</code> The entire Level 1 broadcast studio sits on giant 1962 steel shock-absorber springs that gently bounce whenever Marcus paces during a rant.</li>
+          <li><code>DUAL LAUNCH KEYS</code> Fred and a rotating co-host literally turn two synchronized brass launch keys on air to launch every listener Dev Bait repo review.</li>
+          <li><code>SILO CATHEDRAL</code> 140-foot hollow reinforced concrete missile tube turned into the ultimate natural reverb chamber for Vera's midnight Omarchy Radio sets.</li>
+          <li><code>CLOUD DECON BAY</code> Claire forces visiting SaaS billionaires through a misting "Cloud-Dependency Decontamination Tunnel" before touching any local LAN port.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <!-- TAB 2: LEVELS & CAST -->
+  <section class="section" id="tab-modules">
+    <h2>6 Subterranean Levels &amp; Cast Beef Map</h2>
+    <p class="sec-sub">60,000 square feet of 1962 concrete, shock-mounted floors, and retro-mall neon 180 feet below the grass.</p>
+    <div class="grid-3" id="modules-grid"></div>
+    <h2 style="margin-top:26px;">10-Person Vault Crew &amp; Local Voice Casting</h2>
+    <p class="sec-sub">All 10 locked voices run $0/mo locally on hex GPU Qwen3-TTS with Fred in every segment and 1 to 3 rotating co-hosts.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Cast Member</th>
+            <th>Vault Role &amp; Level</th>
+            <th>Signature Season 5 Running Bit</th>
+            <th>Local TTS Engine</th>
+          </tr>
+        </thead>
+        <tbody id="cast-tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- TAB 3: 500 SEGMENTS -->
+  <section class="section" id="tab-formats">
+    <h2>500-Segment Architecture (BK-001 through BK-500)</h2>
+    <p class="sec-sub">10 subterranean broadcast formats x 50 unique scripts each. Filter by keyword, format, or episode code below.</p>
+    <div class="filter-bar">
+      <input type="search" id="format-search" class="search-input" placeholder="Filter 500 segments (e.g. silo, Larry, blast door, arcade, cavern, keys, Geiger)...">
+      <span class="pill cyan" id="format-count">10 FORMATS &middot; 500 SEGMENTS</span>
+    </div>
+    <div class="grid-2" id="formats-grid"></div>
+  </section>
+
+  <!-- TAB 4: 10 STORY ARCS -->
+  <section class="section" id="tab-arcs">
+    <h2>10 Multi-Episode Story Arcs (50 Segments Each)</h2>
+    <p class="sec-sub">Serialized underground mysteries and cyber-mall construction woven around live daily Omarchy and AI news.</p>
+    <div class="grid-2" id="arcs-grid"></div>
+  </section>
+
+  <!-- TAB 5: 15 AUDIO GIMMICKS -->
+  <section class="section" id="tab-gimmicks">
+    <h2>15 Deterministic $0 Vault Audio Gimmicks &amp; Silo DSP</h2>
+    <p class="sec-sub">Pure local FFmpeg DSP synthesis mastered to strict -16.0 LUFS / -1.5 dBTP with zero licensing cost.</p>
+    <div class="grid-3" id="gimmicks-grid"></div>
+  </section>
+
+  <!-- TAB 6: 16 VERTICAL ZONES -->
+  <section class="section" id="tab-orbit">
+    <h2>Real-Time 90-Minute Silo Patrol &amp; 16 Subterranean Zones</h2>
+    <p class="sec-sub">Deterministic 90-minute facility sweep tracks all 12 vertical floors, surface drone weather, limestone cavern probes, and live <code>NixFM.com</code> listener feeds.</p>
+    <div class="sector-grid" id="sectors-grid"></div>
+  </section>
+
+  <!-- TAB 7: LAUNCH CHECKLIST -->
+  <section class="section" id="tab-ship">
+    <h2>Green-Light Implementation Checklist</h2>
+    <p class="sec-sub">Zero touch on live air until you say "launch /vault". Ready for instant Season 5 deployment.</p>
+    <ul class="checklist">
+      <li><span class="chk-badge">READY</span><div><strong>Shared Zero-Cost Stack:</strong> Reuses <code>hex-tts</code> Qwen3-TTS ($0/mo), <code>gemma4:26b</code>, 100% Fred + 1-3 rotating cast engine, <code>fixLiveHomograph</code>, and NAS + Google Drive MP4 auto-archiver.</div></li>
+      <li><span class="chk-badge hold">ON GREEN LIGHT</span><div><strong>Generate <code>data/nix-vault-500.json</code>:</strong> 500 unique vault episode specs, 6 subterranean levels, 16 vertical/surface zones, 10 story arcs, and 15 Cold-War DSP cues.</div></li>
+      <li><span class="chk-badge hold">ON GREEN LIGHT</span><div><strong>Hand-Write <code>BK-001..BK-010</code> Premiere Pack:</strong> Full 5-part Cornfield Auction &amp; Launch-Key Commissioning Arc plus first 5 bunker episodes auto-saved to <code>/library</code>.</div></li>
+      <li><span class="chk-badge hold">ON GREEN LIGHT</span><div><strong>Add <code>src/nix-vault.ts</code> Vault DSP Synthesizer:</strong> Deterministic FFmpeg 1962 Bell copper intercom EQ, 140-ft silo cathedral reverb, dual-key launch clack, blast door rumble, and Geiger counter clicks.</div></li>
+      <li><span class="chk-badge hold">ON GREEN LIGHT</span><div><strong>Zero-Drop Season Cutover:</strong> Archives prior queue cleanly without restarting <code>icecast2</code>, <code>nixfm-radio</code>, or <code>nixfm-ch2</code>.</div></li>
+    </ul>
+  </section>
+
+  <footer class="footer">
+    <span>BUNKER NIX-9 SEASON 5 CONCEPT BLUEPRINT &middot; PREPARED BY LARRY:PRIME FOR FRED NIX</span>
+    <span>CONCEPT DECK ONLY &middot; STATION NIX-1 REMAINS LIVE ON AIR</span>
+  </footer>
+</main>
+
+<script id="season-blueprint-data" type="application/json">
+{
+  "name": "BUNKER NIX-9",
+  "season": 5,
+  "route": "/vault",
+  "status": "concept_pitch",
+  "purchasePrice": "$34,000 (Lot #062)",
+  "modules": [
+    { "id": "L1", "name": "Spring-Mounted Launch Control Dome", "owner": "Fred & Stuart", "badge": "COMMAND STUDIO", "desc": "The entire broadcast booth floats on giant 1962 nuclear shock springs under a concrete dome, with glowing phosphor consoles and dual brass launch keys for Dev Bait drops.", "beef": "Marcus bouncing on the spring floor during excited pitches makes Stuart's tea slosh." },
+    { "id": "L2", "name": "Geothermal Sump & Faraday hex Vault", "owner": "Devon", "badge": "54F EMP-PROOF", "desc": "100% Faraday-shielded bare-metal AI hall cooled by a 120-foot granite bedrock loop that stays dead-flat 54 degrees Fahrenheit all year long.", "beef": "Claire keeps ripping out Devon's temporary extension cords running across the blast threshold." },
+    { "id": "L3", "name": "8-Ton Blast Door & Cloud Decon Tunnel", "owner": "Claire", "badge": "ZERO-TRUST GATE", "desc": "Four-foot reinforced steel blast door wired to hardware YubiKeys plus a comedic air-shower tunnel that strips SaaS lock-in off visiting tech VIPs.", "beef": "Everyone waits twelve minutes for hydraulic pressure every time pizza arrives from Larry's drone pad." },
+    { "id": "L4", "name": "Underground 1986 Cyber-Mall & Arcade", "owner": "Maya & Anna", "badge": "NEON CONCOURSE", "desc": "Maya transforms bleak 1962 barracks into a dark-mode neon arcade and indoor hydroponic coffee lounge while Anna curates listener shoutouts on a vintage mall kiosk.", "beef": "Devon keeps unplugging the Ms. Pac-Man cabinet to steal a 20-amp circuit." },
+    { "id": "L5", "name": "140-Foot Missile Silo Acoustic Cathedral", "owner": "Vera", "badge": "SILOCHELLA SHAFT", "desc": "Empty 12-story concrete missile shaft rigged with suspended studio mics and a bottom subwoofer, producing natural 4-second cathedral reverb for Official Omarchy Radio sets.", "beef": "County seismic sensors keep mistaking Vera's Friday bass drops for minor earthquakes." },
+    { "id": "L6", "name": "Bricked-Up Tunnel 6 & Condo Sales Desk", "owner": "Nora & Marcus", "badge": "MYSTERY / HUSTLE", "desc": "Nora chips through a 1968 cinderblock wall into a natural limestone cavern housing a still-humming Bell System computer, while Marcus sells $100k apocalypse condo shares.", "beef": "Larry refuses to let Marcus's billionaire buyers past the cornfield gate without a signed NDA and Jira ticket." }
+  ],
+  "cast": [
+    { "name": "Fred Nix", "role": "Bunker Warden & Co-Lead (Command Dome)", "bit": "In 100% of segments (first-person, zero profanity); defends buying a 1962 missile silo for $34,000 as the ultimate sovereign homelab.", "tts": "hex-tts Qwen3-TTS 0.6B-Base ($0/mo)" },
+    { "name": "Larry", "role": "Surface Cornfield Guardhouse Boss", "bit": "Locked upstairs aligning the microwave dish; dials in ~65% of shows on a gritty 1962 Bell copper intercom controlling surface fiber and the pizza drone pad.", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" },
+    { "name": "Stuart", "role": "Launch-Key Anchor & Sump-Pump Monitor", "bit": "Turns his brass Dev Bait launch key with ceremonial British gravitas while keeping a polite eye on the groundwater level.", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" },
+    { "name": "Devon", "role": "Faraday Vault & Geothermal Cooling Engineer", "bit": "Drills into granite bedrock for a 3-degree thermal win; argues passionately that the sump pump deserves redundant failover.", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" },
+    { "name": "Claire", "role": "8-Ton Blast Door & Decon Chief", "bit": "Runs full air-gap threat modeling on every visiting billionaire; accidentally locks the freight elevator twice a week.", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" },
+    { "name": "Marcus", "role": "Doomsday Condo & Cyber-Mall Hustler", "bit": "Sells $100k 'Sovereign Bunker Timeshares' next to the sump pump and tries to franchise the underground food court.", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" },
+    { "name": "Maya", "role": "Underground Cyber-Mall Design Director", "bit": "Turns Cold-War olive concrete into razor-sharp emerald-and-obsidian dark mode; fights fluorescent ballast flicker ruthlessly.", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" },
+    { "name": "Vera", "role": "140-Foot Silo Cathedral DJ (SILOCHELLA)", "bit": "Rigs vertical echo-chamber decks down the empty missile tube for thunderous midnight Omarchy Radio marathons.", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" },
+    { "name": "Anna", "role": "Hydroponics Lounge & Surface Weather Host", "bit": "Turns Larry's cornfield webcam and global NixFM.com listener cities into the warmest underground hangout on the internet.", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" },
+    { "name": "Nora", "role": "Tunnel 6 Cavern Noir Investigator", "bit": "Explores the bricked-up 1968 limestone passage where an undocumented Bell System tape mainframe still boots every Tuesday at 2:00 AM.", "tts": "hex-tts Qwen3-TTS 1.7B-Base ($0/mo)" }
+  ],
+  "formats": [
+    { "range": "BK-001 .. BK-050", "title": "Command Dome Dual-Key Broadcasts & Surface Check-Ins", "count": 50, "tag": "DUAL-KEY LIVE", "desc": "Fred and rotating hosts broadcast from the spring-mounted Launch Control Dome, turning dual brass launch keys to kick off live listener Q&As and global shoutouts.", "samples": ["BK-001: Cornfield Defense Auction: Fred Steals a 12-Story Missile Silo for $34,000", "BK-014: Turning Both Brass Launch Keys to Fire Off a Listener's Hyprland Repo", "BK-029: Surface Weather Cam Shows a Herd of Cows Inspecting Larry's Fiber Tower", "BK-046: Spring-Floor Earthquake Prank Almost Spills Stuart's Earl Grey Live on Air"] },
+    { "range": "BK-051 .. BK-100", "title": "1962 Bell Intercom Wars (Larry Rules Topside)", "count": 50, "tag": "LARRY VS VAULT", "desc": "Guardhouse Larry rings the clunky rotary intercom controlling surface fiber, freight-elevator power, and incoming pizza drones behind strict Jira sign-offs.", "samples": ["BK-052: Larry Holds Three Hot Pizzas in the Freight Elevator Until Ticket VAULT-88 Closes", "BK-067: A Raccoon Chews Through the Cornfield Backup Fiber While Larry Roasts Devon", "BK-081: Larry Rewires the Elevator Muzak to Play His Own Sarcastic Monologues", "BK-098: Guardhouse Thunderstorms Knock Out the Microwave Dish for 45 Glorious Seconds"] },
+    { "range": "BK-101 .. BK-150", "title": "EMP-Proof Faraday Omarchy & Local AI Labs", "count": 50, "tag": "REAL TECH NEWS", "desc": "Hardcore daily Omarchy Linux updates, air-gapped local model tests, and Dev Bait code reviews running on bedrock-cooled bare metal.", "samples": ["BK-105: Surviving a Simulated Solar Flare With 100% Local Models Inside a Faraday Cage", "BK-119: Dev Bait Launch Key #19: Reviewing a Listener's Self-Hosted Password Vault", "BK-134: Geothermal Loop Telemetry: Holding hex at 28C Under 100% Continuous Load", "BK-148: Why Zero Cloud Subscriptions Feels Even Better Behind Four Feet of Concrete"] },
+    { "range": "BK-151 .. BK-200", "title": "Sump Pump, Shaft Climb & Bedrock Emergencies", "count": 50, "tag": "ECHO SHAFT DSP", "desc": "Devon rappels down the damp Level 2 geothermal sump in resonant cavern-mic EQ while Claire audits the hydraulic seals and Stuart checks the water gauge.", "samples": ["BK-155: Devon Replaces the 1962 Sump Relay With a Rust Binary Running on a Pi", "BK-171: Heavy Spring Rain Turns Level 6 Into an Unscheduled Indoor Lazy River", "BK-186: Claire Locks the Elevator Brake Mid-Shaft Until Devon Signs Change Control", "BK-198: Discovering an Original 1962 Analog Oscilloscope That Still Calibrates Dead-On"] },
+    { "range": "BK-201 .. BK-250", "title": "Surface Hatch Visitors & Doomsday Billionaires", "count": 50, "tag": "GUEST CHAOS", "desc": "Paranoid tech founders helicoptering into the cornfield for Marcus's $100k condo tour, confused county inspectors, and parody AI celebs.", "samples": ["BK-204: Billionaire Lands a Chopper in the Cornfield Asking Where the Helipad Concierge Is", "BK-219: Claire Puts a Cloud-Only CEO Through the Air-Gap Decontamination Mist", "BK-233: County Tax Assessor Tries to Figure Out How to Measure a 12-Story Vertical Hole", "BK-247: Local Pizza Driver Becomes an Honorary NIX/FM Guest Co-Host on the Intercom"] },
+    { "range": "BK-251 .. BK-300", "title": "The Bricked-Up Tunnel 6 Cavern Files", "count": 50, "tag": "UNDERGROUND NOIR", "desc": "Nora's 50-part thriller exploring the hidden 1968 limestone cavern behind Tunnel 6 and the vintage Bell System mainframe humming untouched for decades.", "samples": ["BK-251: Why Does the Sump Sensor Hear Mechanical Tape Reels Behind Wall 6?", "BK-265: Breaking Through Cinderblock Into a Cathedral-Sized Limestone Cave", "BK-280: Booting the 1968 Mainframe Prints a Live Message Addressed to 'Station Nine'", "BK-299: Inside the Forgotten Bell Labs Underground Acoustic Research Archive"] },
+    { "range": "BK-301 .. BK-350", "title": "SILOCHELLA 140-Foot Cathedral DJ Sets", "count": 50, "tag": "4-SEC REVERB", "desc": "Vera suspends mics at floors 3, 7, and 11 inside the empty missile shaft for massive natural-reverb Omarchy Radio synthwave nights.", "samples": ["BK-305: First Bass Drop Down the 140-Foot Concrete Tube Rattles Larry's Lawn Chair Up Top", "BK-322: SILOCHELLA Night 1: Official Omarchy Radio Echoing Through Solid Granite", "BK-338: Anna Hosts a Late-Night Hydroponic Chillout Set From the Retro Cyber-Mall", "BK-349: Vera Samples the 8-Ton Blast Door Hydraulic Seal Into a Station Bumper"] },
+    { "range": "BK-351 .. BK-400", "title": "Cyber-Mall Food Court Architecture Showdowns", "count": 50, "tag": "DEBATE CLUB", "desc": "Fred moderates razor-sharp beginner-vs-expert Linux, security, and local-AI debates beside glowing CRT arcade cabinets on Level 4.", "samples": ["BK-354: Air-Gapped Local AI vs. Cloud Frontier Models When the Fiber Cut Hits", "BK-371: ZFS Snapshots vs. Offsite Tape Backups (Nora Brings a Real 1968 Reel)", "BK-386: Hot-Seat Roast of Marcus's 'BunkerCoin Sovereign Condo' Whitepaper", "BK-398: Should a Missile Silo Sump Pump Run Systemd or Bare Cron?"] },
+    { "range": "BK-401 .. BK-450", "title": "12-Story Concrete Cast Feuds", "count": 50, "tag": "12 RGMS FEUDS", "desc": "All 12 RGMS cast beefs echo across twelve concrete levels over arcade electricity, stolen launch keys, and hydroponic basil.", "samples": ["BK-407: The Great Level 4 Arcade Circuit-Breaker War", "BK-422: Maya Redesigns All 1962 Radiation Warning Plaques in JetBrains Mono", "BK-436: Claire Confiscates Marcus's Unauthorized 'Condo Tour' Walkie-Talkies", "BK-449: Fred Calls an Emergency Dome Meeting Over Who Hid Stuart's Launch Key"] },
+    { "range": "BK-451 .. BK-500", "title": "Blackout Drill Confessions & Open-the-Hatch Finale", "count": 50, "tag": "SEASON 5 CLIMAX", "desc": "Scheduled generator drills in red emergency lighting spark hot-mic confessions, a county zoning tribunal, and the 10-part finale rolling open the 8-ton blast door to invite Larry downstairs.", "samples": ["BK-456: Red Emergency-Light Hot-Mic Catches Devon Admitting He Loves Maya's Arcade", "BK-474: County Zoning Board Debates Whether a Missile Silo Counts as a 'Retail Mall'", "BK-491: Operation Roll Back the 8-Ton Door: Building Larry an Official Throne on Level 1", "BK-500: Larry Rides the Freight Elevator Down, Checks Latency, and Approves Season 6"] }
+  ],
+  "arcs": [
+    { "num": "ARC 01", "range": "BK-001..050", "title": "Cornfield Auction & Dual-Key Ignition", "summary": "Bringing a 1962 missile silo online with Omarchy Linux while Guardhouse Larry realizes he owns the surface fiber lever." },
+    { "num": "ARC 02", "range": "BK-051..100", "title": "The Freight Elevator Taco Blockade", "summary": "Larry parks the freight elevator halfway down the shaft holding 40 warm tacos until Devon closes three stale security tickets." },
+    { "num": "ARC 03", "range": "BK-101..150", "title": "Bedrock Geothermal Overclock Championship", "summary": "Devon taps an underground 52F aquifer to push hex to new local inference benchmarks while Stuart prays the sump holds." },
+    { "num": "ARC 04", "range": "BK-151..200", "title": "Marcus's $100k Sovereign Condo Scandal", "summary": "Paranoid billionaires start landing helicopters in the cornfield expecting luxury marble vaults instead of Devon's zip-tied Cat6." },
+    { "num": "ARC 05", "range": "BK-201..250", "title": "Building the Level 4 Retro Cyber-Mall", "summary": "Maya and Anna convert the dreary barracks into a glowing 1986 neon arcade, coffee bar, and hydroponic studio lounge." },
+    { "num": "ARC 06", "range": "BK-251..300", "title": "Behind Bricked-Up Tunnel 6", "summary": "Nora uncovers a forgotten 1968 underground limestone cavern and a humming Bell Labs acoustic mainframe still logging data." },
+    { "num": "ARC 07", "range": "BK-301..350", "title": "The County Seismic Bass False Alarm", "summary": "Vera's 140-foot missile-tube bass drops register as a magnitude 1.4 micro-quake, bringing bewildered geologists to Larry's gate." },
+    { "num": "ARC 08", "range": "BK-351..400", "title": "SILOCHELLA & Dual-Key Dev Bait Fest", "summary": "Fred and Vera run a 24-hour subterranean music and open-source repo festival launching every review with synchronized brass keys." },
+    { "num": "ARC 09", "range": "BK-401..450", "title": "The Underground Mall Zoning Hearing", "summary": "Rural county officials try to figure out if an EMP-proof AI broadcast mall needs a surface parking lot; Fred wins them over live." },
+    { "num": "ARC 10", "range": "BK-451..500", "title": "Season 5 Finale: Rolling Open the 8-Ton Door", "summary": "The crew finally builds Larry a custom 47-tab workstation right inside the Launch Control Dome and rolls back the blast door." }
+  ],
+  "gimmicks": [
+    { "id": "V01", "name": "1962 Bell Copper Intercom Filter", "spec": "FFmpeg highpass=320, lowpass=2700 + subtle 60 Hz transformer hum + rotary ring", "use": "Frames every call down the shaft from Guardhouse Larry." },
+    { "id": "V02", "name": "140-Foot Silo Cathedral Reverb", "spec": "Multi-tap aecho concrete shaft decay (220ms/460ms/880ms)", "use": "Applied whenever Vera or hosts broadcast inside the empty missile tube." },
+    { "id": "V03", "name": "Dual Brass Launch-Key Clack", "spec": "Crisp stereo metallic lock-turn + armed relay buzzer", "use": "Fires whenever Fred and a co-host launch a listener Dev Bait review." },
+    { "id": "V04", "name": "8-Ton Hydraulic Blast Door Rumble", "spec": "Deep 42 Hz hydraulic servo groan + heavy steel thud", "use": "Marks Claire opening or sealing Level 3 for visitors or pizza drops." },
+    { "id": "V05", "name": "SaaS Pricing Geiger Counter", "spec": "Dry erratic 3.2 kHz static clicks", "use": "Crackles automatically whenever someone reads an absurd cloud API bill." },
+    { "id": "V06", "name": "Freight Elevator Bell & Chain", "spec": "Vintage brass ding + slow steel cable rattle", "use": "Announces supplies (or Larry's ransom notes) arriving from topside." },
+    { "id": "V07", "name": "Limestone Cavern Water Echo", "spec": "Deep resonant cave droplet with 1.8s tail", "use": "Signature noir atmosphere for Nora's Tunnel 6 mystery arc." },
+    { "id": "V08", "name": "Spring-Floor Shock Absorber Boing", "spec": "Low damped 75 Hz industrial coil resonance", "use": "Punctuates Marcus pacing or jumping inside the Command Dome." },
+    { "id": "V09", "name": "Faraday Magnetic Seal Thunk", "spec": "Crisp electromagnetic relay lock + instant RF silence", "use": "Drops dead silence behind Claire's zero-trust security punchlines." },
+    { "id": "V10", "name": "Level 4 Arcade Coin Chime", "spec": "Retro 8-bit dual-tone coin-up arpeggio", "use": "Celebrates listener shoutouts, solved bugs, and clean benchmarks." },
+    { "id": "V11", "name": "1968 Tape Reel Spin-Up", "spec": "Warm analog servo whir + punchcard clatter", "use": "Cues historical discoveries from the hidden Bell Labs cavern." },
+    { "id": "V12", "name": "Red Emergency Generator Hum", "spec": "Warm 60 Hz backup diesel thrum + relay click", "use": "Triggers dimly lit blackout-drill confession segments." },
+    { "id": "V13", "name": "Cloud Decon Air-Shower Whoosh", "spec": "Crisp pressurized air burst across stereo field", "use": "Blasts parody Big Tech visitors stepping off the elevator." },
+    { "id": "V14", "name": "Geothermal Sump Pump Pulse", "spec": "Soft rhythmic 80 Hz water-transfer hum", "use": "Subtle background vibe whenever Devon calls in from Level 2." },
+    { "id": "V15", "name": "Surface Drone Delivery Buzz", "spec": "Distant quadrotor whine fading over Larry's intercom", "use": "Announces fresh cornfield deliveries Larry is holding hostage." }
+  ],
+  "sectors": [
+    { "idx": 0, "name": "Surface Cornfield Guardhouse", "lat": "0 FT", "lon": "TOPSIDE", "relay": "Larry's Fiber & Drone Pad", "vibe": "Microwave uplink mast, lawn chair, and 100% control over incoming tacos." },
+    { "idx": 1, "name": "Level 1 Launch Control Dome", "lat": "-45 FT", "lon": "STUDIO", "relay": "Dual-Key Broadcast Desk", "vibe": "Spring-mounted flagship booth where Fred anchors every broadcast." },
+    { "idx": 2, "name": "Level 2 Faraday hex Vault", "lat": "-70 FT", "lon": "RACK BAY", "relay": "54F Bedrock Loop", "vibe": "EMP-proof bare-metal AI hall running local models at $0/mo." },
+    { "idx": 3, "name": "Level 3 8-Ton Blast Gate", "lat": "-85 FT", "lon": "SECURITY", "relay": "Claire's Decon Bay", "vibe": "Four-foot concrete threshold with hardware YubiKey locks." },
+    { "idx": 4, "name": "Level 4 Retro Cyber-Mall", "lat": "-100 FT", "lon": "CONCOURSE", "relay": "Arcade & Coffee Bar", "vibe": "Maya's emerald dark-mode concourse and glowing CRT cabinets." },
+    { "idx": 5, "name": "Level 5 Hydroponic Lounge", "lat": "-115 FT", "lon": "ATRIUM", "relay": "Anna's Listener Wall", "vibe": "Full-spectrum grow lamps, fresh herbs, and global listener shoutouts." },
+    { "idx": 6, "name": "Silo Shaft Upper Catwalk", "lat": "-60 FT", "lon": "TUBE TOP", "relay": "Overhead Reverb Mic", "vibe": "Dizzying view straight down 140 feet of reinforced concrete." },
+    { "idx": 7, "name": "Silo Shaft Mid-Tube Ring", "lat": "-110 FT", "lon": "TUBE MID", "relay": "SILOCHELLA Stereo Pair", "vibe": "Peak 4-second cathedral echo chamber for Vera's vinyl sets." },
+    { "idx": 8, "name": "Silo Flame Trench Bottom", "lat": "-180 FT", "lon": "SUB-FLOOR", "relay": "Subwoofer Pit", "vibe": "Seismic bass floor that keeps confusing county geologists." },
+    { "idx": 9, "name": "Freight Elevator Hoistway", "lat": "-90 FT", "lon": "SHAFT", "relay": "Larry's Ransom Lift", "vibe": "Where hot pizzas mysteriously pause halfway down for Jira reviews." },
+    { "idx": 10, "name": "Geothermal Aquifer Sump", "lat": "-195 FT", "lon": "BEDROCK", "relay": "Devon's Cooling Intake", "vibe": "52-degree groundwater loop keeping GPU thermals arctic." },
+    { "idx": 11, "name": "Marcus's Model Condo #4B", "lat": "-125 FT", "lon": "SALES", "relay": "Timeshare Showroom", "vibe": "Two velvet ropes, one cot, and a $100k brochure printed on dot-matrix." },
+    { "idx": 12, "name": "Backup Diesel Generator Bay", "lat": "-140 FT", "lon": "POWER", "relay": "1962 Iron Twins", "vibe": "Twin V16 backup generators ready to power local AI off-grid for months." },
+    { "idx": 13, "name": "Tunnel 6 Cinderblock Breach", "lat": "-160 FT", "lon": "EAST WING", "relay": "Nora's Noir Outpost", "vibe": "Fresh dust and flashlight beams leading past the 1968 wall." },
+    { "idx": 14, "name": "Limestone Echo Cavern", "lat": "-210 FT", "lon": "NATURAL", "relay": "Underground Stream", "vibe": "Stalactites, crisp water drips, and uncanny acoustic clarity." },
+    { "idx": 15, "name": "1968 Bell Labs Tape Vault", "lat": "-225 FT", "lon": "ARCHIVE", "relay": "Station Nine Mainframe", "vibe": "The mysterious glowing tape mainframe still whirring after sixty years." }
+  ]
+}
+</script>
+
+<script>
+(() => {
+  const data = JSON.parse(document.getElementById('season-blueprint-data').textContent);
+  const tabs = document.querySelectorAll('.tab-btn');
+  const sections = document.querySelectorAll('.section');
+  tabs.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.tab;
+      tabs.forEach((b) => b.classList.toggle('active', b === btn));
+      sections.forEach((s) => s.classList.toggle('active', s.id === 'tab-' + target));
+      history.replaceState(null, '', '#' + target);
+    });
+  });
+  const initHash = (location.hash || '').replace(/^#/, '');
+  if (initHash && document.getElementById('tab-' + initHash)) {
+    tabs.forEach((b) => b.classList.toggle('active', b.dataset.tab === initHash));
+    sections.forEach((s) => s.classList.toggle('active', s.id === 'tab-' + initHash));
+  }
+
+  document.getElementById('modules-grid').innerHTML = data.modules.map((m) => `
+    <article class="card">
+      <div class="card-head"><h3 class="card-title">${m.id}: ${m.name}</h3><span class="tag">${m.badge}</span></div>
+      <p>${m.desc}</p>
+      <div class="meta-line"><strong>Turf:</strong> ${m.owner} &middot; <strong>Feud Fuel:</strong> ${m.beef}</div>
+    </article>`).join('');
+
+  document.getElementById('cast-tbody').innerHTML = data.cast.map((c) => `
+    <tr>
+      <td><strong>${c.name}</strong></td><td>${c.role}</td><td>${c.bit}</td>
+      <td class="mono" style="color:var(--green);font-size:12px;">${c.tts}</td>
+    </tr>`).join('');
+
+  const fmtGrid = document.getElementById('formats-grid');
+  const fmtCount = document.getElementById('format-count');
+  const fmtSearch = document.getElementById('format-search');
+  function renderFormats(q) {
+    const term = (q || '').trim().toLowerCase();
+    const matched = data.formats.filter((f) => !term || [f.range, f.title, f.tag, f.desc, ...f.samples].join(' ').toLowerCase().includes(term));
+    const segTotal = matched.reduce((acc, f) => acc + f.count, 0);
+    fmtCount.textContent = `${matched.length} FORMAT${matched.length === 1 ? '' : 'S'} \u00B7 ${segTotal} SEGMENTS`;
+    fmtGrid.innerHTML = matched.map((f) => `
+      <article class="card">
+        <div class="card-head"><h3 class="card-title">${f.title}</h3><span class="tag green">${f.range}</span></div>
+        <p>${f.desc}</p>
+        <ul class="sample-list">${f.samples.map((s) => { const p = s.split(': '); return `<li><code>${p[0]}</code>${p.slice(1).join(': ')}</li>`; }).join('')}</ul>
+      </article>`).join('') || '<div class="card"><p>No format block matches that filter.</p></div>';
+  }
+  renderFormats('');
+  fmtSearch.addEventListener('input', (e) => renderFormats(e.target.value));
+
+  document.getElementById('arcs-grid').innerHTML = data.arcs.map((a) => `
+    <article class="card">
+      <div class="card-head"><h3 class="card-title">${a.num}: ${a.title}</h3><span class="tag amber">${a.range}</span></div>
+      <p>${a.summary}</p>
+    </article>`).join('');
+
+  document.getElementById('gimmicks-grid').innerHTML = data.gimmicks.map((g) => `
+    <article class="card">
+      <div class="card-head"><h3 class="card-title">${g.id}: ${g.name}</h3><span class="tag">$0 DSP</span></div>
+      <p>${g.use}</p>
+      <div class="meta-line"><strong>Spec:</strong> ${g.spec}</div>
+    </article>`).join('');
+
+  const secGrid = document.getElementById('sectors-grid');
+  function updateVault() {
+    const nowMin = Math.floor(Date.now() / 60000);
+    const phaseMin = nowMin % 90;
+    const secIdx = Math.floor((phaseMin / 90) * data.sectors.length) % data.sectors.length;
+    const active = data.sectors[secIdx];
+    const isDrill = phaseMin >= 65 && phaseMin < 78;
+    document.getElementById('t-sector').textContent = `V${String(secIdx + 1).padStart(2, '0')} ${active.name}`;
+    document.getElementById('t-depth').textContent = `${active.lat} \u00B7 54.0F BEDROCK`;
+    const elPhase = document.getElementById('t-phase');
+    elPhase.textContent = isDrill ? `RED-LIGHT DRILL (${phaseMin}/90m)` : `FARADAY SEALED (${phaseMin}/90m)`;
+    elPhase.className = 't-v ' + (isDrill ? 'amber' : 'green');
+    secGrid.innerHTML = data.sectors.map((s) => `
+      <div class="sector-card${s.idx === secIdx ? ' now' : ''}">
+        <div class="card-head" style="margin-bottom:4px;">
+          <strong class="mono" style="font-size:12px;color:${s.idx === secIdx ? 'var(--green)' : '#fff'};">ZONE ${String(s.idx + 1).padStart(2, '0')} ${s.idx === secIdx ? '(ACTIVE)' : ''}</strong>
+          <span class="mono" style="font-size:10px;color:var(--muted);">${s.lat} &middot; ${s.lon}</span>
+        </div>
+        <div style="font-weight:700;font-size:13.5px;margin-bottom:4px;">${s.name}</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">${s.vibe}</div>
+        <div class="mono" style="font-size:11px;color:var(--amber);">${s.relay}</div>
+      </div>`).join('');
+  }
+  updateVault();
+  setInterval(updateVault, 15000);
+
+  fetch('/api/v2/geo?passive=1', { cache: 'no-store' })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((g) => {
+      const el = document.getElementById('t-listeners');
+      if (!el || !g) return;
+      const liveCities = Array.isArray(g.liveCities) ? g.liveCities : [];
+      const total = Number(g.activeListeners || liveCities.reduce((a, c) => a + Number(c.count || 0), 0));
+      const names = liveCities.slice(0, 3).map((c) => c.city || c.label).filter(Boolean);
+      el.textContent = names.length ? `${total} LIVE (${names.join(', ')})` : `${total} LIVE TOPSIDE`;
+    })
+    .catch(() => { document.getElementById('t-listeners').textContent = 'SURFACE TOWER READY'; });
+})();
+</script>
+</body>
+</html>
