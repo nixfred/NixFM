@@ -1157,7 +1157,11 @@
       <div id="pNext" class="t-panel">
         <div class="t-sec-hdr"><span>COMING UP &amp; RECENT</span><span id="qCount"></span></div>
         <div id="qScroll" class="t-scroll"></div>
-        <div class="t-sec-hdr"><span>VOTE NEXT TOPIC</span><span id="pollTotal">0 votes</span></div>
+        <div class="t-sec-hdr">
+          <span>VOTE NEXT SEASON (S3)</span>
+          <a href="/space" target="_blank" rel="noopener noreferrer" style="color:var(--mint);text-decoration:none;font-size:11px;font-weight:700;">How S2 Is Made &#8599;</a>
+          <span id="pollTotal">0 votes</span>
+        </div>
         <div id="pollGrid" class="poll-grid"></div>
       </div>
 
@@ -1950,15 +1954,18 @@
     ];
     document.getElementById('qScroll').innerHTML = items.join('') || '<div class="q-card"><span class="q-title">Building next segment...</span></div>';
 
-    const poll = d.topicPoll;
+    const poll = d.seasonPoll || d.topicPoll;
     if (poll?.options?.length) {
+      const isSeason = Boolean(poll.seasonTarget);
       const tot = Number(poll.totalVotes) || poll.options.reduce((a, o) => a + (Number(o.votes) || 0), 0);
       document.getElementById('pollTotal').textContent = tot + ' vote' + (tot === 1 ? '' : 's');
       document.getElementById('pollGrid').innerHTML = poll.options.map((o) => {
         const pct = tot > 0 ? Math.round(((Number(o.votes) || 0) / tot) * 100) : 0;
-        return '<button type="button" class="poll-btn" data-vote="' + esc(o.id) + '">' +
+        const picked = isSeason && poll.myChoice === o.id;
+        const lbl = (picked ? '✓ ' : '') + (o.name || o.label || '') + (o.shortLabel ? ' · ' + o.shortLabel : '');
+        return '<button type="button" class="poll-btn' + (picked ? ' active' : '') + '" data-vote="' + esc(o.id) + '" data-season="' + (isSeason ? '1' : '0') + '">' +
           '<div class="poll-bar" style="width:' + pct + '%"></div>' +
-          '<span class="poll-lbl">' + esc(o.label) + '</span>' +
+          '<span class="poll-lbl">' + esc(lbl) + '</span>' +
           '<span class="poll-cnt">' + (o.votes || 0) + (tot > 0 ? ' · ' + pct + '%' : '') + '</span>' +
           '</button>';
       }).join('');
@@ -2582,13 +2589,22 @@
   document.getElementById('pollGrid').addEventListener('click', async (e) => {
     const btn = e.target.closest?.('[data-vote]');
     if (!btn) return;
+    const isSeason = btn.getAttribute('data-season') === '1';
     try {
-      const r = await fetch('/api/vote', {
+      const r = await fetch(isSeason ? '/api/season-vote' : '/api/vote', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ optionId: btn.getAttribute('data-vote') }),
+        body: JSON.stringify({ optionId: btn.getAttribute('data-vote'), clientId: chatClientId }),
       });
       const d = await r.json();
-      if (d?.topicPoll && lastCh1Data) { lastCh1Data.topicPoll = d.topicPoll; renderNextAndPoll(lastCh1Data); toast('Vote counted!'); }
+      if (isSeason && d?.seasonPoll && lastCh1Data) {
+        lastCh1Data.seasonPoll = d.seasonPoll;
+        renderNextAndPoll(lastCh1Data);
+        toast(d.switched ? 'Season 3 vote switched!' : 'Season 3 vote counted!');
+      } else if (d?.topicPoll && lastCh1Data) {
+        lastCh1Data.topicPoll = d.topicPoll;
+        renderNextAndPoll(lastCh1Data);
+        toast('Vote counted!');
+      }
     } catch {}
   });
 

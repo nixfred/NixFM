@@ -1821,6 +1821,8 @@
     .poll-row-head {
       display: flex;
       justify-content: space-between;
+      align-items: center;
+      gap: 8px;
       font-family: var(--font-mono);
       font-size: 11px;
       font-weight: 700;
@@ -1828,10 +1830,55 @@
       text-transform: uppercase;
     }
 
+    .poll-how-link {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--signal);
+      text-decoration: none;
+      padding: 1px 6px;
+      border: 1px solid rgba(16, 217, 129, 0.38);
+      background: rgba(16, 217, 129, 0.08);
+      white-space: nowrap;
+    }
+
+    .poll-how-link:hover {
+      background: var(--signal);
+      color: var(--signal-ink);
+      text-decoration: none;
+    }
+
     .poll-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 5px;
+      gap: 6px;
+    }
+
+    .poll-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background: var(--bay);
+      border: 1px solid var(--mullion-strong);
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    .poll-card.is-voted {
+      border-color: var(--signal);
+      background: rgba(16, 217, 129, 0.07);
+    }
+
+    .poll-bar-fill {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      height: 2px;
+      background: var(--signal);
+      pointer-events: none;
+      transition: width 0.25s ease;
     }
 
     .poll-chip {
@@ -1839,24 +1886,65 @@
       flex-direction: column;
       align-items: flex-start;
       gap: 2px;
-      padding: 5px 7px;
-      background: var(--bay);
-      border: 1px solid var(--mullion-strong);
+      width: 100%;
+      padding: 5px 7px 4px;
+      background: transparent;
+      border: 0;
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 700;
       color: var(--ink);
       text-align: left;
+      cursor: pointer;
     }
 
     .poll-chip:hover {
-      border-color: var(--signal);
       color: var(--signal);
+    }
+
+    .poll-card.is-voted .poll-chip {
+      color: var(--signal);
+    }
+
+    .poll-sub {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--ink-sec);
+    }
+
+    .poll-card-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding: 2px 7px 5px;
+      border-top: 1px solid rgba(45, 56, 75, 0.45);
     }
 
     .poll-v {
       font-family: var(--font-mono);
-      font-size: 11px;
+      font-size: 10px;
       color: var(--ink-dim);
+      white-space: nowrap;
+    }
+
+    .poll-card.is-voted .poll-v {
+      color: var(--signal);
+      font-weight: 700;
+    }
+
+    .poll-info-link {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--amber);
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .poll-info-link:hover {
+      color: var(--ink);
+      text-decoration: underline;
     }
 
     .log-list {
@@ -3525,7 +3613,8 @@
           <div class="poll-ask-body">
             <div class="poll-inline">
               <div class="poll-row-head">
-                <span>Vote Next Show Topic</span>
+                <span>Vote Next Season (S3)</span>
+                <a class="poll-how-link" href="/space" target="_blank" rel="noopener noreferrer" title="See the live Season 2 Station NIX-1 500-segment blueprint showing how seasons are made">How S2 Is Made &#8599;</a>
               </div>
               <div id="pollOpts" class="poll-grid"></div>
             </div>
@@ -4864,7 +4953,7 @@
 
           renderScriptLines(seg.id || '', seg.lines || []);
           syncScriptHighlight(segChanged);
-          renderPoll(d.topicPoll);
+          renderPoll(d.seasonPoll || d.topicPoll);
           renderCh1Log(d.upcoming || [], d.history || []);
           updateMediaSession(seg.title, hostStr, art);
         } else {
@@ -5105,22 +5194,76 @@
         el.progressBar.setAttribute('aria-valuenow', String(Math.round(clamped)));
       }
 
+      function getSeasonVoterId() {
+        const key = 'nixfm_season_voter_id';
+        try {
+          let cid = localStorage.getItem(key) || '';
+          if (!cid) {
+            cid = 'v_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+            localStorage.setItem(key, cid);
+          }
+          return cid;
+        } catch {
+          return '';
+        }
+      }
+
       function renderPoll(poll) {
         if (!poll || !Array.isArray(poll.options)) return;
-        el.pollTotal.textContent = `${poll.totalVotes || 0} votes`;
+        const tot = Number(poll.totalVotes || 0);
+        el.pollTotal.textContent = `${tot} vote${tot === 1 ? '' : 's'}`;
         el.pollOpts.textContent = '';
+        const isSeasonPoll = Boolean(poll.seasonTarget);
         poll.options.forEach(opt => {
+          const card = document.createElement('div');
+          const voted = isSeasonPoll && poll.myChoice === opt.id;
+          card.className = 'poll-card' + (voted ? ' is-voted' : '');
+
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'poll-chip';
+          btn.title = opt.tagline
+            ? `${opt.name || opt.label} (${opt.shortLabel || ''}) — ${opt.tagline}. Click to vote!`
+            : `Vote for ${opt.label || opt.name}`;
+
           const lbl = document.createElement('span');
-          lbl.textContent = opt.label;
+          lbl.textContent = (voted ? '\u2713 ' : '') + (opt.name || opt.label || '');
+          btn.appendChild(lbl);
+
+          if (opt.shortLabel) {
+            const sub = document.createElement('span');
+            sub.className = 'poll-sub';
+            sub.textContent = opt.shortLabel;
+            btn.appendChild(sub);
+          }
+
+          btn.addEventListener('click', () => (isSeasonPoll ? voteSeason(opt.id) : voteTopic(opt.id)));
+
+          const foot = document.createElement('div');
+          foot.className = 'poll-card-foot';
           const v = document.createElement('span');
           v.className = 'poll-v tab-num';
-          v.textContent = `${opt.votes || 0} votes`;
-          btn.append(lbl, v);
-          btn.addEventListener('click', () => voteTopic(opt.id));
-          el.pollOpts.appendChild(btn);
+          const cnt = Number(opt.votes || 0);
+          v.textContent = tot > 0 ? `${cnt} (${opt.pct || 0}%)` : `${cnt} votes`;
+          foot.appendChild(v);
+
+          if (opt.href && /^\/[a-z0-9/_-]+$/i.test(opt.href)) {
+            const link = document.createElement('a');
+            link.className = 'poll-info-link';
+            link.href = opt.href;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.textContent = 'Idea \u2197';
+            link.title = `Read the full 500-segment blueprint for ${opt.name || opt.label}`;
+            foot.appendChild(link);
+          }
+
+          const bar = document.createElement('div');
+          bar.className = 'poll-bar-fill';
+          bar.style.width = `${Math.max(0, Math.min(100, Number(opt.pct || 0)))}%`;
+
+          card.append(btn, foot, bar);
+          el.pollOpts.appendChild(card);
         });
       }
 
@@ -5421,7 +5564,8 @@
       async function pollNowPlaying() {
         try {
           const fetchStartedAt = performance.now();
-          const r = await fetch(`/api/now-playing?ch=${state.channel === 2 ? 2 : 1}`, { cache: 'no-store' });
+          const voterCid = getSeasonVoterId();
+          const r = await fetch(`/api/now-playing?ch=${state.channel === 2 ? 2 : 1}${voterCid ? '&cid=' + encodeURIComponent(voterCid) : ''}`, { cache: 'no-store' });
           if (!r.ok) return;
           state.ch1 = await r.json();
           state.studioBanner = state.ch1?.studioBanner || null;
@@ -5507,6 +5651,21 @@
             el.reactFireCount.textContent = String(d.reactions.fire || 0);
             el.reactHotCount.textContent = String(d.reactions.hottake || 0);
             el.reactFactCount.textContent = String(d.reactions.factcheck || 0);
+          }
+        } catch {}
+      }
+
+      async function voteSeason(optionId) {
+        try {
+          const r = await fetch('/api/season-vote', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ optionId, clientId: getSeasonVoterId() })
+          });
+          const d = await r.json();
+          if (d.ok && d.seasonPoll) {
+            if (state.ch1) state.ch1.seasonPoll = d.seasonPoll;
+            renderPoll(d.seasonPoll);
           }
         } catch {}
       }

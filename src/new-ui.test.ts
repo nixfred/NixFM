@@ -242,5 +242,19 @@ describe('NIX/FM /new Broadcast Transmission Monitor preview', () => {
     expect(serverSrc).toContain('/v2/og-station-nix1.jpg?v=');
     expect(serverSrc).toContain('html.replace(/<\\/title>/i');
     expect(Buffer.byteLength(html.slice(0, html.indexOf('</title>')), 'utf8')).toBeLessThan(2048);
+
+    // 5. Next Season (Season 3) public vote + links to /sub, /train, /vault and How S2 Is Made (/space)
+    expect(serverSrc).toContain("path === '/api/season-poll'");
+    expect(serverSrc).toContain("path === '/api/season-vote'");
+    expect(serverSrc).toContain('SEASON_POLL_CANDIDATES');
+    expect(serverSrc).toContain('renderSeasonDeckBallotHtml');
+    expect(html).toContain('Vote Next Season (S3)');
+    expect(html).toContain('href="/space"');
+    expect(html).toContain('How S2 Is Made');
+    expect(html).toContain('/api/season-vote');
+    expect(html).toContain('poll-info-link');
+    expect(teslaHtml).toContain('VOTE NEXT SEASON (S3)');
+    expect(teslaHtml).toContain('/api/season-vote');
+    expect(teslaHtml).toContain('href="/space"');
   });
 });

@@ -778,8 +778,254 @@ const ASK_COOLDOWN_MS = 45_000;
 
 // Live Studio Reactions (per-segment counters) & Next-Topic Listener Poll (persisted to topic-poll.json)
 const TOPIC_POLL_FILE = join(STATE_DIR, 'topic-poll.json');
+const SEASON_POLL_FILE = join(STATE_DIR, 'season-poll.json');
 type ReactionKind = 'fire' | 'hottake' | 'factcheck';
 type PollOptionId = 'omarchy' | 'ai' | 'nix';
+type SeasonPollOptionId = 'sub' | 'train' | 'vault';
+
+interface SeasonPollCandidate {
+  id: SeasonPollOptionId;
+  name: string;
+  shortLabel: string;
+  tagline: string;
+  href: string;
+}
+
+const SEASON_POLL_CANDIDATES: readonly SeasonPollCandidate[] = [
+  {
+    id: 'sub',
+    name: 'NIX-DEEP 1',
+    shortLabel: 'Submarine',
+    tagline: 'Surplus nuclear research sub 2 miles deep',
+    href: '/sub',
+  },
+  {
+    id: 'train',
+    name: 'THE NIX EXPRESS',
+    shortLabel: 'Bunker Train',
+    tagline: 'Armored 10-car transcontinental bunker train',
+    href: '/train',
+  },
+  {
+    id: 'vault',
+    name: 'BUNKER NIX-9',
+    shortLabel: 'Missile Silo',
+    tagline: '1962 Titan II underground missile silo',
+    href: '/vault',
+  },
+] as const;
+
+interface SeasonPollState {
+  seasonTarget: number;
+  votes: Record<SeasonPollOptionId, number>;
+  voters: Record<string, SeasonPollOptionId>;
+  updatedAt: string;
+}
+
+function emptySeasonPollState(): SeasonPollState {
+  return {
+    seasonTarget: 3,
+    votes: { sub: 0, train: 0, vault: 0 },
+    voters: {},
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function makeSeasonVoterKey(ip: string, rawCid?: string | null): string {
+  const cleanCid = String(rawCid || '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
+  const raw = cleanCid ? `cid:${cleanCid}` : `ip:${ip || 'anon'}`;
+  return createHash('sha256').update(`nixfm-s3-poll-v1|${raw}`).digest('hex').slice(0, 16);
+}
+
+function isValidSeasonPollOption(v: unknown): v is SeasonPollOptionId {
+  return v === 'sub' || v === 'train' || v === 'vault';
+}
+
+async function readSeasonPoll(): Promise<SeasonPollState> {
+  try {
+    const parsed = JSON.parse(await readFile(SEASON_POLL_FILE, 'utf8')) as Partial<SeasonPollState>;
+    if (parsed && parsed.votes) {
+      const voters: Record<string, SeasonPollOptionId> = {};
+      if (parsed.voters && typeof parsed.voters === 'object' && !Array.isArray(parsed.voters)) {
+        for (const [k, choice] of Object.entries(parsed.voters)) {
+          if (isValidSeasonPollOption(choice)) voters[k] = choice;
+        }
+      }
+      return {
+        seasonTarget: Number(parsed.seasonTarget || 3),
+        votes: {
+          sub: Math.max(0, Number(parsed.votes.sub || 0)),
+          train: Math.max(0, Number(parsed.votes.train || 0)),
+          vault: Math.max(0, Number(parsed.votes.vault || 0)),
+        },
+        voters,
+        updatedAt: String(parsed.updatedAt || new Date().toISOString()),
+      };
+    }
+  } catch {}
+  return emptySeasonPollState();
+}
+
+let seasonPollWriteChain: Promise<void> = Promise.resolve();
+
+function buildSeasonPollPayload(state: SeasonPollState, voterKey?: string) {
+  const totalVotes = (state.votes.sub || 0) + (state.votes.train || 0) + (state.votes.vault || 0);
+  const myChoice = voterKey ? state.voters[voterKey] || null : null;
+  const options = SEASON_POLL_CANDIDATES.map((c) => {
+    const votes = state.votes[c.id] || 0;
+    const pct = totalVotes > 0 ? Math.round((votes / totalVotes) * 100) : 0;
+    return {
+      id: c.id,
+      name: c.name,
+      shortLabel: c.shortLabel,
+      tagline: c.tagline,
+      href: c.href,
+      votes,
+      pct,
+    };
+  });
+  return {
+    seasonTarget: state.seasonTarget,
+    title: 'Vote Next Season (Season 3)',
+    howItsMadeUrl: '/space',
+    howItsMadeLabel: 'How S2 Is Made',
+    totalVotes,
+    myChoice,
+    updatedAt: state.updatedAt,
+    options,
+  };
+}
+
+function renderSeasonDeckBallotHtml(currentPath: string): string {
+  const isS2 = currentPath === '/space';
+  const cards = SEASON_POLL_CANDIDATES.map((c) => {
+    const isCurrent = currentPath === c.href;
+    return `<div class="s3-card${isCurrent ? ' is-viewing' : ''}" data-s3-opt="${c.id}">
+        <div class="s3-card-top">
+          <div>
+            <div class="s3-card-name">${c.name}</div>
+            <div class="s3-card-sub">${c.shortLabel}${isCurrent ? ' &middot; VIEWING' : ''}</div>
+          </div>
+          <span class="s3-card-count" data-s3-count="${c.id}">0 votes</span>
+        </div>
+        <div class="s3-card-tag">${c.tagline}</div>
+        <div class="s3-bar-track"><div class="s3-bar-fill" data-s3-bar="${c.id}" style="width:0%"></div></div>
+        <div class="s3-card-actions">
+          <button type="button" class="s3-vote-btn" data-s3-vote="${c.id}">Vote ${c.shortLabel}</button>
+          <a class="s3-link-btn" href="${c.href}">${isCurrent ? 'Reading Blueprint' : 'Read Blueprint &rarr;'}</a>
+        </div>
+      </div>`;
+  }).join('\n');
+
+  return `<style id="s3-ballot-css">
+  .s3-ballot{margin:0 0 18px;padding:16px 18px;border-radius:14px;background:linear-gradient(135deg,rgba(0,230,145,.08),rgba(14,24,36,.94) 55%,rgba(56,189,248,.08));border:1px solid rgba(0,230,145,.32);box-shadow:0 12px 28px rgba(0,0,0,.28);}
+  .s3-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;}
+  .s3-title{margin:0;font-family:var(--mono,monospace);font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#00e691;}
+  .s3-sub{font-size:13px;color:#c7d6e6;margin:3px 0 0;}
+  .s3-head-right{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}
+  .s3-total{font-family:var(--mono,monospace);font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(5,9,14,.75);border:1px solid rgba(88,166,255,.26);color:#e6eef7;}
+  .s3-s2-link{font-family:var(--mono,monospace);font-size:11px;font-weight:700;padding:5px 10px;border-radius:8px;background:rgba(255,184,77,.14);border:1px solid rgba(255,184,77,.42);color:#ffd082;text-decoration:none;}
+  .s3-s2-link:hover{background:rgba(255,184,77,.24);color:#fff;text-decoration:none;}
+  .s3-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;}
+  @media(max-width:860px){.s3-grid{grid-template-columns:1fr;}}
+  .s3-card{padding:12px;border-radius:11px;background:rgba(5,9,14,.76);border:1px solid rgba(88,166,255,.22);display:flex;flex-direction:column;gap:8px;transition:border-color .15s,box-shadow .15s;}
+  .s3-card.is-voted{border-color:#00e691;box-shadow:0 0 0 1px rgba(0,230,145,.35);}
+  .s3-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;}
+  .s3-card-name{font-family:var(--mono,monospace);font-size:13px;font-weight:800;color:#fff;letter-spacing:.03em;}
+  .s3-card-sub{font-family:var(--mono,monospace);font-size:11px;color:#38bdf8;}
+  .s3-card-count{font-family:var(--mono,monospace);font-size:11px;font-weight:700;color:#ffb84d;white-space:nowrap;}
+  .s3-card-tag{font-size:12px;color:#9bb0c6;line-height:1.4;}
+  .s3-bar-track{height:5px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;}
+  .s3-bar-fill{height:100%;background:linear-gradient(90deg,#00e691,#38bdf8);transition:width .25s ease;}
+  .s3-card-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:auto;}
+  .s3-vote-btn{cursor:pointer;padding:6px 11px;border-radius:7px;border:1px solid rgba(0,230,145,.55);background:rgba(0,230,145,.14);color:#00e691;font-family:var(--mono,monospace);font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;}
+  .s3-vote-btn:hover{background:#00e691;color:#041910;}
+  .s3-card.is-voted .s3-vote-btn{background:#00e691;color:#041910;}
+  .s3-link-btn{font-family:var(--mono,monospace);font-size:11px;font-weight:700;color:#7dd3fc;text-decoration:none;}
+  .s3-link-btn:hover{color:#fff;text-decoration:underline;}
+  .s3-status{margin-top:9px;font-family:var(--mono,monospace);font-size:11px;color:#8da2b8;}
+</style>
+<section class="s3-ballot" id="s3Ballot" aria-label="Vote for NIX/FM Season 3">
+  <div class="s3-head">
+    <div>
+      <h2 class="s3-title">Vote For NIX/FM Season 3</h2>
+      <p class="s3-sub">${isS2 ? 'This is the live Season 2 blueprint showing how every 500-segment NIX/FM season is built. Pick which world we build next:' : 'Compare all 3 Season 3 concepts, check Season 2 (/space) to see how each 500-segment season is built, and cast your vote below (you can switch anytime):'}</p>
+    </div>
+    <div class="s3-head-right">
+      <span class="s3-total" id="s3TotalVotes">0 votes</span>
+      <a class="s3-s2-link" href="/space">${isS2 ? 'S2 Blueprint: How Seasons Are Made (Live)' : 'See How S2 Is Made (/space) &rarr;'}</a>
+      <a class="s3-s2-link" href="/" style="background:rgba(0,230,145,.14);border-color:rgba(0,230,145,.42);color:#00e691;">Listen Live &rarr;</a>
+    </div>
+  </div>
+  <div class="s3-grid">
+${cards}
+  </div>
+  <div class="s3-status" id="s3VoteStatus">One vote per listener &middot; click any candidate to cast or switch your vote.</div>
+</section>
+<script>
+(() => {
+  const KEY = 'nixfm_season_voter_id';
+  let cid = '';
+  try {
+    cid = localStorage.getItem(KEY) || '';
+    if (!cid) {
+      cid = 'v_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+      localStorage.setItem(KEY, cid);
+    }
+  } catch {}
+  const statusEl = document.getElementById('s3VoteStatus');
+  const totalEl = document.getElementById('s3TotalVotes');
+  function applyPoll(p) {
+    if (!p || !Array.isArray(p.options)) return;
+    const tot = Number(p.totalVotes || 0);
+    if (totalEl) totalEl.textContent = tot + ' vote' + (tot === 1 ? '' : 's');
+    p.options.forEach((o) => {
+      const card = document.querySelector('[data-s3-opt="' + o.id + '"]');
+      const cnt = document.querySelector('[data-s3-count="' + o.id + '"]');
+      const bar = document.querySelector('[data-s3-bar="' + o.id + '"]');
+      const btn = document.querySelector('[data-s3-vote="' + o.id + '"]');
+      const voted = p.myChoice === o.id;
+      if (card) card.classList.toggle('is-voted', voted);
+      if (cnt) cnt.textContent = (o.votes || 0) + (tot > 0 ? ' (' + (o.pct || 0) + '%)' : ' votes');
+      if (bar) bar.style.width = (o.pct || 0) + '%';
+      if (btn) btn.textContent = voted ? '✓ Your Vote' : ('Vote ' + o.shortLabel);
+    });
+  }
+  async function loadPoll() {
+    try {
+      const r = await fetch('/api/season-poll?cid=' + encodeURIComponent(cid), { cache: 'no-store' });
+      const d = await r.json();
+      if (d && d.ok && d.seasonPoll) applyPoll(d.seasonPoll);
+    } catch {}
+  }
+  document.querySelectorAll('[data-s3-vote]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const optionId = btn.getAttribute('data-s3-vote');
+      if (!optionId) return;
+      try {
+        const r = await fetch('/api/season-vote', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ optionId, clientId: cid }),
+        });
+        const d = await r.json();
+        if (d && d.ok && d.seasonPoll) {
+          applyPoll(d.seasonPoll);
+          const pick = d.seasonPoll.options.find((x) => x.id === optionId);
+          if (statusEl) {
+            statusEl.textContent = d.unchanged
+              ? ('Your vote is locked on ' + (pick?.name || optionId) + ' · click another candidate anytime to switch.')
+              : (d.switched ? ('Switched your Season 3 vote to ' + (pick?.name || optionId) + '!') : ('Vote counted for ' + (pick?.name || optionId) + '!'));
+          }
+        }
+      } catch {}
+    });
+  });
+  loadPoll();
+  setInterval(loadPoll, 15000);
+})();
+</script>`;
+}
 const POLL_LABELS: Record<PollOptionId, string> = {
   omarchy: 'Omarchy & Linux Craft',
   ai: 'AI Infra & Local Models',
@@ -3239,12 +3485,17 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       }
       const priorityLeadSec = remCurrentSec + prioOrdered.reduce((sum, m) => sum + (Number(m.durationSec) || 0), 0) + 4;
       const queuedLeadSec = remCurrentSec + ordered.reduce((sum, m) => sum + (Number(m.durationSec) || 0), 0) + 4;
-      const pollState = await readTopicPoll();
+      const [pollState, seasonPollState] = await Promise.all([readTopicPoll(), readSeasonPoll()]);
       const pollOptions = (['omarchy', 'ai', 'nix'] as PollOptionId[]).map((id) => ({
         id,
         label: POLL_LABELS[id],
         votes: pollState.votes[id] || 0,
       }));
+      const seasonVoterKey = makeSeasonVoterKey(
+        getTrustedClientIp(req, peerIp),
+        url.searchParams.get('cid'),
+      );
+      const seasonPoll = buildSeasonPollPayload(seasonPollState, seasonVoterKey);
       const verifiedFred = isDirectVerifiedFred(req, peerIp);
       const reqChannel: 1 | 2 = url.searchParams.get('ch') === '2' ? 2 : 1;
       geoAtlas.recordVisit(req, peerIp, verifiedFred, reqChannel);
@@ -3292,6 +3543,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
             options: pollOptions,
             totalVotes: pollOptions.reduce((a, b) => a + b.votes, 0),
           },
+          seasonPoll,
           streamDelaySec: Number((STREAM_PLAYOUT_DELAY_MS / 1000).toFixed(2)),
           nowPlaying: heardSeg
             ? {
@@ -3541,6 +3793,64 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         );
       } catch {
         return Response.json({ ok: false, error: 'Vote failed' }, { status: 500, headers: CORS_HEADERS });
+      }
+    }
+
+    if (path === '/api/season-poll' && req.method === 'GET') {
+      try {
+        const ip = getTrustedClientIp(req, peerIp);
+        const voterKey = makeSeasonVoterKey(ip, url.searchParams.get('cid'));
+        const st = await readSeasonPoll();
+        return Response.json(
+          { ok: true, seasonPoll: buildSeasonPollPayload(st, voterKey) },
+          { headers: { ...CORS_HEADERS, 'Cache-Control': 'no-cache, no-store, must-revalidate' } },
+        );
+      } catch {
+        return Response.json({ ok: false, error: 'Could not read season poll' }, { status: 500, headers: CORS_HEADERS });
+      }
+    }
+
+    if (path === '/api/season-vote' && req.method === 'POST') {
+      try {
+        const body = (await req.json().catch(() => ({}))) as { optionId?: string; option?: string; clientId?: string };
+        const opt = body.optionId || body.option;
+        if (!isValidSeasonPollOption(opt)) {
+          return Response.json({ ok: false, error: 'Invalid season option (use sub, train, or vault)' }, { status: 400, headers: CORS_HEADERS });
+        }
+        const ip = getTrustedClientIp(req, peerIp);
+        const voterKey = makeSeasonVoterKey(ip, body.clientId);
+        let switched = false;
+        let unchanged = false;
+        let finalState = emptySeasonPollState();
+        await (seasonPollWriteChain = seasonPollWriteChain.then(async () => {
+          const st = await readSeasonPoll();
+          const prev = st.voters[voterKey];
+          if (prev === opt) {
+            unchanged = true;
+            finalState = st;
+            return;
+          }
+          if (prev && isValidSeasonPollOption(prev)) {
+            st.votes[prev] = Math.max(0, (st.votes[prev] || 0) - 1);
+            switched = true;
+          }
+          st.votes[opt] = (st.votes[opt] || 0) + 1;
+          st.voters[voterKey] = opt;
+          st.updatedAt = new Date().toISOString();
+          await writeFileAtomic(SEASON_POLL_FILE, JSON.stringify(st, null, 2));
+          finalState = st;
+        }));
+        return Response.json(
+          {
+            ok: true,
+            switched,
+            unchanged,
+            seasonPoll: buildSeasonPollPayload(finalState, voterKey),
+          },
+          { headers: CORS_HEADERS },
+        );
+      } catch {
+        return Response.json({ ok: false, error: 'Season vote failed' }, { status: 500, headers: CORS_HEADERS });
       }
     }
 
@@ -4576,7 +4886,34 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       const deckPath = join(PUBLIC_DIR, 'v2', seasonDeckFile);
       const st = await stat(deckPath).catch(() => null);
       if (st && st.isFile()) {
-        return new Response(req.method === 'HEAD' ? null : Bun.file(deckPath), {
+        if (req.method === 'HEAD') {
+          return new Response(null, {
+            headers: {
+              'Content-Type': 'text/html; charset=utf-8',
+              'Cache-Control': 'no-cache, no-store, must-revalidate',
+              'Access-Control-Allow-Origin': '*',
+            },
+          });
+        }
+        let html = await readFile(deckPath, 'utf8');
+        const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
+        if (!html.includes('property="og:image"')) {
+          const deckOg = [
+            `<meta property="og:image" content="${publicOrigin}/v2/og-station-nix1.jpg?v=20261215-nix1">`,
+            `<meta property="og:image:width" content="1200">`,
+            `<meta property="og:image:height" content="630">`,
+            `<meta name="twitter:card" content="summary_large_image">`,
+            `<meta name="twitter:site" content="@nixfred">`,
+            `<meta name="twitter:image" content="${publicOrigin}/v2/og-station-nix1.jpg?v=20261215-nix1">`,
+          ].join('\n');
+          html = /<\/title>/i.test(html)
+            ? html.replace(/<\/title>/i, (m) => `${m}\n${deckOg}`)
+            : html;
+        }
+        if (html.includes('<main class="wrap">')) {
+          html = html.replace('<main class="wrap">', `<main class="wrap">\n${renderSeasonDeckBallotHtml(normalizedSeasonPath)}`);
+        }
+        return new Response(html, {
           headers: {
             'Content-Type': 'text/html; charset=utf-8',
             'Cache-Control': 'no-cache, no-store, must-revalidate',
