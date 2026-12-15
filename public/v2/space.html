@@ -131,19 +131,24 @@
     gap: 12px;
   }
 
-  .brand-mark {
-    width: 34px;
-    height: 34px;
-    border-radius: 8px;
-    background: linear-gradient(135deg, rgba(0,230,145,0.22), rgba(56,189,248,0.22));
-    border: 1px solid var(--border-hi);
-    display: grid;
-    place-items: center;
-    font-family: var(--mono);
-    font-weight: 800;
-    font-size: 13px;
-    color: var(--green);
-    letter-spacing: 0.04em;
+  .brand-logo-link {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+  }
+
+  .brand-logo {
+    display: block;
+    height: 44px;
+    width: auto;
+  }
+
+  .brand-divider {
+    width: 1px;
+    height: 28px;
+    background: var(--border-hi);
+    opacity: 0.55;
+    flex-shrink: 0;
   }
 
   .brand-title {
@@ -662,7 +667,8 @@
 <header class="topbar">
   <div class="topbar-inner">
     <div class="brand">
-      <div class="brand-mark">NX-1</div>
+      <a class="brand-logo-link" href="/" aria-label="NIX/FM Home"><img class="brand-logo" src="/v2/brand/nixfred-logo.svg" alt="nixfred" width="114" height="44"></a>
+      <span class="brand-divider" aria-hidden="true"></span>
       <div>
         <div class="brand-title">STATION NIX-1 // SEASON 2 MASTER PLAN</div>
         <div class="brand-sub">NIXFM.COM/SPACE &middot; 500-SEGMENT ORBITAL BROADCAST BLUEPRINT</div>

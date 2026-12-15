@@ -70,12 +70,9 @@
   .season-link:hover { color: #fff; border-color: var(--border-hi); text-decoration: none; }
   .season-link.active { background: var(--cyan-soft); border-color: var(--border-hi); color: var(--cyan); }
   .brand { display: flex; align-items: center; gap: 12px; }
-  .brand-mark {
-    width: 36px; height: 34px; border-radius: 8px;
-    background: linear-gradient(135deg, rgba(255,184,77,0.24), rgba(0,230,145,0.18));
-    border: 1px solid var(--border-hi); display: grid; place-items: center;
-    font-family: var(--mono); font-weight: 800; font-size: 12px; color: var(--cyan); letter-spacing: 0.04em;
-  }
+  .brand-logo-link { display: inline-flex; align-items: center; flex-shrink: 0; }
+  .brand-logo { display: block; height: 44px; width: auto; }
+  .brand-divider { width: 1px; height: 28px; background: var(--border-hi); opacity: 0.55; flex-shrink: 0; }
   .brand-title { font-family: var(--mono); font-weight: 800; font-size: 15px; letter-spacing: 0.08em; color: var(--text); }
   .brand-sub { font-family: var(--mono); font-size: 11px; color: var(--muted); letter-spacing: 0.04em; }
   .topbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -193,7 +190,8 @@
 <header class="topbar">
   <div class="topbar-inner">
     <div class="brand">
-      <div class="brand-mark">NX-T</div>
+      <a class="brand-logo-link" href="/" aria-label="NIX/FM Home"><img class="brand-logo" src="/v2/brand/nixfred-logo.svg" alt="nixfred" width="114" height="44"></a>
+      <span class="brand-divider" aria-hidden="true"></span>
       <div>
         <div class="brand-title">THE NIX EXPRESS // SEASON 4 BUNKER TRAIN MASTER PLAN</div>
         <div class="brand-sub">NIXFM.COM/TRAIN &middot; 500-SEGMENT NONSTOP TRANSCONTINENTAL RADIO BLUEPRINT</div>

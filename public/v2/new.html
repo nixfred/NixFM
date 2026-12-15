@@ -941,13 +941,20 @@
     .station-mark {
       display: inline-flex;
       align-items: center;
-      gap: 3px;
+      gap: 7px;
       font-family: var(--font-display);
       font-size: 24px;
       font-weight: 800;
       letter-spacing: 0.04em;
       line-height: 1;
       color: var(--ink);
+    }
+
+    .station-hex-logo {
+      width: 28px;
+      height: 28px;
+      display: block;
+      flex: none;
     }
 
     .station-slash {
@@ -3411,7 +3418,7 @@
     <!-- TOP ROUTING BUS -->
     <header class="top-bus" aria-label="NIX/FM channel routing">
       <div class="station-id">
-        <span class="station-mark">NIX<span class="station-slash">/</span>FM</span>
+        <span class="station-mark"><img class="station-hex-logo" src="/v2/brand/nixfred-favicon.svg" alt="NixNet" width="28" height="28"><span>NIX<span class="station-slash">/</span>FM</span></span>
         <span id="onAirPill" class="tally-pill" role="status" aria-live="polite">
           <span class="tally-dot" aria-hidden="true"></span>
           <span id="onAirLabel">STANDBY</span>
