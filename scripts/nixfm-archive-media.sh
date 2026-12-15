@@ -17,6 +17,9 @@ NAS_ROOT="${NAS_ROOT:-/home/pi/nas}"
 DST_ROOT="${DST_ROOT:-${NAS_ROOT}/NixFm}"
 KEEP_MP4_HOURS_VM="${KEEP_MP4_HOURS_VM:-24}"
 PRUNE_VM_MP4="${PRUNE_VM_MP4:-1}"
+RENDER_ARCHIVE_MP4S="${RENDER_ARCHIVE_MP4S:-1}"
+MAX_MP4_PER_RUN="${MAX_MP4_PER_RUN:-6}"
+MIN_TANK_FREE_GB="${MIN_TANK_FREE_GB:-25}"
 SYNC_GDRIVE="${SYNC_GDRIVE:-1}"
 NAS_HOST="${NAS_HOST:-nas}"
 NAS_LOCAL_NIXFM="${NAS_LOCAL_NIXFM:-/vol1/1000/NixFm}"
@@ -28,6 +31,7 @@ for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY_RUN=1 ;;
     --no-prune) PRUNE_VM_MP4=0 ;;
+    --no-render-mp4) RENDER_ARCHIVE_MP4S=0 ;;
     --no-gdrive) SYNC_GDRIVE=0 ;;
   esac
 done
@@ -40,7 +44,7 @@ if ! mountpoint -q "${NAS_ROOT}" 2>/dev/null && [[ ! -d "${NAS_ROOT}/NixFm" ]] &
   exit 1
 fi
 
-mkdir -p "${DST_ROOT}/episodes" "${DST_ROOT}/clips" "${DST_ROOT}/live-sessions" "${DST_ROOT}/art" "${DST_ROOT}/.staging"
+mkdir -p "${DST_ROOT}/episodes" "${DST_ROOT}/clips" "${DST_ROOT}/live-sessions" "${DST_ROOT}/season2-mp4s" "${DST_ROOT}/art" "${DST_ROOT}/.staging"
 LOCK_FILE="${DST_ROOT}/.archive.lock"
 exec 9>"${LOCK_FILE}"
 if ! flock -n 9; then
@@ -303,12 +307,43 @@ if [[ "${PRUNE_VM_MP4}" -eq 1 ]]; then
   fi
 fi
 
+# 4c. Auto-render broadcast audiogram MP4s on larry (zero load on VM 130) for:
+#     - Season 2 Premiere Pack (NX-001..NX-010)
+#     - Any bookmarked /library clip missing an .mp4
+#     - 1 canonical MP4 per unique Season 2 episode (NX-001..NX-500, skipping Orbit Cycle 2+ repeats)
+#     Guarded by MIN_TANK_FREE_GB so ZFS tank never runs tight, and non-fatal so archiving always succeeds.
+if [[ "${RENDER_ARCHIVE_MP4S}" -eq 1 ]]; then
+  SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  BUN_BIN="$(command -v bun 2>/dev/null || true)"
+  for cand in /home/pi/.local/share/mise/shims/bun /home/pi/.local/share/mise/installs/bun/latest/bin/bun /home/pi/.bun/bin/bun; do
+    if [[ -z "${BUN_BIN}" ]] && [[ -x "${cand}" ]]; then
+      BUN_BIN="${cand}"
+    fi
+  done
+  if [[ -n "${BUN_BIN}" ]] && [[ -f "${SCRIPT_DIR}/nixfm-render-archive-mp4s.ts" ]]; then
+    RENDER_ARGS=(--max "${MAX_MP4_PER_RUN}" --concurrency 2 --min-free-gb "${MIN_TANK_FREE_GB}" --dst "${DST_ROOT}")
+    [[ "${DRY_RUN}" -eq 1 ]] && RENDER_ARGS+=(--dry-run)
+    if ! "${BUN_BIN}" "${SCRIPT_DIR}/nixfm-render-archive-mp4s.ts" "${RENDER_ARGS[@]}"; then
+      echo "[nixfm-archive-media] WARNING: MP4 archive renderer exited non-zero (continuing with sync)" >&2
+    fi
+  else
+    echo "[nixfm-archive-media] WARNING: bun or nixfm-render-archive-mp4s.ts not found; skipping MP4 render pass" >&2
+  fi
+fi
+
+# 4d. ZFS tank free-space health telemetry (warns if local NAS free space drops below 35 GB)
+TANK_FREE_GB="$(df -BG --output=avail "${DST_ROOT}" 2>/dev/null | tail -1 | tr -dc '0-9' || echo 0)"
+if [[ "${TANK_FREE_GB}" -gt 0 ]] && [[ "${TANK_FREE_GB}" -lt 35 ]]; then
+  echo "[nixfm-archive-media] WARNING: NAS tank free space is ${TANK_FREE_GB} GB (< 35 GB). Older episodes/YYYY-MM-DD/ folders are already backed up in gdrive:NixFm and ready for Fred-approved offload." >&2
+fi
+
 EP_TOTAL="$(find "${DST_ROOT}/episodes" -type f -name '*.mp3' | wc -l)"
 MP4_TOTAL="$(find "${DST_ROOT}/clips" -type f -name '*.mp4' | wc -l)"
 MP3_CLIP_TOTAL="$(find "${DST_ROOT}/clips" -type f -name '*.mp3' | wc -l)"
+S2_MP4_TOTAL="$(find "${DST_ROOT}/season2-mp4s" -type f -name '*.mp4' 2>/dev/null | wc -l)"
 LIVE_MP4_TOTAL="$(find "${DST_ROOT}/live-sessions" -type f -name '*.mp4' | wc -l)"
 TOTAL_SIZE="$(du -sh "${DST_ROOT}" | awk '{print $1}')"
-echo "[nixfm-archive-media] done: +${EP_NEW} episode files, +${CLIP_NEW} clip files, +${LIVE_NEW} live-session files archived | pruned ${PRUNED_COUNT} VM MP4s ($((PRUNED_BYTES / 1048576)) MB freed) | NAS archive totals: ${EP_TOTAL} episodes, ${MP4_TOTAL} clip MP4s, ${MP3_CLIP_TOTAL} clip MP3s, ${LIVE_MP4_TOTAL} live video sessions (${TOTAL_SIZE})"
+echo "[nixfm-archive-media] done: +${EP_NEW} episode files, +${CLIP_NEW} clip files, +${LIVE_NEW} live-session files archived | pruned ${PRUNED_COUNT} VM MP4s ($((PRUNED_BYTES / 1048576)) MB freed) | NAS archive totals: ${EP_TOTAL} episodes, ${MP4_TOTAL} clip MP4s, ${MP3_CLIP_TOTAL} clip MP3s, ${S2_MP4_TOTAL} unique Season 2 MP4s, ${LIVE_MP4_TOTAL} live video sessions (${TOTAL_SIZE}, tank free=${TANK_FREE_GB}G)"
 
 # 5. Additive rate-limit-proof mirror from NAS -> Google Drive (gdrive:NixFm, 30 TB Ultra storage).
 #    Runs directly on NAS via rclone copy (bypasses NFS + FUSE VFS 10G cache!) with gentle

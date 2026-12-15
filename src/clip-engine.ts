@@ -5,7 +5,7 @@
 // plus direct MP3 download (/clips/:id.mp3).
 
 import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { lookupGitHubOwnerXHandle } from './dev-bait.ts';
 import type { HostInfo, SegmentMeta, TranscriptLine } from './producer.ts';
 import { isSafePublicHttpUrl, parseGitHubRepoUrl } from './source-art.ts';
@@ -414,109 +414,23 @@ export class ClipEngine {
   }
 
   private async buildClipVideo(clip: ClipRecord, teaserSec = 0): Promise<string> {
-    const workDir = join(this.tmpDir, `mp4-${clip.clipId}-${Date.now()}`);
-    await mkdir(workDir, { recursive: true });
-    try {
-      // Check if bespoke local GPU segment art exists — if so, composite it into the studio backdrop!
-      const candidateArt = join(this.cfg.stateDir, 'art', `${clip.segmentId}.jpg`);
-      const artExists = await stat(candidateArt).then((s) => s.size > 4096).catch(() => false);
-
-      const assPath = join(workDir, 'audiogram.ass');
-      await writeFile(assPath, buildAudiogramAss(clip, artExists));
-
-      const suffix = teaserSec > 0 ? `-${teaserSec}s` : '';
-      const stagedMp4 = join(workDir, `${clip.clipId}${suffix}.mp4`);
-      const finalMp4 = join(this.clipsDir, `${clip.clipId}${suffix}.mp4`);
-      const rawDur = Math.max(2, Number(clip.durationSec) || 10);
-      const dur = teaserSec > 0 ? Math.min(rawDur, teaserSec) : rawDur;
-      const assEsc = assPath.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
-      const audioCutArgs = teaserSec > 0
-        ? ['-t', dur.toFixed(2), '-af', `afade=t=out:st=${Math.max(1, dur - 2).toFixed(2)}:d=2`]
-        : [];
-
-      let ffmpegArgs: string[];
-      if (artExists) {
-        // Blurred atmospheric FLUX backdrop + crisp framed FLUX cover art on the right (baseline-aligned at y=392) + live waveform + synced captions
-        const filterComplex = [
-          `[1:v]scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,gblur=sigma=24,eq=brightness=-0.32:saturation=0.85[bg0]`,
-          `[1:v]scale=420:236:force_original_aspect_ratio=increase,crop=420:236[thumb]`,
-          `[bg0]drawbox=x=0:y=0:w=1280:h=6:color=#00f5a0:t=fill,` +
-            `drawbox=x=44:y=218:w=748:h=174:color=#070b10@0.82:t=fill,` +
-            `drawbox=x=44:y=218:w=748:h=174:color=#1e3144:t=2,` +
-            `drawbox=x=812:y=154:w=424:h=240:color=#00f5a0@0.72:t=2,` +
-            `drawbox=x=44:y=414:w=1192:h=228:color=#070b10@0.86:t=fill,` +
-            `drawbox=x=44:y=414:w=1192:h=228:color=#1e3144:t=2,` +
-            `drawbox=x=0:y=660:w=1280:h=60:color=#070b10@0.92:t=fill,` +
-            `drawbox=x=0:y=660:w=1280:h=2:color=#1e3144:t=fill[bg1]`,
-          `[bg1][thumb]overlay=x=814:y=156[bg2]`,
-          `[0:a]showwaves=s=720x150:mode=cline:rate=15:scale=sqrt:draw=full:colors=0x00f5a0|0x55ffe0,format=rgba[wave]`,
-          `[bg2][wave]overlay=x=58:y=230:eof_action=pass,ass='${assEsc}',format=yuv420p[vout]`,
-        ].join(';');
-        ffmpegArgs = [
-          'nice', '-n', '10',
-          'ffmpeg', '-y',
-          '-i', clip.mp3Path,
-          '-loop', '1', '-r', '15', '-t', (dur + 0.35).toFixed(2), '-i', candidateArt,
-          '-filter_complex', filterComplex,
-          '-map', '[vout]',
-          '-map', '0:a',
-          '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-pix_fmt', 'yuv420p',
-          '-r', '15', '-g', '30', '-threads', '2',
-          ...audioCutArgs,
-          '-c:a', 'aac', '-b:a', '192k', '-ar', '44100', '-ac', '2',
-          '-movflags', '+faststart', '-shortest',
-          stagedMp4,
-        ];
-      } else {
-        // Dark-cyber NIX/FM studio card (1280x720, 15 fps) + live neon waveform + libass synced captions
-        const filterComplex = [
-          `color=c=#070b10:s=1280x720:r=15:d=${(dur + 0.35).toFixed(2)}[bg0]`,
-          `[bg0]drawbox=x=0:y=0:w=1280:h=6:color=#00f5a0:t=fill,` +
-            `drawbox=x=44:y=218:w=1192:h=174:color=#0c1520@0.95:t=fill,` +
-            `drawbox=x=44:y=218:w=1192:h=174:color=#1e3144:t=2,` +
-            `drawbox=x=44:y=414:w=1192:h=228:color=#0c1520@0.95:t=fill,` +
-            `drawbox=x=44:y=414:w=1192:h=228:color=#1e3144:t=2,` +
-            `drawbox=x=0:y=660:w=1280:h=60:color=#0b131d:t=fill,` +
-            `drawbox=x=0:y=660:w=1280:h=2:color=#1e3144:t=fill[bg1]`,
-          `[0:a]showwaves=s=1160x150:mode=cline:rate=15:scale=sqrt:draw=full:colors=0x00f5a0|0x55ffe0,format=rgba[wave]`,
-          `[bg1][wave]overlay=x=60:y=230:eof_action=pass,ass='${assEsc}',format=yuv420p[vout]`,
-        ].join(';');
-        ffmpegArgs = [
-          'nice', '-n', '10',
-          'ffmpeg', '-y',
-          '-i', clip.mp3Path,
-          '-filter_complex', filterComplex,
-          '-map', '[vout]',
-          '-map', '0:a',
-          '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-pix_fmt', 'yuv420p',
-          '-r', '15', '-g', '30', '-threads', '2',
-          ...audioCutArgs,
-          '-c:a', 'aac', '-b:a', '192k', '-ar', '44100', '-ac', '2',
-          '-movflags', '+faststart', '-shortest',
-          stagedMp4,
-        ];
-      }
-
-      const { code, stderr } = await runCmd(ffmpegArgs);
-      if (code !== 0) throw new Error(`ffmpeg audiogram MP4 failed: ${stderr.slice(-300)}`);
-
-      await rename(stagedMp4, finalMp4).catch(async (err: any) => {
-        if (err?.code === 'EXDEV') {
-          await copyFile(stagedMp4, finalMp4);
-          await rm(stagedMp4, { force: true }).catch(() => {});
-        } else {
-          throw err;
-        }
-      });
-      const st = await stat(finalMp4).catch(() => null);
-      console.log(
-        `[clip] rendered X audiogram MP4 ${clip.clipId}.mp4 (${((st?.size || 0) / 1048576).toFixed(2)} MB, ${dur.toFixed(1)}s)`,
-      );
-      void this.pruneOldClips().catch(() => {});
-      return finalMp4;
-    } finally {
-      await rm(workDir, { recursive: true, force: true }).catch(() => {});
-    }
+    const candidateArt = join(this.cfg.stateDir, 'art', `${clip.segmentId}.jpg`);
+    const suffix = teaserSec > 0 ? `-${teaserSec}s` : '';
+    const finalMp4 = join(this.clipsDir, `${clip.clipId}${suffix}.mp4`);
+    const { bytes, durationSec } = await renderAudiogramMp4File({
+      clip,
+      artPath: candidateArt,
+      outMp4Path: finalMp4,
+      tmpDir: this.tmpDir,
+      teaserSec,
+      threads: 2,
+      niceLevel: 10,
+    });
+    console.log(
+      `[clip] rendered X audiogram MP4 ${clip.clipId}${suffix}.mp4 (${(bytes / 1048576).toFixed(2)} MB, ${durationSec.toFixed(1)}s)`,
+    );
+    void this.pruneOldClips().catch(() => {});
+    return finalMp4;
   }
 
   async readRawBookmarks(): Promise<BookmarkEntry[]> {
@@ -724,6 +638,129 @@ function chunkCaptionWords(text: string, maxWordsPerChunk = 18): string[] {
     chunks.push(words.slice(i, i + maxWordsPerChunk).join(' '));
   }
   return chunks;
+}
+
+export interface RenderAudiogramMp4Options {
+  clip: ClipRecord;
+  artPath?: string | null;
+  outMp4Path: string;
+  tmpDir: string;
+  teaserSec?: number;
+  threads?: number;
+  niceLevel?: number;
+}
+
+export async function renderAudiogramMp4File(
+  opts: RenderAudiogramMp4Options,
+): Promise<{ mp4Path: string; bytes: number; durationSec: number }> {
+  const { clip, artPath, outMp4Path, tmpDir } = opts;
+  const teaserSec = Math.max(0, Math.round(opts.teaserSec || 0));
+  const threads = Math.max(1, Math.min(8, Math.round(opts.threads || 2)));
+  const niceLevel = Math.max(0, Math.min(19, Math.round(opts.niceLevel ?? 10)));
+  const workDir = join(tmpDir, `mp4-${clip.clipId}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
+  await mkdir(workDir, { recursive: true });
+  await mkdir(dirname(outMp4Path), { recursive: true });
+  try {
+    const artExists = Boolean(artPath && (await stat(artPath).then((s) => s.size > 4096).catch(() => false)));
+    const assPath = join(workDir, 'audiogram.ass');
+    await writeFile(assPath, buildAudiogramAss(clip, artExists));
+
+    const suffix = teaserSec > 0 ? `-${teaserSec}s` : '';
+    const stagedMp4 = join(workDir, `${clip.clipId}${suffix}.mp4`);
+    const rawDur = Math.max(2, Number(clip.durationSec) || (await probeDuration(clip.mp3Path)) || 10);
+    const dur = teaserSec > 0 ? Math.min(rawDur, teaserSec) : rawDur;
+    const assEsc = assPath.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
+    const audioCutArgs = teaserSec > 0
+      ? ['-t', dur.toFixed(2), '-af', `afade=t=out:st=${Math.max(1, dur - 2).toFixed(2)}:d=2`]
+      : [];
+
+    let ffmpegArgs: string[];
+    if (artExists && artPath) {
+      // Blurred atmospheric MOSS/FLUX backdrop + crisp framed cover art + live waveform + synced captions
+      const filterComplex = [
+        `[1:v]scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720,gblur=sigma=24,eq=brightness=-0.32:saturation=0.85[bg0]`,
+        `[1:v]scale=420:236:force_original_aspect_ratio=increase,crop=420:236[thumb]`,
+        `[bg0]drawbox=x=0:y=0:w=1280:h=6:color=#00f5a0:t=fill,` +
+          `drawbox=x=44:y=218:w=748:h=174:color=#070b10@0.82:t=fill,` +
+          `drawbox=x=44:y=218:w=748:h=174:color=#1e3144:t=2,` +
+          `drawbox=x=812:y=154:w=424:h=240:color=#00f5a0@0.72:t=2,` +
+          `drawbox=x=44:y=414:w=1192:h=228:color=#070b10@0.86:t=fill,` +
+          `drawbox=x=44:y=414:w=1192:h=228:color=#1e3144:t=2,` +
+          `drawbox=x=0:y=660:w=1280:h=60:color=#070b10@0.92:t=fill,` +
+          `drawbox=x=0:y=660:w=1280:h=2:color=#1e3144:t=fill[bg1]`,
+        `[bg1][thumb]overlay=x=814:y=156[bg2]`,
+        `[0:a]showwaves=s=720x150:mode=cline:rate=15:scale=sqrt:draw=full:colors=0x00f5a0|0x55ffe0,format=rgba[wave]`,
+        `[bg2][wave]overlay=x=58:y=230:eof_action=pass,ass='${assEsc}',format=yuv420p[vout]`,
+      ].join(';');
+      ffmpegArgs = [
+        'nice', '-n', String(niceLevel),
+        'ffmpeg', '-y',
+        '-i', clip.mp3Path,
+        '-loop', '1', '-r', '15', '-t', (dur + 0.35).toFixed(2), '-i', artPath,
+        '-filter_complex', filterComplex,
+        '-map', '[vout]',
+        '-map', '0:a',
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-pix_fmt', 'yuv420p',
+        '-r', '15', '-g', '30', '-threads', String(threads),
+        ...audioCutArgs,
+        '-c:a', 'aac', '-b:a', '192k', '-ar', '44100', '-ac', '2',
+        '-movflags', '+faststart', '-shortest',
+        stagedMp4,
+      ];
+    } else {
+      // Dark-cyber NIX/FM studio card (1280x720, 15 fps) + live neon waveform + libass synced captions
+      const filterComplex = [
+        `color=c=#070b10:s=1280x720:r=15:d=${(dur + 0.35).toFixed(2)}[bg0]`,
+        `[bg0]drawbox=x=0:y=0:w=1280:h=6:color=#00f5a0:t=fill,` +
+          `drawbox=x=44:y=218:w=1192:h=174:color=#0c1520@0.95:t=fill,` +
+          `drawbox=x=44:y=218:w=1192:h=174:color=#1e3144:t=2,` +
+          `drawbox=x=44:y=414:w=1192:h=228:color=#0c1520@0.95:t=fill,` +
+          `drawbox=x=44:y=414:w=1192:h=228:color=#1e3144:t=2,` +
+          `drawbox=x=0:y=660:w=1280:h=60:color=#0b131d:t=fill,` +
+          `drawbox=x=0:y=660:w=1280:h=2:color=#1e3144:t=fill[bg1]`,
+        `[0:a]showwaves=s=1160x150:mode=cline:rate=15:scale=sqrt:draw=full:colors=0x00f5a0|0x55ffe0,format=rgba[wave]`,
+        `[bg1][wave]overlay=x=60:y=230:eof_action=pass,ass='${assEsc}',format=yuv420p[vout]`,
+      ].join(';');
+      ffmpegArgs = [
+        'nice', '-n', String(niceLevel),
+        'ffmpeg', '-y',
+        '-i', clip.mp3Path,
+        '-filter_complex', filterComplex,
+        '-map', '[vout]',
+        '-map', '0:a',
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '24', '-pix_fmt', 'yuv420p',
+        '-r', '15', '-g', '30', '-threads', String(threads),
+        ...audioCutArgs,
+        '-c:a', 'aac', '-b:a', '192k', '-ar', '44100', '-ac', '2',
+        '-movflags', '+faststart', '-shortest',
+        stagedMp4,
+      ];
+    }
+
+    const { code, stderr } = await runCmd(ffmpegArgs);
+    if (code !== 0) throw new Error(`ffmpeg audiogram MP4 failed: ${stderr.slice(-300)}`);
+
+    // Atomic install across filesystems (e.g. /tmp -> NFS NAS): copy to hidden sibling .tmp then rename
+    await rename(stagedMp4, outMp4Path).catch(async (err: any) => {
+      if (err?.code === 'EXDEV') {
+        const destTmp = `${outMp4Path}.${process.pid}.${Math.random().toString(36).slice(2, 6)}.tmp`;
+        try {
+          await copyFile(stagedMp4, destTmp);
+          await rename(destTmp, outMp4Path);
+        } catch (copyErr) {
+          await rm(destTmp, { force: true }).catch(() => {});
+          throw copyErr;
+        }
+        await rm(stagedMp4, { force: true }).catch(() => {});
+      } else {
+        throw err;
+      }
+    });
+    const st = await stat(outMp4Path).catch(() => null);
+    return { mp4Path: outMp4Path, bytes: st?.size || 0, durationSec: dur };
+  } finally {
+    await rm(workDir, { recursive: true, force: true }).catch(() => {});
+  }
 }
 
 function buildAudiogramAss(clip: ClipRecord, hasArt = false): string {
