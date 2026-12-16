@@ -139,6 +139,258 @@ export async function checkUrlLive(rawUrl: string): Promise<{ ok: boolean; statu
   return { ok, status, url };
 }
 
+/**
+ * Verifies a pre-sourced story/topic/Q&A URL without falsely discarding real publisher links
+ * that return HTTP 401/403/429 bot-protection responses to automated HEAD/GET checks.
+ */
+export async function verifyStorySourceUrl(
+  rawUrl: string,
+  fallbackUrl = 'https://nixfred.com',
+): Promise<string> {
+  const trimmed = String(rawUrl || '').trim();
+  if (!/^https?:\/\//i.test(trimmed)) return fallbackUrl;
+  const check = await checkUrlLive(trimmed);
+  if (check.ok) return trimmed;
+  // Publishers behind Cloudflare/WAF/paywalls often return 401/403/429 to bot UAs while working fine in browsers.
+  if (check.status === 401 || check.status === 403 || check.status === 429) {
+    return trimmed;
+  }
+  return fallbackUrl;
+}
+
+const GENERIC_ARTWORK_HUB_HOSTS = new Set([
+  'nixfred.com',
+  'radio.nixfred.com',
+  'nixfm.com',
+  'github.com',
+  'x.com',
+  'twitter.com',
+  'omarchy.org',
+  'theregister.com',
+  'news.ycombinator.com',
+  'arstechnica.com',
+  'techcrunch.com',
+]);
+
+export function isGenericArtworkHubUrl(rawUrl: string): boolean {
+  try {
+    const u = new URL(/^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`);
+    const host = u.hostname.replace(/^www\./i, '').toLowerCase();
+    const path = u.pathname.replace(/\/+$/, '').toLowerCase();
+    if ((host === 'radio.nixfred.com' || host === 'nixfm.com') && (path === '' || path === '/space')) {
+      return true;
+    }
+    if (host === 'nixfred.com' && (path === '' || path === '/v8')) {
+      return true;
+    }
+    if (!path && GENERIC_ARTWORK_HUB_HOSTS.has(host)) return true;
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+export function formatSourceLabelForUrl(rawUrl: string, fallback = 'NixFM.com'): string {
+  try {
+    const u = new URL(/^https?:\/\//i.test(rawUrl) ? rawUrl : `https://${rawUrl}`);
+    const host = u.hostname.replace(/^www\./i, '');
+    const path = u.pathname.replace(/\/+$/, '');
+    if (host.toLowerCase() === 'github.com' && path) {
+      const parts = path.split('/').filter(Boolean);
+      if (parts.length >= 2) return `github.com/${parts[0]}/${parts[1]}`;
+    }
+    if (path && path.length <= 28) return `${host}${path}`;
+    return host || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+const SCRIPT_URL_RE =
+  /(?<![a-z0-9@/_-])(?:https?:\/\/)?(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|dev|cloud|io|app|tech|technology|live|builders|ai))(\/[a-z0-9._~/%-]*)?(?![a-z0-9])/gi;
+
+/**
+ * Extracts ordered unique public non-station URLs mentioned in spoken transcript lines.
+ * Catches literal domains/URLs AND common spoken forms ("github dot com slash owner slash repo",
+ * "omarchy dot nixfred dot com").
+ */
+export function extractSpokenPublicUrls(lines: Array<{ text: string }>): string[] {
+  const found: string[] = [];
+  const seen = new Set<string>();
+  const add = (candidate: string) => {
+    try {
+      const u = new URL(/^https?:\/\//i.test(candidate) ? candidate : `https://${candidate}`);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return;
+      const host = u.hostname.replace(/^www\./i, '').toLowerCase();
+      const normPath = u.pathname.replace(/\/+$/, '').toLowerCase();
+      if ((host === 'radio.nixfred.com' || host === 'nixfm.com') && (normPath === '' || normPath === '/space')) return;
+      const cleaned = u.toString().replace(/\/+$/, '');
+      const key = cleaned.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        found.push(cleaned);
+      }
+    } catch {}
+  };
+
+  for (const line of lines) {
+    const text = String(line?.text || '');
+    if (!text) continue;
+    for (const m of text.matchAll(SCRIPT_URL_RE)) {
+      const host = (m[1] || '').toLowerCase();
+      const rawPath = (m[2] || '').replace(/[.,!?;:)'"\]]+$/, '');
+      add(`https://${host}${rawPath}`);
+    }
+    for (const m of text.matchAll(SPOKEN_GITHUB_RE)) {
+      const owner = normalizeSpokenSegment(m[1] || '');
+      const repo = normalizeSpokenSegment(m[2] || '');
+      if (owner && repo) add(`https://github.com/${owner}/${repo}`);
+    }
+    for (const m of text.matchAll(SPOKEN_NIXFRED_RE)) {
+      const sub = m[1] ? normalizeSpokenSegment(m[1]) : '';
+      const tld = (m[2] || 'com').toLowerCase();
+      const seg = m[3] ? normalizeSpokenSegment(m[3]) : '';
+      if (sub && PROSE_WORDS.has(sub)) continue;
+      const host = sub ? `${sub}.nixfred.${tld}` : `nixfred.${tld}`;
+      add(`https://${host}${seg ? `/${seg}` : ''}`);
+    }
+  }
+  return found;
+}
+
+const BRIEF_STOPWORDS = new Set([
+  'about', 'after', 'again', 'against', 'always', 'around', 'because', 'before', 'being', 'between',
+  'build', 'builder', 'builders', 'could', 'deep', 'every', 'first', 'fresh', 'github', 'hacker',
+  'inside', 'launch', 'latest', 'linux', 'local', 'making', 'model', 'models', 'modern', 'never',
+  'nixfm', 'nixfred', 'omarchy', 'online', 'other', 'people', 'project', 'radio', 'really', 'register',
+  'report', 'review', 'running', 'server', 'shipped', 'should', 'since', 'smart', 'space', 'stack',
+  'station', 'still', 'story', 'studio', 'system', 'systems', 'their', 'there', 'these', 'thing',
+  'things', 'think', 'those', 'through', 'today', 'under', 'using', 'where', 'which', 'while', 'world',
+  'would', 'yours',
+]);
+
+/**
+ * Returns true when the generated script actually discusses the provided newsBrief
+ * (matching its hostname, GitHub repo slug, or >=2 meaningful title keywords).
+ */
+export function doesScriptDiscussNewsBrief(
+  lines: Array<{ text: string }>,
+  brief: { title: string; sourceUrl: string; sourceLabel?: string } | null | undefined,
+): boolean {
+  if (!brief || !brief.sourceUrl) return false;
+  const fullText = lines.map((l) => String(l?.text || '')).join(' ').toLowerCase();
+  if (!fullText.trim()) return false;
+
+  try {
+    const u = new URL(brief.sourceUrl);
+    const host = u.hostname.replace(/^www\./i, '').toLowerCase();
+    const pathParts = u.pathname.split('/').filter(Boolean);
+    if (host === 'github.com' && pathParts.length >= 2) {
+      const owner = pathParts[0]!.toLowerCase();
+      const repo = pathParts[1]!.toLowerCase().replace(/\.git$/, '');
+      const repoWords = repo.replace(/[-_]+/g, ' ');
+      if (
+        fullText.includes(`${owner}/${repo}`) ||
+        (repo.length >= 4 && (fullText.includes(repo) || fullText.includes(repoWords)))
+      ) {
+        return true;
+      }
+    } else if (host && host !== 'nixfred.com' && host !== 'radio.nixfred.com' && host !== 'nixfm.com') {
+      const hostRoot = host.split('.')[0] || '';
+      if (fullText.includes(host) || (hostRoot.length >= 5 && !BRIEF_STOPWORDS.has(hostRoot) && fullText.includes(hostRoot))) {
+        return true;
+      }
+      if (pathParts.length >= 1 && host.endsWith('.nixfred.com')) {
+        const subSlug = pathParts[0]!.toLowerCase();
+        if (subSlug.length >= 4 && fullText.includes(subSlug)) return true;
+      }
+    } else if (host === 'nixfred.com' && pathParts.length >= 1) {
+      const subPath = `nixfred.com/${pathParts[0]!.toLowerCase()}`;
+      if (fullText.includes(subPath)) return true;
+    }
+  } catch {}
+
+  const strippedTitle = String(brief.title || '')
+    .replace(/^(?:with fred nix:\s*)?(?:tech news\s*\([^)]+\):|who shipped today:|b-side deep cut:|real app b-side:|real repo spotlight:|omarchy news:|omarchy\.nixfred\.com mix:)\s*/i, '')
+    .toLowerCase();
+  const titleTokens = Array.from(
+    new Set(
+      (strippedTitle.match(/[a-z0-9][a-z0-9-]{4,}/g) || []).filter(
+        (w) => !BRIEF_STOPWORDS.has(w) && !/^\d+$/.test(w),
+      ),
+    ),
+  );
+  if (titleTokens.length === 0) return false;
+  const matched = titleTokens.filter((tok) => fullText.includes(tok));
+  return matched.length >= Math.min(2, titleTokens.length);
+}
+
+/**
+ * Resolves the authoritative clickable artwork URL & label for a finished segment so clicking
+ * the artwork always routes to the actual URL the hosts discussed, never an unrelated brief or
+ * generic self-link when a real project/story URL was named on air.
+ */
+export function resolveArtworkSourceFromScript(opts: {
+  baseSourceUrl: string;
+  baseSourceLabel: string;
+  lines: Array<{ text: string }>;
+  newsBrief?: { title: string; sourceUrl: string; sourceLabel: string } | null;
+  defaultUrl?: string;
+  defaultLabel?: string;
+}): { sourceUrl: string; sourceLabel: string; reason: 'news-brief' | 'base' | 'spoken-url' | 'default' } {
+  const defaultUrl = opts.defaultUrl || 'https://radio.nixfred.com/space';
+  const defaultLabel = opts.defaultLabel || formatSourceLabelForUrl(defaultUrl);
+  const spokenUrls = extractSpokenPublicUrls(opts.lines);
+  const specificSpoken = spokenUrls.filter((u) => !isGenericArtworkHubUrl(u));
+
+  // Case 1: Segment carried an optional newsBrief (e.g. Station NIX-1 orbital episodes)
+  if (opts.newsBrief !== undefined) {
+    if (opts.newsBrief?.sourceUrl && doesScriptDiscussNewsBrief(opts.lines, opts.newsBrief)) {
+      return {
+        sourceUrl: opts.newsBrief.sourceUrl,
+        sourceLabel: opts.newsBrief.sourceLabel || formatSourceLabelForUrl(opts.newsBrief.sourceUrl),
+        reason: 'news-brief',
+      };
+    }
+    if (specificSpoken.length > 0) {
+      const picked = specificSpoken[specificSpoken.length - 1]!;
+      return {
+        sourceUrl: picked,
+        sourceLabel: formatSourceLabelForUrl(picked),
+        reason: 'spoken-url',
+      };
+    }
+    return { sourceUrl: defaultUrl, sourceLabel: defaultLabel, reason: 'default' };
+  }
+
+  // Case 2: Dedicated story / Q&A / talk segment
+  const baseUrl = String(opts.baseSourceUrl || '').trim();
+  const baseIsSpecific = Boolean(baseUrl) && !isGenericArtworkHubUrl(baseUrl);
+  if (baseIsSpecific) {
+    return {
+      sourceUrl: baseUrl,
+      sourceLabel: opts.baseSourceLabel || formatSourceLabelForUrl(baseUrl),
+      reason: 'base',
+    };
+  }
+
+  // Base URL was generic/self (e.g. radio.nixfred.com or nixfred.com) — upgrade to the specific URL discussed on air!
+  if (specificSpoken.length > 0) {
+    const picked = specificSpoken[specificSpoken.length - 1]!;
+    return {
+      sourceUrl: picked,
+      sourceLabel: formatSourceLabelForUrl(picked),
+      reason: 'spoken-url',
+    };
+  }
+
+  return {
+    sourceUrl: baseUrl || defaultUrl,
+    sourceLabel: opts.baseSourceLabel || defaultLabel,
+    reason: baseUrl ? 'base' : 'default',
+  };
+}
+
 function normalizeSpokenSegment(seg: string): string {
   return seg
     .trim()

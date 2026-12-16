@@ -256,5 +256,26 @@ describe('NIX/FM /new Broadcast Transmission Monitor preview', () => {
     expect(teslaHtml).toContain('VOTE NEXT SEASON (S3)');
     expect(teslaHtml).toContain('/api/season-vote');
     expect(teslaHtml).toContain('href="/space"');
+
+    // 6. Click-the-artwork live URL routing + destination badge across Broadcast Wall, Tesla, and Classic UIs
+    expect(html).toContain('id="artUrlBadge"');
+    expect(html).toContain('function resolveActiveArtworkLink(');
+    expect(html).toContain('function applyActiveArtworkLink(');
+    expect(html).toContain('el.artLink.title = `Click artwork to open ${safeUrl}`');
+    expect(html).toContain('applyActiveArtworkLink(spinLink,');
+    expect(teslaHtml).toContain('id="tArtLink"');
+    expect(teslaHtml).toContain('function resolveTeslaArtworkUrl(');
+    expect(teslaHtml).toContain('setArtworkLink(');
+    expect(indexHtml).toContain('function resolveClassicArtworkLink(');
+    expect(indexHtml).toContain('function applyClassicArtworkLink(');
+
+    // Inline scripts in new.html, index.html, and tesla.html all parse with zero syntax errors
+    for (const doc of [html, indexHtml, teslaHtml]) {
+      const scripts = [...doc.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
+      expect(scripts.length).toBeGreaterThan(0);
+      for (const m of scripts) {
+        if (m[1]?.trim()) expect(() => new Function(m[1]!)).not.toThrow();
+      }
+    }
   });
 });

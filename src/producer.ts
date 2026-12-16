@@ -40,6 +40,7 @@ import {
   buildPublicListenerIdentityBlock,
   detectHarshListenerTone,
   detectMisaddressedAsFred,
+  extractPublicMentionedSite,
   LISTENER_KINDNESS_POLICY,
 } from './qa-identity.ts';
 import { bumperCoverId, SegmentArtEngine } from './segment-art.ts';
@@ -129,7 +130,13 @@ import {
 } from './fact-check.ts';
 import { FredLongTermMemory } from './fred-memory.ts';
 import { RgmsClient } from './rgms-client.ts';
-import { checkUrlLive, verifyAndSanitizeTextUrls, verifyDialogueTurns } from './urlguard.ts';
+import {
+  formatSourceLabelForUrl,
+  resolveArtworkSourceFromScript,
+  verifyAndSanitizeTextUrls,
+  verifyDialogueTurns,
+  verifyStorySourceUrl,
+} from './urlguard.ts';
 import { formatBeatSheetForPrompt, planSegmentBeatSheet } from './writers-room.ts';
 
 const STATE_DIR = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
@@ -1679,7 +1686,8 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
     }
   }
 
-  const verifiedSourceUrl = (await checkUrlLive(topic.sourceUrl)).ok ? topic.sourceUrl : 'https://nixfred.com';
+  let verifiedSourceUrl = await verifyStorySourceUrl(topic.sourceUrl, 'https://nixfred.com');
+  let resolvedSourceLabel = topic.sourceLabel;
   const rawTurns = capped
     .filter((x): x is { kind: 'turn'; speaker: 'host1' | 'host2'; text: string } => x.kind === 'turn')
     .map((t) => {
@@ -1706,6 +1714,20 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
     console.log(`[story-arc] enforced mandatory callback (${cbResult.reason}) in ${host1.name}/${host2.name} talk`);
   }
   const verifiedTurns = cbResult.turns;
+  const resolvedTalkSource = resolveArtworkSourceFromScript({
+    baseSourceUrl: verifiedSourceUrl,
+    baseSourceLabel: resolvedSourceLabel,
+    lines: verifiedTurns,
+    defaultUrl: verifiedSourceUrl,
+    defaultLabel: resolvedSourceLabel,
+  });
+  if (resolvedTalkSource.reason === 'spoken-url') {
+    const upgraded = await verifyStorySourceUrl(resolvedTalkSource.sourceUrl, verifiedSourceUrl);
+    if (upgraded !== verifiedSourceUrl) {
+      verifiedSourceUrl = upgraded;
+      resolvedSourceLabel = formatSourceLabelForUrl(upgraded, resolvedSourceLabel);
+    }
+  }
   if (advanceArcThisShow && arcPacket.selectedArc) {
     void storyArcEngine
       .recordArcBeatAired(arcPacket.selectedArc.id, [host1.name, host2.name], topic.title, { llmChat: ollamaChat })
@@ -1804,7 +1826,7 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
           ? `Steel-Man Debate · ${host1.name} vs ${host2.name} · ${topic.subtitle}`
           : `${host1.name} & ${host2.name} · ${topic.subtitle}`,
     sourceUrl: verifiedSourceUrl,
-    sourceLabel: topic.sourceLabel,
+    sourceLabel: resolvedSourceLabel,
     durationSec: Number(durationSec.toFixed(1)),
     audioPath: outMp3,
     createdAt: new Date().toISOString(),
@@ -3125,12 +3147,18 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
   }
 
   const isLarryBioQuestion = /\blarry\b/i.test(q.question) && /\b(?:old|age|born|birthday|origin|story|who|laws?|memory|lgms|gecko|v6)\b/i.test(q.question);
+  const questionSite = extractPublicMentionedSite(q.question);
   const firstSource = effectiveSources[0] || '';
   const qaFallbackUrl =
-    isLarryBioQuestion && !/larry\.nixfred\.com/i.test(firstSource)
-      ? 'https://larry.nixfred.com/story'
-      : firstSource || 'https://nixfred.com';
-  const verifiedQaSourceUrl = (await checkUrlLive(qaFallbackUrl)).ok ? qaFallbackUrl : 'https://nixfred.com';
+    isSpotlight && firstSource
+      ? firstSource
+      : questionSite?.url
+        ? questionSite.url
+        : isLarryBioQuestion && !/larry\.nixfred\.com/i.test(firstSource)
+          ? 'https://larry.nixfred.com/story'
+          : firstSource || 'https://nixfred.com';
+  const qaDefaultFallback = isNixStationSeason2Enabled() ? 'https://radio.nixfred.com/space' : 'https://nixfred.com';
+  let verifiedQaSourceUrl = await verifyStorySourceUrl(qaFallbackUrl, qaDefaultFallback);
   const rawQaTurns = cappedQa
     .filter((x): x is { kind: 'turn'; speaker: 'host1' | 'host2'; text: string } => x.kind === 'turn')
     .map((t) => {
@@ -3148,6 +3176,23 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
     enforceListenerKindness: isListenerShowcase,
   });
   const verifiedQaTurns = scrubOverusedCrutchesInTurns(qaFactChecked.turns, seq).turns;
+  // Never bind Q&A artwork to an unrelated RAG chunk that the hosts didn't even discuss!
+  if (!isSpotlight && !questionSite?.url && !isLarryBioQuestion) {
+    const ragCandidate = firstSource ? { title: q.question, sourceUrl: verifiedQaSourceUrl, sourceLabel: formatSourceLabelForUrl(verifiedQaSourceUrl) } : null;
+    const qaResolved = resolveArtworkSourceFromScript({
+      baseSourceUrl: qaDefaultFallback,
+      baseSourceLabel: formatSourceLabelForUrl(qaDefaultFallback),
+      lines: verifiedQaTurns,
+      newsBrief: ragCandidate,
+      defaultUrl: qaDefaultFallback,
+      defaultLabel: formatSourceLabelForUrl(qaDefaultFallback),
+    });
+    verifiedQaSourceUrl = await verifyStorySourceUrl(qaResolved.sourceUrl, qaDefaultFallback);
+  }
+  const hasSpecificQaSource =
+    Boolean(verifiedQaSourceUrl) &&
+    verifiedQaSourceUrl !== qaDefaultFallback &&
+    !/^https?:\/\/(?:www\.)?(?:nixfred\.com|radio\.nixfred\.com|nixfm\.com)\/?$/i.test(verifiedQaSourceUrl);
   const questionMentionsUrl = /\b(?:https?:\/\/|github\.com\/|[a-z0-9-]+\.(?:com|org|net|io|dev|cloud|app|tech|ai|builders))\b/i.test(q.question);
   const scriptMentionsUrl = verifiedQaTurns.some((t) => /\b(?:dot\s+(?:com|org|net|io|dev|cloud)|https?:\/\/|github)\b/i.test(t.text));
   const hasQaLinkCallout = verifiedQaTurns.some((t) =>
@@ -3310,13 +3355,15 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
     sourceUrl: verifiedQaSourceUrl,
     sourceLabel: isSpotlight
       ? `X Creator Spotlight · @${spotHandle}`
-      : isStudioNote
-        ? 'Live Studio Note · nixfred.com'
-        : hasCallerAudio
-          ? 'Live Voice Call-In · CT 320 Whisper'
-          : isBoss
-            ? 'Direct Studio Line · nixfred.com'
-            : 'Audience Q&A · nixfred.com',
+      : hasSpecificQaSource
+        ? formatSourceLabelForUrl(verifiedQaSourceUrl)
+        : isStudioNote
+          ? 'Live Studio Note · NixFM.com'
+          : hasCallerAudio
+            ? 'Live Voice Call-In · CT 320 Whisper'
+            : isBoss
+              ? 'Direct Studio Line · NixFM.com'
+              : 'Audience Q&A · NixFM.com',
     durationSec: Number(durationSec.toFixed(1)),
     audioPath: outMp3,
     createdAt: new Date().toISOString(),

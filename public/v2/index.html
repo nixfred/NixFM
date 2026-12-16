@@ -7795,20 +7795,9 @@ async function pollNowPlaying() {
       }
       document.getElementById('timeTxt').textContent = `${playing ? 'LIVE' : 'READY'} · ${fmtTime(d.elapsedSec)} / ${fmtTime(np.durationSec)}`;
 
-      const srcHref = np.sourceUrl && /^https?:\/\//i.test(np.sourceUrl) ? np.sourceUrl : 'https://nixfred.com';
-      document.getElementById('sourceLink').href = srcHref;
-      const artLinkEl = document.getElementById('heroArtLink');
-      if (artLinkEl) {
-        artLinkEl.href = srcHref;
-        const isGh = /^https?:\/\/(?:www\.)?github\.com\/[^/]+\/[^/]+/i.test(srcHref);
-        artLinkEl.title = isGh
-          ? `Open GitHub repo: ${srcHref}`
-          : np.type === 'bumper'
-            ? `Open Official Omarchy Radio: ${srcHref}`
-            : `Open article: ${srcHref}`;
-      }
-      document.getElementById('srcUrl').textContent = srcHref.replace(/^https?:\/\/(?:www\.)?/i, '').slice(0, 56);
-      document.getElementById('srcKicker').textContent = np.sourceLabel ? `${np.sourceLabel} · Opens in New Tab` : 'Now Talking About · New Tab';
+      window.__v2CurrentSeg = np;
+      const resolvedSrc = resolveClassicArtworkLink(np, Number(d.elapsedSec) || 0);
+      applyClassicArtworkLink(resolvedSrc.url, resolvedSrc.label, np.type);
 
       // Source-first artwork (article sharesheet / repo README hero) or permanent album cover or local MOSS-Image
       const desiredArt = np.artUrl ? np.artUrl : '/v2/studio-hero-default.jpg';
@@ -8055,6 +8044,93 @@ function renderBoothStrip(activeIdx = 0) {
       : '');
 }
 
+const CLASSIC_GENERIC_HUBS = new Set([
+  'nixfred.com', 'radio.nixfred.com', 'nixfm.com', 'github.com', 'x.com', 'twitter.com',
+  'omarchy.org', 'theregister.com', 'news.ycombinator.com', 'arstechnica.com', 'techcrunch.com',
+]);
+const CLASSIC_URL_RE = /(?<![a-z0-9@/_-])(?:https?:\/\/)?(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|dev|cloud|io|app|tech|technology|live|builders|ai))(\/[a-z0-9._~/%-]*)?(?![a-z0-9])/gi;
+const CLASSIC_CLICK_ART_RE = /\bclick\s+(?:on\s+)?(?:the|that)\s+(?:artwork|graphic|image|picture)\b/i;
+
+function isClassicGenericHub(rawUrl) {
+  try {
+    const u = new URL(/^https?:\/\//i.test(rawUrl) ? rawUrl : 'https://' + rawUrl);
+    const h = u.hostname.replace(/^www\./i, '').toLowerCase();
+    const p = u.pathname.replace(/\/+$/, '').toLowerCase();
+    if ((h === 'radio.nixfred.com' || h === 'nixfm.com') && (p === '' || p === '/space')) return true;
+    if (h === 'nixfred.com' && (p === '' || p === '/v8')) return true;
+    return !p && CLASSIC_GENERIC_HUBS.has(h);
+  } catch { return true; }
+}
+
+function extractClassicSpokenUrl(text) {
+  const s = String(text || '');
+  let picked = null;
+  for (const m of s.matchAll(CLASSIC_URL_RE)) {
+    const host = (m[1] || '').toLowerCase();
+    const rawPath = (m[2] || '').replace(/[.,!?;:)'"\]]+$/, '');
+    const normPath = rawPath.replace(/\/+$/, '').toLowerCase();
+    if ((host === 'radio.nixfred.com' || host === 'nixfm.com') && (normPath === '' || normPath === '/space')) continue;
+    picked = `https://${host}${rawPath}`;
+  }
+  return picked;
+}
+
+function resolveClassicArtworkLink(seg, elapsedSec = -1) {
+  const rawBase = String(seg?.sourceUrl || '').trim();
+  const baseUrl = /^https?:\/\//i.test(rawBase) ? rawBase : 'https://nixfred.com';
+  const baseLabel = seg?.sourceLabel || baseUrl.replace(/^https?:\/\/(?:www\.)?/i, '').replace(/\/+$/, '');
+  const lines = Array.isArray(seg?.lines) ? seg.lines : [];
+  if (!lines.length || seg?.type === 'bumper') return { url: baseUrl, label: baseLabel };
+  const baseGeneric = isClassicGenericHub(baseUrl);
+  let liveSpoken = null;
+  let calloutSpoken = null;
+  let anySpecific = null;
+  for (const ln of lines) {
+    const txt = String(ln?.text || '');
+    const mentioned = extractClassicSpokenUrl(txt);
+    if (!mentioned || isClassicGenericHub(mentioned)) continue;
+    if (!anySpecific) anySpecific = mentioned;
+    if (elapsedSec < 0 || elapsedSec >= (Number(ln?.startSec) || 0) - 0.5) {
+      liveSpoken = mentioned;
+      if (CLASSIC_CLICK_ART_RE.test(txt)) {
+        try {
+          const c = new URL(mentioned);
+          const b = new URL(baseUrl);
+          const sameShallower = c.hostname.replace(/^www\./i, '').toLowerCase() === b.hostname.replace(/^www\./i, '').toLowerCase() &&
+            b.pathname.replace(/\/+$/, '').length > c.pathname.replace(/\/+$/, '').length;
+          if (!sameShallower) calloutSpoken = mentioned;
+        } catch { calloutSpoken = mentioned; }
+      }
+    }
+  }
+  if (!baseGeneric) {
+    const chosen = calloutSpoken || baseUrl;
+    return { url: chosen, label: chosen === baseUrl ? baseLabel : chosen.replace(/^https?:\/\/(?:www\.)?/i, '').replace(/\/+$/, '') };
+  }
+  const chosen = liveSpoken || anySpecific || baseUrl;
+  return { url: chosen, label: chosen === baseUrl ? baseLabel : chosen.replace(/^https?:\/\/(?:www\.)?/i, '').replace(/\/+$/, '') };
+}
+
+function applyClassicArtworkLink(srcHref, srcLabel, segType) {
+  const safeHref = /^https?:\/\//i.test(String(srcHref || '')) ? String(srcHref) : 'https://nixfred.com';
+  const srcEl = document.getElementById('sourceLink');
+  if (srcEl) srcEl.href = safeHref;
+  const artLinkEl = document.getElementById('heroArtLink');
+  if (artLinkEl) {
+    artLinkEl.href = safeHref;
+    const isGh = /^https?:\/\/(?:www\.)?github\.com\/[^/]+\/[^/]+/i.test(safeHref);
+    artLinkEl.title = isGh
+      ? `Open GitHub repo: ${safeHref}`
+      : segType === 'bumper'
+        ? `Open Official Omarchy Radio: ${safeHref}`
+        : `Open article: ${safeHref}`;
+  }
+  const urlEl = document.getElementById('srcUrl');
+  if (urlEl) urlEl.textContent = safeHref.replace(/^https?:\/\/(?:www\.)?/i, '').slice(0, 56);
+  const kickEl = document.getElementById('srcKicker');
+  if (kickEl) kickEl.textContent = srcLabel ? `${srcLabel} · Opens in New Tab` : 'Now Talking About · New Tab';
+}
+
 function syncTranscriptHighlight() {
   if (!syncAnchorPerfMs) return;
   const liveElapsed = Math.max(
@@ -8096,6 +8172,10 @@ function syncTranscriptHighlight() {
 
   if (activeIdx !== lastActiveLineIdx) {
     lastActiveLineIdx = activeIdx;
+    if (window.__v2CurrentSeg) {
+      const liveSrc = resolveClassicArtworkLink(window.__v2CurrentSeg, liveElapsed);
+      applyClassicArtworkLink(liveSrc.url, liveSrc.label, window.__v2CurrentSeg.type);
+    }
     for (let i = 0; i < lastLines.length; i++) {
       const el = document.getElementById('tl-' + i);
       if (el) el.classList.toggle('active', i === activeIdx);

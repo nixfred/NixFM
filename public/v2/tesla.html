@@ -251,6 +251,12 @@
     opacity: 0.65; pointer-events: none;
   }
   body.day-mode .t-art-bg { filter: blur(20px) brightness(0.42); opacity: 0.48; }
+  .t-art-link {
+    position: relative; z-index: 1;
+    width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    text-decoration: none;
+  }
   .t-art-img {
     position: relative; z-index: 1;
     width: 100%; height: 100%; object-fit: contain; display: block;
@@ -1027,7 +1033,9 @@
     <section class="t-left-col">
       <div class="t-art-corner">
         <img id="tArtBg" class="t-art-bg" src="/v2/studio-hero-default.jpg" alt="" aria-hidden="true">
-        <img id="tArt" class="t-art-img" src="/v2/studio-hero-default.jpg" alt="On Air Artwork">
+        <a id="tArtLink" class="t-art-link" href="https://radio.nixfred.com" target="_blank" rel="noopener noreferrer" title="Tap artwork to open featured story">
+          <img id="tArt" class="t-art-img" src="/v2/studio-hero-default.jpg" alt="On Air Artwork">
+        </a>
         <img id="tLiveCam" class="t-live-cam" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E" alt="Fred Live in Booth">
         <span id="tArtPill" class="t-art-pill"><span class="dot"></span><span id="tArtPillTxt">PAUSED</span></span>
       </div>
@@ -1611,6 +1619,76 @@
     }
   }
 
+  const T_GENERIC_HUBS = new Set([
+    'nixfred.com', 'radio.nixfred.com', 'nixfm.com', 'github.com', 'x.com', 'twitter.com',
+    'omarchy.org', 'theregister.com', 'news.ycombinator.com', 'arstechnica.com', 'techcrunch.com',
+  ]);
+  const T_URL_RE = /(?<![a-z0-9@/_-])(?:https?:\/\/)?(?:www\.)?([a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|dev|cloud|io|app|tech|technology|live|builders|ai))(\/[a-z0-9._~/%-]*)?(?![a-z0-9])/gi;
+  const T_CLICK_ART_RE = /\bclick\s+(?:on\s+)?(?:the|that)\s+(?:artwork|graphic|image|picture)\b/i;
+
+  function isTeslaGenericHub(rawUrl) {
+    try {
+      const u = new URL(/^https?:\/\//i.test(rawUrl) ? rawUrl : 'https://' + rawUrl);
+      const h = u.hostname.replace(/^www\./i, '').toLowerCase();
+      const p = u.pathname.replace(/\/+$/, '').toLowerCase();
+      if ((h === 'radio.nixfred.com' || h === 'nixfm.com') && (p === '' || p === '/space')) return true;
+      if (h === 'nixfred.com' && (p === '' || p === '/v8')) return true;
+      return !p && T_GENERIC_HUBS.has(h);
+    } catch { return true; }
+  }
+
+  function extractTeslaSpokenUrl(text) {
+    const s = String(text || '');
+    let picked = null;
+    for (const m of s.matchAll(T_URL_RE)) {
+      const host = (m[1] || '').toLowerCase();
+      const rawPath = (m[2] || '').replace(/[.,!?;:)'"\]]+$/, '');
+      const normPath = rawPath.replace(/\/+$/, '').toLowerCase();
+      if ((host === 'radio.nixfred.com' || host === 'nixfm.com') && (normPath === '' || normPath === '/space')) continue;
+      picked = `https://${host}${rawPath}`;
+    }
+    return picked;
+  }
+
+  function resolveTeslaArtworkUrl(seg, elapsedSec = -1) {
+    const rawBase = String(seg?.sourceUrl || '').trim();
+    const baseUrl = /^https?:\/\//i.test(rawBase) ? rawBase : 'https://radio.nixfred.com';
+    const lines = Array.isArray(seg?.lines) ? seg.lines : [];
+    if (!lines.length || seg?.type === 'bumper') return baseUrl;
+    const baseGeneric = isTeslaGenericHub(baseUrl);
+    let liveSpoken = null;
+    let calloutSpoken = null;
+    let anySpecific = null;
+    for (const ln of lines) {
+      const txt = String(ln?.text || '');
+      const mentioned = extractTeslaSpokenUrl(txt);
+      if (!mentioned || isTeslaGenericHub(mentioned)) continue;
+      if (!anySpecific) anySpecific = mentioned;
+      if (elapsedSec < 0 || elapsedSec >= (Number(ln?.startSec) || 0) - 0.5) {
+        liveSpoken = mentioned;
+        if (T_CLICK_ART_RE.test(txt)) {
+          try {
+            const c = new URL(mentioned);
+            const b = new URL(baseUrl);
+            const sameShallower = c.hostname.replace(/^www\./i, '').toLowerCase() === b.hostname.replace(/^www\./i, '').toLowerCase() &&
+              b.pathname.replace(/\/+$/, '').length > c.pathname.replace(/\/+$/, '').length;
+            if (!sameShallower) calloutSpoken = mentioned;
+          } catch { calloutSpoken = mentioned; }
+        }
+      }
+    }
+    if (!baseGeneric) return calloutSpoken || baseUrl;
+    return liveSpoken || anySpecific || baseUrl;
+  }
+
+  function setArtworkLink(url) {
+    const a = document.getElementById('tArtLink');
+    if (!a) return;
+    const safeUrl = /^https?:\/\//i.test(String(url || '')) ? String(url) : 'https://radio.nixfred.com';
+    a.href = safeUrl;
+    a.title = 'Tap artwork to open ' + safeUrl;
+  }
+
   // === CHANNEL SWITCHING + ROLLER-WHEEL MEDIA SESSION ===
   function switchChannel(nextCh, autoPlayIfPlaying = true) {
     const changed = activeCh !== nextCh;
@@ -2093,6 +2171,7 @@
     document.getElementById('tTitle').textContent = np.title || 'NIX/FM 2.0 Live';
     document.getElementById('tSub').textContent = String(np.subtitle || '').replace(/\s*\([a-z]+_[a-z0-9_]+\)/gi, '');
     setArtwork(np.artUrl);
+    setArtworkLink(resolveTeslaArtworkUrl(np, Number(d.elapsedSec) || 0));
 
     const hosts = Array.isArray(np.hosts) ? np.hosts : [];
     document.getElementById('tHostsLine').innerHTML = hosts.length
@@ -2141,6 +2220,7 @@
     }
     if (curIdx !== activeLineIdx) {
       activeLineIdx = curIdx;
+      setArtworkLink(resolveTeslaArtworkUrl(lastSeg, est));
       lines.forEach((_, i) => {
         const el = document.getElementById('tc-' + i);
         if (el) el.classList.toggle('active', i === curIdx);
@@ -2407,6 +2487,7 @@
     document.getElementById('tTitle').textContent = item.title || 'Official Omarchy Radio';
     document.getElementById('tSub').textContent = item.djHook || 'Official Omarchy Community Music Channel';
     setArtwork(item.coverUrl || '/art/bumper-cover-01.jpg');
+    setArtworkLink((Array.isArray(item.creatorLinks) && item.creatorLinks[0]) || 'https://radio.omarchy.org');
     const upNext = isOnDemand ? getNextCh2OnDemand(item) : lastCh2Data?.next;
     document.getElementById('tHostsLine').innerHTML =
       '<span class="t-host-chip speaking">' + esc(item.artist || 'DJ nixfred') + '</span>' +

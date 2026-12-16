@@ -32,6 +32,11 @@ import type { HostInfo, SegmentMeta, TranscriptLine } from './producer.ts';
 import { cleanDisplay, cleanWeirdPhrasings, mixUpOverusedAdjectives } from './pronunciation.ts';
 import type { SegmentArtEngine } from './segment-art.ts';
 import { renderSfxWav, type SfxKind } from './sfx-library.ts';
+import {
+  formatSourceLabelForUrl,
+  resolveArtworkSourceFromScript,
+  verifyStorySourceUrl,
+} from './urlguard.ts';
 
 export interface StationModuleSpec {
   id: string;
@@ -893,8 +898,10 @@ export async function buildNixStationSegment(
 
   let title = ep.title;
   let subtitle = `Station NIX-1 (${ep.code}) · ${mod.name} · 254 mi Up`;
-  let sourceUrl = 'https://NixFM.com/space';
-  let sourceLabel = `Station NIX-1 · ${ep.code}`;
+  const defaultStationUrl = 'https://radio.nixfred.com/space';
+  const defaultStationLabel = `Station NIX-1 · ${ep.code}`;
+  let sourceUrl = defaultStationUrl;
+  let sourceLabel = defaultStationLabel;
   const orbitLighting = clock.isEclipse
     ? `passing through Earth shadow eclipse with glowing city lights glittering on the dark curved horizon 254 miles below over ${clock.sector.region} and vivid starfield`
     : `bathed in crisp orbital sunrise light over the bright curved blue atmosphere of Earth 254 miles below above ${clock.sector.region}`;
@@ -966,10 +973,7 @@ export async function buildNixStationSegment(
     usedHosts = slots.map((s) => ({ slot: s.speaker, name: s.name, role: s.role, voice: s.voice }));
     subtitle = `Station NIX-1 (${ep.code}) · ${mod.name} · ${slots.map((s) => s.name.replace(/\s*\([^)]*\)/, '')).join(', ')}`;
     const newsBrief = deps.fetchOmarchyNewsBrief ? await deps.fetchOmarchyNewsBrief().catch(() => null) : null;
-    if (newsBrief?.sourceUrl) {
-      sourceUrl = newsBrief.sourceUrl;
-      sourceLabel = newsBrief.sourceLabel || `Station NIX-1 · ${ep.code}`;
-    }
+    const newsBriefDomain = newsBrief?.sourceUrl ? formatSourceLabelForUrl(newsBrief.sourceUrl, newsBrief.sourceLabel) : '';
 
     const recentCb = stNow.recentCallbacks
       .slice(-3)
@@ -977,7 +981,7 @@ export async function buildNixStationSegment(
       .join('\n');
 
     const turnRange = slots.length >= 4 ? '15 to 17' : slots.length === 3 ? '13 to 15' : '11 to 13';
-    const larryGrievance = pickLarryCapcomGrievance(ep.epNum, sched.orbitCycle);
+    const larryGrievance = pickLarryCapcomGrievance(ep.epNum, stNow.orbitCycle);
 
     const system = `You are writing an awesome, laugh-out-loud, technically grounded live radio broadcast for NIX/FM Season 2: "STATION NIX-1 — FUTURE GHETTO IN LOW EARTH ORBIT" (NixFM.com)!
 
@@ -992,7 +996,7 @@ CANONICAL TRUTH (NEVER CONTRADICT):
 - ACTIVE ARC (${ep.arcTitle}, Ch. ${ep.arcChapter}/50): ${arc.summary}
 - MANDATORY GIMMICK: ${ep.gimmickCue}
 ${includeFred ? `\n${STATION_FRED_PERSONA_BLOCK}` : ''}
-${newsBrief ? `\nLIVE TECH / OMARCHY NEWS TO WEAVE IN:\n- Story: "${newsBrief.title}" (${newsBrief.sourceLabel})\n${newsBrief.facts.slice(0, 3).map((f) => `  * ${f}`).join('\n')}` : ''}
+${newsBrief ? `\nLIVE TECH / OMARCHY STORY TO WEAVE IN (MAKE SURE THE CREW DISCUSSES THIS FOR 1-2 TURNS AND TELLS LISTENERS TO CLICK THE ARTWORK ON SCREEN TO OPEN ${newsBriefDomain || newsBrief.sourceLabel}):\n- Story: "${newsBrief.title}" (${newsBriefDomain || newsBrief.sourceLabel})\n- Clickable URL: ${newsBrief.sourceUrl}\n${newsBrief.facts.slice(0, 3).map((f) => `  * ${f}`).join('\n')}` : ''}
 ${recentCb ? `\nRECENT STATION CALLBACKS:\n${recentCb}` : ''}
 
 CAST ON MIC (${slots.length} VOICES — EVERY SINGLE PERSON BELOW MUST SPEAK AT LEAST 2 TO 3 TIMES! ONLY THESE TAGS ALLOWED):
@@ -1059,8 +1063,21 @@ Write the complete spoken script now!`;
         },
       });
     }
+    const spokenTurns = renderPlan
+      .filter((x): x is { kind: 'turn'; turn: ParsedTurn } => x.kind === 'turn')
+      .map((x) => ({ text: x.turn.text }));
+    const resolvedArtLink = resolveArtworkSourceFromScript({
+      baseSourceUrl: defaultStationUrl,
+      baseSourceLabel: defaultStationLabel,
+      lines: spokenTurns,
+      newsBrief,
+      defaultUrl: defaultStationUrl,
+      defaultLabel: defaultStationLabel,
+    });
+    sourceUrl = await verifyStorySourceUrl(resolvedArtLink.sourceUrl, defaultStationUrl);
+    sourceLabel = sourceUrl === resolvedArtLink.sourceUrl ? resolvedArtLink.sourceLabel : defaultStationLabel;
     console.log(
-      `[nix-station] Building ${ep.code} [${includeFred ? '+FRED + ' : ''}${castPick.otherCount} other(s): ${slots.filter((s) => s.tag !== 'FRED').map((s) => s.name).join(', ')}] (${ep.format} | ${mod.id} | over ${clock.sector.region}): ${ep.title}`,
+      `[nix-station] Building ${ep.code} [${includeFred ? '+FRED + ' : ''}${castPick.otherCount} other(s): ${slots.filter((s) => s.tag !== 'FRED').map((s) => s.name).join(', ')}] (${ep.format} | ${mod.id} | over ${clock.sector.region} | artLink=${sourceUrl} [${resolvedArtLink.reason}]): ${ep.title}`,
     );
   }
 

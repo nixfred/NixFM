@@ -531,17 +531,17 @@ const PORTAL_AND_NIXNET: TopicBrief[] = [
     id: 'meta-how-nixfm-works',
     kind: 'portal-website',
     title: 'Behind the Scenes: How NIX/FM Runs 24/7 on 100% Local AI',
-    subtitle: 'Ollama gemma4 + 2-Stage Writers Room + Kyutai PocketTTS + Liquidsoap + Icecast2',
-    sourceUrl: 'https://radio.nixfred.com',
-    sourceLabel: 'NixFM.com',
+    subtitle: 'Ollama gemma4 + 2-Stage Writers Room + Local GPU Voices + Liquidsoap + Icecast2',
+    sourceUrl: 'https://github.com/nixfred/NixFM',
+    sourceLabel: 'github.com/nixfred/NixFM',
     facts: [
-      'NIX/FM (NixFM.com) runs 100% locally at zero per-token cloud cost on a dedicated Debian 13 Proxmox VM talking to Ollama on Fred’s quiet 128GB unified-memory Minisforum MS-S1 MAX workstation.',
+      'NIX/FM (NixFM.com, full source code open at github.com/nixfred/NixFM) runs 100% locally at zero per-token cloud cost on a dedicated Debian 13 Proxmox VM talking to Ollama on Fred’s quiet 128GB unified-memory Minisforum MS-S1 MAX workstation.',
       'Scripts and listener Q&A answers run through a 2-stage Writers Room beat-sheet planner and fact/coherence gate on local gemma4:26b-a4b-it-qat (with gemma4:31b automatic fallback), and listener Q&A retrieval runs local nomic-embed-text vector RAG across 175+ public site and GitHub README chunks.',
-      'Every human-sounding voice is synthesized locally on CPU using Kyutai PocketTTS (~0.38x real-time on 4 CPUs, dynamic prosody temp 0.70-0.78, 19 rotating voices plus smooth marius reserved exclusively for Larry, with Kokoro-82M ONNX fallback).',
+      'Every human-sounding voice is synthesized locally on hex GPU and CPU with custom cloned station voices, dynamic prosody, and automatic local fallback — zero cloud TTS bills.',
       'Audio is mastered through FFmpeg (75Hz highpass, studio compressor, -16 LUFS loudnorm), streamed continuously by Liquidsoap 2.3.2 into Icecast2 at 192 kbps MP3, and broadcast to the internet over an outbound Cloudflare Tunnel with zero open home ports.',
-      'Between talk segments, the station drops randomized 12-second Official Omarchy Radio bumpers (radio.omarchy.org), and typed audience questions jump a priority queue so the active host hands smoothly to Larry on air.',
+      'Between talk segments, the station drops randomized 12-second Official Omarchy Radio bumpers (radio.omarchy.org), and typed audience questions jump a priority queue so the active host hands smoothly to the crew on air.',
     ],
-    angle: 'Pull back the curtain and walk listeners through the exact local AI, voice, streaming, and zero-open-ports architecture powering NIX/FM right now.',
+    angle: 'Pull back the curtain and walk listeners through the exact local AI, voice, streaming, and zero-open-ports architecture powering NIX/FM right now — and invite them to click the artwork on screen to explore the open-source repo at github.com/nixfred/NixFM.',
   },
   {
     id: 'meta-larry-origin-and-workflow',
@@ -1718,6 +1718,7 @@ export class UniverseHarvester {
           'buildlarry.com',
           'cognition-mesh.com',
           'cognitionmesh.ai',
+          'tools.nixfred.com',
         ]);
         const ownRepoNames = new Set<string>();
         const repos = repoRes.ok ? ((await repoRes.json()) as any[]) : [];

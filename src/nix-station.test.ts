@@ -1,8 +1,15 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { scrubFredProfanity } from './fred-voice.ts';
+import {
+  doesScriptDiscussNewsBrief,
+  extractSpokenPublicUrls,
+  isGenericArtworkHubUrl,
+  resolveArtworkSourceFromScript,
+} from './urlguard.ts';
 import {
   LARRY_CAPCOM_GRIEVANCES,
   STATION_ARCS,
@@ -247,5 +254,95 @@ describe('STATION NIX-1 Season 2 (Future-Ghetto Low Earth Orbit, 500 Episodes + 
     expect(seen.size).toBe(LARRY_CAPCOM_GRIEVANCES.length);
     // Orbit Cycle 2 rotates offset so same episode number gets a fresh grievance
     expect(pickLarryCapcomGrievance(15, 2)).not.toBe(pickLarryCapcomGrievance(15, 1));
+    // Guard against sched.orbitCycle ReferenceError regression in buildNixStationSegment
+    const src = readFileSync(join(import.meta.dir, './nix-station.ts'), 'utf8');
+    expect(src).toContain('pickLarryCapcomGrievance(ep.epNum, stNow.orbitCycle)');
+    expect(src).not.toContain('sched.orbitCycle');
+  });
+
+  test('resolveArtworkSourceFromScript binds artwork strictly to URLs hosts actually discussed (never unmentioned random briefs)', () => {
+    // 1. Station NIX-1 episode where optional newsBrief was NOT discussed -> default to /space, NOT unrelated brief
+    const unmentioned = resolveArtworkSourceFromScript({
+      baseSourceUrl: 'https://radio.nixfred.com/space',
+      baseSourceLabel: 'Station NIX-1 · NX-189',
+      lines: [
+        { text: 'On the air from Orbit aboard Station NIX One spinning over Milan.' },
+        { text: 'Larry in Atlanta Mission Control is holding up our resupply pods again.' },
+      ],
+      newsBrief: {
+        title: 'Who Shipped Today: Itsnotjalan/omarchy-haven-green-supremacy-theme',
+        sourceUrl: 'https://github.com/Itsnotjalan/omarchy-haven-green-supremacy-theme',
+        sourceLabel: 'github.com/Itsnotjalan/omarchy-haven-green-supremacy-theme',
+      },
+      defaultUrl: 'https://radio.nixfred.com/space',
+      defaultLabel: 'Station NIX-1 · NX-189',
+    });
+    expect(unmentioned.sourceUrl).toBe('https://radio.nixfred.com/space');
+    expect(unmentioned.reason).toBe('default');
+
+    // 2. Station NIX-1 episode where hosts DO discuss the newsBrief -> keeps exact brief URL
+    const discussed = resolveArtworkSourceFromScript({
+      baseSourceUrl: 'https://radio.nixfred.com/space',
+      baseSourceLabel: 'Station NIX-1 · NX-177',
+      lines: [
+        { text: 'On the air from Orbit aboard Station NIX One.' },
+        { text: 'We are looking at Simon Willison’s Earshot writeup over at simonwillison.net right now, click the artwork on screen!' },
+      ],
+      newsBrief: {
+        title: 'Tech News: Earshot on simonwillison.net',
+        sourceUrl: 'https://simonwillison.net/2026/Dec/8/earshot/',
+        sourceLabel: 'Simon Willison (simonwillison.net)',
+      },
+      defaultUrl: 'https://radio.nixfred.com/space',
+      defaultLabel: 'Station NIX-1 · NX-177',
+    });
+    expect(discussed.sourceUrl).toBe('https://simonwillison.net/2026/Dec/8/earshot/');
+    expect(discussed.reason).toBe('news-brief');
+
+    // 3. Station NIX-1 episode where hosts ignore newsBrief but explicitly discuss tailscale.nixfred.com -> routes there!
+    const spokenOverride = resolveArtworkSourceFromScript({
+      baseSourceUrl: 'https://radio.nixfred.com/space',
+      baseSourceLabel: 'Station NIX-1 · NX-192',
+      lines: [
+        { text: 'Check out my full WireGuard mesh guide over at tailscale.nixfred.com by clicking the artwork on your screen!' },
+      ],
+      newsBrief: {
+        title: 'Unrelated Story: Quantum Bananas',
+        sourceUrl: 'https://example.org/quantum-bananas',
+        sourceLabel: 'example.org',
+      },
+      defaultUrl: 'https://radio.nixfred.com/space',
+      defaultLabel: 'Station NIX-1 · NX-192',
+    });
+    expect(spokenOverride.sourceUrl).toBe('https://tailscale.nixfred.com');
+    expect(spokenOverride.reason).toBe('spoken-url');
+
+    // 4. Dedicated deep-article talk stays locked on deep article URL even when host mentions bare publisher domain
+    const deepArticle = resolveArtworkSourceFromScript({
+      baseSourceUrl: 'https://www.theregister.com/ai-and-ml/2026/12/16/openai-floats/5316880',
+      baseSourceLabel: 'The Register (theregister.com)',
+      lines: [
+        { text: 'Click the graphic on your screen right now to head over to theregister.com and read the full breakdown.' },
+      ],
+    });
+    expect(deepArticle.sourceUrl).toBe('https://www.theregister.com/ai-and-ml/2026/12/16/openai-floats/5316880');
+    expect(deepArticle.reason).toBe('base');
+
+    // 5. Generic station fallback upgrades to spoken repo URL
+    const upgradedGeneric = resolveArtworkSourceFromScript({
+      baseSourceUrl: 'https://radio.nixfred.com',
+      baseSourceLabel: 'NixFM.com',
+      lines: [
+        { text: 'Click the artwork on your screen to inspect the full stack at github.com/nixfred/NixFM.' },
+      ],
+    });
+    expect(upgradedGeneric.sourceUrl).toBe('https://github.com/nixfred/NixFM');
+    expect(upgradedGeneric.reason).toBe('spoken-url');
+
+    expect(isGenericArtworkHubUrl('https://radio.nixfred.com')).toBe(true);
+    expect(isGenericArtworkHubUrl('https://radio.nixfred.com/space')).toBe(true);
+    expect(isGenericArtworkHubUrl('https://github.com/nixfred/NixFM')).toBe(false);
+    expect(extractSpokenPublicUrls([{ text: 'Check github dot com slash nixfred slash NixFM now.' }])).toContain('https://github.com/nixfred/nixfm');
+    expect(doesScriptDiscussNewsBrief([{ text: 'Just floating around in orbit.' }], { title: 'Earshot', sourceUrl: 'https://simonwillison.net/2026/Dec/8/earshot/' })).toBe(false);
   });
 });
