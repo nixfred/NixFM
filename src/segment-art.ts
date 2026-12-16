@@ -15,8 +15,13 @@ export function bumperCoverId(order: number): string {
   return `bumper-cover-${String(n).padStart(2, '0')}`;
 }
 
+export function bsideCoverId(bsideNum: number): string {
+  const n = Number.isFinite(bsideNum) && bsideNum >= 1 ? Math.floor(bsideNum) : 1;
+  return `bside-cover-${String(n).padStart(2, '0')}`;
+}
+
 export function isPermanentArtId(id: string): boolean {
-  return id.startsWith('bumper-cover-');
+  return id.startsWith('bumper-cover-') || id.startsWith('bside-cover-');
 }
 
 export interface SegmentArtRequest {

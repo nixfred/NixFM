@@ -43,7 +43,12 @@ import {
   extractPublicMentionedSite,
   LISTENER_KINDNESS_POLICY,
 } from './qa-identity.ts';
-import { bumperCoverId, SegmentArtEngine } from './segment-art.ts';
+import {
+  computeBumperSeekStart,
+  loadOmarchyBumperTracks,
+  type OmarchyBumperTrack,
+} from './omarchy-bumpers.ts';
+import { SegmentArtEngine } from './segment-art.ts';
 import { cleanDisplay, expandSpokenGeoAbbreviations, isPureStageDirection, mixUpOverusedAdjectives, pickEpisodeAdjectiveHints, prepareForTts } from './pronunciation.ts';
 import {
   formatPromptSfxPalette,
@@ -148,6 +153,7 @@ const AIRING_DIR = join(STATE_DIR, 'airing');
 const TMP_DIR = join(STATE_DIR, 'tmp-producer');
 const QUESTIONS_DIR = join(STATE_DIR, 'questions');
 const WEB_INTERNAL_URL = process.env.NIXFM_WEB_URL || 'http://127.0.0.1:7700';
+const CH2_DIR = process.env.NIXFM_CH2_DIR || join(STATE_DIR, 'omarchy-ch2');
 const MUSIC_DIR = process.env.NIXFM_MUSIC_DIR || '/var/lib/nixfm/omarchy-music';
 const OLLAMA_URL = process.env.OLLAMA_URL || 'http://10.0.0.201:11434';
 const PRIMARY_MODEL = process.env.OLLAMA_MODEL || 'gemma4:26b-a4b-it-qat';
@@ -2152,67 +2158,33 @@ interface OmarchyTrack {
 
 // CH1 feeds 24/7 YouTube Live + X Live. Exclude #6 (explicit lyrics) and #30 (Prodigy "Firestarter" parody Content ID risk)
 // from CH1 12s bumpers ONLY — both tracks remain 100% active on CH2 (Official Omarchy Radio)!
-const CH1_BUMPER_EXCLUDED_TRACK_NUMS = new Set<number>([6, 30]);
-const CH1_BUMPER_EXCLUDED_TITLE_RE = /\b(prodimarchy|fucking\s+fork\s+o\s*clock)\b/i;
-
 class OmarchyBumperPicker {
-  private tracks: OmarchyTrack[] = [];
+  private tracks: OmarchyBumperTrack[] = [];
   private cursor = 0;
   private readonly statePath = join(STATE_DIR, 'bumper-index.json');
 
   async load() {
     if (this.tracks.length) return;
-    const raw = await readFile(join(MUSIC_DIR, 'playlist.json'), 'utf8');
-    const parsed = JSON.parse(raw) as { tracks: Array<{ title: string; artist: string; file: string }> };
-    const found: Array<OmarchyTrack & { order: number }> = [];
-    // Walk MUSIC_DIR and match EVERY mp3 1-to-1 by its leading track number ("01 ...", "02 ...", ..., "33 ...")
-    // so tracks with similar titles ("Omarchy Oligarchy" vs "Beware the Omarchy Oligarchy", or both "We Can Fix Everything")
-    // NEVER collide or repeat!
-    const walk = async (dir: string) => {
-      for (const e of await readdir(dir, { withFileTypes: true })) {
-        const full = join(dir, e.name);
-        if (e.isDirectory()) await walk(full);
-        else if (e.name.toLowerCase().endsWith('.mp3')) {
-          const numMatch = /^(\d{1,3})\s+/.exec(e.name);
-          const trackNum = numMatch ? Number(numMatch[1]) : 0;
-          const byNum = trackNum >= 1 && trackNum <= parsed.tracks.length ? parsed.tracks[trackNum - 1] : undefined;
-          const cleanStem = e.name.replace(/^\d+\s+/, '').replace(/\.mp3$/i, '').toLowerCase();
-          const m =
-            byNum ||
-            parsed.tracks.find((t) => t.title.toLowerCase().replace(/[<>:"/\\|?*]/g, '-') === cleanStem);
-          const title = m?.title || e.name.replace(/^\d+\s+/, '').replace(/\.mp3$/i, '');
-          if (CH1_BUMPER_EXCLUDED_TRACK_NUMS.has(trackNum) || CH1_BUMPER_EXCLUDED_TITLE_RE.test(title)) {
-            continue;
-          }
-          found.push({
-            title,
-            artist: m?.artist || 'Omarchy Community',
-            file: e.name,
-            fullPath: full,
-            order: trackNum >= 1 ? trackNum : 9999,
-          });
-        }
-      }
-    };
-    await walk(MUSIC_DIR);
-    // Strict sequential 1..N order down the entire available song list, then wrap cleanly back to #1
-    found.sort((a, b) => a.order - b.order || a.file.localeCompare(b.file, undefined, { numeric: true }));
-    this.tracks = found;
+    this.tracks = await loadOmarchyBumperTracks(MUSIC_DIR, CH2_DIR);
     try {
       const saved = JSON.parse(await readFile(this.statePath, 'utf8')) as { cursor?: number };
       if (typeof saved.cursor === 'number' && Number.isFinite(saved.cursor) && this.tracks.length > 0) {
         this.cursor = ((Math.floor(saved.cursor) % this.tracks.length) + this.tracks.length) % this.tracks.length;
       }
     } catch {}
+    const countdownCount = this.tracks.filter((t) => t.sourceCollection === 'countdown').length;
+    const bsidesCount = this.tracks.filter((t) => t.sourceCollection === 'bsides').length;
     console.log(
-      `[bumpers] indexed ${this.tracks.length} unique Official Omarchy Radio tracks in strict order (cursor=${this.cursor + 1}/${this.tracks.length})`,
+      `[bumpers] indexed ${this.tracks.length} unique Official Omarchy Radio tracks in strict order (${countdownCount} Countdown + ${bsidesCount} B-Sides, cursor=${this.cursor + 1}/${this.tracks.length})`,
     );
   }
 
   async pickRandomSafeTrack(): Promise<{ title: string; artist: string; path: string } | null> {
     await this.load();
-    if (!this.tracks.length) return null;
-    const t = this.tracks[Math.floor(Math.random() * this.tracks.length)]!;
+    const standalone = this.tracks.filter((t) => t.songStartOffsetSec === 0);
+    const pool = standalone.length ? standalone : this.tracks;
+    if (!pool.length) return null;
+    const t = pool[Math.floor(Math.random() * pool.length)]!;
     return { title: t.title, artist: t.artist, path: t.fullPath };
   }
 
@@ -2230,9 +2202,8 @@ class OmarchyBumperPicker {
     ).catch(() => {});
 
     const totalDur = await probeDuration(track.fullPath);
-    // Start into the hook/chorus (25-50s in when track is long enough) so every 12s bumper slaps!
-    const maxStart = Math.max(0, totalDur - seconds - 5);
-    const startAt = maxStart > 25 ? 25 + Math.floor(Math.random() * Math.min(30, maxStart - 25)) : 0;
+    // Start into the hook/chorus (skipping any B-Side spoken intro first) so every 12s bumper slaps!
+    const startAt = computeBumperSeekStart(track, totalDur, seconds);
 
     const id = `${String(seq).padStart(6, '0')}-bumper-${Date.now()}`;
     const outMp3 = join(QUEUE_DIR, `${id}.mp3`);
@@ -2240,8 +2211,7 @@ class OmarchyBumperPicker {
     const stagedMp3 = join(TMP_DIR, `${id}.mp3`);
     const fadeOutStart = Math.max(1, seconds - 2.2);
 
-    const trackNum = track.order >= 1 && track.order <= 999 ? track.order : idx + 1;
-    const coverId = bumperCoverId(trackNum);
+    const coverId = track.coverId;
     const stampLabel = `${track.title} — ${track.artist}`;
     const cachedCover = await artEngine.getCachedBumperCover(coverId, stampLabel);
     if (cachedCover) {
