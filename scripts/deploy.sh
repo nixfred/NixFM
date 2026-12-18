@@ -3,6 +3,7 @@
 # By default restarts ONLY nixfm-producer and nixfm-web so Icecast2 & Liquidsoap
 # never drop active listeners. Pass --with-radio ONLY when radio.liq changed.
 # For changes confined to public/ and src/server.ts, use --web-only.
+# For static player changes, --public-only leaves all services running.
 set -euo pipefail
 
 VM_HOST="${VM_HOST:-pi@10.0.0.46}"
@@ -12,7 +13,7 @@ WITH_RADIO=0
 [[ "${1:-}" == "--with-radio" ]] && WITH_RADIO=1
 SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=accept-new)
 
-if [[ "${1:-}" == "--web-only" ]]; then
+if [[ "${1:-}" == "--web-only" || "${1:-}" == "--public-only" ]]; then
   # Check syntax, transfer source only, and leave all audio and production jobs running.
   bun build --no-bundle "${ROOT_DIR}/src/server.ts" >/dev/null
   stream_starts() {
@@ -23,8 +24,10 @@ if [[ "${1:-}" == "--web-only" ]]; then
   before="$(stream_starts)"
   echo "==> Icecast before: ${before}"
   rsync -rczi -e "ssh ${SSH_OPTS[*]}" "${ROOT_DIR}/public/" "${VM_HOST}:${APP_DIR}/public/"
-  rsync -rczi -e "ssh ${SSH_OPTS[*]}" "${ROOT_DIR}/src/server.ts" "${VM_HOST}:${APP_DIR}/src/"
-  ssh "${SSH_OPTS[@]}" "${VM_HOST}" 'sudo systemctl restart nixfm-web'
+  if [[ "$1" == "--web-only" ]]; then
+    rsync -rczi -e "ssh ${SSH_OPTS[*]}" "${ROOT_DIR}/src/server.ts" "${VM_HOST}:${APP_DIR}/src/"
+    ssh "${SSH_OPTS[@]}" "${VM_HOST}" 'sudo systemctl restart nixfm-web'
+  fi
   after="$(stream_starts)"
   echo "==> Icecast after: ${after}"
   [[ "${before}" == "${after}" ]] || { echo "Icecast mounts changed during web deploy" >&2; exit 1; }

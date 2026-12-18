@@ -1016,7 +1016,7 @@
 
     .routing-bus {
       display: grid;
-      grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) repeat(4, minmax(0, 0.68fr));
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr) repeat(4, max-content) 52px;
       gap: 1px;
       align-items: stretch;
       min-width: 0;
@@ -1039,6 +1039,40 @@
 
     .bus-key:hover {
       background: var(--bay-raised);
+    }
+
+    #v3Btn {
+      justify-content: center;
+      padding: 0;
+      font: 700 16px var(--font-display);
+      color: var(--signal);
+    }
+
+    #v3View {
+      padding: 0;
+      border: 0;
+      width: 100%;
+      height: 100%;
+      max-width: none;
+      max-height: none;
+      background: var(--void);
+    }
+
+    #v3View iframe { display: block; width: 100%; height: 100%; border: 0; }
+    body:has(#v3View[open]) { overflow: hidden; }
+
+    /* Keep channel names and counts legible beside the route buttons. */
+    @media (min-width: 921px) and (max-width: 1399px) {
+      .mcr-shell { grid-template-rows: 82px auto minmax(0, 1fr) 58px; }
+      .top-bus { grid-template-columns: 1fr auto; grid-template-rows: 42px 38px; }
+      .timecode-bay { grid-area: 1 / 2; }
+      .routing-bus { grid-area: 2 / 1 / 3 / -1; }
+    }
+
+    @media (min-width: 1400px) and (max-width: 1599px) {
+      .routing-bus .bus-key { padding-inline: 7px; gap: 4px; }
+      .routing-bus .bus-key-main { gap: 4px; }
+      .routing-bus .bus-k-name { font-size: 15px; }
     }
 
     .bus-key.is-active {
@@ -3333,7 +3367,19 @@
       .routing-bus {
         grid-row: 2;
         grid-column: 1 / -1;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr)) 44px;
+      }
+
+      @media (max-width: 560px) {
+        .station-id { gap: 5px; padding-inline: 6px; }
+        .bus-key { padding: 4px 7px; flex-direction: column; align-items: start; gap: 2px; }
+        #v3Btn { align-items: center; }
+        .bus-key-main { gap: 4px; }
+        .bus-k-name { font-size: 14px; }
+      }
+      @media (max-width: 365px) {
+        .station-hex-logo { display: none; }
+        .timecode-bay { padding-inline: 6px; }
       }
 
       .left-col {
@@ -3460,6 +3506,7 @@
 </head>
 <body>
   <audio id="liveAudio" preload="auto" autoplay crossorigin="anonymous" playsinline></audio>
+  <dialog id="v3View" aria-label="NIX/FM Studio"></dialog>
 
   <div class="mcr-shell">
     <!-- TOP ROUTING BUS -->
@@ -3501,6 +3548,7 @@
         <a href="/classic" class="bus-key bus-desktop-only" title="Switch back to Classic NIX/FM 2.0 layout anytime">
           <span class="bus-key-main"><span class="bus-k-name">Classic</span></span>
         </a>
+        <button type="button" class="bus-key" id="v3Btn" title="Switch to V3 without interrupting playback">V3</button>
       </nav>
 
       <div class="timecode-bay">
@@ -4082,12 +4130,12 @@
       })();
 
       const isTvMode = new URLSearchParams(location.search).get('tv') === '1';
-      const startsOnCh2 =
+      const isCh2Path = () =>
         new URLSearchParams(location.search).get('ch') === '2' ||
         /^\/(?:new\/)?omarchy(?:\/|$)/i.test(location.pathname);
 
       const state = {
-        channel: startsOnCh2 ? 2 : 1,
+        channel: isCh2Path() ? 2 : 1,
         playing: false,
         connecting: false,
         userPaused: false,
@@ -4469,7 +4517,7 @@
           unlockArmed = false;
           window.removeEventListener('pointerdown', unlock, true);
           window.removeEventListener('keydown', unlock, true);
-          if (state.userPaused || state.playing) return;
+          if (state.userPaused || state.playing || ev.target === v3Btn) return;
           const t = ev && ev.target;
           if (t && (
             t === el.tuneMasterBtn || el.tuneMasterBtn.contains(t) ||
@@ -6533,6 +6581,66 @@
         syncLibLivePill();
       });
 
+      // Keep this document, its Icecast connection and its Web Audio graph alive.
+      // V3 only gets the transport and public feed, never a second audio owner.
+      const v3Btn = document.getElementById('v3Btn');
+      const v3View = document.getElementById('v3View');
+      const v3Path = () => state.channel === 2 ? '/v3?ch=2' : '/v3';
+      const v3History = { nixfmV3: true };
+
+      function openV3(fromHistory = false) {
+        if (v3View.firstChild) return;
+        const frame = document.createElement('iframe');
+        frame.title = 'NIX/FM Studio';
+        frame.nixfm = {
+          snapshot() {
+            const music = state.channel === 2;
+            return {
+              music, playing: state.playing, connecting: state.connecting,
+              retrying: Boolean(state.reconnectTimer), volume: state.volume, muted: state.muted,
+              data: music ? state.ch2 : state.ch1,
+              age: performance.now() - (music ? state.ch2FetchedAt : state.ch1FetchedAt),
+              rewind: state.rewindBackSec, spin: state.ch2SpinTrack, time: audio.currentTime,
+            };
+          },
+          toggle() {
+            if (state.playing || state.connecting || state.reconnectTimer) stopLiveStream();
+            else startLiveStream(true, false);
+          },
+          choose(ch) {
+            if (ch === state.channel) return;
+            const running = state.playing || state.connecting || Boolean(state.reconnectTimer);
+            switchChannel(ch, { fromUser: running, skipUrl: true });
+            history.replaceState(v3History, '', v3Path());
+          },
+          mute: toggleMute,
+          volume: setVolume,
+          back: () => history.back(),
+          link: () => location.href,
+        };
+        frame.onload = () => {
+          if (!frame.isConnected) return;
+          if (!frame.nixfm.ready) {
+            frame.remove();
+            if (fromHistory) history.back();
+            v3Btn.textContent = 'Retry';
+            return;
+          }
+          if (!fromHistory) history.pushState(v3History, '', v3Path());
+          v3Btn.textContent = 'V3';
+          v3View.showModal();
+          frame.focus();
+        };
+        frame.src = '/v3?embed=1';
+        v3Btn.textContent = '…';
+        v3View.append(frame);
+      }
+      v3Btn.addEventListener('click', () => openV3());
+      v3View.addEventListener('cancel', event => {
+        event.preventDefault();
+        history.back();
+      });
+
       // Intercept any normal left-click to /library or /performance inside the wall so the live stream NEVER stops!
       document.addEventListener('click', e => {
         const libLink = e.target?.closest?.('a[href="/library"]');
@@ -6550,7 +6658,21 @@
         }
       });
 
-      window.addEventListener('popstate', () => {
+      window.addEventListener('popstate', event => {
+        if (event.state?.nixfmV3) {
+          // Forward after switching channels on the main page follows the current audio.
+          history.replaceState(v3History, '', v3Path());
+          openV3(true);
+          return;
+        }
+        if (v3View.firstChild) {
+          v3View.close();
+          v3View.replaceChildren();
+          if (isCh2Path() !== (state.channel === 2)) {
+            switchChannel(state.channel, { fromUser: false });
+          }
+          v3Btn.focus({ preventScroll: true });
+        }
         if (el.libOverlay.classList.contains('is-open')) {
           closeLibraryCockpit(true);
         }
@@ -7305,12 +7427,14 @@
         renderWire();
       });
 
-      el.gainSlider.addEventListener('input', e => {
-        state.volume = Number(e.target.value) / 100;
+      el.gainSlider.addEventListener('input', e => setVolume(Number(e.target.value) / 100));
+      function setVolume(volume) {
+        state.volume = volume;
+        el.gainSlider.value = String(Math.round(volume * 100));
         if (state.muted && state.volume > 0) toggleMute();
         if (!isIosWebKit) audio.volume = state.volume;
         el.gainReadout.textContent = fmtDb(state.volume);
-      });
+      }
 
       function toggleMute() {
         state.muted = !state.muted;
@@ -7539,6 +7663,7 @@
       el.muteBtn.addEventListener('click', toggleMute);
 
       document.addEventListener('keydown', e => {
+        if (v3View.open || (e.target === v3Btn && e.key === ' ')) return;
         if (e.key === 'Escape' && el.studioAuthBackdrop?.classList.contains('is-open')) { closeStudioAuthModal(); return; }
         if (e.key === 'Escape' && el.sayFredBackdrop.classList.contains('is-open')) { closeSayFredModal(); return; }
         if (e.key === 'Escape' && el.ch2SpinBackdrop.classList.contains('is-open')) { closeCh2SpinModal(); return; }

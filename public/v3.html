@@ -211,6 +211,8 @@ footer a { color:var(--accent); margin-left:auto }
 'use strict';
 const $ = id => document.getElementById(id);
 const audio = $('audio');
+// Only the same-origin full player supplies a transport. Direct links stand alone.
+const host = window.frameElement?.nixfm;
 const mobile = matchMedia('(max-width:740px), (max-height:540px)');
 const fallback = '/v2/studio-hero-default.jpg';
 const portraits = new Map();
@@ -398,8 +400,9 @@ async function refresh() {
 }
 function channel(isMusic, updateURL = true) {
   if (music === isMusic) return;
+  if (host && updateURL) host.choose(isMusic ? 2 : 1);
   music = isMusic;
-  if (updateURL) history.replaceState(null, '', music ? '/v3?ch=2' : '/v3');
+  if (!host && updateURL) history.replaceState(null, '', music ? '/v3?ch=2' : '/v3');
   $('music').setAttribute('aria-pressed', String(music));
   $('talk').setAttribute('aria-pressed', String(!music));
   $('program').textContent = music ? 'CH 02 · Omarchy Radio' : 'CH 01 · Local AI Talk';
@@ -413,13 +416,14 @@ function channel(isMusic, updateURL = true) {
   signal('Tuning in');
   selectTab($('next'));
   selectTab($('lines'));
+  if (host) return;
   refresh();
   if (wanted) play();
 }
 
 // Honour the full site's audio ownership handshake, including older tabs.
 const owner = 'studio-' + Math.random().toString(36).slice(2) + Date.now();
-const bus = 'BroadcastChannel' in window ? new BroadcastChannel('nixfm-audio-owner') : null;
+const bus = !host && 'BroadcastChannel' in window ? new BroadcastChannel('nixfm-audio-owner') : null;
 let wanted = false, retry, attempt = 0;
 function claim() {
   const message = {type:'claim', owner, ch:music ? 2 : 1, ts:Date.now()};
@@ -430,7 +434,7 @@ function onClaim(data) {
   if (wanted && data?.type === 'claim' && data.owner !== owner) stop();
 }
 if (bus) bus.onmessage = event => onClaim(event.data);
-window.addEventListener('storage', event => {
+if (!host) window.addEventListener('storage', event => {
   if (event.key === 'nixfm_audio_owner') {
     try { onClaim(JSON.parse(event.newValue)); } catch {}
   }
@@ -473,35 +477,69 @@ async function play() {
     else reconnect();
   }
 }
-audio.onerror = audio.onended = reconnect;
-$('play').onclick = () => wanted ? stop() : play();
-$('volume').oninput = () => {
-  audio.volume = Number($('volume').value) / 100;
-  audio.muted = false;
-};
-$('mute').onclick = () => {
-  if (!audio.volume) audio.volume = 1;
-  else audio.muted = !audio.muted;
-};
-audio.onvolumechange = () => {
-  const silent = audio.muted || !audio.volume;
+function syncVolume(volume, muted) {
+  const silent = muted || !volume;
   $('mute').setAttribute('aria-label', silent ? 'Unmute' : 'Mute');
   $('sound').setAttribute('d', silent ? 'M16 9l6 6M22 9l-6 6' : 'M16 8q4 4 0 8M19 5q7 7 0 14');
-  $('volume').value = silent ? 0 : Math.round(audio.volume * 100);
-};
+  $('volume').value = silent ? 0 : Math.round(volume * 100);
+}
 $('share').onclick = async () => {
+  const link = host ? host.link() : location.href;
   try {
-    await navigator.clipboard.writeText(location.href);
+    await navigator.clipboard.writeText(link);
     $('shareText').textContent = 'Copied';
     setTimeout(() => { $('shareText').textContent = 'Copy link'; }, 1800);
-  } catch { window.prompt('Copy station link', location.href); }
+  } catch { window.prompt('Copy station link', link); }
 };
 $('music').onclick = () => channel(true);
 $('talk').onclick = () => channel(false);
-window.addEventListener('pagehide', stop);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-channel(new URLSearchParams(location.search).get('ch') === '2', false);
-setInterval(tick, 500);
+if (host) {
+  // Keep polling and playback in the original document. The frame's clock has
+  // its own time origin, so translate the feed age instead of copying timestamps.
+  function syncHost() {
+    const s = host.snapshot();
+    channel(s.music, false);
+    wanted = s.playing || s.connecting || s.retrying;
+    const text = s.connecting ? 'Tuning in' : s.retrying ? 'Retrying' : s.playing ? 'Stop' : 'Play live';
+    if ($('playText').textContent !== text) label(text);
+    syncVolume(s.volume, s.muted);
+    if (s.spin) {
+      render({...s.data, now:{...s.spin, elapsedSec:s.time}}, performance.now());
+      signal('Request');
+    } else if (s.data && s.data !== feed) {
+      render(s.data, performance.now() - s.age + s.rewind * 1000);
+      if (s.rewind) signal('Rewind');
+    }
+    tick();
+  }
+  $('site').onclick = event => { event.preventDefault(); host.back(); };
+  $('play').onclick = () => { host.toggle(); syncHost(); };
+  $('volume').oninput = () => host.volume(Number($('volume').value) / 100);
+  $('mute').onclick = () => {
+    if (!host.snapshot().volume) host.volume(1);
+    else host.mute();
+    syncHost();
+  };
+  syncHost();
+  setInterval(syncHost, 500);
+  host.ready = true;
+} else {
+  audio.onerror = audio.onended = reconnect;
+  $('play').onclick = () => wanted ? stop() : play();
+  $('volume').oninput = () => {
+    audio.volume = Number($('volume').value) / 100;
+    audio.muted = false;
+  };
+  $('mute').onclick = () => {
+    if (!audio.volume) audio.volume = 1;
+    else audio.muted = !audio.muted;
+  };
+  audio.onvolumechange = () => syncVolume(audio.volume, audio.muted);
+  window.addEventListener('pagehide', stop);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  channel(new URLSearchParams(location.search).get('ch') === '2', false);
+  setInterval(tick, 500);
+}
 // Some segments (music bumpers, station IDs) have a speaker but no portrait.
 fetch('/api/v2/cast', {credentials:'omit'}).then(response => response.json()).then(({cast}) => {
   for (const member of cast || []) {

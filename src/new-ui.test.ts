@@ -13,6 +13,19 @@ describe('NIX/FM Studio listener preview', () => {
     expect(routes).not.toContain("path.startsWith('/v3");
   });
 
+  test('V3 opens in place and only a standalone page owns a stream', () => {
+    const wall = readFileSync(join(import.meta.dir, '../public/v2/new.html'), 'utf8');
+    expect(wall.match(/id="v3Btn"/g)).toHaveLength(1);
+    expect(wall).toContain("frame.src = '/v3?embed=1'");
+    expect(wall).toContain('history.pushState(v3History');
+    expect(page).toContain('window.frameElement?.nixfm');
+    const embedded = page.split('\nif (host) {')[1]?.split('\n} else {')[0];
+    expect(embedded).toContain('host.snapshot()');
+    expect(embedded).toContain('host.toggle()');
+    expect(embedded).not.toMatch(/audio\.|\b(?:play|stop|refresh|claim)\(/);
+    expect(page).toContain("if (host) return;\n  refresh();");
+  });
+
   test('preview uses public feeds, both live mounts and the existing tab handshake', () => {
     for (const path of ['/api/now-playing?ch=1', '/api/ch2/state', '/stream.mp3', '/omarchy.mp3']) {
       expect(page).toContain(path);
