@@ -2,6 +2,29 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+describe('NIX/FM Studio listener preview', () => {
+  const page = readFileSync(join(import.meta.dir, '../public/v3.html'), 'utf8');
+
+  test('only the two preview paths serve the standalone page', () => {
+    const routes = readFileSync(join(import.meta.dir, './server.ts'), 'utf8');
+    expect(routes).toContain("path === '/v3' || path === '/v3/'");
+    expect(routes).toContain("Bun.file(join(PUBLIC_DIR, 'v3.html'))");
+    expect(routes).toContain("'X-NixFM-UI': 'studio-preview'");
+    expect(routes).not.toContain("path.startsWith('/v3");
+  });
+
+  test('preview uses public feeds, both live mounts and the existing tab handshake', () => {
+    for (const path of ['/api/now-playing?ch=1', '/api/ch2/state', '/stream.mp3', '/omarchy.mp3']) {
+      expect(page).toContain(path);
+    }
+    expect(page).toContain('nixfm-audio-owner');
+    expect(page).not.toMatch(/\/admin\/|\/internal\/|\/api\/studio|\.innerHTML\s*=|method:\s*['"]POST/i);
+    const script = page.match(/<script>([\s\S]+?)<\/script>/)?.[1];
+    expect(script).toBeTruthy();
+    expect(() => new Function(script!)).not.toThrow();
+  });
+});
+
 describe('NIX/FM /new Broadcast Transmission Monitor preview', () => {
   const html = readFileSync(join(import.meta.dir, '../public/v2/new.html'), 'utf8');
   const indexHtml = readFileSync(join(import.meta.dir, '../public/v2/index.html'), 'utf8');

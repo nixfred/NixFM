@@ -2,6 +2,7 @@
 # Zero-drop deploy from workstation/larry to VM 130 (nixfm, 10.0.0.46).
 # By default restarts ONLY nixfm-producer and nixfm-web so Icecast2 & Liquidsoap
 # never drop active listeners. Pass --with-radio ONLY when radio.liq changed.
+# For changes confined to public/ and src/server.ts, use --web-only.
 set -euo pipefail
 
 VM_HOST="${VM_HOST:-pi@10.0.0.46}"
@@ -9,6 +10,26 @@ APP_DIR="/opt/nixfm/app"
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 WITH_RADIO=0
 [[ "${1:-}" == "--with-radio" ]] && WITH_RADIO=1
+SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=accept-new)
+
+if [[ "${1:-}" == "--web-only" ]]; then
+  # Check syntax, transfer source only, and leave all audio and production jobs running.
+  bun build --no-bundle "${ROOT_DIR}/src/server.ts" >/dev/null
+  stream_starts() {
+    ssh "${SSH_OPTS[@]}" "${VM_HOST}" 'curl -fsS --max-time 4 http://127.0.0.1:8000/status-json.xsl' |
+      jq -er '[.icestats.source | .. | objects | select(.stream_start) |
+        [.listenurl, .stream_start]] | select(length > 0) | sort | @json'
+  }
+  before="$(stream_starts)"
+  echo "==> Icecast before: ${before}"
+  rsync -rczi -e "ssh ${SSH_OPTS[*]}" "${ROOT_DIR}/public/" "${VM_HOST}:${APP_DIR}/public/"
+  rsync -rczi -e "ssh ${SSH_OPTS[*]}" "${ROOT_DIR}/src/server.ts" "${VM_HOST}:${APP_DIR}/src/"
+  ssh "${SSH_OPTS[@]}" "${VM_HOST}" 'sudo systemctl restart nixfm-web'
+  after="$(stream_starts)"
+  echo "==> Icecast after: ${after}"
+  [[ "${before}" == "${after}" ]] || { echo "Icecast mounts changed during web deploy" >&2; exit 1; }
+  exit 0
+fi
 
 echo "==> Type-checking TypeScript sources locally"
 bun build --no-bundle "${ROOT_DIR}/src/server.ts" --outdir /tmp/nixfm-deploy-check >/dev/null
@@ -18,8 +39,6 @@ bun build --no-bundle "${ROOT_DIR}/src/sources.ts" --outdir /tmp/nixfm-deploy-ch
 bun build --no-bundle "${ROOT_DIR}/src/rag.ts" --outdir /tmp/nixfm-deploy-check >/dev/null
 bun build --no-bundle "${ROOT_DIR}/src/rgms-server.ts" --outdir /tmp/nixfm-deploy-check >/dev/null
 rm -rf /tmp/nixfm-deploy-check
-
-SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=accept-new)
 
 BEFORE_START="$(ssh "${SSH_OPTS[@]}" "${VM_HOST}" '
   set -a && source /etc/nixfm/env 2>/dev/null || true && set +a

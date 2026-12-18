@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c0f14">
+<title>NIX/FM · Studio</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+:root {
+  color-scheme:dark;
+  --ink:#f1f3f9; --dim:#a4adbf; --accent:#9ab7ff; --blue:#345dea;
+  --rule:#252a34; --surface:#161a21; --gap:clamp(22px,3.2vw,52px);
+  font:15px/1.45 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  background:#0c0f14; color:var(--ink);
+}
+* { box-sizing:border-box; min-width:0 }
+body { margin:0; height:100vh; height:100dvh; display:grid; grid-template-rows:auto 1fr auto;
+  padding:env(safe-area-inset-top) max(5vw,env(safe-area-inset-left),env(safe-area-inset-right)) env(safe-area-inset-bottom) }
+body > * { width:100%; max-width:1360px; margin:auto }
+main { margin:0 auto; min-height:0; display:grid; grid-template-rows:auto auto 1fr }
+button, a { color:inherit; text-decoration:none; font:inherit; font-weight:550;
+  cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:9px;
+  border:none; background:none; padding:0; white-space:nowrap; touch-action:manipulation }
+a:hover, button:hover { color:white }
+button:focus-visible, a:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline:2px solid var(--accent); outline-offset:-2px }
+svg { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; flex:none }
+[hidden] { display:none !important }
+header, footer, .status, .volume, .timeline, nav { display:flex; align-items:center }
+header { height:68px; gap:var(--gap); border-bottom:1px solid var(--rule) }
+.logo { display:flex; align-items:center; gap:7px; font-size:22px; font-weight:800; letter-spacing:-1.1px }
+.logo svg { width:30px; height:32px; color:var(--accent); stroke-width:2.3 }
+nav { gap:26px; height:100% }
+nav button, .tab { position:relative; color:var(--dim); height:100% }
+button[aria-pressed=true] { color:var(--ink) }
+button[aria-pressed=true]::after { content:""; height:3px; background:#547fff; position:absolute; inset:auto 0 0 }
+.clock { margin-left:auto; font-size:13px; color:var(--dim); font-variant-numeric:tabular-nums }
+.full { font-size:14px; padding:8px 13px; border:1px solid #313744; border-radius:7px }
+.full svg { width:16px }
+.status { gap:20px; padding:0 20px; background:var(--surface); height:46px; font-size:14px }
+#signal { color:#ff8179; font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; white-space:nowrap }
+#signal::before { content:""; display:inline-block; height:8px; width:8px; border-radius:50%; background:currentColor; margin-right:7px }
+#signal.wait { color:var(--dim) }
+#audience { display:flex; align-items:center; gap:8px; margin-left:auto; color:var(--dim); white-space:nowrap }
+#audience svg { color:var(--accent) }
+#stage { display:grid; grid-template-columns:clamp(144px,min(17vw,25vh),260px) 1fr 169px;
+  align-items:center; gap:var(--gap); padding:clamp(20px,4vh,56px) 0; border-bottom:1px solid var(--rule) }
+#cover { width:100%; aspect-ratio:1; object-fit:cover; border-radius:9px; background:var(--surface) }
+h1 { margin:0; font-size:clamp(32px,3.8vw,60px); line-height:1.06; letter-spacing:-.047em;
+  text-wrap:balance; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; overflow:hidden }
+h1.long { font-size:clamp(25px,2.65vw,43px) }
+h1.extended { font-size:clamp(22px,2.2vw,36px) }
+#credit { font-size:clamp(15px,1.25vw,19px); line-height:1.35; color:var(--dim); margin:12px 0 0;
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere }
+.timeline, .num { font:13px/1.4 ui-monospace, "SFMono-Regular", Consolas, monospace; color:var(--dim) }
+.timeline { gap:13px; margin-top:clamp(16px,3vh,32px) }
+.track { flex:1; height:5px; background:#303540; border-radius:4px; overflow:hidden }
+#fill { height:100%; width:0; background:var(--accent) }
+.controls { display:grid; gap:10px }
+.control { font-size:15px; height:44px; border-radius:7px; border:1px solid #303642 }
+.control:hover,.full:hover { background:#1a202a }
+#play { background:var(--blue); color:white; border-color:transparent; font-weight:650 }
+#play:hover { background:#406aff }
+#play svg { fill:currentColor; stroke:none }
+.volume { gap:7px; padding:0 4px; height:36px }
+#mute { width:34px; height:36px; flex-shrink:0 }
+input { height:32px; flex:1; accent-color:var(--accent); cursor:pointer; margin:0 }
+#panels { display:grid; min-height:0; grid-template-columns:1.08fr 1fr; grid-template-rows:58px minmax(0,1fr); column-gap:var(--gap) }
+.tabs { display:flex; align-items:center; gap:24px; border-bottom:1px solid var(--rule) }
+.tab { font-size:17px; letter-spacing:-.02em }
+.list { margin:0; padding:0; min-height:0; overflow:auto; overscroll-behavior:contain; list-style:none; scrollbar-width:thin; scrollbar-color:#343d50 transparent }
+li { display:flex; gap:16px; align-items:center; border-bottom:1px solid var(--rule); padding:17px 10px 17px 0; overflow-wrap:anywhere }
+li img { width:42px; height:42px; object-fit:cover; border-radius:5px; flex:none }
+li strong { display:block; font-size:16px; font-weight:600; letter-spacing:-.015em; line-height:1.32 }
+li small { display:block; margin-top:4px; color:var(--dim); font-size:14px }
+.num { flex:none; font-size:12px }
+.end { margin-left:auto }
+#detail li { align-items:flex-start }
+#detail li img { border-radius:50%; width:36px; height:36px }
+#detail strong { color:var(--accent); font-size:14px; margin:0 0 5px }
+#detail p { margin:0; line-height:1.55; color:#c1c8d6 }
+#detail .current p { color:var(--ink) }
+#detail .current { background:linear-gradient(90deg,#182442,transparent); box-shadow:inset 3px 0 #618bff; padding-left:14px }
+.empty { color:var(--dim); border:none }
+footer { min-height:60px; gap:16px; border-top:1px solid var(--rule); font-size:13px; color:var(--dim) }
+footer a { color:var(--accent); margin-left:auto }
+@media(max-width:970px) {
+  body { padding-inline:3.5vw }
+  #stage { grid-template-columns:18vw 1fr 142px }
+  .clock { display:none }
+  .full { margin-left:auto }
+  nav { gap:16px }
+  li { gap:10px; padding-block:13px }
+}
+@media(max-width:740px), (max-height:540px) {
+  :root { --gap:14px }
+  header { height:54px }
+  .logo { font-size:18px; gap:6px }
+  .logo svg { width:22px }
+  nav { margin-left:auto; gap:14px }
+  nav button { font-size:14px }
+  nav svg,.full span, #audience .label { display:none }
+  .full { margin-left:0; border:none; padding:7px 4px }
+  .status { padding:0 10px; gap:10px; height:36px; font-size:12px }
+  #signal { font-size:10px }
+  #signal::before { width:6px; height:6px; margin-right:5px }
+  #stage { grid-template-columns:min(30vw,150px) 1fr; padding:18px 0; gap:16px }
+  h1 { font-size:clamp(24px,6.5vw,32px) }
+  h1.long { font-size:clamp(19px,4.6vw,24px) }
+  h1.extended { font-size:clamp(17px,4.2vw,22px); line-height:1.13 }
+  h1, #credit { display:block }
+  #credit { font-size:14px; margin-top:7px }
+  .timeline { gap:8px; margin-top:12px; font-size:11px }
+  .controls { grid-column:1 / -1; grid-template-columns:1fr 1fr 1fr; align-items:center; gap:8px }
+  .control { font-size:14px; gap:6px }
+  .volume { grid-column:2; grid-row:1; padding:0; gap:2px }
+  #panels { grid-template-columns:1fr; grid-template-rows:48px minmax(0,1fr) }
+  .tabs { grid-row:1; grid-column:1; gap:16px }
+  .tabs:nth-child(2) { justify-self:end }
+  .tab { font-size:14px }
+  .list { grid-row:2 }
+  #panels[data-pane="queue"] #detail, #panels[data-pane="detail"] #queue { display:none }
+  li strong { font-size:15px }
+  li small { font-size:13px }
+  footer { min-height:44px; font-size:12px }
+}
+@media(max-width:380px) {
+  .logo svg { display:none }
+  nav,.tabs { gap:10px }
+  nav button,.tab,.control { font-size:13px }
+  #stage { gap:10px }
+  #program { font-size:11px }
+}
+@media(max-height:620px) {
+  header { height:44px }
+  .status { height:30px }
+  #stage { padding:10px 0 }
+  #panels { grid-template-rows:38px minmax(0,1fr) }
+  footer { min-height:32px }
+  #credit { margin-top:4px; font-size:13px }
+  h1.long,h1.extended { font-size:17px }
+  .timeline { margin-top:8px }
+}
+@media(max-height:540px) and (min-width:530px) {
+  #stage { grid-template-columns:clamp(70px,24vh,116px) 1fr 124px; gap:14px }
+  .controls { grid-column:auto; grid-template-columns:1fr; gap:4px }
+  .control,.volume,#mute,input { height:30px }
+  .volume { grid-column:auto; grid-row:auto }
+  footer { display:none }
+  #credit { display:none }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 16h2q2 0 2-2V8a2 2 0 0 1 4 0v17a2 2 0 0 0 4 0V5a2 2 0 0 1 4 0v17a2 2 0 0 0 4 0V12a2 2 0 0 1 4 0v2q0 2 2 2h2"/></svg>NIX/FM
+  </div>
+  <nav aria-label="Channel">
+    <button id="talk" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3"/></svg>Live talk</button>
+    <button id="music" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 18V5l13-3v13M8 9l13-3"/><ellipse cx="5" cy="18" rx="3" ry="2.5"/><ellipse cx="18" cy="15" rx="3" ry="2.5"/></svg>Omarchy</button>
+  </nav>
+  <time class="clock" id="clock"></time>
+  <a class="full" id="site" href="/" aria-label="Open full station site"><span>Full site</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+</header>
+<main>
+  <div class="status">
+    <span id="signal" class="wait" role="status">Tuning in</span>
+    <span id="program">CH 01 · Local AI Talk</span>
+    <span id="audience"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15v-3a9 9 0 0 1 18 0v3M3 14h4v7H5q-2 0-2-2zM21 14h-4v7h2q2 0 2-2z"/></svg><span id="count"></span><span class="label">listening</span></span>
+  </div>
+  <section id="stage" aria-label="Now playing">
+    <img id="cover" src="/v2/studio-hero-default.jpg" alt="">
+    <div>
+      <h1 id="title">NIX/FM</h1>
+      <p id="credit"></p>
+      <div class="timeline">
+        <span id="elapsed">0:00</span>
+        <div class="track"><div id="fill"></div></div>
+        <span id="duration">0:00</span>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="control" id="play"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="playIcon" d="M5 3v18l16-9z"/></svg><span id="playText" aria-live="polite">Play live</span></button>
+      <button class="control" id="share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2M14 10a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"/></svg><span id="shareText" aria-live="polite">Copy link</span></button>
+      <div class="volume">
+        <button id="mute" aria-label="Mute"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="sound" d="M16 8q4 4 0 8M19 5q7 7 0 14"/></svg></button>
+        <input type="range" id="volume" min="0" max="100" value="100" aria-label="Volume">
+      </div>
+    </div>
+    <audio id="audio" preload="none" playsinline></audio>
+  </section>
+  <section id="panels" data-pane="queue" aria-label="Broadcast details">
+    <div class="tabs">
+      <button class="tab" aria-controls="queue" id="next">Up next</button>
+      <button class="tab" aria-controls="queue" id="recent">Recent</button>
+    </div>
+    <div class="tabs">
+      <button class="tab" aria-controls="detail" id="lines">Transcript</button>
+      <button class="tab" aria-controls="detail" id="hosts">Cast</button>
+    </div>
+    <ol class="list" tabindex="0" id="queue" aria-label="Up next"></ol>
+    <ul class="list" tabindex="0" id="detail" aria-label="Transcript"></ul>
+  </section>
+</main>
+<footer>
+  <span>NIX/FM Studio · V3 preview</span>
+  <a id="direct" href="/stream.mp3" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12h5l3-9 5 18 3-9h6"/></svg>MP3 stream</a>
+</footer>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const audio = $('audio');
+const mobile = matchMedia('(max-width:740px), (max-height:540px)');
+const fallback = '/v2/studio-hero-default.jpg';
+const portraits = new Map();
+const clock = new Intl.DateTimeFormat('en-US', {
+  timeZone:'America/New_York', weekday:'short', hour:'numeric', minute:'2-digit', second:'2-digit', timeZoneName:'short'
+});
+const mmss = seconds => Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2,'0');
+let music, feed, segment, anchor, elapsed, pollTimer, request, previousKey, activeLine;
+let queueTab = 'next', detailTab = 'lines';
+function element(tag, text, cls) {
+  const item = document.createElement(tag);
+  if (text) item.textContent = text;
+  if (cls) item.className = cls;
+  return item;
+}
+function artwork(value) {
+  if (!value) return fallback;
+  try {
+    const url = new URL(value, location.origin);
+    if (url.origin === location.origin && url.pathname.startsWith('/art/')) return url.href;
+  } catch {}
+  return fallback;
+}
+$('cover').onerror = () => {
+  if ($('cover').getAttribute('src') !== fallback) $('cover').src = fallback;
+};
+function thumbnail(url) {
+  const image = element('img');
+  image.alt = '';
+  image.loading = 'lazy';
+  image.onerror = () => { image.hidden = true; };
+  image.src = url;
+  return image;
+}
+function showQueue() {
+  const list = $('queue');
+  list.replaceChildren();
+  list.scrollTop = 0;
+  if (!feed) return;
+  const items = music
+    ? (queueTab === 'next' ? [feed.next].filter(Boolean) : [...(feed.tracks || []), ...(feed.bsides || [])])
+    : (queueTab === 'next' ? feed.upcoming : feed.history);
+  for (const [index, item] of (items || []).entries()) {
+    const row = element('li');
+    const body = element('div');
+    const art = music ? item.coverUrl : item.id && '/art/' + encodeURIComponent(item.id) + '.jpg';
+    row.append(element('span', String(index+1).padStart(2,'0'), 'num'));
+    if (art) row.append(thumbnail(artwork(art)));
+    body.append(element('strong', item.title));
+    const credit = music ? item.artist : item.sourceLabel || item.type;
+    if (credit) body.append(element('small', credit));
+    row.append(body);
+    const duration = item.durationSec || item.totalDurationSec;
+    if (duration > 0) row.append(element('span', mmss(duration), 'num end'));
+    list.append(row);
+  }
+  if (!list.childElementCount) list.append(element('li', queueTab === 'next' ? 'Waiting for the next announcement.' : 'No items yet.', 'empty'));
+}
+function showDetails() {
+  const list = $('detail');
+  list.replaceChildren();
+  list.scrollTop = 0;
+  activeLine = -1;
+  if (!segment) return;
+  const notes = detailTab === 'lines';
+  function entry(name, text, portrait = false) {
+    if (!text && !name) return;
+    const row = element('li');
+    const slug = (name || '').split(' ')[0].toLowerCase();
+    if (portrait && portraits.has(slug)) row.append(thumbnail(portraits.get(slug)));
+    const body = element('div');
+    if (name) body.append(element('strong', name));
+    if (text) body.append(element('p', text));
+    row.append(body);
+    list.append(row);
+  }
+  if (music) {
+    if (notes) {
+      if (segment.style) entry('Sound', segment.style);
+      if (segment.backstory || segment.captionText) entry('Behind the track', segment.backstory || segment.captionText);
+      if (segment.lyricHighlight) entry('Lyric', segment.lyricHighlight);
+    } else {
+      entry(segment.artist, segment.creatorBio);
+      if (segment.origin) entry('Origin', segment.origin);
+    }
+  } else if (notes) {
+    for (const line of segment.lines || []) entry(line.name, line.text, true);
+  } else {
+    for (const host of segment.hosts || []) entry(host.name, host.role, true);
+  }
+  if (!list.childElementCount) list.append(element('li', music ? 'No notes for this track.' : 'No dialogue in this segment.', 'empty'));
+  tick();
+}
+function selectTab(button) {
+  const pane = button.getAttribute('aria-controls');
+  $('panels').dataset.pane = pane;
+  $(pane).setAttribute('aria-label', button.textContent);
+  if (pane === 'queue') { queueTab = button.id; showQueue(); }
+  else { detailTab = button.id; showDetails(); }
+  updateTabs();
+}
+function updateTabs() {
+  for (const button of document.querySelectorAll('.tab')) {
+    const visible = !mobile.matches || button.getAttribute('aria-controls') === $('panels').dataset.pane;
+    button.setAttribute('aria-pressed', String(visible && [queueTab, detailTab].includes(button.id)));
+  }
+}
+for (const button of document.querySelectorAll('.tab')) button.onclick = () => selectTab(button);
+mobile.addEventListener('change', updateTabs);
+
+function tick() {
+  $('clock').textContent = clock.format(new Date());
+  if (!segment) return;
+  const duration = segment.durationSec || 0;
+  const t = Math.min(duration, Math.max(0, elapsed + (performance.now() - anchor) / 1000));
+  $('elapsed').textContent = mmss(t);
+  $('fill').style.width = (duration ? 100 * t / duration : 0) + '%';
+  if (music || detailTab !== 'lines' || !segment.lines?.length) return;
+  const index = segment.lines.findLastIndex(line => line.startSec <= t);
+  const list = $('detail');
+  if (index === activeLine || !list.clientHeight) return;
+  list.children[activeLine]?.classList.remove('current');
+  activeLine = index;
+  const current = list.children[index];
+  if (current) {
+    current.classList.add('current');
+    list.scrollTop += current.getBoundingClientRect().top - list.getBoundingClientRect().top;
+  }
+}
+function signal(message, live = false) {
+  $('signal').textContent = message;
+  $('signal').classList.toggle('wait', !live);
+}
+function render(data, fetchedAt) {
+  feed = data;
+  segment = music ? data.now : data.nowPlaying;
+  $('count').textContent = data.channelListeners?.[music ? 'ch2' : 'ch1'] ?? '';
+  $('audience').hidden = !$('count').textContent;
+  const live = segment && (!music || (data.available && data.live));
+  signal(live ? 'On air' : 'Standby', live);
+  const title = segment?.title || 'NIX/FM';
+  $('title').textContent = title;
+  $('title').title = title;
+  $('title').className = title.length > 72 ? 'extended' : title.length > 30 ? 'long' : '';
+  const credit = music ? segment?.artist : segment?.subtitle;
+  $('credit').textContent = credit || '';
+  $('credit').title = credit || '';
+  const src = artwork(music ? segment?.coverUrl : segment?.artUrl);
+  if ($('cover').getAttribute('src') !== src) $('cover').src = src;
+  // The public talk feed has already compensated for the stream delay.
+  elapsed = Number(music ? segment?.elapsedSec : data.elapsedSec) || 0;
+  anchor = fetchedAt;
+  $('duration').textContent = mmss(segment?.durationSec || 0);
+  if (!segment) {
+    $('elapsed').textContent = '0:00';
+    $('fill').style.width = '0%';
+  }
+  const key = JSON.stringify([segment?.id, title, segment?.phase, data.next?.title, data.upcoming?.map(row => row.id)]);
+  if (key !== previousKey) {
+    previousKey = key;
+    showQueue();
+    showDetails();
+  }
+  tick();
+}
+async function refresh() {
+  clearTimeout(pollTimer);
+  request?.abort();
+  const current = request = new AbortController();
+  const timeout = setTimeout(() => current.abort(), 9000);
+  const start = performance.now();
+  try {
+    const response = await fetch(music ? '/api/ch2/state' : '/api/now-playing?ch=1', {
+      cache:'no-store', credentials:'omit', signal:current.signal
+    });
+    if (!response.ok) throw Error('Station update failed');
+    const data = await response.json();
+    if (request === current) render(data, (start + performance.now()) / 2);
+  } catch {
+    if (request === current) signal('Updating');
+  } finally {
+    clearTimeout(timeout);
+    if (request === current) pollTimer = setTimeout(refresh, document.hidden ? 30000 : 5000);
+  }
+}
+function channel(isMusic, updateURL = true) {
+  if (music === isMusic) return;
+  music = isMusic;
+  if (updateURL) history.replaceState(null, '', music ? '/v3?ch=2' : '/v3');
+  $('music').setAttribute('aria-pressed', String(music));
+  $('talk').setAttribute('aria-pressed', String(!music));
+  $('program').textContent = music ? 'CH 02 · Omarchy Radio' : 'CH 01 · Local AI Talk';
+  $('direct').href = music ? '/omarchy.mp3' : '/stream.mp3';
+  $('site').href = music ? '/omarchy' : '/';
+  $('recent').textContent = music ? 'Tracks' : 'Recent';
+  $('lines').textContent = music ? 'Notes' : 'Transcript';
+  $('hosts').textContent = music ? 'Artist' : 'Cast';
+  previousKey = null;
+  render({}, performance.now());
+  signal('Tuning in');
+  selectTab($('next'));
+  selectTab($('lines'));
+  refresh();
+  if (wanted) play();
+}
+
+// Honour the full site's audio ownership handshake, including older tabs.
+const owner = 'studio-' + Math.random().toString(36).slice(2) + Date.now();
+const bus = 'BroadcastChannel' in window ? new BroadcastChannel('nixfm-audio-owner') : null;
+let wanted = false, retry, attempt = 0;
+function claim() {
+  const message = {type:'claim', owner, ch:music ? 2 : 1, ts:Date.now()};
+  bus?.postMessage(message);
+  try { localStorage.setItem('nixfm_audio_owner', JSON.stringify(message)); } catch {}
+}
+function onClaim(data) {
+  if (wanted && data?.type === 'claim' && data.owner !== owner) stop();
+}
+if (bus) bus.onmessage = event => onClaim(event.data);
+window.addEventListener('storage', event => {
+  if (event.key === 'nixfm_audio_owner') {
+    try { onClaim(JSON.parse(event.newValue)); } catch {}
+  }
+});
+function label(text) {
+  $('playText').textContent = text;
+  $('playIcon').setAttribute('d', wanted ? 'M5 5h14v14H5z' : 'M5 3v18l16-9z');
+  $('play').setAttribute('aria-label', wanted ? 'Stop listening' : text);
+}
+function stop() {
+  wanted = false;
+  ++attempt;
+  clearTimeout(retry);
+  audio.pause();
+  audio.removeAttribute('src');
+  audio.load();
+  label('Play live');
+}
+function reconnect() {
+  if (!wanted) return;
+  clearTimeout(retry);
+  label('Retrying');
+  retry = setTimeout(play, 4000);
+}
+async function play() {
+  clearTimeout(retry);
+  wanted = true;
+  const id = ++attempt;
+  label('Tuning in');
+  audio.src = $('direct').href;
+  try {
+    await audio.play();
+    if (wanted && id === attempt) {
+      label('Stop');
+      claim();
+    }
+  } catch (error) {
+    if (id !== attempt) return;
+    if (error.name === 'NotAllowedError') stop();
+    else reconnect();
+  }
+}
+audio.onerror = audio.onended = reconnect;
+$('play').onclick = () => wanted ? stop() : play();
+$('volume').oninput = () => {
+  audio.volume = Number($('volume').value) / 100;
+  audio.muted = false;
+};
+$('mute').onclick = () => {
+  if (!audio.volume) audio.volume = 1;
+  else audio.muted = !audio.muted;
+};
+audio.onvolumechange = () => {
+  const silent = audio.muted || !audio.volume;
+  $('mute').setAttribute('aria-label', silent ? 'Unmute' : 'Mute');
+  $('sound').setAttribute('d', silent ? 'M16 9l6 6M22 9l-6 6' : 'M16 8q4 4 0 8M19 5q7 7 0 14');
+  $('volume').value = silent ? 0 : Math.round(audio.volume * 100);
+};
+$('share').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(location.href);
+    $('shareText').textContent = 'Copied';
+    setTimeout(() => { $('shareText').textContent = 'Copy link'; }, 1800);
+  } catch { window.prompt('Copy station link', location.href); }
+};
+$('music').onclick = () => channel(true);
+$('talk').onclick = () => channel(false);
+window.addEventListener('pagehide', stop);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+channel(new URLSearchParams(location.search).get('ch') === '2', false);
+setInterval(tick, 500);
+// Some segments (music bumpers, station IDs) have a speaker but no portrait.
+fetch('/api/v2/cast', {credentials:'omit'}).then(response => response.json()).then(({cast}) => {
+  for (const member of cast || []) {
+    if (/^\/v2\/cast\/[a-z0-9_-]+\.jpg$/.test(member.portraitUrl)) portraits.set(member.id, member.portraitUrl);
+  }
+  if (!music) showDetails();
+}).catch(() => { /* The transcript works without portraits. */ });
+</script>
+</body>
+</html>

@@ -4844,6 +4844,18 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       });
     }
 
+    // Standalone listener preview. Keep the default, TV and car routes intact.
+    if ((path === '/v3' || path === '/v3/') && (req.method === 'GET' || req.method === 'HEAD')) {
+      return new Response(Bun.file(join(PUBLIC_DIR, 'v3.html')), {
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Robots-Tag': 'noindex',
+          'X-NixFM-UI': 'studio-preview',
+        },
+      });
+    }
+
     if (path === '/widget' || path === '/widget.html') {
       return new Response(Bun.file(join(PUBLIC_DIR, 'widget.html')), {
         headers: {
