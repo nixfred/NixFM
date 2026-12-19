@@ -1351,9 +1351,8 @@ async function stitchSpokenMp3Inner(
   void setPipelineStage('mastering', 'Mastering broadcast audio to -16 LUFS stereo...');
 
   // Timeline mix with continuous ultra-subtle warm studio room tone (-57 dBFS) + natural conversational micro-overlaps!
-  // Room tone extends 0.20s past final syllable and fades smoothly to silence before BROADCAST_VOICE_MASTER_AF's 0.85s tail cushion,
-  // so incoming music bumpers NEVER clip a host's sign-off.
-  const bedDur = Math.max(0.5, totalDurationSec + 0.20);
+  // Use duration=longest so FFmpeg NEVER truncates a final host sentence if post-EQ turn length exceeds pre-EQ probe.
+  const bedDur = Math.max(0.5, totalDurationSec + 0.30);
   const bedFadeStart = Math.max(0, bedDur - 0.25);
   const ffmpegInputs: string[] = [
     '-f', 'lavfi', '-i', `anoisesrc=color=pink:r=24000:a=0.0014:d=${bedDur.toFixed(3)}`,
@@ -1374,7 +1373,7 @@ async function stitchSpokenMp3Inner(
   }
 
   filterParts.push(
-    `${mixInputs.join('')}amix=inputs=${mixInputs.length}:duration=first:dropout_transition=0:normalize=0,${BROADCAST_VOICE_MASTER_AF}[out]`,
+    `${mixInputs.join('')}amix=inputs=${mixInputs.length}:duration=longest:dropout_transition=0:normalize=0,${BROADCAST_VOICE_MASTER_AF}[out]`,
   );
   const filterScript = join(workDir, 'mix.ffm');
   await writeFile(filterScript, filterParts.join(';\n') + '\n');
