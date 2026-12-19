@@ -40,9 +40,6 @@ BEFORE_START="$(ssh "${SSH_OPTS[@]}" "${VM_HOST}" '
 ')"
 echo "==> Icecast stream_start BEFORE: ${BEFORE_START}"
 
-echo "==> Pausing ONLY nixfm-producer during Ep #1 priority render (Icecast2 & Liquidsoap untouched)"
-ssh "${SSH_OPTS[@]}" "${VM_HOST}" 'sudo systemctl stop nixfm-producer'
-
 echo "==> Updating NIXFM_ACTIVE_SEASON=${SEASON} in ${VM_HOST}:/etc/nixfm/env"
 ssh "${SSH_OPTS[@]}" "${VM_HOST}" "
   if grep -q '^NIXFM_ACTIVE_SEASON=' /etc/nixfm/env; then
@@ -53,26 +50,18 @@ ssh "${SSH_OPTS[@]}" "${VM_HOST}" "
   grep '^NIXFM_ACTIVE_SEASON=' /etc/nixfm/env
 "
 
-echo "==> Syncing code, data, public, scripts and restarting ONLY nixfm-web & nixfm-rgms"
+echo "==> Syncing code, data, public, scripts and archiving prior-season unplayed queue"
 rsync -az --checksum --exclude '__pycache__' "${ROOT_DIR}/src/" "${VM_HOST}:/opt/nixfm/app/src/" -e "ssh ${SSH_OPTS[*]}"
 rsync -az --checksum "${ROOT_DIR}/public/" "${VM_HOST}:/opt/nixfm/app/public/" -e "ssh ${SSH_OPTS[*]}"
 rsync -az --checksum "${ROOT_DIR}/data/" "${VM_HOST}:/opt/nixfm/app/data/" -e "ssh ${SSH_OPTS[*]}"
 rsync -az --checksum "${ROOT_DIR}/scripts/" "${VM_HOST}:/opt/nixfm/app/scripts/" -e "ssh ${SSH_OPTS[*]}"
 ssh "${SSH_OPTS[@]}" "${VM_HOST}" '
-  if systemctl list-unit-files nixfm-rgms.service | grep -q nixfm-rgms; then sudo systemctl restart nixfm-rgms; fi
-  sudo systemctl restart nixfm-web
   mkdir -p /var/lib/nixfm/queue-archive
   mv /var/lib/nixfm/queue/* /var/lib/nixfm/queue-archive/ 2>/dev/null || true
+  if systemctl list-unit-files nixfm-rgms.service | grep -q nixfm-rgms; then sudo systemctl restart nixfm-rgms; fi
+  sudo systemctl restart nixfm-web nixfm-producer
 '
-
-echo "==> Rendering Season ${SEASON} Premiere Opener (#1 -> PRIORITY) cleanly, then resuming nixfm-producer for #2..#10"
-ssh "${SSH_OPTS[@]}" "${VM_HOST}" '
-  set -euo pipefail
-  set -a && source /etc/nixfm/env && set +a
-  cd /opt/nixfm/app
-  /home/pi/.bun/bin/bun run src/producer.ts --launch-season-premiere --from=1 --to=1
-  sudo systemctl start nixfm-producer
-'
+echo "==> nixfm-producer restarted cleanly on Season ${SEASON}; strict 1..10 premiere lock will build Ep #1..#10 sequentially!"
 
 sleep 2
 AFTER_START="$(ssh "${SSH_OPTS[@]}" "${VM_HOST}" '
