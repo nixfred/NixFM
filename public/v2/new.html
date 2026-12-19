@@ -3719,8 +3719,8 @@
           <div class="poll-ask-body">
             <div class="poll-inline">
               <div class="poll-row-head">
-                <span>Vote Next Season (S3)</span>
-                <a class="poll-how-link" href="/space" target="_blank" rel="noopener noreferrer" title="See the live Season 2 Station NIX-1 500-segment blueprint showing how seasons are made">How S2 Is Made &#8599;</a>
+                <span id="pollRowTitle">Vote Next Season (S3)</span>
+                <a id="pollHowLink" class="poll-how-link" href="/space" target="_blank" rel="noopener noreferrer" title="See the live Season 2 Station NIX-1 500-segment blueprint showing how seasons are made">How S2 Is Made &#8599;</a>
               </div>
               <div id="pollOpts" class="poll-grid"></div>
             </div>
@@ -5164,9 +5164,14 @@
             if (so && so.active && Number(so.totalScripts) > 0) {
               const aired = Math.max(1, Number(so.airedCount) || 0);
               const total = Number(so.totalScripts) || 500;
-              const cyc = Number(so.orbitCycle) || 1;
-              el.seasonProgressLabel.textContent = cyc > 1 ? `S2 C${cyc} · ${aired}/${total}` : `S2 · ${aired}/${total}`;
-              el.seasonProgressBadge.title = `Season 2 · ${so.stationName || 'STATION NIX-1'} (${aired} of ${total} segments aired, Orbit Cycle ${cyc}) — click to see how Season 2 is made`;
+              const cyc = Number(so.patrolCycle || so.orbitCycle) || 1;
+              const sNum = Number(so.season) || 2;
+              const badge = so.badgePrefix || `S${sNum}`;
+              const cycLabel = so.cycleLabel || (sNum === 3 ? 'Patrol Cycle' : 'Orbit Cycle');
+              const bpPath = so.blueprintPath || (sNum === 3 ? '/sub' : '/space');
+              el.seasonProgressLabel.textContent = cyc > 1 ? `${badge} C${cyc} · ${aired}/${total}` : `${badge} · ${aired}/${total}`;
+              el.seasonProgressBadge.href = bpPath;
+              el.seasonProgressBadge.title = `Season ${sNum} · ${so.stationName || 'STATION NIX-1'} (${aired} of ${total} segments aired, ${cycLabel} ${cyc}) — click to see how Season ${sNum} is made`;
               el.seasonProgressBadge.style.display = 'inline-flex';
             } else {
               el.seasonProgressBadge.style.display = 'none';
@@ -5469,6 +5474,15 @@
         if (!poll || !Array.isArray(poll.options)) return;
         const tot = Number(poll.totalVotes || 0);
         el.pollTotal.textContent = `${tot} vote${tot === 1 ? '' : 's'}`;
+        const pollRowTitle = document.getElementById('pollRowTitle');
+        const pollHowLink = document.getElementById('pollHowLink');
+        if (pollRowTitle && poll.seasonTarget) {
+          pollRowTitle.textContent = `Vote Next Season (S${poll.seasonTarget})`;
+        }
+        if (pollHowLink && poll.howItsMadeUrl && poll.howItsMadeLabel) {
+          pollHowLink.href = poll.howItsMadeUrl;
+          pollHowLink.textContent = `${poll.howItsMadeLabel} \u2197`;
+        }
         el.pollOpts.textContent = '';
         const isSeasonPoll = Boolean(poll.seasonTarget);
         poll.options.forEach(opt => {
@@ -5795,9 +5809,17 @@
         let wireLead = 'STREAM:';
         let wireBody = 'SHARED ICECAST CH 01 + CH 02 · LOCAL AI ON HEX (128GB)';
         if (so?.active && so?.clock?.sector) {
-          wireLead = 'STATION NIX-1:';
-          const sunTag = so.clock.isEclipse ? 'ECLIPSE' : `SUNRISE #${so.clock.sunriseNumberToday}/16`;
-          wireBody = `IN ORBIT OVER ${String(so.clock.sector.region || 'LEO').toUpperCase()} (${so.clock.altitudeMiles} MI · ${Number(so.clock.velocityMph || 17500).toLocaleString()} MPH · ${sunTag}) · ${so.airedCount}/${so.totalScripts} EPISODES`;
+          if (Number(so.season) === 3) {
+            wireLead = so.wireLead || 'NIX-DEEP 1:';
+            const subPhase = so.clock.isSilentRunning ? 'SILENT RUNNING' : `PATROL #${so.clock.patrolNumberToday || 1}/16`;
+            const depthTxt = Number(so.clock.depthFeet || 11000).toLocaleString();
+            const psiTxt = Number(so.clock.pressurePsi || 4895).toLocaleString();
+            wireBody = `SUBMERGED IN ${String(so.clock.sector.name || 'ATLANTIC TRENCH').toUpperCase()} (-${depthTxt} FT · ${psiTxt} PSI · ${subPhase}) · ${so.airedCount}/${so.totalScripts} EPISODES`;
+          } else {
+            wireLead = so.wireLead || 'STATION NIX-1:';
+            const sunTag = so.clock.isEclipse ? 'ECLIPSE' : `SUNRISE #${so.clock.sunriseNumberToday}/16`;
+            wireBody = `IN ORBIT OVER ${String(so.clock.sector.region || 'LEO').toUpperCase()} (${so.clock.altitudeMiles} MI · ${Number(so.clock.velocityMph || 17500).toLocaleString()} MPH · ${sunTag}) · ${so.airedCount}/${so.totalScripts} EPISODES`;
+          }
         } else if (cs?.active && cs?.port) {
           wireLead = 'SS OMARCHY:';
           wireBody = `${cs.port.city.toUpperCase()} (${cs.port.weather?.tempF ?? '--'}°F ${String(cs.port.weather?.condition || '').toUpperCase()}) · ${String(cs.port.localTime || '').replace(/\s+local time.*$/i, '').toUpperCase()} · ${cs.airedCount}/${cs.totalScripts} SCRIPTS`;

@@ -9,6 +9,7 @@
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fetchSourceGraphic } from './source-art.ts';
+import { getActiveSeasonNumber } from './season-engine.ts';
 
 export function bumperCoverId(order: number): string {
   const n = Number.isFinite(order) && order >= 1 ? Math.floor(order) : 1;
@@ -32,7 +33,7 @@ export interface SegmentArtRequest {
   sourceUrl?: string;
   landmarkName?: string;
   hosts?: string[];
-  kind?: 'talk' | 'street' | 'qa' | 'takeover' | 'deepdive' | 'larry' | 'cruise' | 'station';
+  kind?: 'talk' | 'street' | 'qa' | 'takeover' | 'deepdive' | 'larry' | 'cruise' | 'station' | 'sub';
 }
 
 export interface SegmentArtResult {
@@ -46,12 +47,14 @@ export interface SegmentArtResult {
 
 const MOSS_URL = (process.env.MOSS_URL || 'http://10.0.0.201:7860').replace(/\/+$/, '');
 const MOSS_MODEL = process.env.MOSS_MODEL || '/opt/moss-image/models/MOSS-Image-SFT';
+export function isSubmarineArtThemeActive(env: Record<string, string | undefined> = process.env): boolean {
+  return getActiveSeasonNumber(env) === 3;
+}
 export function isSpaceStationArtThemeActive(env: Record<string, string | undefined> = process.env): boolean {
-  const v = String(env.NIX_STATION_SEASON2 ?? '1').trim().toLowerCase();
-  return v !== '0' && v !== 'false' && v !== 'off' && v !== 'no';
+  return getActiveSeasonNumber(env) === 2;
 }
 export function isCruiseArtThemeActive(env: Record<string, string | undefined> = process.env): boolean {
-  if (isSpaceStationArtThemeActive(env)) return false;
+  if (isSubmarineArtThemeActive(env) || isSpaceStationArtThemeActive(env)) return false;
   const v = String(env.OMARCHY_CRUISE_THEME ?? '1').trim().toLowerCase();
   return v !== '0' && v !== 'false' && v !== 'off' && v !== 'no';
 }
@@ -60,12 +63,14 @@ export function shouldScrapeSourceArt(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
   if (!req.sourceUrl) return false;
-  if (req.kind === 'cruise' || req.kind === 'station') return false;
-  if (isSpaceStationArtThemeActive(env)) return false;
+  if (req.kind === 'cruise' || req.kind === 'station' || req.kind === 'sub') return false;
+  if (isSubmarineArtThemeActive(env) || isSpaceStationArtThemeActive(env)) return false;
   return true;
 }
 const BASE_ART_STYLE_SUFFIX =
   'optimistic near-future cyberpunk editorial illustration, object and environment focal composition, strictly no people, no human faces, no portraits, clean atmospheric realism, deep obsidian slate shadows, warm broadcast console amber key lighting, electric emerald-mint and cyber-teal rim light, crisp focal silhouette, ultra detailed, no text, no letters, no watermarks, no UI chrome';
+const SUBMARINE_OVERTONE_SUFFIX =
+  'cinematic 16:9 deep-sea industrial sci-fi photography and editorial illustration set two miles beneath the Atlantic aboard weathered 1986 Cold-War research submarine NIX-DEEP 1, rich abyssal lighting and depth of field, ultra detailed, strictly no people, no divers, no sailors, no human faces, no portraits, no hands, no space stations, no astronauts, no cruise ships, no text, no letters, no watermarks, no UI chrome';
 const SPACE_STATION_OVERTONE_SUFFIX =
   'cinematic 16:9 sci-fi space photography and editorial illustration set in low Earth orbit around weathered 1998 future-ghetto Station NIX-1, rich varied lighting and depth of field, ultra detailed, strictly no people, no astronauts, no human faces, no portraits, no hands, no wooden decks, no boats, no text, no letters, no watermarks, no UI chrome';
 const CRUISE_OVERTONE_SUFFIX =
@@ -176,7 +181,110 @@ export function pickOrbitalCameraShot(segmentId: string): { id: string; scene: s
   }
   return ORBITAL_CAMERA_SHOTS[Math.abs(h) % ORBITAL_CAMERA_SHOTS.length]!;
 }
+// 16 radically distinct abyssal submarine locations, camera angles, and color palettes for Season 3 (NIX-DEEP 1)
+export const SUBMARINE_CAMERA_SHOTS: readonly { id: string; scene: string; palette: string }[] = [
+  {
+    id: 'exterior-abyssal-hull',
+    scene: 'Dramatic wide exterior underwater photograph in pitch-black deep Atlantic waters showing a weathered 1986 olive-drab titanium research submarine cruising past a glowing seabed fiber-optic trunk cable with twin emerald floodlights slicing through bioluminescent plankton',
+    palette: 'electric emerald sonar beams, deep obsidian abyssal blue, warm amber hull marker strobes',
+  },
+  {
+    id: 'conning-sonar-crt',
+    scene: 'Asymmetric close-up inside a riveted steel submarine conning tower across a glowing green phosphor CRT radar scope, brass depth needle gauges, bolted broadcast faders, and suspended studio microphones under warm red-amber instrument lamps',
+    palette: 'phosphor CRT emerald, warm vintage brass amber, dark gunmetal steel',
+  },
+  {
+    id: 'sea-chest-mineral-oil',
+    scene: 'Industrial macro close-up of a matte-black bare-metal local AI compute rack submerged inside a crystal-clear mineral-oil immersion bath bolted straight against frosted 4-degree Celsius titanium submarine hull ribs with glowing optical cooling pipes',
+    palette: 'glacial cyan coolant shimmer, crisp emerald compute LEDs, brushed cold titanium',
+  },
+  {
+    id: 'torpedo-tube-4-vault',
+    scene: 'Dramatic low-angle corridor shot inside a converted 1986 submarine torpedo room: heavy gleaming brass breech door on Torpedo Tube 4 retrofitted with a glowing emerald hardware security key scanner and a neon-striped waterproof telemetry buoy ready to launch',
+    palette: 'burnished brass, hazard amber-black striping, electric emerald security glow',
+  },
+  {
+    id: 'ballast-synth-cavern',
+    scene: 'Atmospheric cylindrical riveted steel ballast cavern partially flooded with dark shimmering teal seawater reflecting tilted retro analog synthesizers, glowing audio spectrum bars, and heavy braided studio patch cables',
+    palette: 'deep neon-magenta, rich analog amber, glowing abyssal teal water reflections',
+  },
+  {
+    id: 'hydrothermal-vent-flyby',
+    scene: 'Epic exterior deep-sea wide shot of the weathered research submarine gliding cautiously past towering black-smoker hydrothermal chimneys glowing faintly with volcanic orange fissures on the dark ocean floor',
+    palette: 'volcanic molten amber against ink-black abyssal sapphire and cool cyan sonar light',
+  },
+  {
+    id: 'periscope-moonlit-waves',
+    scene: 'Dramatic split-surface photograph of a brass-and-steel submarine optical periscope breaking through choppy moonlit Atlantic swells with distant silhouette of a tiny wooden Starlink relay barge bobbing under storm clouds',
+    palette: 'silver moonlight, stormy slate indigo waves, tiny warm amber barge lantern',
+  },
+  {
+    id: 'repeater-1994-seafloor',
+    scene: 'Moody close-up on the silty dark abyssal plain illuminated by a single focused spotlight revealing a barnacle-crusted 1994 titanium transatlantic cable repeater canister pulsing three tiny emerald-amber optical ticks',
+    palette: 'noir ocean-floor slate, eerie emerald pulse, burnished copper cable armor',
+  },
+  {
+    id: 'galley-oled-rivets',
+    scene: 'Tight editorial interior of a narrow riveted 1986 olive-drab submarine galley and workstation where ultra-crisp frameless emerald OLED monitors sit bolted beside brass steam valves and glistening condensation droplets',
+    palette: 'vintage olive steel, razor-sharp emerald display glow, warm tungsten galley lamp',
+  },
+  {
+    id: 'escape-trunk-airlock',
+    scene: 'Architectural vertical perspective looking up into a cylindrical steel submarine aft escape trunk with heavy circular locking lugs, yellow pressure gauges, and a glowing overhead hatch glass peering into deep blue ocean',
+    palette: 'dramatic amber decompression light, cold steel shadows, deep cobalt viewport',
+  },
+  {
+    id: 'giant-squid-viewport',
+    scene: 'Cinematic interior look through a thick circular reinforced quartz submarine viewport out into swirling bioluminescent cyan deep-sea water where a colossal shadowy tentacle silhouette drifts past the emerald external optics',
+    palette: 'luminous bioluminescent cyan, deep trench indigo, warm red-amber cabin rim light',
+  },
+  {
+    id: 'hydrophone-reel-locker',
+    scene: 'Close-up editorial still-life inside the aft acoustic listening bay: spinning metallic reel-to-reel hydrophone tape decks, glowing green oscilloscope sonar waterfalls, coiled braided copper patch cords, and heavy analog switches',
+    palette: 'warm vacuum-tube amber, phosphor oscilloscope green, dark matte aluminum',
+  },
+  {
+    id: 'battery-compartment-bus',
+    scene: 'Industrial sci-fi perspective down the lower submarine diesel-electric battery compartment packed with massive modular power cells, thick braided copper high-current busbars, and backlit analog voltmeters',
+    palette: 'industrial burnt-copper, cyan telemetry accents, deep gunmetal shadow',
+  },
+  {
+    id: 'whale-silhouette-trench',
+    scene: 'Wide atmospheric underwater shot from 80 meters behind the submarine propeller shroud as a graceful distant pod of humpback whale silhouettes glides through shafts of turquoise abyssal sonar light',
+    palette: 'serene deep oceanic turquoise, moody cobalt abyss, soft silver acoustic shimmer',
+  },
+  {
+    id: 'workbench-subsea-splicer',
+    scene: 'Overhead editorial still-life on a bolted submarine electronics workbench: armored subsea fiber-optic splice tray, precision titanium calipers, waterproof orange crimping tool, and glowing green optical continuity meter',
+    palette: 'warm brass bench lamp, crisp emerald fiber glow, industrial slate steel',
+  },
+  {
+    id: 'azores-barge-tether',
+    scene: 'Atmospheric twilight shot from underwater looking upward at the sunlit churning wave ceiling where a glowing fiber-optic umbilical cable snakes down from a tiny bobbing wooden relay barge silhouette above',
+    palette: 'luminous surface cyan shafts, glowing emerald tether line, deep abyssal indigo below',
+  },
+] as const;
+
+export function pickSubmarineCameraShot(segmentId: string): { id: string; scene: string; palette: string } {
+  const seqMatch = /^0*(\d+)-/.exec(String(segmentId || ''));
+  if (seqMatch?.[1]) {
+    const seqNum = Number.parseInt(seqMatch[1], 10);
+    if (Number.isFinite(seqNum)) {
+      const step = Math.floor(seqNum / 2) + (seqNum % 2);
+      return SUBMARINE_CAMERA_SHOTS[Math.abs(step) % SUBMARINE_CAMERA_SHOTS.length]!;
+    }
+  }
+  let h = 2166136261;
+  const s = String(segmentId || 'nd1');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return SUBMARINE_CAMERA_SHOTS[Math.abs(h) % SUBMARINE_CAMERA_SHOTS.length]!;
+}
+
 export function activeArtStyleSuffix(env: Record<string, string | undefined> = process.env): string {
+  if (isSubmarineArtThemeActive(env)) return SUBMARINE_OVERTONE_SUFFIX;
   if (isSpaceStationArtThemeActive(env)) return SPACE_STATION_OVERTONE_SUFFIX;
   return isCruiseArtThemeActive(env) ? CRUISE_OVERTONE_SUFFIX : BASE_ART_STYLE_SUFFIX;
 }
@@ -391,6 +499,18 @@ export function buildDeterministicPrompt(
 ): string {
   const t = `${req.title} ${req.subtitle || ''} ${req.topicSummary || ''}`.toLowerCase();
   const styleSuffix = activeArtStyleSuffix(env);
+
+  if (req.kind === 'sub' || isSubmarineArtThemeActive(env)) {
+    const shot = pickSubmarineCameraShot(req.segmentId || req.title);
+    const topicCue =
+      req.title
+        .replace(/^With Fred Nix:\s*/i, '')
+        .replace(/^(?:Omarchy News|Tech News|Hacker News)\s*(?:\([^)]+\))?\s*:\s*/i, '')
+        .replace(/#\d+/g, '')
+        .trim()
+        .slice(0, 90);
+    return `${shot.scene}, subtle visual hardware nod to ${topicCue || 'deep-sea bare-metal Linux engineering'}, color palette: ${shot.palette}, ${styleSuffix}`;
+  }
 
   if (req.kind === 'station' || isSpaceStationArtThemeActive(env)) {
     const shot = pickOrbitalCameraShot(req.segmentId || req.title);

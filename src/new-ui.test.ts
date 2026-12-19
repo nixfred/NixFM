@@ -275,14 +275,19 @@ describe('NIX/FM /new Broadcast Transmission Monitor preview', () => {
     expect(html).toContain('if (activeBottom > targetTop + paneH - 12)');
 
     // 4. OpenGraph / X sharesheet card injects right after </title> (well inside Twitterbot's 64 KB cap!)
-    expect(serverSrc).toContain('/v2/og-station-nix1.jpg?v=');
+    const seasonEngineSrc = readFileSync(join(import.meta.dir, 'season-engine.ts'), 'utf8');
+    expect(serverSrc).toContain('activeSeasonMeta.ogImagePath');
+    expect(seasonEngineSrc).toContain('/v2/og-station-nix1.jpg');
+    expect(seasonEngineSrc).toContain('/v2/og-nix-deep-1.jpg');
     expect(serverSrc).toContain('html.replace(/<\\/title>/i');
     expect(Buffer.byteLength(html.slice(0, html.indexOf('</title>')), 'utf8')).toBeLessThan(2048);
 
-    // 5. Next Season (Season 3) public vote + links to /sub, /train, /vault and How S2 Is Made (/space)
+    // 5. Next Season public vote + links to /sub, /train, /vault, /polar and How-Its-Made blueprint
     expect(serverSrc).toContain("path === '/api/season-poll'");
     expect(serverSrc).toContain("path === '/api/season-vote'");
-    expect(serverSrc).toContain('SEASON_POLL_CANDIDATES');
+    expect(serverSrc).toContain('getActiveSeasonPollCandidates');
+    expect(seasonEngineSrc).toContain('SEASON_3_POLL_CANDIDATES');
+    expect(seasonEngineSrc).toContain('SEASON_4_POLL_CANDIDATES');
     expect(serverSrc).toContain('renderSeasonDeckBallotHtml');
     expect(html).toContain('Vote Next Season (S3)');
     expect(html).toContain('href="/space"');

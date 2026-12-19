@@ -111,6 +111,12 @@ import {
   type NixStationDeps,
 } from './nix-station.ts';
 import {
+  buildNixDeepSegment,
+  isNixDeepSeason3Enabled,
+  NixDeepScheduler,
+  type NixDeepDeps,
+} from './nix-deep.ts';
+import {
   FRED_CREW_HOST_INFO,
   FRED_CREW_PERSONA_BLOCK,
   FredCrewScheduler,
@@ -3602,6 +3608,8 @@ async function main() {
 
   const nixStationScheduler = new NixStationScheduler(STATE_DIR);
   await nixStationScheduler.load();
+  const nixDeepScheduler = new NixDeepScheduler(STATE_DIR);
+  await nixDeepScheduler.load();
   let cachedLiveGeoCities: string[] = [];
   const refreshLiveGeoCities = async (): Promise<void> => {
     try {
@@ -3650,6 +3658,22 @@ async function main() {
       }).catch(() => null);
       return Boolean(bmRes?.ok);
     },
+  };
+
+  const nixDeepDeps: NixDeepDeps = {
+    stateDir: STATE_DIR,
+    queueDir: QUEUE_DIR,
+    tmpDir: TMP_DIR,
+    larryVoice: LARRY_GUEST_VOICE,
+    artEngine,
+    ollamaChat,
+    synthesizeTurn,
+    probeDuration,
+    runCmd,
+    fetchOmarchyNewsBrief: nixStationDeps.fetchOmarchyNewsBrief,
+    getLiveListenerCities: nixStationDeps.getLiveListenerCities,
+    fredCrewScheduler,
+    autoSaveToLibrary: nixStationDeps.autoSaveToLibrary,
   };
 
   if (isTestWave1) {
@@ -3845,28 +3869,38 @@ async function main() {
     return;
   }
 
-  // One-shot trigger: render the 10-episode Station NIX-1 Season 2 Grand Launch Pack (NX-001..NX-010)
-  // in exact sequential order, queuing NX-001..NX-005 as top priority for immediate sequential playout
-  // and NX-006..NX-010 right behind in QUEUE_DIR, while auto-saving ALL 10 permanently to /library!
-  if (process.argv.includes('--launch-station-premiere')) {
+  // Generic one-shot Season Premiere launcher (--launch-season-premiere or legacy --launch-station-premiere):
+  // Renders Episodes 1..10 of the active season (Season 3 ND-001..010 or Season 2 NX-001..010) strictly
+  // in sequential order, putting Ep 1 in PRIORITY_DIR and Ep 2..10 right behind in QUEUE_DIR!
+  if (process.argv.includes('--launch-season-premiere') || process.argv.includes('--launch-station-premiere')) {
     const startArg = process.argv.find((a) => a.startsWith('--from='));
     const endArg = process.argv.find((a) => a.startsWith('--to='));
     const fromEp = startArg ? Math.max(1, Math.min(10, Number(startArg.slice('--from='.length)) || 1)) : 1;
     const toEp = endArg ? Math.max(fromEp, Math.min(10, Number(endArg.slice('--to='.length)) || 10)) : 10;
-    console.log(`[nix-station] Launching Season 2 Premiere Pack (NX-${String(fromEp).padStart(3, '0')}..NX-${String(toEp).padStart(3, '0')})!`);
+    const useSeason3 = isNixDeepSeason3Enabled() && !process.argv.includes('--launch-station-premiere');
+    const codePrefix = useSeason3 ? 'ND' : 'NX';
+    console.log(
+      `[${useSeason3 ? 'nix-deep' : 'nix-station'}] Launching Season ${useSeason3 ? 3 : 2} Premiere Pack (${codePrefix}-${String(fromEp).padStart(3, '0')}..${codePrefix}-${String(toEp).padStart(3, '0')})!`,
+    );
     for (let epNum = fromEp; epNum <= toEp; epNum++) {
       await refreshLiveGeoCities();
       const seqNow = await nextSeq();
       await saveSeq(seqNow);
       const isFirstOpener = epNum === 1;
-      const meta = await buildNixStationSegment(seqNow, nixStationScheduler, nixStationDeps, {
-        outDir: isFirstOpener ? PRIORITY_DIR : QUEUE_DIR,
-        forceEpisodeNum: epNum,
-        idPrefix: isFirstOpener ? '000001' : undefined,
-      });
+      const meta = useSeason3
+        ? await buildNixDeepSegment(seqNow, nixDeepScheduler, nixDeepDeps, {
+            outDir: isFirstOpener ? PRIORITY_DIR : QUEUE_DIR,
+            forceEpisodeNum: epNum,
+            idPrefix: isFirstOpener ? '000001' : undefined,
+          })
+        : await buildNixStationSegment(seqNow, nixStationScheduler, nixStationDeps, {
+            outDir: isFirstOpener ? PRIORITY_DIR : QUEUE_DIR,
+            forceEpisodeNum: epNum,
+            idPrefix: isFirstOpener ? '000001' : undefined,
+          });
       ingestSegmentToRgms(meta);
       console.log(
-        `[nix-station-launch] ${epNum}/${toEp} READY: ${meta.id} (${meta.durationSec.toFixed(1)}s) -> ${isFirstOpener ? 'PRIORITY' : 'QUEUE'} | "${meta.title}"`,
+        `[season-launch] ${epNum}/${toEp} READY: ${meta.id} (${meta.durationSec.toFixed(1)}s) -> ${isFirstOpener ? 'PRIORITY' : 'QUEUE'} | "${meta.title}"`,
       );
       if (epNum < toEp) {
         const bSeq = await nextSeq();
@@ -4241,12 +4275,10 @@ async function main() {
           }
         }
 
-        // 1. SEASON 2 STATION NIX-1 ORBITAL MODE (default ON; supersedes SS Omarchy Cruise cleanly!)
-        //    Runs all 500 future-ghetto orbital episodes back-to-back (NX-001..010 hand-written premiere
-        //    strictly sequential + saved to Library, then NX-011..500 with live Omarchy/AI news &
-        //    90-min global listener flyovers, looping Orbit Cycle 2+ forever!).
-        const stationSeason2 = isNixStationSeason2Enabled();
-        const all200CruiseOnly = stationSeason2 || isOmarchyCruiseAll200Mode();
+        // 1. ACTIVE SEASON ENGINE (Season 3 NIX-DEEP 1 Submarine or Season 2 STATION NIX-1 Orbital)
+        const subSeason3 = isNixDeepSeason3Enabled();
+        const stationSeason2 = !subSeason3 && isNixStationSeason2Enabled();
+        const all200CruiseOnly = subSeason3 || stationSeason2 || isOmarchyCruiseAll200Mode();
         const pollWinner = await consumeTopicPollWinner();
         const runDeepDiveNow = !all200CruiseOnly && !pollWinner && (await deepDiveScheduler.isDueFresh());
         const runStreetAtlNow = !all200CruiseOnly && !pollWinner && !runDeepDiveNow && streetAtlScheduler.isDue();
@@ -4430,14 +4462,16 @@ async function main() {
           await saveSeq(seq);
           try {
             await refreshLiveGeoCities();
-            const seasonMeta = stationSeason2
-              ? await buildNixStationSegment(seq, nixStationScheduler, nixStationDeps)
-              : await buildOmarchyCruiseSegment(seq, omarchyCruiseScheduler, omarchyCruiseDeps);
+            const seasonMeta = subSeason3
+              ? await buildNixDeepSegment(seq, nixDeepScheduler, nixDeepDeps)
+              : stationSeason2
+                ? await buildNixStationSegment(seq, nixStationScheduler, nixStationDeps)
+                : await buildOmarchyCruiseSegment(seq, omarchyCruiseScheduler, omarchyCruiseDeps);
             ingestSegmentToRgms(seasonMeta);
             await loreJournal
               .record(
                 seasonMeta.hosts.map((h) => h.name),
-                `${stationSeason2 ? 'Station NIX-1 (Orbit)' : 'Omarchy World Cruise'}: ${seasonMeta.title} (${seasonMeta.subtitle})`,
+                `${subSeason3 ? 'NIX-DEEP 1 (Submarine)' : stationSeason2 ? 'Station NIX-1 (Orbit)' : 'Omarchy World Cruise'}: ${seasonMeta.title} (${seasonMeta.subtitle})`,
               )
               .catch(() => {});
             await takeoverScheduler.recordNormalTalk();

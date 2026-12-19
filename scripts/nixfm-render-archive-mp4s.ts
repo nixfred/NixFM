@@ -44,21 +44,23 @@ export interface RenderJob {
   title: string;
 }
 
-const SEASON2_CODE_RE = /(?:^|[-_])station-nx-(\d{3})(?:[-_.]|$)/i;
+const SEASON2_CODE_RE = /(?:^|[-_])(?:station-nx|sub-nd)-(\d{3})(?:[-_.]|$)/i;
 const SAFE_SLUG_RE = /[^a-z0-9]+/g;
 
 export function extractSeason2Code(nameOrId: string): string | null {
-  const m = SEASON2_CODE_RE.exec(String(nameOrId || ''));
+  const s = String(nameOrId || '');
+  const m = SEASON2_CODE_RE.exec(s);
   if (!m) return null;
   const n = Number(m[1]);
   if (!Number.isFinite(n) || n < 1 || n > 999) return null;
-  return `NX-${String(n).padStart(3, '0')}`;
+  const prefix = /sub-nd-/i.test(s) ? 'ND' : 'NX';
+  return `${prefix}-${String(n).padStart(3, '0')}`;
 }
 
 export function buildSeason2Mp4Filename(code: string, title: string): string {
   const cleanCode = code.toUpperCase();
   const stripped = String(title || '')
-    .replace(/^SEASON\s*2\s*PREMIERE\s*\(Part\s*\d+\/\d+\)\s*:\s*/i, '')
+    .replace(/^SEASON\s*\d+\s*PREMIERE\s*\(Part\s*\d+\/\d+\)\s*:\s*/i, '')
     .trim();
   const slug = stripped
     .toLowerCase()
@@ -66,7 +68,8 @@ export function buildSeason2Mp4Filename(code: string, title: string): string {
     .replace(/^-+|-+$/g, '')
     .slice(0, 64)
     .replace(/-+$/, '');
-  return `${cleanCode}-${slug || 'station-nix1'}.mp4`;
+  const fallbackSlug = cleanCode.startsWith('ND-') ? 'nix-deep-1' : 'station-nix1';
+  return `${cleanCode}-${slug || fallbackSlug}.mp4`;
 }
 
 export async function getFreeSpaceGb(dirPath: string): Promise<number> {

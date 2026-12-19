@@ -12,6 +12,11 @@ import {
   isNixStationSeason2Enabled,
   readLiveStationPublicStatus,
 } from './nix-station.ts';
+import {
+  buildLiveSubUndertonePrompt,
+  isNixDeepSeason3Enabled,
+  readLiveSubPublicStatus,
+} from './nix-deep.ts';
 import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
 import type { HostInfo, SegmentMeta, TranscriptLine } from './producer.ts';
 import type { SegmentArtRequest, SegmentArtResult } from './segment-art.ts';
@@ -177,16 +182,22 @@ export async function buildStationIdSegment(
   const forecastAirDate = new Date(
     Date.now() + Math.max((Number(deps.timeOffsetMin) || 0) * 60, 28) * 1000 + 8_000,
   );
-  const stationActive = isNixStationSeason2Enabled();
+  const subActive = isNixDeepSeason3Enabled();
+  const subStatus = subActive
+    ? await readLiveSubPublicStatus(deps.stateDir, [], forecastAirDate).catch(() => null)
+    : null;
+  const stationActive = !subActive && isNixStationSeason2Enabled();
   const stationStatus = stationActive
     ? await readLiveStationPublicStatus(deps.stateDir, forecastAirDate).catch(() => null)
     : null;
-  const cruiseActive = !stationActive && isOmarchyCruiseEnabled();
+  const cruiseActive = !subActive && !stationActive && isOmarchyCruiseEnabled();
   const cruiseStatus = cruiseActive
     ? await readLiveCruisePublicStatus(deps.stateDir, forecastAirDate).catch(() => null)
     : null;
-  const weather = stationActive || cruiseActive ? null : await fetchAtlantaWeather();
-  const cruiseUndertone = stationActive
+  const weather = subActive || stationActive || cruiseActive ? null : await fetchAtlantaWeather();
+  const cruiseUndertone = subActive && subStatus
+    ? buildLiveSubUndertonePrompt(subStatus)
+    : stationActive
     ? await buildLiveStationUndertonePrompt(deps.stateDir, {
         now: forecastAirDate,
         segmentKind: 'station-id',
@@ -196,7 +207,16 @@ export async function buildStationIdSegment(
         segmentKind: 'station-id',
       }).catch(() => '');
 
-  const system = stationActive && stationStatus
+  const system = subActive && subStatus
+    ? `You are writing a crisp, ultra-cool 12-to-18-second Top-of-the-Hour FM Station ID for NIX/FM (NixFM.com) broadcasting 100% from two miles beneath the ocean aboard 1986 research submarine NIX-DEEP 1!
+Write 2 to 3 punchy spoken sentences (35 to 55 words total) read by one confident FM voice.
+MUST include:
+1. Open directly with "Live from two miles beneath the Atlantic aboard NIX Deep One in ${subStatus.clock.sector.name}..."!
+2. Mention depth (${subStatus.clock.depthFeet.toLocaleString()} feet down, ${subStatus.clock.waterTempC} degree ocean cooling for hex) and salty Larry keeping watch topside on the Azores Starlink barge.
+3. Station callout: NIX/FM at NixFM.com (nonstop Omarchy, Linux, and zero-cloud local AI radio across 500 submarine episodes).
+4. NEVER mention Low Earth Orbit, Station NIX-1, cruise ships, or an Atlanta studio! Output plain spoken text only. No markdown, no labels, no stage directions, no quotes.
+${cruiseUndertone}`
+    : stationActive && stationStatus
     ? `You are writing a crisp, ultra-cool 12-to-18-second Top-of-the-Hour FM Station ID for NIX/FM (NixFM.com) broadcasting 100% from Low Earth Orbit aboard future-ghetto Station NIX-1!
 Write 2 to 3 punchy spoken sentences (35 to 55 words total) read by one confident FM voice.
 MUST include:
@@ -223,7 +243,16 @@ MUST include:
 4. Keep it sleek, modern cyberpunk FM radio — zero cheesy radio clichés, zero "wild"/"terrifying"/"insane".
 ${cruiseUndertone ? `${cruiseUndertone}\n` : ''}Output plain spoken text only. No markdown, no labels, no stage directions, no quotes.`;
 
-  const user = stationActive && stationStatus
+  const user = subActive && subStatus
+    ? `${buildCanonicalFactAnchor()}
+
+SUBSEA ZONE: ${subStatus.clock.sector.name} (${subStatus.clock.sector.relay})
+DEPTH & PHASE: -${subStatus.clock.depthFeet.toLocaleString()} ft (${subStatus.clock.pressurePsi.toLocaleString()} PSI) | ${subStatus.clock.phaseLabel}
+EPISODE PROGRESS: NIX-DEEP 1 Episode ${subStatus.airedCount}/${subStatus.totalScripts} (Patrol Cycle ${subStatus.patrolCycle})
+UPCOMING EVENT NOTE: ${timeInfo.sundaySpaceNote || 'none'}
+
+Write the crisp 12-to-18-second NIX-DEEP 1 Submarine Station ID now (NO orbit, NO cruise ship, NO Atlanta studio!).`
+    : stationActive && stationStatus
     ? `${buildCanonicalFactAnchor()}
 
 ORBITAL SECTOR: ${stationStatus.clock.sector.region} (${stationStatus.clock.sector.relay})
@@ -253,7 +282,9 @@ Write the crisp 12-to-18-second Station ID now.`;
   try {
     script = mixUpOverusedAdjectives(cleanDisplay(await deps.ollamaChat(system, user, 220)));
   } catch {
-    script = stationActive && stationStatus
+    script = subActive && subStatus
+      ? `Live from two miles beneath the Atlantic aboard NIX Deep One in ${subStatus.clock.sector.name}! Cruising at minus ${subStatus.clock.depthFeet.toLocaleString()} feet with ${subStatus.clock.waterTempC}-degree ocean cooling while salty Larry rides the swells on our Azores surface barge. You are locked into NIX FM at NixFM.com.`
+      : stationActive && stationStatus
       ? `Live from Orbit aboard Station NIX One, two hundred fifty four miles above ${stationStatus.clock.sector.region}! ${stationStatus.clock.isEclipse ? 'Cruising through Earth shadow eclipse' : `Catching orbital sunrise ${stationStatus.clock.sunriseNumberToday} of sixteen today`} while salty Larry guards Mission Control in Atlanta. You are locked into NIX FM at NixFM.com.`
       : cruiseActive && cruiseStatus
       ? `Live from the Omarchy Cruise aboard the SS Omarchy in ${cruiseStatus.port.city}! It is ${cruiseStatus.port.localTime.split(' local')[0]} with ${cruiseStatus.port.weather.tempF} degrees and ${cruiseStatus.port.weather.condition}. You are locked into NIX/FM at NixFM.com.`

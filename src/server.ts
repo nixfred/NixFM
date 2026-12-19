@@ -78,6 +78,18 @@ import {
   STATION_MODULES,
   STATION_SECTORS,
 } from './nix-station.ts';
+import {
+  isNixDeepSeason3Enabled,
+  readLiveSubPublicStatus,
+  SUB_ARCS,
+  SUB_MODULES,
+  SUB_SECTORS,
+} from './nix-deep.ts';
+import {
+  getActiveSeasonMeta,
+  getActiveSeasonNumber,
+  type SeasonPollOptionSpec,
+} from './season-engine.ts';
 
 const PORT = Number(process.env.NIXFM_PORT || '7700');
 const STATE_DIR = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
@@ -475,16 +487,52 @@ async function getCachedCruiseStatus(): Promise<LiveCruisePublicStatus | null> {
   }
 }
 
-type LiveStationOrbitStatus = Awaited<ReturnType<typeof readLiveStationPublicStatus>> & { active: boolean };
+type LiveStationOrbitStatus = (
+  | (Awaited<ReturnType<typeof readLiveStationPublicStatus>> & { active: boolean })
+  | (Awaited<ReturnType<typeof readLiveSubPublicStatus>> & { active: boolean })
+) & {
+  season: number;
+  badgePrefix: string;
+  cycleLabel: string;
+  blueprintPath: string;
+  wireLead: string;
+};
 let cachedStationOrbit: LiveStationOrbitStatus | null = null;
 let cachedStationOrbitAt = 0;
+let cachedStationOrbitSeason = 0;
 async function getCachedStationOrbitStatus(liveCities: string[] = []): Promise<LiveStationOrbitStatus | null> {
-  if (!isNixStationSeason2Enabled()) return null;
+  const activeSeason = getActiveSeasonNumber();
+  if (activeSeason < 2) return null;
   const now = Date.now();
-  if (cachedStationOrbit && now - cachedStationOrbitAt < 10_000) return cachedStationOrbit;
+  if (cachedStationOrbit && cachedStationOrbitSeason === activeSeason && now - cachedStationOrbitAt < 10_000) {
+    return cachedStationOrbit;
+  }
+  const meta = getActiveSeasonMeta();
   try {
-    const st = await readLiveStationPublicStatus(STATE_DIR, new Date(now), liveCities);
-    cachedStationOrbit = { ...st, active: true };
+    if (activeSeason === 3) {
+      const st = await readLiveSubPublicStatus(STATE_DIR, liveCities, new Date(now));
+      cachedStationOrbit = {
+        ...st,
+        active: true,
+        season: 3,
+        badgePrefix: meta.badgePrefix,
+        cycleLabel: meta.cycleLabel,
+        blueprintPath: meta.blueprintPath,
+        wireLead: meta.wireLead,
+      };
+    } else {
+      const st = await readLiveStationPublicStatus(STATE_DIR, new Date(now), liveCities);
+      cachedStationOrbit = {
+        ...st,
+        active: true,
+        season: 2,
+        badgePrefix: meta.badgePrefix,
+        cycleLabel: meta.cycleLabel,
+        blueprintPath: meta.blueprintPath,
+        wireLead: meta.wireLead,
+      };
+    }
+    cachedStationOrbitSeason = activeSeason;
     cachedStationOrbitAt = now;
     return cachedStationOrbit;
   } catch {
@@ -778,86 +826,68 @@ const ASK_COOLDOWN_MS = 45_000;
 
 // Live Studio Reactions (per-segment counters) & Next-Topic Listener Poll (persisted to topic-poll.json)
 const TOPIC_POLL_FILE = join(STATE_DIR, 'topic-poll.json');
-const SEASON_POLL_FILE = join(STATE_DIR, 'season-poll.json');
 type ReactionKind = 'fire' | 'hottake' | 'factcheck';
 type PollOptionId = 'omarchy' | 'ai' | 'nix';
-type SeasonPollOptionId = 'sub' | 'train' | 'vault';
 
-interface SeasonPollCandidate {
-  id: SeasonPollOptionId;
-  name: string;
-  shortLabel: string;
-  tagline: string;
-  href: string;
+function getSeasonPollFilePath(): string {
+  const target = getActiveSeasonMeta().pollTargetSeason;
+  return target === 3 ? join(STATE_DIR, 'season-poll.json') : join(STATE_DIR, `season-poll-s${target}.json`);
 }
 
-const SEASON_POLL_CANDIDATES: readonly SeasonPollCandidate[] = [
-  {
-    id: 'sub',
-    name: 'NIX-DEEP 1',
-    shortLabel: 'Submarine',
-    tagline: 'Surplus nuclear research sub 2 miles deep',
-    href: '/sub',
-  },
-  {
-    id: 'train',
-    name: 'THE NIX EXPRESS',
-    shortLabel: 'Bunker Train',
-    tagline: 'Armored 10-car transcontinental bunker train',
-    href: '/train',
-  },
-  {
-    id: 'vault',
-    name: 'BUNKER NIX-9',
-    shortLabel: 'Missile Silo',
-    tagline: '1962 Titan II underground missile silo',
-    href: '/vault',
-  },
-] as const;
+function getActiveSeasonPollCandidates(): readonly SeasonPollOptionSpec[] {
+  return getActiveSeasonMeta().pollCandidates;
+}
 
 interface SeasonPollState {
   seasonTarget: number;
-  votes: Record<SeasonPollOptionId, number>;
-  voters: Record<string, SeasonPollOptionId>;
+  votes: Record<string, number>;
+  voters: Record<string, string>;
   updatedAt: string;
 }
 
 function emptySeasonPollState(): SeasonPollState {
+  const meta = getActiveSeasonMeta();
+  const votes: Record<string, number> = {};
+  for (const c of meta.pollCandidates) votes[c.id] = 0;
   return {
-    seasonTarget: 3,
-    votes: { sub: 0, train: 0, vault: 0 },
+    seasonTarget: meta.pollTargetSeason,
+    votes,
     voters: {},
     updatedAt: new Date().toISOString(),
   };
 }
 
 function makeSeasonVoterKey(ip: string, rawCid?: string | null): string {
+  const target = getActiveSeasonMeta().pollTargetSeason;
   const cleanCid = String(rawCid || '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 48);
   const raw = cleanCid ? `cid:${cleanCid}` : `ip:${ip || 'anon'}`;
-  return createHash('sha256').update(`nixfm-s3-poll-v1|${raw}`).digest('hex').slice(0, 16);
+  return createHash('sha256').update(`nixfm-s${target}-poll-v1|${raw}`).digest('hex').slice(0, 16);
 }
 
-function isValidSeasonPollOption(v: unknown): v is SeasonPollOptionId {
-  return v === 'sub' || v === 'train' || v === 'vault';
+function isValidSeasonPollOption(v: unknown): v is string {
+  if (typeof v !== 'string') return false;
+  return getActiveSeasonPollCandidates().some((c) => c.id === v);
 }
 
 async function readSeasonPoll(): Promise<SeasonPollState> {
+  const meta = getActiveSeasonMeta();
   try {
-    const parsed = JSON.parse(await readFile(SEASON_POLL_FILE, 'utf8')) as Partial<SeasonPollState>;
+    const parsed = JSON.parse(await readFile(getSeasonPollFilePath(), 'utf8')) as Partial<SeasonPollState>;
     if (parsed && parsed.votes) {
-      const voters: Record<string, SeasonPollOptionId> = {};
+      const validIds = new Set(meta.pollCandidates.map((c) => c.id));
+      const voters: Record<string, string> = {};
       if (parsed.voters && typeof parsed.voters === 'object' && !Array.isArray(parsed.voters)) {
         for (const [k, choice] of Object.entries(parsed.voters)) {
-          if (isValidSeasonPollOption(choice)) voters[k] = choice;
+          if (typeof choice === 'string' && validIds.has(choice)) voters[k] = choice;
         }
       }
+      const votes: Record<string, number> = {};
+      for (const c of meta.pollCandidates) {
+        votes[c.id] = Math.max(0, Number(parsed.votes[c.id] || 0));
+      }
       return {
-        seasonTarget: Number(parsed.seasonTarget || 3),
-        votes: {
-          sub: Math.max(0, Number(parsed.votes.sub || 0)),
-          train: Math.max(0, Number(parsed.votes.train || 0)),
-          vault: Math.max(0, Number(parsed.votes.vault || 0)),
-        },
+        seasonTarget: Number(parsed.seasonTarget || meta.pollTargetSeason),
+        votes,
         voters,
         updatedAt: String(parsed.updatedAt || new Date().toISOString()),
       };
@@ -869,9 +899,11 @@ async function readSeasonPoll(): Promise<SeasonPollState> {
 let seasonPollWriteChain: Promise<void> = Promise.resolve();
 
 function buildSeasonPollPayload(state: SeasonPollState, voterKey?: string) {
-  const totalVotes = (state.votes.sub || 0) + (state.votes.train || 0) + (state.votes.vault || 0);
+  const meta = getActiveSeasonMeta();
+  const candidates = meta.pollCandidates;
+  const totalVotes = candidates.reduce((acc, c) => acc + (state.votes[c.id] || 0), 0);
   const myChoice = voterKey ? state.voters[voterKey] || null : null;
-  const options = SEASON_POLL_CANDIDATES.map((c) => {
+  const options = candidates.map((c) => {
     const votes = state.votes[c.id] || 0;
     const pct = totalVotes > 0 ? Math.round((votes / totalVotes) * 100) : 0;
     return {
@@ -886,9 +918,9 @@ function buildSeasonPollPayload(state: SeasonPollState, voterKey?: string) {
   });
   return {
     seasonTarget: state.seasonTarget,
-    title: 'Vote Next Season (Season 3)',
-    howItsMadeUrl: '/space',
-    howItsMadeLabel: 'How S2 Is Made',
+    title: meta.pollTitle,
+    howItsMadeUrl: meta.blueprintPath,
+    howItsMadeLabel: `How ${meta.badgePrefix} Is Made`,
     totalVotes,
     myChoice,
     updatedAt: state.updatedAt,
@@ -897,8 +929,11 @@ function buildSeasonPollPayload(state: SeasonPollState, voterKey?: string) {
 }
 
 function renderSeasonDeckBallotHtml(currentPath: string): string {
-  const isS2 = currentPath === '/space';
-  const cards = SEASON_POLL_CANDIDATES.map((c) => {
+  const meta = getActiveSeasonMeta();
+  const candidates = meta.pollCandidates;
+  const targetSeason = meta.pollTargetSeason;
+  const isCurrentLiveDeck = currentPath === meta.blueprintPath;
+  const cards = candidates.map((c) => {
     const isCurrent = currentPath === c.href;
     return `<div class="s3-card${isCurrent ? ' is-viewing' : ''}" data-s3-opt="${c.id}">
         <div class="s3-card-top">
@@ -945,15 +980,15 @@ function renderSeasonDeckBallotHtml(currentPath: string): string {
   .s3-link-btn:hover{color:#fff;text-decoration:underline;}
   .s3-status{margin-top:9px;font-family:var(--mono,monospace);font-size:11px;color:#8da2b8;}
 </style>
-<section class="s3-ballot" id="s3Ballot" aria-label="Vote for NIX/FM Season 3">
+<section class="s3-ballot" id="s3Ballot" aria-label="Vote for NIX/FM Season ${targetSeason}">
   <div class="s3-head">
     <div>
-      <h2 class="s3-title">Vote For NIX/FM Season 3</h2>
-      <p class="s3-sub">${isS2 ? 'This is the live Season 2 blueprint showing how every 500-segment NIX/FM season is built. Pick which world we build next:' : 'Compare all 3 Season 3 concepts, check Season 2 (/space) to see how each 500-segment season is built, and cast your vote below (you can switch anytime):'}</p>
+      <h2 class="s3-title">Vote For NIX/FM Season ${targetSeason}</h2>
+      <p class="s3-sub">${isCurrentLiveDeck ? `This is the live Season ${meta.season} blueprint showing how every 500-segment NIX/FM season is built. Pick which world we build next:` : `Compare all 3 Season ${targetSeason} concepts, check Season ${meta.season} (${meta.blueprintPath}) to see how each 500-segment season is built, and cast your vote below (you can switch anytime):`}</p>
     </div>
     <div class="s3-head-right">
       <span class="s3-total" id="s3TotalVotes">0 votes</span>
-      <a class="s3-s2-link" href="/space">${isS2 ? 'S2 Blueprint: How Seasons Are Made (Live)' : 'See How S2 Is Made (/space) &rarr;'}</a>
+      <a class="s3-s2-link" href="${meta.blueprintPath}">${isCurrentLiveDeck ? `${meta.badgePrefix} Blueprint: How Seasons Are Made (Live)` : `See How ${meta.badgePrefix} Is Made (${meta.blueprintPath}) &rarr;`}</a>
       <a class="s3-s2-link" href="/" style="background:rgba(0,230,145,.14);border-color:rgba(0,230,145,.42);color:#00e691;">Listen Live &rarr;</a>
     </div>
   </div>
@@ -3815,7 +3850,8 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         const body = (await req.json().catch(() => ({}))) as { optionId?: string; option?: string; clientId?: string };
         const opt = body.optionId || body.option;
         if (!isValidSeasonPollOption(opt)) {
-          return Response.json({ ok: false, error: 'Invalid season option (use sub, train, or vault)' }, { status: 400, headers: CORS_HEADERS });
+          const validList = getActiveSeasonPollCandidates().map((c) => c.id).join(', ');
+          return Response.json({ ok: false, error: `Invalid season option (use ${validList})` }, { status: 400, headers: CORS_HEADERS });
         }
         const ip = getTrustedClientIp(req, peerIp);
         const voterKey = makeSeasonVoterKey(ip, body.clientId);
@@ -3837,7 +3873,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           st.votes[opt] = (st.votes[opt] || 0) + 1;
           st.voters[voterKey] = opt;
           st.updatedAt = new Date().toISOString();
-          await writeFileAtomic(SEASON_POLL_FILE, JSON.stringify(st, null, 2));
+          await writeFileAtomic(getSeasonPollFilePath(), JSON.stringify(st, null, 2));
           finalState = st;
         }));
         return Response.json(
@@ -4273,19 +4309,23 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       }
     }
 
-    // Live Station NIX-1 (Season 2 Low Earth Orbit) telemetry: ground track, 90-min orbital clock, modules & arcs
-    if (path === '/api/station-orbit' && req.method === 'GET') {
+    // Live Active Season telemetry (/api/season-status & legacy /api/station-orbit)
+    if ((path === '/api/station-orbit' || path === '/api/season-status') && req.method === 'GET') {
       const geoSnap = geoAtlas.getSnapshot();
       const liveCityNames = (geoSnap.cities || []).filter((c) => c.live > 0).map((c) => c.label).slice(0, 4);
       const status = await getCachedStationOrbitStatus(liveCityNames);
+      const activeSeason = getActiveSeasonNumber();
+      const meta = getActiveSeasonMeta();
       return Response.json(
         {
           ok: true,
+          season: activeSeason,
+          meta,
           active: Boolean(status?.active),
           status,
-          modules: STATION_MODULES,
-          sectors: STATION_SECTORS,
-          arcs: STATION_ARCS,
+          modules: activeSeason === 3 ? SUB_MODULES : STATION_MODULES,
+          sectors: activeSeason === 3 ? SUB_SECTORS : STATION_SECTORS,
+          arcs: activeSeason === 3 ? SUB_ARCS : STATION_ARCS,
         },
         { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
       );
@@ -4884,13 +4924,13 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       });
     }
 
-    // Serve NIX/FM Season Blueprint pitch pages: /space (S2 Live), /sub (S3), /train (S4), /vault (S5)
-    // All four are also reachable via https://NixFM.com/<slug> through the Cloudflare 301 redirect.
+    // Serve NIX/FM Season Blueprint pages: /space (S2), /sub (S3), /train, /vault, /polar (S4)
     const seasonDeckMap: Record<string, string> = {
       '/space': 'space.html',
       '/sub': 'sub.html',
       '/train': 'train.html',
       '/vault': 'vault.html',
+      '/polar': 'polar.html',
     };
     const normalizedSeasonPath = path.length > 1 ? path.replace(/\/+$/, '') : path;
     const seasonDeckFile = seasonDeckMap[normalizedSeasonPath];
@@ -4908,15 +4948,44 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           });
         }
         let html = await readFile(deckPath, 'utf8');
+        const activeSeason = getActiveSeasonNumber();
+        const activeMeta = getActiveSeasonMeta();
+        if (activeSeason === 3) {
+          if (normalizedSeasonPath === '/sub') {
+            html = html
+              .replace(
+                '<span class="pill amber"><span class="dot"></span>CONCEPT PITCH &middot; SEASON 3 CANDIDATE</span>',
+                '<span class="pill green"><span class="dot"></span>LIVE ON AIR &middot; SEASON 3</span>',
+              )
+              .replace(
+                'CONCEPT DECK ONLY &middot; STATION NIX-1 REMAINS LIVE ON AIR',
+                'LIVE ON AIR NOW &middot; NIX-DEEP 1 SEASON 3 AT NIXFM.COM',
+              );
+          } else if (normalizedSeasonPath === '/space') {
+            html = html
+              .replace(
+                '<span class="pill green"><span class="dot"></span>LIVE IN ORBIT &middot; SEASON 2 ACTIVE</span>',
+                '<span class="pill amber"><span class="dot"></span>SEASON 2 ARCHIVE &middot; COMPLETED</span>',
+              )
+              .replace(
+                /LIVE ON AIR &middot; SEASON 2/g,
+                'SEASON 2 ARCHIVE &middot; COMPLETED',
+              );
+          }
+        }
         const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
         if (!html.includes('property="og:image"')) {
+          const deckOgImg =
+            normalizedSeasonPath === '/sub'
+              ? `${publicOrigin}/v2/og-nix-deep-1.jpg?v=20261219-nd1`
+              : `${publicOrigin}${activeMeta.ogImagePath}?v=${activeMeta.ogVersion}`;
           const deckOg = [
-            `<meta property="og:image" content="${publicOrigin}/v2/og-station-nix1.jpg?v=20261215-nix1">`,
+            `<meta property="og:image" content="${deckOgImg}">`,
             `<meta property="og:image:width" content="1200">`,
             `<meta property="og:image:height" content="630">`,
             `<meta name="twitter:card" content="summary_large_image">`,
             `<meta name="twitter:site" content="@nixfred">`,
-            `<meta name="twitter:image" content="${publicOrigin}/v2/og-station-nix1.jpg?v=20261215-nix1">`,
+            `<meta name="twitter:image" content="${deckOgImg}">`,
           ].join('\n');
           html = /<\/title>/i.test(html)
             ? html.replace(/<\/title>/i, (m) => `${m}\n${deckOg}`)
@@ -5143,16 +5212,15 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         const pathBsideMatch = /^\/omarchy\/bside\/(\d{1,2})\/?$/.exec(path);
         const requestedTrackNum = safeTrackNumber(pathTrackMatch?.[1] || url.searchParams.get('track'));
         const requestedBsideNum = safeBsideNumber(pathBsideMatch?.[1] || url.searchParams.get('bside'));
-        const OG_CARD_VER = '20261215-nix1';
+        const activeSeasonMeta = getActiveSeasonMeta();
         let ogTitle = seg?.title
-          ? `ON AIR: ${seg.title} | NIX/FM (STATION NIX-1)`
-          : 'NIX/FM | Live 24/7 Local-AI Talk Radio from STATION NIX-1';
-        let ogDesc =
-          'Season 2 aboard STATION NIX-1 in low Earth orbit (500-segment storyline). 100% local-AI voices & GPU art ($0 cloud API), live chat replies & Call In at NixFM.com.';
-        let ogImage = `${v2Origin}/v2/og-station-nix1.jpg?v=${OG_CARD_VER}`;
+          ? activeSeasonMeta.ogTitleLive.replace('{title}', seg.title)
+          : activeSeasonMeta.ogTitleFallback;
+        let ogDesc = activeSeasonMeta.ogDescription;
+        let ogImage = `${v2Origin}${activeSeasonMeta.ogImagePath}?v=${activeSeasonMeta.ogVersion}`;
         let ogImageWidth = '1200';
         let ogImageHeight = '630';
-        let ogImageAlt = 'NIX/FM Broadcast Control Wall live from STATION NIX-1 in low Earth orbit';
+        let ogImageAlt = activeSeasonMeta.ogImageAlt;
         let twitterCreator = '@nixfred';
         if (wantsCh2) {
           const { lore, bsidesLore } = await getCh2Assets();
@@ -5228,7 +5296,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           `<meta name="twitter:image" content="${escMeta(ogImage)}">`,
           `<meta name="twitter:image:alt" content="${escMeta(ogImageAlt)}">`,
         ].join('\n');
-        const noscriptSummary = `<noscript><main style="max-width:780px;margin:2rem auto;padding:1.5rem;font-family:system-ui,sans-serif;color:#e9f2f9;background:#0a121b"><h1>NIX/FM — 100% Local-AI 24/7 Broadcast Studio (STATION NIX-1)</h1><p>Self-hosted autonomous AI talk radio built by Fred Nix (@nixfred) and Larry. Season 2 broadcasts 24/7 from low Earth orbit aboard STATION NIX-1 with 100% local GPU voices (Qwen3-TTS) and local GPU artwork (MOSS-Image) on a Minisforum MS-S1 MAX.</p><p><strong>Now Playing:</strong> ${escMeta(seg?.title || 'Live 24/7 rotation')}</p><ul><li><a href="/library">Public Broadcast Library (saved full specials &amp; MP4 clips)</a></li><li><a href="/performance">Hex Silicon Performance Cockpit</a></li><li><a href="/llms.txt">Full Machine-Readable Station Guide (/llms.txt)</a></li><li><a href="/api/now-playing">Live Now Playing JSON API</a></li></ul></main></noscript>`;
+        const noscriptSummary = `<noscript><main style="max-width:780px;margin:2rem auto;padding:1.5rem;font-family:system-ui,sans-serif;color:#e9f2f9;background:#0a121b"><h1>${escMeta(activeSeasonMeta.noscriptHeadline)}</h1><p>${escMeta(activeSeasonMeta.noscriptSummary)}</p><p><strong>Now Playing:</strong> ${escMeta(seg?.title || 'Live 24/7 rotation')}</p><ul><li><a href="/library">Public Broadcast Library (saved full specials &amp; MP4 clips)</a></li><li><a href="/performance">Hex Silicon Performance Cockpit</a></li><li><a href="/llms.txt">Full Machine-Readable Station Guide (/llms.txt)</a></li><li><a href="/api/now-playing">Live Now Playing JSON API</a></li></ul></main></noscript>`;
         const resHeaders: Record<string, string> = {
           'Content-Type': 'text/html; charset=utf-8',
           'Cache-Control': 'no-cache, no-store, must-revalidate',
