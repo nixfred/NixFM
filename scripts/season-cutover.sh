@@ -40,6 +40,9 @@ BEFORE_START="$(ssh "${SSH_OPTS[@]}" "${VM_HOST}" '
 ')"
 echo "==> Icecast stream_start BEFORE: ${BEFORE_START}"
 
+echo "==> Pausing ONLY nixfm-producer during Ep #1 priority render (Icecast2 & Liquidsoap untouched)"
+ssh "${SSH_OPTS[@]}" "${VM_HOST}" 'sudo systemctl stop nixfm-producer'
+
 echo "==> Updating NIXFM_ACTIVE_SEASON=${SEASON} in ${VM_HOST}:/etc/nixfm/env"
 ssh "${SSH_OPTS[@]}" "${VM_HOST}" "
   if grep -q '^NIXFM_ACTIVE_SEASON=' /etc/nixfm/env; then
@@ -50,22 +53,25 @@ ssh "${SSH_OPTS[@]}" "${VM_HOST}" "
   grep '^NIXFM_ACTIVE_SEASON=' /etc/nixfm/env
 "
 
-echo "==> Running zero-drop deploy"
-"${ROOT_DIR}/scripts/deploy.sh"
-
-echo "==> Archiving stale prior-season unplayed queue files cleanly (live airing untouched)"
+echo "==> Syncing code, data, public, scripts and restarting ONLY nixfm-web & nixfm-rgms"
+rsync -az --checksum --exclude '__pycache__' "${ROOT_DIR}/src/" "${VM_HOST}:/opt/nixfm/app/src/" -e "ssh ${SSH_OPTS[*]}"
+rsync -az --checksum "${ROOT_DIR}/public/" "${VM_HOST}:/opt/nixfm/app/public/" -e "ssh ${SSH_OPTS[*]}"
+rsync -az --checksum "${ROOT_DIR}/data/" "${VM_HOST}:/opt/nixfm/app/data/" -e "ssh ${SSH_OPTS[*]}"
+rsync -az --checksum "${ROOT_DIR}/scripts/" "${VM_HOST}:/opt/nixfm/app/scripts/" -e "ssh ${SSH_OPTS[*]}"
 ssh "${SSH_OPTS[@]}" "${VM_HOST}" '
+  if systemctl list-unit-files nixfm-rgms.service | grep -q nixfm-rgms; then sudo systemctl restart nixfm-rgms; fi
+  sudo systemctl restart nixfm-web
   mkdir -p /var/lib/nixfm/queue-archive
   mv /var/lib/nixfm/queue/* /var/lib/nixfm/queue-archive/ 2>/dev/null || true
 '
 
-echo "==> Rendering Season ${SEASON} Premiere Opener (#1 -> PRIORITY) + #2..#10 -> QUEUE"
+echo "==> Rendering Season ${SEASON} Premiere Opener (#1 -> PRIORITY) cleanly, then resuming nixfm-producer for #2..#10"
 ssh "${SSH_OPTS[@]}" "${VM_HOST}" '
+  set -euo pipefail
   set -a && source /etc/nixfm/env && set +a
   cd /opt/nixfm/app
-  nohup /home/pi/.bun/bin/bun run src/producer.ts --launch-season-premiere --from=1 --to=10 \
-    >/var/lib/nixfm/season-launch.log 2>&1 </dev/null &
-  echo "Launched background premiere renderer PID=$!"
+  /home/pi/.bun/bin/bun run src/producer.ts --launch-season-premiere --from=1 --to=1
+  sudo systemctl start nixfm-producer
 '
 
 sleep 2
