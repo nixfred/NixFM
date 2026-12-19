@@ -1198,9 +1198,10 @@ Write the complete spoken script now!`;
         const baseEq = it.turn.evaHelmet
           ? `${EVA_HELMET_AF},${pan}`
           : getHostBoothEqFilter(it.turn.voice, pan);
+        const turnTargetLufs = it.turn.evaHelmet || it.turn.capcomQuindar ? -16.0 : -16.5;
         const nr = await deps.runCmd([
           'ffmpeg', '-y', '-v', 'error', '-i', rawWav,
-          '-af', `${baseEq},aresample=44100,aformat=sample_fmts=s16:channel_layouts=stereo`,
+          '-af', `${baseEq},loudnorm=I=${turnTargetLufs}:TP=-1.8:LRA=6,aresample=44100,aformat=sample_fmts=s16:channel_layouts=stereo`,
           normWav,
         ]);
         let finalTurn = nr.code === 0 ? normWav : '';

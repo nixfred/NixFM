@@ -90,6 +90,15 @@ import {
   getActiveSeasonNumber,
   type SeasonPollOptionSpec,
 } from './season-engine.ts';
+import {
+  canonicalBumperTrackKey,
+  interleaveBumperTracks,
+  loadOmarchyBumperTracks,
+  pickNextNonRepeatingBumper,
+  readSharedMusicHistory,
+  recordSharedMusicPlay,
+  type OmarchyBumperTrack,
+} from './omarchy-bumpers.ts';
 
 const PORT = Number(process.env.NIXFM_PORT || '7700');
 const STATE_DIR = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
@@ -708,82 +717,90 @@ let prefetchedPriority: SegmentMeta | null = null;
 const lastPoppedPriorityIds = new Map<string, number>();
 let prefetchedNormal: SegmentMeta | null = null;
 
-interface FullOmarchyTrack {
-  title: string;
-  artist: string;
-  fullPath: string;
+interface FullOmarchyTrack extends OmarchyBumperTrack {
   durationSec?: number;
 }
 
 const BUFFER_SONG_INDEX_FILE = join(STATE_DIR, 'buffer-song-index.json');
+const BUFFER_CACHE_DIR = join(STATE_DIR, 'buffer-cache');
 const fullOmarchyTracks: FullOmarchyTrack[] = [];
 let fullOmarchyCursor = 0;
-let standbyBufferTrack: FullOmarchyTrack | null = null;
 
 async function indexFullOmarchyTracks(): Promise<void> {
   try {
-    let manifest: Array<{ title: string; artist: string; file: string; explicit?: boolean }> = [];
-    try {
-      const raw = JSON.parse(await readFile(join(MUSIC_DIR, 'playlist.json'), 'utf8')) as {
-        tracks?: Array<{ title: string; artist: string; file: string; explicit?: boolean }>;
-      };
-      if (Array.isArray(raw.tracks)) manifest = raw.tracks;
-    } catch {}
-    const found: Array<FullOmarchyTrack & { file: string; order: number }> = [];
-    const walk = async (dir: string) => {
-      for (const e of await readdir(dir, { withFileTypes: true })) {
-        const full = join(dir, e.name);
-        if (e.isDirectory()) {
-          await walk(full);
-        } else if (e.name.toLowerCase().endsWith('.mp3')) {
-          const numMatch = /^(\d{1,3})\s+/.exec(e.name);
-          const trackNum = numMatch ? Number(numMatch[1]) : 0;
-          const byNum = trackNum >= 1 && trackNum <= manifest.length ? manifest[trackNum - 1] : undefined;
-          const cleanStem = e.name.replace(/^\d+\s+/, '').replace(/\.mp3$/i, '').toLowerCase();
-          const m =
-            byNum ||
-            manifest.find((t) => t.title.toLowerCase().replace(/[<>:"/\\|?*]/g, '-') === cleanStem);
-          if (m?.explicit) continue; // keep public broadcast clean
-          found.push({
-            title: m?.title || e.name.replace(/^\d+\s+/, '').replace(/\.mp3$/i, ''),
-            artist: m?.artist || 'Omarchy Community',
-            fullPath: full,
-            file: e.name,
-            order: trackNum >= 1 ? trackNum : 9999,
-          });
-        }
-      }
-    };
-    await walk(MUSIC_DIR);
-    // Strict sequential order down the list, then wrap cleanly back to index 0
-    found.sort((a, b) => a.order - b.order || a.file.localeCompare(b.file, undefined, { numeric: true }));
+    // Share the full 97-track clean artist-interleaved catalog (Countdown + B-Sides)
+    // and start offset at the opposite half of the deck from bumper-index to avoid collisions.
+    const rawTracks = await loadOmarchyBumperTracks(MUSIC_DIR, CH2_DIR);
+    const interleaved = interleaveBumperTracks(rawTracks);
     fullOmarchyTracks.length = 0;
-    fullOmarchyTracks.push(...found);
+    fullOmarchyTracks.push(...interleaved);
+    let loadedCursor = false;
     try {
-      const saved = JSON.parse(await readFile(BUFFER_SONG_INDEX_FILE, 'utf8')) as { cursor?: number };
-      if (typeof saved.cursor === 'number' && Number.isFinite(saved.cursor) && fullOmarchyTracks.length > 0) {
+      const saved = JSON.parse(await readFile(BUFFER_SONG_INDEX_FILE, 'utf8')) as { cursor?: number; totalTracks?: number };
+      if (
+        typeof saved.cursor === 'number' &&
+        Number.isFinite(saved.cursor) &&
+        saved.totalTracks === fullOmarchyTracks.length &&
+        fullOmarchyTracks.length > 0
+      ) {
         fullOmarchyCursor = ((Math.floor(saved.cursor) % fullOmarchyTracks.length) + fullOmarchyTracks.length) % fullOmarchyTracks.length;
+        loadedCursor = true;
       }
     } catch {}
-    standbyBufferTrack = drawNextStandbyTrack();
+    if (!loadedCursor && fullOmarchyTracks.length > 0) {
+      fullOmarchyCursor = Math.floor(fullOmarchyTracks.length / 2);
+    }
     console.log(
-      `[server] indexed ${fullOmarchyTracks.length} full-length Official Omarchy Radio buffer tracks in order (cursor=${fullOmarchyCursor}/${fullOmarchyTracks.length}, standby="${standbyBufferTrack?.title || 'none'}")`,
+      `[server] indexed ${fullOmarchyTracks.length} artist-interleaved Official Omarchy Radio buffer tracks (Countdown + B-Sides, cursor=${fullOmarchyCursor}/${fullOmarchyTracks.length})`,
     );
   } catch (err) {
     console.warn('[server] could not index omarchy-music buffer tracks:', (err as Error).message);
   }
 }
 
-function drawNextStandbyTrack(): FullOmarchyTrack | null {
+async function drawNextNonRepeatingBufferTrack(): Promise<FullOmarchyTrack | null> {
   if (!fullOmarchyTracks.length) return null;
-  const idx = fullOmarchyCursor % fullOmarchyTracks.length;
-  const track = fullOmarchyTracks[idx]!;
-  fullOmarchyCursor = (idx + 1) % fullOmarchyTracks.length;
+  const recentHistory = await readSharedMusicHistory(STATE_DIR);
+  const { track, nextCursor } = pickNextNonRepeatingBumper(fullOmarchyTracks, fullOmarchyCursor, recentHistory);
+  fullOmarchyCursor = nextCursor;
   void writeFileAtomic(
     BUFFER_SONG_INDEX_FILE,
-    JSON.stringify({ cursor: fullOmarchyCursor, lastTrack: track.title }, null, 2),
+    JSON.stringify({ cursor: fullOmarchyCursor, totalTracks: fullOmarchyTracks.length, lastTrack: track.title }, null, 2),
   ).catch(() => {});
+  await recordSharedMusicPlay(STATE_DIR, {
+    key: canonicalBumperTrackKey(track),
+    title: track.title,
+    artist: track.artist,
+    lane: 'buffer',
+  }).catch(() => {});
   return track;
+}
+
+async function ensureLeveledBufferTrack(track: FullOmarchyTrack): Promise<string> {
+  try {
+    await mkdir(BUFFER_CACHE_DIR, { recursive: true });
+    const safeKey = track.coverId.replace(/[^a-zA-Z0-9_-]/g, '_');
+    const cachedPath = join(BUFFER_CACHE_DIR, `${safeKey}-lufs17.mp3`);
+    const existing = await stat(cachedPath).catch(() => null);
+    if (existing && existing.size > 16_384) return cachedPath;
+    const tmpPath = `${cachedPath}.${process.pid}.tmp.mp3`;
+    const args = ['ffmpeg', '-y', '-v', 'error'];
+    if (track.songStartOffsetSec > 0) args.push('-ss', String(track.songStartOffsetSec));
+    args.push(
+      '-i', track.fullPath,
+      '-af', 'loudnorm=I=-17.0:TP=-2.0:LRA=9',
+      '-ar', '44100', '-ac', '2', '-c:a', 'libmp3lame', '-b:a', '192k',
+      tmpPath,
+    );
+    const proc = Bun.spawn(args, { stdout: 'ignore', stderr: 'ignore' });
+    const code = await proc.exited;
+    if (code === 0) {
+      await rename(tmpPath, cachedPath);
+      return cachedPath;
+    }
+    await rm(tmpPath, { force: true }).catch(() => {});
+  } catch {}
+  return track.fullPath;
 }
 
 async function probeTrackDuration(filePath: string): Promise<number> {
@@ -1402,29 +1419,28 @@ async function popNextForLiquidsoap(): Promise<{ path: string; meta: SegmentMeta
   });
 }
 
-// Pop the pre-queued full-length Official Omarchy Radio song for Liquidsoap's dedicated buffer_music lane.
+// Pop the next non-repeating, -17.0 LUFS leveled full-length Official Omarchy Radio song
+// for Liquidsoap's dedicated buffer_music lane (shared history prevents bumper collisions).
 async function popBufferSongForLiquidsoap(): Promise<{ path: string; meta: SegmentMeta | null }> {
-  if (standbyBufferTrack) {
-    const track = standbyBufferTrack;
-    standbyBufferTrack = drawNextStandbyTrack();
-    if (!track.durationSec) track.durationSec = await probeTrackDuration(track.fullPath);
+  const track = await drawNextNonRepeatingBufferTrack();
+  if (track) {
+    const leveledPath = await ensureLeveledBufferTrack(track);
+    const durSec = await probeTrackDuration(leveledPath);
     const id = `buffer-song-${Date.now()}`;
-    const trackNumMatch = /(?:^|\/)(\d{1,2})\s+/.exec(track.fullPath);
-    const coverNum = trackNumMatch ? Number.parseInt(trackNumMatch[1]!, 10) : 0;
-    const coverArtUrl =
-      coverNum >= 1 && coverNum <= 33
-        ? `/art/bumper-cover-${String(coverNum).padStart(2, '0')}.jpg`
-        : undefined;
+    const isCountdown = track.sourceCollection === 'countdown' && track.order >= 1 && track.order <= 33;
+    const coverArtUrl = track.coverId ? `/art/${track.coverId}.jpg` : undefined;
     const meta: SegmentMeta = {
       id,
       seq: 0,
       type: 'bumper',
       title: `${track.title} — ${track.artist}`,
       subtitle: 'Full Official Omarchy Radio Track (radio.omarchy.org)',
-      sourceUrl: coverNum >= 1 && coverNum <= 33 ? `https://radio.nixfred.com/?ch=2&track=${coverNum}` : 'https://radio.omarchy.org/',
+      sourceUrl: isCountdown
+        ? `https://radio.nixfred.com/?ch=2&track=${track.order}`
+        : 'https://radio.omarchy.org/',
       sourceLabel: 'Official Omarchy Radio · radio.omarchy.org',
-      durationSec: track.durationSec,
-      audioPath: track.fullPath,
+      durationSec: durSec,
+      audioPath: leveledPath,
       createdAt: new Date().toISOString(),
       ...(coverArtUrl ? { artUrl: coverArtUrl, artModel: 'Official Omarchy Album Art', artStamp: 'ALBUM ART · 0s' } : {}),
       lines: [
@@ -1433,12 +1449,12 @@ async function popBufferSongForLiquidsoap(): Promise<{ path: string; meta: Segme
           name: 'Official Omarchy Radio',
           text: `Spinning the full track "${track.title}" by ${track.artist} from Official Omarchy Radio (radio.omarchy.org) while the studio cues up the next segment.`,
           startSec: 0,
-          endSec: track.durationSec,
+          endSec: durSec,
         },
       ],
     };
     await writeFileAtomic(join(AIRING_DIR, `${id}.json`), JSON.stringify(meta, null, 2));
-    // Prune old buffer-song JSONs in AIRING_DIR (never touches the MP3 in MUSIC_DIR)
+    // Prune old buffer-song JSONs in AIRING_DIR (never touches the MP3 in MUSIC_DIR or BUFFER_CACHE_DIR)
     const oldBufJsons = (await readdir(AIRING_DIR)).filter((f) => f.startsWith('buffer-song-') && f.endsWith('.json')).sort();
     while (oldBufJsons.length > 8) {
       const oldest = oldBufJsons.shift()!;
@@ -1446,8 +1462,8 @@ async function popBufferSongForLiquidsoap(): Promise<{ path: string; meta: Segme
       if (stem === current.segment?.id || stem === prefetchedNormal?.id) continue;
       await rm(join(AIRING_DIR, oldest), { force: true }).catch(() => {});
     }
-    console.log(`[server] buffer_music lane -> spinning full Omarchy track "${track.title}" by ${track.artist} (${track.durationSec}s); next standby="${standbyBufferTrack?.title || 'none'}"`);
-    return { path: track.fullPath, meta };
+    console.log(`[server] buffer_music lane -> spinning leveled (-17 LUFS) track "${track.title}" by ${track.artist} (${durSec}s)`);
+    return { path: leveledPath, meta };
   }
 
   const fallbacks = (await readdir(FALLBACK_DIR)).filter((f) => f.endsWith('.mp3')).sort();

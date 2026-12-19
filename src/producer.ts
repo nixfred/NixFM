@@ -44,8 +44,13 @@ import {
   LISTENER_KINDNESS_POLICY,
 } from './qa-identity.ts';
 import {
+  canonicalBumperTrackKey,
   computeBumperSeekStart,
+  interleaveBumperTracks,
   loadOmarchyBumperTracks,
+  pickNextNonRepeatingBumper,
+  readSharedMusicHistory,
+  recordSharedMusicPlay,
   type OmarchyBumperTrack,
 } from './omarchy-bumpers.ts';
 import { SegmentArtEngine } from './segment-art.ts';
@@ -2171,7 +2176,8 @@ class OmarchyBumperPicker {
 
   async load() {
     if (this.tracks.length) return;
-    this.tracks = await loadOmarchyBumperTracks(MUSIC_DIR, CH2_DIR);
+    const rawTracks = await loadOmarchyBumperTracks(MUSIC_DIR, CH2_DIR);
+    this.tracks = interleaveBumperTracks(rawTracks);
     try {
       const saved = JSON.parse(await readFile(this.statePath, 'utf8')) as { cursor?: number };
       if (typeof saved.cursor === 'number' && Number.isFinite(saved.cursor) && this.tracks.length > 0) {
@@ -2181,7 +2187,7 @@ class OmarchyBumperPicker {
     const countdownCount = this.tracks.filter((t) => t.sourceCollection === 'countdown').length;
     const bsidesCount = this.tracks.filter((t) => t.sourceCollection === 'bsides').length;
     console.log(
-      `[bumpers] indexed ${this.tracks.length} unique Official Omarchy Radio tracks in strict order (${countdownCount} Countdown + ${bsidesCount} B-Sides, cursor=${this.cursor + 1}/${this.tracks.length})`,
+      `[bumpers] indexed ${this.tracks.length} artist-interleaved Official Omarchy Radio tracks (${countdownCount} Countdown + ${bsidesCount} B-Sides, cursor=${this.cursor + 1}/${this.tracks.length})`,
     );
   }
 
@@ -2199,13 +2205,23 @@ class OmarchyBumperPicker {
     if (this.tracks.length === 0) {
       throw new Error('No bumper music tracks available in music directory');
     }
-    const idx = this.cursor % this.tracks.length;
-    const track = this.tracks[idx]!;
-    this.cursor = (idx + 1) % this.tracks.length;
+    const recentHistory = await readSharedMusicHistory(STATE_DIR);
+    const { track, pickedIndex: idx, nextCursor } = pickNextNonRepeatingBumper(
+      this.tracks,
+      this.cursor,
+      recentHistory,
+    );
+    this.cursor = nextCursor;
     await writeFileAtomic(
       this.statePath,
       JSON.stringify({ cursor: this.cursor, lastTrackNum: idx + 1, totalTracks: this.tracks.length, lastTrack: track.title }, null, 2),
     ).catch(() => {});
+    await recordSharedMusicPlay(STATE_DIR, {
+      key: canonicalBumperTrackKey(track),
+      title: track.title,
+      artist: track.artist,
+      lane: 'bumper',
+    }).catch(() => {});
 
     const totalDur = await probeDuration(track.fullPath);
     // Start into the hook/chorus (skipping any B-Side spoken intro first) so every 12s bumper slaps!
@@ -2246,7 +2262,7 @@ class OmarchyBumperPicker {
         '-ss', String(startAt),
         '-t', String(seconds),
         '-i', track.fullPath,
-        '-af', `afade=t=in:st=0:d=1.2:curve=qsin,afade=t=out:st=${fadeOutStart.toFixed(2)}:d=2.2:curve=qsin,loudnorm=I=-16:TP=-1.5:LRA=11`,
+        '-af', `afade=t=in:st=0:d=1.2:curve=qsin,afade=t=out:st=${fadeOutStart.toFixed(2)}:d=2.2:curve=qsin,loudnorm=I=-17.0:TP=-2.0:LRA=9`,
         '-ar', '44100', '-ac', '2', '-c:a', 'libmp3lame', '-b:a', '192k',
         stagedMp3,
       ]);

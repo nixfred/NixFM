@@ -1,8 +1,8 @@
 // Sequential Official Omarchy Radio Bumper Catalog (Countdown #1..33 + B-Sides #1..69).
 // Plays every clean track in strict order before wrapping back to #1.
 
-import { access, readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { access, mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { bsideCoverId, bumperCoverId } from './segment-art.ts';
 
 export const CH1_BUMPER_EXCLUDED_TRACK_NUMS = new Set<number>([6, 30]);
@@ -146,4 +146,137 @@ export function computeBumperSeekStart(
   const hookOffset =
     maxSongOffset > 25 ? 25 + Math.floor(randFn() * Math.min(30, maxSongOffset - 25)) : 0;
   return Number((base + hookOffset).toFixed(2));
+}
+
+export function normalizeArtistKey(artist: string): string {
+  return String(artist || 'unknown').trim().toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+
+export function canonicalBumperTrackKey(track: Pick<OmarchyBumperTrack, 'coverId' | 'title' | 'artist'>): string {
+  return (
+    String(track.coverId || '').trim().toLowerCase() ||
+    `${String(track.title || '').trim().toLowerCase()}::${normalizeArtistKey(track.artist)}`
+  );
+}
+
+/**
+ * Deterministically spreads tracks across artists and mixes Countdown + B-Sides evenly
+ * so listeners NEVER hear 3-6 back-to-back songs by the same artist (e.g. Daniel Brynych,
+ * simoz, Rex Suit) or loop a single sub-collection block.
+ */
+export function interleaveBumperTracks<T extends Pick<OmarchyBumperTrack, 'artist' | 'title' | 'coverId' | 'sourceCollection'>>(
+  tracks: readonly T[],
+): T[] {
+  if (tracks.length <= 2) return [...tracks];
+  const buckets = new Map<string, T[]>();
+  for (const t of tracks) {
+    const key = normalizeArtistKey(t.artist);
+    const list = buckets.get(key) || [];
+    list.push(t);
+    buckets.set(key, list);
+  }
+  // Round-robin largest artist buckets first with a greedy last-artist avoidance check
+  const out: T[] = [];
+  let lastArtist = '';
+  let lastCollection = '';
+  const remaining = [...buckets.entries()];
+
+  while (out.length < tracks.length) {
+    remaining.sort((a, b) => {
+      const aCount = a[1].length;
+      const bCount = b[1].length;
+      if (aCount === 0 && bCount === 0) return 0;
+      if (aCount === 0) return 1;
+      if (bCount === 0) return -1;
+      const aSameArtist = a[0] === lastArtist ? 1 : 0;
+      const bSameArtist = b[0] === lastArtist ? 1 : 0;
+      if (aSameArtist !== bSameArtist) return aSameArtist - bSameArtist;
+      if (bCount !== aCount) return bCount - aCount;
+      const aDiffCol = a[1][0]?.sourceCollection !== lastCollection ? 0 : 1;
+      const bDiffCol = b[1][0]?.sourceCollection !== lastCollection ? 0 : 1;
+      if (aDiffCol !== bDiffCol) return aDiffCol - bDiffCol;
+      return a[0].localeCompare(b[0]);
+    });
+    const best = remaining[0];
+    if (!best || best[1].length === 0) break;
+    const picked = best[1].shift()!;
+    out.push(picked);
+    lastArtist = best[0];
+    lastCollection = picked.sourceCollection;
+  }
+  return out;
+}
+
+export interface SharedMusicHistoryEntry {
+  key: string;
+  title: string;
+  artist: string;
+  lane: 'bumper' | 'buffer';
+  at: string;
+}
+
+export async function readSharedMusicHistory(stateDir: string): Promise<SharedMusicHistoryEntry[]> {
+  try {
+    const raw = await readFile(join(stateDir, 'music-played-history.json'), 'utf8');
+    const parsed = JSON.parse(raw) as { entries?: SharedMusicHistoryEntry[] };
+    return Array.isArray(parsed?.entries) ? parsed.entries : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function recordSharedMusicPlay(
+  stateDir: string,
+  entry: Omit<SharedMusicHistoryEntry, 'at'>,
+  maxEntries = 96,
+): Promise<void> {
+  const path = join(stateDir, 'music-played-history.json');
+  const existing = await readSharedMusicHistory(stateDir);
+  const next: SharedMusicHistoryEntry[] = [
+    ...existing.filter((e) => e.key !== entry.key),
+    { ...entry, at: new Date().toISOString() },
+  ].slice(-maxEntries);
+  await mkdir(dirname(path), { recursive: true }).catch(() => {});
+  const tmp = `${path}.${process.pid}.${Date.now()}.tmp`;
+  await writeFile(tmp, JSON.stringify({ updatedAt: new Date().toISOString(), entries: next }, null, 2) + '\n', 'utf8');
+  await rename(tmp, path);
+}
+
+/**
+ * Picks the next track from `tracks` starting at `cursor` that has NOT played in the
+ * shared recent window (across BOTH 12s bumpers and full buffer songs) and avoids repeating
+ * the immediately previous artist.
+ */
+export function pickNextNonRepeatingBumper<T extends Pick<OmarchyBumperTrack, 'coverId' | 'title' | 'artist'>>(
+  tracks: readonly T[],
+  cursor: number,
+  recentHistory: readonly Pick<SharedMusicHistoryEntry, 'key' | 'artist'>[],
+  opts: { noRepeatWindow?: number } = {},
+): { track: T; pickedIndex: number; nextCursor: number } {
+  const n = tracks.length;
+  if (n === 0) throw new Error('No bumper tracks available');
+  const win = Math.min(Math.max(1, opts.noRepeatWindow ?? Math.floor(n * 0.65)), Math.max(1, n - 1));
+  const recentSlice = recentHistory.slice(-win);
+  const recentKeys = new Set(recentSlice.map((e) => e.key));
+  const lastArtist = recentHistory.length > 0 ? normalizeArtistKey(recentHistory[recentHistory.length - 1]!.artist) : '';
+  const start = ((Math.floor(cursor) % n) + n) % n;
+
+  // Pass 1: Not in recent window AND different artist from immediately preceding song
+  for (let off = 0; off < n; off++) {
+    const idx = (start + off) % n;
+    const t = tracks[idx]!;
+    if (!recentKeys.has(canonicalBumperTrackKey(t)) && normalizeArtistKey(t.artist) !== lastArtist) {
+      return { track: t, pickedIndex: idx, nextCursor: (idx + 1) % n };
+    }
+  }
+  // Pass 2: Not in recent window (any artist)
+  for (let off = 0; off < n; off++) {
+    const idx = (start + off) % n;
+    const t = tracks[idx]!;
+    if (!recentKeys.has(canonicalBumperTrackKey(t))) {
+      return { track: t, pickedIndex: idx, nextCursor: (idx + 1) % n };
+    }
+  }
+  // Pass 3: Fallback least-recently-played (oldest key in history or start cursor)
+  return { track: tracks[start]!, pickedIndex: start, nextCursor: (start + 1) % n };
 }

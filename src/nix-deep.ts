@@ -344,11 +344,14 @@ export class NixDeepScheduler {
   }
 }
 
+// Crisp underwater-radio hydrophone EQ for Surface-Barge Larry + Dive-Helmet Devon:
+// Keeps unmistakable acoustic-link character WITHOUT losing 7 dB of loudness; paired with
+// per-turn loudnorm=I=-16.0 so narrowband voices sit dead-even beside full-band studio hosts!
 export const HYDROPHONE_LARRY_AF =
-  'highpass=f=450,lowpass=f=2400,equalizer=f=1200:t=q:w=1.4:g=3.2,aphaser=in_gain=0.7:out_gain=0.8:delay=3.0:decay=0.35:speed=0.6,aecho=0.8:0.75:48:0.25,acompressor=threshold=-20dB:ratio=3.5:attack=5:release=90';
+  'highpass=f=320,lowpass=f=3100,equalizer=f=1400:t=q:w=1.2:g=2.4,aecho=0.85:0.78:32:0.18,acompressor=threshold=-20dB:ratio=2.8:attack=6:release=90';
 
 export const DIVE_HELMET_AF =
-  'highpass=f=350,lowpass=f=2600,equalizer=f=1050:t=q:w=1.3:g=3.0,aecho=0.75:0.7:36:0.22,acompressor=threshold=-21dB:ratio=3.2:attack=5:release=85';
+  'highpass=f=300,lowpass=f=2900,equalizer=f=1150:t=q:w=1.2:g=2.5,aecho=0.82:0.75:30:0.18,acompressor=threshold=-20dB:ratio=2.8:attack=6:release=85';
 
 type RunCmdFn = (cmd: string[]) => Promise<{ code: number; stdout: string; stderr: string }>;
 
@@ -442,7 +445,7 @@ export async function renderSubseaSfxWav(sfx: SubseaSfxKind, outWav: string, run
   const r = await runCmd([
     'ffmpeg', '-y', '-v', 'error',
     '-f', 'lavfi', '-i', sp.input,
-    '-af', `${sp.af},pan=stereo|c0=0.85*c0|c1=0.85*c0,aresample=44100,aformat=sample_fmts=s16:channel_layouts=stereo`,
+    '-af', `${sp.af},loudnorm=I=-18.5:TP=-2.5:LRA=8,pan=stereo|c0=0.92*c0|c1=0.92*c0,aresample=44100,aformat=sample_fmts=s16:channel_layouts=stereo`,
     outWav,
   ]);
   return r.code === 0 ? sp.dur : 0;
@@ -1027,7 +1030,7 @@ Write the complete spoken script now!`;
         if (d > 0.05) {
           const r = await deps.runCmd([
             'ffmpeg', '-y', '-v', 'error', '-i', rawSfx,
-            '-af', 'pan=stereo|c0=0.55*c0|c1=0.55*c0,aresample=44100,aformat=sample_fmts=s16:channel_layouts=stereo',
+            '-af', 'loudnorm=I=-18.5:TP=-2.5:LRA=8,aresample=44100,aformat=sample_fmts=s16:channel_layouts=stereo',
             normSfx,
           ]);
           if (r.code === 0) {
@@ -1053,9 +1056,12 @@ Write the complete spoken script now!`;
           : it.turn.diveHelmet
             ? `${DIVE_HELMET_AF},${pan}`
             : getHostBoothEqFilter(it.turn.voice, pan);
+        // Per-turn broadcast loudness lock so EVERY host (Fred, Stuart, Marcus, Devon, Claire,
+        // Maya, Vera, Anna, Nora, AND Hydrophone Larry!) lands within ±0.8 dB of each other!
+        const turnTargetLufs = it.turn.hydrophoneLarry || it.turn.diveHelmet ? -16.0 : -16.5;
         const nr = await deps.runCmd([
           'ffmpeg', '-y', '-v', 'error', '-i', rawWav,
-          '-af', `${baseEq},aresample=44100,aformat=sample_fmts=s16:channel_layouts=stereo`,
+          '-af', `${baseEq},loudnorm=I=${turnTargetLufs}:TP=-1.8:LRA=6,aresample=44100,aformat=sample_fmts=s16:channel_layouts=stereo`,
           normWav,
         ]);
         let finalTurn = nr.code === 0 ? normWav : '';
@@ -1105,7 +1111,7 @@ Write the complete spoken script now!`;
     const stagedMp3 = join(workDir, `${id}.mp3`);
     const enc = await deps.runCmd([
       'ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', concatList,
-      '-af', 'loudnorm=I=-16.0:TP=-1.5:LRA=11,apad=pad_dur=0.95',
+      '-af', 'loudnorm=I=-16.0:TP=-1.5:LRA=9,apad=pad_dur=0.95',
       '-ar', '44100', '-ac', '2', '-c:a', 'libmp3lame', '-b:a', '192k',
       stagedMp3,
     ]);

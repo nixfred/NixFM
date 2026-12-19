@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   getSubseaPatrolClockContext,
+  HYDROPHONE_LARRY_AF,
   LARRY_BARGE_GRIEVANCES,
   NixDeepScheduler,
   pickLarryBargeGrievance,
@@ -173,6 +174,37 @@ describe('NIX/FM Season Engine & Season 3 NIX-DEEP 1 Submarine Suite', () => {
         const dur = await renderSubseaSfxWav(c, out, runCmd);
         expect(dur).toBeGreaterThan(0.5);
       }
+
+      // Prove Hydrophone Larry loudness matches studio host leveling within <= 1.2 LUFS (was -7 dB too quiet!)
+      const rawVoice = join(dir, 'raw-voice.wav');
+      const studioOut = join(dir, 'studio-out.wav');
+      const larryOut = join(dir, 'larry-out.wav');
+      await runCmd([
+        'ffmpeg', '-y', '-v', 'error', '-f', 'lavfi',
+        '-i', "aevalsrc='0.22*sin(2*PI*220*t)+0.16*sin(2*PI*660*t)+0.12*sin(2*PI*1450*t)':s=44100:d=4.0",
+        '-c:a', 'pcm_s16le', rawVoice,
+      ]);
+      await runCmd([
+        'ffmpeg', '-y', '-v', 'error', '-i', rawVoice,
+        '-af', 'highpass=f=85,pan=stereo|c0=0.54*c0|c1=0.46*c0,loudnorm=I=-16.5:TP=-1.8:LRA=6,aresample=44100,aformat=sample_fmts=s16:channel_layouts=stereo',
+        studioOut,
+      ]);
+      await runCmd([
+        'ffmpeg', '-y', '-v', 'error', '-i', rawVoice,
+        '-af', `${HYDROPHONE_LARRY_AF},pan=stereo|c0=0.50*c0|c1=0.50*c0,loudnorm=I=-16.0:TP=-1.8:LRA=6,aresample=44100,aformat=sample_fmts=s16:channel_layouts=stereo`,
+        larryOut,
+      ]);
+      const measure = async (f: string) => {
+        const r = await runCmd(['ffmpeg', '-hide_banner', '-nostats', '-i', f, '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json', '-f', 'null', '-']);
+        const m = /"input_i"\s*:\s*"([^"]+)"/.exec(r.stderr);
+        return Number(m?.[1] || NaN);
+      };
+      const studioLufs = await measure(studioOut);
+      const larryLufs = await measure(larryOut);
+      expect(Number.isFinite(studioLufs)).toBe(true);
+      expect(Number.isFinite(larryLufs)).toBe(true);
+      expect(Math.abs(larryLufs - studioLufs)).toBeLessThanOrEqual(1.2);
+      expect(larryLufs).toBeGreaterThanOrEqual(-17.2);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

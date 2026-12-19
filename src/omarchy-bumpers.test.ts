@@ -2,7 +2,14 @@ import { describe, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { computeBumperSeekStart, loadOmarchyBumperTracks } from './omarchy-bumpers.ts';
+import {
+  canonicalBumperTrackKey,
+  computeBumperSeekStart,
+  interleaveBumperTracks,
+  loadOmarchyBumperTracks,
+  pickNextNonRepeatingBumper,
+  type SharedMusicHistoryEntry,
+} from './omarchy-bumpers.ts';
 import { bsideCoverId, isPermanentArtId } from './segment-art.ts';
 
 describe('loadOmarchyBumperTracks (Sequential Countdown + B-Sides Bumper Catalog)', () => {
@@ -68,5 +75,42 @@ describe('loadOmarchyBumperTracks (Sequential Countdown + B-Sides Bumper Catalog
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+
+  test('interleaveBumperTracks + pickNextNonRepeatingBumper eliminate artist streaks and bumper/buffer collisions across 97 plays', () => {
+    // Simulate real cluster-heavy catalog (6x Daniel Brynych, 6x simoz, 3x Rex Suit, + 82 others)
+    const raw: Array<{ coverId: string; title: string; artist: string; sourceCollection: 'countdown' | 'bsides' }> = [];
+    for (let i = 1; i <= 6; i++) raw.push({ coverId: `db-${i}`, title: `DB ${i}`, artist: 'Daniel Brynych', sourceCollection: 'bsides' });
+    for (let i = 1; i <= 6; i++) raw.push({ coverId: `sz-${i}`, title: `SZ ${i}`, artist: 'simoz', sourceCollection: 'bsides' });
+    for (let i = 1; i <= 3; i++) raw.push({ coverId: `rx-${i}`, title: `RX ${i}`, artist: 'Rex Suit', sourceCollection: 'bsides' });
+    for (let i = 1; i <= 31; i++) raw.push({ coverId: `cd-${i}`, title: `CD ${i}`, artist: `Countdown Artist ${i}`, sourceCollection: 'countdown' });
+    for (let i = 1; i <= 51; i++) raw.push({ coverId: `bs-${i}`, title: `BS ${i}`, artist: `Bside Artist ${i}`, sourceCollection: 'bsides' });
+
+    const interleaved = interleaveBumperTracks(raw);
+    expect(interleaved).toHaveLength(97);
+    // Zero consecutive same-artist tracks anywhere in the interleaved deck!
+    for (let i = 1; i < interleaved.length; i++) {
+      expect(interleaved[i]!.artist).not.toBe(interleaved[i - 1]!.artist);
+    }
+
+    // Simulate producer (12s bumper) + server (buffer-song) alternating against shared history
+    const history: SharedMusicHistoryEntry[] = [];
+    let bumperCur = 0;
+    let bufferCur = 48;
+    const seenInFirst63 = new Set<string>();
+    for (let turn = 0; turn < 63; turn++) {
+      const isBuffer = turn % 4 === 3;
+      const picked = pickNextNonRepeatingBumper(interleaved, isBuffer ? bufferCur : bumperCur, history);
+      if (isBuffer) bufferCur = picked.nextCursor;
+      else bumperCur = picked.nextCursor;
+      const key = canonicalBumperTrackKey(picked.track);
+      expect(seenInFirst63.has(key)).toBe(false);
+      seenInFirst63.add(key);
+      if (history.length > 0) {
+        expect(picked.track.artist).not.toBe(history[history.length - 1]!.artist);
+      }
+      history.push({ key, title: picked.track.title, artist: picked.track.artist, lane: isBuffer ? 'buffer' : 'bumper', at: '' });
+    }
+    expect(seenInFirst63.size).toBe(63);
   });
 });
