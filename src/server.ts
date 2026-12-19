@@ -1949,6 +1949,9 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         readFactCheckStatsFromDisk(STATE_DIR),
         rgms.health(),
       ]);
+      const nextBufTrack = fullOmarchyTracks.length
+        ? fullOmarchyTracks[fullOmarchyCursor % fullOmarchyTracks.length]
+        : null;
       return Response.json(
         {
           status: 'on-air',
@@ -1956,7 +1959,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           listeners: current.listeners,
           currentType: current.segment?.type || 'warming-up',
           ragChunks: rag.count(),
-          standbyBufferTrack: standbyBufferTrack ? `${standbyBufferTrack.title} — ${standbyBufferTrack.artist}` : null,
+          standbyBufferTrack: nextBufTrack ? `${nextBufTrack.title} — ${nextBufTrack.artist}` : null,
           factCheck: fcStats
             ? {
                 totalChecked: fcStats.totalChecked,

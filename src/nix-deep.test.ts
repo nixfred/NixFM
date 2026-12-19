@@ -7,6 +7,7 @@ import {
   HYDROPHONE_LARRY_AF,
   LARRY_BARGE_GRIEVANCES,
   NixDeepScheduler,
+  parseSubScript,
   pickLarryBargeGrievance,
   renderSubseaSfxWav,
   SUB_ARCS,
@@ -141,6 +142,24 @@ describe('NIX/FM Season Engine & Season 3 NIX-DEEP 1 Submarine Suite', () => {
     );
     expect(prompt).toContain('NIX-DEEP 1');
     expect(prompt).not.toMatch(/Station NIX-1|SS Omarchy/i);
+  });
+
+  test('parseSubScript preserves wrapped multi-line turns and TAG:\\nbody lines without truncating endings', () => {
+    const slots = [
+      { tag: 'FRED', speaker: 'host2' as const, name: 'Fred', role: 'Captain', voice: 'fred_elevenlabs', diveHelmet: false, hydrophoneLarry: false },
+      { tag: 'CLAIRE', speaker: 'host1' as const, name: 'Claire', role: 'Security', voice: 'fantine', diveHelmet: false, hydrophoneLarry: false },
+    ];
+    const raw = [
+      'CLAIRE: Undocking complete, hatch relocked, and Marcus listing is blocked.',
+      'Back to real builder radio at NixFM.com!',
+      'FRED:',
+      'Stay tuned for more deep sea engineering right here at NixFM.com.',
+    ].join('\n');
+    const parsed = parseSubScript(raw, slots);
+    expect(parsed).toHaveLength(2);
+    expect(parsed[0]!.text).toContain('Back to real builder radio at NixFM.com!');
+    expect(parsed[1]!.name).toBe('Fred');
+    expect(parsed[1]!.text).toContain('deep sea engineering right here at NixFM.com.');
   });
 
   test('all 12 submarine FFmpeg DSP cues synthesize non-zero WAV audio cleanly', async () => {

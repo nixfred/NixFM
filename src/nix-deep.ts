@@ -696,33 +696,68 @@ function selectSubSegmentCast(opts: {
   };
 }
 
-function parseSubScript(raw: string, slots: SubCastSlot[]): ParsedSubTurn[] {
+export function parseSubScript(raw: string, slots: SubCastSlot[]): ParsedSubTurn[] {
   const byTag = new Map(slots.map((s) => [s.tag.toUpperCase(), s]));
   const out: ParsedSubTurn[] = [];
-  for (const line of String(raw || '').split('\n')) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('[')) continue;
-    const m = /^([A-Za-z0-9_-]{2,20})\s*:\s*(.+)$/.exec(trimmed);
-    if (!m?.[1] || !m[2]) continue;
-    const slot = byTag.get(m[1].toUpperCase());
-    if (!slot) continue;
-    const txt = m[2]
+  let pendingSlot: SubCastSlot | null = null;
+  const cleanLine = (s: string) =>
+    s
       .replace(/\[[^\]]*\]/g, '')
       .replace(/\([^)]*(?:delay|beep|ping|pause|sfx|static|klaxon)[^)]*\)/gi, '')
       .replace(/[—–]/g, ', ')
       .replace(/\s+/g, ' ')
       .trim();
-    if (txt.length < 8) continue;
-    out.push({
-      speaker: slot.speaker,
-      name: slot.name,
-      voice: slot.voice,
-      text: txt,
-      diveHelmet: slot.diveHelmet,
-      hydrophoneLarry: slot.hydrophoneLarry,
-    });
+
+  for (const line of String(raw || '').split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('[')) continue;
+    // Handle standalone "FRED:" followed by dialogue on the next line
+    const tagOnly = /^\*{0,2}([A-Za-z0-9_-]{2,20})\*{0,2}\s*:\s*$/.exec(trimmed);
+    if (tagOnly?.[1]) {
+      const matched = byTag.get(tagOnly[1].toUpperCase());
+      if (matched) {
+        pendingSlot = matched;
+        continue;
+      }
+    }
+    const m = /^\*{0,2}([A-Za-z0-9_-]{2,20})\*{0,2}\s*:\s*(.+)$/.exec(trimmed);
+    if (m?.[1] && m[2]) {
+      const slot = byTag.get(m[1].toUpperCase());
+      if (slot) {
+        pendingSlot = null;
+        const txt = cleanLine(m[2]);
+        if (txt.length >= 4) {
+          out.push({
+            speaker: slot.speaker,
+            name: slot.name,
+            voice: slot.voice,
+            text: txt,
+            diveHelmet: slot.diveHelmet,
+            hydrophoneLarry: slot.hydrophoneLarry,
+          });
+        }
+        continue;
+      }
+    }
+    // Wrapped continuation line belonging to the pending tag or previous speaker turn
+    const cont = cleanLine(trimmed);
+    if (cont.length >= 2) {
+      if (pendingSlot) {
+        out.push({
+          speaker: pendingSlot.speaker,
+          name: pendingSlot.name,
+          voice: pendingSlot.voice,
+          text: cont,
+          diveHelmet: pendingSlot.diveHelmet,
+          hydrophoneLarry: pendingSlot.hydrophoneLarry,
+        });
+        pendingSlot = null;
+      } else if (out.length > 0) {
+        out[out.length - 1]!.text = `${out[out.length - 1]!.text} ${cont}`.replace(/\s+/g, ' ').trim();
+      }
+    }
   }
-  return out;
+  return out.filter((t) => t.text.length >= 8);
 }
 
 export interface NixDeepDeps {
@@ -1056,9 +1091,9 @@ Write the complete spoken script now!`;
           : it.turn.diveHelmet
             ? `${DIVE_HELMET_AF},${pan}`
             : getHostBoothEqFilter(it.turn.voice, pan);
-        // Per-turn broadcast loudness lock so EVERY host (Fred, Stuart, Marcus, Devon, Claire,
-        // Maya, Vera, Anna, Nora, AND Hydrophone Larry!) lands within ±0.8 dB of each other!
-        const turnTargetLufs = it.turn.hydrophoneLarry || it.turn.diveHelmet ? -16.0 : -16.5;
+        // Fine-tuned per-turn broadcast loudness lock: -16.8 LUFS for narrowband Hydrophone/Dive
+        // voices and -16.2 LUFS for full-band studio voices so Fred, Stuart, and Larry land dead-even!
+        const turnTargetLufs = it.turn.hydrophoneLarry || it.turn.diveHelmet ? -16.8 : -16.2;
         const nr = await deps.runCmd([
           'ffmpeg', '-y', '-v', 'error', '-i', rawWav,
           '-af', `${baseEq},loudnorm=I=${turnTargetLufs}:TP=-1.8:LRA=6,aresample=44100,aformat=sample_fmts=s16:channel_layouts=stereo`,
