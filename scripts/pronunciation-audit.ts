@@ -14,6 +14,7 @@
 
 import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { chatMaintLlm, checkMaintColabStatus, stopMaintColabIfUnowned } from '../src/maint-llm.ts';
 import { prepareForTts } from '../src/pronunciation.ts';
 import techLexicon from '../src/tech-pronunciation.json' with { type: 'json' };
 
@@ -125,15 +126,12 @@ export interface MinedTerm {
   currentTts: string;
 }
 
-async function mineTranscripts(): Promise<{
-  filesScanned: number;
+export function mineTranscriptTexts(texts: string[]): {
   linesScanned: number;
   allCaps: MinedTerm[];
   mixedTech: MinedTerm[];
   eaTraps: MinedTerm[];
-}> {
-  const dir = join(STATE_DIR, 'transcripts');
-  const files = (await readdir(dir).catch(() => [])).filter((f) => f.endsWith('.jsonl')).sort();
+} {
   let linesScanned = 0;
   const capsCount = new Map<string, number>();
   const mixedCount = new Map<string, number>();
@@ -141,43 +139,30 @@ async function mineTranscripts(): Promise<{
 
   const eaSet = new Set(BUILTIN_TRAP_WORDS.filter((w) => w.includes('ea')));
 
-  for (const f of files) {
-    const raw = await readFile(join(dir, f), 'utf8').catch(() => '');
-    for (const line of raw.split('\n')) {
-      if (!line.trim()) continue;
-      let obj: { lines?: Array<{ text?: string }> };
-      try {
-        obj = JSON.parse(line);
-      } catch {
-        continue;
-      }
-      for (const ln of obj.lines || []) {
-        const t = ln.text || '';
-        if (!t) continue;
-        linesScanned += 1;
+  for (const t of texts) {
+    if (!t) continue;
+    linesScanned += 1;
 
-        for (const m of t.matchAll(/\b[A-Z]{2,7}\b/g)) {
-          const w = m[0]!;
-          if (!KNOWN_TERMS.has(w.toLowerCase()) && !COMMON_STOP_CAPS.has(w)) {
-            capsCount.set(w, (capsCount.get(w) || 0) + 1);
-          }
-        }
-        for (const m of t.matchAll(/\b(?:[a-z]+[A-Z][A-Za-z0-9]*|[A-Za-z]+_[A-Za-z0-9_]+|[A-Za-z]+\d+[A-Za-z0-9]*|\d+[A-Za-z]{2,4})\b/g)) {
-          const w = m[0]!;
-          const low = w.toLowerCase();
-          if (
-            !KNOWN_TERMS.has(low) &&
-            !/^\d+(?:st|nd|rd|th|am|pm|hr|hrs|min|mins|sec|secs|ms|gb|mb|kb|tb|ghz|mhz|khz|hz|px|fps|db|gbps|mbps|kbps)$/.test(low)
-          ) {
-            mixedCount.set(w, (mixedCount.get(w) || 0) + 1);
-          }
-        }
-        for (const m of t.matchAll(/\b[A-Za-z]*ea[A-Za-z]+\b/g)) {
-          const low = m[0]!.toLowerCase();
-          if (eaSet.has(low)) {
-            eaCount.set(low, (eaCount.get(low) || 0) + 1);
-          }
-        }
+    for (const m of t.matchAll(/\b[A-Z]{2,7}\b/g)) {
+      const w = m[0]!;
+      if (!KNOWN_TERMS.has(w.toLowerCase()) && !COMMON_STOP_CAPS.has(w)) {
+        capsCount.set(w, (capsCount.get(w) || 0) + 1);
+      }
+    }
+    for (const m of t.matchAll(/\b(?:[a-z]+[A-Z][A-Za-z0-9]*|[A-Za-z]+_[A-Za-z0-9_]+|[A-Za-z]+\d+[A-Za-z0-9]*|\d+[A-Za-z]{2,4})\b/g)) {
+      const w = m[0]!;
+      const low = w.toLowerCase();
+      if (
+        !KNOWN_TERMS.has(low) &&
+        !/^\d+(?:st|nd|rd|th|am|pm|hr|hrs|min|mins|sec|secs|ms|gb|mb|kb|tb|ghz|mhz|khz|hz|px|fps|db|gbps|mbps|kbps)$/.test(low)
+      ) {
+        mixedCount.set(w, (mixedCount.get(w) || 0) + 1);
+      }
+    }
+    for (const m of t.matchAll(/\b[A-Za-z]*ea[A-Za-z]+\b/g)) {
+      const low = m[0]!.toLowerCase();
+      if (eaSet.has(low)) {
+        eaCount.set(low, (eaCount.get(low) || 0) + 1);
       }
     }
   }
@@ -194,11 +179,43 @@ async function mineTranscripts(): Promise<{
       }));
 
   return {
-    filesScanned: files.length,
     linesScanned,
     allCaps: toList(capsCount, 'allcaps', 35),
     mixedTech: toList(mixedCount, 'mixed-tech', 45),
     eaTraps: toList(eaCount, 'ea-trap', 30),
+  };
+}
+
+async function mineTranscripts(): Promise<{
+  filesScanned: number;
+  linesScanned: number;
+  allCaps: MinedTerm[];
+  mixedTech: MinedTerm[];
+  eaTraps: MinedTerm[];
+}> {
+  const dir = join(STATE_DIR, 'transcripts');
+  const files = (await readdir(dir).catch(() => [])).filter((f) => f.endsWith('.jsonl')).sort();
+  const texts: string[] = [];
+
+  for (const f of files) {
+    const raw = await readFile(join(dir, f), 'utf8').catch(() => '');
+    for (const line of raw.split('\n')) {
+      if (!line.trim()) continue;
+      let obj: { lines?: Array<{ text?: string }> };
+      try {
+        obj = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      for (const ln of obj.lines || []) {
+        if (ln.text) texts.push(ln.text);
+      }
+    }
+  }
+
+  return {
+    filesScanned: files.length,
+    ...mineTranscriptTexts(texts),
   };
 }
 
@@ -559,6 +576,55 @@ if (import.meta.main) {
     console.log(`[audit-airing] audited ${airingRes.segmentsAudited} MP3s, found ${airingRes.mismatches.length} candidate word mismatches:`);
     for (const m of airingRes.mismatches.slice(0, 40)) {
       console.log(`  AIR-MISMATCH "${m.scriptWord}" (tts="${m.ttsWord}") in "${m.title}" | whisper="${m.whisperContext}"`);
+    }
+  }
+
+  if (args.includes('--llm-suggest')) {
+    const terms = [
+      ...((Array.isArray(report.probe) ? report.probe : []) as any[])
+        .filter((r) => r.suspect)
+        .slice(0, 15)
+        .map((r) => `${r.word} (heard="${r.heardTarget}")`),
+      ...((((report.airing as any)?.mismatches) || []) as any[])
+        .slice(0, 15)
+        .map((m) => `${m.scriptWord} (heard="${m.whisperContext}")`),
+    ];
+    if (terms.length > 0) {
+      const st = await checkMaintColabStatus();
+      if (!st.ok || st.state === 'warming' || st.inFlight > 0) {
+        console.log(
+          `[llm-suggest] skipped: shared Colab proxy busy/offline (state=${st.state}, inFlight=${st.inFlight})`,
+        );
+      } else {
+        console.log(`[llm-suggest] drafting lexicon phonetics via shared Colab proxy for ${terms.length} items...`);
+        try {
+          const res = await chatMaintLlm({
+            system:
+              'You are a broadcast pronunciation engineer. Suggest concise spoken phonetic spellings for tech terms for PocketTTS.',
+            prompt: `Return ONLY JSON array [{"term":"...","spoken":"..."}] for:\n${terms.join('\n')}`,
+            maxTokens: 1600,
+          });
+          report.llmSuggestions = res.ok
+            ? {
+                model: res.resolvedModel,
+                gpuTier: res.gpuTier,
+                warmMs: res.warmMs,
+                elapsedMs: res.elapsedMs,
+                raw: res.content,
+              }
+            : { error: res.error };
+          console.log(
+            res.ok
+              ? `[llm-suggest] received suggestions (${res.gpuTier}/${res.resolvedModel}, ${res.elapsedMs}ms)`
+              : `[llm-suggest] skipped: ${res.error}`,
+          );
+        } finally {
+          if (!args.includes('--keep-warm')) {
+            const stopRes = await stopMaintColabIfUnowned();
+            console.log(`[llm-suggest] colab stop: stopped=${stopRes.stopped} reason=${stopRes.reason}`);
+          }
+        }
+      }
     }
   }
 

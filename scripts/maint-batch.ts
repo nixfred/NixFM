@@ -1,0 +1,863 @@
+#!/usr/bin/env bun
+/**
+ * NIX/FM Off-Peak Maintenance Batch & Colab Grunt Dossier Builder
+ *
+ * Designed strictly for offline/off-peak maintenance (03:30 ET & 15:30 ET, plus manual runs).
+ * Live on-air generation stays untouched on hex (OLLAMA_URL=10.0.0.201:11439).
+ *
+ * Lifecycle:
+ *   1. Stage ALL transcripts, gimmick deck, fact-check stats, Ch2/archive metadata, and
+ *      uncovered pronunciation tokens locally FIRST (0.00 CU/hr while prepping).
+ *   2. Wake Core's shared Colab proxy (http://10.0.0.87:11437/v1) once, drain all grunt
+ *      passes sequentially (stream:true, uniform 65k ctx, x-nixnet-caller: nixfm-maint).
+ *   3. Call POST /colab/stop?only_if_unowned=1 immediately in `finally` when finished.
+ *   4. Measure and persist full phase timings + CU burn + efficiencyPct into a compact
+ *      JSON + dark HTML Grunt Dossier for Neon to review and fix surgically.
+ */
+
+import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import {
+  chatMaintLlm,
+  checkMaintColabStatus,
+  getMaintColabUsage,
+  getMaintLlmConfig,
+  stopMaintColabIfUnowned,
+  type MaintColabStatus,
+  type MaintColabStopResult,
+  type MaintLlmResult,
+} from '../src/maint-llm.ts';
+import { mineTranscriptTexts } from './pronunciation-audit.ts';
+
+export interface MaintBatchOpts {
+  segments: number;
+  sshHost: string;
+  localMode: boolean;
+  dryRun: boolean;
+  keepWarm: boolean;
+  waitSec: number;
+  model?: string;
+  outPath: string;
+  pushVm: boolean;
+}
+
+export interface MaintSegmentInput {
+  id: string;
+  createdAt: string;
+  kind: string;
+  title: string;
+  lines: Array<{ name: string; text: string }>;
+}
+
+export interface StagedMaintBundle {
+  stagedAt: string;
+  source: string;
+  segmentCount: number;
+  segments: MaintSegmentInput[];
+  gimmickSummary: Record<string, unknown>;
+  factCheckSummary: Record<string, unknown>;
+  ch2AndArchiveSummary: Record<string, unknown>;
+  pronunciationSummary: {
+    lexiconCount: number;
+    suspectCount: number;
+    topSuspects: Array<{ word: string; voice: string; heard: string; reason: string }>;
+    airingMismatches: Array<{ scriptWord: string; ttsWord: string; whisperContext: string }>;
+    minedCaps: Array<{ term: string; count: number; currentTts: string }>;
+    minedMixed: Array<{ term: string; count: number; currentTts: string }>;
+  };
+}
+
+export interface CallTimingRecord {
+  step: string;
+  ok: boolean;
+  gpuTier: string;
+  resolvedModel: string;
+  coldStart: boolean;
+  warmMs: number;
+  prefillMs: number;
+  ttftMs: number;
+  decodeMs: number;
+  elapsedMs: number;
+  rateCuHr: number;
+  promptChars?: number;
+  completionTokens?: number;
+  tokPerSec?: number;
+  error?: string;
+}
+
+export interface MaintTelemetrySummary {
+  requestedModel: string;
+  gpuTier: string;
+  resolvedModel: string;
+  coldStart: boolean;
+  warmMs: number;
+  firstCallTtftMs: number;
+  totalPrefillMs: number;
+  totalDecodeMs: number;
+  totalWorkMs: number;
+  totalColabWallMs: number;
+  prepLocalMs: number;
+  waitedForSlotMs: number;
+  efficiencyPct: number;
+  avgTokPerSec: number | null;
+  cuBefore: number | null;
+  cuAfter: number | null;
+  cuBurned: number | null;
+  estCuBurn: number;
+  stopResult: MaintColabStopResult | null;
+  calls: CallTimingRecord[];
+}
+
+export function parseBatchArgs(argv: string[], now = new Date()): MaintBatchOpts {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
+  const repoRoot = join(import.meta.dir, '..');
+  const opts: MaintBatchOpts = {
+    segments: 160,
+    sshHost: process.env.NIXFM_SSH_HOST || 'pi@10.0.0.46',
+    localMode: false,
+    dryRun: false,
+    keepWarm: false,
+    waitSec: 600,
+    outPath: join(repoRoot, 'tmp', 'maint-dossiers', `nixfm-maint-${stamp}.html`),
+    pushVm: true,
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--local') {
+      opts.localMode = true;
+      opts.pushVm = false;
+    } else if (a === '--dry-run') opts.dryRun = true;
+    else if (a === '--keep-warm') opts.keepWarm = true;
+    else if (a === '--no-push-vm') opts.pushVm = false;
+    else if (a === '--wait-sec' && argv[i + 1]) {
+      opts.waitSec = Math.max(0, Math.min(1800, Number(argv[++i]) || 0));
+    } else if (a === '--segments' && argv[i + 1]) {
+      opts.segments = Math.max(20, Math.min(300, Number(argv[++i]) || 160));
+    } else if (a === '--ssh' && argv[i + 1]) {
+      opts.sshHost = argv[++i]!;
+      opts.localMode = false;
+    } else if (a === '--model' && argv[i + 1]) {
+      opts.model = argv[++i]!;
+    } else if (a === '--out' && argv[i + 1]) {
+      opts.outPath = argv[++i]!;
+    }
+  }
+  return opts;
+}
+
+export function extractJsonBlock<T>(raw: string, fallback: T): T {
+  const txt = String(raw || '').trim();
+  if (!txt) return fallback;
+  const fenced = txt.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidate = fenced?.[1]?.trim() || txt;
+  try {
+    return JSON.parse(candidate) as T;
+  } catch {
+    const firstObj = candidate.indexOf('{');
+    const lastObj = candidate.lastIndexOf('}');
+    const firstArr = candidate.indexOf('[');
+    const lastArr = candidate.lastIndexOf(']');
+    if (firstObj >= 0 && lastObj > firstObj && (firstArr < 0 || firstObj < firstArr)) {
+      try {
+        return JSON.parse(candidate.slice(firstObj, lastObj + 1)) as T;
+      } catch {}
+    }
+    if (firstArr >= 0 && lastArr > firstArr) {
+      try {
+        return JSON.parse(candidate.slice(firstArr, lastArr + 1)) as T;
+      } catch {}
+    }
+    return fallback;
+  }
+}
+
+export function compactSegmentForAudit(seg: MaintSegmentInput, maxLines = 16, maxLineChars = 220): string {
+  const lines = seg.lines
+    .slice(0, maxLines)
+    .map((l) => `${l.name}: ${l.text.replace(/\s+/g, ' ').trim().slice(0, maxLineChars)}`)
+    .join('\n');
+  return `[${seg.id} | ${seg.createdAt.slice(0, 16)} | ${seg.kind}] ${seg.title}\n${lines}`;
+}
+
+/**
+ * Packs the most recent segments strictly inside a character budget so we never
+ * overflow the proxy's uniform 65,536-token context window (leaving headroom for
+ * system instructions, reasoning tokens, and structured JSON output).
+ */
+export function packSegmentsWithinBudget(
+  segments: MaintSegmentInput[],
+  opts: { maxSegments: number; maxChars: number; maxLines?: number; maxLineChars?: number },
+): { text: string; includedCount: number; charCount: number } {
+  const slice = segments.slice(-opts.maxSegments);
+  const chosen: string[] = [];
+  let used = 0;
+  // Prefer newest segments first, then restore chronological order for readability.
+  for (let i = slice.length - 1; i >= 0; i--) {
+    const block = compactSegmentForAudit(slice[i]!, opts.maxLines ?? 14, opts.maxLineChars ?? 220);
+    const addLen = block.length + (chosen.length > 0 ? 2 : 0);
+    if (chosen.length > 0 && used + addLen > opts.maxChars) break;
+    chosen.push(block);
+    used += addLen;
+  }
+  chosen.reverse();
+  const text = chosen.join('\n\n');
+  return { text, includedCount: chosen.length, charCount: text.length };
+}
+
+export function computeTelemetrySummary(opts: {
+  requestedModel: string;
+  prepLocalMs: number;
+  waitedForSlotMs?: number;
+  totalColabWallMs: number;
+  cuBefore: number | null;
+  cuAfter: number | null;
+  stopResult: MaintColabStopResult | null;
+  calls: CallTimingRecord[];
+}): MaintTelemetrySummary {
+  const firstOk = opts.calls.find((c) => c.ok) || opts.calls[0];
+  const gpuTier = firstOk?.gpuTier || 'unknown';
+  const resolvedModel = firstOk?.resolvedModel || opts.requestedModel;
+  const coldStart = opts.calls.some((c) => c.coldStart);
+  const warmMs = Math.max(0, ...opts.calls.map((c) => c.warmMs || 0));
+  const firstCallTtftMs = opts.calls[0]?.ttftMs || 0;
+  const totalPrefillMs = opts.calls.reduce(
+    (acc, c) => acc + Math.max(0, c.prefillMs ?? (c.ttftMs > 0 ? Math.max(0, c.ttftMs - (c.warmMs || 0)) : 0)),
+    0,
+  );
+  const totalDecodeMs = opts.calls.reduce((acc, c) => acc + Math.max(0, c.decodeMs || 0), 0);
+  // Real GPU compute work = prefill + decode across successful calls (excludes cold VM boot/pull overhead).
+  const totalWorkMs = opts.calls.reduce(
+    (acc, c) => acc + (c.ok ? Math.max(0, (c.elapsedMs || 0) - (c.warmMs || 0)) : 0),
+    0,
+  );
+  const wallMs = Math.max(1, opts.totalColabWallMs);
+  const efficiencyPct = Number(Math.min(100, (totalWorkMs / wallMs) * 100).toFixed(1));
+  const rates = opts.calls.map((c) => c.tokPerSec).filter((v): v is number => typeof v === 'number' && v > 0);
+  const avgTokPerSec = rates.length > 0 ? Number((rates.reduce((a, b) => a + b, 0) / rates.length).toFixed(1)) : null;
+  const maxRateCuHr = Math.max(0, ...opts.calls.map((c) => c.rateCuHr || 0));
+  const estCuBurn = Number(((maxRateCuHr * wallMs) / 3_600_000).toFixed(4));
+  const cuBurned =
+    opts.cuBefore !== null && opts.cuAfter !== null
+      ? Number(Math.max(0, opts.cuBefore - opts.cuAfter).toFixed(4))
+      : null;
+
+  return {
+    requestedModel: opts.requestedModel,
+    gpuTier,
+    resolvedModel,
+    coldStart,
+    warmMs,
+    firstCallTtftMs,
+    totalPrefillMs,
+    totalDecodeMs,
+    totalWorkMs,
+    totalColabWallMs: opts.totalColabWallMs,
+    prepLocalMs: opts.prepLocalMs,
+    waitedForSlotMs: opts.waitedForSlotMs ?? 0,
+    efficiencyPct,
+    avgTokPerSec,
+    cuBefore: opts.cuBefore,
+    cuAfter: opts.cuAfter,
+    cuBurned,
+    estCuBurn,
+    stopResult: opts.stopResult,
+    calls: opts.calls,
+  };
+}
+
+async function runCmd(cmd: string[], stdinText?: string, timeoutMs = 45_000) {
+  const proc = Bun.spawn(cmd, {
+    stdout: 'pipe',
+    stderr: 'pipe',
+    stdin: stdinText !== undefined ? new Blob([stdinText]) : 'ignore',
+  });
+  const timer = setTimeout(() => {
+    try {
+      proc.kill();
+    } catch {}
+  }, timeoutMs);
+  try {
+    const [out, err, code] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+      proc.exited,
+    ]);
+    clearTimeout(timer);
+    return { ok: code === 0, code, out: out.trim(), err: err.trim() };
+  } catch (err) {
+    clearTimeout(timer);
+    return { ok: false, code: -1, out: '', err: String(err) };
+  }
+}
+
+async function collectStateLocally(maxSegments: number): Promise<{
+  segments: MaintSegmentInput[];
+  gimmick: Record<string, unknown>;
+  factCheck: Record<string, unknown>;
+  pronunciation: Record<string, unknown>;
+  ch2AndArchive: Record<string, unknown>;
+}> {
+  const stateDir = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
+  const rd = async (p: string) => {
+    try {
+      return JSON.parse(await readFile(p, 'utf8'));
+    } catch {
+      return {};
+    }
+  };
+  const trDir = join(stateDir, 'transcripts');
+  const files = (await readdir(trDir).catch(() => [])).filter((f) => f.endsWith('.jsonl')).sort().slice(-4);
+  const segs: MaintSegmentInput[] = [];
+  for (const f of files) {
+    const raw = await readFile(join(trDir, f), 'utf8').catch(() => '');
+    for (const line of raw.split('\n')) {
+      if (!line.trim()) continue;
+      try {
+        const r = JSON.parse(line);
+        if (r.type === 'bumper' || !Array.isArray(r.lines) || r.lines.length < 2) continue;
+        const hmap = new Map<string, string>(
+          (r.hosts || []).map((h: any) => [String(h?.slot || ''), String(h?.name || '')]),
+        );
+        segs.push({
+          id: String(r.id || ''),
+          createdAt: String(r.createdAt || r.airedAtIso || ''),
+          kind: String(r.type || r.kind || 'talk'),
+          title: String(r.title || ''),
+          lines: (r.lines || [])
+            .map((t: any) => ({
+              name: String(t?.name || hmap.get(String(t?.speaker || '')) || t?.speaker || 'Host'),
+              text: String(t?.text || '').trim(),
+            }))
+            .filter((t: any) => t.text.length > 0),
+        });
+      } catch {}
+    }
+  }
+  const bookmarksRaw = await rd(join(stateDir, 'bookmarks.json'));
+  const bookmarksCount = Array.isArray(bookmarksRaw) ? bookmarksRaw.length : 0;
+  const clipsMp3Count = (await readdir(join(stateDir, 'clips')).catch(() => [])).filter((f) =>
+    f.endsWith('.mp3'),
+  ).length;
+  const airingMp3Count = (await readdir(join(stateDir, 'airing')).catch(() => [])).filter((f) =>
+    f.endsWith('.mp3'),
+  ).length;
+  const ch2Dir = process.env.NIXFM_CH2_DIR || join(stateDir, 'omarchy-ch2');
+  const ch2Entries = await readdir(ch2Dir).catch(() => []);
+  const ch2Manifest = (await rd(join(ch2Dir, 'manifest.json'))) as Record<string, any>;
+  const ch2Bsides = (await rd(join(ch2Dir, 'bsides-manifest.json'))) as Record<string, any>;
+  return {
+    segments: segs.slice(-maxSegments),
+    gimmick: await rd(join(stateDir, 'gimmick-deck.json')),
+    factCheck: await rd(join(stateDir, 'fact-check-stats.json')),
+    pronunciation: await rd(join(stateDir, 'pronunciation-audit-latest.json')),
+    ch2AndArchive: {
+      bookmarksCount,
+      clipsMp3Count,
+      airingMp3Count,
+      ch2FileCount: ch2Entries.length,
+      ch2Tracks: Array.isArray(ch2Manifest.tracks) ? ch2Manifest.tracks.length : 0,
+      ch2Bsides: Array.isArray(ch2Bsides.tracks) ? ch2Bsides.tracks.length : 0,
+    },
+  };
+}
+
+async function collectStateOverSsh(sshHost: string, maxSegments: number) {
+  const py = `
+import json, glob, os
+files = sorted(glob.glob("/var/lib/nixfm/transcripts/*.jsonl"))[-4:]
+segs = []
+for fn in files:
+    try:
+        with open(fn) as fh:
+            for line in fh:
+                line = line.strip()
+                if not line: continue
+                try: r = json.loads(line)
+                except: continue
+                if r.get("type") == "bumper": continue
+                lines = r.get("lines") or []
+                if len(lines) < 2: continue
+                hmap = {str(h.get("slot","")): str(h.get("name","")) for h in (r.get("hosts") or []) if isinstance(h, dict)}
+                norm_lines = []
+                for t in lines:
+                    if not isinstance(t, dict): continue
+                    txt = str(t.get("text") or "").strip()
+                    if not txt: continue
+                    nm = str(t.get("name") or hmap.get(str(t.get("speaker",""))) or t.get("speaker") or "Host")
+                    norm_lines.append({"name": nm, "text": txt})
+                segs.append({
+                    "id": str(r.get("id") or ""),
+                    "createdAt": str(r.get("createdAt") or r.get("airedAtIso") or ""),
+                    "kind": str(r.get("type") or r.get("kind") or "talk"),
+                    "title": str(r.get("title") or ""),
+                    "lines": norm_lines,
+                })
+    except: pass
+
+def rdj(p):
+    try: return json.load(open(p))
+    except: return {}
+
+bm = rdj("/var/lib/nixfm/bookmarks.json")
+bm_count = len(bm) if isinstance(bm, list) else 0
+clips_mp3 = len(glob.glob("/var/lib/nixfm/clips/*.mp3"))
+airing_mp3 = len(glob.glob("/var/lib/nixfm/airing/*.mp3"))
+ch2_files = sorted(os.listdir("/var/lib/nixfm/omarchy-ch2")) if os.path.isdir("/var/lib/nixfm/omarchy-ch2") else []
+ch2_manifest = rdj("/var/lib/nixfm/omarchy-ch2/manifest.json")
+ch2_bsides = rdj("/var/lib/nixfm/omarchy-ch2/bsides-manifest.json")
+
+print(json.dumps({
+    "segments": segs[-${maxSegments}:],
+    "gimmick": rdj("/var/lib/nixfm/gimmick-deck.json"),
+    "factCheck": rdj("/var/lib/nixfm/fact-check-stats.json"),
+    "pronunciation": rdj("/var/lib/nixfm/pronunciation-audit-latest.json"),
+    "ch2AndArchive": {
+        "bookmarksCount": bm_count,
+        "clipsMp3Count": clips_mp3,
+        "airingMp3Count": airing_mp3,
+        "ch2FileCount": len(ch2_files),
+        "ch2Tracks": len(ch2_manifest.get("tracks") or []),
+        "ch2Bsides": len(ch2_bsides.get("tracks") or []),
+    },
+}))
+`;
+  const res = await runCmd(
+    ['ssh', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=6', sshHost, 'python3 -'],
+    py,
+    30_000,
+  );
+  if (!res.ok) {
+    throw new Error(`SSH state harvest failed (${sshHost}): ${res.err || res.out}`);
+  }
+  return JSON.parse(res.out);
+}
+
+export async function stageMaintBundle(opts: MaintBatchOpts): Promise<StagedMaintBundle> {
+  const raw = opts.localMode
+    ? await collectStateLocally(opts.segments)
+    : await collectStateOverSsh(opts.sshHost, opts.segments);
+
+  const segments: MaintSegmentInput[] = Array.isArray(raw.segments) ? raw.segments : [];
+  const allTexts = segments.flatMap((s) => s.lines.map((l) => l.text));
+  const mined = mineTranscriptTexts(allTexts);
+
+  const pron = (raw.pronunciation || {}) as Record<string, any>;
+  const probeRows = Array.isArray(pron.probe) ? pron.probe : [];
+  const suspects = probeRows.filter((r: any) => r?.suspect).slice(0, 15);
+  const airingMm = Array.isArray(pron.airing?.mismatches) ? pron.airing.mismatches.slice(0, 15) : [];
+
+  const gim = (raw.gimmick || {}) as Record<string, any>;
+  const activeDeck = Array.isArray(gim.activeDeck) ? gim.activeDeck : [];
+  const rematchCount = activeDeck.filter(
+    (g: any) => !g?.airedAt && String(g?.title || '').toLowerCase().includes('rematch'),
+  ).length;
+
+  return {
+    stagedAt: new Date().toISOString(),
+    source: opts.localMode ? 'local' : opts.sshHost,
+    segmentCount: segments.length,
+    segments,
+    gimmickSummary: {
+      wave: gim.wave ?? null,
+      totalAired: gim.totalAired ?? null,
+      activeDeckSize: activeDeck.length,
+      rematchCount,
+      unairedTitles: activeDeck.filter((g: any) => !g?.airedAt).slice(0, 12).map((g: any) => g.title),
+    },
+    factCheckSummary: raw.factCheck || {},
+    ch2AndArchiveSummary: raw.ch2AndArchive || {},
+    pronunciationSummary: {
+      lexiconCount: Number(pron.lexiconCount || 0),
+      suspectCount: suspects.length,
+      topSuspects: suspects.map((x: any) => ({
+        word: String(x.word || ''),
+        voice: String(x.voice || ''),
+        heard: String(x.heardTarget || '').slice(0, 60),
+        reason: String(x.reason || ''),
+      })),
+      airingMismatches: airingMm.map((m: any) => ({
+        scriptWord: String(m.scriptWord || ''),
+        ttsWord: String(m.ttsWord || ''),
+        whisperContext: String(m.whisperContext || '').slice(0, 80),
+      })),
+      minedCaps: mined.allCaps.slice(0, 15).map((x) => ({ term: x.term, count: x.count, currentTts: x.currentTts })),
+      minedMixed: mined.mixedTech.slice(0, 18).map((x) => ({ term: x.term, count: x.count, currentTts: x.currentTts })),
+    },
+  };
+}
+
+function toCallRecord(step: string, res: MaintLlmResult, promptChars?: number): CallTimingRecord {
+  const prefillMs = res.ttftMs > 0 ? Math.max(0, res.ttftMs - (res.warmMs || 0)) : 0;
+  return {
+    step,
+    ok: res.ok,
+    gpuTier: res.gpuTier,
+    resolvedModel: res.resolvedModel,
+    coldStart: res.coldStart,
+    warmMs: res.warmMs,
+    prefillMs,
+    ttftMs: res.ttftMs,
+    decodeMs: res.decodeMs,
+    elapsedMs: res.elapsedMs,
+    rateCuHr: res.rateCuHr,
+    ...(promptChars !== undefined ? { promptChars } : {}),
+    completionTokens: res.completionTokens,
+    tokPerSec: res.tokPerSec,
+    ...(res.error ? { error: res.error } : {}),
+  };
+}
+
+function esc(s: unknown): string {
+  return String(s ?? '')
+    .replace(/[—–]/g, '-')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+export function renderMaintDossierHtml(dossier: Record<string, any>): string {
+  const tel = dossier.telemetry as MaintTelemetrySummary;
+  const f = dossier.findings || {};
+  const cliches: any[] = f.semanticCliches || [];
+  const facts: any[] = f.factAndLoreFlags || [];
+  const pron: any[] = f.pronunciationSuggestions || [];
+  const deckQa: any[] = f.deckAndArchiveQa || [];
+  const stateJson = JSON.stringify(dossier).replace(/[—–]/g, '-').replace(/<\/script/gi, '<\\/script');
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>NIX/FM Colab Maintenance Dossier (${esc(String(dossier.generatedAt || '').slice(0, 16))})</title>
+<style>
+  :root { --bg:#07090d; --card:#0d1117; --border:#1f2937; --ink:#f2f5f9; --dim:#94a3b8; --mint:#10d981; --amber:#f59e0b; --mono:ui-monospace,SFMono-Regular,Menlo,monospace; --sans:system-ui,-apple-system,Segoe UI,sans-serif; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:24px; background:var(--bg); color:var(--ink); font-family:var(--sans); line-height:1.5; }
+  .wrap { max-width:1220px; margin:0 auto; display:flex; flex-direction:column; gap:16px; }
+  .hdr { background:var(--card); border:1px solid var(--border); border-left:4px solid var(--mint); padding:16px 20px; display:flex; justify-content:space-between; align-items:center; gap:16px; }
+  .hdr h1 { margin:0; font-size:20px; text-transform:uppercase; letter-spacing:0.04em; }
+  .meta { color:var(--dim); font-family:var(--mono); font-size:12px; margin-top:4px; }
+  .grid4 { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+  .card { background:var(--card); border:1px solid var(--border); padding:14px 16px; }
+  .card h2 { margin:0 0 10px; font-size:13px; font-family:var(--mono); color:var(--mint); text-transform:uppercase; letter-spacing:0.06em; }
+  .val { font-family:var(--mono); font-size:24px; font-weight:800; }
+  .sub { font-family:var(--mono); font-size:12px; color:var(--dim); margin-top:4px; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th,td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--border); vertical-align:top; }
+  th { font-family:var(--mono); font-size:11px; color:var(--dim); text-transform:uppercase; }
+  .mono { font-family:var(--mono); }
+  @media (max-width:900px) { .grid4 { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hdr">
+    <div>
+      <h1>NIX/FM Off-Peak Colab Maintenance Dossier</h1>
+      <div class="meta">Generated ${esc(dossier.generatedAt)} | Source ${esc(dossier.source)} (${esc(dossier.segmentsAnalyzed)} segs) | Stop: ${esc(tel.stopResult?.reason || 'n/a')}</div>
+    </div>
+    <div class="val" style="color:var(--mint)">${esc(tel.gpuTier)}</div>
+  </header>
+
+  <section class="grid4">
+    <div class="card"><h2>Model &amp; Speed</h2><div class="val">${esc(tel.avgTokPerSec ?? '?')} tok/s</div><div class="sub">${esc(tel.resolvedModel)} | cold=${esc(tel.coldStart)}</div></div>
+    <div class="card"><h2>Load vs Work</h2><div class="val">${esc(tel.efficiencyPct)}% eff</div><div class="sub">warm=${esc((tel.warmMs / 1000).toFixed(1))}s | prefill=${esc((tel.totalPrefillMs / 1000).toFixed(1))}s | decode=${esc((tel.totalDecodeMs / 1000).toFixed(1))}s | wall=${esc((tel.totalColabWallMs / 1000).toFixed(1))}s</div></div>
+    <div class="card"><h2>Compute Units</h2><div class="val">${esc(tel.cuBurned ?? tel.estCuBurn)} CU</div><div class="sub">before=${esc(tel.cuBefore)} after=${esc(tel.cuAfter)} (est=${esc(tel.estCuBurn)})</div></div>
+    <div class="card"><h2>Findings For Neon</h2><div class="val">${esc(cliches.length + facts.length + pron.length + deckQa.length)}</div><div class="sub">cliches=${esc(cliches.length)} facts=${esc(facts.length)} pron=${esc(pron.length)} qa=${esc(deckQa.length)}</div></div>
+  </section>
+
+  <section class="card">
+    <h2>Phase Timing &amp; Load Measurement Log</h2>
+    <table><thead><tr><th>Step</th><th>GPU / Model</th><th>Warm</th><th>Prefill</th><th>Decode</th><th>Elapsed</th><th>Speed</th><th>Status</th></tr></thead><tbody>
+      ${tel.calls.map((c) => `<tr><td class="mono">${esc(c.step)}</td><td class="mono">${esc(c.gpuTier)} / ${esc(c.resolvedModel)}</td><td class="mono">${esc((c.warmMs / 1000).toFixed(1))}s</td><td class="mono">${esc((c.prefillMs / 1000).toFixed(1))}s</td><td class="mono">${esc((c.decodeMs / 1000).toFixed(1))}s</td><td class="mono">${esc((c.elapsedMs / 1000).toFixed(1))}s</td><td class="mono">${esc(c.tokPerSec ?? '-')}</td><td class="mono">${c.ok ? 'OK' : esc(c.error)}</td></tr>`).join('')}
+    </tbody></table>
+  </section>
+
+  <section class="card">
+    <h2>1. Semantic Cliches, Host Tics &amp; Structural Openers (${esc(cliches.length)})</h2>
+    ${cliches.length === 0 ? '<p class="sub">None flagged.</p>' : `<table><thead><tr><th>Pattern / Crutch</th><th>Host</th><th>Evidence &amp; Fix Recommendation</th></tr></thead><tbody>${cliches.map((x) => `<tr><td class="mono">${esc(x.pattern)}</td><td class="mono">${esc(x.host || 'all')}</td><td>${esc(x.evidence)}<div class="sub">${esc(x.fix)}</div></td></tr>`).join('')}</tbody></table>`}
+  </section>
+
+  <section class="card">
+    <h2>2. Post-Air Fact &amp; Lore Flags (${esc(facts.length)})</h2>
+    ${facts.length === 0 ? '<p class="sub">None flagged.</p>' : `<table><thead><tr><th>Segment</th><th>Issue</th><th>Correction</th></tr></thead><tbody>${facts.map((x) => `<tr><td class="mono">${esc(x.segmentId)}</td><td>${esc(x.issue)}</td><td>${esc(x.correction)}</td></tr>`).join('')}</tbody></table>`}
+  </section>
+
+  <section class="card">
+    <h2>3. Pronunciation Lexicon Proposals (${esc(pron.length)})</h2>
+    ${pron.length === 0 ? '<p class="sub">None flagged.</p>' : `<table><thead><tr><th>Term</th><th>Suggested Spoken</th><th>Reason</th></tr></thead><tbody>${pron.map((x) => `<tr><td class="mono">${esc(x.term)}</td><td class="mono">${esc(x.spoken)}</td><td>${esc(x.reason)}</td></tr>`).join('')}</tbody></table>`}
+  </section>
+
+  <section class="card">
+    <h2>4. Gimmick Deck, Ch2 &amp; Archive QA (${esc(deckQa.length)})</h2>
+    ${deckQa.length === 0 ? '<p class="sub">Clean.</p>' : `<table><thead><tr><th>Area</th><th>Finding</th><th>Action</th></tr></thead><tbody>${deckQa.map((x) => `<tr><td class="mono">${esc(x.area)}</td><td>${esc(x.finding)}</td><td>${esc(x.action)}</td></tr>`).join('')}</tbody></table>`}
+  </section>
+</div>
+<script type="application/json" id="nixfm-maint-dossier">${stateJson}</script>
+</body>
+</html>`;
+}
+
+/**
+ * Returns true when starting a NIX/FM maintenance batch will NOT contend with or
+ * force a tier-switch teardown on an active Core request / Core warm lease.
+ */
+export function isColabSlotSafeToStart(st: MaintColabStatus, requestedModel: string): boolean {
+  if (!st.ok || st.state === 'offline') return false;
+  if (st.state === 'warming' || st.inFlight > 0) return false;
+  if (st.state === 'cold') return true;
+  if (!st.coreLeaseActive) return true;
+  // During a Core warm lease, only piggyback if our alias safely reuses the active GPU tier.
+  const compatible =
+    requestedModel === 'colab-high-grunt' ||
+    requestedModel === 'colab-coder-max' ||
+    requestedModel === 'colab-radio-maint';
+  return Boolean(compatible && st.activeGpu && ['G4', 'H100', 'A100', 'L4'].includes(st.activeGpu));
+}
+
+async function waitForColabSlot(opts: {
+  requestedModel: string;
+  maxWaitSec: number;
+  pollMs?: number;
+}): Promise<MaintColabStatus> {
+  const deadline = Date.now() + opts.maxWaitSec * 1000;
+  let st = await checkMaintColabStatus();
+  while (!isColabSlotSafeToStart(st, opts.requestedModel)) {
+    if (Date.now() >= deadline) {
+      throw new Error(
+        `Colab proxy busy or unsafe to share after ${opts.maxWaitSec}s (state=${st.state}, inFlight=${st.inFlight}, activeGpu=${st.activeGpu}, coreLease=${st.coreLeaseActive})`,
+      );
+    }
+    console.log(
+      `[maint-batch] Waiting for Core Colab slot (state=${st.state}, inFlight=${st.inFlight}, gpu=${st.activeGpu ?? 'none'}, coreLease=${st.coreLeaseActive})...`,
+    );
+    await new Promise((r) => setTimeout(r, opts.pollMs ?? 15_000));
+    st = await checkMaintColabStatus();
+  }
+  return st;
+}
+
+async function runMaintBatch() {
+  const opts = parseBatchArgs(process.argv.slice(2));
+  const cfg = getMaintLlmConfig(opts.model ? { ...process.env, NIXFM_MAINT_LLM_MODEL: opts.model } : process.env);
+  const tPrep0 = Date.now();
+
+  console.log(`[maint-batch] Staging <=${opts.segments} segments + state locally (0.00 CU/hr)...`);
+  const [bundle, statusBefore, usageBefore] = await Promise.all([
+    stageMaintBundle(opts),
+    checkMaintColabStatus(),
+    getMaintColabUsage({ refresh: true }),
+  ]);
+  const prepLocalMs = Date.now() - tPrep0;
+  console.log(
+    `[maint-batch] Staged ${bundle.segmentCount} segments in ${(prepLocalMs / 1000).toFixed(1)}s | colab=${statusBefore.state} cu=${usageBefore.balanceCu ?? '?'}`,
+  );
+
+  if (opts.dryRun) {
+    console.log(
+      JSON.stringify(
+        {
+          dryRun: true,
+          prepLocalMs,
+          proxy: cfg,
+          colabStatus: statusBefore,
+          colabUsage: usageBefore,
+          slotSafeNow: isColabSlotSafeToStart(statusBefore, cfg.model),
+          stagedSummary: {
+            segmentCount: bundle.segmentCount,
+            gimmickSummary: bundle.gimmickSummary,
+            ch2AndArchiveSummary: bundle.ch2AndArchiveSummary,
+            minedCaps: bundle.pronunciationSummary.minedCaps.length,
+            minedMixed: bundle.pronunciationSummary.minedMixed.length,
+          },
+        },
+        null,
+        2,
+      ),
+    );
+    return;
+  }
+
+  const tWait0 = Date.now();
+  await waitForColabSlot({ requestedModel: cfg.model, maxWaitSec: opts.waitSec });
+  const waitedForSlotMs = Date.now() - tWait0;
+  // Refresh CU balance AFTER waiting for Core so Core's CUs are never billed to NixFM.
+  const effectiveUsageBefore =
+    waitedForSlotMs > 5_000 ? await getMaintColabUsage({ refresh: true }) : usageBefore;
+
+  const calls: CallTimingRecord[] = [];
+  let semanticCliches: any[] = [];
+  let factAndLoreFlags: any[] = [];
+  let deckAndArchiveQa: any[] = [];
+  let pronunciationSuggestions: any[] = [];
+  let stopResult: MaintColabStopResult | null = null;
+
+  const tColab0 = Date.now();
+  try {
+    // Pass 1: Semantic cliché, Turn-1 opener & per-host tic mining (strictly budgeted inside 65k ctx)
+    const p1Pack = packSegmentsWithinBudget(bundle.segments, {
+      maxSegments: 80,
+      maxChars: 72_000,
+      maxLines: 14,
+      maxLineChars: 210,
+    });
+    console.log(
+      `[maint-batch] Pass 1/3 -> semantic cliché & host-tic audit (${p1Pack.includedCount} segs, ${p1Pack.charCount} chars)...`,
+    );
+    const p1Prompt = `Analyze these ${p1Pack.includedCount} recent aired NIX/FM talk segments:\n\n${p1Pack.text}`;
+    const p1 = await chatMaintLlm({
+      model: cfg.model,
+      system:
+        'You are a strict NIX/FM radio transcript analyst. Find ONLY real newly emerging repeated verbal clichés, Turn-1 structural openers, or per-host tics across these transcripts. Output JSON only: {"semanticCliches":[{"pattern":"...","host":"...","evidence":"...","fix":"..."}]} (max 10 high-signal items).',
+      prompt: p1Prompt,
+      maxTokens: 2600,
+    });
+    calls.push(toCallRecord('semantic-cliches', p1, p1Prompt.length));
+    if (p1.ok) {
+      const parsed = extractJsonBlock<{ semanticCliches?: any[] }>(p1.content, {});
+      if (Array.isArray(parsed.semanticCliches)) semanticCliches = parsed.semanticCliches;
+    }
+
+    // Pass 2: Post-air fact/lore check + Gimmick/Ch2/Archive QA
+    const p2Pack = packSegmentsWithinBudget(bundle.segments, {
+      maxSegments: 36,
+      maxChars: 48_000,
+      maxLines: 12,
+      maxLineChars: 210,
+    });
+    console.log(
+      `[maint-batch] Pass 2/3 -> post-air fact/lore + gimmick/Ch2 QA (${p2Pack.includedCount} segs, ${p2Pack.charCount} chars)...`,
+    );
+    const p2Prompt = [
+      `Gimmick Deck Summary: ${JSON.stringify(bundle.gimmickSummary)}`,
+      `Fact-Check Stats: ${JSON.stringify(bundle.factCheckSummary)}`,
+      `Ch2 & Archive Summary: ${JSON.stringify(bundle.ch2AndArchiveSummary)}`,
+      '',
+      `Latest ${p2Pack.includedCount} aired segments:\n${p2Pack.text}`,
+    ].join('\n');
+    const p2 = await chatMaintLlm({
+      model: cfg.model,
+      system:
+        'You audit NIX/FM radio transcripts & station decks. Do NOT flag canonical studio lore (9 hosts: Marcus, Anna, Devon, Vera, Stuart, Maya, Claire, Nora, Larry; Station NIX-1 orbital theme; host rivalries). Flag ONLY real factual/version/URL errors or deck staleness. Output JSON only: {"factAndLoreFlags":[{"segmentId":"...","issue":"...","correction":"..."}],"deckAndArchiveQa":[{"area":"...","finding":"...","action":"..."}]}.',
+      prompt: p2Prompt,
+      maxTokens: 2400,
+    });
+    calls.push(toCallRecord('fact-lore-deck-qa', p2, p2Prompt.length));
+    if (p2.ok) {
+      const parsed = extractJsonBlock<{ factAndLoreFlags?: any[]; deckAndArchiveQa?: any[] }>(p2.content, {});
+      if (Array.isArray(parsed.factAndLoreFlags)) factAndLoreFlags = parsed.factAndLoreFlags;
+      if (Array.isArray(parsed.deckAndArchiveQa)) deckAndArchiveQa = parsed.deckAndArchiveQa;
+    }
+
+    // Pass 3: Pronunciation candidate phonetic proposals
+    if (
+      bundle.pronunciationSummary.minedCaps.length > 0 ||
+      bundle.pronunciationSummary.minedMixed.length > 0 ||
+      bundle.pronunciationSummary.topSuspects.length > 0
+    ) {
+      console.log(`[maint-batch] Pass 3/3 -> pronunciation lexicon phonetic proposals...`);
+      const p3Prompt = JSON.stringify(bundle.pronunciationSummary, null, 2);
+      const p3 = await chatMaintLlm({
+        model: cfg.model,
+        system:
+          'You are a TTS pronunciation engineer for Kyutai PocketTTS & Qwen3-TTS. Propose concise natural spoken spellings ONLY for tokens whose current TTS output looks wrong or ambiguous. Output JSON only: {"pronunciationSuggestions":[{"term":"...","spoken":"...","reason":"..."}]}.',
+        prompt: p3Prompt,
+        maxTokens: 2000,
+      });
+      calls.push(toCallRecord('pronunciation-lexicon', p3, p3Prompt.length));
+      if (p3.ok) {
+        const parsed = extractJsonBlock<{ pronunciationSuggestions?: any[] }>(p3.content, {});
+        if (Array.isArray(parsed.pronunciationSuggestions)) pronunciationSuggestions = parsed.pronunciationSuggestions;
+      }
+    }
+  } finally {
+    if (!opts.keepWarm) {
+      stopResult = await stopMaintColabIfUnowned();
+      console.log(`[maint-batch] Colab immediate stop: stopped=${stopResult.stopped} reason=${stopResult.reason}`);
+    }
+  }
+
+  const totalColabWallMs = Date.now() - tColab0;
+  const usageAfter = await getMaintColabUsage({ refresh: true });
+  const telemetry = computeTelemetrySummary({
+    requestedModel: cfg.model,
+    prepLocalMs,
+    waitedForSlotMs,
+    totalColabWallMs,
+    cuBefore: effectiveUsageBefore.balanceCu,
+    cuAfter: usageAfter.balanceCu,
+    stopResult,
+    calls,
+  });
+
+  const anyCallOk = calls.some((c) => c.ok);
+  const dossier = {
+    generatedAt: new Date().toISOString(),
+    ok: anyCallOk,
+    source: bundle.source,
+    segmentsAnalyzed: bundle.segmentCount,
+    telemetry,
+    stagedContext: {
+      gimmickSummary: bundle.gimmickSummary,
+      factCheckSummary: bundle.factCheckSummary,
+      ch2AndArchiveSummary: bundle.ch2AndArchiveSummary,
+    },
+    findings: {
+      semanticCliches,
+      factAndLoreFlags,
+      pronunciationSuggestions,
+      deckAndArchiveQa,
+    },
+  };
+
+  const jsonPath = opts.outPath.replace(/\.html$/i, '.json');
+  const html = renderMaintDossierHtml(dossier);
+  const jsonText = JSON.stringify(dossier, null, 2) + '\n';
+
+  await mkdir(dirname(opts.outPath), { recursive: true });
+  await writeFile(`${opts.outPath}.tmp`, html, 'utf8');
+  await rename(`${opts.outPath}.tmp`, opts.outPath);
+  await writeFile(`${jsonPath}.tmp`, jsonText, 'utf8');
+  await rename(`${jsonPath}.tmp`, jsonPath);
+
+  if (!anyCallOk) {
+    console.error(`[maint-batch] FAILED: zero Colab passes succeeded (local forensic dossier saved at ${opts.outPath}; VM 130 latest dossier preserved).`);
+    process.exit(1);
+  }
+
+  if (opts.localMode) {
+    const stateDir = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
+    await writeFile(join(stateDir, 'maint-dossier-latest.json.tmp'), jsonText, 'utf8');
+    await rename(join(stateDir, 'maint-dossier-latest.json.tmp'), join(stateDir, 'maint-dossier-latest.json'));
+    await writeFile(join(stateDir, 'maint-dossier-latest.html.tmp'), html, 'utf8');
+    await rename(join(stateDir, 'maint-dossier-latest.html.tmp'), join(stateDir, 'maint-dossier-latest.html'));
+  } else if (opts.pushVm) {
+    const upJson = await runCmd(
+      ['ssh', '-o', 'BatchMode=yes', opts.sshHost, 'cat > /var/lib/nixfm/maint-dossier-latest.json.tmp && mv /var/lib/nixfm/maint-dossier-latest.json.tmp /var/lib/nixfm/maint-dossier-latest.json'],
+      jsonText,
+      15_000,
+    );
+    const upHtml = await runCmd(
+      ['ssh', '-o', 'BatchMode=yes', opts.sshHost, 'cat > /var/lib/nixfm/maint-dossier-latest.html.tmp && mv /var/lib/nixfm/maint-dossier-latest.html.tmp /var/lib/nixfm/maint-dossier-latest.html'],
+      html,
+      15_000,
+    );
+    if (!upJson.ok || !upHtml.ok) {
+      console.warn(`[maint-batch] warning: failed to push dossier to ${opts.sshHost}`);
+    }
+  }
+
+  console.log(
+    `[maint-batch] DONE -> ${opts.outPath} | gpu=${telemetry.gpuTier} model=${telemetry.resolvedModel} warm=${(telemetry.warmMs / 1000).toFixed(1)}s work=${(telemetry.totalWorkMs / 1000).toFixed(1)}s eff=${telemetry.efficiencyPct}% cu=${telemetry.cuBurned ?? telemetry.estCuBurn}`,
+  );
+}
+
+if (import.meta.main) {
+  runMaintBatch().catch((err) => {
+    console.error('[maint-batch] fatal:', err);
+    process.exit(1);
+  });
+}

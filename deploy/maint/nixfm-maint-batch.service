@@ -1,0 +1,19 @@
+[Unit]
+Description=NIX/FM Off-Peak Colab Maintenance Batch & Grunt Dossier
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=pi
+Group=pi
+WorkingDirectory=/home/pi/nas/Projects/nixfm-radio
+Environment=HOME=/home/pi
+Environment=PATH=/home/pi/.local/share/mise/installs/bun/latest/bin:/usr/local/bin:/usr/bin:/bin
+Environment=NIXFM_MAINT_LLM_URL=http://10.0.0.87:11437/v1
+Environment=NIXFM_MAINT_LLM_MODEL=colab-high-grunt
+ExecStart=/home/pi/.local/share/mise/installs/bun/latest/bin/bun run /home/pi/nas/Projects/nixfm-radio/scripts/maint-batch.ts --segments 160
+TimeoutStartSec=900
+
+[Install]
+WantedBy=multi-user.target

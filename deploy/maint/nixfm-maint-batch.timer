@@ -1,0 +1,11 @@
+[Unit]
+Description=Run NIX/FM Off-Peak Colab Maintenance Batch twice daily (03:30 ET & 15:30 ET)
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 America/New_York
+OnCalendar=*-*-* 15:30:00 America/New_York
+AccuracySec=1min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

@@ -1,6 +1,6 @@
 [Unit]
-Description=NIX/FM CH 1 Zero-CPU Live HLS Segmenter (Uber TV / IPTV)
-After=network-online.target nixfm-youtube.service
+Description=NIX/FM CH 1 Live HLS Encoder (Uber TV / IPTV)
+After=network-online.target
 Wants=network-online.target
 StartLimitIntervalSec=0
 
@@ -9,7 +9,7 @@ Type=simple
 User=pi
 Group=pi
 Nice=10
-MemoryMax=256M
+MemoryMax=1536M
 ExecStart=/opt/nixfm-youtube/hls-ch1.sh
 Restart=always
 RestartSec=3
