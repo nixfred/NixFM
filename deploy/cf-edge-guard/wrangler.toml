@@ -1,9 +1,9 @@
 name = "nixfm-edge-guard"
 main = "worker.js"
 compatibility_date = "2026-12-01"
-account_id = "b120e63874f8f8e9d75db4c1bf65a766"
 
 routes = [
+  { pattern = "nixfm.com/*", zone_name = "nixfm.com" },
   { pattern = "radio.nixfred.com/*", zone_name = "nixfred.com" },
   { pattern = "nixfm.nixfred.com/*", zone_name = "nixfred.com" },
 ]

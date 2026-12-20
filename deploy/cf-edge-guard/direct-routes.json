@@ -1,0 +1,11 @@
+[
+  { "pattern": "nixfm.com/stream.mp3*", "script": null },
+  { "pattern": "nixfm.com/omarchy.mp3*", "script": null },
+  { "pattern": "nixfm.com/standby.mp3*", "script": null },
+  { "pattern": "nixfm.com/api/events*", "script": null },
+  { "pattern": "nixfm.com/art/*", "script": null },
+  { "pattern": "nixfm.com/clips/*", "script": null },
+  { "pattern": "nixfm.com/ch2/*", "script": null },
+  { "pattern": "nixfm.com/iptv/*", "script": null },
+  { "pattern": "nixfm.com/api/ch2/track/*", "script": null }
+]

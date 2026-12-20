@@ -25,7 +25,8 @@ if [[ "${1:-}" == "--web-only" || "${1:-}" == "--public-only" ]]; then
   echo "==> Icecast before: ${before}"
   rsync -rczi -e "ssh ${SSH_OPTS[*]}" "${ROOT_DIR}/public/" "${VM_HOST}:${APP_DIR}/public/"
   if [[ "$1" == "--web-only" ]]; then
-    rsync -rczi -e "ssh ${SSH_OPTS[*]}" "${ROOT_DIR}/src/"{server,station-links,clip-engine,iptv}.ts "${VM_HOST}:${APP_DIR}/src/"
+    # The web service imports the Channel 2 share helpers. Its broadcaster stays running.
+    rsync -rczi -e "ssh ${SSH_OPTS[*]}" "${ROOT_DIR}/src/"{server,station-links,omarchy-ch2,clip-engine,iptv}.ts "${VM_HOST}:${APP_DIR}/src/"
     ssh "${SSH_OPTS[@]}" "${VM_HOST}" 'sudo systemctl restart nixfm-web'
   fi
   after="$(stream_starts)"

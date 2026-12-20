@@ -151,7 +151,9 @@ describe('NIX/FM Channel 2 Countdown Engine', () => {
     const url = buildCh2TrackXShareUrl({ track: 2, title: 'Still Licensed', artist: 'Michel Krapf' }, 'https://radio.nixfred.com');
     expect(url).toContain('x.com/intent/tweet');
     expect(url).toContain(encodeURIComponent('@nixfred'));
-    expect(url).toContain(encodeURIComponent('https://radio.nixfred.com/?ch=2&track=2'));
+    expect(url).toContain(encodeURIComponent('https://nixfm.com/omarchy/2'));
+    const custom = buildCh2TrackXShareUrl({ track: 2, title: 'Still Licensed', artist: 'Michel Krapf' }, 'https://station.example.org/');
+    expect(new URL(custom).searchParams.get('text')).toEndWith('https://station.example.org/omarchy/2');
   });
 
   test('computeRangeSlice handles prefix, suffix (bytes=-500), open-ended, and 416 out-of-bounds cleanly', () => {
@@ -253,7 +255,7 @@ describe('NIX/FM Channel 2 Countdown Engine', () => {
       69,
     );
     expect(replyUrl).toContain('in_reply_to=2127788345128595659');
-    expect(replyUrl).toContain(encodeURIComponent('https://radio.nixfred.com/?ch=2&bside=1'));
+    expect(replyUrl).toContain(encodeURIComponent('https://nixfm.com/omarchy/bside/1'));
 
     const sched = buildCountdownSchedule(sampleManifest, sampleBsides);
     // Master 4-block cycle: B-Sides Half 1 -> Full Countdown -> B-Sides Half 2 -> Full Countdown

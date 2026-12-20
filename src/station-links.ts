@@ -18,11 +18,12 @@ export function stationOrigin(configured?: string): string {
 
 export const publicOrigin = stationOrigin(process.env.NIXFM_PUBLIC_URL);
 
-export function stationPage(ch2: boolean, track?: number | null, bside?: number | null): string {
-  if (!ch2) return publicOrigin + '/';
-  if (bside) return publicOrigin + '/omarchy/bside/' + bside;
-  if (track) return publicOrigin + '/omarchy/' + track;
-  return publicOrigin + '/omarchy';
+export function stationPage(ch2: boolean, track?: number | null, bside?: number | null, origin = publicOrigin): string {
+  const base = origin === publicOrigin ? publicOrigin : stationOrigin(origin);
+  if (!ch2) return base + '/';
+  if (bside) return base + '/omarchy/bside/' + bside;
+  if (track) return base + '/omarchy/' + track;
+  return base + '/omarchy';
 }
 
 // Saved bookmarks can predate the domain change. Keep the episode, query

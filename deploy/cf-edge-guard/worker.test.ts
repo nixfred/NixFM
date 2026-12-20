@@ -1,23 +1,49 @@
 import { describe, expect, test } from 'bun:test';
 import guard from './worker.js';
+import redirect from './site.toml';
+import edge from './wrangler.toml';
+import directRoutes from './direct-routes.json';
+import tunnel from '../config/cloudflared-ingress.example.json';
 
-const site = { STATION_ORIGIN: 'live.nixfm.com', MAINTENANCE_MODE: 'auto' };
-
-async function visit(request: Request, origin: (request: Request, init?: RequestInit) => Promise<Response>) {
+async function visit(request: Request, origin: (request: Request, init?: RequestInit) => Promise<Response>, vars = edge.vars) {
   const original = globalThis.fetch;
   try {
     globalThis.fetch = origin as typeof fetch;
-    return await guard.fetch(request, site);
+    return await guard.fetch(request, vars);
   } finally {
     globalThis.fetch = original;
   }
 }
 
 describe('NIX/FM public domains', () => {
+  test('only www is a custom domain and the apex reaches the station tunnel', () => {
+    expect(redirect.routes).toEqual([{ pattern: 'www.nixfm.com', custom_domain: true }]);
+    expect(edge.routes).toContainEqual({ pattern: 'nixfm.com/*', zone_name: 'nixfm.com' });
+    expect(edge.vars).not.toHaveProperty('STATION_ORIGIN');
+    const ingress = tunnel.config.ingress.filter(rule => rule.hostname === 'example.com');
+    expect(ingress).toEqual([
+      { hostname: 'example.com', path: '^/stream\\.mp3$', service: 'http://<EDGE_HOST_IP>:8000' },
+      { hostname: 'example.com', service: 'http://<EDGE_HOST_IP>:7700' },
+    ]);
+  });
+
+  test('direct routes bypass the page guard for media while preserving health and listener APIs', () => {
+    const direct = (path: string) => directRoutes.some(route =>
+      route.script === null && route.pattern.endsWith('*') &&
+      ('nixfm.com' + path).startsWith(route.pattern.slice(0, -1)));
+    for (const path of ['/stream.mp3?x=1', '/omarchy.mp3', '/standby.mp3', '/iptv/ch1/stream.m3u8',
+      '/art/song.png', '/clips/name.mp4', '/ch2/cover.jpg', '/api/ch2/track/1/audio.mp3']) {
+      expect(direct(path)).toBe(true);
+    }
+    for (const path of ['/', '/omarchy', '/api/health', '/api/now-playing', '/api/ch2/state']) {
+      expect(direct(path)).toBe(false);
+    }
+  });
+
   test('www and plain HTTP keep the request path and query on the HTTPS apex', async () => {
     for (const host of ['https://www.nixfm.com', 'http://nixfm.com', 'http://www.nixfm.com']) {
       for (const path of ['/omarchy/bside/4?x=one%20two&ch=2', '//example.org/clip?i=1']) {
-        const result = await guard.fetch(new Request(host + path), site);
+        const result = await guard.fetch(new Request(host + path), host.includes('www.') ? redirect.vars : edge.vars);
         expect(result.status).toBe(308);
         expect(result.headers.get('location')).toBe('https://nixfm.com' + path);
       }
@@ -29,7 +55,7 @@ describe('NIX/FM public domains', () => {
       method:'POST', headers:{ 'Content-Type':'application/json' }, body:'{"channel":2}',
     });
     const result = await visit(request, async (upstream, init) => {
-      expect(upstream.url).toBe('https://live.nixfm.com/api/example?ch=2');
+      expect(upstream.url).toBe('https://nixfm.com/api/example?ch=2');
       expect(upstream.method).toBe('POST');
       expect(await upstream.json()).toEqual({channel:2});
       expect(init?.redirect).toBe('manual');
@@ -39,7 +65,7 @@ describe('NIX/FM public domains', () => {
     expect(result.headers.get('location')).toBe('/tesla?ch=2');
   });
 
-  test('both mounts, HLS, SSE and partial media stream without the page timeout', async () => {
+  test('the recovery origin streams both mounts and partial media without the page timeout', async () => {
     for (const path of ['/stream.mp3', '/omarchy.mp3', '/api/events', '/iptv/ch1/stream.m3u8', '/clips/id.mp4']) {
       const request = new Request('https://nixfm.com' + path, {headers:{Range:'bytes=8-15'}});
       const result = await visit(request, async (upstream, init) => {
@@ -47,7 +73,7 @@ describe('NIX/FM public domains', () => {
         expect(upstream.headers.get('range')).toBe('bytes=8-15');
         expect(init?.signal).toBeUndefined();
         return new Response('12345678', { status:206, headers:{ 'Content-Range':'bytes 8-15/20' } });
-      });
+      }, redirect.vars);
       expect(result.status).toBe(206);
       expect(result.headers.get('content-range')).toBe('bytes 8-15/20');
       expect(await result.text()).toBe('12345678');

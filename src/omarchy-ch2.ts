@@ -13,6 +13,7 @@
 
 import { readFile, rename, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { stationPage } from './station-links.ts';
 
 export type Ch2Rotation = 'countdown' | 'bsides';
 export type Ch2BlockId = 'bsides-1' | 'countdown-1' | 'bsides-2' | 'countdown-2';
@@ -240,7 +241,7 @@ export function buildCh2TrackXShareUrl(
   totalTracks = 33,
 ): string {
   const pad = String(track.track).padStart(2, '0');
-  const shareLink = `${publicOrigin.replace(/\/$/, '')}/?ch=2&track=${track.track}`;
+  const shareLink = stationPage(true, track.track, null, publicOrigin);
   const xHandle = extractTrackXHandle(track);
   const artistCredit = xHandle ? `${track.artist} (@${xHandle})` : track.artist;
   const text = `Listening to #${pad} "${track.title}" by ${artistCredit} on NIX/FM Channel 2: Official Omarchy Radio Behind the Music (hosted by @nixfred)! Full ${totalTracks} to 1 countdown + free MP4 downloads:\n\n${shareLink}`;
@@ -257,7 +258,7 @@ export function buildCh2BsideXShareUrl(
   totalBsides = 69,
 ): string {
   const pad = String(track.bside).padStart(2, '0');
-  const shareLink = `${publicOrigin.replace(/\/$/, '')}/?ch=2&bside=${track.bside}`;
+  const shareLink = stationPage(true, null, track.bside, publicOrigin);
   const xHandle = extractTrackXHandle(track);
   const statusId = extractXStatusId(track);
   const artistCredit = xHandle ? `${track.artist} (@${xHandle})` : track.artist;
@@ -715,8 +716,8 @@ export function computeLiveCh2State(
           )
         : `https://x.com/intent/tweet?text=${encodeURIComponent(
             isActiveBside
-              ? `Tuning into NIX/FM Channel 2 Rotation 2: NIX/FM B-SIDES (${bsidesVault.length} community Omarchy tracks hosted by @nixfred)!\n\n${publicOrigin.replace(/\/$/, '')}/?ch=2`
-              : `Tuning into NIX/FM Channel 2: Official Omarchy Radio Behind the Music (${vault.length} to 1 countdown hosted by @nixfred)!\n\n${publicOrigin.replace(/\/$/, '')}/?ch=2`,
+              ? `Tuning into NIX/FM Channel 2 Rotation 2: NIX/FM B-SIDES (${bsidesVault.length} community Omarchy tracks hosted by @nixfred)!\n\n${stationPage(true, null, null, publicOrigin)}`
+              : `Tuning into NIX/FM Channel 2: Official Omarchy Radio Behind the Music (${vault.length} to 1 countdown hosted by @nixfred)!\n\n${stationPage(true, null, null, publicOrigin)}`,
           )}`;
 
   return {

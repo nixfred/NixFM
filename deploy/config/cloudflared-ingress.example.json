@@ -2,6 +2,15 @@
   "config": {
     "ingress": [
       {
+        "hostname": "example.com",
+        "path": "^/stream\\.mp3$",
+        "service": "http://<EDGE_HOST_IP>:8000"
+      },
+      {
+        "hostname": "example.com",
+        "service": "http://<EDGE_HOST_IP>:7700"
+      },
+      {
         "hostname": "live.example.com",
         "path": "^/stream\\.mp3$",
         "service": "http://<EDGE_HOST_IP>:8000"

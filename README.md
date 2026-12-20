@@ -213,18 +213,22 @@ Separating the **Broadcast Edge (`CT 131`)** from the **Studio VM (`VM 130`)** e
 
 | Address | Purpose |
 | :-- | :-- |
-| `nixfm.com` | Public player, shares, clips, feeds, playlists and station API |
+| `nixfm.com` | Proxied tunnel CNAME for the public player, streams, shares, clips, feeds, playlists and API |
 | `www.nixfm.com` | HTTPS redirect to the same path and query on the apex |
-| `live.nixfm.com` | Direct broadcast origin for both channels and IPTV |
+| `live.nixfm.com` | Independent hostname for checking both channels and IPTV during recovery |
 | `radio.nixfred.com`, `nixfm.nixfred.com` | Existing bookmarks, hardware radios and clients with the original apex redirect cached |
 
-Use the proxied tunnel CNAME for the live origin. Merge its two entries from `deploy/config/cloudflared-ingress.example.json` into the tunnel before its final catch-all. Keep every existing ingress, including the two older hosts. Verify both audio mounts and `/api/health` on the live origin before updating the public domains.
+Use the same proxied tunnel target for the apex and live hostnames. Merge the two entries for each hostname from `deploy/config/cloudflared-ingress.example.json` into the tunnel before its final catch-all. Keep all other ingress rules. Test the live hostname first, including both audio mounts and `/api/health`.
 
-The two configurations in `deploy/cf-edge-guard/` share one Worker source. Deploy `site.toml` for the two custom domains and `wrangler.toml` for the older hosts. The existing service name `nixfm-redirect` preserves the custom domain registrations. Its `STATION_ORIGIN` is the live hostname in the same zone. Keep the older hosts serving the station directly. Redirecting them back to the apex could loop in browsers with cached redirects. Keep their existing direct routes for MP3, events, clips, artwork and Channel 2 media.
+The two configurations in `deploy/cf-edge-guard/` share one Worker source. Supply the account through `CLOUDFLARE_ACCOUNT_ID`.
+
+1. In the nixfm.com zone, compare Worker routes with `direct-routes.json`. Create each missing route with a null script to send audio, video, byte ranges and artwork straight to the tunnel. The legacy events pattern stays reserved. The player polls `/api/now-playing` and `/api/ch2/state`.
+2. Deploy `wrangler.toml` for the page guard on the apex and both older hosts. Preserve the older hosts' direct media routes. Keep serving the player there to avoid loops for clients with the original 301 cached.
+3. Deploy `site.toml` only for `www.nixfm.com`. It preserves the path and query with a 308. Keep the apex off the custom domain list. Its tunnel CNAME owns routing. The redirect service retains a standby origin for recovery.
 
 Set `NIXFM_PUBLIC_URL` to the public HTTPS origin. The web service uses it for station metadata and shares. The version 4 layout, stylesheet and measured music catalog live together in `public/v4/`. Run `bun test`, then `./scripts/deploy.sh --web-only` for the listener release. Compare the Icecast start times before and after. Check the live player, `/omarchy`, `/4`, `/new`, `/classic`, `/tesla`, `/listen.pls` and `/__edge-maintenance-preview`.
 
-Before each cutover, save the Worker versions, bindings and tunnel configuration and copy the current web sources. To roll back, redeploy the previous Worker version and restore the matching web sources, restarting only `nixfm-web`. Verify both channels before changing any origin routing.
+Before each cutover, save DNS records, Worker versions, routes, bindings and tunnel configuration and copy the current web sources. To roll back a release, redeploy the previous Worker version and restore the matching web sources, restarting only `nixfm-web`. Keep the direct DNS route during an application rollback. For an origin incident, check the live hostname and compare the two tunnel entries for each host. Verify both channels before changing any origin routing.
 
 ### Playout graph
 
