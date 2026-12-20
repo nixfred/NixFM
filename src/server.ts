@@ -5163,8 +5163,8 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
 
     const hostHeader = (req.headers.get('host') || '').toLowerCase();
 
-    // Broadcast Control Wall (new.html) is now the live default on / and /omarchy!
-    // Classic NIX/FM 2.0 UI remains 1-click accessible at /classic (and stays active for ?tv=1 encoders & /performance).
+    // NIX/FM 4 shares the monitor's controls. Keep explicit player choices,
+    // TV capture, and in-car routing independent of the homepage edition.
     const isClassicPath =
       path === '/classic' ||
       path === '/classic/' ||
@@ -5186,27 +5186,28 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       path === '/classic/omarchy/' ||
       /^\/omarchy\/\d{1,2}\/?$/.test(path) ||
       /^\/omarchy\/bside\/\d{1,2}\/?$/.test(path);
-    // Use the same wall and share metadata. Only the two explicit URLs opt in.
-    const previewFour = (path === '/4' || path === '/4/') && (req.method === 'GET' || req.method === 'HEAD');
-    const isV2Route =
-      previewFour ||
+    const isFourAlias = (path === '/4' || path === '/4/') && (req.method === 'GET' || req.method === 'HEAD');
+    const isStationPage =
       path === '/' ||
       path === '/index.html' ||
+      (isOmarchyPath && !isClassicPath && !isNewAlias);
+    const isV2Route =
+      isFourAlias ||
+      isStationPage ||
       path === '/v2' ||
       path === '/v2/' ||
       path === '/tesla' ||
       path === '/tesla/' ||
       isClassicPath ||
       isPerfPath ||
-      isNewAlias ||
-      isOmarchyPath;
+      isNewAlias;
 
     if (isV2Route) {
       // Do NOT record a geo visit on raw HTML GET /: bots, link unfurlers, and pre-fetchers
       // hit / without ever executing JS. Real browsers check in immediately via /api/now-playing and /stream.mp3.
       try {
         const teslaDecision = decideTeslaRoute(req, url, path);
-        if (!previewFour && teslaDecision.redirectTo) {
+        if (!isFourAlias && teslaDecision.redirectTo) {
           const redirHeaders: Record<string, string> = {
             Location: teslaDecision.redirectTo,
             'Cache-Control': 'no-cache, no-store, must-revalidate',
@@ -5223,9 +5224,10 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         }
         const useClassicUi = isClassicPath || isPerfPath || isTvCapture || url.searchParams.get('ui') === 'classic';
         const uiFile = teslaDecision.serveTesla ? 'tesla.html' : (useClassicUi ? 'index.html' : 'new.html');
-        const base = previewFour ? 'new.html' : uiFile;
+        const base = isFourAlias ? 'new.html' : uiFile;
+        const useFour = isFourAlias || (isStationPage && base === 'new.html');
         let html = await readFile(join(PUBLIC_DIR, 'v2', base), 'utf8');
-        if (previewFour) {
+        if (useFour) {
           const [layout, skin, music] = await Promise.all([
             readFile(join(PUBLIC_DIR, 'v4.html'), 'utf8'),
             readFile(join(PUBLIC_DIR, 'v4.css'), 'utf8'),
@@ -5301,7 +5303,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           const segX = extractStoryXHandle({ title: seg.title, subtitle: seg.subtitle, sourceUrl: seg.sourceUrl, lines: seg.lines });
           if (segX) twitterCreator = `@${segX}`;
         }
-        const ogUrl = previewFour ? v2Origin + '/4' + (wantsCh2 ? '?ch=2' : '') : wantsCh2
+        const ogUrl = isFourAlias ? v2Origin + '/4' + (wantsCh2 ? '?ch=2' : '') : wantsCh2
           ? (requestedBsideNum
               ? `${v2Origin}/?ch=2&bside=${requestedBsideNum}`
               : requestedTrackNum
@@ -5310,10 +5312,10 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           : v2Origin;
         const ogTags = [
           `<meta name="description" content="${escMeta(ogDesc)}">`,
-          previewFour ? '<meta name="robots" content="noindex, follow">' : '<meta name="robots" content="index, follow">',
+          isFourAlias ? '<meta name="robots" content="noindex, follow">' : '<meta name="robots" content="index, follow">',
           `<link rel="alternate" type="text/markdown" href="/llms.txt" title="NIX/FM AI Station Guide">`,
           `<meta property="og:type" content="website">`,
-          previewFour ? '<meta property="og:site_name" content="NIX/FM 4">' : '<meta property="og:site_name" content="NIX/FM 2.0">',
+          useFour ? '<meta property="og:site_name" content="NIX/FM 4">' : '<meta property="og:site_name" content="NIX/FM 2.0">',
           `<meta property="og:url" content="${escMeta(ogUrl)}">`,
           `<meta property="og:title" content="${escMeta(ogTitle)}">`,
           `<meta property="og:description" content="${escMeta(ogDesc)}">`,
@@ -5337,17 +5339,13 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           'Cache-Control': 'no-cache, no-store, must-revalidate',
           'Vary': 'User-Agent, Cookie, Sec-CH-UA-Model',
           'Accept-CH': 'Sec-CH-UA-Model, Sec-CH-UA-Full-Version-List, Sec-CH-UA-Platform',
-          'X-Robots-Tag': 'all',
-          'X-NixFM-UI': teslaDecision.serveTesla ? 'tesla' : (useClassicUi ? 'classic' : 'broadcast-monitor'),
+          'X-Robots-Tag': isFourAlias ? 'noindex, follow' : 'all',
+          'X-NixFM-UI': useFour ? 'studio-4' : teslaDecision.serveTesla ? 'tesla' : (useClassicUi ? 'classic' : 'broadcast-monitor'),
         };
-        if (previewFour) {
-          resHeaders['X-NixFM-UI'] = 'studio-4';
-          resHeaders['X-Robots-Tag'] = 'noindex, follow';
-        }
         if (teslaDecision.detected.isTesla) {
           resHeaders['X-NixFM-Tesla-Detected'] = teslaDecision.detected.firmware || '1';
         }
-        if (!previewFour && teslaDecision.setCookie) {
+        if (!isFourAlias && teslaDecision.setCookie) {
           resHeaders['Set-Cookie'] = teslaDecision.setCookie;
         }
         // Inject OG/Twitter meta tags right after </title> (~200 bytes into HTML) so Twitterbot/1.0
@@ -5360,7 +5358,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           { headers: resHeaders },
         );
       } catch {
-        return new Response('NIX/FM 2.0 UI not staged yet', { status: 503 });
+        return new Response('NIX/FM player temporarily unavailable', { status: 503 });
       }
     }
 

@@ -38,19 +38,38 @@ describe('NIX/FM Studio listener preview', () => {
   });
 });
 
-describe('NIX/FM 4 listener preview', () => {
+describe('NIX/FM 4 default player', () => {
   const routes = readFileSync(join(import.meta.dir, './server.ts'), 'utf8');
   const wall = readFileSync(join(import.meta.dir, '../public/v2/new.html'), 'utf8');
   const fragment = readFileSync(join(import.meta.dir, '../public/v4.html'), 'utf8');
   const script = fragment.match(/<script>([\s\S]+?)<\/script>/)![1];
   const catalog = JSON.parse(readFileSync(join(import.meta.dir, '../public/v4-music.json'), 'utf8'));
 
-  test('the preview reuses the live player and only mounts on its exact paths', () => {
+  test('only the explicit version alias overrides in-car routing and opts out of indexing', () => {
     expect(routes).toContain("(path === '/4' || path === '/4/') && (req.method === 'GET' || req.method === 'HEAD')");
-    expect(routes).toContain("const base = previewFour ? 'new.html' : uiFile");
-    expect(routes).toContain("resHeaders['X-NixFM-UI'] = 'studio-4'");
-    expect(routes).toContain("resHeaders['X-Robots-Tag'] = 'noindex, follow'");
-    expect(wall).toContain("four ? (ch === 2 ? '/4?ch=2' : '/4')");
+    expect(routes).toContain("if (!isFourAlias && teslaDecision.redirectTo)");
+    expect(routes).toContain("const useFour = isFourAlias || (isStationPage && base === 'new.html')");
+    expect(routes).toContain("'X-Robots-Tag': isFourAlias ? 'noindex, follow' : 'all'");
+    expect(routes).toContain('isFourAlias ? \'<meta name="robots" content="noindex, follow">\'');
+    expect(routes).toContain('const ogUrl = isFourAlias ?');
+  });
+
+  test('channel selection stays on the homepage, version alias or previous monitor', () => {
+    const fn = wall.slice(wall.indexOf('function channelUrl('), wall.indexOf('function switchChannel('));
+    const channelUrl = new Function(fn + '\nreturn channelUrl;')();
+    for (const path of ['/', '/index.html', '/omarchy', '/omarchy/1', '/omarchy/bside/33']) {
+      expect([channelUrl(path, 1), channelUrl(path, 2)]).toEqual(['/', '/omarchy']);
+    }
+    for (const path of ['/4', '/4/']) {
+      expect([channelUrl(path, 1), channelUrl(path, 2)]).toEqual(['/4', '/4?ch=2']);
+    }
+    for (const path of ['/new', '/new/omarchy']) {
+      expect([channelUrl(path, 1), channelUrl(path, 2)]).toEqual(['/new', '/new?ch=2']);
+    }
+    expect(wall).toContain("history.replaceState(null, '', channelUrl(location.pathname, ch))");
+  });
+
+  test('version 4 retains the original controls and single audio element', () => {
     expect(wall).toContain('duration = Math.round(Number.isFinite(audio.duration) ? audio.duration : four.spinDuration())');
     expect(fragment).not.toMatch(/<audio\b|new Audio\(|\/admin\/|\/internal\/|\.innerHTML\s*=|method:\s*['"]POST/i);
     const ids = Array.from((wall + fragment).matchAll(/\bid="([\w-]+)"/g), m => m[1]);
@@ -135,18 +154,19 @@ describe('NIX/FM 4 listener preview', () => {
   });
 });
 
-describe('NIX/FM /new Broadcast Transmission Monitor preview', () => {
+describe('NIX/FM /new Broadcast Transmission Monitor', () => {
   const html = readFileSync(join(import.meta.dir, '../public/v2/new.html'), 'utf8');
   const indexHtml = readFileSync(join(import.meta.dir, '../public/v2/index.html'), 'utf8');
   const teslaHtml = readFileSync(join(import.meta.dir, '../public/v2/tesla.html'), 'utf8');
   const serverSrc = readFileSync(join(import.meta.dir, './server.ts'), 'utf8');
 
-  test('server.ts cuts / and /omarchy over to new.html while keeping /classic, ?tv=1, /performance, and /tesla intact', () => {
+  test('homepage and Omarchy links use version 4 while keeping explicitly selected players intact', () => {
+    expect(serverSrc).toMatch(/const isStationPage =\s*path === '\/' \|\|\s*path === '\/index.html' \|\|\s*\(isOmarchyPath && !isClassicPath && !isNewAlias\)/);
     expect(serverSrc).toContain("path === '/classic'");
     expect(serverSrc).toContain("const useClassicUi = isClassicPath || isPerfPath || isTvCapture || url.searchParams.get('ui') === 'classic';");
     expect(serverSrc).toContain("const uiFile = teslaDecision.serveTesla ? 'tesla.html' : (useClassicUi ? 'index.html' : 'new.html');");
     expect(serverSrc).toContain("readFile(join(PUBLIC_DIR, 'v2', base), 'utf8')");
-    expect(serverSrc).toContain("'X-NixFM-UI': teslaDecision.serveTesla ? 'tesla' : (useClassicUi ? 'classic' : 'broadcast-monitor')");
+    expect(serverSrc).toContain("'X-NixFM-UI': useFour ? 'studio-4' : teslaDecision.serveTesla ? 'tesla' : (useClassicUi ? 'classic' : 'broadcast-monitor')");
   });
 
   test('new.html includes full Share Sheet, NOTE FROM FRED banner, clickable @handles, and Classic button', () => {

@@ -4116,7 +4116,7 @@
       if (isIosWebKit) document.body.classList.add('is-ios');
 
       const audio = document.getElementById('liveAudio');
-      // Installed only on the exact /4 preview. One audio owner, one set of controls.
+      // The homepage and /4 share this player and a single audio owner.
       let four = null;
       const clientId = (() => {
         try {
@@ -4706,6 +4706,12 @@
         }
       });
 
+      function channelUrl(path, ch) {
+        if (path === '/4' || path === '/4/') return ch === 2 ? '/4?ch=2' : '/4';
+        if (/^\/new(?:\/|$)/i.test(path)) return ch === 2 ? '/new?ch=2' : '/new';
+        return ch === 2 ? '/omarchy' : '/';
+      }
+
       function switchChannel(ch, opts = {}) {
         if (ch !== 1 && ch !== 2) return;
         const fromUser = opts.fromUser !== false;
@@ -4723,11 +4729,7 @@
         el.chSwapLabel.textContent = ch === 1 ? 'Go CH 02' : 'Go CH 01';
         if (!opts.skipUrl) {
           try {
-            const onNewAlias = /^\/new(?:\/|$)/i.test(location.pathname);
-            const targetUrl = onNewAlias
-              ? (ch === 2 ? '/new?ch=2' : '/new')
-              : (ch === 2 ? '/omarchy' : '/');
-            history.replaceState(null, '', four ? (ch === 2 ? '/4?ch=2' : '/4') : targetUrl);
+            history.replaceState(null, '', channelUrl(location.pathname, ch));
           } catch {}
         }
         if (changed) {

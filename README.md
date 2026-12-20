@@ -2,7 +2,7 @@
 
 A 24/7 talk radio station where the hosts, the scripts, the voices, the artwork and the call-in screening all run on local hardware. Nothing in the on-air pipeline calls a paid cloud LLM, TTS or image API.
 
-Listen live at **https://radio.nixfred.com** (Channel 1 Talk: https://radio.nixfred.com/stream.mp3 | Channel 2 Official Omarchy Radio Behind the Music: https://radio.nixfred.com/?ch=2 & https://radio.nixfred.com/omarchy.mp3).
+Listen live at **[NIX/FM](https://nixfm.com/)** or go straight to [Official Omarchy Radio](https://nixfm.com/omarchy). Direct MP3 streams are available for [Channel 1](https://radio.nixfred.com/stream.mp3) and [Channel 2](https://radio.nixfred.com/omarchy.mp3).
 
 <p align="center">
   <img src="docs/screenshots/studio-desktop.png" alt="NIX/FM studio view on desktop: now playing, live listener map, hex performance strip, transcript and the ask dock" width="100%">
@@ -47,9 +47,11 @@ The Listen Live card on the author's portfolio site links to the stream:
 
 ## Features
 
-### Listener preview
+### NIX/FM 4 player
 
-[NIX/FM 4](https://nixfm.com/4) and [Channel 2](https://nixfm.com/4?ch=2) share the current player's audio element, channel controls, chat, polls, clips, and library. Only `/4` and `/4/` load the new layout. The preview checks for a stalled decoder every two seconds and uses the existing reconnect delay. A slow program feed leaves audio playing and flags the last good card after 12.5 seconds. Stop cancels retries.
+The homepage and [Channel 2](https://nixfm.com/?ch=2) use NIX/FM 4. Existing [version 4 links](https://nixfm.com/4) still work. The [previous monitor](https://nixfm.com/new), [classic player](https://nixfm.com/classic) and [Tesla player](https://nixfm.com/tesla) remain available.
+
+The player checks for a stalled decoder every two seconds and uses the existing reconnect delay. A slow program feed leaves audio playing and flags the last good card after 12.5 seconds. Stop cancels retries.
 
 **Find music** searches the 33 countdown tracks and 69 B-sides. Similar tracks ranks by genre, mood and tempo, accounting for half-time and double-time beats. A request plays the full episode locally, then returns to the live Channel 2 feed. The progress bars show the level across the recording. The separate stereo meter measures the playing audio.
 
@@ -381,7 +383,8 @@ Artwork needs an image model server and call-ins need a speech-to-text server. W
 
 | Path | What it returns |
 | :-- | :-- |
-| `/` | Studio UI (Channel 1 Talk + Channel 2 Omarchy Radio hardware tuner) |
+| `/`, `/4` | NIX/FM 4 with Channel 1 Talk and Channel 2 Omarchy Radio |
+| `/new` | Previous broadcast monitor |
 | `/omarchy` | Direct link to Channel 2: 24/7 Official Omarchy Radio Behind the Music (33 to 1 countdown) |
 | `/stream.mp3` | Live Channel 1 MP3 stream |
 | `/omarchy.mp3` | Live Channel 2 MP3 stream (zero-transcode 24/7 countdown) |
