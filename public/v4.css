@@ -75,7 +75,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible {o
 #channelHudHosts {text-overflow:ellipsis; white-space:nowrap; overflow:hidden}
 .hud-actions {flex-shrink:0}
 #feedDelay {position:absolute; top:54px; left:18px; color:var(--amber); background:#151005; padding:6px; font-size:12px; z-index:10}
-#spectrumCanvas {height:42px; bottom:2px; opacity:.36}
+#spectrumCanvas {height:16px; bottom:0; opacity:.68}
 .ppm-bay {display:grid; grid-template-rows:auto minmax(0,1fr); position:absolute; right:15px; top:60px; height:clamp(95px,34%,198px);
   width:54px; padding:4px; z-index:5; pointer-events:none; background:rgba(4,11,16,.82); border:0; border-radius:4px}
 .ppm-head {padding:0; flex-direction:row; flex-wrap:wrap; justify-content:center; gap:1px}
@@ -136,6 +136,10 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible {o
 #pollTotal {color:var(--ink-sec); font-size:11px; white-space:nowrap}
 .poll-row-head {gap:5px; font-size:11px}
 .log-list {padding-inline:5px}
+#quietQueue {display:none}
+#logList:empty + #quietQueue {display:grid; gap:7px; margin:auto 0; padding:16px 20px; font-size:14px; line-height:1.45}
+#quietQueue span {color:var(--ink-sec)}
+#quietQueue a {color:var(--signal); width:fit-content; padding:6px 0}
 .log-row {min-height:40px; background:var(--chassis)}
 .log-tag,.log-clip-btn,.wire-cycle-btn {font-size:11px}
 .log-title {font-size:14px}
@@ -199,6 +203,18 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible {o
 #musicCount {margin-left:auto; color:var(--signal); white-space:nowrap; font-variant-numeric:tabular-nums}
 .track-hint {font:500 12px var(--font-ui); margin-top:4px; color:var(--signal)}
 #ch2SpinStatus {font-size:12px; min-height:0}
+.lib-tb-left {flex:1}
+.lib-tb-right {flex:none}
+.lib-brand-main {white-space:normal; font-size:18px}
+.lib-back-btn,.lib-popout,.lib-live-pill,.lib-close-btn {border-radius:4px}
+@media (max-width:720px) {
+  .lib-topbar {display:grid; grid-template-columns:minmax(0,1fr); gap:6px; padding:6px 9px}
+  .lib-tb-left,.lib-tb-right {gap:6px}
+  .lib-brand-main {font-size:16px; line-height:1.1; gap:5px; letter-spacing:0}
+  .lib-live-pill {flex:1; min-width:0; justify-content:center; white-space:normal}
+  .lib-back-btn,.lib-popout,.lib-live-pill,.lib-close-btn {min-height:36px; padding:5px 8px; font-size:11px}
+  .lib-popout,.lib-close-btn {min-width:38px; justify-content:center}
+}
 @media (max-width:1240px), (max-height:770px) {
   .left-col {grid-template-rows:minmax(0,1.7fr) minmax(239px,1fr)}
   .lower-deck {grid-template-columns:minmax(0,1.53fr) minmax(0,1fr)}
@@ -298,7 +314,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible {o
   #trackFacts {width:fit-content; background:#031019eb; padding:2px 6px; border-radius:3px}
   [data-channel="2"] .chyron-title-block {max-width:100%}
   [data-channel="2"] .seg-subline {max-width:100%}
-  [data-channel="2"] #spectrumCanvas {inset:auto 0 0; width:100%; height:36px; opacity:.29}
+  [data-channel="2"] #spectrumCanvas {inset:auto 0 0; width:100%; height:12px; opacity:.68}
   [data-channel="2"] .art-url-badge {right:auto; left:10px; max-width:75%; top:43px}
   [data-channel="2"] .seg-title {font-size:27px; -webkit-line-clamp:2}
   [data-channel="2"] .seg-title[data-long] {font-size:22px}
@@ -390,7 +406,11 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible {o
   #stationMenu .wire-bay {grid-column:span 3}
   [data-channel="2"] .chyron-title-block,[data-channel="2"] .seg-subline {max-width:100%}
   [data-channel="2"] .art-link::after {background:linear-gradient(0deg,#04090d 19%,transparent 80%),linear-gradient(90deg,#06141f 1%,transparent 85%)}
-  [data-channel="2"] #spectrumCanvas {inset:auto 0 0; width:100%; height:32px; opacity:.25}
+  [data-channel="2"] #spectrumCanvas {inset:auto 0 0; width:100%; height:12px; opacity:.68}
+}
+@media (max-width:1240px), (max-height:770px) {
+  #spectrumCanvas {height:11px}
+  .chyron-strip {padding-bottom:16px}
 }
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after {transition:none!important; animation:none!important}

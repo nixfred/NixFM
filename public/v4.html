@@ -7,6 +7,11 @@
   </button>
   <nav id="stationMenu" aria-label="Station tools" hidden></nav>
   <div id="feedDelay" role="status" hidden>Waiting for a program update</div>
+  <div id="quietQueue">
+    <strong>Waiting for the next title</strong>
+    <span>Upcoming shows and recent clips will appear here.</span>
+    <a href="/library">Browse the broadcast library</a>
+  </div>
   <nav id="fourPanels" aria-label="Station panels">
     <button type="button" data-pane="script">Booth</button>
     <button type="button" data-pane="chat">Chat</button>
@@ -64,6 +69,7 @@
     const script = $('.script-panel');
     const chat = $('.chat-panel');
     const [ask, queue] = lower.querySelectorAll('.sub-bay');
+    el.logList.after(controls.querySelector('#quietQueue'));
     $('#pollHowLink').before(el.pollTotal);
     el.onAirPill.setAttribute('role','button');
     el.onAirPill.tabIndex = 0;
