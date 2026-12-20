@@ -4,6 +4,23 @@ import { join } from 'node:path';
 import { publicOrigin, stationLink, stationOrigin, stationPage } from './station-links.ts';
 
 describe('station URLs', () => {
+  test('song links resolve only to measured catalog entries, without starting a request', () => {
+    const layout = readFileSync(join(import.meta.dir, '../public/v4/layout.html'), 'utf8');
+    const records = JSON.parse(readFileSync(join(import.meta.dir, '../public/v4/music.json'), 'utf8'));
+    const code = layout.slice(layout.indexOf('function sharedSongCode('), layout.indexOf('function resetSearch('));
+    const select = new Function('records', '$', 'openCh2SpinModal', code + '\nopenSharedSong();');
+    const opened: string[] = [];
+    const visit = (href: string) => select(records, () => ({href}), ({songCode}: {songCode: string}) => opened.push(songCode));
+    for (const path of ['/', '/omarchy', '/omarchy/0', '/omarchy/bside/99', '/omarchy/1/other']) visit(publicOrigin + path);
+    expect(opened).toEqual([]);
+    for (const [key] of Object.entries(records)) {
+      const num = Number(key.slice(1));
+      const bside = key.startsWith('b');
+      visit(stationPage(true, bside ? null : num, bside ? num : null));
+      expect(opened.pop()).toBe((bside ? 'B' : '#') + String(num).padStart(2, '0'));
+    }
+  });
+
   test('old links keep deep paths, query parameters and fragments', () => {
     for (const host of ['radio.nixfred.com', 'nixfm.nixfred.com', 'www.nixfm.com']) {
       expect(stationLink('https://' + host + '/clip/ab-c?at=12#t')).toBe(publicOrigin + '/clip/ab-c?at=12#t');

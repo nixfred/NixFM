@@ -201,10 +201,24 @@
       order.value = 'match';
       renderCh2SpinList();
     });
-    function resetSearch() {
+    // The server already resolved old query strings and current song paths.
+    // Use its canonical link once, without replaying a request on refresh.
+    function sharedSongCode(path) {
+      const match = /^\/omarchy\/(bside\/)?(\d{1,2})$/.exec(path);
+      if (!match) return '';
+      const num = Number(match[2]);
+      if (!records[(match[1] ? 'b' : 't') + num]) return '';
+      return (match[1] ? 'B' : '#') + String(num).padStart(2, '0');
+    }
+    function openSharedSong() {
+      const canonical = $('link[rel="canonical"]');
+      const songCode = canonical && sharedSongCode(new URL(canonical.href).pathname);
+      if (songCode) openCh2SpinModal({ songCode });
+    }
+    function resetSearch(songCode = '') {
       mood.value = '';
       order.value = 'original';
-      search.value = '';
+      search.value = songCode;
       setCh2SpinTab('all');
     }
     // Match the station's editorial mood and style, then the nearest pulse.
@@ -230,10 +244,12 @@
       const similar = order.value === 'match' && ref;
       order.querySelector('[value=match]').disabled = !ref;
       const words = q.split(/\s+/).filter(Boolean);
+      const exactCode = /^(?:#|b)\d{2}$/.test(q);
       const rows = items.filter(it => {
         const m = details(it);
         if (mood.value && mood.value !== m?.mood) return false;
         if (similar && ref === m) return false;
+        if (exactCode) return it.code?.toLowerCase() === q;
         const text = [it.code, it.title, it.sub, m?.genre, m?.mood, m?.style, m?.pace].join(' ').toLowerCase();
         return words.every(w => text.includes(w));
       });
@@ -361,7 +377,7 @@
       for (let i = 0; i < samples.length; i++) max = Math.max(max, Math.abs(samples[i]));
       return Math.max(0, Math.min(1, 1 + 20 * Math.log10(max) / 48));
     }
-    return { ...stream, peak, transport, filter, describe, resetSearch, program,
+    return { ...stream, peak, transport, filter, describe, resetSearch, openSharedSong, program,
       spinNotes, spinDuration: () => current()?.duration || 0, progress };
   }
 

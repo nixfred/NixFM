@@ -195,6 +195,10 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible {o
 #ch2SpinBackdrop .share-sheet-body {min-height:0; flex:1; overflow:hidden; gap:10px}
 #ch2SpinBackdrop .spin-list {min-height:0; max-height:none; flex:1; margin:0}
 #ch2SpinBackdrop .spin-row {flex:none; border-radius:5px}
+.spin-row:only-child {padding-block:16px}
+.spin-row:only-child :is(.spin-row-title,.spin-row-sub) {white-space:normal; overflow-wrap:anywhere; line-height:1.35}
+.spin-row:only-child .spin-row-title {font-size:17px; margin-bottom:4px}
+.spin-row:only-child .spin-row-act {background:var(--signal); color:var(--bay); border-radius:4px; padding-block:9px}
 .spin-row:hover,.spin-row:focus-visible {border-color:var(--signal)}
 .spin-tabs {display:flex; flex-wrap:nowrap}
 .spin-tabs .spin-tab {flex:auto; min-width:0; font:600 13px var(--font-ui); text-transform:none; padding:8px 4px}

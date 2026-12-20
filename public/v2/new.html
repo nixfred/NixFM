@@ -7448,13 +7448,16 @@
         }
       }
 
-      function openCh2SpinModal() {
-        four?.resetSearch();
-        el.ch2SpinStatus.textContent = 'Pick any Official Omarchy Countdown (#01-#33) or B-Side (B01-B69) to spin now on CH 02.';
-        el.ch2SpinFilter.value = '';
+      function openCh2SpinModal({ songCode = '' } = {}) {
+        if (four) four.resetSearch(songCode);
+        else el.ch2SpinFilter.value = '';
+        el.ch2SpinStatus.textContent = songCode
+          ? 'Select the shared song to play it, or clear the search to browse all tracks.'
+          : 'Pick any Official Omarchy Countdown (#01-#33) or B-Side (B01-B69) to spin now on CH 02.';
         el.ch2SpinBackdrop.classList.add('is-open');
         loadCh2SpinCatalog();
-        setTimeout(() => el.ch2SpinFilter.focus(), 40);
+        if (songCode) el.ch2SpinCloseBtn.focus({ preventScroll: true });
+        else setTimeout(() => el.ch2SpinFilter.focus(), 40);
       }
 
       function closeCh2SpinModal() {
@@ -7809,8 +7812,10 @@
       // Attempt live autoplay immediately on arrival at either station (skipped in ?tv=1 capture mode).
       if (!isTvMode) {
         startLiveStream(true, true);
-        if (new URLSearchParams(location.search).get('library') === '1') openLibraryCockpit();
-        if (new URLSearchParams(location.search).get('perf') === '1') openPerfCockpit();
+        const entry = new URLSearchParams(location.search);
+        if (entry.get('library') === '1') openLibraryCockpit();
+        if (entry.get('perf') === '1') openPerfCockpit();
+        if (four && state.channel === 2 && entry.get('library') !== '1' && entry.get('perf') !== '1') four.openSharedSong();
         try {
           const savedDbJob = localStorage.getItem('nixfm_devbait_job');
           if (savedDbJob) startWatchingDevBait(savedDbJob);
