@@ -5186,7 +5186,10 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       path === '/classic/omarchy/' ||
       /^\/omarchy\/\d{1,2}\/?$/.test(path) ||
       /^\/omarchy\/bside\/\d{1,2}\/?$/.test(path);
+    // Use the same wall and share metadata. Only the two explicit URLs opt in.
+    const previewFour = (path === '/4' || path === '/4/') && (req.method === 'GET' || req.method === 'HEAD');
     const isV2Route =
+      previewFour ||
       path === '/' ||
       path === '/index.html' ||
       path === '/v2' ||
@@ -5203,7 +5206,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       // hit / without ever executing JS. Real browsers check in immediately via /api/now-playing and /stream.mp3.
       try {
         const teslaDecision = decideTeslaRoute(req, url, path);
-        if (teslaDecision.redirectTo) {
+        if (!previewFour && teslaDecision.redirectTo) {
           const redirHeaders: Record<string, string> = {
             Location: teslaDecision.redirectTo,
             'Cache-Control': 'no-cache, no-store, must-revalidate',
@@ -5220,7 +5223,20 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         }
         const useClassicUi = isClassicPath || isPerfPath || isTvCapture || url.searchParams.get('ui') === 'classic';
         const uiFile = teslaDecision.serveTesla ? 'tesla.html' : (useClassicUi ? 'index.html' : 'new.html');
-        const html = await readFile(join(PUBLIC_DIR, 'v2', uiFile), 'utf8');
+        const base = previewFour ? 'new.html' : uiFile;
+        let html = await readFile(join(PUBLIC_DIR, 'v2', base), 'utf8');
+        if (previewFour) {
+          const [layout, skin, music] = await Promise.all([
+            readFile(join(PUBLIC_DIR, 'v4.html'), 'utf8'),
+            readFile(join(PUBLIC_DIR, 'v4.css'), 'utf8'),
+            readFile(join(PUBLIC_DIR, 'v4-music.json'), 'utf8'),
+          ]);
+          // Escape script delimiters even if a future track title contains HTML.
+          const catalog = music.replace(/</g, '\\u003c');
+          html = html.replace(/<title>.*?<\/title>/, '<title>NIX/FM 4 · Live radio</title>')
+            .replace('</head>', () => '<style>' + skin + '</style></head>')
+            .replace('<body>', () => '<body>\n<script type="application/json" id="fourMusic">' + catalog + '</script>\n' + layout);
+        }
         const seg = current.segment;
         const defaultOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
         const v2Origin = hostHeader.startsWith('nixfm.') ? 'https://nixfm.nixfred.com' : defaultOrigin;
@@ -5285,7 +5301,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           const segX = extractStoryXHandle({ title: seg.title, subtitle: seg.subtitle, sourceUrl: seg.sourceUrl, lines: seg.lines });
           if (segX) twitterCreator = `@${segX}`;
         }
-        const ogUrl = wantsCh2
+        const ogUrl = previewFour ? v2Origin + '/4' + (wantsCh2 ? '?ch=2' : '') : wantsCh2
           ? (requestedBsideNum
               ? `${v2Origin}/?ch=2&bside=${requestedBsideNum}`
               : requestedTrackNum
@@ -5294,10 +5310,10 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           : v2Origin;
         const ogTags = [
           `<meta name="description" content="${escMeta(ogDesc)}">`,
-          `<meta name="robots" content="index, follow">`,
+          previewFour ? '<meta name="robots" content="noindex, follow">' : '<meta name="robots" content="index, follow">',
           `<link rel="alternate" type="text/markdown" href="/llms.txt" title="NIX/FM AI Station Guide">`,
           `<meta property="og:type" content="website">`,
-          `<meta property="og:site_name" content="NIX/FM 2.0">`,
+          previewFour ? '<meta property="og:site_name" content="NIX/FM 4">' : '<meta property="og:site_name" content="NIX/FM 2.0">',
           `<meta property="og:url" content="${escMeta(ogUrl)}">`,
           `<meta property="og:title" content="${escMeta(ogTitle)}">`,
           `<meta property="og:description" content="${escMeta(ogDesc)}">`,
@@ -5324,10 +5340,14 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           'X-Robots-Tag': 'all',
           'X-NixFM-UI': teslaDecision.serveTesla ? 'tesla' : (useClassicUi ? 'classic' : 'broadcast-monitor'),
         };
+        if (previewFour) {
+          resHeaders['X-NixFM-UI'] = 'studio-4';
+          resHeaders['X-Robots-Tag'] = 'noindex, follow';
+        }
         if (teslaDecision.detected.isTesla) {
           resHeaders['X-NixFM-Tesla-Detected'] = teslaDecision.detected.firmware || '1';
         }
-        if (teslaDecision.setCookie) {
+        if (!previewFour && teslaDecision.setCookie) {
           resHeaders['Set-Cookie'] = teslaDecision.setCookie;
         }
         // Inject OG/Twitter meta tags right after </title> (~200 bytes into HTML) so Twitterbot/1.0

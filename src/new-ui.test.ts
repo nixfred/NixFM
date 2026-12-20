@@ -38,6 +38,103 @@ describe('NIX/FM Studio listener preview', () => {
   });
 });
 
+describe('NIX/FM 4 listener preview', () => {
+  const routes = readFileSync(join(import.meta.dir, './server.ts'), 'utf8');
+  const wall = readFileSync(join(import.meta.dir, '../public/v2/new.html'), 'utf8');
+  const fragment = readFileSync(join(import.meta.dir, '../public/v4.html'), 'utf8');
+  const script = fragment.match(/<script>([\s\S]+?)<\/script>/)![1];
+  const catalog = JSON.parse(readFileSync(join(import.meta.dir, '../public/v4-music.json'), 'utf8'));
+
+  test('the preview reuses the live player and only mounts on its exact paths', () => {
+    expect(routes).toContain("(path === '/4' || path === '/4/') && (req.method === 'GET' || req.method === 'HEAD')");
+    expect(routes).toContain("const base = previewFour ? 'new.html' : uiFile");
+    expect(routes).toContain("resHeaders['X-NixFM-UI'] = 'studio-4'");
+    expect(routes).toContain("resHeaders['X-Robots-Tag'] = 'noindex, follow'");
+    expect(wall).toContain("four ? (ch === 2 ? '/4?ch=2' : '/4')");
+    expect(wall).toContain('duration = Math.round(Number.isFinite(audio.duration) ? audio.duration : four.spinDuration())');
+    expect(fragment).not.toMatch(/<audio\b|new Audio\(|\/admin\/|\/internal\/|\.innerHTML\s*=|method:\s*['"]POST/i);
+    const ids = Array.from((wall + fragment).matchAll(/\bid="([\w-]+)"/g), m => m[1]);
+    for (const [, id] of fragment.matchAll(/\bid="([\w-]+)"/g)) {
+      expect(ids.filter(item => item === id)).toHaveLength(1);
+    }
+    expect(() => new Function(script)).not.toThrow();
+  });
+
+  test('measurements identify all 33 countdown and 69 B-side masters without leaking source files', () => {
+    expect(Object.keys(catalog)).toHaveLength(102);
+    for (const [prefix, file, size] of [['t', 'omarchy-song-lore', 33], ['b', 'omarchy-ch2-bsides-lore', 69]] as const) {
+      const { tracks } = JSON.parse(readFileSync(join(import.meta.dir, '../data/' + file + '.json'), 'utf8'));
+      expect(tracks).toHaveLength(size);
+      for (const { track, bside, title, artist, style } of tracks) {
+        const row = catalog[prefix + (track || bside)];
+        expect(row).toMatchObject({ title, artist, style });
+        expect(Object.keys(row).sort()).toEqual(['artist','bpm','duration','genre','intro','lufs','mood','profile','style','title']);
+        expect(row.bpm).toBeGreaterThan(0);
+        expect(row.lufs).toBeLessThan(0);
+        expect(row.duration).toBeGreaterThan(row.intro);
+        expect(row.mood && row.genre).toBeTruthy();
+        expect(row.profile).toHaveLength(80);
+        expect(Math.min(...row.profile)).toBeGreaterThanOrEqual(0);
+        expect(Math.max(...row.profile)).toBe(100);
+      }
+    }
+  });
+
+  function fixture(fetcher = async () => Response.json({ now: { title:'Song' } })) {
+    let ms = 0, retries = 0;
+    const state = { channel:2, playing:true, connecting:false, userPaused:false, autoplayBlocked:false, reconnectTimer:0 };
+    const audio = { currentTime:0, src:'/omarchy.mp3', seeking:false };
+    const notice = { hidden:true };
+    const monitor = new Function('performance','fetch',script + '\nreturn createFourMonitor;')({ now:() => ms },fetcher)({
+      state, audio, notice, isTvMode:false, scheduleReconnect:() => { retries++; state.reconnectTimer = 1; }
+    });
+    const tick = (delta:number) => { ms += delta; monitor.watchdog(); return retries; };
+    return { tick, state, audio, notice, monitor };
+  }
+
+  test('silent stalls and hung starts enter one backoff while real progress resets the timer', () => {
+    const { tick, audio, state } = fixture();
+    expect(tick(10000)).toBe(0);
+    audio.currentTime = 10;
+    expect(tick(2000)).toBe(0);
+    expect(tick(11000)).toBe(1);
+    expect(tick(30000)).toBe(1);
+    expect(state.reconnectTimer).toBe(1);
+    const tuning = fixture();
+    tuning.state.playing = false;
+    tuning.state.connecting = true;
+    expect(tuning.tick(14000)).toBe(0);
+    expect(tuning.tick(2000)).toBe(1);
+    for (const field of ['userPaused','autoplayBlocked'] as const) {
+      const held = fixture();
+      held.state[field] = true;
+      expect(held.tick(60000)).toBe(0);
+    }
+  });
+
+  test('a sick metadata feed neither reloads advancing audio nor masks a stale channel', async () => {
+    let calls = 0;
+    const { tick, monitor, notice, audio } = fixture(async () => {
+      calls++;
+      if (calls === 1) return new Response('', { status:503 });
+      if (calls === 2) return Response.json({ now:{ title:'' } });
+      return Response.json({ now:{ title:'Song' }, nowPlaying:{ title:'Show' } });
+    });
+    expect(await monitor.feed(2,'music')).toBeNull();
+    expect(await monitor.feed(2,'music')).toBeNull();
+    audio.currentTime = 14;
+    expect(tick(14000)).toBe(0);
+    expect(notice.hidden).toBe(false);
+    await monitor.feed(1,'talk');
+    expect(notice.hidden).toBe(false);
+    const first = monitor.feed(2,'music');
+    expect(await monitor.feed(2,'music')).toBeNull();
+    expect((await first).now.title).toBe('Song');
+    expect(notice.hidden).toBe(true);
+    expect(calls).toBe(4);
+  });
+});
+
 describe('NIX/FM /new Broadcast Transmission Monitor preview', () => {
   const html = readFileSync(join(import.meta.dir, '../public/v2/new.html'), 'utf8');
   const indexHtml = readFileSync(join(import.meta.dir, '../public/v2/index.html'), 'utf8');
@@ -48,7 +145,7 @@ describe('NIX/FM /new Broadcast Transmission Monitor preview', () => {
     expect(serverSrc).toContain("path === '/classic'");
     expect(serverSrc).toContain("const useClassicUi = isClassicPath || isPerfPath || isTvCapture || url.searchParams.get('ui') === 'classic';");
     expect(serverSrc).toContain("const uiFile = teslaDecision.serveTesla ? 'tesla.html' : (useClassicUi ? 'index.html' : 'new.html');");
-    expect(serverSrc).toContain("readFile(join(PUBLIC_DIR, 'v2', uiFile), 'utf8')");
+    expect(serverSrc).toContain("readFile(join(PUBLIC_DIR, 'v2', base), 'utf8')");
     expect(serverSrc).toContain("'X-NixFM-UI': teslaDecision.serveTesla ? 'tesla' : (useClassicUi ? 'classic' : 'broadcast-monitor')");
   });
 

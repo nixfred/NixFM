@@ -4116,6 +4116,8 @@
       if (isIosWebKit) document.body.classList.add('is-ios');
 
       const audio = document.getElementById('liveAudio');
+      // Installed only on the exact /4 preview. One audio owner, one set of controls.
+      let four = null;
       const clientId = (() => {
         try {
           let id = localStorage.getItem('nixfm_chat_client_id');
@@ -4508,6 +4510,7 @@
           ? '<rect x="5" y="5" width="14" height="14"></rect>'
           : '<polygon points="6 4 20 12 6 20 6 4"></polygon>';
         if (typeof syncLibLivePill === 'function') syncLibLivePill();
+        four?.transport(isReconnecting);
       }
 
       function armFirstGestureUnlock() {
@@ -4519,6 +4522,7 @@
           window.removeEventListener('keydown', unlock, true);
           if (state.userPaused || state.playing || ev.target === v3Btn) return;
           const t = ev && ev.target;
+          if (four && (ev.type === 'keydown' || t?.closest?.('input,textarea,button,select,a,[role=button]'))) return;
           if (t && (
             t === el.tuneMasterBtn || el.tuneMasterBtn.contains(t) ||
             t === el.ch1Btn || el.ch1Btn.contains(t) ||
@@ -4570,11 +4574,14 @@
           state.userPaused = false;
           state.autoplayBlocked = false;
         }
-        claimAudioOwnership();
+        // A refused autoplay must not silence another tab with a working stream.
+        if (!four || !isAuto) claimAudioOwnership();
+        if (four && forceReload) state.playing = false;
         state.connecting = true;
         syncTransportUi();
         ensureAudioContext(!isAuto);
         const mySeq = ++channelSwitchSeq;
+        four?.watchStart();
         const streamPath = activeStreamUrl();
         if (forceReload || !audio.src || !audio.src.includes(streamPath) || audio.ended || audio.error) {
           try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch {}
@@ -4614,6 +4621,7 @@
       }
 
       function stopLiveStream() {
+        if (four) ++channelSwitchSeq;
         state.userPaused = true;
         state.connecting = false;
         state.autoplayBlocked = false;
@@ -4637,7 +4645,7 @@
       }
 
       function toggleTuneIn() {
-        if (state.playing) stopLiveStream();
+        if (state.playing || (four && (state.connecting || state.reconnectTimer))) stopLiveStream();
         else startLiveStream(true, false);
       }
 
@@ -4666,6 +4674,8 @@
       }
 
       audio.addEventListener('playing', () => {
+        if (four && (state.userPaused || audio.paused)) return;
+        if (four) claimAudioOwnership();
         state.connecting = false;
         state.playing = true;
         state.autoplayBlocked = false;
@@ -4717,7 +4727,7 @@
             const targetUrl = onNewAlias
               ? (ch === 2 ? '/new?ch=2' : '/new')
               : (ch === 2 ? '/omarchy' : '/');
-            history.replaceState(null, '', targetUrl);
+            history.replaceState(null, '', four ? (ch === 2 ? '/4?ch=2' : '/4') : targetUrl);
           } catch {}
         }
         if (changed) {
@@ -5134,6 +5144,7 @@
       // RENDERERS
       // =====================================================================
       function renderActiveChannel() {
+        four?.program();
         el.clipStatusLine.textContent = '';
         renderStudioBanner(state.studioBanner);
         renderLiveBoothCurtain();
@@ -5239,6 +5250,7 @@
             }
             el.ch2Mp4Link.style.display = 'none';
             el.hostNames.textContent = 'DJ nixfred';
+            four?.spinNotes(spin);
             el.hostNames.title = 'DJ nixfred';
             el.hostNames.classList.remove('is-cast-3', 'is-cast-4');
             el.hostPic.src = '/v2/cast/larry.jpg';
@@ -5286,27 +5298,31 @@
           el.hostNames.classList.remove('is-cast-3', 'is-cast-4');
           el.hostPic.src = '/v2/cast/larry.jpg';
 
-          state.scriptRenderKey = '';
-          state.scriptLinesCache = [];
-          state.activeScriptIdx = -1;
-          el.scriptPane.textContent = '';
-          [
-            { head: 'DJ Intro', text: now.captionText },
-            { head: 'Lyric Highlight', text: now.lyricHighlight },
-            { head: 'Backstory', text: now.backstory },
-            { head: 'Creator', text: now.creatorBio }
-          ].filter(b => b.text).forEach((b, idx) => {
-            const box = document.createElement('article');
-            box.className = 'script-line' + (idx === 0 ? ' is-speaking' : '');
-            const h = document.createElement('div');
-            h.className = 'line-head';
-            h.textContent = b.head;
-            const p = document.createElement('p');
-            p.className = 'line-body';
-            p.textContent = b.text;
-            box.append(h, p);
-            el.scriptPane.appendChild(box);
-          });
+          const notesKey = four ? JSON.stringify([numLabel, now.title, now.captionText, now.lyricHighlight, now.backstory, now.creatorBio]) : '';
+          if (!four || state.scriptRenderKey !== notesKey) {
+            state.scriptRenderKey = notesKey;
+            state.scriptLinesCache = [];
+            state.activeScriptIdx = -1;
+            el.scriptPane.textContent = '';
+            [
+              { head: 'DJ Intro', text: now.captionText },
+              { head: 'Lyric Highlight', text: now.lyricHighlight },
+              { head: 'Backstory', text: now.backstory },
+              { head: 'Creator', text: now.creatorBio }
+            ].filter(b => b.text).forEach((b, idx) => {
+              const box = document.createElement('article');
+              box.className = 'script-line' + (idx === 0 ? ' is-speaking' : '');
+              const h = document.createElement('div');
+              h.className = 'line-head';
+              h.textContent = b.head;
+              const p = document.createElement('p');
+              p.className = 'line-body';
+              p.textContent = b.text;
+              box.append(h, p);
+              el.scriptPane.appendChild(box);
+            });
+            if (four) el.scriptPane.scrollTop = 0;
+          }
 
           renderCh2Log(d.next, d.tracks || []);
           updateMediaSession(now.title, now.artist, cover);
@@ -5443,6 +5459,9 @@
           const dt = Math.max(0, (performance.now() - state.ch1FetchedAt) / 1000);
           elapsed = (Number(state.ch1.elapsedSec) || 0) + dt - (Number(state.rewindBackSec) || 0);
           duration = Number(state.ch1.nowPlaying?.durationSec) || 0;
+        } else if (four && state.channel === 2 && state.ch2SpinTrack) {
+          elapsed = audio.currentTime || 0;
+          duration = Math.round(Number.isFinite(audio.duration) ? audio.duration : four.spinDuration());
         } else if (state.channel === 2 && state.ch2?.now) {
           const dt = Math.max(0, (performance.now() - state.ch2FetchedAt) / 1000);
           elapsed = (Number(state.ch2.now.elapsedSec) || 0) + dt;
@@ -5452,6 +5471,7 @@
         const pct = duration > 0 ? Math.min(100, (clamped / duration) * 100) : 0;
         el.elapsedLabel.textContent = duration > 0 ? `${fmtMMSS(clamped)} / ${fmtMMSS(duration)}` : `${fmtMMSS(clamped)} · LIVE`;
         el.progressFill.style.width = `${pct.toFixed(1)}%`;
+        four?.progress(pct);
         el.progressBar.setAttribute('aria-valuemax', String(Math.round(duration || 100)));
         el.progressBar.setAttribute('aria-valuenow', String(Math.round(clamped)));
       }
@@ -5689,7 +5709,8 @@
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'chat-react-btn tab-num';
-            btn.textContent = existing && existing.count ? `${em} ${existing.count}` : em;
+            const label = four ? { '🔥': 'Fire', '👏': 'Clap', '⚡': 'Bolt' }[em] : em;
+            btn.textContent = existing && existing.count ? `${label} ${existing.count}` : label;
             btn.addEventListener('click', () => reactChat(m.id, em));
             reacts.appendChild(btn);
           });
@@ -5844,9 +5865,10 @@
         try {
           const fetchStartedAt = performance.now();
           const voterCid = getSeasonVoterId();
-          const r = await fetch(`/api/now-playing?ch=${state.channel === 2 ? 2 : 1}${voterCid ? '&cid=' + encodeURIComponent(voterCid) : ''}`, { cache: 'no-store' });
-          if (!r.ok) return;
-          state.ch1 = await r.json();
+          const url = `/api/now-playing?ch=${state.channel === 2 ? 2 : 1}${voterCid ? '&cid=' + encodeURIComponent(voterCid) : ''}`;
+          const data = await readStation(1, url);
+          if (!data) return;
+          state.ch1 = data;
           state.studioBanner = state.ch1?.studioBanner || null;
           state.verifiedFredViewer = Boolean(state.ch1?.verifiedFredViewer);
           syncStudioAuthUi();
@@ -5862,16 +5884,23 @@
             state.geo = state.ch1.geo;
             renderGeo();
           }
+          if (four && state.channel === 2) renderPoll(state.ch1.seasonPoll || state.ch1.topicPoll);
           renderActiveChannel();
         } catch {}
+      }
+
+      async function readStation(channel, url) {
+        if (four) return four.feed(channel, url);
+        const response = await fetch(url, { cache: 'no-store' });
+        return response.ok ? response.json() : null;
       }
 
       async function pollCh2() {
         try {
           const ch2Url = state.channel === 2 ? '/api/ch2/state' : '/api/ch2/state?passive=1';
-          const r = await fetch(ch2Url, { cache: 'no-store' });
-          if (!r.ok) return;
-          state.ch2 = await r.json();
+          const data = await readStation(2, ch2Url);
+          if (!data) return;
+          state.ch2 = data;
           if (state.channel === 2 && state.ch2 && 'studioBanner' in state.ch2) {
             state.studioBanner = state.ch2.studioBanner || null;
           }
@@ -6649,6 +6678,12 @@
             return;
           }
           if (!fromHistory) history.pushState(v3History, '', v3Path());
+          if (four) frame.contentDocument?.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && v3View.open) {
+              event.preventDefault();
+              history.back();
+            }
+          });
           v3Btn.textContent = 'V3';
           v3View.showModal();
           frame.focus();
@@ -6693,7 +6728,7 @@
           if (isCh2Path() !== (state.channel === 2)) {
             switchChannel(state.channel, { fromUser: false });
           }
-          v3Btn.focus({ preventScroll: true });
+          (four ? document.getElementById('moreControls') : v3Btn).focus({ preventScroll: true });
         }
         if (el.libOverlay.classList.contains('is-open')) {
           closeLibraryCockpit(true);
@@ -6907,6 +6942,7 @@
         }
 
         const bars = 64;
+        if (four && !hasLiveFft) return;
         const barW = w / bars;
         for (let i = 0; i < bars; i++) {
           let amp = 0.08;
@@ -6932,7 +6968,10 @@
         if (!w || !h) return;
 
         let rawL = 0.10, rawR = 0.09;
-        if (state.playing && !state.muted) {
+        if (four) {
+          rawL = four.peak(analyserL);
+          rawR = four.peak(analyserR);
+        } else if (state.playing && !state.muted) {
           let measured = false;
           if (analyserL && analyserR) {
             let sL = 0, sR = 0;
@@ -6954,16 +6993,17 @@
           rawR = 0.08 + Math.cos(t * 0.0017) * 0.03;
         }
 
-        levelL += (rawL - levelL) * 0.24;
-        levelR += (rawR - levelR) * 0.24;
+        levelL += (rawL - levelL) * (four && rawL > levelL ? 1 : 0.24);
+        levelR += (rawR - levelR) * (four && rawR > levelR ? 1 : 0.24);
         if (levelL > peakL) { peakL = levelL; holdL = 28; } else if (holdL > 0) holdL--; else peakL = Math.max(levelL, peakL - 0.009);
         if (levelR > peakR) { peakR = levelR; holdR = 28; } else if (holdR > 0) holdR--; else peakR = Math.max(levelR, peakR - 0.009);
-        el.clipLed.classList.toggle('is-peak', state.playing && !state.muted && (peakL > 0.91 || peakR > 0.91));
+        const clipped = four ? Math.max(peakL, peakR) >= 1 : peakL > 0.91 || peakR > 0.91;
+        el.clipLed.classList.toggle('is-peak', state.playing && !state.muted && clipped);
 
         ctx.fillStyle = '#07090d';
         ctx.fillRect(0, 0, w, h);
 
-        const segs = 28, padTop = 8, padBot = 8;
+        const segs = four ? Math.max(3, Math.min(28, Math.floor((h - 14) / 4))) : 28, padTop = 8, padBot = 8;
         const usableH = h - padTop - padBot;
         const segGap = 2;
         const segH = Math.max(2, (usableH - segGap * (segs - 1)) / segs);
@@ -6990,7 +7030,11 @@
         ctx.font = '600 9px "Chivo Mono", monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        marks.forEach(m => ctx.fillText(m.l, w / 2, padTop + m.p * usableH));
+        marks.forEach((m,i) => {
+          if (four && usableH < 85 && (i === 1 || i === 3)) return;
+          if (four && usableH < 44 && i === 2) return;
+          ctx.fillText(m.l, w / 2, padTop + (four ? Math.abs(Number(m.l)) / 48 : m.p) * usableH);
+        });
       }
 
       // Detailed stylized world continent & major-island polygons (zero external map deps)
@@ -7034,8 +7078,10 @@
         // Equirectangular projection cropped to populated latitudes (+76N..-56S) so continents fill the frame
         const LAT_MAX = 76;
         const LAT_MIN = -56;
-        const projX = lon => ((lon + 180) / 360) * w;
-        const projY = lat => ((LAT_MAX - Math.max(LAT_MIN, Math.min(LAT_MAX, lat))) / (LAT_MAX - LAT_MIN)) * h;
+        const mapW = four ? Math.min(w, h * 2.8) : w;
+        const mapH = four ? Math.min(h, w / 2.2) : h;
+        const projX = lon => (w - mapW) / 2 + ((lon + 180) / 360) * mapW;
+        const projY = lat => (h - mapH) / 2 + ((LAT_MAX - Math.max(LAT_MIN, Math.min(LAT_MAX, lat))) / (LAT_MAX - LAT_MIN)) * mapH;
 
         // Subtle lat/lon radar grid
         ctx.strokeStyle = 'rgba(56, 72, 96, 0.34)';
@@ -7263,6 +7309,7 @@
           const r = await fetch('/api/ch2/requests', { cache: 'no-store' });
           if (!r.ok) return;
           const d = await r.json();
+          if (four && (!d?.ok || !Array.isArray(d.tracks) || !Array.isArray(d.bsides))) return;
           state.ch2SpinCatalog = {
             tracks: Array.isArray(d.tracks) ? d.tracks : [],
             bsides: Array.isArray(d.bsides) ? d.bsides : [],
@@ -7300,7 +7347,8 @@
             sub: `${s.artist} · by ${s.requestedBy}${s.city ? ' (' + s.city + ')' : ''}`
           }));
         }
-        if (q) {
+        if (four) items = four.filter(items, q);
+        else if (q) {
           items = items.filter(it =>
             `${it.code} ${it.title} ${it.sub}`.toLowerCase().includes(q)
           );
@@ -7328,6 +7376,7 @@
           sub.className = 'spin-row-sub';
           sub.textContent = it.sub;
           meta.append(title, sub);
+          four?.describe(meta, it);
           const act = document.createElement('span');
           act.className = 'spin-row-act';
           act.textContent = 'SPIN';
@@ -7364,6 +7413,7 @@
       }
 
       function openCh2SpinModal() {
+        four?.resetSearch();
         el.ch2SpinStatus.textContent = 'Pick any Official Omarchy Countdown (#01-#33) or B-Side (B01-B69) to spin now on CH 02.';
         el.ch2SpinFilter.value = '';
         el.ch2SpinBackdrop.classList.add('is-open');
@@ -7693,6 +7743,7 @@
         if (e.key === 'Escape' && el.shareBackdrop.classList.contains('is-open')) { closeShareSheet(); return; }
         if (e.key === 'Escape' && el.libOverlay.classList.contains('is-open')) { closeLibraryCockpit(); return; }
         if (e.key === 'Escape' && el.perfOverlay?.classList.contains('is-open')) { closePerfCockpit(); return; }
+        if (four && (e.target?.closest?.('select,[contenteditable=true]') || (e.key === ' ' && e.target?.closest?.('a,button,[role=button]')))) return;
         if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
         if (e.key === ' ') { e.preventDefault(); toggleTuneIn(); }
         else if (e.key === 'm' || e.key === 'M') { toggleMute(); }
@@ -7706,6 +7757,11 @@
       el.hostPic.addEventListener('error', () => { el.hostPic.style.visibility = 'hidden'; });
       el.hostPic.addEventListener('load', () => { el.hostPic.style.visibility = 'visible'; });
 
+      if (document.getElementById('fourMusic')) {
+        four = mountFour({ state, el, audio, isTvMode, resizeCanvases, scheduleReconnect,
+          startLiveStream, pollNowPlaying, pollCh2, renderCh2SpinList, openCh2SpinModal, setCh2SpinTab });
+        four.program();
+      }
       el.gainReadout.textContent = fmtDb(state.volume);
       if (state.channel === 2) switchChannel(2, { fromUser: false, skipUrl: true });
       resizeCanvases();

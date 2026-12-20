@@ -47,6 +47,16 @@ The Listen Live card on the author's portfolio site links to the stream:
 
 ## Features
 
+### Listener preview
+
+[NIX/FM 4](https://nixfm.com/4) and [Channel 2](https://nixfm.com/4?ch=2) share the current player's audio element, channel controls, chat, polls, clips, and library. Only `/4` and `/4/` load the new layout. The preview checks for a stalled decoder every two seconds and uses the existing reconnect delay. A slow program feed leaves audio playing and flags the last good card after 12.5 seconds. Stop cancels retries.
+
+**Find music** searches the 33 countdown tracks and 69 B-sides. Similar tracks ranks by genre, mood and tempo, accounting for half-time and double-time beats. A request plays the full episode locally, then returns to the live Channel 2 feed. The progress bars show the level across the recording. The separate stereo meter measures the playing audio.
+
+The public snapshot in `public/v4-music.json` uses the station's final MP3 masters. Genre and mood are editorial labels based on the catalog's style notes. For replacement masters, measure integrated LUFS with FFmpeg's EBU R128 filter over the whole episode. Decode mono at 22,050 Hz, split the full recording into 80 equal sections and express each RMS value as a percentage of the loudest section. Estimate tempo on the music after the documented DJ intro using librosa onset strength and tempo with a 256-sample hop and 12-second analysis window. BPM estimates carry a tilde. A tempo specified in the station notes takes precedence. Only matching catalog identities receive measurements. Run `bun test src/new-ui.test.ts` after refreshing the snapshot.
+
+### Station features
+
 Features marked **off by default** are gated by an environment variable. Cadences shown are code defaults and can be changed with the variables in [Configuration](#configuration).
 
 ### The cast and the studio

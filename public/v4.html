@@ -1,0 +1,408 @@
+<!-- This fragment is composed with the full player only on /4. Move the
+     original controls so each action has one handler and one source of state. -->
+<template id="fourControls">
+  <span id="edition">4.0</span>
+  <button id="moreControls" type="button" aria-label="Station menu" aria-expanded="false" aria-controls="stationMenu">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+  </button>
+  <nav id="stationMenu" aria-label="Station tools" hidden></nav>
+  <div id="feedDelay" role="status" hidden>Waiting for a program update</div>
+  <nav id="fourPanels" aria-label="Station panels">
+    <button type="button" data-pane="script">Booth</button>
+    <button type="button" data-pane="chat">Chat</button>
+    <button type="button" data-pane="queue">Up next</button>
+    <button type="button" data-pane="ask">Ask &amp; vote</button>
+    <button type="button" data-pane="map">Map</button>
+    <button type="button" id="openFinder">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
+      <span>Find music</span>
+    </button>
+  </nav>
+  <div id="trackFacts" hidden>
+    <span id="trackStyle"></span>
+    <span id="trackPace" title="Tempo estimate from the music after the DJ introduction"></span>
+    <span id="trackLevel" title="Integrated loudness of the complete recording including the DJ intro"></span>
+    <button type="button" id="matchMusic">Similar tracks</button>
+  </div>
+  <div id="trackProfile" aria-hidden="true" hidden></div>
+  <div id="musicTools">
+    <select id="musicMood" aria-label="Musical mood"><option value="">All moods</option></select>
+    <select id="musicOrder" aria-label="Track order">
+      <option value="original">Station order</option><option value="match">Similar to current</option>
+      <option value="fast">Fastest first</option><option value="slow">Slowest first</option>
+      <option value="time">Shortest first</option>
+    </select>
+    <output id="musicCount" aria-live="polite"></output>
+  </div>
+  <button type="button" id="spinAll" class="spin-tab" role="tab" aria-selected="false">All</button>
+</template>
+<script>
+  function mountFour({ state, el, audio, isTvMode, resizeCanvases, scheduleReconnect,
+    startLiveStream, pollNowPlaying, pollCh2, renderCh2SpinList, openCh2SpinModal, setCh2SpinTab }) {
+    const $ = selector => document.querySelector(selector);
+    const shell = $('.mcr-shell');
+    const stage = $('.monitor-viewport');
+    const lower = $('.lower-deck');
+    const nav = $('.routing-bus');
+    const controls = $('#fourControls').content;
+    const move = (dest, selector) => dest.append(controls.querySelector(selector));
+    move($('.station-mark'), '#edition');
+    const tools = $('.timecode-bay');
+    move(tools, '#moreControls');
+    move($('.top-bus'), '#stationMenu');
+    move(stage, '#feedDelay');
+    const menu = $('#stationMenu');
+    const menuBtn = $('#moreControls');
+    const desk = matchMedia('(min-width: 961px) and (min-height: 634px)');
+    const wide = matchMedia('(min-width: 1220px)');
+    const library = nav.querySelector('[href="/library"]');
+    const toolLinks = [...nav.querySelectorAll('a, #v3Btn')];
+    const stats = [el.hexPill, el.savedPill, $('.smpte-readout')];
+    const wire = $('.wire-bay');
+    const listeners = $('.listener-pill');
+    const map = $('.geo-bay');
+    const script = $('.script-panel');
+    const chat = $('.chat-panel');
+    const [ask, queue] = lower.querySelectorAll('.sub-bay');
+    $('#pollHowLink').before(el.pollTotal);
+    el.onAirPill.setAttribute('role','button');
+    el.onAirPill.tabIndex = 0;
+    el.onAirPill.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        el.onAirPill.click();
+      }
+    });
+    const rail = $('.right-rail');
+    move(lower, '#fourPanels');
+    const panels = $('#fourPanels');
+    const panelBtns = panels.querySelectorAll('[data-pane]');
+    const paneMap = { script, chat, queue, ask, map };
+    const persisted = { desk:'queue', compact:'script' };
+    function choosePane(name) {
+      persisted[desk.matches ? 'desk' : 'compact'] = name;
+      for (const [key, panel] of Object.entries(paneMap)) {
+        panel.hidden = !(key === name || (desk.matches && ['chat','script','map'].includes(key)));
+      }
+      panelBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pane === name)));
+      requestAnimationFrame(resizeCanvases);
+    }
+    panelBtns.forEach(b => b.addEventListener('click', () => choosePane(b.dataset.pane)));
+    function showMenu(open) {
+      menu.hidden = !open;
+      menuBtn.setAttribute('aria-expanded', String(open));
+    }
+    menuBtn.addEventListener('click', () => showMenu(menu.hidden));
+    document.addEventListener('click', e => {
+      if (!menuBtn.contains(e.target) && (!menu.contains(e.target) || e.target.closest('a,button'))) showMenu(false);
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && !menu.hidden) { showMenu(false); menuBtn.focus(); }
+    });
+    const monitor = $('.monitor-unit');
+    const title = $('.chyron-strip');
+    stage.append(title);
+    const facts = controls.querySelector('#trackFacts');
+    $('.chyron-title-block').prepend(facts);
+    const profile = controls.querySelector('#trackProfile');
+    $('.progress-track').append(profile);
+    const listenerCard = $('.gain-bay');
+    const small = matchMedia('(max-width: 620px)');
+    const shortPhone = matchMedia('(max-width: 620px) and (max-height: 710px)');
+    const meter = $('.ppm-bay');
+    function placeMeter() {
+      (shortPhone.matches ? menu : monitor).append(meter);
+      requestAnimationFrame(resizeCanvases);
+    }
+    function placeGain() {
+      if (small.matches) {
+        menu.append(el.gainReadout, el.chSwapBtn);
+      } else {
+        $('.gain-control .ios-vol-note').before(el.gainReadout);
+        el.tuneMasterBtn.after(el.chSwapBtn);
+      }
+    }
+    function layout() {
+      const large = desk.matches;
+      menu.append(...toolLinks, ...stats);
+      if (large) {
+        rail.append(script, chat);
+        nav.append(library);
+        if (wide.matches) tools.insertBefore($('.smpte-readout'), menuBtn);
+        $('.transport-bus').insertBefore(wire, listenerCard);
+        listenerCard.prepend(listeners);
+      } else {
+        lower.append(script, chat);
+        menu.append(wire, listeners);
+      }
+      lower.prepend(map, panels);
+      placeGain();
+      choosePane(persisted[large ? 'desk' : 'compact']);
+      showMenu(false);
+    }
+    layout();
+    placeMeter();
+    shortPhone.addEventListener('change', placeMeter);
+    desk.addEventListener('change', layout);
+    wide.addEventListener('change', layout);
+    small.addEventListener('change', placeGain);
+    const observer = new ResizeObserver(resizeCanvases);
+    observer.observe(meter);
+    observer.observe($('#spectrumCanvas'));
+    observer.observe(monitor);
+    observer.observe(map);
+    const search = el.ch2SpinFilter;
+    const tabs = $('.spin-tabs');
+    tabs.prepend(controls.querySelector('#spinAll'));
+    search.after(controls.querySelector('#musicTools'));
+    const mood = $('#musicMood');
+    const order = $('#musicOrder');
+    const all = $('#spinAll');
+    const count = $('#musicCount');
+    const records = JSON.parse($('#fourMusic').textContent);
+    // A tempo given in the station notes takes precedence over automatic
+    // detection, which can follow a triplet subdivision instead of the beat.
+    for (const record of Object.values(records)) {
+      const stated = record.style?.match(/\b(\d+(?:\.\d+)?)\s*BPM\b/i);
+      record.tempo = stated ? Number(stated[1]) : record.bpm;
+      record.pace = (stated ? '' : '~') + record.tempo + ' BPM';
+    }
+    const keyFor = item => item?.bside ? 'b' + item.bside : item?.track ? 't' + item.track :
+      item?.kind === 'bside' ? 'b' + item.num : 't' + item?.num;
+    function details(item) {
+      const record = records[keyFor(item)];
+      return record && record.title === item?.title && (!item.artist || record.artist === item.artist) ? record : null;
+    }
+    const current = () => details(state.ch2SpinTrack || state.ch2?.now);
+    const time = secs => Math.floor(secs / 60) + ':' + String(Math.floor(secs % 60)).padStart(2,'0');
+    const catalog = Object.entries(records);
+    const fallbackList = prefix => catalog.filter(([key]) => key.startsWith(prefix)).map(([key,t]) => ({
+      ...t, [prefix === 'b' ? 'bside' : 'track']: Number(key.slice(1)),
+      code: (prefix === 'b' ? 'B' : '#') + key.slice(1).padStart(2,'0')
+    }));
+    // The public measurements double as a local catalog if the requests API is slow.
+    state.ch2SpinCatalog.tracks = fallbackList('t');
+    state.ch2SpinCatalog.bsides = fallbackList('b');
+    for (const name of [...new Set(catalog.map(([,track]) => track.mood))].sort()) mood.add(new Option(name, name));
+    search.placeholder = 'Search songs, artists, styles, moods or BPM';
+    search.setAttribute('aria-label', search.placeholder);
+    mood.addEventListener('change', renderCh2SpinList);
+    order.addEventListener('change', renderCh2SpinList);
+    all.addEventListener('click', () => setCh2SpinTab('all'));
+    $('#openFinder').addEventListener('click', openCh2SpinModal);
+    $('#matchMusic').addEventListener('click', () => {
+      openCh2SpinModal();
+      order.value = 'match';
+      renderCh2SpinList();
+    });
+    function resetSearch() {
+      mood.value = '';
+      order.value = 'original';
+      search.value = '';
+      setCh2SpinTab('all');
+    }
+    // Match the station's editorial mood and style, then the nearest pulse.
+    // Half-time and double-time detections can describe the same beat.
+    function distance(a, b) {
+      if (!a || !b) return Infinity;
+      const ratio = Math.log2(a.tempo / b.tempo);
+      const pulse = Math.min(...[-1, 0, 1].map(octave => Math.abs(ratio - octave)));
+      return pulse * 10 + Number(a.mood !== b.mood) + 1.5 * Number(a.genre !== b.genre);
+    }
+    function filter(items, q) {
+      const tab = state.ch2SpinTab;
+      all.classList.toggle('is-active', tab === 'all');
+      all.setAttribute('aria-selected', String(tab === 'all'));
+      if (tab === 'all') {
+        const { tracks, bsides } = state.ch2SpinCatalog;
+        items = [...tracks, ...bsides].map(t => ({
+          kind:t.bside ? 'bside' : 'track', num:t.bside || t.track, title:t.title, sub:t.artist, code:t.code
+        }));
+      }
+      const ref = current();
+      order.querySelector('[value=match]').textContent = state.channel === 1 ? 'Similar to CH 02' : 'Similar to current';
+      const similar = order.value === 'match' && ref;
+      order.querySelector('[value=match]').disabled = !ref;
+      const words = q.split(/\s+/).filter(Boolean);
+      const rows = items.filter(it => {
+        const m = details(it);
+        if (mood.value && mood.value !== m?.mood) return false;
+        if (similar && ref === m) return false;
+        const text = [it.code, it.title, it.sub, m?.genre, m?.mood, m?.style, m?.pace].join(' ').toLowerCase();
+        return words.every(w => text.includes(w));
+      });
+      if (similar) rows.sort((a,b) => distance(ref,details(a)) - distance(ref,details(b)));
+      if (order.value === 'time') rows.sort((a,b) => (details(a)?.duration ?? Infinity) - (details(b)?.duration ?? Infinity));
+      if (['slow','fast'].includes(order.value)) rows.sort((a,b) =>
+        ((details(a)?.tempo || 0) - (details(b)?.tempo || 0)) * (order.value === 'slow' ? 1 : -1));
+      count.value = rows.length + ' found';
+      return rows;
+    }
+    function describe(meta, item) {
+      const m = details(item);
+      if (!m) return;
+      const info = document.createElement('div');
+      info.className = 'track-hint';
+      info.textContent = [m.genre, m.mood, m.pace, time(Math.round(m.duration))].join(' · ');
+      meta.append(info);
+    }
+    let shown = null, played = -1;
+    let noteId = null;
+    function program() {
+      const music = state.channel === 2;
+      const item = music ? state.ch2SpinTrack || state.ch2?.now : state.ch1?.nowPlaying;
+      shell.dataset.channel = String(state.channel);
+      const changed = shell.dataset.program !== String(item?.id || item?.title || '');
+      if (changed) {
+        shell.dataset.program = item?.id || item?.title || '';
+        requestAnimationFrame(resizeCanvases);
+      }
+      shell.toggleAttribute('data-waiting', !item);
+      el.segTitle.toggleAttribute('data-long', (item?.title?.length || 0) > (music ? 38 : 100));
+      el.progressBar.lastElementChild.textContent = state.ch2SpinTrack ? 'YOUR SPIN' : 'SHARED STREAM · NO SKIP';
+      if (!item) {
+        el.channelHudTag.textContent = music ? 'CH 02' : 'CH 01';
+        el.channelHudHosts.textContent = el.hostNames.textContent = music ? 'Omarchy Radio' : 'NIX/FM Talk';
+        el.segTitle.textContent = el.segTitle.title = 'Waiting for the show';
+        el.segSubtitle.textContent = 'Fetching program details';
+        el.logList.replaceChildren();
+        el.scriptPane.replaceChildren();
+        state.scriptLinesCache = [];
+        state.scriptRenderKey = '';
+        el.ch2Mp4Link.style.display = 'none';
+      }
+      el.btnModeScript.textContent = music ? 'Notes' : 'Script';
+      if (!state.ch2SpinTrack) noteId = null;
+      const m = music ? current() : null;
+      if (m === shown) return;
+      shown = m;
+      played = -1;
+      facts.hidden = profile.hidden = !m;
+      profile.replaceChildren();
+      if (!m) return;
+      $('#trackStyle').textContent = m.genre + ' · ' + m.mood;
+      $('#trackPace').textContent = m.pace;
+      $('#trackPace').title = m.pace.startsWith('~') ? 'Estimated after the ' + time(m.intro) + ' DJ introduction' : 'Tempo from the station notes';
+      $('#trackLevel').textContent = m.lufs.toFixed(1) + ' LUFS';
+      // Each column represents the RMS energy of 1/80 of this exact episode.
+      for (const amplitude of m.profile) {
+        const bar = document.createElement('i');
+        bar.style.height = Math.max(4, amplitude) + '%';
+        profile.append(bar);
+      }
+    }
+    function spinNotes(spin) {
+      if (noteId === spin) return;
+      noteId = spin;
+      const m = details(spin);
+      const tracks = spin.kind === 'bside' ? state.ch2?.bsides : state.ch2?.tracks;
+      const info = tracks?.find(t => keyFor(t) === keyFor(spin));
+      state.scriptRenderKey = '';
+      state.scriptLinesCache = [];
+      state.activeScriptIdx = -1;
+      el.scriptPane.replaceChildren();
+      for (const [name,body] of [
+        ['Your spin', spin.title + ' · ' + spin.artist],
+        ['Style', m?.style], ['Backstory', info?.backstory], ['Creator', info?.creatorBio]
+      ]) {
+        if (!body) continue;
+        const article = document.createElement('article');
+        article.className = 'script-line';
+        const h = document.createElement('div');
+        h.className = 'line-head';
+        h.textContent = name;
+        const p = document.createElement('p');
+        p.className = 'line-body';
+        p.textContent = body;
+        article.append(h,p);
+        el.scriptPane.append(article);
+      }
+    }
+    function progress(pct) {
+      if (!shown) return;
+      const end = Math.round(pct * profile.childElementCount / 100);
+      if (played === end) return;
+      played = end;
+      for (let i = 0; i < profile.childElementCount; i++) {
+        profile.children[i].classList.toggle('played', i < end);
+      }
+    }
+    function transport(retrying) {
+      el.onAirPill.setAttribute('aria-disabled', String(state.playing));
+      el.tuneMasterLabel.textContent = state.playing ? 'Stop' : retrying ? 'Cancel retry' :
+        state.connecting ? 'Cancel' : 'Listen live';
+      el.onAirLabel.textContent = state.playing ? el.onAirLabel.textContent :
+        retrying ? 'Retrying' : state.connecting ? 'Tuning' : 'Standby';
+    }
+    const stream = createFourMonitor({ state, audio, isTvMode, scheduleReconnect, notice:$('#feedDelay') });
+    if (!isTvMode) {
+      setInterval(stream.watchdog, 2000);
+      window.addEventListener('pageshow', event => {
+        if (!event.persisted) return;
+        pollNowPlaying();
+        pollCh2();
+        if (!state.userPaused && !state.autoplayBlocked && !state.reconnectTimer) startLiveStream(true, true);
+      });
+    }
+    // Read each channel's sample peak before gain. Keep the monitor off the
+    // audio path and reuse its buffer across animation frames.
+    let samples;
+    function peak(analyser) {
+      if (!analyser || !state.playing || state.muted) return 0;
+      if (samples?.length !== analyser.fftSize) samples = new Float32Array(analyser.fftSize);
+      analyser.getFloatTimeDomainData(samples);
+      let max = 0;
+      for (let i = 0; i < samples.length; i++) max = Math.max(max, Math.abs(samples[i]));
+      return Math.max(0, Math.min(1, 1 + 20 * Math.log10(max) / 48));
+    }
+    return { ...stream, peak, transport, filter, describe, resetSearch, program,
+      spinNotes, spinDuration: () => current()?.duration || 0, progress };
+  }
+
+  function createFourMonitor({ state, audio, isTvMode, scheduleReconnect, notice }) {
+    // A failed metadata request must leave the decoder and last good card alone.
+    // Bound each feed independently. Late responses cannot win the next poll.
+    const active = new Set();
+    const last = [0, performance.now(), performance.now()];
+    async function feed(channel, url) {
+      if (active.has(channel)) return null;
+      active.add(channel);
+      const abort = new AbortController();
+      const timer = setTimeout(() => abort.abort(), 7500);
+      try {
+        const response = await fetch(url, { signal:abort.signal, cache:'no-store' });
+        if (!response.ok) return null;
+        const data = await response.json();
+        const entry = channel === 1 ? data?.nowPlaying : data?.now;
+        if (!entry || typeof entry.title !== 'string' || !entry.title.trim()) return null;
+        last[channel] = performance.now();
+        if (channel === state.channel) notice.hidden = true;
+        return data;
+      } finally {
+        clearTimeout(timer);
+        active.delete(channel);
+      }
+    }
+    // Detect a socket which silently stops delivering bytes, including readyState
+    // HAVE_ENOUGH_DATA and handshakes that never emit waiting/error. Delegate
+    // the retry to the player's one backoff and respect the current audio owner.
+    let lastTick, lastTime;
+    function watchStart() {
+      lastTick = performance.now();
+      lastTime = audio.currentTime;
+    }
+    watchStart();
+    function watchdog() {
+      const now = performance.now();
+      notice.hidden = !!state.ch2SpinTrack || now - last[state.channel] < 12500;
+      if (isTvMode || state.userPaused || state.autoplayBlocked || state.reconnectTimer ||
+          (!state.playing && !state.connecting) || !audio.src || audio.seeking) return;
+      if (Math.abs(audio.currentTime - lastTime) > 0.05) { watchStart(); return; }
+      if (now - lastTick > (state.connecting ? 15500 : 10500)) {
+        watchStart();
+        scheduleReconnect();
+      }
+    }
+    return { feed, watchStart, watchdog };
+  }
+</script>
