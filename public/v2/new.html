@@ -5151,7 +5151,7 @@
       function applyActiveArtworkLink(url, label) {
         const safeUrl = /^https?:\/\//i.test(String(url || '')) ? String(url) : 'https://nixfm.com';
         const shortHost = formatArtworkUrlLabel(safeUrl, label || 'NixFM.com');
-        const linkText = label || shortHost;
+        const linkText = safeUrl === 'https://nixfm.com/polar' ? 'Vote on Line 9 ↗' : label || shortHost;
         el.segSourceLink.href = safeUrl;
         el.segSourceLink.textContent = String(linkText).slice(0, 44);
         el.artLink.href = safeUrl;
@@ -5208,7 +5208,7 @@
                 el.seasonProgressBadge.dataset.count = aired+'/'+total;
               }
               el.seasonProgressBadge.href = bpPath;
-              el.seasonProgressBadge.title = `Season ${sNum} · ${so.stationName || 'STATION NIX-1'} (${aired} of ${total} segments aired, ${cycLabel} ${cyc}) — click to see how Season ${sNum} is made`;
+              el.seasonProgressBadge.title = `Season ${sNum} · ${so.stationName} · ${aired} of ${total} aired · ${cycLabel} ${cyc} · ${sNum===4?'Vote or replay the opening':'See how the season is made'}`;
               el.seasonProgressBadge.style.display = 'inline-flex';
             } else {
               el.seasonProgressBadge.style.display = 'none';
@@ -5527,6 +5527,7 @@
         }
         if (pollHowLink && poll.howItsMadeUrl && poll.howItsMadeLabel) {
           pollHowLink.href = poll.howItsMadeUrl;
+          pollHowLink.title = poll.howItsMadeLabel;
           pollHowLink.textContent = `${poll.howItsMadeLabel} \u2197`;
         }
         el.pollOpts.textContent = '';
@@ -5571,7 +5572,7 @@
             link.target = '_blank';
             link.rel = 'noopener noreferrer';
             link.textContent = 'Idea \u2197';
-            link.title = `Read the full 500-segment blueprint for ${opt.name || opt.label}`;
+            link.title = `Explore the proposal for ${opt.name || opt.label}`;
             foot.appendChild(link);
           }
 

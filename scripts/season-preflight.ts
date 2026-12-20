@@ -383,6 +383,12 @@ with sync_playwright() as pw:
     p.wait_for_selector('#chapters a:nth-child(11)')
     p.evaluate("document.querySelector('#opening').load()")
     p.wait_for_function("document.querySelector('#opening').duration>600")
+    p.evaluate("document.querySelector('#opening').muted=true")
+    for index,ts in enumerate([24.6,40.5,118.5]):
+        p.locator('[data-cue]').nth(index).click()
+        p.wait_for_function("t=>{const e=document.querySelector('#opening');return !e.paused && e.currentTime>t && e.currentTime<t+3}",arg=ts)
+    p.goto(base+"/polar#handoff")
+    p.wait_for_function("Math.abs(document.querySelector('#opening').currentTime-24.6)<0.1")
     p.locator('[data-panel="seasons"]').click()
     p.wait_for_selector('#seasons .row:nth-child(4) a')
     p.set_viewport_size({"width":1366,"height":768})
@@ -394,10 +400,15 @@ with sync_playwright() as pw:
         p.goto(base+"/"+name,wait_until="domcontentloaded")
         p.wait_for_timeout(200)
         p.screenshot(path=folder+"/"+name+".jpg",quality=78)
+        if name=='train':
+            for candidate in ['train','sky']:
+                p.locator('[data-s3-vote="'+candidate+'"]').click()
+                p.wait_for_function("s=>document.querySelector('[data-s3-vote='+s+']').textContent.includes('Your Vote')",arg=candidate)
+            assert 'Season 5' in p.locator('#s3VoteStatus').inner_text()
     assert not errors,errors
     b.close()
 `,base,stateDir],45000);
-    if(browser.code) throw Error(browser.stderr.slice(-700));
+    if(browser.code) throw Error(browser.stderr.slice(0,400)+' / '+browser.stderr.slice(-400));
     check(log.resolve(11)?.choice===1,'listener vote');
     check((await request('/api/line-nine',{watch:0,side:0})).status===409,'stale ballot');
     passed('Eight viewports / listener changes / stale ballots / three Season 5 destinations');

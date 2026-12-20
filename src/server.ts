@@ -1011,11 +1011,11 @@ function renderSeasonDeckBallotHtml(currentPath: string): string {
   <div class="s3-head">
     <div>
       <h2 class="s3-title">Vote For NIX/FM Season ${targetSeason}</h2>
-      <p class="s3-sub">${isCurrentLiveDeck ? `This is the live Season ${meta.season} blueprint showing how every 500-segment NIX/FM season is built. Pick which world we build next:` : `Compare all 3 Season ${targetSeason} concepts, check Season ${meta.season} (${meta.blueprintPath}) to see how each 500-segment season is built, and cast your vote below (you can switch anytime):`}</p>
+      <p class="s3-sub">Compare the three destinations for Season ${targetSeason}. Choose one below. You can switch your vote at any time.</p>
     </div>
     <div class="s3-head-right">
       <span class="s3-total" id="s3TotalVotes">0 votes</span>
-      <a class="s3-s2-link" href="${meta.blueprintPath}">${isCurrentLiveDeck ? `${meta.badgePrefix} Blueprint: How Seasons Are Made (Live)` : `See How ${meta.badgePrefix} Is Made (${meta.blueprintPath}) &rarr;`}</a>
+      <a class="s3-s2-link" href="${meta.blueprintPath}">${meta.season===4?'Line Nine &middot; Season 4 &rarr;':isCurrentLiveDeck?'How the season works':`Explore Season ${meta.season} &rarr;`}</a>
       <a class="s3-s2-link" href="/" style="background:rgba(0,230,145,.14);border-color:rgba(0,230,145,.42);color:#00e691;">Listen Live &rarr;</a>
     </div>
   </div>
@@ -1077,7 +1077,7 @@ ${cards}
           if (statusEl) {
             statusEl.textContent = d.unchanged
               ? ('Your vote is locked on ' + (pick?.name || optionId) + ' · click another candidate anytime to switch.')
-              : (d.switched ? ('Switched your Season 3 vote to ' + (pick?.name || optionId) + '!') : ('Vote counted for ' + (pick?.name || optionId) + '!'));
+              : (d.switched ? ('Switched your Season ${targetSeason} vote to ' + (pick?.name || optionId) + '!') : ('Vote counted for ' + (pick?.name || optionId) + '!'));
           }
         }
       } catch {}

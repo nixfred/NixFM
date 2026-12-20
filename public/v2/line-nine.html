@@ -51,6 +51,7 @@ h2{font-size:clamp(23px,min(3.1vw,4.5vh),45px);line-height:1.09;margin:8px 0 cla
 #episode{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #current{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;display:block;color:var(--ink)}
 #live a{min-width:0;flex:1}.space{display:flex;gap:18px}.extra{font-size:12px}
+.marks{display:flex;gap:6px;margin:7px 0 10px}.marks button{flex:1;padding:9px 1px;font-size:13px;border:1px solid var(--edge);border-radius:3px}.marks button:hover{border-color:var(--ember)}.marks b{display:block;font:700 11px/1.4 var(--type);color:var(--cyan)}
 @media(max-width:830px){
  header{height:53px}footer{height:38px}header,.logo,footer{padding-inline:0}header,footer{margin:0 5vw}
  #desk{grid-template-columns:1fr;grid-template-rows:minmax(0,33%) minmax(0,1fr)}
@@ -130,12 +131,18 @@ h2{font-size:clamp(23px,min(3.1vw,4.5vh),45px);line-height:1.09;margin:8px 0 cla
   <section class="list" id="log" hidden aria-label="Decisions and station background">
     <div id="records"></div>
     <div class="entry"><span class="tiny">Field note 01</span>The crew found June Bell’s night log inside a biscuit tin. Now they’re trying to deliver a call that’s been waiting since 1978.</div>
+    <div class="entry"><span class="tiny">Field note 02 / The red cup</span>Maya remembers one red mug and one blue. Both came out red in the photograph. Start a stopwatch when you hear the order on the tape. Stop it when you hear it in the room.</div>
     <div class="entry"><span class="tiny">Behind the broadcast</span>The outpost is fictional. Conditions come from nearby McMurdo. Local voice models perform the show. The first ten of 4,000 stories are scripted. After that, the crew writes each episode with your choices in the log.</div>
     <div class="entry"><span class="tiny">Station rules</span>One vote per network per watch. Change your selection until the next watch enters production. Larry breaks ties and decides when nobody votes.</div>
   </section>
   <section class="list" id="tapes" hidden aria-label="Opening tapes">
     <div class="entry"><span class="tiny">The entire opening / 11 min</span>
       <audio id="opening" controls preload="none" aria-label="Line Nine complete premiere" src="/polar/opening.mp3" style="width:100%;height:42px"></audio>
+      <div class="marks" aria-label="Play from a cue">
+        <button data-cue="24.6"><b>00:25</b>Handoff</button>
+        <button data-cue="40.5"><b>00:41</b>Tape</button>
+        <button data-cue="118.5"><b>01:59</b>Echo</button>
+      </div>
       <a href="/polar/opening.mp3" download="NIX-FM-Line-Nine.mp3">Download the full broadcast ↓</a>
     </div>
     <div id="chapters">Loading the archive…</div>
@@ -221,7 +228,28 @@ tabs.forEach(b=>b.onclick=()=>{
  if(b.dataset.panel==='tapes')tapes();else $('opening').pause();
  if(b.dataset.panel==='seasons')seasons()
 });
-if(location.hash==='#replays')tabs[2].click();
-if(location.hash==='#season5')tabs[3].click();
+const player=$('opening');
+for(const cue of document.querySelectorAll('[data-cue]')){
+ cue.onclick=()=>{
+  player.currentTime=Number(cue.dataset.cue);
+  player.play().catch(()=>player.focus());
+ }
+}
+function openTab(){
+ if(location.hash==='#season5')tabs[3].click();
+ if(location.hash!=='#replays'&&location.hash!=='#handoff')return;
+ tabs[2].click();
+ if(location.hash==='#handoff'){
+  player.pause();
+  const seek=()=>{player.currentTime=Number(document.querySelector('[data-cue]').dataset.cue)};
+  if(player.readyState)seek();
+  else{
+   player.addEventListener('loadedmetadata',seek,{once:true});
+   player.load()
+  }
+ }
+}
+window.addEventListener('hashchange',openTab);
+openTab();
 ballot();setInterval(()=>{if(!document.hidden)ballot()},12000)
 </script></body></html>
