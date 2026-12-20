@@ -55,6 +55,8 @@ if [[ "$SEASON" == 4 ]]; then
   deploy=/opt/nixfm/app
   root=/var/lib/nixfm
   stamp="$(git rev-parse --short=12 HEAD)"
+  first="$(git log -1 --format=%H --diff-filter=A -- src/polar-log.ts)"
+  base="$(git rev-parse --verify "$first^")"
   backup=/opt/nixfm/rollback-polar-$stamp
   echo "Season 4 / source $stamp / $VM_HOST / $MODE"
   git diff --exit-code HEAD -- "${release[@]}" >/dev/null
@@ -70,8 +72,8 @@ if [[ "$SEASON" == 4 ]]; then
       systemctl is-active --quiet nixfm-web; systemctl is-active --quiet nixfm-producer"
     # Refuse unreviewed drift, including a new source file on the target.
     for f in "${release[@]}"; do
-      if git cat-file -e "HEAD^:$f" 2>/dev/null; then
-        printf '%s  %s\n' "$(git show "HEAD^:$f"|sha256sum|cut -d' ' -f1)" "$f"
+      if git cat-file -e "$base:$f" 2>/dev/null; then
+        printf '%s  %s\n' "$(git show "$base:$f"|sha256sum|cut -d' ' -f1)" "$f"
       else
         printf '%s  %s\n' new "$f"
       fi

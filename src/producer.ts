@@ -3892,6 +3892,11 @@ async function main() {
   // the queue or race the listener priority lane. Resume a partial launch.
   if (polar) {
     await finishPolarHandoff(polar,nixDeepDeps);
+    // Long queues and a run of premieres can otherwise leave an empty field
+    // report until the next script is due. The log owns the cache intervals.
+    const refreshReport=()=>void polar.refresh().catch(()=>console.warn('[polar] weather cache unavailable'));
+    if(polar.last())refreshReport();
+    setInterval(refreshReport,65000).unref();
     const launch = process.argv.includes('--launch-season-premiere');
     const staged = await stat(join(STATE_DIR,'polar-opening','ready')).then(()=>true,()=>false);
     if (launch || staged) {

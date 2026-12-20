@@ -141,12 +141,22 @@ describe('Line Nine',()=>{
   });
   test('weather TTL, gust cue, no invented report on failure',()=>isolated(async l=>{
     const now=1800000000000;
-    const request=(async()=>Response.json([{icaoId:'NZCM',temp:-11,wspd:21,obsTime:now/1000}])) as typeof fetch;
+    const request=async()=>Response.json([{icaoId:'NZCM',temp:-11,wspd:21,obsTime:now/1000}]);
     const w=await l.refresh(now,request);
     expect((await writePolarScript(11,l,w,offline)).items[0]).toEqual({cue:'wind'});
-    expect(await l.refresh(now+700000,offline as unknown as typeof fetch)).toEqual(w);
-    expect(await l.refresh(now+11000000,offline as unknown as typeof fetch)).toBeNull();
+    expect(await l.refresh(now+700000,offline)).toEqual(w);
+    expect(await l.refresh(now+11000000,offline)).toBeNull();
     expect(JSON.stringify(await writePolarScript(12,l,null,offline))).not.toContain('McMurdo reports');
+  }));
+  test('a cold weather cache retries in one minute, fresh data stays for ten',()=>isolated(async l=>{
+    const now=1800000000000;
+    let tries=0;
+    const load=async()=>{tries++;return Response.json([{icaoId:'NZCM',temp:-7,wspd:14,obsTime:now/1000}])};
+    expect(await l.refresh(now,offline)).toBeNull();
+    expect(await l.refresh(now+59000,load)).toBeNull();
+    expect((await l.refresh(now+60000,load))?.windKt).toBe(14);
+    await l.refresh(now+650000,load);
+    expect(tries).toBe(1);
   }));
   test('restart recovers a split handoff without queueing the audio twice',()=>isolated(async(l,stateDir)=>{
     const queueDir=join(stateDir,'queue'), hold=join(stateDir,'polar-handoff');

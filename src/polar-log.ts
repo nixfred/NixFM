@@ -68,6 +68,16 @@ export function polarEpisode(serial:number) {
 
 export interface Weather { at:number; tempC:number; windKt:number; }
 export const weatherURL = 'https://aviationweather.gov/api/data/metar?ids=NZCM&format=json&hours=3';
+// The station can reach NOAA over IPv4 even when a dual-stack request
+// stalls. A fixed URL, bounded response and no shell keep this off the mixer.
+async function readMcMurdo():Promise<Response> {
+  const proc=Bun.spawn(['curl','--disable','--ipv4','--proto','=https','-fsS',
+    '--max-time','3','--max-filesize','65536','--user-agent','NixFM/4.1 radio weather (nixfm.com)',weatherURL],
+    {stdin:'ignore',stdout:'pipe',stderr:'ignore'});
+  const [data,code]=await Promise.all([new Response(proc.stdout).text(),proc.exited]);
+  if(code!==0)throw Error('NOAA request exited '+code);
+  return new Response(data);
+}
 export function parseWeather(data:unknown, now:number): Weather|null {
   if (!Array.isArray(data)) return null;
   const row = data.filter(r=>r?.icaoId==='NZCM' && [r.obsTime,r.temp,r.wspd].every(Number.isFinite)
@@ -175,17 +185,17 @@ export class PolarLog {
     const w:Weather|null=row?.record?JSON.parse(row.record):null;
     return w && w.at<=now && now-w.at<10800000?w:null;
   }
-  async refresh(now=Date.now(),request:typeof fetch=fetch) {
+  async refresh(now=Date.now(),request:()=>Promise<Response>=readMcMurdo) {
     const row=this.db.query('SELECT updated FROM weather WHERE single=1').get() as {updated:number}|null;
-    if(row&&now-row.updated<600000) return this.weather(now);
     let obs=this.weather(now);
+    if(row && row.updated<=now && now-row.updated<(obs?600000:60000)) return obs;
     try{
-      const resp=await request(weatherURL,{signal:AbortSignal.timeout(3200),headers:{'User-Agent':'NixFM/4.1 radio weather (nixfm.com)'}});
+      const resp=await request();
       if(resp.ok) {
         const latest=parseWeather(await resp.json(),now);
         if(latest&&(!obs||latest.at>obs.at)) obs=latest;
       }
-    }catch{ /* the recorder can carry on with no weather line */ }
+    }catch{ console.warn('[polar] McMurdo report unavailable, continuing with fresh cached data only'); }
     this.db.run('INSERT OR REPLACE INTO weather VALUES(1,?,?)',[now,JSON.stringify(obs)]);
     return obs;
   }
