@@ -1,6 +1,39 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { publicOrigin, stationLink, stationOrigin, stationPage } from './station-links.ts';
+
+describe('station URLs', () => {
+  test('old links keep deep paths, query parameters and fragments', () => {
+    for (const host of ['radio.nixfred.com', 'nixfm.nixfred.com', 'www.nixfm.com']) {
+      expect(stationLink('https://' + host + '/clip/ab-c?at=12#t')).toBe(publicOrigin + '/clip/ab-c?at=12#t');
+    }
+    for (const other of ['https://radio.nixfred.com.example.org/story', 'https://radio.omarchy.org/a', '/art/photo.jpg']) {
+      expect(stationLink(other)).toBe(other);
+    }
+    expect(stationOrigin()).toBe('https://nixfm.com');
+    expect(stationOrigin('https://radio.nixfred.com')).toBe('https://nixfm.com');
+    expect(stationOrigin('https://station.example.org/')).toBe('https://station.example.org');
+    expect(stationOrigin('bad input')).toBe('https://nixfm.com');
+  });
+
+  test('old query links, direct requests and the player share canonical song paths', () => {
+    const wall = readFileSync(join(import.meta.dir, '../public/v2/new.html'), 'utf8');
+    const code = wall.slice(wall.indexOf('function selectedSong('), wall.indexOf('function openShareSheet('));
+    const state = { ch2SpinTrack: null as {kind:string; num:number; title:string} | null, ch2: { now: {track: 13}, bsides: [{bside: 8, title: 'Studio'}] } };
+    const { selectedSong, songUrl } = new Function('shareOrigin','state',code + '\nreturn {selectedSong, songUrl};')(publicOrigin, state);
+    expect(stationPage(false)).toBe(publicOrigin + '/');
+    expect(songUrl(null)).toBe(stationPage(true));
+    const selected = selectedSong();
+    state.ch2.now = {track: 9};
+    expect(songUrl(selected)).toBe(stationPage(true, 13));
+    state.ch2SpinTrack = {kind:'bside', num:8, title:'Studio'};
+    expect(selectedSong()).toBe(state.ch2.bsides[0]);
+    expect(songUrl(selectedSong())).toBe(stationPage(true, null, 8));
+    expect(songUrl({kind:'bside',num:8})).toBe(publicOrigin + '/omarchy/bside/8');
+    expect(songUrl({kind:'track',num:4})).toBe(publicOrigin + '/omarchy/4');
+  });
+});
 
 describe('NIX/FM Studio listener preview', () => {
   const page = readFileSync(join(import.meta.dir, '../public/v3.html'), 'utf8');
@@ -41,9 +74,9 @@ describe('NIX/FM Studio listener preview', () => {
 describe('NIX/FM 4 default player', () => {
   const routes = readFileSync(join(import.meta.dir, './server.ts'), 'utf8');
   const wall = readFileSync(join(import.meta.dir, '../public/v2/new.html'), 'utf8');
-  const fragment = readFileSync(join(import.meta.dir, '../public/v4.html'), 'utf8');
+  const fragment = readFileSync(join(import.meta.dir, '../public/v4/layout.html'), 'utf8');
   const script = fragment.match(/<script>([\s\S]+?)<\/script>/)![1];
-  const catalog = JSON.parse(readFileSync(join(import.meta.dir, '../public/v4-music.json'), 'utf8'));
+  const catalog = JSON.parse(readFileSync(join(import.meta.dir, '../public/v4/music.json'), 'utf8'));
 
   test('only the explicit version alias overrides in-car routing and opts out of indexing', () => {
     expect(routes).toContain("(path === '/4' || path === '/4/') && (req.method === 'GET' || req.method === 'HEAD')");
@@ -51,7 +84,8 @@ describe('NIX/FM 4 default player', () => {
     expect(routes).toContain("const useFour = isFourAlias || (isStationPage && base === 'new.html')");
     expect(routes).toContain("'X-Robots-Tag': isFourAlias ? 'noindex, follow' : 'all'");
     expect(routes).toContain('isFourAlias ? \'<meta name="robots" content="noindex, follow">\'');
-    expect(routes).toContain('const ogUrl = isFourAlias ?');
+    expect(routes).toContain('const ogUrl = stationPage(wantsCh2, requestedTrackNum, requestedBsideNum)');
+    expect(routes).toContain('<link rel="canonical" href="${escMeta(ogUrl)}">');
   });
 
   test('channel selection stays on the homepage, version alias or previous monitor', () => {
@@ -366,10 +400,14 @@ describe('NIX/FM /new Broadcast Transmission Monitor', () => {
     expect(serverSrc).toContain('persistent: isPersistent');
   });
 
-  test('NOTE banner crawls continuously, public chat supports threaded replies for anyone, and transcript header/scroll never clip hosts', () => {
-    // 1. Crawling NOTE marquee on Broadcast Control Wall + Tesla UI
+  test('NOTE banner scrolls on demand, public chat supports threaded replies for anyone, and transcript header/scroll never clip hosts', () => {
+    // 1. On-demand crawl and full text on the player, existing Tesla crawl in the car.
     expect(html).toContain('id="studioBannerTrack"');
-    expect(html).toContain('@keyframes studioNoteCrawl');
+    expect(html).toContain('noteAnimation = track.animate(');
+    expect(html).toContain('on = on && !noteMotion.matches;');
+    expect(html).toContain('noteDialog.showModal()');
+    expect(html).toContain('setNoteScroll(false)');
+    expect(html).toContain('id="toggleStudioScroll"');
     expect(html).toContain('state.lastRenderedBannerKey');
     expect(teslaHtml).toContain('id="tBannerTrack"');
     expect(teslaHtml).toContain('@keyframes tBannerCrawl');

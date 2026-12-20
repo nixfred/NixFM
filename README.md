@@ -2,7 +2,7 @@
 
 A 24/7 talk radio station where the hosts, the scripts, the voices, the artwork and the call-in screening all run on local hardware. Nothing in the on-air pipeline calls a paid cloud LLM, TTS or image API.
 
-Listen live at **[NIX/FM](https://nixfm.com/)** or go straight to [Official Omarchy Radio](https://nixfm.com/omarchy). Direct MP3 streams are available for [Channel 1](https://radio.nixfred.com/stream.mp3) and [Channel 2](https://radio.nixfred.com/omarchy.mp3).
+Listen live at **[NIX/FM](https://nixfm.com/)** or go straight to [Official Omarchy Radio](https://nixfm.com/omarchy). Direct MP3 streams are available for [Channel 1](https://nixfm.com/stream.mp3) and [Channel 2](https://nixfm.com/omarchy.mp3).
 
 <p align="center">
   <img src="docs/screenshots/studio-desktop.png" alt="NIX/FM studio view on desktop: now playing, live listener map, hex performance strip, transcript and the ask dock" width="100%">
@@ -55,7 +55,7 @@ The player checks for a stalled decoder every two seconds and uses the existing 
 
 **Find music** searches the 33 countdown tracks and 69 B-sides. Similar tracks ranks by genre, mood and tempo, accounting for half-time and double-time beats. A request plays the full episode locally, then returns to the live Channel 2 feed. The progress bars show the level across the recording. The separate stereo meter measures the playing audio.
 
-The public snapshot in `public/v4-music.json` uses the station's final MP3 masters. Genre and mood are editorial labels based on the catalog's style notes. For replacement masters, measure integrated LUFS with FFmpeg's EBU R128 filter over the whole episode. Decode mono at 22,050 Hz, split the full recording into 80 equal sections and express each RMS value as a percentage of the loudest section. Estimate tempo on the music after the documented DJ intro using librosa onset strength and tempo with a 256-sample hop and 12-second analysis window. BPM estimates carry a tilde. A tempo specified in the station notes takes precedence. Only matching catalog identities receive measurements. Run `bun test src/new-ui.test.ts` after refreshing the snapshot.
+The public snapshot in `public/v4/music.json` uses the station's final MP3 masters. Genre and mood are editorial labels based on the catalog's style notes. For replacement masters, measure integrated LUFS with FFmpeg's EBU R128 filter over the whole episode. Decode mono at 22,050 Hz, split the full recording into 80 equal sections and express each RMS value as a percentage of the loudest section. Estimate tempo on the music after the documented DJ intro using librosa onset strength and tempo with a 256-sample hop and 12-second analysis window. BPM estimates carry a tilde. A tempo specified in the station notes takes precedence. Only matching catalog identities receive measurements. Run `bun test src/new-ui.test.ts` after refreshing the snapshot.
 
 ### Station features
 
@@ -207,7 +207,24 @@ Separating the **Broadcast Edge (`CT 131`)** from the **Studio VM (`VM 130`)** e
 
 - **Audio never drops on Studio reboots.** Liquidsoap on VM 130 pushes `/stream.mp3` natively to Edge Icecast (`CT 131:8000`, configured with `<fallback-mount>/standby.mp3</fallback-mount>` and `<fallback-override>1</fallback-override>`). If VM 130 shuts down or restarts, Edge Icecast seamlessly crossfades every web listener, YouTube Live, and X Live onto the zero-CPU `/standby.mp3` Official Omarchy Radio loop with zero TCP disconnect, then switches everyone automatically back to live hosts when Liquidsoap reconnects.
 - **Website never shows a Cloudflare 502.** Edge `nginx` (`CT 131:7700`) proxies `/`, `/api/*`, and `/art/*` to VM 130 while keeping `/stream.mp3` local to Edge Icecast. On `502/503/504` (or when `nixfm-edge-ctl maintenance on` is flipped before a reboot), Edge serves a live-cities countdown screen (`deploy/edge/maintenance.html`) backed by `/edge/status.json` (synced every 20 seconds from live listeners) plus an embedded standby music player that auto-reloads when `/api/health` returns `200`.
-- **Two tunnel paths.** Cloudflare Tunnel (`CT 140`) routes `^/stream\.mp3$` straight to `CT 131:8000` and all other traffic to `CT 131:7700` for both `radio.nixfred.com` and `nixfm.nixfred.com`.
+- **Two tunnel paths.** Cloudflare Tunnel (`CT 140`) routes `^/stream\.mp3$` straight to `CT 131:8000` and other traffic to `CT 131:7700` on the broadcast origin and both older hosts.
+
+### Production domains and recovery
+
+| Address | Purpose |
+| :-- | :-- |
+| `nixfm.com` | Public player, shares, clips, feeds, playlists and station API |
+| `www.nixfm.com` | HTTPS redirect to the same path and query on the apex |
+| `live.nixfm.com` | Direct broadcast origin for both channels and IPTV |
+| `radio.nixfred.com`, `nixfm.nixfred.com` | Existing bookmarks, hardware radios and clients with the original apex redirect cached |
+
+Use the proxied tunnel CNAME for the live origin. Merge its two entries from `deploy/config/cloudflared-ingress.example.json` into the tunnel before its final catch-all. Keep every existing ingress, including the two older hosts. Verify both audio mounts and `/api/health` on the live origin before updating the public domains.
+
+The two configurations in `deploy/cf-edge-guard/` share one Worker source. Deploy `site.toml` for the two custom domains and `wrangler.toml` for the older hosts. The existing service name `nixfm-redirect` preserves the custom domain registrations. Its `STATION_ORIGIN` is the live hostname in the same zone. Keep the older hosts serving the station directly. Redirecting them back to the apex could loop in browsers with cached redirects. Keep their existing direct routes for MP3, events, clips, artwork and Channel 2 media.
+
+Set `NIXFM_PUBLIC_URL` to the public HTTPS origin. The web service uses it for station metadata and shares. The version 4 layout, stylesheet and measured music catalog live together in `public/v4/`. Run `bun test`, then `./scripts/deploy.sh --web-only` for the listener release. Compare the Icecast start times before and after. Check the live player, `/omarchy`, `/4`, `/new`, `/classic`, `/tesla`, `/listen.pls` and `/__edge-maintenance-preview`.
+
+Before each cutover, save the Worker versions, bindings and tunnel configuration and copy the current web sources. To roll back, redeploy the previous Worker version and restore the matching web sources, restarting only `nixfm-web`. Verify both channels before changing any origin routing.
 
 ### Playout graph
 

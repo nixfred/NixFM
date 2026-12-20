@@ -2,7 +2,7 @@
 # Zero-drop deploy from workstation/larry to VM 130 (nixfm, 10.0.0.46).
 # By default restarts ONLY nixfm-producer and nixfm-web so Icecast2 & Liquidsoap
 # never drop active listeners. Pass --with-radio ONLY when radio.liq changed.
-# For changes confined to public/ and src/server.ts, use --web-only.
+# For public/ and the listener web modules listed below, use --web-only.
 # For static player changes, --public-only leaves all services running.
 set -euo pipefail
 
@@ -25,7 +25,7 @@ if [[ "${1:-}" == "--web-only" || "${1:-}" == "--public-only" ]]; then
   echo "==> Icecast before: ${before}"
   rsync -rczi -e "ssh ${SSH_OPTS[*]}" "${ROOT_DIR}/public/" "${VM_HOST}:${APP_DIR}/public/"
   if [[ "$1" == "--web-only" ]]; then
-    rsync -rczi -e "ssh ${SSH_OPTS[*]}" "${ROOT_DIR}/src/server.ts" "${VM_HOST}:${APP_DIR}/src/"
+    rsync -rczi -e "ssh ${SSH_OPTS[*]}" "${ROOT_DIR}/src/"{server,station-links,clip-engine,iptv}.ts "${VM_HOST}:${APP_DIR}/src/"
     ssh "${SSH_OPTS[@]}" "${VM_HOST}" 'sudo systemctl restart nixfm-web'
   fi
   after="$(stream_starts)"

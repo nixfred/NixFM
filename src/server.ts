@@ -25,6 +25,7 @@ import { extractPublicMentionedSite } from './qa-identity.ts';
 import { RgmsClient } from './rgms-client.ts';
 import { formatShortEtDate } from './rgms.ts';
 import { isSafePublicHttpUrl, safePublicFetch } from './source-art.ts';
+import { publicOrigin, stationLink, stationPage } from './station-links.ts';
 import { decideTeslaRoute } from './tesla-detect.ts';
 import {
   bsideSlug,
@@ -1160,7 +1161,7 @@ async function buildPodcastRssXml(publicOrigin: string): Promise<string> {
       items.push({
         clipId: String(rec.clipId),
         title: String(rec.title || 'NIX/FM Studio Clip'),
-        subtitle: String(rec.subtitle || 'NIX/FM · radio.nixfred.com'),
+        subtitle: String(rec.subtitle || 'NIX/FM · nixfm.com'),
         durationSec: Number(rec.durationSec || 0),
         createdAt: String(rec.createdAt || new Date().toISOString()),
         mp3Bytes: mp3Stat.size,
@@ -1200,7 +1201,7 @@ async function buildPodcastRssXml(publicOrigin: string): Promise<string> {
     <title>NIX/FM — Best of 24/7 Nix Universe Talk Radio</title>
     <link>${escXml(base)}</link>
     <atom:link href="${escXml(base)}/feed.xml" rel="self" type="application/rss+xml" />
-    <description>Highlight clips, engineering debates, Larry's solo hot takes, and Omarchy community spotlights from NIX/FM (radio.nixfred.com), complete with Official Omarchy Radio bumpers.</description>
+    <description>Highlight clips, engineering debates, Larry's solo hot takes, and Omarchy community spotlights from NIX/FM (nixfm.com), complete with Official Omarchy Radio bumpers.</description>
     <language>en-us</language>
     <lastBuildDate>${escXml(nowRfc)}</lastBuildDate>
     <itunes:author>NIX/FM Studio (Fred Nix &amp; Larry)</itunes:author>
@@ -1436,7 +1437,7 @@ async function popBufferSongForLiquidsoap(): Promise<{ path: string; meta: Segme
       title: `${track.title} — ${track.artist}`,
       subtitle: 'Full Official Omarchy Radio Track (radio.omarchy.org)',
       sourceUrl: isCountdown
-        ? `https://radio.nixfred.com/?ch=2&track=${track.order}`
+        ? stationPage(true, track.order)
         : 'https://radio.omarchy.org/',
       sourceLabel: 'Official Omarchy Radio · radio.omarchy.org',
       durationSec: durSec,
@@ -1565,7 +1566,7 @@ function inferVisitorLocation(req: Request, rawPeerIp: string, explicitLoc?: str
 }
 
 const BIND_HOST = process.env.BIND_HOST || '0.0.0.0';
-// Cloudflare Tunnel connector CT 140 (10.0.0.203) proxies ALL public radio.nixfred.com traffic.
+// All public station hosts arrive through the Cloudflare Tunnel connector.
 // Any direct HTTP connection to http://10.0.0.46:7700 from Fred's LAN or Tailnet (NOT from CT 140 and NOT carrying Cloudflare/proxy headers)
 // is cryptographically unreachable from the public internet -> Verified Fred Boss Hotline!
 const TUNNEL_CONNECTOR_IPS = new Set(
@@ -1784,9 +1785,8 @@ const liveBoothBridge = new LiveBoothBridge({
   artDir: ART_DIR,
   liveSessionsDir: LIVE_SESSIONS_DIR,
   harborUrl: liveBoothHarborUrl,
-  publicOrigin: (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, ''),
+  publicOrigin,
   onAutoArchive: async ({ segmentId, artPath, title, subtitle, durationSec }) => {
-    const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
     const meta: SegmentMeta = {
       id: segmentId,
       seq: 0,
@@ -1976,7 +1976,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       );
     }
 
-    // Verified Fred Studio Unlock (sets 30-day HMAC-signed HttpOnly cookie so Fred gets full Studio Line on radio.nixfred.com anywhere!)
+    // Verified Fred Studio Unlock (sets 30-day HMAC-signed HttpOnly cookie so Fred gets full Studio Line on nixfm.com anywhere!)
     if (path === '/api/studio-unlock' && req.method === 'POST') {
       if (!STUDIO_SECRET || !STUDIO_PIN) {
         return Response.json({ ok: false, error: 'Studio unlock PIN not configured on server.' }, { status: 503, headers: CORS_HEADERS });
@@ -2701,7 +2701,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         location: 'Atlanta, GA (Studio Direct Line)',
         verifiedFred: true,
         question: `Fred is commenting on our earlier segment "${seg.title}" (aired ${whenEt} with ${hostsStr}): "${comment}"`,
-        sources: seg.sourceUrl ? [seg.sourceUrl] : ['https://radio.nixfred.com/library'],
+        sources: seg.sourceUrl ? [seg.sourceUrl] : [publicOrigin + '/library'],
         facts: [
           `PAST SEGMENT BEING REFERENCED (FROM RGMS ARCHIVE): Title="${seg.title}" | Aired=${whenEt} | Hosts=${hostsStr}${seg.sourceUrl ? ` | URL=${seg.sourceUrl}` : ''}`,
           sampleQuotes ? `EXACT QUOTES FROM THAT PAST SEGMENT: ${sampleQuotes}` : `SUMMARY OF THAT PAST SEGMENT: ${seg.summary || seg.subtitle}`,
@@ -3113,7 +3113,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
                 const fetched = await safePublicFetch(
                   publicSite.url,
                   {
-                    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; NIXFM-Radio/2.0; +https://radio.nixfred.com)' },
+                    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; NIXFM-Radio/4.0; +https://nixfm.com)' },
                     signal: AbortSignal.timeout(4500),
                   },
                   3,
@@ -3165,9 +3165,9 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
             if (!fetchedPublic) {
               // Never let hosts hallucinate or trash a site that couldn't be reached!
               facts = [
-                `LISTENER WEBSITE MENTIONED (${publicSite.raw}): The studio booth could not pull up ${publicSite.url} live right now (timeout, firewall, or unreachable). NEVER guess, make up, or criticize what is on ${publicSite.raw}! Be super warm and encouraging: give ${publicSite.raw} a friendly shoutout, let them know the studio browser couldn't reach it this second, invite them to double-check the URL or drop a public GitHub repo into the "Drop Your Repo!" button at the bottom of radio.nixfred.com for a full 5-minute spotlight!`,
+                `LISTENER WEBSITE MENTIONED (${publicSite.raw}): The studio booth could not pull up ${publicSite.url} live right now (timeout, firewall, or unreachable). NEVER guess, make up, or criticize what is on ${publicSite.raw}! Be super warm and encouraging: give ${publicSite.raw} a friendly shoutout, let them know the studio browser couldn't reach it this second, invite them to double-check the URL or drop a public GitHub repo into the "Drop Your Repo!" button at the bottom of nixfm.com for a full 5-minute spotlight!`,
               ];
-              sources = ['https://radio.nixfred.com'];
+              sources = [publicOrigin];
               console.log(`[ask] listener website ${publicSite.raw} unreachable — injected warm fallback`);
             }
           }
@@ -3378,7 +3378,6 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         }
         const id = `devbait-${now}-${Math.random().toString(36).slice(2, 7)}`;
         const createdIso = new Date(now).toISOString();
-        const publicOrigin = (process.env.NIXFM_PUBLIC_URL || `https://${(req.headers.get('host') || 'radio.nixfred.com').replace(/:\d+$/, '')}`).replace(/\/+$/, '');
         await saveDevBaitStatus(STATE_DIR, {
           id,
           repoFullName: brief.fullName,
@@ -3517,7 +3516,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         subtitle: m.subtitle,
         durationSec: m.durationSec,
         sourceLabel: m.sourceLabel,
-        sourceUrl: m.sourceUrl,
+        sourceUrl: stationLink(m.sourceUrl),
         questionId: m.questionId || null,
         verifiedFred: Boolean(m.verifiedFred),
         hosts: m.hosts || [],
@@ -3605,7 +3604,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
                 type: heardSeg.type,
                 title: heardSeg.title,
                 subtitle: heardSeg.subtitle,
-                sourceUrl: heardSeg.sourceUrl,
+                sourceUrl: stationLink(heardSeg.sourceUrl),
                 sourceLabel: heardSeg.sourceLabel,
                 durationSec: heardSeg.durationSec,
                 artUrl: heardSeg.artUrl || null,
@@ -3618,7 +3617,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
                 xHandle: extractStoryXHandle({
                   title: heardSeg.title,
                   subtitle: heardSeg.subtitle,
-                  sourceUrl: heardSeg.sourceUrl,
+                  sourceUrl: stationLink(heardSeg.sourceUrl),
                   lines: heardSeg.lines,
                 }),
                 lines: heardSeg.lines,
@@ -3631,9 +3630,8 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       );
     }
 
-    // === NIX/FM 2.0 APIs: Unified Status Contract, Listener Geo Atlas, Cast Story Bible, Live Local Engine Telemetry ===
+    // === NIX/FM public APIs: Unified Status Contract, Listener Geo Atlas, Cast Story Bible, Live Local Engine Telemetry ===
     if (path === '/api/v2/status' && req.method === 'GET') {
-      const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
       const [prioMetas, queueMetas, bmSummary, ttsHealth] = await Promise.all([
         listDirMetas(PRIORITY_DIR).catch(() => []),
         listDirMetas(QUEUE_DIR).catch(() => []),
@@ -3649,7 +3647,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         {
           schemaVersion: 1,
           ok: true,
-          station: 'NIX/FM 2.0',
+          station: 'NIX/FM 4.0',
           onAir: Boolean(seg),
           listeners: current.listeners,
           elapsedSec: Number(elapsedSec.toFixed(1)),
@@ -3662,7 +3660,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
                 title: seg.title,
                 subtitle: seg.subtitle,
                 durationSec: seg.durationSec,
-                sourceUrl: seg.sourceUrl,
+                sourceUrl: stationLink(seg.sourceUrl),
                 artUrl: seg.artUrl ? `${publicOrigin}${seg.artUrl}` : `${publicOrigin}/v2/studio-hero-default.jpg`,
                 hosts: (seg.hosts || []).map((h) => h.name),
                 verifiedFred: Boolean(seg.verifiedFred),
@@ -3911,7 +3909,6 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
 
     // Hardware radio / VLC / Sonos / Apple Music playlist files (.m3u and .pls) for Ch 1 & Ch 2
     if (path === '/listen.m3u' || path === '/nixfm.m3u' || path === '/omarchy.m3u') {
-      const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
       const isCh2 = path === '/omarchy.m3u';
       const title = isCh2
         ? 'NIX/FM CH 2 - Official Omarchy Radio (Behind the Music)'
@@ -3929,7 +3926,6 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
     }
 
     if (path === '/listen.pls' || path === '/nixfm.pls' || path === '/omarchy.pls') {
-      const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
       const isCh2 = path === '/omarchy.pls';
       const body = isCh2
         ? `[playlist]\nNumberOfEntries=1\nFile1=${publicOrigin}/omarchy.mp3\nTitle1=NIX/FM CH 2 - Official Omarchy Radio\nLength1=-1\nVersion=2\n`
@@ -3945,7 +3941,6 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
     }
 
     if (path === '/feed.xml' || path === '/rss.xml') {
-      const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
       const xml = await buildPodcastRssXml(publicOrigin);
       return new Response(xml, {
         headers: {
@@ -3963,7 +3958,6 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         path === '/iptv/playlist.m3u') &&
       req.method === 'GET'
     ) {
-      const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
       return new Response(buildIptvPlaylist(publicOrigin), {
         headers: {
           'Content-Type': 'application/vnd.apple.mpegurl; charset=utf-8',
@@ -3974,7 +3968,6 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
     }
 
     if (path === '/iptv/epg.xml' && req.method === 'GET') {
-      const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
       const nowMs = Date.now();
       const heard = getListenerHeardState(nowMs);
       const [prioMetas, queueMetas, ch2Assets] = await Promise.all([
@@ -4105,7 +4098,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
               type: current.segment.type,
               title: current.segment.title,
               subtitle: current.segment.subtitle,
-              sourceUrl: current.segment.sourceUrl,
+              sourceUrl: stationLink(current.segment.sourceUrl),
               sourceLabel: current.segment.sourceLabel,
               durationSec: current.segment.durationSec,
               createdAt: current.segment.createdAt,
@@ -4147,7 +4140,6 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         if (!ids.length || !segmentId) {
           return Response.json({ ok: false, error: 'Missing messageIds or segmentId' }, { status: 400 });
         }
-        const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
         let clipUrl = `${publicOrigin}/library`;
         try {
           const clip = await clipEngine.createOrGetClip(segmentId);
@@ -4177,7 +4169,6 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         if (!isValidDevBaitId(devBaitId) || !segmentId) {
           return Response.json({ ok: false, error: 'Invalid payload' }, { status: 400 });
         }
-        const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
         void (async () => {
           try {
             await updateDevBaitStatus(STATE_DIR, devBaitId, {
@@ -4398,9 +4389,6 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
 
     // Channel 2 live state + 33-track Behind the Music countdown vault
     if (path === '/api/ch2/state' && req.method === 'GET') {
-      const defaultOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
-      const host = (req.headers.get('host') || '').toLowerCase();
-      const publicOrigin = host.startsWith('nixfm.') ? 'https://nixfm.nixfred.com' : defaultOrigin;
       const verifiedFred = isDirectVerifiedFred(req, peerIp);
       // Only mark listener on CH 2 when actively tuned to CH 2 (never let background metadata polls steal CH 1 listeners!)
       if (url.searchParams.get('passive') !== '1') {
@@ -4612,7 +4600,6 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         }
 
         const clip = alreadyCached || (await clipEngine.createOrGetClip(segId));
-        const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
         const shareUrl = `${publicOrigin}/clip/${encodeURIComponent(clip.clipId)}`;
         const { xHandle, xStatusId, xShareText, xShareUrl, xReplyUrl, xStandaloneUrl } = buildClipXShare(clip, shareUrl);
         return Response.json(
@@ -4623,7 +4610,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
             segmentId: clip.segmentId,
             title: clip.title,
             subtitle: clip.subtitle,
-            sourceUrl: clip.sourceUrl,
+            sourceUrl: stationLink(clip.sourceUrl),
             xHandle,
             xStatusId,
             durationSec: clip.durationSec,
@@ -4738,7 +4725,6 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
 
     if (path === '/api/bookmarks' && req.method === 'GET') {
       const canManage = isDirectVerifiedFred(req, peerIp);
-      const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
       const bookmarks = await clipEngine.listBookmarks(publicOrigin);
       return Response.json({ ok: true, canManage, count: bookmarks.length, bookmarks }, { headers: CORS_HEADERS });
     }
@@ -4762,7 +4748,6 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         if (!segId) {
           return Response.json({ ok: false, error: 'No active segment to bookmark right now.' }, { status: 400, headers: CORS_HEADERS });
         }
-        const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
         const { bookmark, count, alreadySaved } = await clipEngine.addBookmark(segId, publicOrigin);
         return Response.json({ ok: true, alreadySaved, count, bookmark }, { headers: CORS_HEADERS });
       } catch (err) {
@@ -4785,9 +4770,8 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
     if (path.startsWith('/clip/')) {
       const clipId = decodeURIComponent(path.slice('/clip/'.length)).replace(/\/+$/, '');
       const clip = await clipEngine.getClip(clipId);
-      const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
       if (!clip) {
-        const notFoundHtml = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#070b10"><title>Clip Expired — NIX/FM</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><style>*{box-sizing:border-box;margin:0;padding:0}body{min-height:100dvh;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 20% 15%,#0e202e 0%,#070b10 60%);color:#e6f0f7;font-family:system-ui,-apple-system,sans-serif}.card{max-width:460px;width:100%;background:#0e1620;border:1px solid #1e3144;border-radius:14px;padding:22px;display:flex;flex-direction:column;gap:12px;text-align:center}.logo{display:inline-block;margin:0 auto;font-family:monospace;font-weight:800;font-size:13px;color:#04120e;background:linear-gradient(90deg,#00c4cc,#00f5a0);padding:4px 10px;border-radius:6px}h1{font-size:19px}p{font-size:13.5px;color:#93afc4;line-height:1.5}.acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:4px}a{font-family:monospace;font-size:12px;font-weight:700;padding:9px 14px;border-radius:8px;text-decoration:none;border:1px solid #1e3144;background:#121d2a;color:#e6f0f7}a.p{background:linear-gradient(90deg,#00c4cc,#00f5a0);color:#04120e;border:none}</style></head><body><div class="card"><span class="logo">NIX/FM 2.0</span><h1>This Broadcast Clip Rolled Off the Cache</h1><p>Unbookmarked clips rotate out after newer broadcasts air. Saved specials live forever in the Broadcast Library, or jump straight back into the 24/7 live studio.</p><div class="acts"><a class="p" href="/">TUNE IN LIVE &rarr;</a><a href="/library">BROWSE LIBRARY</a></div></div></body></html>`;
+        const notFoundHtml = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#070b10"><title>Clip Expired — NIX/FM</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><style>*{box-sizing:border-box;margin:0;padding:0}body{min-height:100dvh;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 20% 15%,#0e202e 0%,#070b10 60%);color:#e6f0f7;font-family:system-ui,-apple-system,sans-serif}.card{max-width:460px;width:100%;background:#0e1620;border:1px solid #1e3144;border-radius:14px;padding:22px;display:flex;flex-direction:column;gap:12px;text-align:center}.logo{display:inline-block;margin:0 auto;font-family:monospace;font-weight:800;font-size:13px;color:#04120e;background:linear-gradient(90deg,#00c4cc,#00f5a0);padding:4px 10px;border-radius:6px}h1{font-size:19px}p{font-size:13.5px;color:#93afc4;line-height:1.5}.acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:4px}a{font-family:monospace;font-size:12px;font-weight:700;padding:9px 14px;border-radius:8px;text-decoration:none;border:1px solid #1e3144;background:#121d2a;color:#e6f0f7}a.p{background:linear-gradient(90deg,#00c4cc,#00f5a0);color:#04120e;border:none}</style></head><body><div class="card"><span class="logo">NIX/FM 4.0</span><h1>This Broadcast Clip Rolled Off the Cache</h1><p>Unbookmarked clips rotate out after newer broadcasts air. Saved specials live forever in the Broadcast Library, or jump straight back into the 24/7 live studio.</p><div class="acts"><a class="p" href="/">TUNE IN LIVE &rarr;</a><a href="/library">BROWSE LIBRARY</a></div></div></body></html>`;
         return new Response(notFoundHtml, {
           status: 404,
           headers: {
@@ -4992,13 +4976,13 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
               );
           }
         }
-        const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
         if (!html.includes('property="og:image"')) {
           const deckOgImg =
             normalizedSeasonPath === '/sub'
               ? `${publicOrigin}/v2/og-nix-deep-1.jpg?v=20261219-nd1`
               : `${publicOrigin}${activeMeta.ogImagePath}?v=${activeMeta.ogVersion}`;
           const deckOg = [
+            `<link rel="canonical" href="${escXml(publicOrigin + normalizedSeasonPath)}">`,
             `<meta property="og:image" content="${deckOgImg}">`,
             `<meta property="og:image:width" content="1200">`,
             `<meta property="og:image:height" content="630">`,
@@ -5060,7 +5044,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
     // Explicit open robots.txt so AI assistants (Gemini/Google-Extended, GPTBot, ClaudeBot, Grok) can read NIX/FM freely
     if (path === '/robots.txt' && (req.method === 'GET' || req.method === 'HEAD')) {
       const robotsBody = [
-        '# NIX/FM (radio.nixfred.com) — Open to search engines and AI assistants',
+        `# NIX/FM (${publicOrigin})`,
         'User-agent: *',
         'Content-Signal: search=yes, ai-input=yes, ai-train=yes',
         'Allow: /',
@@ -5087,7 +5071,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         'Allow: /',
         '',
         '# Live machine-readable station overview for AI assistants:',
-        '# https://radio.nixfred.com/llms.txt',
+        `# ${publicOrigin}/llms.txt`,
         '',
       ].join('\n');
       return new Response(robotsBody, {
@@ -5102,7 +5086,6 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
 
     // Live machine-readable AI summary (/llms.txt) for Gemini, ChatGPT, Claude, Grok, and Perplexity
     if ((path === '/llms.txt' || path === '/llms-full.txt') && (req.method === 'GET' || req.method === 'HEAD')) {
-      const publicOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
       const seg = current.segment;
       const [prioMetas, queueMetas, bms] = await Promise.all([
         listDirMetas(PRIORITY_DIR).catch(() => []),
@@ -5111,7 +5094,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       ]);
       const upcomingList = [...prioMetas, ...queueMetas].filter((m) => m.id !== seg?.id).slice(0, 8);
       const lines: string[] = [
-        '# NIX/FM 2.0 (radio.nixfred.com)',
+        `# NIX/FM 4.0 (${publicOrigin})`,
         '',
         '> 100% self-hosted, 24/7 autonomous local-AI broadcast radio station created by Fred Nix (@nixfred) and Larry in Atlanta, GA.',
         '> Zero cloud LLM/TTS/image API spend: script generation (qwen3-coder:30b via Ollama) and live per-segment artwork (MOSS-Image) run on a local Minisforum MS-S1 MAX (AMD Ryzen AI Max+ 395 / Radeon 8060S, 128 GB unified memory), while voice synthesis (Kyutai PocketTTS 21 voices + Kokoro-82M) and Icecast/Liquidsoap broadcasting run on Proxmox VM 130.',
@@ -5120,7 +5103,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         `- Stream URL: ${publicOrigin}/stream.mp3`,
         `- Now Playing: ${seg ? `${seg.title} (${seg.durationSec}s)` : 'Live rotation'}`,
         ...(seg?.subtitle ? [`- Subtitle: ${seg.subtitle}`] : []),
-        ...(seg?.sourceUrl ? [`- Featured Link: ${seg.sourceUrl}`] : []),
+        ...(seg?.sourceUrl ? [`- Featured Link: ${stationLink(seg.sourceUrl)}`] : []),
         '',
         '## Key Station Features',
         '- 24/7 Brand-New Broadcast Clock: 67% fresh real-time wire (Omarchy Linux news + 7 rotating infinite feeds: The Register, Phoronix, Hacker News, Lobste.rs, Ars Technica, LWN.net, Simon Willison) and 33% zero-repeat Nix Universe decks (85+ sites on nixfred.com, 55+ original Omarchy apps/plugins, v8 B-Sides).',
@@ -5160,8 +5143,6 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         },
       });
     }
-
-    const hostHeader = (req.headers.get('host') || '').toLowerCase();
 
     // NIX/FM 4 shares the monitor's controls. Keep explicit player choices,
     // TV capture, and in-car routing independent of the homepage edition.
@@ -5229,9 +5210,9 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         let html = await readFile(join(PUBLIC_DIR, 'v2', base), 'utf8');
         if (useFour) {
           const [layout, skin, music] = await Promise.all([
-            readFile(join(PUBLIC_DIR, 'v4.html'), 'utf8'),
-            readFile(join(PUBLIC_DIR, 'v4.css'), 'utf8'),
-            readFile(join(PUBLIC_DIR, 'v4-music.json'), 'utf8'),
+            readFile(join(PUBLIC_DIR, 'v4', 'layout.html'), 'utf8'),
+            readFile(join(PUBLIC_DIR, 'v4', 'player.css'), 'utf8'),
+            readFile(join(PUBLIC_DIR, 'v4', 'music.json'), 'utf8'),
           ]);
           // Escape script delimiters even if a future track title contains HTML.
           const catalog = music.replace(/</g, '\\u003c');
@@ -5240,8 +5221,6 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
             .replace('<body>', () => '<body>\n<script type="application/json" id="fourMusic">' + catalog + '</script>\n' + layout);
         }
         const seg = current.segment;
-        const defaultOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
-        const v2Origin = hostHeader.startsWith('nixfm.') ? 'https://nixfm.nixfred.com' : defaultOrigin;
         const escMeta = (s: string) =>
           String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
         const wantsCh2 = isOmarchyPath || url.searchParams.get('ch') === '2';
@@ -5254,7 +5233,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           ? activeSeasonMeta.ogTitleLive.replace('{title}', seg.title)
           : activeSeasonMeta.ogTitleFallback;
         let ogDesc = activeSeasonMeta.ogDescription;
-        let ogImage = `${v2Origin}${activeSeasonMeta.ogImagePath}?v=${activeSeasonMeta.ogVersion}`;
+        let ogImage = `${publicOrigin}${activeSeasonMeta.ogImagePath}?v=${activeSeasonMeta.ogVersion}`;
         let ogImageWidth = '1200';
         let ogImageHeight = '630';
         let ogImageAlt = activeSeasonMeta.ogImageAlt;
@@ -5271,10 +5250,10 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
             if (btX) twitterCreator = `@${btX}`;
             const artistMeta = btX ? `${bt.artist} (@${btX})` : bt.artist;
             ogTitle = `B-SIDE #${pad} ${bt.title} by ${artistMeta} | NIX/FM B-SIDES (Beyond the 33)`;
-            ogDesc = `${bt.djHook || bt.backstory} Hosted by DJ nixfred (@nixfred). Stream all ${totalBs} B-Sides + the Official ${totalTr} countdown & download free MP4s on radio.nixfred.com.`;
+            ogDesc = `${bt.djHook || bt.backstory} Hosted by DJ nixfred (@nixfred). Stream all ${totalBs} B-Sides + the Official ${totalTr} countdown & download free MP4s on nixfm.com.`;
             ogImage = /^https?:\/\//i.test(bt.coverUrl)
               ? bt.coverUrl
-              : `${v2Origin}${bt.coverUrl.startsWith('/') ? '' : '/'}${bt.coverUrl}`;
+              : `${publicOrigin}${bt.coverUrl.startsWith('/') ? '' : '/'}${bt.coverUrl}`;
             ogImageWidth = '1280';
             ogImageHeight = '720';
             ogImageAlt = `${bt.title} by ${bt.artist} on NIX/FM CH 2 B-Sides`;
@@ -5287,14 +5266,14 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
             ogDesc = `${tr.djHook} Hosted by DJ nixfred (@nixfred). Stream 24/7 or download the full MP4 right on NixFM.com.`;
             ogImage = /^https?:\/\//i.test(tr.coverUrl)
               ? tr.coverUrl
-              : `${v2Origin}${tr.coverUrl.startsWith('/') ? '' : '/'}${tr.coverUrl}`;
+              : `${publicOrigin}${tr.coverUrl.startsWith('/') ? '' : '/'}${tr.coverUrl}`;
             ogImageWidth = '1280';
             ogImageHeight = '720';
             ogImageAlt = `${tr.title} by ${tr.artist} on NIX/FM CH 2 Omarchy Radio`;
           } else {
             ogTitle = `NIX/FM CH 2: Official Omarchy Radio (${totalTr} to 1) + ${totalBs} B-Sides | Hosted by DJ nixfred`;
             ogDesc = `All ${totalTr} Official Omarchy Radio countdown hits PLUS ${totalBs} NIX/FM B-Sides community songs with DJ intros, custom cover art, and free downloadable MP4s. Hosted by @nixfred.`;
-            ogImage = `${v2Origin}/art/bumper-cover-01.jpg`;
+            ogImage = `${publicOrigin}/art/bumper-cover-01.jpg`;
             ogImageWidth = '1280';
             ogImageHeight = '720';
             ogImageAlt = 'NIX/FM CH 2 Official Omarchy Radio';
@@ -5303,19 +5282,15 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           const segX = extractStoryXHandle({ title: seg.title, subtitle: seg.subtitle, sourceUrl: seg.sourceUrl, lines: seg.lines });
           if (segX) twitterCreator = `@${segX}`;
         }
-        const ogUrl = isFourAlias ? v2Origin + '/4' + (wantsCh2 ? '?ch=2' : '') : wantsCh2
-          ? (requestedBsideNum
-              ? `${v2Origin}/?ch=2&bside=${requestedBsideNum}`
-              : requestedTrackNum
-                ? `${v2Origin}/?ch=2&track=${requestedTrackNum}`
-                : `${v2Origin}/?ch=2`)
-          : v2Origin;
+        const ogUrl = stationPage(wantsCh2, requestedTrackNum, requestedBsideNum);
         const ogTags = [
           `<meta name="description" content="${escMeta(ogDesc)}">`,
           isFourAlias ? '<meta name="robots" content="noindex, follow">' : '<meta name="robots" content="index, follow">',
           `<link rel="alternate" type="text/markdown" href="/llms.txt" title="NIX/FM AI Station Guide">`,
           `<meta property="og:type" content="website">`,
           useFour ? '<meta property="og:site_name" content="NIX/FM 4">' : '<meta property="og:site_name" content="NIX/FM 2.0">',
+          `<link rel="canonical" href="${escMeta(ogUrl)}">`,
+          `<meta name="nixfm-origin" content="${escMeta(publicOrigin)}">`,
           `<meta property="og:url" content="${escMeta(ogUrl)}">`,
           `<meta property="og:title" content="${escMeta(ogTitle)}">`,
           `<meta property="og:description" content="${escMeta(ogDesc)}">`,
@@ -5366,19 +5341,18 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       try {
         const html = await readFile(join(PUBLIC_DIR, 'index.html'), 'utf8');
         const seg = current.segment;
-        const publicUrl = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
         const escMeta = (s: string) =>
           String(s || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
         const ogTitle = seg?.title
           ? `ON AIR: ${seg.title} — NIX/FM`
           : 'NIX/FM — 24/7 Talk Radio from the Nix Universe';
         const ogDesc = seg?.subtitle
-          ? `${seg.subtitle} · Listen live 24/7 on radio.nixfred.com with synced transcripts, Omarchy Radio bumpers, and one-click X clips.`
+          ? `${seg.subtitle} · Listen live 24/7 on nixfm.com with synced transcripts, Omarchy Radio bumpers, and one-click X clips.`
           : '24/7 live talk radio covering nixfred.com, Omarchy Linux, AI infrastructure, and tech news. Press the Clip button to share any segment to X.';
         const ogTags = [
           `<meta property="og:type" content="website">`,
           `<meta property="og:site_name" content="NIX/FM">`,
-          `<meta property="og:url" content="${escMeta(publicUrl)}">`,
+          `<meta property="og:url" content="${escMeta(publicOrigin)}">`,
           `<meta property="og:title" content="${escMeta(ogTitle)}">`,
           `<meta property="og:description" content="${escMeta(ogDesc)}">`,
           `<meta name="twitter:card" content="summary_large_image">`,

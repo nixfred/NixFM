@@ -393,7 +393,7 @@ async function renderTrackMp4(
     `Dialogue: 0,0:00:00.00,${assTs(totalDur)},CountBadge,,0,0,0,,${badgeText}`,
     `Dialogue: 0,0:00:00.00,${assTs(totalDur)},Title,,0,0,0,,${titleClean}`,
     `Dialogue: 0,0:00:00.00,${assTs(totalDur)},Subtitle,,0,0,0,,${subClean}`,
-    `Dialogue: 0,0:00:00.00,${assTs(totalDur)},Footer,,0,0,0,,radio.nixfred.com/?ch=2  |  Follow @nixfred on X  |  CH 1: AI Tech Talk  |  CH 2: Omarchy Radio`,
+    `Dialogue: 0,0:00:00.00,${assTs(totalDur)},Footer,,0,0,0,,nixfm.com/omarchy/${lore.track}  |  Follow @nixfred on X  |  CH 1: AI Tech Talk  |  CH 2: Omarchy Radio`,
     `Dialogue: 1,0:00:00.00,${assTs(introDur)},Speaker,,0,0,0,,ON THE MIC: DJ nixfred${script.milestone ? `  (${sanitizeAssText(script.milestone)})` : '  (Behind the Music)'}`,
     `Dialogue: 1,${assTs(introDur + 0.15)},${assTs(totalDur)},Speaker,,0,0,0,,NOW SPINNING: #${pad} ${titleClean} - ${sanitizeAssText(lore.artist)}`,
   ];
@@ -417,7 +417,7 @@ async function renderTrackMp4(
     `CREATOR: ${sanitizeAssText(lore.artist)} - ${sanitizeAssText(lore.creatorBio)}`,
     `LYRIC HIGHLIGHT: "${sanitizeAssText(lore.lyricHighlight)}"`,
     `ORIGIN: ${sanitizeAssText(lore.origin)}`,
-    `WATCH & DOWNLOAD ALL 33 SONGS: radio.nixfred.com/?ch=2  |  Follow @nixfred on X  |  Flip to CH 1 anytime for live NIX/FM AI Tech Talk!`,
+    `WATCH & DOWNLOAD ALL 33 SONGS: nixfm.com/omarchy/${lore.track}  |  Follow @nixfred on X  |  Flip to CH 1 anytime for live NIX/FM AI Tech Talk!`,
   ];
   const slot = songSpan / cards.length;
   for (let i = 0; i < cards.length; i++) {

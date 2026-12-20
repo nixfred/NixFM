@@ -1,4 +1,4 @@
-// NIX/FM 2.0 IPTV M3U8 Playlist & XMLTV Program Guide (EPG) Generator
+// NIX/FM 4.0 IPTV M3U8 Playlist & XMLTV Program Guide (EPG) Generator
 // Powers Uber TV (Omarchy program guide), VLC, mpv, Kodi, Apple TV, and any IPTV player
 // with 1280x720 H.264/AAC live HLS streams for Channel 1 (Talk Radio) and Channel 2 (Omarchy Radio).
 
@@ -118,7 +118,7 @@ export function buildXmltvEpg(input: XmltvEpgInput): string {
     const endMs = Math.max(nowMs + 60_000, startMs + durMs);
     if (startMs > pastStartMs + 60_000) {
       ch1Slots.push({
-        title: 'NIX/FM 2.0 Live Talk Radio',
+        title: 'NIX/FM 4.0 Live Talk Radio',
         subTitle: 'Larry & the 9-Host Local-AI Studio',
         description: '24/7 100% local-AI tech talk radio from Atlanta covering Omarchy, Linux, local LLMs, and live listener call-ins.',
         category: 'Talk',
@@ -147,7 +147,7 @@ export function buildXmltvEpg(input: XmltvEpgInput): string {
     ch1Slots.push({
       title: up.title,
       subTitle: up.subtitle || 'Up Next on NIX/FM CH 1',
-      description: up.subtitle || 'Queued live segment from the NIX/FM 2.0 studio.',
+      description: up.subtitle || 'Queued live segment from the NIX/FM 4.0 studio.',
       category: 'Talk',
       startMs: ch1Cursor,
       endMs: ch1Cursor + durMs,
@@ -158,15 +158,15 @@ export function buildXmltvEpg(input: XmltvEpgInput): string {
   ch1Slots.push(
     ...buildHalfHourGrid(ch1Cursor, horizonMs, [
       {
-        title: 'NIX/FM 2.0 Live Talk Radio',
+        title: 'NIX/FM 4.0 Live Talk Radio',
         subTitle: 'Larry, Marcus, Vera & the Studio Cast',
-        description: '24/7 local-AI tech talk, Omarchy news, GitHub trending, and live listener Q&A at radio.nixfred.com.',
+        description: '24/7 local-AI tech talk, Omarchy news, GitHub trending, and live listener Q&A at nixfm.com.',
         category: 'Talk',
       },
       {
         title: 'NIX/FM Tech Roundtable & Call-Ins',
         subTitle: 'Live Listener Questions & Dev Bait Repo Reviews',
-        description: 'Submit questions, voice call-ins, or GitHub repos at radio.nixfred.com for live multi-host studio coverage.',
+        description: 'Submit questions, voice call-ins, or GitHub repos at nixfm.com for live multi-host studio coverage.',
         category: 'Tech',
       },
       {
@@ -260,7 +260,7 @@ export function buildXmltvEpg(input: XmltvEpgInput): string {
 
   const lines: string[] = [
     '<?xml version="1.0" encoding="UTF-8"?>',
-    '<tv generator-info-name="NIX/FM 2.0" generator-info-url="https://radio.nixfred.com">',
+    `<tv generator-info-name="NIX/FM 4.0" generator-info-url="${escapeXml(origin)}">`,
     '  <channel id="nixfm.ch1">',
     '    <display-name>NIX/FM CH 1 · Talk Radio</display-name>',
     '    <display-name>NIX/FM CH 1</display-name>',

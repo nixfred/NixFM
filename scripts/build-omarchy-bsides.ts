@@ -399,7 +399,7 @@ async function renderBsideMp4(
     `Dialogue: 0,0:00:00.00,${assTs(totalDur)},CountBadge,,0,0,0,,${badgeText}`,
     `Dialogue: 0,0:00:00.00,${assTs(totalDur)},Title,,0,0,0,,${titleClean}`,
     `Dialogue: 0,0:00:00.00,${assTs(totalDur)},Subtitle,,0,0,0,,${subClean}`,
-    `Dialogue: 0,0:00:00.00,${assTs(totalDur)},Footer,,0,0,0,,radio.nixfred.com/?ch=2&bside=${lore.bside}  |  Follow @nixfred${lore.xHandle ? ` & @${lore.xHandle}` : ''} on X  |  CH 2 B-Sides`,
+    `Dialogue: 0,0:00:00.00,${assTs(totalDur)},Footer,,0,0,0,,nixfm.com/omarchy/bside/${lore.bside}  |  Follow @nixfred${lore.xHandle ? ` & @${lore.xHandle}` : ''} on X  |  CH 2 B-Sides`,
     `Dialogue: 1,0:00:00.00,${assTs(introDur)},Speaker,,0,0,0,,ON THE MIC: DJ nixfred${script.milestone ? `  (${sanitizeAssText(script.milestone)})` : '  (NIX/FM B-Sides)'}`,
     `Dialogue: 1,${assTs(introDur + 0.15)},${assTs(totalDur)},Speaker,,0,0,0,,NOW SPINNING: B-SIDE #${pad} ${titleClean} - ${sanitizeAssText(artistCredit)}`,
   ];
@@ -421,7 +421,7 @@ async function renderBsideMp4(
     `CREATOR: ${sanitizeAssText(artistCredit)} - ${sanitizeAssText(lore.creatorBio)}`,
     `LYRIC HIGHLIGHT: "${sanitizeAssText(lore.lyricHighlight)}"`,
     `ORIGIN: ${sanitizeAssText(lore.origin)}`,
-    `STREAM & DOWNLOAD ALL 69 B-SIDES + THE OFFICIAL 33: radio.nixfred.com/?ch=2&bside=${lore.bside}  |  Follow @nixfred on X!`,
+    `STREAM & DOWNLOAD ALL 69 B-SIDES + THE OFFICIAL 33: nixfm.com/omarchy/bside/${lore.bside}  |  Follow @nixfred on X!`,
   ];
   const slot = songSpan / cards.length;
   for (let i = 0; i < cards.length; i++) {

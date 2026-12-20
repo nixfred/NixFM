@@ -104,7 +104,7 @@ check_and_heal "producer" 2 \
 
 # 6. Public Cloudflare Tunnel edge (handled by CT 140 cf-tunnel at 10.0.0.203; log-only on VM 130)
 check_and_heal "tunnel" 3 \
-  'curl -4 -sf --max-time 8 https://radio.nixfred.com/api/health | jq -e ".status == \"on-air\""' \
+  'curl -4 -sf --max-time 8 https://nixfm.com/api/health | jq -e ".status == \"on-air\""' \
   'echo "[watchdog] public edge check failed; tunnel is owned by CT 140 (10.0.0.203) — not restarting local nixfm-tunnel"'
 
 # 7. Storage & Memory Guard (keeps VM 130 root disk cleanly bounded forever, protects bookmarked audio/metadata!)

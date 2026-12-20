@@ -1006,7 +1006,7 @@ function updateMediaSession(np) {
     navigator.mediaSession.metadata = new MediaMetadata({
       title: np.title || 'NIX/FM Live Talk Radio',
       artist: `NIX/FM · ${hostNames}`,
-      album: 'radio.nixfred.com',
+      album: 'nixfm.com',
     });
     navigator.mediaSession.setActionHandler('play', () => startStream(true));
     navigator.mediaSession.setActionHandler('pause', () => stopStream());
@@ -1215,7 +1215,7 @@ function isGenericHubUrl(rawUrl) {
     if (path) return false;
     return (
       host === 'nixfred.com' ||
-      host === 'radio.nixfred.com' ||
+      host === 'radio.nixfred.com' || host === 'nixfm.com' ||
       host === 'github.com' ||
       host === 'omarchy.org' ||
       host === 'x.com' ||
@@ -1250,7 +1250,7 @@ function extractSpokenUrl(text) {
       .replace(/\bnix\s+fred\b/g, 'nixfred')
       .replace(/\s+dot\s+/g, '.')
       .replace(/\s+/g, '');
-    if (normalized !== 'radio.nixfred.com') return `https://${normalized}`;
+    if (normalized !== 'radio.nixfred.com' && normalized !== 'nixfm.com') return `https://${normalized}`;
   }
   return null;
 }
@@ -1639,8 +1639,8 @@ async function triggerSegmentClip(segmentId, btnEl) {
     });
     const d = await res.json();
     if (!res.ok || !d.ok) throw new Error(d.error || 'Clip failed');
-    // Always guarantee public https://radio.nixfred.com/clip/... URL even when clipping from HTTP LAN!
-    const publicShareUrl = String(d.shareUrl || '').replace(/^https?:\/\/10\.\d+\.\d+\.\d+(?::\d+)?/i, 'https://radio.nixfred.com');
+    // Always guarantee public https://nixfm.com/clip/... URL even when clipping from HTTP LAN!
+    const publicShareUrl = String(d.shareUrl || '').replace(/^https?:\/\/10\.\d+\.\d+\.\d+(?::\d+)?/i, 'https://nixfm.com');
     const copied = await copyTextReliable(publicShareUrl);
     const copiedNote = copied ? ' · Link copied!' : '';
     const fallbackXText = [
@@ -1648,7 +1648,7 @@ async function triggerSegmentClip(segmentId, btnEl) {
       '',
       d.xHandle ? `${d.title}\n(@${d.xHandle})` : d.title,
       '',
-      `Listen to this full segment & ask Larry live:\n${publicShareUrl || 'https://radio.nixfred.com'}`,
+      `Listen to this full segment & ask Larry live:\n${publicShareUrl || 'https://nixfm.com'}`,
     ].join('\n');
     const xUrl = d.xShareUrl || `https://x.com/intent/tweet?text=${encodeURIComponent(fallbackXText)}`;
     if (xWin && !xWin.closed) {

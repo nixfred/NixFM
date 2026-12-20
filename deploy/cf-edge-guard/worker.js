@@ -1,5 +1,5 @@
-// NIX/FM 2.0 Cloudflare Global Edge Guard
-// Lives on Cloudflare's edge outside the home network so radio.nixfred.com
+// NIX/FM 4.0 Cloudflare Global Edge Guard
+// Lives on Cloudflare's edge outside the home network so nixfm.com
 // stays branded and informative even when the Atlanta studio modem is unplugged.
 
 const FAILOVER_STATUSES = new Set([
@@ -61,7 +61,7 @@ function buildMaintenanceHtml(env, { preview = false, reason = "failover", origi
   const subhead = escHtml(env.UPGRADE_SUBHEAD || "Reconnecting to the Atlanta broadcast studio.");
   const body = escHtml(
     env.UPGRADE_BODY ||
-      "NIX/FM 2.0 is running a quick studio reload or link check in Atlanta. Leave this tab open and we'll tune you straight back into Channel 1 and Channel 2 automatically the second the signal locks back in."
+      "NIX/FM 4.0 is reconnecting to the studio. Leave this tab open to return to the station when the link recovers."
   );
 
   return `<!DOCTYPE html>
@@ -70,7 +70,7 @@ function buildMaintenanceHtml(env, { preview = false, reason = "failover", origi
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#050a0f">
-<title>NIX/FM 2.0 · Down for Upgrades · Back in ~${etaMinutes} Mins</title>
+<title>NIX/FM 4.0 · Studio standby</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,${encodeURIComponent(FAVICON_SVG)}">
 <style>
   :root {
@@ -339,7 +339,7 @@ function buildMaintenanceHtml(env, { preview = false, reason = "failover", origi
           <text x="32" y="40" text-anchor="middle" font-family="monospace" font-weight="900" font-size="23" fill="#00f5a0">&gt;_</text>
         </svg>
         <span>nixfred</span>
-        <span class="brand-tag">NIX/FM 2.0</span>
+        <span class="brand-tag">NIX/FM 4.0</span>
       </div>
       <div class="pill" id="statusPill">
         <span class="dot"></span>
@@ -527,6 +527,25 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const pathname = url.pathname;
+    // Keep the historical hosts working for clients that cached the old 301.
+    // Set the authority explicitly so even a path beginning with // stays local.
+    if (url.hostname === "www.nixfm.com" || (url.hostname === "nixfm.com" && url.protocol === "http:")) {
+      return new Response(null, { status: 308, headers: {
+        Location: "https://nixfm.com" + pathname + url.search,
+        "Cache-Control": "public, max-age=300",
+      } });
+    }
+    // Only the custom-domain deployment needs an explicit origin. Both
+    // domains share the same zone so IP-based listener counting still works.
+    if (url.hostname === "nixfm.com" && env.STATION_ORIGIN === "live.nixfm.com") {
+      url.host = "live.nixfm.com";
+      url.port = "";
+      request = new Request(url, request);
+      if (/^\/(?:stream\.mp3|omarchy\.mp3|standby\.mp3|api\/events)$/.test(pathname) ||
+          /^\/(?:art|clips|ch2|iptv)\//.test(pathname)) {
+        return fetch(request, { redirect: "manual" });
+      }
+    }
     const mode = String(env.MAINTENANCE_MODE || "auto").toLowerCase();
 
     if (pathname === "/__edge-guard-status") {
@@ -534,7 +553,7 @@ export default {
         JSON.stringify({
           guard: "nixfm-edge-guard",
           mode,
-          etaMinutes: Number(env.ETA_MINUTES || 15) || 15,
+          etaMinutes: Number(env.ETA_MINUTES || 2) || 2,
           etaEpoch: Number(env.ETA_EPOCH || 0) || 0,
           headline: env.UPGRADE_HEADLINE || "",
           subhead: env.UPGRADE_SUBHEAD || "",
@@ -587,7 +606,7 @@ export default {
         }
       }
 
-      const resp = fetchInit ? await fetch(request, fetchInit) : await fetch(request);
+      const resp = await fetch(request, { ...fetchInit, redirect: "manual" });
 
       if (FAILOVER_STATUSES.has(resp.status)) {
         return buildMaintenanceResponse(request, env, pathname, {

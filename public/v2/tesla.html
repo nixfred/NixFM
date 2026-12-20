@@ -1014,7 +1014,7 @@
         <span id="tLibCnt">0</span>
       </button>
       <button id="studioBtn" type="button" class="t-tool-btn icon-only studio" title="Studio Mode PIN" aria-label="Studio Mode PIN"></button>
-      <a id="fsBtn" class="t-tool-btn fs" href="https://www.youtube.com/redirect?q=https%3A%2F%2Fradio.nixfred.com%2Ftesla" title="Parked Fullscreen">FULL</a>
+      <a id="fsBtn" class="t-tool-btn fs" href="https://www.youtube.com/redirect?q=https%3A%2F%2Fnixfm.com%2Ftesla" title="Parked Fullscreen">FULL</a>
       <a class="t-tool-btn" href="/?tesla=0" title="Switch to Full Desktop Site">WEB</a>
     </div>
   </header>
@@ -1033,7 +1033,7 @@
     <section class="t-left-col">
       <div class="t-art-corner">
         <img id="tArtBg" class="t-art-bg" src="/v2/studio-hero-default.jpg" alt="" aria-hidden="true">
-        <a id="tArtLink" class="t-art-link" href="https://radio.nixfred.com" target="_blank" rel="noopener noreferrer" title="Tap artwork to open featured story">
+        <a id="tArtLink" class="t-art-link" href="https://nixfm.com" target="_blank" rel="noopener noreferrer" title="Tap artwork to open featured story">
           <img id="tArt" class="t-art-img" src="/v2/studio-hero-default.jpg" alt="On Air Artwork">
         </a>
         <img id="tLiveCam" class="t-live-cam" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E" alt="Fred Live in Booth">
@@ -1652,7 +1652,7 @@
 
   function resolveTeslaArtworkUrl(seg, elapsedSec = -1) {
     const rawBase = String(seg?.sourceUrl || '').trim();
-    const baseUrl = /^https?:\/\//i.test(rawBase) ? rawBase : 'https://radio.nixfred.com';
+    const baseUrl = /^https?:\/\//i.test(rawBase) ? rawBase : 'https://nixfm.com';
     const lines = Array.isArray(seg?.lines) ? seg.lines : [];
     if (!lines.length || seg?.type === 'bumper') return baseUrl;
     const baseGeneric = isTeslaGenericHub(baseUrl);
@@ -1684,7 +1684,7 @@
   function setArtworkLink(url) {
     const a = document.getElementById('tArtLink');
     if (!a) return;
-    const safeUrl = /^https?:\/\//i.test(String(url || '')) ? String(url) : 'https://radio.nixfred.com';
+    const safeUrl = /^https?:\/\//i.test(String(url || '')) ? String(url) : 'https://nixfm.com';
     a.href = safeUrl;
     a.title = 'Tap artwork to open ' + safeUrl;
   }

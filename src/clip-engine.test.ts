@@ -20,17 +20,17 @@ describe('Global Segment X Share Links (buildClipXShare + /clip/:id)', () => {
         subtitle: 'Maya, Nora & Larry boost @OldJobobo',
         sourceUrl: 'https://x.com/OldJobobo/status/2128396468197486784',
       },
-      'https://radio.nixfred.com/clip/clip-000000-boss-oldjobobo-1796305757131',
+      'https://nixfm.com/clip/clip-000000-boss-oldjobobo-1796305757131',
     );
     expect(res.xHandle).toBe('OldJobobo');
     expect(res.xStatusId).toBe('2128396468197486784');
-    expect(res.xShareText).toContain('https://radio.nixfred.com/clip/clip-000000-boss-oldjobobo-1796305757131');
-    expect(res.xShareText).not.toContain('at https://radio.nixfred.com!');
+    expect(res.xShareText).toContain('https://nixfm.com/clip/clip-000000-boss-oldjobobo-1796305757131');
+    expect(res.xShareText).not.toContain('at https://nixfm.com!');
     // Primary xShareUrl MUST include in_reply_to=<tweetId> globally!
     expect(res.xShareUrl).toContain('in_reply_to=2128396468197486784');
     expect(res.xReplyUrl).toBe(res.xShareUrl);
     expect(res.xStandaloneUrl).not.toContain('in_reply_to=');
-    expect(decodeURIComponent(res.xShareUrl)).toContain('https://radio.nixfred.com/clip/clip-000000-boss-oldjobobo-1796305757131');
+    expect(decodeURIComponent(res.xShareUrl)).toContain('https://nixfm.com/clip/clip-000000-boss-oldjobobo-1796305757131');
 
     // Profile-only X link stays a standalone post (never guesses a random status ID)
     const profRes = buildClipXShare(
@@ -40,7 +40,7 @@ describe('Global Segment X Share Links (buildClipXShare + /clip/:id)', () => {
         subtitle: 'Spotlight on @OldJobobo',
         sourceUrl: 'https://x.com/OldJobobo',
       },
-      'https://radio.nixfred.com/clip/clip-profile-only',
+      'https://nixfm.com/clip/clip-profile-only',
     );
     expect(profRes.xHandle).toBe('OldJobobo');
     expect(profRes.xStatusId).toBeNull();
@@ -56,7 +56,7 @@ describe('Global Segment X Share Links (buildClipXShare + /clip/:id)', () => {
         sourceUrl: 'https://github.com/Cherie05/Kavrune',
         xHandle: 'arunvpp05',
       },
-      'https://radio.nixfred.com/clip/clip-000000-boss-kavrune-1796306504194',
+      'https://nixfm.com/clip/clip-000000-boss-kavrune-1796306504194',
     );
     expect(ghHandleRes.xHandle).toBe('arunvpp05');
     expect(ghHandleRes.xShareText).toContain('(@arunvpp05)');
@@ -77,7 +77,7 @@ describe('Global Segment X Share Links (buildClipXShare + /clip/:id)', () => {
         subtitle: 'sub',
         sourceUrl: 'https://x.com/builder/status/2127479424782323794',
       },
-      'https://radio.nixfred.com/clip/clip-very-long-title',
+      'https://nixfm.com/clip/clip-very-long-title',
     );
     const xWeightedLen = longRes.xShareText.replace(/https?:\/\/\S+/gi, 'x'.repeat(23)).length;
     expect(xWeightedLen).toBeLessThanOrEqual(280);
@@ -97,7 +97,7 @@ describe('Global Segment X Share Links (buildClipXShare + /clip/:id)', () => {
     expect(lanQ.question).not.toContain('10.0.0.46');
   });
 
-  test('rewrites private LAN / localhost origins to https://radio.nixfred.com/clip/:id and falls back to clipId', () => {
+  test('rewrites private LAN / localhost origins to https://nixfm.com/clip/:id and falls back to clipId', () => {
     const lanRes = buildClipXShare(
       {
         clipId: 'clip-000000-boss-kavrune-1796306504194',
@@ -107,7 +107,7 @@ describe('Global Segment X Share Links (buildClipXShare + /clip/:id)', () => {
       },
       'http://10.0.0.46:7700/clip/clip-000000-boss-kavrune-1796306504194',
     );
-    expect(lanRes.xShareText).toContain('https://radio.nixfred.com/clip/clip-000000-boss-kavrune-1796306504194');
+    expect(lanRes.xShareText).toContain('https://nixfm.com/clip/clip-000000-boss-kavrune-1796306504194');
     expect(lanRes.xShareText).not.toContain('10.0.0.46');
 
     const derivedRes = buildClipXShare({
@@ -116,7 +116,7 @@ describe('Global Segment X Share Links (buildClipXShare + /clip/:id)', () => {
       subtitle: 'Code review',
       sourceUrl: 'https://github.com/Cherie05/Kavrune',
     });
-    expect(derivedRes.xShareText).toContain('https://radio.nixfred.com/clip/clip-000000-boss-kavrune-1796306504194');
+    expect(derivedRes.xShareText).toContain('https://nixfm.com/clip/clip-000000-boss-kavrune-1796306504194');
   });
 
   test('renders mobile-safe /clip/:id layout (grid minmax, @media portrait+landscape, og:image, reply button) and working Library modal order', () => {
@@ -139,10 +139,10 @@ describe('Global Segment X Share Links (buildClipXShare + /clip/:id)', () => {
       lines: [],
       mp3Path: '/tmp/test.mp3',
     };
-    const html = renderClipPageHtml(clip, 'https://radio.nixfred.com');
-    expect(html).toContain('<meta property="og:image" content="https://radio.nixfred.com/art/000000-boss-kavrune-1796306504194.jpg">');
-    expect(html).toContain('<meta name="twitter:image" content="https://radio.nixfred.com/art/000000-boss-kavrune-1796306504194.jpg">');
-    expect(html).toContain(encodeURIComponent('https://radio.nixfred.com/clip/clip-000000-boss-kavrune-1796306504194'));
+    const html = renderClipPageHtml(clip, 'https://nixfm.com');
+    expect(html).toContain('<meta property="og:image" content="https://nixfm.com/art/000000-boss-kavrune-1796306504194.jpg">');
+    expect(html).toContain('<meta name="twitter:image" content="https://nixfm.com/art/000000-boss-kavrune-1796306504194.jpg">');
+    expect(html).toContain(encodeURIComponent('https://nixfm.com/clip/clip-000000-boss-kavrune-1796306504194'));
     expect(html).toContain('in_reply_to=2128396468197486784');
     expect(html).toContain('grid-template-columns: minmax(0, 1fr)');
     expect(html).toContain('@media (max-width: 720px)');
@@ -230,7 +230,7 @@ describe('Global Segment X Share Links (buildClipXShare + /clip/:id)', () => {
       segmentId: 'seg-4host-test',
       title: 'Station NIX-1 Four-Host Test',
       subtitle: 'Marcus, Fred, Vera & Larry',
-      sourceUrl: 'https://radio.nixfred.com',
+      sourceUrl: 'https://nixfm.com',
       createdAt: new Date().toISOString(),
       durationSec: 60,
       segmentSec: 50,

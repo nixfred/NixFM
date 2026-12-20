@@ -44,6 +44,8 @@ describe('NIX/FM IPTV M3U8 Playlist & XMLTV EPG (Uber TV / IPTV Players)', () =>
     expect(xml).toContain('#21 Oh-Mah-Chee by tommyent');
     expect(xml).toContain('#20 Boot Up Your New Digital World by Suvikyi');
     expect(xml).toContain(formatXmltvUtc(nowMs - 45_000));
+    expect(xml).toContain('generator-info-url="https://radio.nixfred.com"');
+    expect(buildXmltvEpg({ publicOrigin: 'https://nixfm.com', nowMs })).toContain('generator-info-url="https://nixfm.com"');
     expect(xml.endsWith('</tv>\n')).toBe(true);
     expect(escapeXml('a&b<c>d"e\'f')).toBe('a&amp;b&lt;c&gt;d&quot;e&apos;f');
   });

@@ -484,7 +484,7 @@ function syncVolume(volume, muted) {
   $('volume').value = silent ? 0 : Math.round(volume * 100);
 }
 $('share').onclick = async () => {
-  const link = host ? host.link() : location.href;
+  const link = host ? host.link() : 'https://nixfm.com/v3' + (music ? '?ch=2' : '');
   try {
     await navigator.clipboard.writeText(link);
     $('shareText').textContent = 'Copied';

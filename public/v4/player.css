@@ -287,7 +287,15 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible {o
   .field-input {font-size:16px}
   .studio-banner-bar {gap:4px; padding:4px 9px}
   .studio-banner-text {white-space:nowrap}
-  .studio-banner-badge {font-size:10px}
+  .studio-banner-badge {font-size:11px}
+  #studioBannerBar {display:none; flex-wrap:nowrap; min-width:0}
+  #studioBannerBar.is-open {display:flex}
+  #studioBannerBar .studio-banner-left {gap:5px}
+  #studioBannerBar .studio-banner-meta {display:none}
+  #studioBannerBar .studio-banner-actions {gap:4px}
+  #studioBannerBar .studio-banner-actions button {padding:0 5px; font-size:11px}
+  #studioBannerBar #readStudioNote {padding:2px 5px; letter-spacing:0}
+  #studioBannerBar .studio-banner-track {font-size:12px}
 }
 @media (max-width:620px) {
   :root {--gap:0px;--edge:0px}
@@ -369,7 +377,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible {o
   [data-channel="2"] .seg-title[data-long] {font-size:21px}
   .poll-inline {padding:3px 6px}
   .poll-row-head {font-size:10px}
-  .poll-how-link {font-size:9px}
+  .poll-how-link {font-size:11px; padding:2px 4px}
   .ppm-bay {top:44px; height:74px}
   .ppm-head {gap:0; padding:0}
   .ppm-label {font-size:8px; white-space:nowrap}

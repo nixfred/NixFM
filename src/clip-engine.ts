@@ -6,6 +6,7 @@
 
 import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { publicOrigin as stationOrigin, stationLink } from './station-links.ts';
 import { lookupGitHubOwnerXHandle } from './dev-bait.ts';
 import type { HostInfo, SegmentMeta, TranscriptLine } from './producer.ts';
 import { isSafePublicHttpUrl, parseGitHubRepoUrl } from './source-art.ts';
@@ -340,7 +341,7 @@ export class ClipEngine {
         endSec: Number((l.endSec || 0).toFixed(2)),
       }));
 
-      const safeSourceUrl = /^https?:\/\//i.test(meta.sourceUrl || '') ? meta.sourceUrl : 'https://radio.nixfred.com';
+      const safeSourceUrl = /^https?:\/\//i.test(meta.sourceUrl || '') ? meta.sourceUrl : 'https://nixfm.com';
       let resolvedXHandle = extractStoryXHandle({
         sourceUrl: safeSourceUrl,
         sourceLabel: meta.sourceLabel || '',
@@ -358,7 +359,7 @@ export class ClipEngine {
         clipId,
         segmentId,
         title: meta.title || 'NIX/FM Studio Clip',
-        subtitle: meta.subtitle || 'NIX/FM · radio.nixfred.com',
+        subtitle: meta.subtitle || 'NIX/FM · nixfm.com',
         sourceUrl: safeSourceUrl,
         sourceLabel: meta.sourceLabel || 'NIX/FM Studio',
         ...(resolvedXHandle ? { xHandle: resolvedXHandle } : {}),
@@ -501,7 +502,7 @@ export class ClipEngine {
       savedAt: entry.savedAt,
       title: clip.title,
       subtitle: clip.subtitle,
-      sourceUrl: clip.sourceUrl,
+      sourceUrl: stationLink(clip.sourceUrl),
       durationSec: clip.durationSec,
       segmentSec: clip.segmentSec,
       outroSec: clip.outroSec,
@@ -896,17 +897,16 @@ export function extractStoryXStatusId(clip: Pick<ClipRecord, 'sourceUrl'> & { su
 }
 
 function normalizePublicClipUrl(rawUrl?: string, clipId?: string): string {
-  const fallbackOrigin = (process.env.NIXFM_PUBLIC_URL || 'https://radio.nixfred.com').replace(/\/+$/, '');
   const trimmed = String(rawUrl || '').trim();
   if (trimmed) {
     // Always guarantee a public HTTPS clip link even when triggered from LAN/localhost
-    return trimmed.replace(
+    return stationLink(trimmed).replace(
       /^https?:\/\/(?:10\.\d+\.\d+\.\d+|127\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|localhost)(?::\d+)?/i,
-      fallbackOrigin,
+      stationOrigin,
     );
   }
-  if (clipId) return `${fallbackOrigin}/clip/${encodeURIComponent(clipId)}`;
-  return fallbackOrigin;
+  if (clipId) return `${stationOrigin}/clip/${encodeURIComponent(clipId)}`;
+  return stationOrigin;
 }
 
 /** X counts every http(s) URL as 23 chars via t.co; measure true post length so titles never overflow 280 chars. */
@@ -1003,6 +1003,7 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
 <meta property="og:site_name" content="NIX/FM">
 <meta property="og:title" content="${escHtml(clip.title)}">
 <meta property="og:description" content="${escHtml(desc)}">
+<link rel="canonical" href="${escHtml(shareUrl)}">
 <meta property="og:url" content="${escHtml(shareUrl)}">
 <meta property="og:image" content="${escHtml(ogImageUrl)}">
 <meta name="twitter:card" content="summary_large_image">
@@ -1238,7 +1239,7 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
     <div class="live-strip-left">
       <span class="live-dot"></span>
       <span class="live-now-tag">ON AIR NOW</span>
-      <span id="liveNowTitle" class="live-now-title">24/7 Nix Universe Talk Radio &middot; radio.nixfred.com</span>
+      <span id="liveNowTitle" class="live-now-title">24/7 Nix Universe Talk Radio &middot; nixfm.com</span>
     </div>
     <a class="live-link" href="/">JOIN LIVE STREAM &rarr;</a>
   </div>
@@ -1700,6 +1701,7 @@ export function renderLibraryPageHtml(): string {
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#070b10">
 <title>Broadcast Library | NIX/FM</title>
+<link rel="canonical" href="${escHtml(stationOrigin)}/library">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/favicon.svg">
 <link rel="manifest" href="/manifest.json">

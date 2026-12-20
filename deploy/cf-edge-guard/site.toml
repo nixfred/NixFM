@@ -1,0 +1,16 @@
+# The service keeps its original Cloudflare name so both existing custom
+# domains and their certificates can be updated in place.
+name = "nixfm-redirect"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+routes = [
+  { pattern = "nixfm.com", custom_domain = true },
+  { pattern = "www.nixfm.com", custom_domain = true },
+]
+
+[vars]
+STATION_ORIGIN = "live.nixfm.com"
+MAINTENANCE_MODE = "auto"
+ETA_MINUTES = "2"
+ETA_EPOCH = "0"
