@@ -5,6 +5,8 @@
 
 import { copyFile, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { getActiveSeasonNumber } from './season-engine.ts';
+import { PolarLog, weatherLine } from './polar-log.ts';
 import { buildCanonicalFactAnchor, factCheckScriptTurns, type FactCheckLlmFn } from './fact-check.ts';
 import { buildLiveCruiseUndertonePrompt, isOmarchyCruiseEnabled, readLiveCruisePublicStatus } from './omarchy-cruise.ts';
 import {
@@ -182,20 +184,27 @@ export async function buildStationIdSegment(
   const forecastAirDate = new Date(
     Date.now() + Math.max((Number(deps.timeOffsetMin) || 0) * 60, 28) * 1000 + 8_000,
   );
+  const polar = getActiveSeasonNumber() === 4;
+  let fieldReport = '';
+  if (polar) {
+    const log = new PolarLog(deps.stateDir);
+    try { const w=await log.refresh(); if(w) fieldReport=weatherLine(w); }
+    finally { log.close(); }
+  }
   const subActive = isNixDeepSeason3Enabled();
   const subStatus = subActive
     ? await readLiveSubPublicStatus(deps.stateDir, [], forecastAirDate).catch(() => null)
     : null;
-  const stationActive = !subActive && isNixStationSeason2Enabled();
+  const stationActive = !polar && !subActive && isNixStationSeason2Enabled();
   const stationStatus = stationActive
     ? await readLiveStationPublicStatus(deps.stateDir, forecastAirDate).catch(() => null)
     : null;
-  const cruiseActive = !subActive && !stationActive && isOmarchyCruiseEnabled();
+  const cruiseActive = !polar && !subActive && !stationActive && isOmarchyCruiseEnabled();
   const cruiseStatus = cruiseActive
     ? await readLiveCruisePublicStatus(deps.stateDir, forecastAirDate).catch(() => null)
     : null;
-  const weather = subActive || stationActive || cruiseActive ? null : await fetchAtlantaWeather();
-  const cruiseUndertone = subActive && subStatus
+  const weather = polar || subActive || stationActive || cruiseActive ? null : await fetchAtlantaWeather();
+  const cruiseUndertone = polar ? '' : subActive && subStatus
     ? buildLiveSubUndertonePrompt(subStatus)
     : stationActive
     ? await buildLiveStationUndertonePrompt(deps.stateDir, {
@@ -279,7 +288,15 @@ UPCOMING EVENT NOTE: ${timeInfo.sundaySpaceNote || 'none'}
 Write the crisp 12-to-18-second Station ID now.`;
 
   let script = '';
-  try {
+  if (polar) {
+    const stationLines = [
+      'Fred gave Larry the keys. You get the ninth line.',
+      'A piano on the ice, a voice on the tape, and one empty chair. It is yours.',
+      'You are tuned to Line Nine. Choose the next move on the listener desk.',
+      'Eight headsets in a radio hut. One more voice gets through. Yours.',
+    ];
+    script = ['This is Nix FM. Line Nine from Nix Pole One, Antarctica.', fieldReport, stationLines[timeInfo.hour24%4], 'NixFM.com.'].filter(Boolean).join(' ');
+  } else try {
     script = mixUpOverusedAdjectives(cleanDisplay(await deps.ollamaChat(system, user, 220)));
   } catch {
     script = subActive && subStatus
@@ -301,7 +318,7 @@ Write the crisp 12-to-18-second Station ID now.`;
     turns: [{ speaker: 'announcer', name: voiceHost.name, text: script }],
     segmentType: 'station-id',
     title: `Station ID (${timeInfo.spokenHour})`,
-    groundingContext: `TIME: ${timeInfo.weekday}, ${timeInfo.spokenHour}\nWEATHER: ${weather || 'none'}\nEVENT: ${timeInfo.sundaySpaceNote || 'none'}`,
+    groundingContext: `TIME: ${timeInfo.weekday}, ${timeInfo.spokenHour}\nWEATHER: ${fieldReport || weather || 'none'}\nEVENT: ${timeInfo.sundaySpaceNote || 'none'}`,
     ollamaChat: deps.ollamaChat,
     stateDir: deps.stateDir,
   });
@@ -324,7 +341,8 @@ Write the crisp 12-to-18-second Station ID now.`;
     const artPromise = deps.generateArt
       ? deps
           .generateArt(
-            cruiseActive && cruiseStatus
+            polar ? {segmentId:id, title:'NIX/FM · Line Nine',topicSummary:'1978 Antarctic shortwave booth',kind:'polar',sourceUrl:'https://nixfm.com/polar'}
+              : cruiseActive && cruiseStatus
               ? {
                   segmentId: id,
                   title: `SS Omarchy Station ID · ${cruiseStatus.port.city}`,
@@ -406,8 +424,8 @@ Write the crisp 12-to-18-second Station ID now.`;
       seq,
       type: 'commercial',
       title: `NIX/FM Station ID (${timeInfo.spokenHour.replace(/ P M/, ' PM').replace(/ A M/, ' AM')})`,
-      subtitle: weather ? `Top of the Hour · ${weather}` : 'Top of the Hour · NixFM.com',
-      sourceUrl: timeInfo.sundaySpaceNote ? 'https://spaces.nixfred.com' : 'https://radio.nixfred.com',
+      subtitle: polar ? 'NIX-POLE 1 · Line Nine' : weather ? `Top of the Hour · ${weather}` : 'Top of the Hour · NixFM.com',
+      sourceUrl: polar ? 'https://nixfm.com/polar' : timeInfo.sundaySpaceNote ? 'https://spaces.nixfred.com' : 'https://radio.nixfred.com',
       sourceLabel: 'NIX/FM Station ID',
       durationSec: Number(durationSec.toFixed(1)),
       audioPath: outMp3,

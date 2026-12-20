@@ -1,7 +1,7 @@
 <!-- The homepage and /4 share the full player. Move the
      original controls so each action has one handler and one source of state. -->
 <template id="fourControls">
-  <span id="edition">4.0</span>
+  <span id="edition">4.1</span>
   <button id="moreControls" type="button" aria-label="Station menu" aria-expanded="false" aria-controls="stationMenu">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
   </button>
@@ -114,6 +114,8 @@
     $('.progress-track').append(profile);
     const listenerCard = $('.gain-bay');
     const small = matchMedia('(max-width: 620px)');
+    const noteButton = $('#studioNoteTopBtn');
+    const authButton = $('#studioAuthBtn');
     const shortPhone = matchMedia('(max-width: 620px) and (max-height: 710px)');
     const meter = $('.ppm-bay');
     function placeMeter() {
@@ -123,9 +125,11 @@
     function placeGain() {
       if (small.matches) {
         menu.append(el.gainReadout, el.chSwapBtn);
+        if (noteButton) menu.prepend(noteButton);
       } else {
         $('.gain-control .ios-vol-note').before(el.gainReadout);
         el.tuneMasterBtn.after(el.chSwapBtn);
+        if (noteButton && authButton) authButton.before(noteButton);
       }
     }
     function layout() {

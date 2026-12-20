@@ -16,9 +16,15 @@
  *   bun run scripts/season-preflight.ts --season 3 --skip-moss --skip-tts
  */
 
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { PolarLog, polarEpisode } from '../src/polar-log.ts';
+import { buildPolarSegment } from '../src/nix-pole.ts';
+import { POLAR_OPENING, CUES } from '../src/nix-pole-premiere.ts';
+import type { SegmentMeta } from '../src/producer.ts';
+import { polarSound, polarSpoken, witnessScore } from '../src/polar-audio.ts';
+import type { NixDeepDeps } from '../src/nix-deep.ts';
 import { synthesizeHexTtsTurn } from '../src/hex-tts.ts';
 import {
   renderSubseaSfxWav,
@@ -56,7 +62,8 @@ function parseArgs(argv: string[]): PreflightOpts {
     const a = argv[i];
     if (a === '--season' && argv[i + 1]) {
       const n = Number(argv[++i]);
-      if (n === 1 || n === 2 || n === 3) season = n;
+      if (n === 1 || n === 2 || n === 3 || n === 4) season = n;
+      else throw Error('Unknown season');
     } else if (a === '--skip-moss') skipMoss = true;
     else if (a === '--skip-tts') skipTts = true;
     else if (a === '--skip-browser') skipBrowser = true;
@@ -201,8 +208,236 @@ async function synthHexTtsSample(text: string, voice: string, outWav: string): P
   }
 }
 
+// The whole opening can be heard without a tuner, in a single gapless cut.
+// Work in sample time: MP3 packet duration counts encoder padding at each end.
+async function scoreOpening(source:string,dest:string) {
+  const rate=44100;
+  await mkdir(dest);
+  const original=async (i:number)=>await Bun.file(join(source,base(i)+'.json')).json() as SegmentMeta;
+  const base=(i:number)=>'stage-'+polarEpisode(i).code.toLowerCase();
+  const start=(s:SegmentMeta,i:number)=>s.lines[i]!.startSec;
+  const first=await original(1);
+  const inputs:string[]=[];
+  for(let i=0;i<POLAR_OPENING.length;i++) {
+    const stem=base(i), input=join(source,stem+'.mp3'),out=join(dest,stem+'.mp3');
+    const meta=await original(i);
+    if(meta.title!==POLAR_OPENING[i]?.title)throw Error('Unexpected master '+stem);
+    if(i===0||i===2) {
+      const decoder=Bun.spawn(['ffmpeg','-v','error','-nostdin','-i',input,'-ar','44100','-ac','2','-f','s16le','-'],{stdout:'pipe',stderr:'inherit'});
+      const samples=Buffer.from(await new Response(decoder.stdout).arrayBuffer());
+      if(await decoder.exited || samples.length<=0)throw Error('Decode failed');
+      const crossing=i===0;
+      const early=meta.lines.find(t=>t.text.includes('in a red cup'))!;
+      const ahead=crossing?samples.length/(4*rate)-early.startSec+start(first,4):start(meta,7)-start(meta,2);
+      const seconds=78-ahead;
+      const insert=crossing?samples.length:Math.round((start(meta,6)-.09)*rate)*4;
+      const score=witnessScore(seconds,crossing);
+      const feed=Buffer.concat([samples.subarray(0,insert),score,samples.subarray(insert)]);
+      const proc=Bun.spawn(['ffmpeg','-v','error','-f','s16le','-ar','44100','-ac','2','-i','pipe:0',
+        '-af','alimiter=limit=0.83:level=false:latency=true','-c:a','libmp3lame','-b:a','192k',out],
+        {stdin:new Blob([feed]),stdout:'ignore',stderr:'inherit'});
+      if(await proc.exited)throw Error('Opening mix failed');
+      if(!crossing)for(const t of meta.lines.slice(6)) {
+        t.startSec=+(t.startSec+seconds).toFixed(3);
+        t.endSec=+(t.endSec+seconds).toFixed(3);
+      }
+      meta.durationSec=+(feed.length/(4*rate)).toFixed(3);
+      console.log(stem,'score',seconds.toFixed(3),'interval',(ahead+score.length/(rate*4)).toFixed(6));
+    } else await copyFile(input,out);
+    meta.audioPath=out;
+    await writeFile(join(dest,stem+'.json'),JSON.stringify(meta,null,2));
+    if(await Bun.file(join(source,stem+'.jpg')).exists()) await copyFile(join(source,stem+'.jpg'),join(dest,stem+'.jpg'));
+    inputs.push('-i',out);
+  }
+  const graph=POLAR_OPENING.map((_,i)=>'['+i+':a]').join('')+'concat=n='+POLAR_OPENING.length+':v=0:a=1';
+  const cut=await runCmd(['ffmpeg','-v','error','-filter_complex_threads','1',...inputs,'-filter_complex',graph,
+    '-ar','44100','-ac','2','-c:a','libmp3lame','-b:a','192k',join(dest,'line-nine.mp3')],90000);
+  if(cut.code)throw Error(cut.stderr.slice(-400));
+  console.log('Complete opening',await probeDuration(join(dest,'line-nine.mp3')));
+}
+
+// Season Four rehearses the exact masters destined for the launch directory.
+// Only a loopback server created here receives simulated on-air events and votes.
+async function polarPreflight(opts:PreflightOpts) {
+  const bank=process.env.NIXFM_POLAR_MASTERS;
+  if(!bank || opts.skipBrowser || opts.skipMoss || opts.skipTts) throw Error('Set NIXFM_POLAR_MASTERS to the eleven mastered recordings and two scene JPGs. No skipped gates.');
+  const root=join(import.meta.dir,'..');
+  const stateDir=await mkdtemp(join(tmpdir(),'line-nine-proof-'));
+  const queueDir=join(stateDir,'queue'), folder=join(stateDir,'polar-opening');
+  const log=new PolarLog(stateDir);
+  const checks:string[]=[], checksums:string[]=[], sessions:string[]=[], stills:string[]=[];
+  const check=(ok:unknown,label:string)=>{if(!ok)throw Error('Preflight failed / '+label)};
+  const passed=(label:string)=>{checks.push(label);console.log('OK',label)};
+  let close:(()=>Promise<void>)|undefined;
+  try {
+    const rows=Array.from({length:4000},(_,i)=>polarEpisode(i+1));
+    for(const k of ['title','code','hook'] as const)check(new Set(rows.map(r=>r[k])).size===4000,k);
+    check(new Set(rows.slice(10).map(x=>x.task+x.test)).size===3990,'unique lab tests');
+    passed('4,000 distinct stories / 10 acts / 40 beats');
+    const poster=join(root,'public/v2/og-nix-pole-1.jpg');
+    const resolution=await runCmd(['ffprobe','-v','error','-show_entries','stream=width,height','-of','csv=p=0',poster]);
+    check(resolution.stdout==='1200,630','poster size');
+    for(const cue of CUES) {
+      const {pcm}=polarSound(cue);
+      check(pcm.length>44000 && pcm.subarray(44).some(x=>x!==0),cue);
+    }
+    for(const token of ['pl-0001','pl-0004']){
+      const file=join(bank,'stage-'+token+'.jpg');
+      const health=await validateRenderedArtFile(file);
+      check(health.ok,token+' / '+health.reason);
+      stills.push(await toDataUri(file,'image/jpeg'));
+    }
+    passed('15 stereo cues / full size cover / two MOSS scenes checked for striping');
+    await mkdir(queueDir,{recursive:true});await mkdir(folder);
+    const port=17759;
+    const base='http://127.0.0.1:'+port;
+    const probe=Bun.listen({hostname:'127.0.0.1',port,socket:{data(){}}});
+    probe.stop(true);
+    const srv=Bun.spawn([process.execPath,'src/server.ts'],{cwd:root,env:{...process.env,
+      NIXFM_ACTIVE_SEASON:'4',NIXFM_STATE_DIR:stateDir,NIXFM_PORT:String(port),BIND_HOST:'127.0.0.1',
+      ICECAST_URL:'http://127.0.0.1:1',HEX_METRICS_URL:'http://127.0.0.1:1',OLLAMA_URL:'http://127.0.0.1:1'},
+      stdout:'ignore',stderr:'inherit'});
+    close=async()=>{srv.kill();await srv.exited};
+    const request=(url:string,data?:object)=>fetch(base+url,{signal:AbortSignal.timeout(5000),
+      ...(data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});
+    let up=false;
+    for(let i=0;i<40&&srv.exitCode===null;i++){
+      const r=await request('/api/season-status').catch(()=>null);
+      if(r?.ok && (await r.json() as any).season===4){up=true;break}
+      await Bun.sleep(200);
+    }
+    check(up&&srv.exitCode===null,'private preview');
+    const deps={stateDir,queueDir,runCmd,autoSaveToLibrary:async(segmentId:string)=>(await request('/api/bookmarks',{segmentId})).ok} as NixDeepDeps;
+    const special=await readFile(join(bank,'line-nine.mp3'));
+    checksums.push(new Bun.CryptoHasher('sha256').update(special).digest('hex')+'  line-nine.mp3');
+    await writeFile(join(folder,'line-nine.mp3'),special);
+    const partial=await fetch(base+'/polar/opening.mp3',{headers:{Range:'bytes=512-1535'}});
+    check(partial.status===206&&Buffer.from(await partial.arrayBuffer()).equals(special.subarray(512,1536)),'opening seek');
+    const cues:SegmentMeta[]=[];
+    let duration=0, turns=0;
+    const ids:string[]=[];
+    for (const [i,script] of POLAR_OPENING.entries()){
+      const ep=polarEpisode(i),stem='stage-'+ep.code.toLowerCase();
+      for(const ext of ['.json','.mp3','.jpg']) {
+        const name=stem+ext;
+        if(ext==='.jpg' && !await Bun.file(join(bank,name)).exists())continue;
+        const bytes=await readFile(join(bank,name));
+        await writeFile(join(folder,name),bytes);
+        checksums.push(new Bun.CryptoHasher('sha256').update(bytes).digest('hex')+'  '+name);
+      }
+      const master=join(folder,stem+'.mp3');
+      const sec=await probeDuration(master);
+      const meta=await buildPolarSegment(i+1,log,deps);
+      cues.push(meta);
+      const score=script.items.flatMap(t=>'host' in t?[polarSpoken(t.host,t.text)]:[]);
+      check(meta.title===script.title && Math.abs(sec-meta.durationSec)<.12 && sec>30 && sec<200,ep.code+' timing');
+      check(score.length===meta.lines.length && meta.lines.every((line,j)=>line.text===score[j] &&
+        line.startSec>=0 && line.startSec<line.endSec && line.endSec<=sec+.1 &&
+        (j===0||line.startSec>=meta.lines[j-1]!.endSec)),ep.code+' script / timing');
+      check(meta.artUrl?.startsWith('/art/') && (await request(meta.artUrl!)).ok,ep.code+' cover');
+      const clip=await request('/clips/clip-'+meta.id+'.mp3');
+      check(clip.ok&&Buffer.from(await clip.arrayBuffer()).equals(await readFile(master)),ep.code+' replay');
+      ids.push(meta.id);duration+=sec;turns+=score.length;
+      sessions.push('<article><h2>'+ep.code+' &nbsp; '+esc(meta.title)+'</h2><audio controls preload="metadata" src="'+await toDataUri(master,'audio/mpeg')+'"></audio><div class="script">'+
+        meta.lines.map(l=>'<p><b>'+esc(l.name)+'</b> '+esc(l.text)+'</p>').join('')+'</div></article>');
+    }
+    check(Math.abs(cues[0]!.durationSec+cues[1]!.lines[4]!.startSec-cues[0]!.lines[7]!.startSec-78)<.002,'cups');
+    check(Math.abs(cues[2]!.lines[7]!.startSec-cues[2]!.lines[2]!.startSec-78)<.002,'pocket watch');
+    const cutSec=await probeDuration(join(bank,'line-nine.mp3'));
+    check(Math.abs(duration-cutSec)<.75,'uninterrupted master length');
+    passed('Both predictions timed at 78 seconds / full replay seeks / '+cutSec.toFixed(1)+' seconds');
+    passed(turns+' turns / '+duration.toFixed(2)+' seconds / 11 lossless replay copies');
+    check(log.status().airedCount===0,'production is not air time');
+    for(const id of ids.slice(0,2)){
+      const uri=await (await request('/internal/next')).text();
+      check(uri.includes(id),'mixed order '+id);
+      check((await request('/internal/on-air',{id})).ok&&log.last(true)?.id===id,'on air '+id);
+    }
+    check(log.status().airedCount===1,'first episode');
+    passed('Queue / finale / opening tape / actual start markers');
+    const vote=await request('/api/line-nine',{watch:0,side:4});
+    check(vote.status===400,'invalid ballot');
+    for(const suffix of ['/sub','/space','/train','/vault','/sky','/library','/4','/v3'])check((await request(suffix)).ok,suffix);
+    const browser=await runCmd(['uv','run','--offline','--no-project','--with','playwright','python','-c',String.raw`
+from playwright.sync_api import sync_playwright
+import sys
+base, folder=sys.argv[1:]
+with sync_playwright() as pw:
+    b=pw.chromium.launch(executable_path="/usr/bin/chromium",headless=True,args=["--disable-gpu","--no-sandbox"])
+    p=b.new_page()
+    p.set_default_timeout(5000)
+    errors=[]
+    p.on('pageerror',lambda err:errors.append(str(err)))
+    p.goto(base+"/polar")
+    p.wait_for_selector(".option:enabled")
+    for w,h in [(1600,1000),(1920,1080),(1024,768),(834,700),(844,390),(390,844),(375,743),(320,568)]:
+        p.set_viewport_size({"width":w,"height":h})
+        p.wait_for_timeout(60)
+        assert p.evaluate("""document.body.scrollHeight<=innerHeight && document.body.scrollWidth<=innerWidth &&
+        ['#votes','aside','nav','footer'].every(s=>{const n=document.querySelector(s);return n.scrollWidth<=n.clientWidth+1&&n.scrollHeight<=n.clientHeight+1})"""),(w,h)
+        if w in [1600,390]: p.screenshot(path=folder+"/"+str(w)+".jpg",quality=86)
+    for i in [0,1]:
+        p.locator('[data-side]').nth(i).click()
+        p.wait_for_selector('[data-side="'+str(i)+'"][aria-pressed="true"]')
+    p.locator('[data-panel="tapes"]').click()
+    p.wait_for_selector('#chapters a:nth-child(11)')
+    p.evaluate("document.querySelector('#opening').load()")
+    p.wait_for_function("document.querySelector('#opening').duration>600")
+    p.locator('[data-panel="seasons"]').click()
+    p.wait_for_selector('#seasons .row:nth-child(4) a')
+    p.set_viewport_size({"width":1366,"height":768})
+    p.goto(base+"/",wait_until="domcontentloaded")
+    p.wait_for_selector('#seasonProgressBadge[href="/polar"]')
+    p.screenshot(path=folder+"/player.jpg",quality=87)
+    assert not errors,errors
+    for name in ["v3","train","vault","sky","sub","space"]:
+        p.goto(base+"/"+name,wait_until="domcontentloaded")
+        p.wait_for_timeout(200)
+        p.screenshot(path=folder+"/"+name+".jpg",quality=78)
+    assert not errors,errors
+    b.close()
+`,base,stateDir],45000);
+    if(browser.code) throw Error(browser.stderr.slice(-700));
+    check(log.resolve(11)?.choice===1,'listener vote');
+    check((await request('/api/line-nine',{watch:0,side:0})).status===409,'stale ballot');
+    passed('Eight viewports / listener changes / stale ballots / three Season 5 destinations');
+    const gallery=await Promise.all(['1600','390','player','v3','train','vault','sky','sub','space'].map(id=>toDataUri(join(stateDir,id+'.jpg'),'image/jpeg')));
+    const pictures=[await toDataUri(poster,'image/jpeg'),...stills,...gallery];
+    const html=`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Line Nine | NIX/FM 4.1 | Listening copy</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#071625;color:#edf5f2;font:16px/1.5 system-ui}
+main{height:100dvh;max-width:1500px;margin:auto;display:grid;grid-template-columns:44% 1fr;gap:2vw;padding:3vh 3vw}
+section,article{min-height:0;display:flex;flex-direction:column;gap:12px}article:not(.open){display:none}
+img{min-height:0;max-height:48vh;object-fit:contain}button,select{font:inherit;background:#142e3e;color:inherit;padding:8px;border:1px solid #50727a;max-width:100%}
+h2,b,strong{color:#ff9456;margin:0}audio{width:100%;flex-shrink:0}.script,ul{min-height:0;overflow:auto}p{margin:.5em 0}ul{font-size:14px}
+@media(max-width:740px){main{grid-template-columns:100%;grid-template-rows:30% minmax(0,1fr)}ul{display:none}h2{font-size:19px}}
+</style><main><section><button id="next">NIX/FM 4.1 &nbsp; / &nbsp; Line Nine &nbsp; / &nbsp; Next image →</button><img id="pic" alt="Line Nine production still" src="${pictures[0]}">
+<ul>${checks.map(x=>'<li>'+esc(x)+'</li>').join('')}</ul></section>
+<section><select aria-label="Listen to chapter" id="choose">${POLAR_OPENING.map((s,i)=>'<option>'+i+' / '+esc(s.title)+'</option>').join('')}</select>
+${sessions.join('')}</section></main>
+<script>const pictures=${JSON.stringify(pictures.slice(1))};const img=document.querySelector('img');pictures.push(img.src);let i=0;
+document.querySelector('button').onclick=()=>img.src=pictures[i++%pictures.length];
+const list=document.querySelector('select');list.onchange=()=>document.querySelectorAll('article').forEach((a,i)=>{a.querySelector('audio').pause();a.classList.toggle('open',list.selectedIndex===i)});list.onchange();</script></html>`;
+    await mkdir(dirname(opts.outPath),{recursive:true});
+    await writeFile(opts.outPath,html);
+    await writeFile(opts.outPath+'.sha256',checksums.join('\n')+'\n');
+    console.log('Season 4 ready',opts.outPath);
+  }finally{
+    if(close)await close();
+    log.close();
+    await rm(stateDir,{recursive:true,force:true});
+  }
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
+  if(opts.season===4 && process.argv.includes('--score-opening')) {
+    const bank=process.env.NIXFM_POLAR_MASTERS;
+    const dir=process.env.NIXFM_SCORE_OUT;
+    if(!bank||!dir)throw Error('Supply NIXFM_POLAR_MASTERS and a new NIXFM_SCORE_OUT directory');
+    return scoreOpening(bank,dir);
+  }
+  if(opts.season===4)return polarPreflight(opts);
   if (opts.season !== 3) {
     throw new Error(`Season ${opts.season} preflight not configured yet; run --season 3 for NIX-DEEP 1.`);
   }

@@ -92,6 +92,7 @@ import {
   getActiveSeasonNumber,
   type SeasonPollOptionSpec,
 } from './season-engine.ts';
+import { PolarLog, POLAR_ARCS, POLAR_MODULES, POLAR_SECTORS, isPolar } from './polar-log.ts';
 import {
   canonicalBumperTrackKey,
   interleaveBumperTracks,
@@ -478,6 +479,7 @@ await mkdir(FALLBACK_DIR, { recursive: true });
 await mkdir(QUESTIONS_DIR, { recursive: true });
 await mkdir(TRANSCRIPTS_DIR, { recursive: true });
 await mkdir(ART_DIR, { recursive: true });
+const lineNine = getActiveSeasonNumber()===4 ? new PolarLog(STATE_DIR) : null;
 
 const geoAtlas = new ListenerGeoAtlas(STATE_DIR);
 await geoAtlas.load();
@@ -486,7 +488,7 @@ await listenerChat.load();
 let cachedCruiseStatus: LiveCruisePublicStatus | null = null;
 let cachedCruiseStatusAt = 0;
 async function getCachedCruiseStatus(): Promise<LiveCruisePublicStatus | null> {
-  if (isNixStationSeason2Enabled()) return null;
+  if (lineNine || isNixStationSeason2Enabled()) return null;
   const now = Date.now();
   if (cachedCruiseStatus && now - cachedCruiseStatusAt < 60_000) return cachedCruiseStatus;
   try {
@@ -500,6 +502,7 @@ async function getCachedCruiseStatus(): Promise<LiveCruisePublicStatus | null> {
 
 type LiveStationOrbitStatus = (
   | (Awaited<ReturnType<typeof readLiveStationPublicStatus>> & { active: boolean })
+  | (ReturnType<PolarLog['status']> & {active:boolean})
   | (Awaited<ReturnType<typeof readLiveSubPublicStatus>> & { active: boolean })
 ) & {
   season: number;
@@ -515,6 +518,10 @@ async function getCachedStationOrbitStatus(liveCities: string[] = []): Promise<L
   const activeSeason = getActiveSeasonNumber();
   if (activeSeason < 2) return null;
   const now = Date.now();
+  if(lineNine) {
+    const {badgePrefix,cycleLabel,blueprintPath,wireLead}=getActiveSeasonMeta();
+    return {...lineNine.status(now),badgePrefix,cycleLabel,blueprintPath,wireLead};
+  }
   if (cachedStationOrbit && cachedStationOrbitSeason === activeSeason && now - cachedStationOrbitAt < 10_000) {
     return cachedStationOrbit;
   }
@@ -835,6 +842,7 @@ try {
       ch2Listeners: 0,
     };
     recordAiringTimeline(saved.segment, current.startedAtMs);
+    if(lineNine && isPolar(saved.segment.id)) lineNine.onAir(saved.segment.id,current.startedAtMs);
     console.log(`[server] restored airing segment: ${saved.segment.id} (${saved.segment.title})`);
   }
 } catch {}
@@ -939,7 +947,7 @@ function buildSeasonPollPayload(state: SeasonPollState, voterKey?: string) {
     seasonTarget: state.seasonTarget,
     title: meta.pollTitle,
     howItsMadeUrl: meta.blueprintPath,
-    howItsMadeLabel: `How ${meta.badgePrefix} Is Made`,
+    howItsMadeLabel: meta.season===4 ? 'Line Nine' : `How ${meta.badgePrefix} Is Made`,
     totalVotes,
     myChoice,
     updatedAt: state.updatedAt,
@@ -3114,7 +3122,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
                 const fetched = await safePublicFetch(
                   publicSite.url,
                   {
-                    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; NIXFM-Radio/4.0; +https://nixfm.com)' },
+                    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; NIXFM-Radio/4.1; +https://nixfm.com)' },
                     signal: AbortSignal.timeout(4500),
                   },
                   3,
@@ -3648,7 +3656,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         {
           schemaVersion: 1,
           ok: true,
-          station: 'NIX/FM 4.0',
+          station: 'NIX/FM 4.1',
           onAir: Boolean(seg),
           listeners: current.listeners,
           elapsedSec: Number(elapsedSec.toFixed(1)),
@@ -3847,6 +3855,28 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       } catch {
         return Response.json({ ok: false, error: 'Vote failed' }, { status: 500, headers: CORS_HEADERS });
       }
+    }
+
+    if (path === '/polar/opening.mp3' && (req.method === 'GET' || req.method === 'HEAD')) {
+      return serveRangeMediaFile(req, join(STATE_DIR,'polar-opening','line-nine.mp3'), 'audio/mpeg');
+    }
+
+    if (path === '/api/line-nine' && (req.method === 'GET' || req.method === 'POST')) {
+      const headers = { 'Cache-Control': 'no-store' };
+      if (!lineNine) return Response.json({ok:false,error:'Line Nine is off air'},{status:404,headers});
+      const ip = getTrustedClientIp(req,peerIp);
+      const voter = makeSeasonVoterKey(ip, null);
+      if (req.method === 'POST') {
+        if (req.headers.get('sec-fetch-site') === 'cross-site' || !req.headers.get('content-type')?.startsWith('application/json'))
+          return Response.json({ok:false},{status:403,headers});
+        if(Number(req.headers.get('content-length'))>512) return Response.json({ok:false},{status:413,headers});
+        const body = await req.json().catch(()=>null) as {watch?:number;side?:number}|null;
+        if (!body || !Number.isSafeInteger(body.watch) || (body.side!==0 && body.side!==1))
+          return Response.json({ok:false,error:'Invalid selection'},{status:400,headers});
+        if(!lineNine.vote(body.watch!,voter,body.side))
+          return Response.json({ok:false,error:'The watch changed. Please choose again.'},{status:409,headers});
+      }
+      return Response.json({ok:true,field:lineNine.status(),ballot:lineNine.view(voter)},{headers});
     }
 
     if (path === '/api/season-poll' && req.method === 'GET') {
@@ -4114,6 +4144,9 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
             ch2Listeners: current.ch2Listeners,
           };
           recordAiringTimeline(meta, nowMs);
+          if(lineNine && isPolar(meta.id)) {
+            try { lineNine.onAir(meta.id,nowMs); } catch(e) { console.warn('[polar] start marker',String(e)); }
+          }
           await writeFileAtomic(NOW_AIRING_FILE, JSON.stringify({ segment: meta, startedAtMs: current.startedAtMs })).catch(() => {});
           await archiveTranscript(meta, current.startedAtMs).catch((e) =>
             console.error('[transcript-archive] failed:', (e as Error).message),
@@ -4334,9 +4367,9 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           meta,
           active: Boolean(status?.active),
           status,
-          modules: activeSeason === 3 ? SUB_MODULES : STATION_MODULES,
-          sectors: activeSeason === 3 ? SUB_SECTORS : STATION_SECTORS,
-          arcs: activeSeason === 3 ? SUB_ARCS : STATION_ARCS,
+          modules: lineNine ? POLAR_MODULES : activeSeason === 3 ? SUB_MODULES : STATION_MODULES,
+          sectors: lineNine ? POLAR_SECTORS : activeSeason === 3 ? SUB_SECTORS : STATION_SECTORS,
+          arcs: lineNine ? POLAR_ARCS : activeSeason === 3 ? SUB_ARCS : STATION_ARCS,
         },
         { headers: { 'Cache-Control': 'no-cache', ...CORS_HEADERS } },
       );
@@ -4772,7 +4805,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       const clipId = decodeURIComponent(path.slice('/clip/'.length)).replace(/\/+$/, '');
       const clip = await clipEngine.getClip(clipId);
       if (!clip) {
-        const notFoundHtml = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#070b10"><title>Clip Expired — NIX/FM</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><style>*{box-sizing:border-box;margin:0;padding:0}body{min-height:100dvh;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 20% 15%,#0e202e 0%,#070b10 60%);color:#e6f0f7;font-family:system-ui,-apple-system,sans-serif}.card{max-width:460px;width:100%;background:#0e1620;border:1px solid #1e3144;border-radius:14px;padding:22px;display:flex;flex-direction:column;gap:12px;text-align:center}.logo{display:inline-block;margin:0 auto;font-family:monospace;font-weight:800;font-size:13px;color:#04120e;background:linear-gradient(90deg,#00c4cc,#00f5a0);padding:4px 10px;border-radius:6px}h1{font-size:19px}p{font-size:13.5px;color:#93afc4;line-height:1.5}.acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:4px}a{font-family:monospace;font-size:12px;font-weight:700;padding:9px 14px;border-radius:8px;text-decoration:none;border:1px solid #1e3144;background:#121d2a;color:#e6f0f7}a.p{background:linear-gradient(90deg,#00c4cc,#00f5a0);color:#04120e;border:none}</style></head><body><div class="card"><span class="logo">NIX/FM 4.0</span><h1>This Broadcast Clip Rolled Off the Cache</h1><p>Unbookmarked clips rotate out after newer broadcasts air. Saved specials live forever in the Broadcast Library, or jump straight back into the 24/7 live studio.</p><div class="acts"><a class="p" href="/">TUNE IN LIVE &rarr;</a><a href="/library">BROWSE LIBRARY</a></div></div></body></html>`;
+        const notFoundHtml = `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#070b10"><title>Clip Expired — NIX/FM</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><style>*{box-sizing:border-box;margin:0;padding:0}body{min-height:100dvh;display:grid;place-items:center;padding:20px;background:radial-gradient(circle at 20% 15%,#0e202e 0%,#070b10 60%);color:#e6f0f7;font-family:system-ui,-apple-system,sans-serif}.card{max-width:460px;width:100%;background:#0e1620;border:1px solid #1e3144;border-radius:14px;padding:22px;display:flex;flex-direction:column;gap:12px;text-align:center}.logo{display:inline-block;margin:0 auto;font-family:monospace;font-weight:800;font-size:13px;color:#04120e;background:linear-gradient(90deg,#00c4cc,#00f5a0);padding:4px 10px;border-radius:6px}h1{font-size:19px}p{font-size:13.5px;color:#93afc4;line-height:1.5}.acts{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:4px}a{font-family:monospace;font-size:12px;font-weight:700;padding:9px 14px;border-radius:8px;text-decoration:none;border:1px solid #1e3144;background:#121d2a;color:#e6f0f7}a.p{background:linear-gradient(90deg,#00c4cc,#00f5a0);color:#04120e;border:none}</style></head><body><div class="card"><span class="logo">NIX/FM 4.1</span><h1>This Broadcast Clip Rolled Off the Cache</h1><p>Unbookmarked clips rotate out after newer broadcasts air. Saved specials live forever in the Broadcast Library, or jump straight back into the 24/7 live studio.</p><div class="acts"><a class="p" href="/">TUNE IN LIVE &rarr;</a><a href="/library">BROWSE LIBRARY</a></div></div></body></html>`;
         return new Response(notFoundHtml, {
           status: 404,
           headers: {
@@ -4934,7 +4967,8 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       '/sub': 'sub.html',
       '/train': 'train.html',
       '/vault': 'vault.html',
-      '/polar': 'polar.html',
+      '/polar': lineNine ? 'line-nine.html' : 'polar.html',
+      '/sky': 'sky.html',
     };
     const normalizedSeasonPath = path.length > 1 ? path.replace(/\/+$/, '') : path;
     const seasonDeckFile = seasonDeckMap[normalizedSeasonPath];
@@ -4954,6 +4988,17 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         let html = await readFile(deckPath, 'utf8');
         const activeSeason = getActiveSeasonNumber();
         const activeMeta = getActiveSeasonMeta();
+        if (activeSeason === 4 && normalizedSeasonPath !== '/polar') {
+          html = html.replace(/STATION NIX-1 \(LIVE\)/g,'STATION NIX-1 (ARCHIVE)')
+            .replace(/S4 \/train/g,'S5 /train').replace(/S4 \/vault/g,'S5 /vault')
+            .replace(/S6 \/polar/g,'S4 /polar').replace(/SEASON 2 ACTIVE/g,'SEASON 2 ARCHIVE')
+            .replace(/LIVE IN ORBIT/g,'COMPLETE').replace(/LIVE ON AIR &middot; SEASON 2/g,'SEASON 2 ARCHIVE')
+            .replace(/STATION NIX-1 REMAINS LIVE ON AIR/g,'LINE NINE IS LIVE');
+          if (normalizedSeasonPath === '/train') html = html.replace(/season 4/gi,'Season 5');
+          if (normalizedSeasonPath === '/sub') html=html
+            .replace(/CONCEPT PITCH &middot; SEASON 3 CANDIDATE/g,'SEASON 3 ARCHIVE')
+            .replace(/CONCEPT DECK ONLY/g,'ARCHIVE');
+        }
         if (activeSeason === 3) {
           if (normalizedSeasonPath === '/sub') {
             html = html
@@ -5095,7 +5140,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       ]);
       const upcomingList = [...prioMetas, ...queueMetas].filter((m) => m.id !== seg?.id).slice(0, 8);
       const lines: string[] = [
-        `# NIX/FM 4.0 (${publicOrigin})`,
+        `# NIX/FM 4.1 (${publicOrigin})`,
         '',
         '> 100% self-hosted, 24/7 autonomous local-AI broadcast radio station created by Fred Nix (@nixfred) and Larry in Atlanta, GA.',
         '> Zero cloud LLM/TTS/image API spend: script generation (qwen3-coder:30b via Ollama) and live per-segment artwork (MOSS-Image) run on a local Minisforum MS-S1 MAX (AMD Ryzen AI Max+ 395 / Radeon 8060S, 128 GB unified memory), while voice synthesis (Kyutai PocketTTS 21 voices + Kokoro-82M) and Icecast/Liquidsoap broadcasting run on Proxmox VM 130.',
@@ -5217,7 +5262,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           ]);
           // Escape script delimiters even if a future track title contains HTML.
           const catalog = music.replace(/</g, '\\u003c');
-          html = html.replace(/<title>.*?<\/title>/, '<title>NIX/FM 4 · Live radio</title>')
+          html = html.replace(/<title>.*?<\/title>/, '<title>NIX/FM 4.1 · Live radio</title>')
             .replace('</head>', () => '<style>' + skin + '</style></head>')
             .replace('<body>', () => '<body>\n<script type="application/json" id="fourMusic">' + catalog + '</script>\n' + layout);
         }

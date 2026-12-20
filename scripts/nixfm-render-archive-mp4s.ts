@@ -49,6 +49,8 @@ const SAFE_SLUG_RE = /[^a-z0-9]+/g;
 
 export function extractSeason2Code(nameOrId: string): string | null {
   const s = String(nameOrId || '');
+  const polar = /(?:^|[-_])polar-pl-(\d{4})(?:[-_.]|$)/i.exec(s);
+  if (polar && Number(polar[1]) > 0 && Number(polar[1]) <= 4000) return 'PL-' + polar[1];
   const m = SEASON2_CODE_RE.exec(s);
   if (!m) return null;
   const n = Number(m[1]);
@@ -68,7 +70,7 @@ export function buildSeason2Mp4Filename(code: string, title: string): string {
     .replace(/^-+|-+$/g, '')
     .slice(0, 64)
     .replace(/-+$/, '');
-  const fallbackSlug = cleanCode.startsWith('ND-') ? 'nix-deep-1' : 'station-nix1';
+  const fallbackSlug = cleanCode.startsWith('PL-') ? 'nix-pole-1' : cleanCode.startsWith('ND-') ? 'nix-deep-1' : 'station-nix1';
   return `${cleanCode}-${slug || fallbackSlug}.mp4`;
 }
 
@@ -212,7 +214,7 @@ async function writeSeason2Index(season2Dir: string, episodes: Record<string, Se
   for (const k of sortedKeys) ordered[k] = episodes[k]!;
   const payload = JSON.stringify(
     {
-      station: 'STATION NIX-1 (NIX/FM Season 2)',
+      station: basename(season2Dir)==='season4-mp4s' ? 'NIX-POLE 1 (NIX/FM Season 4)' : 'STATION NIX-1 (NIX/FM Season 2)',
       totalUniqueRendered: sortedKeys.length,
       updatedAt: new Date().toISOString(),
       episodes: ordered,
@@ -247,6 +249,8 @@ export async function planArchiveMp4Jobs(opts: {
   const artDir = join(dstRoot, 'art');
   const season2Dir = join(dstRoot, 'season2-mp4s');
 
+  const season4Dir = join(dstRoot, 'season4-mp4s');
+  const episodeDir = (code:string) => code.startsWith('PL-') ? season4Dir : season2Dir;
   const existingSeason2Files = await readdir(season2Dir).catch(() => [] as string[]);
   const existingSeason2Codes = new Set<string>();
   for (const f of existingSeason2Files) {
@@ -255,6 +259,11 @@ export async function planArchiveMp4Jobs(opts: {
     if (m && (await fileExistsValid(join(season2Dir, f)))) {
       existingSeason2Codes.add(m[1]!.toUpperCase());
     }
+  }
+
+  for (const f of await readdir(season4Dir).catch(() => [] as string[])) {
+    const m = /^(PL-\d{4})(?:-|\.mp4)/i.exec(f);
+    if (m && f.endsWith('.mp4') && await fileExistsValid(join(season4Dir,f))) existingSeason2Codes.add(m[1]!.toUpperCase());
   }
 
   const clipEntries = await scanDateSubdirs(clipsRoot);
@@ -310,7 +319,7 @@ export async function planArchiveMp4Jobs(opts: {
           directSeason2Copies.push({
             code: s2Code,
             srcMp4: existingMp4,
-            dstMp4: join(season2Dir, buildSeason2Mp4Filename(s2Code, title)),
+            dstMp4: join(episodeDir(s2Code), buildSeason2Mp4Filename(s2Code, title)),
             title,
             segmentId,
             durationSec,
@@ -322,7 +331,7 @@ export async function planArchiveMp4Jobs(opts: {
       let season2MirrorPath: string | undefined;
       if (includeSeason2 && s2Code && !plannedSeason2Codes.has(s2Code)) {
         plannedSeason2Codes.add(s2Code);
-        season2MirrorPath = join(season2Dir, buildSeason2Mp4Filename(s2Code, title));
+        season2MirrorPath = join(episodeDir(s2Code), buildSeason2Mp4Filename(s2Code, title));
       }
 
       jobs.push({
@@ -376,7 +385,7 @@ export async function planArchiveMp4Jobs(opts: {
         jsonPath: loc.jsonPath,
         mp3Path: loc.mp3Path,
         artPath: findArtCandidate(artDir, segmentId, artUrl),
-        outMp4Path: join(season2Dir, buildSeason2Mp4Filename(code, title)),
+        outMp4Path: join(episodeDir(code), buildSeason2Mp4Filename(code, title)),
         dateDir: loc.dateDir,
         title,
       });
@@ -436,7 +445,14 @@ async function runCli(): Promise<void> {
   });
 
   const s2Index = await readSeason2Index(season2Dir);
-  let indexDirty = false;
+  const season4Dir = join(dstRoot,'season4-mp4s');
+  const polarIndex = await readSeason2Index(season4Dir);
+  const dirty = new Set<string>();
+  function indexFor(code:string) {
+    const polar = code.startsWith('PL-');
+    dirty.add(polar ? season4Dir : season2Dir);
+    return polar ? polarIndex : s2Index;
+  }
 
   // Instant zero-encode copies for Season 2 clips that already have an .mp4 in clips/
   for (const cp of directSeason2Copies) {
@@ -447,7 +463,7 @@ async function runCli(): Promise<void> {
     await copyFileAtomic(cp.srcMp4, cp.dstMp4);
     const st = await stat(cp.dstMp4);
     const sha = await sha256File(cp.dstMp4);
-    s2Index[cp.code] = {
+    indexFor(cp.code)[cp.code] = {
       code: cp.code,
       filename: basename(cp.dstMp4),
       title: cp.title,
@@ -458,8 +474,7 @@ async function runCli(): Promise<void> {
       renderedAt: new Date().toISOString(),
       sourceKind: 'clip',
     };
-    indexDirty = true;
-    console.log(`[nixfm-mp4-archive] synced existing MP4 ${cp.code} -> season2-mp4s/${basename(cp.dstMp4)} (${(st.size / 1048576).toFixed(1)} MB)`);
+    console.log(`[nixfm-mp4-archive] synced existing MP4 ${cp.code} -> ${basename(dirname(cp.dstMp4))}/${basename(cp.dstMp4)} (${(st.size / 1048576).toFixed(1)} MB)`);
   }
 
   const batch = maxPerRun > 0 ? jobs.slice(0, maxPerRun) : jobs;
@@ -532,7 +547,7 @@ async function runCli(): Promise<void> {
 
         if (job.season2MirrorPath && job.season2Code) {
           await copyFileAtomic(job.outMp4Path, job.season2MirrorPath);
-          s2Index[job.season2Code] = {
+          indexFor(job.season2Code)[job.season2Code] = {
             code: job.season2Code,
             filename: basename(job.season2MirrorPath),
             title: job.title,
@@ -543,9 +558,8 @@ async function runCli(): Promise<void> {
             renderedAt: new Date().toISOString(),
             sourceKind: 'clip',
           };
-          indexDirty = true;
         } else if (job.kind === 'season2-episode' && job.season2Code) {
-          s2Index[job.season2Code] = {
+          indexFor(job.season2Code)[job.season2Code] = {
             code: job.season2Code,
             filename: basename(job.outMp4Path),
             title: job.title,
@@ -556,7 +570,6 @@ async function runCli(): Promise<void> {
             renderedAt: new Date().toISOString(),
             sourceKind: 'episode',
           };
-          indexDirty = true;
         }
 
         console.log(
@@ -571,9 +584,7 @@ async function runCli(): Promise<void> {
 
   await Promise.all(Array.from({ length: Math.min(concurrency, Math.max(1, batch.length)) }, () => worker()));
 
-  if (indexDirty) {
-    await writeSeason2Index(season2Dir, s2Index);
-  }
+  for (const dir of dirty) await writeSeason2Index(dir, dir===season4Dir ? polarIndex : s2Index);
 
   const endFreeGb = await getFreeSpaceGb(dstRoot).catch(() => freeGb);
   console.log(

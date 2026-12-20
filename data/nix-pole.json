@@ -1,0 +1,512 @@
+{
+  "arcs": [
+    [
+      "Open circuit",
+      "Trace the missing goodnight from June to the mainland.",
+      "The red enamel cup",
+      "The night log in pencil",
+      "A fresh splice on the loop",
+      "A postmark from tomorrow"
+    ],
+    [
+      "Cold storage",
+      "A second set of station records turns up inside the ice.",
+      "An envelope full of punched dots",
+      "The last shift on microfilm",
+      "The tape under the stair",
+      "The library of unmade calls"
+    ],
+    [
+      "The long wire",
+      "Eight cables have an owner. Follow the ninth as far as the ridge.",
+      "A line under the mess table",
+      "A braided pair in the snow",
+      "Switchboard on the ridge",
+      "The hut with two doorbells"
+    ],
+    [
+      "Clock drift",
+      "Work out which parts of a transmission arrive 78 seconds early.",
+      "The watch in the mixing bowl",
+      "A metronome behind the receiver",
+      "A weather fax dated yesterday",
+      "The clock that lost a minute"
+    ],
+    [
+      "Winter voices",
+      "June kept the line open for everyone stranded in a storm. Identify the other callers.",
+      "An unsigned roll call",
+      "The cook with two birthdays",
+      "A map annotated in music",
+      "Nine pairs of wet mittens"
+    ],
+    [
+      "Black start",
+      "A power cut exposes a second station woven through the first.",
+      "A battery nobody installed",
+      "The third fuse drawer",
+      "A shadow on the power meter",
+      "The window that stayed amber"
+    ],
+    [
+      "Ghost program",
+      "Reconstruct a lost experiment that predicts speech from the recordings it has already heard.",
+      "A deck of training cards",
+      "The forecast in a tin",
+      "The laughter it got wrong",
+      "The question it cannot predict"
+    ],
+    [
+      "Outbound",
+      "The missing person was a listener on the other end of the wire. Find the return address.",
+      "The old call sign",
+      "A lullaby at half speed",
+      "The address in the harmonics",
+      "The receiving desk"
+    ],
+    [
+      "A choice of endings",
+      "Decide which memories to send while protecting the callers who never consented to an audience.",
+      "Two copies of the last reel",
+      "The blank part of the log",
+      "A lamp in the mainland window",
+      "The final relay test"
+    ],
+    [
+      "Goodnight, June",
+      "Finish one call, hear the reply and leave the line open for the next winter.",
+      "A microphone in a biscuit tin",
+      "The last reel of winter",
+      "A chair pulled up to the desk",
+      "The return of the third note"
+    ]
+  ],
+  "stations": [
+    "Radio booth",
+    "Generator hall",
+    "Cold lab",
+    "Machine shop",
+    "Galley",
+    "Tape room"
+  ],
+  "sectors": [
+    "Ross Island",
+    "Windward mast",
+    "Blue ice apron",
+    "Dry valley link",
+    "Coffee ridge",
+    "Night receiver",
+    "Freight siding",
+    "Pressure arch",
+    "Ross Sea shore",
+    "Inland aerial",
+    "Snow road",
+    "Supply berm",
+    "Old instrument yard",
+    "East repeater",
+    "Weather plateau",
+    "Last light ridge"
+  ],
+  "projects": [
+    [
+      "The shortwave dial",
+      "tune a drifting carrier using a reference tone"
+    ],
+    [
+      "The pocket recorder",
+      "separate tape hiss from a quiet consonant"
+    ],
+    [
+      "The snow microphone",
+      "compare a windscreen with a high pass filter"
+    ],
+    [
+      "The cable hum",
+      "find the source of a mains harmonic by ear"
+    ],
+    [
+      "The last piano key",
+      "track pitch drift with a spectrogram"
+    ],
+    [
+      "The wall clock",
+      "measure elapsed time through a wall clock correction"
+    ],
+    [
+      "The two diaries",
+      "reconcile local time and UTC at midnight"
+    ],
+    [
+      "The folded map",
+      "distinguish a missing measurement from a measured zero"
+    ],
+    [
+      "The tape counter",
+      "estimate the length of a reel from its changing speed"
+    ],
+    [
+      "The tunnel echo",
+      "measure reflection delay with a hand clap"
+    ],
+    [
+      "The red desk lamp",
+      "smooth a flickering sensor without hiding an alarm"
+    ],
+    [
+      "The dial lamp",
+      "trace a dim indicator to a voltage drop"
+    ],
+    [
+      "The glove switch",
+      "measure button bounce in a burst of duplicate actions"
+    ],
+    [
+      "The spare battery",
+      "compare measured load with a power budget"
+    ],
+    [
+      "The silent fan",
+      "find a stalled process using a missed heartbeat"
+    ],
+    [
+      "The heater graph",
+      "show why a thermostat needs hysteresis"
+    ],
+    [
+      "The door seal",
+      "distinguish a slow leak from sensor drift using a control"
+    ],
+    [
+      "The cold room",
+      "measure thermal lag after the door closes"
+    ],
+    [
+      "The long extension",
+      "locate a phantom load from before and after readings"
+    ],
+    [
+      "The spare fuse tin",
+      "design an inventory that survives two people taking the last part"
+    ],
+    [
+      "The hand crank",
+      "size a buffer for a variable source of energy"
+    ],
+    [
+      "The generator log",
+      "compare peak demand and sustained draw"
+    ],
+    [
+      "The light meter",
+      "calibrate two disagreeing instruments against one reference"
+    ],
+    [
+      "The motion lamp",
+      "avoid false triggers from blowing snow"
+    ],
+    [
+      "The freight scale",
+      "measure a changing tare weight with a fixed test mass"
+    ],
+    [
+      "The dispatch printer",
+      "recover a stuck print job without duplicating a page"
+    ],
+    [
+      "The purple carbon copy",
+      "spot the character that optical recognition missed"
+    ],
+    [
+      "The torn punch card",
+      "recover a missing row from the surrounding sequence"
+    ],
+    [
+      "The label maker",
+      "fit a long name without losing its distinguishing suffix"
+    ],
+    [
+      "The pencil ledger",
+      "record a correction without erasing the original"
+    ],
+    [
+      "The supply manifest",
+      "sort part numbers naturally instead of alphabetically"
+    ],
+    [
+      "The overnight sheet",
+      "join two logs after one station changes its date format"
+    ],
+    [
+      "The silent bell",
+      "test whether an alert can reach a person wearing headphones"
+    ],
+    [
+      "The spare keyboard",
+      "make a Linux shortcut work with gloves on"
+    ],
+    [
+      "The trackball",
+      "diagnose pointer acceleration on a frozen desk"
+    ],
+    [
+      "The old terminal",
+      "fit a text dashboard into eighty columns"
+    ],
+    [
+      "The dead pixel",
+      "make a warning understandable without color"
+    ],
+    [
+      "The call light",
+      "test the contrast of an amber warning in sunlight"
+    ],
+    [
+      "The local map",
+      "make an offline map work when tiles go missing"
+    ],
+    [
+      "The dial pointer",
+      "choose a scale a tired operator can read from a doorway"
+    ],
+    [
+      "The window manager",
+      "restore an Omarchy workspace after a monitor disappears"
+    ],
+    [
+      "The search box",
+      "rank exact call signs above partial matches"
+    ],
+    [
+      "The radio menu",
+      "make keyboard focus return to the control that opened it"
+    ],
+    [
+      "The paper manual",
+      "compress a long restart checklist into one screen"
+    ],
+    [
+      "The caption spool",
+      "align captions to a delayed stream"
+    ],
+    [
+      "The echo booth",
+      "find a monitor loop by muting one path at a time"
+    ],
+    [
+      "The spare headset",
+      "compare mono compatibility against a wide stereo mix"
+    ],
+    [
+      "The needle meter",
+      "show how peaks differ from perceived loudness"
+    ],
+    [
+      "The spare preamp",
+      "set headroom for a whisper followed by a laugh"
+    ],
+    [
+      "The tape splice",
+      "hide a click using a short crossing fade"
+    ],
+    [
+      "The music cart",
+      "level two records without flattening the drums"
+    ],
+    [
+      "The scratched record",
+      "tell a repeating groove from a digital buffer loop"
+    ],
+    [
+      "The missing beat",
+      "spot a skipped sample in a drum pattern"
+    ],
+    [
+      "The stereo pair",
+      "locate a reversed microphone by summing both channels"
+    ],
+    [
+      "The midnight ident",
+      "fit a station identification into a narrow break"
+    ],
+    [
+      "The field mixer",
+      "duck a background bed while preserving a quiet voice"
+    ],
+    [
+      "The piano bench",
+      "separate a pedal thump from the fundamental of a note"
+    ],
+    [
+      "The second chair",
+      "estimate a sound source from two microphone arrival times"
+    ],
+    [
+      "The rescue reel",
+      "make a working copy before touching a damaged original"
+    ],
+    [
+      "The slow cassette",
+      "correct a warped recording with a pilot tone"
+    ],
+    [
+      "The teletype line",
+      "deliver a message once after a lost acknowledgement"
+    ],
+    [
+      "The satellite link",
+      "keep a call readable through a burst of packet loss"
+    ],
+    [
+      "The spare aerial",
+      "compare signal strength with useful throughput"
+    ],
+    [
+      "The ridge repeater",
+      "measure the delay added by a second network hop"
+    ],
+    [
+      "The frozen router",
+      "prioritize voice over a large file transfer"
+    ],
+    [
+      "The spare modem",
+      "test an automatic failover without losing the return route"
+    ],
+    [
+      "The dispatch queue",
+      "prevent a long job from starving a short message"
+    ],
+    [
+      "The tiny cache",
+      "decide when a stale reading should disappear"
+    ],
+    [
+      "The bulletin board",
+      "keep two editors from overwriting each other"
+    ],
+    [
+      "The missing envelope",
+      "reconstruct the order of messages received out of sequence"
+    ],
+    [
+      "The station phone",
+      "distinguish an echo from a delayed duplicate call"
+    ],
+    [
+      "The power monitor",
+      "sample a fast spike without filling the disk"
+    ],
+    [
+      "The pressure chart",
+      "preserve local extremes while downsampling a graph"
+    ],
+    [
+      "The archive drive",
+      "verify a restored file against its original size and content"
+    ],
+    [
+      "The spare disk",
+      "budget recording time against free bytes"
+    ],
+    [
+      "The blank directory",
+      "distinguish an empty folder from a missing mount"
+    ],
+    [
+      "The logbook service",
+      "rotate a busy log without losing a line"
+    ],
+    [
+      "The tape index",
+      "find a recording by an approximate date and a voice"
+    ],
+    [
+      "The courier bag",
+      "move a bulky file in resumable pieces"
+    ],
+    [
+      "The split archive",
+      "reassemble a session from overlapping recordings"
+    ],
+    [
+      "The task board",
+      "expose a hidden dependency between two startup jobs"
+    ],
+    [
+      "The first terminal",
+      "inspect a slow Linux boot with a timeline"
+    ],
+    [
+      "The clock job",
+      "avoid sending the same scheduled message twice"
+    ],
+    [
+      "The failing daemon",
+      "add a bounded delay between service restarts"
+    ],
+    [
+      "The rescue console",
+      "recover the last working configuration by version"
+    ],
+    [
+      "The old package",
+      "test an upgrade in isolation before switching a workstation"
+    ],
+    [
+      "The overnight batch",
+      "cap background CPU usage during a recording"
+    ],
+    [
+      "The busy workstation",
+      "locate memory pressure before blaming the processor"
+    ],
+    [
+      "The shared accelerator",
+      "measure queue time separately from model runtime"
+    ],
+    [
+      "The speech engine",
+      "catch a swapped vowel with a minimal pair"
+    ],
+    [
+      "The voice archive",
+      "check a transcript against the speaker and timestamp"
+    ],
+    [
+      "The model card",
+      "compare two local speech models on the same ten words"
+    ],
+    [
+      "The mislabeled tape",
+      "measure false matches in an audio search"
+    ],
+    [
+      "The station notebook",
+      "trace a generated claim back to a dated entry"
+    ],
+    [
+      "The quiet channel",
+      "tell silence from a failed microphone"
+    ],
+    [
+      "The word list",
+      "protect a surname while expanding a technical acronym"
+    ],
+    [
+      "The weather reader",
+      "reject an old observation without guessing new conditions"
+    ],
+    [
+      "The listener desk",
+      "count a changed vote without double counting the voter"
+    ],
+    [
+      "The spare receiver",
+      "compare a browser buffer with the live broadcast clock"
+    ],
+    [
+      "The final patch cord",
+      "prove a repair by repeating the original failure test"
+    ]
+  ]
+}

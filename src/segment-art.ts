@@ -33,7 +33,7 @@ export interface SegmentArtRequest {
   sourceUrl?: string;
   landmarkName?: string;
   hosts?: string[];
-  kind?: 'talk' | 'street' | 'qa' | 'takeover' | 'deepdive' | 'larry' | 'cruise' | 'station' | 'sub';
+  kind?: 'talk' | 'street' | 'qa' | 'takeover' | 'deepdive' | 'larry' | 'cruise' | 'station' | 'sub' | 'polar';
 }
 
 export interface SegmentArtResult {
@@ -54,7 +54,7 @@ export function isSpaceStationArtThemeActive(env: Record<string, string | undefi
   return getActiveSeasonNumber(env) === 2;
 }
 export function isCruiseArtThemeActive(env: Record<string, string | undefined> = process.env): boolean {
-  if (isSubmarineArtThemeActive(env) || isSpaceStationArtThemeActive(env)) return false;
+  if (getActiveSeasonNumber(env) === 4 || isSubmarineArtThemeActive(env) || isSpaceStationArtThemeActive(env)) return false;
   const v = String(env.OMARCHY_CRUISE_THEME ?? '1').trim().toLowerCase();
   return v !== '0' && v !== 'false' && v !== 'off' && v !== 'no';
 }
@@ -63,8 +63,8 @@ export function shouldScrapeSourceArt(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
   if (!req.sourceUrl) return false;
-  if (req.kind === 'cruise' || req.kind === 'station' || req.kind === 'sub') return false;
-  if (isSubmarineArtThemeActive(env) || isSpaceStationArtThemeActive(env)) return false;
+  if (req.kind === 'cruise' || req.kind === 'station' || req.kind === 'sub' || req.kind === 'polar') return false;
+  if (getActiveSeasonNumber(env) === 4 || isSubmarineArtThemeActive(env) || isSpaceStationArtThemeActive(env)) return false;
   return true;
 }
 const BASE_ART_STYLE_SUFFIX =
@@ -283,7 +283,34 @@ export function pickSubmarineCameraShot(segmentId: string): { id: string; scene:
   return SUBMARINE_CAMERA_SHOTS[Math.abs(h) % SUBMARINE_CAMERA_SHOTS.length]!;
 }
 
+export const POLAR_SHOTS = [
+  'Exterior, wide low angle. A solitary burnt-orange Antarctic station on stilts, warm windows below a radio tower. Wind scours blue ice at dusk. Place the hut at right.',
+  'Close still life. A chipped scarlet enamel mug steams in a shaft of winter light against a frozen porthole.',
+  'Straight overhead, two brass stopwatches on an open field journal in pools of desk light.',
+  'Telephoto, nine cables converge in a trench of electric blue ice beneath an Antarctic relay mast.',
+  'Intimate side view, empty chair and yellow upright piano, dust in the light of a single tungsten bulb.',
+  'Macro shot of an amber lamp on a bakelite switchboard with eight fabric jumpers and a single empty jack.',
+  'Vanishing point down an industrial generator hall, orange conduit and deep indigo shadows.',
+  'Vertical view of a topographic chart and an ice core on a mint green light table.',
+  'Low view through the spinning spools of an amber reel to reel tape machine.',
+  'Cinematic insert, a continuous roll of perforated paper curls from a 1978 olive minicomputer.',
+  'Through a round ice rimmed window, a single golden light glows in the distance across snow at blue hour.',
+  'High aerial view of a tiny vermilion snow tractor and two tracks crossing the vast white expanse of Antarctica.',
+  'Full frame close-up of frost on a pair of field headphones, blue enamel panels in the background.',
+  'Symmetrical view into a snow tunnel, a steel door ajar reveals a thin vertical line of warm light.',
+  'Worms eye beneath a huge copper receiving dish and ice crystals drifting against a cobalt sky.',
+  'Wide from the ridge, a tiny row of ochre huts under an immense polar sky and blowing spindrift.',
+] as const;
+const POLAR_STYLE = '1978 Antarctic research outpost, tactile documentary photograph, deep petrol blues, tungsten and safety orange, analog film grain, cinematic 16:9 frame, no people, no lettering, no watermarks';
+export function polarPrompt(req:SegmentArtRequest) {
+  const hit = /polar-pl-(\d{4})/.exec(req.segmentId);
+  const angle = hit ? Number(hit[1]) : Number.parseInt(req.segmentId,10)||0;
+  const scene = (req.topicSummary || '').slice(0,140);
+  return POLAR_SHOTS[angle%16]+' '+scene+' '+POLAR_STYLE;
+}
+
 export function activeArtStyleSuffix(env: Record<string, string | undefined> = process.env): string {
+  if (getActiveSeasonNumber(env) === 4) return POLAR_STYLE;
   if (isSubmarineArtThemeActive(env)) return SUBMARINE_OVERTONE_SUFFIX;
   if (isSpaceStationArtThemeActive(env)) return SPACE_STATION_OVERTONE_SUFFIX;
   return isCruiseArtThemeActive(env) ? CRUISE_OVERTONE_SUFFIX : BASE_ART_STYLE_SUFFIX;
@@ -500,6 +527,7 @@ export function buildDeterministicPrompt(
   const t = `${req.title} ${req.subtitle || ''} ${req.topicSummary || ''}`.toLowerCase();
   const styleSuffix = activeArtStyleSuffix(env);
 
+  if (req.kind === 'polar' || getActiveSeasonNumber(env) === 4) return polarPrompt(req);
   if (req.kind === 'sub' || isSubmarineArtThemeActive(env)) {
     const shot = pickSubmarineCameraShot(req.segmentId || req.title);
     const topicCue =
@@ -577,7 +605,7 @@ async function buildPromptWithOllama(
 ): Promise<string> {
   const spaceMode = req.kind === 'station' || isSpaceStationArtThemeActive();
   const styleSuffix = activeArtStyleSuffix();
-  if (!ollamaChat) return buildDeterministicPrompt(req);
+  if (!ollamaChat || req.kind === 'polar' || getActiveSeasonNumber() === 4) return buildDeterministicPrompt(req);
   try {
     const shot = spaceMode ? pickOrbitalCameraShot(req.segmentId || req.title) : null;
     const sys = spaceMode

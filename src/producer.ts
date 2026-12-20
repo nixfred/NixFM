@@ -121,6 +121,9 @@ import {
   NixDeepScheduler,
   type NixDeepDeps,
 } from './nix-deep.ts';
+import { getActiveSeasonNumber } from './season-engine.ts';
+import { buildPolarSegment, finishPolarHandoff, POLAR_CANON } from './nix-pole.ts';
+import { PolarLog } from './polar-log.ts';
 import {
   FRED_CREW_HOST_INFO,
   FRED_CREW_PERSONA_BLOCK,
@@ -1536,7 +1539,7 @@ ${FRED_CREW_PERSONA_BLOCK}`
   // BEFORE building the cruise undertone so BOTH spoken Atlanta time and Cruise port time match listener air time!
   const leadMin = await estimateLeadMinutes(opts.outDir === PRIORITY_DIR);
   const { airDate: talkAirDate } = computeForecastAirDate(Date.now(), leadMin * 60, 65, 12);
-  const cruiseUndertone = isNixStationSeason2Enabled()
+  const cruiseUndertone = getActiveSeasonNumber()===4 ? POLAR_CANON : isNixStationSeason2Enabled()
     ? await buildLiveStationUndertonePrompt(STATE_DIR, {
         now: talkAirDate,
         isFredInBooth: isFredCrewDrop,
@@ -2572,7 +2575,7 @@ async function buildDevBaitSegment(seq: number, q: ListenerQuestionRecord, cast:
   const topicsText = brief.topics.length > 0 ? brief.topics.join(', ') : 'none listed';
   const devBaitLeadMin = await estimateLeadMinutes(true);
   const { airDate: devBaitAirDate } = computeForecastAirDate(Date.now(), devBaitLeadMin * 60, 85, 12);
-  const devBaitCruiseUndertone = isNixStationSeason2Enabled()
+  const devBaitCruiseUndertone = getActiveSeasonNumber()===4 ? POLAR_CANON : isNixStationSeason2Enabled()
     ? await buildLiveStationUndertonePrompt(STATE_DIR, {
         now: devBaitAirDate,
         segmentKind: 'devbait',
@@ -2941,7 +2944,7 @@ async function buildListenerQaSegment(
 
   const qaLeadMin = await estimateLeadMinutes(true);
   const { airDate: qaAirDate } = computeForecastAirDate(Date.now(), qaLeadMin * 60, 50, 12);
-  const qaCruiseUndertone = isNixStationSeason2Enabled()
+  const qaCruiseUndertone = getActiveSeasonNumber()===4 ? POLAR_CANON : isNixStationSeason2Enabled()
     ? await buildLiveStationUndertonePrompt(STATE_DIR, {
         now: qaAirDate,
         isFredInBooth: isFredAnsweringQa,
@@ -3148,7 +3151,7 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
         : isLarryBioQuestion && !/larry\.nixfred\.com/i.test(firstSource)
           ? 'https://larry.nixfred.com/story'
           : firstSource || 'https://nixfred.com';
-  const qaDefaultFallback = isNixStationSeason2Enabled() ? 'https://radio.nixfred.com/space' : 'https://nixfred.com';
+  const qaDefaultFallback = getActiveSeasonNumber()===4 ? 'https://nixfm.com/polar' : isNixStationSeason2Enabled() ? 'https://radio.nixfred.com/space' : 'https://nixfred.com';
   let verifiedQaSourceUrl = await verifyStorySourceUrl(qaFallbackUrl, qaDefaultFallback);
   const rawQaTurns = cappedQa
     .filter((x): x is { kind: 'turn'; speaker: 'host1' | 'host2'; text: string } => x.kind === 'turn')
@@ -3884,6 +3887,26 @@ async function main() {
     return;
   }
 
+  const polar = getActiveSeasonNumber() === 4 ? new PolarLog(STATE_DIR) : null;
+  // Append the preflighted masters behind existing programming. Do not empty
+  // the queue or race the listener priority lane. Resume a partial launch.
+  if (polar) {
+    await finishPolarHandoff(polar,nixDeepDeps);
+    const launch = process.argv.includes('--launch-season-premiere');
+    const staged = await stat(join(STATE_DIR,'polar-opening','ready')).then(()=>true,()=>false);
+    if (launch || staged) {
+      let serial=(polar.last()?.serial??-1)+1;
+      while(serial<=10){
+        const number=(await nextSeq())+1;
+        await saveSeq(number);
+        const seg=await buildPolarSegment(number,polar,nixDeepDeps);
+        ingestSegmentToRgms(seg);
+        serial++;
+      }
+      if (launch) return;
+    }
+  }
+
   // Generic one-shot Season Premiere launcher (--launch-season-premiere or legacy --launch-station-premiere):
   // Renders Episodes 1..10 of the active season (Season 3 ND-001..010 or Season 2 NX-001..010) strictly
   // in sequential order, putting Ep 1 in PRIORITY_DIR and Ep 2..10 right behind in QUEUE_DIR!
@@ -4292,8 +4315,8 @@ async function main() {
 
         // 1. ACTIVE SEASON ENGINE (Season 3 NIX-DEEP 1 Submarine or Season 2 STATION NIX-1 Orbital)
         const subSeason3 = isNixDeepSeason3Enabled();
-        const stationSeason2 = !subSeason3 && isNixStationSeason2Enabled();
-        const all200CruiseOnly = subSeason3 || stationSeason2 || isOmarchyCruiseAll200Mode();
+        const stationSeason2 = !polar && !subSeason3 && isNixStationSeason2Enabled();
+        const all200CruiseOnly = !!polar || subSeason3 || stationSeason2 || isOmarchyCruiseAll200Mode();
         const pollWinner = await consumeTopicPollWinner();
         const runDeepDiveNow = !all200CruiseOnly && !pollWinner && (await deepDiveScheduler.isDueFresh());
         const runStreetAtlNow = !all200CruiseOnly && !pollWinner && !runDeepDiveNow && streetAtlScheduler.isDue();
@@ -4477,7 +4500,9 @@ async function main() {
           await saveSeq(seq);
           try {
             await refreshLiveGeoCities();
-            const seasonMeta = subSeason3
+            const seasonMeta = polar
+              ? await buildPolarSegment(seq,polar,nixDeepDeps,queuedTalks)
+              : subSeason3
               ? await buildNixDeepSegment(seq, nixDeepScheduler, nixDeepDeps)
               : stationSeason2
                 ? await buildNixStationSegment(seq, nixStationScheduler, nixStationDeps)
@@ -4486,7 +4511,7 @@ async function main() {
             await loreJournal
               .record(
                 seasonMeta.hosts.map((h) => h.name),
-                `${subSeason3 ? 'NIX-DEEP 1 (Submarine)' : stationSeason2 ? 'Station NIX-1 (Orbit)' : 'Omarchy World Cruise'}: ${seasonMeta.title} (${seasonMeta.subtitle})`,
+                `${polar ? 'NIX-POLE 1 (Line Nine)' : subSeason3 ? 'NIX-DEEP 1 (Submarine)' : stationSeason2 ? 'Station NIX-1 (Orbit)' : 'Omarchy World Cruise'}: ${seasonMeta.title} (${seasonMeta.subtitle})`,
               )
               .catch(() => {});
             await takeoverScheduler.recordNormalTalk();

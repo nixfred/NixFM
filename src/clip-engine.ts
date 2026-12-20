@@ -7,6 +7,7 @@
 import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { publicOrigin as stationOrigin, stationLink } from './station-links.ts';
+import { isPolar } from './polar-log.ts';
 import { lookupGitHubOwnerXHandle } from './dev-bait.ts';
 import type { HostInfo, SegmentMeta, TranscriptLine } from './producer.ts';
 import { isSafePublicHttpUrl, parseGitHubRepoUrl } from './source-art.ts';
@@ -286,41 +287,51 @@ export class ClipEngine {
       throw new Error('Segment audio is no longer in the live buffer (clips work on currently airing and recent segments)');
     }
     const { meta, mp3Path } = found;
-    const adjacent = await this.findAdjacentBumpers(meta);
-
     const workDir = join(this.tmpDir, `${clipId}-${Date.now()}`);
     await mkdir(workDir, { recursive: true });
     try {
-      const segWav = join(workDir, 'segment.wav');
-      const outroWav = join(workDir, 'outro.wav');
-      const gapWav = join(workDir, 'gap.wav');
-
-      // Package full segment immediately from 0.00s + ending Official Omarchy Radio outro bumper only (no front intro bumper)!
-      const [outroRes, segConv] = await Promise.all([
-        this.renderBumperWav('outro', adjacent.outro, undefined, outroWav),
-        runCmd(['ffmpeg', '-y', '-i', mp3Path, '-ar', '44100', '-ac', '2', segWav]),
-        runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo', '-t', '0.25', gapWav]),
-      ]);
-      if (segConv.code !== 0) throw new Error(`segment decode failed: ${segConv.stderr.slice(-200)}`);
-      const segDur = await probeDuration(segWav);
-      if (segDur <= 0) throw new Error('segment audio unreadable');
-
-      const listFile = join(workDir, 'concat.txt');
-      await writeFile(
-        listFile,
-        `file '${segWav}'\nfile '${gapWav}'\nfile '${outroWav}'\n`,
-      );
-
       const stagedMp3 = join(workDir, `${clipId}.mp3`);
       const finalMp3 = join(this.clipsDir, `${clipId}.mp3`);
-      const { code, stderr } = await runCmd([
-        'ffmpeg', '-y',
-        '-f', 'concat', '-safe', '0', '-i', listFile,
-        '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11',
-        '-ar', '44100', '-ac', '2', '-c:a', 'libmp3lame', '-b:a', '192k',
-        stagedMp3,
-      ]);
-      if (code !== 0) throw new Error(`ffmpeg clip stitch failed: ${stderr.slice(-250)}`);
+      let segDur: number;
+      let outroRes: {title:string; durSec:number};
+      if (isPolar(segmentId)) {
+        // Line Nine has its own scored ending. Preserve its exact master and
+        // sample timing, even if the station music library is offline.
+        await copyFile(mp3Path,stagedMp3);
+        segDur = await probeDuration(stagedMp3);
+        outroRes = {title:'',durSec:0};
+      } else {
+        const adjacent = await this.findAdjacentBumpers(meta);
+        const segWav = join(workDir, 'segment.wav');
+        const outroWav = join(workDir, 'outro.wav');
+        const gapWav = join(workDir, 'gap.wav');
+
+        // Package full segment immediately from 0.00s + ending Official Omarchy Radio outro bumper only (no front intro bumper)!
+        const [bumper, segConv] = await Promise.all([
+          this.renderBumperWav('outro', adjacent.outro, undefined, outroWav),
+          runCmd(['ffmpeg', '-y', '-i', mp3Path, '-ar', '44100', '-ac', '2', segWav]),
+          runCmd(['ffmpeg', '-y', '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo', '-t', '0.25', gapWav]),
+        ]);
+        if (segConv.code !== 0) throw new Error(`segment decode failed: ${segConv.stderr.slice(-200)}`);
+        outroRes = bumper;
+        segDur = await probeDuration(segWav);
+        if (segDur <= 0) throw new Error('segment audio unreadable');
+
+        const listFile = join(workDir, 'concat.txt');
+        await writeFile(
+          listFile,
+          `file '${segWav}'\nfile '${gapWav}'\nfile '${outroWav}'\n`,
+        );
+
+        const { code, stderr } = await runCmd([
+          'ffmpeg', '-y',
+          '-f', 'concat', '-safe', '0', '-i', listFile,
+          '-af', 'loudnorm=I=-16:TP=-1.5:LRA=11',
+          '-ar', '44100', '-ac', '2', '-c:a', 'libmp3lame', '-b:a', '192k',
+          stagedMp3,
+        ]);
+        if (code !== 0) throw new Error(`ffmpeg clip stitch failed: ${stderr.slice(-250)}`);
+      }
 
       const totalDur = await probeDuration(stagedMp3);
       if (totalDur <= 0) throw new Error('rendered clip audio unreadable');
@@ -988,7 +999,7 @@ export function renderClipPageHtml(clip: ClipRecord, publicOrigin: string): stri
   const xPrimaryLabel = xStatusId
     ? `&#8617; REPLY TO ${xHandle ? '@' + escHtml(xHandle) + ' ' : ''}POST ON &#120143; &nearr;`
     : 'POST CLIP TO &#120143; &nearr;';
-  const desc = `${clip.subtitle} (${Math.round(clip.durationSec)}s full segment with Official Omarchy Radio outro bumper on NIX/FM).`;
+  const desc = `${clip.subtitle} (${Math.round(clip.durationSec)}s full segment${clip.outroBumperTitle?' with Official Omarchy Radio outro bumper':''} on NIX/FM).`;
   const linesJson = JSON.stringify(clip.lines || []).replace(/</g, '\\u003c');
 
   return `<!DOCTYPE html>

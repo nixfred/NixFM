@@ -1557,6 +1557,13 @@
       letter-spacing: 0.05em;
     }
 
+    .hud-btn-season.line-nine {
+      background: #ff753d; color: #121822; font-weight: 900; letter-spacing:.035em;
+      border-color:#ffa26a; box-shadow:0 2px 14px #0b101c55; white-space:nowrap;
+    }
+    @media(min-width:1040px) {
+      .hud-btn-season.line-nine::after {content:attr(data-count); margin-left:.4em; font-weight:600}
+    }
     .hud-btn-season:hover {
       border-color: var(--signal);
       background: rgba(10, 42, 30, 0.96);
@@ -5187,7 +5194,7 @@
           if (el.seasonProgressBadge && el.seasonProgressLabel) {
             const so = d.stationOrbit;
             if (so && so.active && Number(so.totalScripts) > 0) {
-              const aired = Math.max(1, Number(so.airedCount) || 0);
+              const aired = Math.max(Number(so.season)===4 ? 0 : 1, Number(so.airedCount) || 0);
               const total = Number(so.totalScripts) || 500;
               const cyc = Number(so.patrolCycle || so.orbitCycle) || 1;
               const sNum = Number(so.season) || 2;
@@ -5195,6 +5202,11 @@
               const cycLabel = so.cycleLabel || (sNum === 3 ? 'Patrol Cycle' : 'Orbit Cycle');
               const bpPath = so.blueprintPath || (sNum === 3 ? '/sub' : '/space');
               el.seasonProgressLabel.textContent = cyc > 1 ? `${badge} C${cyc} · ${aired}/${total}` : `${badge} · ${aired}/${total}`;
+              el.seasonProgressBadge.classList.toggle('line-nine',sNum===4);
+              if (sNum===4) {
+                el.seasonProgressLabel.textContent = 'S4 · Line 9';
+                el.seasonProgressBadge.dataset.count = aired+'/'+total;
+              }
               el.seasonProgressBadge.href = bpPath;
               el.seasonProgressBadge.title = `Season ${sNum} · ${so.stationName || 'STATION NIX-1'} (${aired} of ${total} segments aired, ${cycLabel} ${cyc}) — click to see how Season ${sNum} is made`;
               el.seasonProgressBadge.style.display = 'inline-flex';
@@ -5844,7 +5856,12 @@
         let wireLead = 'STREAM:';
         let wireBody = 'SHARED ICECAST CH 01 + CH 02 · LOCAL AI ON HEX (128GB)';
         if (so?.active && so?.clock?.sector) {
-          if (Number(so.season) === 3) {
+          if (Number(so.season) === 4) {
+            wireLead = 'LINE 9';
+            const w = so.weather;
+            const sky = w ? ' · MCMURDO '+w.tempC+'°C · '+w.windKt+' KT' : '';
+            wireBody = 'NIX-POLE 1 · '+String(so.clock.sector.name).toUpperCase()+sky+' · '+so.airedCount+'/'+so.totalScripts+' · VOTE AT NIXFM.COM/POLAR';
+          } else if (Number(so.season) === 3) {
             wireLead = so.wireLead || 'NIX-DEEP 1:';
             const subPhase = so.clock.isSilentRunning ? 'SILENT RUNNING' : `PATROL #${so.clock.patrolNumberToday || 1}/16`;
             const depthTxt = Number(so.clock.depthFeet || 11000).toLocaleString();

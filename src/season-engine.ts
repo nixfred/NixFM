@@ -8,7 +8,7 @@
 
 import { join } from 'node:path';
 
-export type SeasonId = 1 | 2 | 3;
+export type SeasonId = 1 | 2 | 3 | 4;
 
 export interface SeasonPollOptionSpec {
   id: string;
@@ -92,6 +92,12 @@ export const SEASON_4_POLL_CANDIDATES: readonly SeasonPollOptionSpec[] = [
   },
 ] as const;
 
+export const SEASON_5_POLL_CANDIDATES: readonly SeasonPollOptionSpec[] = [
+  { ...SEASON_4_POLL_CANDIDATES[0]!, tagline: 'Ride the last armored radio train across the continent' },
+  SEASON_4_POLL_CANDIDATES[1]!,
+  { id: 'sky', name: 'SKYHOOK 9', shortLabel: 'Airship', tagline: 'A drifting weather lab with one last cylinder of helium', href: '/sky' },
+];
+
 export const SEASON_REGISTRY: Record<SeasonId, SeasonMetadata> = {
   1: {
     season: 1,
@@ -174,16 +180,30 @@ export const SEASON_REGISTRY: Record<SeasonId, SeasonMetadata> = {
     pollTitle: 'Vote Next Season (Season 4)',
     pollCandidates: SEASON_4_POLL_CANDIDATES,
   },
+  4: {
+    season: 4, slug: 'polar', name: 'NIX-POLE 1', subtitle: 'Line Nine · Ross Island, Antarctica',
+    codePrefix: 'PL', badgePrefix: 'S4', cycleLabel: 'Winter', wireLead: 'LINE NINE',
+    blueprintPath: '/polar', blueprintTitle: 'Season 4 · Line Nine field log',
+    ogImagePath: '/v2/og-nix-pole-1.jpg', ogVersion: '20261220-p1',
+    ogTitleLive: '{title} | Line Nine · NIX/FM', ogTitleFallback: 'NIX/FM · Line Nine | Season 4',
+    ogDescription: 'A 1978 Antarctic outpost. A tape that plays 78 seconds ahead. Larry runs the broadcast. You decide what happens next.',
+    ogImageAlt: 'The last light on Ross Island, NIX-POLE 1, Antarctica',
+    noscriptHeadline: 'NIX/FM · Season 4 · Line Nine',
+    noscriptSummary: 'Fred gave Larry control of the show. At a fictional Antarctic outpost, listeners hold the ninth line. Listen to the premiere and steer the next watch.',
+    stateFilename: 'nix-pole.sqlite', catalogFilename: 'nix-pole.json',
+    pollTargetSeason: 5, pollTitle: 'Vote Next Season (Season 5)', pollCandidates: SEASON_5_POLL_CANDIDATES,
+  },
 };
 
 /**
  * Resolves the active season number from environment variables.
- * - Explicit `NIXFM_ACTIVE_SEASON` (1, 2, or 3) always wins.
+ * - Explicit `NIXFM_ACTIVE_SEASON` (1 through 4) always wins.
  * - Backward compatible: if unset and `NIX_STATION_SEASON2` is explicitly disabled ('0'/'false'/'off'), returns 1.
- * - Otherwise defaults to Season 2 (STATION NIX-1) until Fred says "GO!" for Season 3.
+ * - Otherwise defaults to Season 2 (STATION NIX-1).
  */
 export function getActiveSeasonNumber(env: Record<string, string | undefined> = process.env): SeasonId {
   const explicit = String(env.NIXFM_ACTIVE_SEASON ?? '').trim();
+  if (/^(4|polar|nix-pole)$/i.test(explicit)) return 4;
   if (explicit === '3' || explicit.toLowerCase() === 'sub' || explicit.toLowerCase() === 'nix-deep') return 3;
   if (explicit === '2' || explicit.toLowerCase() === 'space' || explicit.toLowerCase() === 'station') return 2;
   if (explicit === '1' || explicit.toLowerCase() === 'cruise') return 1;
@@ -210,6 +230,8 @@ export function getSeasonCatalogPath(season: SeasonId): string {
 
 export function extractSeasonEpisodeCode(input: string): string | null {
   const s = String(input || '');
+  const polar = /(?:^|[-_\s])PL[-_]?(\d{4})(?=$|[-_.\s])/i.exec(s);
+  if (polar && Number(polar[1]) > 0 && Number(polar[1]) <= 4000) return 'PL-' + polar[1];
   const m = /\b(NX|ND|CR)[-_]?(\d{1,3})\b/i.exec(s);
   if (!m?.[1] || !m[2]) return null;
   const num = Number.parseInt(m[2], 10);

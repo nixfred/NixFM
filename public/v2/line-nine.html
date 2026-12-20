@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Line Nine · NIX-POLE 1 | Season 4 on NIX/FM</title>
+<meta name="description" content="A radio play from a lost 1978 Antarctic station. Decide what Larry and the crew do next.">
+<meta property="og:title" content="Line Nine | A NIX/FM radio mystery">
+<link rel="icon" href="/favicon.svg">
+<style>
+:root{color-scheme:dark;--ink:#f0f4ea;--muted:#acc1c8;--ember:#ff793d;--cyan:#9fe8d9;--edge:#426070;--type:ui-monospace,'Liberation Mono',monospace}
+*{box-sizing:border-box}body{margin:0;background:#071624;color:var(--ink);font:16px/1.42 system-ui,sans-serif;overflow:hidden}
+main{display:grid;height:100dvh;grid-template-rows:auto minmax(0,1fr) auto;max-width:1800px;margin:auto}
+a,button{color:inherit;text-decoration:none;touch-action:manipulation}button{cursor:pointer;font:inherit;border:0;background:none}button:disabled{cursor:wait}
+a:focus-visible,button:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+header,footer,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header,footer{padding:0 3vw;height:72px}header{border-bottom:1px solid var(--edge)}footer{height:48px;border-top:1px solid var(--edge)}
+.tiny,nav button,footer,.tag,.num{font:700 12px/1.35 var(--type);letter-spacing:.09em;text-transform:uppercase}
+.logo{font:1000 italic 28px/1 system-ui;letter-spacing:-2px}.logo span{color:var(--ember)}
+.flag{display:inline-flex;align-items:center;gap:10px;color:var(--cyan)}
+.light{width:9px;height:9px;display:inline-block;background:var(--ember);box-shadow:0 0 15px #ff662c;border-radius:100%}
+.navlink{border:1px solid var(--edge);padding:10px 18px;font-weight:650;font-size:14px;border-radius:3px}
+a:hover,.navlink:hover{color:var(--cyan);border-color:var(--cyan)}
+#desk{display:grid;grid-template-columns:1.39fr 1fr;min-height:0}
+.hero{position:relative;overflow:hidden;background:#0d2237 url(/v2/line-nine.svg) 70% 50%/cover}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,#06132983,transparent 68%),linear-gradient(0deg,#041224 1%,transparent 39%);pointer-events:none}
+.heroText,.telemetry{position:absolute;z-index:1;left:7%;right:6%}
+.heroText{top:10%}.tag{color:#ff9c63}.tag:before{content:"";display:inline-block;width:30px;height:3px;margin:0 10px 3px 0;background:currentColor}
+h1{font:1000 clamp(82px,min(9.8vw,16vh),154px)/.83 system-ui;letter-spacing:-.072em;margin:20px 0 0;text-transform:uppercase;text-shadow:0 5px 20px #00102236}
+h1 span{display:block;color:var(--ember)}.telemetry{bottom:7%}
+.telemetry strong{display:block;font-size:clamp(22px,2.2vw,36px);letter-spacing:-.04em;line-height:1.1;margin:10px 0}
+#weather{font-family:var(--type);color:var(--cyan);font-size:14px}
+aside{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;gap:clamp(12px,3vh,32px);padding:clamp(18px,4.5vh,54px) clamp(20px,3vw,56px);border-left:1px solid var(--edge);background:linear-gradient(150deg,#102939,#0a1b29 65%)}
+.story p{max-width:46ch;color:#c7d6dd;margin:12px 0 0;font-size:clamp(15px,1.25vw,21px);text-wrap:pretty}
+nav{border-bottom:1px solid var(--edge);justify-content:flex-start;gap:clamp(8px,2vw,25px)}
+nav button{color:var(--muted);padding:9px 0 12px;border-bottom:3px solid transparent;letter-spacing:.055em}
+nav [aria-pressed=true]{color:var(--ink);border-color:var(--ember)}
+nav button:hover{color:var(--cyan)}
+h2{font-size:clamp(23px,min(3.1vw,4.5vh),45px);line-height:1.09;margin:8px 0 clamp(15px,3vh,30px);letter-spacing:-.045em;text-wrap:balance}
+.muted,footer{color:var(--muted)}#votes{min-height:0}
+.option{position:relative;display:flex;align-items:center;text-align:left;width:100%;overflow:hidden;gap:14px;border-radius:4px;background:#152e3f;border:1px solid #486372;margin-bottom:10px;padding:clamp(11px,2vh,20px);color:var(--ink);font-size:clamp(16px,1.4vw,22px);font-weight:700}
+.option:before{content:'';position:absolute;inset:0 auto 0 0;width:var(--pct,0);background:#76ffd414;transition:width .25s}
+.option span{z-index:1}.num{display:grid;place-items:center;width:27px;height:27px;flex:0 0 27px;border:1px solid #8099a2;color:var(--cyan);border-radius:3px}
+.option span:last-child{margin-left:auto;font:600 15px var(--type);color:var(--cyan)}
+.option:hover,.option[aria-pressed=true]{border-color:var(--ember)}
+.option[aria-pressed=true] .num{background:var(--ember);color:#0a1724;border-color:var(--ember)}
+#receipt{color:var(--muted);font-size:14px;margin:14px 0}
+.list{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.entry{display:block;border-bottom:1px solid #304958;padding:13px 0;font-size:15px}.entry span{color:var(--cyan);display:block;margin-bottom:4px}
+#live{border-top:1px solid var(--edge);padding-top:15px}.signal{width:56px;height:33px;color:var(--ember);flex-shrink:0}
+#episode{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#current{font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;display:block;color:var(--ink)}
+#live a{min-width:0;flex:1}.space{display:flex;gap:18px}.extra{font-size:12px}
+@media(max-width:830px){
+ header{height:53px}footer{height:38px}header,.logo,footer{padding-inline:0}header,footer{margin:0 5vw}
+ #desk{grid-template-columns:1fr;grid-template-rows:minmax(0,33%) minmax(0,1fr)}
+ aside{padding:14px 5vw;gap:12px;border-left:0}
+ .hero{background-size:cover;background-position:center 59%}.heroText{top:13%;left:5%}
+ h1{font-size:min(12vw,6.9vh);margin-top:8px;line-height:.88}
+ .telemetry{left:5%;bottom:6%}.telemetry strong{display:none}.telemetry .tiny{display:none}
+ #weather{font-size:12px}.tag,.tiny,footer,nav button{font-size:10px}.tag:before{width:14px;margin-right:6px}
+ .story p{font-size:14px;max-width:none;margin-top:6px}.extra{display:none}.navlink{padding:6px 9px;font-size:12px}
+ nav{gap:22px}nav button{padding:4px 0 8px}h2{font-size:clamp(23px,3.6vh,30px);margin:8px 0 14px}
+ .option{padding:10px;gap:10px;margin-bottom:8px}.logo{font-size:22px}.space{gap:12px}
+ #receipt{font-size:13px;margin:7px 0}#live{padding-top:8px}#current{font-size:13px}
+}
+@media(max-height:720px){
+ .story p{font-size:14px;margin-top:5px}aside{gap:10px;padding-block:12px}
+ h2{font-size:24px;margin:6px 0 10px}.option{padding:9px}header{height:50px}footer{height:32px}#live{padding-top:8px}
+}
+@media(max-width:830px) and (max-height:810px){
+ #desk{grid-template-rows:26% minmax(0,1fr)}aside{gap:8px}
+ .option{padding:8px}h2{font-size:23px;margin:5px 0 9px}
+}
+@media(max-width:830px) and (max-height:740px){
+ #desk{grid-template-rows:26% minmax(0,1fr)}.story p{display:none}.tag{display:none}
+}
+@media(min-width:831px) and (max-width:1050px){
+ nav{gap:13px}nav button{font-size:11px}.hero{background-position:75% center}
+ .story p{font-size:14px}h2{font-size:26px}.option{padding:10px}
+}
+@media(max-width:365px) {
+ header{gap:5px}.logo{font-size:20px}.navlink{font-size:11px;padding:6px 7px;white-space:nowrap}
+ header .flag{letter-spacing:0;gap:6px;white-space:nowrap}
+ nav{gap:14px}.space{gap:10px}
+}
+@media(max-width:830px) and (max-height:635px){
+ #desk{grid-template-rows:22% minmax(0,1fr)}
+ .story,.tag{display:none}aside{grid-template-rows:auto minmax(0,1fr) auto;gap:7px;padding-block:9px}
+ .heroText{top:8%}h1{font-size:5.6vh;margin-top:4px}h2{font-size:21px}
+ .option{padding:7px}#receipt{font-size:12px}#live{padding-top:5px}
+}
+@media(max-height:550px){
+ #desk{grid-template-columns:34% 66%;grid-template-rows:minmax(0,1fr)}header{height:38px}footer{height:27px}
+ .story,#live,.telemetry strong,.telemetry .tiny,.tag{display:none}aside{grid-template-rows:auto minmax(0,1fr);gap:6px;padding:7px 14px}
+ .option{padding:5px;margin-bottom:5px}h2{font-size:20px;margin:4px 0 6px}h1{font-size:13vh}
+ #receipt{font-size:12px;margin:4px 0}nav button{font-size:10px;padding:3px}#weather{font-size:10px}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <a class="logo" href="/" aria-label="NIX FM homepage">NIX<span>/</span>FM</a>
+  <span class="flag tiny"><i class="light"></i>Channel 01 <span class="extra"> / Season 04</span></span>
+  <a class="navlink" href="/">Listen live ↗</a>
+</header>
+<div id="desk">
+ <section class="hero" aria-label="The radio outpost">
+  <div class="heroText"><div class="tag">An Antarctic radio mystery</div><h1>Line<span>Nine</span></h1></div>
+  <div class="telemetry"><div class="tiny">77°51′ S &nbsp; 166°40′ E &nbsp; / &nbsp; Ross Island</div><strong>NIX-POLE 1</strong>
+  <a id="weather" href="https://aviationweather.gov/data/metar/?ids=NZCM" target="_blank" rel="noopener">McMurdo · Awaiting report</a></div>
+ </section>
+ <aside>
+  <div class="story"><span class="flag tiny">NIX-POLE 1 &nbsp; / &nbsp; Est. 1978</span>
+   <p>Fred gave Larry full control of the show. A tape plays their voices 78 seconds early. Eight headsets sit on the desk. The ninth line is yours.</p></div>
+  <nav aria-label="The field desk">
+   <button data-panel="votes" aria-pressed="true">Vote</button>
+   <button data-panel="log" aria-pressed="false">Field log</button>
+   <button data-panel="tapes" aria-pressed="false">Replays</button>
+   <button data-panel="seasons" aria-pressed="false">Season 5</button>
+  </nav>
+  <section id="votes">
+   <div class="row tiny muted"><span id="watch">Connecting</span><span id="total"></span></div>
+   <h2 id="question">Calling the relay…</h2>
+   <button class="option" data-side="0" aria-pressed="false" disabled><span class="num">A</span><span>First line</span><span></span></button>
+   <button class="option" data-side="1" aria-pressed="false" disabled><span class="num">B</span><span>Second line</span><span></span></button>
+   <p id="receipt" role="status">The winning choice changes the next watch.</p>
+  </section>
+  <section class="list" id="log" hidden aria-label="Decisions and station background">
+    <div id="records"></div>
+    <div class="entry"><span class="tiny">Field note 01</span>The crew found June Bell’s night log inside a biscuit tin. Now they’re trying to deliver a call that’s been waiting since 1978.</div>
+    <div class="entry"><span class="tiny">Behind the broadcast</span>The outpost is fictional. Conditions come from nearby McMurdo. Local voice models perform the show. The first ten of 4,000 stories are scripted. After that, the crew writes each episode with your choices in the log.</div>
+    <div class="entry"><span class="tiny">Station rules</span>One vote per network per watch. Change your selection until the next watch enters production. Larry breaks ties and decides when nobody votes.</div>
+  </section>
+  <section class="list" id="tapes" hidden aria-label="Opening tapes">
+    <div class="entry"><span class="tiny">The entire opening / 11 min</span>
+      <audio id="opening" controls preload="none" aria-label="Line Nine complete premiere" src="/polar/opening.mp3" style="width:100%;height:42px"></audio>
+      <a href="/polar/opening.mp3" download="NIX-FM-Line-Nine.mp3">Download the full broadcast ↓</a>
+    </div>
+    <div id="chapters">Loading the archive…</div>
+  </section>
+  <section class="list" id="seasons" hidden aria-label="Vote on the next season">Loading destinations…</section>
+  <div class="row" id="live">
+   <svg class="signal" viewBox="0 0 56 30" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M3 12v6m5-10v14m5-17v20m5-13v6m5-14v22M28 1v28m5-20v12m5-10v8m5-14v20m5-17v14m5-10v6"/></svg>
+   <a href="/"><span class="tiny muted" id="episode">Broadcast</span><span id="current">Return to NIX/FM</span></a><span aria-hidden="true">↗</span>
+  </div>
+ </aside>
+</div>
+<footer><span>NIX/FM &nbsp; 4.1</span><div class="space"><a href="/sub">Season 3</a><a href="/library">Library ↗</a><a href="/?ch=2">Music ↗</a></div></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const choices=[...document.querySelectorAll('[data-side]')];
+let watch, sending=false, rev=0;
+function entry(tag,label,href){
+ const el=document.createElement(href?'a':'div');el.className='entry';
+ const small=document.createElement('span');small.className='tiny';small.textContent=tag;el.append(small,document.createTextNode(label));
+ if(href) el.href=href;
+ return el;
+}
+async function ballot(side){
+ if(sending)return;
+ const picking=side!==undefined;
+ const turn=++rev;
+ if(picking){sending=true;choices.forEach(b=>b.disabled=true)}
+ try{
+  const r=await fetch('/api/line-nine',picking?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({watch,side})}:{cache:'no-store'});
+  if(turn!==rev)return;
+  if(r.status===409){$('receipt').textContent='Watch changed. Check the next question.';setTimeout(()=>ballot(),1200);return}
+  if(!r.ok)throw Error();
+  const {ballot:b,field:f}=await r.json(); if(turn!==rev)return;
+  watch=b.watch;$('question').textContent=b.question;
+  const n=b.counts[0]+b.counts[1];
+  $('watch').textContent='Watch '+String(watch+1).padStart(2,'0');$('total').textContent=n+(n===1?' vote':' votes');
+  choices.forEach((el,i)=>{
+    el.children[1].textContent=b.options[i];el.children[2].textContent=b.counts[i];
+    el.children[0].textContent=b.vote===i?'✓':i?'B':'A';
+    el.setAttribute('aria-pressed',b.vote===i?'true':'false');
+    el.style.setProperty('--pct',(n?100*b.counts[i]/n:0)+'%');el.disabled=false
+  });
+  $('receipt').textContent=b.vote===null?'Choose the next move. The result goes on air.':'Vote recorded. Switch sides until this watch closes.';
+  $('episode').textContent=(f.code||'Opening soon')+' / '+f.arc;
+  $('current').textContent=f.title||'Listen to Channel 1';
+  const w=f.weather;
+  $('weather').textContent=w?'McMurdo · '+w.tempC+'°C / '+w.windKt+' kt · '+new Date(w.at).toISOString().slice(11,16)+' UTC':'McMurdo · Report unavailable';
+  $('records').replaceChildren(...b.history.map(d=>entry('Watch '+(d.watch+1)+' / '+d.by+' · '+d.left+' to '+d.right,d.result)));
+  if(!b.history.length)$('records').append(entry('Watch 01','The first decision will appear here when the crew begins recording the next watch.'));
+ }catch{$('receipt').textContent='Relay unavailable. Retrying shortly.'}
+ finally{if(turn===rev){sending=false;choices.forEach(b=>b.disabled=watch===undefined)}}
+}
+choices.forEach((btn,i)=>btn.onclick=()=>ballot(i));
+async function tapes(){
+ const pane=$('chapters');
+ try{
+  const r=await fetch('/api/bookmarks',{cache:'no-store'});const {bookmarks}=await r.json();
+  const list=bookmarks.filter(t=>/-polar-(nd-final|pl-00(0[1-9]|10))-/.test(t.segmentId)).sort((a,b)=>a.segmentId.localeCompare(b.segmentId));
+  pane.replaceChildren(...list.map((t,i)=>entry(t.segmentId.includes('nd-final')?'Season 3 finale':t.segmentId.match(/pl-\d+/)[0],t.title+' ↗','/clip/'+encodeURIComponent(t.clipId))));
+  if(!list.length)pane.append(entry('Opening tapes','Recordings will appear in the library as the show launches.','/library'));
+ }catch{pane.replaceChildren(entry('Replays','Open the broadcast library ↗','/library'))}
+}
+async function seasons(optionId){
+ const pane=$('seasons');
+ try{
+  let clientId=localStorage.getItem('nixfm_season_voter_id');
+  if(!clientId){clientId=crypto.randomUUID();localStorage.setItem('nixfm_season_voter_id',clientId)}
+  const r=optionId?await fetch('/api/season-vote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({optionId,clientId})}):await fetch('/api/season-poll?cid='+encodeURIComponent(clientId));
+  if(!r.ok)throw Error();
+  const {seasonPoll:p}=await r.json();
+  pane.replaceChildren(entry('Next season','Where should the crew go after Antarctica?'));
+  for(const op of p.options){
+   const line=document.createElement('div');line.className='row';
+   line.append(entry(op.name+' ↗',op.shortLabel+' · '+op.votes,op.href));
+   const btn=document.createElement('button');btn.className='navlink';btn.textContent=p.myChoice===op.id?'✓ Selected':'Vote';btn.onclick=()=>seasons(op.id);line.append(btn);pane.append(line);
+  }
+ }catch{pane.textContent='Voting is unavailable. Please try again.'}
+}
+const tabs=[...document.querySelectorAll('[data-panel]')];
+tabs.forEach(b=>b.onclick=()=>{
+ tabs.forEach(t=>{$(t.dataset.panel).hidden=t!==b;t.setAttribute('aria-pressed',String(b===t))});
+ if(b.dataset.panel==='tapes')tapes();else $('opening').pause();
+ if(b.dataset.panel==='seasons')seasons()
+});
+if(location.hash==='#replays')tabs[2].click();
+if(location.hash==='#season5')tabs[3].click();
+ballot();setInterval(()=>{if(!document.hidden)ballot()},12000)
+</script></body></html>
