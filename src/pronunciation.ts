@@ -1150,6 +1150,8 @@ export function pronounceNixForSpeech(text: string): string {
     .replace(/\bradio dot nixfred dot com\b/gi, 'Nicks F M dot com')
     .replace(STATION_NAME, 'Nicks F M')
     .replace(/\bnixfred\b/gi, 'Nicks Fred')
+    // Only split known project names. A catch-all prefix would corrupt Nixon and Nixie.
+    .replace(/\bnix(bash|core|deep|net|station|ville|web)\b/gi, 'Nicks $1')
     .replace(/\bnix\b/gi, 'Nicks');
 }
 

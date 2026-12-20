@@ -431,6 +431,15 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
     expect(pronounceNixForSpeech(other)).toBe(other);
   });
 
+  test('spoken project names retain the short vowel in handles, paths and hostnames', () => {
+    for (const voice of ['am_eric', 'fred_elevenlabs']) {
+      expect(prepareForTts('nixville.nixfred.com', voice).toLowerCase()).toBe('nicks ville dot nicks fred dot com.');
+      expect(prepareForTts('nixfred/nixbash', voice).toLowerCase()).toContain('nicks bash');
+      expect(prepareForTts('Nixville and NixCore', voice)).toBe('Nicks ville and Nicks Core.');
+    }
+    expect(pronounceNixForSpeech('NixStation, NixDeep and NixNet')).toBe('Nicks Station, Nicks Deep and Nicks Net');
+  });
+
   test('Channel 2 voice input retains performance cues and leaves captions alone', () => {
     expect(pronounceNixForSpeech("[excited] I'm nixfred on NIX F M!")).toBe("[excited] I'm Nicks Fred on Nicks F M!");
     expect(pronounceNixForSpeech('radio dot nixfred dot com')).toBe('Nicks F M dot com');
