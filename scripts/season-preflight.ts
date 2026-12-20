@@ -16,7 +16,7 @@
  *   bun run scripts/season-preflight.ts --season 3 --skip-moss --skip-tts
  */
 
-import { copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { PolarLog, polarEpisode } from '../src/polar-log.ts';
@@ -293,20 +293,23 @@ async function polarPreflight(opts:PreflightOpts) {
     const base='http://127.0.0.1:'+port;
     const probe=Bun.listen({hostname:'127.0.0.1',port,socket:{data(){}}});
     probe.stop(true);
-    const srv=Bun.spawn([process.execPath,'src/server.ts'],{cwd:root,env:{...process.env,
-      NIXFM_ACTIVE_SEASON:'4',NIXFM_STATE_DIR:stateDir,NIXFM_PORT:String(port),BIND_HOST:'127.0.0.1',
-      ICECAST_URL:'http://127.0.0.1:1',HEX_METRICS_URL:'http://127.0.0.1:1',OLLAMA_URL:'http://127.0.0.1:1'},
-      stdout:'ignore',stderr:'inherit'});
-    close=async()=>{srv.kill();await srv.exited};
     const request=(url:string,data?:object)=>fetch(base+url,{signal:AbortSignal.timeout(5000),
       ...(data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});
-    let up=false;
-    for(let i=0;i<40&&srv.exitCode===null;i++){
-      const r=await request('/api/season-status').catch(()=>null);
-      if(r?.ok && (await r.json() as any).season===4){up=true;break}
-      await Bun.sleep(200);
-    }
-    check(up&&srv.exitCode===null,'private preview');
+    const startPreview=async()=>{
+      const srv=Bun.spawn([process.execPath,'src/server.ts'],{cwd:root,env:{...process.env,
+        NIXFM_ACTIVE_SEASON:'4',NIXFM_STATE_DIR:stateDir,NIXFM_PORT:String(port),BIND_HOST:'127.0.0.1',
+        ICECAST_URL:'http://127.0.0.1:1',HEX_METRICS_URL:'http://127.0.0.1:1',OLLAMA_URL:'http://127.0.0.1:1'},
+        stdout:'ignore',stderr:'inherit'});
+      close=async()=>{srv.kill();await srv.exited;close=undefined};
+      let up=false;
+      for(let i=0;i<40&&srv.exitCode===null;i++){
+        const r=await request('/api/season-status').catch(()=>null);
+        if(r?.ok && (await r.json() as any).season===4){up=true;break}
+        await Bun.sleep(200);
+      }
+      check(up&&srv.exitCode===null,'private preview');
+    };
+    await startPreview();
     const deps={stateDir,queueDir,runCmd,autoSaveToLibrary:async(segmentId:string)=>(await request('/api/bookmarks',{segmentId})).ok} as NixDeepDeps;
     const special=await readFile(join(bank,'line-nine.mp3'));
     checksums.push(new Bun.CryptoHasher('sha256').update(special).digest('hex')+'  line-nine.mp3');
@@ -355,6 +358,29 @@ async function polarPreflight(opts:PreflightOpts) {
     }
     check(log.status().airedCount===1,'first episode');
     passed('Queue / finale / opening tape / actual start markers');
+    // Liquidsoap loads the next scene early. Restart the web server in that window.
+    const next=ids[2]!;
+    check((await (await request('/internal/next')).text()).includes(next),'prefetched third scene');
+    const bumper={id:'000000-bumper-1',type:'bumper',title:'Loaded bumper',lines:[]};
+    await writeFile(join(stateDir,'airing',bumper.id+'.json'),JSON.stringify(bumper));
+    const transcripts=async()=>{
+      const dir=join(stateDir,'transcripts');
+      const rows=[];
+      for (const name of (await readdir(dir)).filter(f=>f.endsWith('.jsonl')).sort()) {
+        const raw=await readFile(join(dir,name),'utf8');
+        for(const line of raw.trim().split('\n').filter(Boolean)) rows.push(JSON.parse(line));
+      }
+      return rows;
+    };
+    await close!();
+    await startPreview();
+    check((await transcripts()).length===2 && log.last(true)?.id===ids[1],'prefetch absent from transcript on restart');
+    check((await request('/internal/on-air',{id:next})).ok,'first post-restart scene');
+    const resumed=(await transcripts()).filter(row=>row.id===next);
+    check(resumed.length===1 && Date.parse(resumed[0].airedAtIso)===log.last(true)?.aired,'mixer timestamp on restart');
+    check((await request('/internal/on-air',{id:bumper.id})).ok,'confirmed bumper');
+    check((await transcripts()).filter(row=>row.id===bumper.id).length===1,'confirmed bumper in transcript');
+    passed('Restart during prefetch / single transcript at first confirmed broadcast');
     const vote=await request('/api/line-nine',{watch:0,side:4});
     check(vote.status===400,'invalid ballot');
     for(const suffix of ['/sub','/space','/train','/vault','/sky','/library','/4','/v3'])check((await request(suffix)).ok,suffix);

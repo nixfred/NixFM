@@ -654,7 +654,16 @@ try {
       const full = join(AIRING_DIR, f);
       const [raw, st] = await Promise.all([readFile(full, 'utf8'), stat(full)]);
       const meta = JSON.parse(raw) as SegmentMeta;
-      await archiveTranscript(meta, st.mtimeMs || Date.now());
+      // The mixer prefetches into AIRING_DIR. File time can precede the actual
+      // broadcast by a whole episode. Line Nine has the confirmed mixer event.
+      if (isPolar(meta.id)) {
+        const airedAt = lineNine?.airedAt(meta.id);
+        if (airedAt != null) await archiveTranscript(meta, airedAt);
+      } else if (!lineNine) {
+        // Preserve legacy backfill outside Season 4. During Line Nine only
+        // the saved live state below can confirm a bumper or priority item.
+        await archiveTranscript(meta, st.mtimeMs || Date.now());
+      }
     } catch {}
   }
 } catch {}
@@ -842,7 +851,10 @@ try {
       ch2Listeners: 0,
     };
     recordAiringTimeline(saved.segment, current.startedAtMs);
-    if(lineNine && isPolar(saved.segment.id)) lineNine.onAir(saved.segment.id,current.startedAtMs);
+    if (lineNine && typeof saved.startedAtMs === 'number' && Number.isFinite(saved.startedAtMs) && saved.startedAtMs > 0) {
+      if (isPolar(saved.segment.id)) lineNine.onAir(saved.segment.id, current.startedAtMs);
+      await archiveTranscript(saved.segment, current.startedAtMs);
+    }
     console.log(`[server] restored airing segment: ${saved.segment.id} (${saved.segment.title})`);
   }
 } catch {}

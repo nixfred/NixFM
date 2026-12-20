@@ -136,6 +136,10 @@ export class PolarLog {
   record(serial:number,id:string,title:string,summary:string) {
     this.db.run('INSERT INTO episode VALUES(?,?,?,?,NULL)',[serial,id,title,summary]);
   }
+  airedAt(id:string):number|null {
+    const row=this.db.query('SELECT aired FROM episode WHERE id=?').get(id) as Pick<Row,'aired'>|null;
+    return row?.aired ?? null;
+  }
   onAir(id:string,ms:number) {
     this.db.run('UPDATE episode SET aired=? WHERE id=? AND aired IS NULL',[ms,id]);
   }

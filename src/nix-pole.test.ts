@@ -93,6 +93,20 @@ describe('Line Nine',()=>{
     expect(l.last(true)?.aired).toBe(200);
     expect(l.status().airedCount).toBe(1);
   }));
+  test('a restart recovers the original mixer time and leaves prefetched scenes pending',()=>isolated(async (l,dir)=>{
+    l.record(10,'live','Light','on air');
+    l.record(11,'next','Lamp','loaded');
+    l.onAir('live',1720000024000);
+    const restored=new PolarLog(dir);
+    try {
+      expect(restored.airedAt('next')).toBeNull();
+      expect(restored.airedAt('unknown')).toBeNull();
+      restored.onAir('live',1720000025000);
+      expect(restored.airedAt('live')).toBe(1720000024000);
+      restored.onAir('next',1720000076000);
+      expect(l.airedAt('next')).toBe(1720000076000);
+    } finally {restored.close()}
+  }));
   test('one replaceable ballot per network, invalid and stale votes rejected',()=>isolated(async l=>{
     expect(l.vote(0,'a',1)).toBe(true);expect(l.vote(0,'a',0)).toBe(true);
     expect(l.view('a').counts).toEqual([1,0]);expect(l.view('b').vote).toBeNull();
