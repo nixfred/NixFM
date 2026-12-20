@@ -1,11 +1,12 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   cleanDisplay,
   listStudioPronunciationOverrides,
   prepareForTts,
+  pronounceNixForSpeech,
   resetStudioOverrideCache,
   saveStudioPronunciationOverride,
   stripStageDirections,
@@ -24,7 +25,7 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
       ['tuned in live from Austin', 'tuned in on the air from Austin.'],
       ["I'm correcting it live!", "I'm correcting it in real time!"],
       ["what's happening live.", "what's happening in real time."],
-      ['NixNet runs live every day', 'Nix Net runs in real time every day.'],
+      ['NixNet runs live every day', 'Nicks Net runs in real time every day.'],
       ['Fred is live', 'Fred is on the air.'],
       ['going live now', 'going on the air now.'],
       ['live data feed and live audio streams', 'real-time data feed and real-time audio streams.'],
@@ -415,16 +416,47 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
     expect(clockLine).not.toContain('Atlantic Standard Time parsing');
   });
 
-  test('speaks NixFM.com as "Nix F M dot com" and rewrites legacy radio.nixfred.com mentions automatically', () => {
+  test('Nix sounds like Nicks across voices, while names and links stay intact on screen', () => {
+    const line = 'Fred Nix on NIX/FM at NixFM.com with @nixfred.';
+    expect(cleanDisplay(line)).toBe(line);
+    for (const voice of ['am_eric', 'cruise_tokyo_f', 'fred_elevenlabs']) {
+      for (const brand of ['NIX/FM', 'NixFM', 'Nix FM', 'Nix-FM', 'NIX F M', 'N.I.X. FM', 'Nikes FM', 'Nicks F M']) {
+        expect(prepareForTts(brand, voice)).toBe('Nicks F M.');
+      }
+      expect(prepareForTts(line, voice)).toContain('Fred Nicks on Nicks F M at Nicks F M dot com');
+      expect(prepareForTts('NIX-DEEP 1 and NixOS', voice)).toContain('Nicks O S');
+      expect(prepareForTts('nixfred.com', voice).toLowerCase()).toBe('nicks fred dot com.');
+    }
+    const other = "Nike's shoes, Nikes, Nixon, Unix, Phoenix and Nixie tubes.";
+    expect(pronounceNixForSpeech(other)).toBe(other);
+  });
+
+  test('Channel 2 voice input retains performance cues and leaves captions alone', () => {
+    expect(pronounceNixForSpeech("[excited] I'm nixfred on NIX F M!")).toBe("[excited] I'm Nicks Fred on Nicks F M!");
+    expect(pronounceNixForSpeech('radio dot nixfred dot com')).toBe('Nicks F M dot com');
+    for (const file of ['omarchy-ch2-scripts.json', 'omarchy-ch2-bsides-scripts.json']) {
+      const data = JSON.parse(readFileSync(join(import.meta.dir, '../data', file), 'utf8'));
+      for (const part of [data.opener, ...data.sweepers, ...data.tracks]) {
+        const spoken = pronounceNixForSpeech(part.ttsText);
+        expect(spoken).not.toMatch(/\bnix(?:fred|fm)?\b/i);
+        expect(pronounceNixForSpeech(spoken)).toBe(spoken);
+        expect(spoken.match(/\[[^\]]+\]/g)).toEqual(part.ttsText.match(/\[[^\]]+\]/g));
+      }
+    }
+  });
+
+  test('speaks NixFM.com as "Nicks F M dot com" and rewrites legacy radio.nixfred.com mentions automatically', () => {
     for (const voice of ['am_eric', 'stuart_bell', 'fantine', 'fred_elevenlabs']) {
       const direct = prepareForTts('Tune in at NixFM.com or review NixFM.com/space right now', voice);
-      expect(direct).toContain('Nix F M dot com');
-      expect(direct).toContain('Nix F M dot com slash space');
+      expect(direct).toContain('Nicks F M dot com');
+      expect(direct).toContain('Nicks F M dot com slash space');
+      expect(prepareForTts('Visit www.nixfm.com.', voice)).toBe('Visit Nicks F M dot com.');
+      expect(prepareForTts('nixfm.nixfred.com/4', voice)).toBe('Nicks F M dot com slash 4.');
 
       const legacy = prepareForTts('Check radio.nixfred.com and https://radio.nixfred.com/library anytime', voice);
-      expect(legacy).toContain('Nix F M dot com');
-      expect(legacy).toContain('Nix F M dot com slash library');
-      expect(legacy.toLowerCase()).not.toContain('radio dot nix fred');
+      expect(legacy).toContain('Nicks F M dot com');
+      expect(legacy).toContain('Nicks F M dot com slash library');
+      expect(legacy.toLowerCase()).not.toContain('radio dot nicks fred');
     }
     expect(cleanDisplay('Head to https://radio.nixfred.com/space or radio.nixfred.com!')).toBe(
       'Head to NixFM.com/space or NixFM.com!',

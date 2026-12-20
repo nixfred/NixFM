@@ -4,6 +4,7 @@
 # never drop active listeners. Pass --with-radio ONLY when radio.liq changed.
 # For public/ and the listener web modules listed below, use --web-only.
 # For static player changes, --public-only leaves all services running.
+# For speech normalization and the DJ voice builders, use --speech-only.
 set -euo pipefail
 
 VM_HOST="${VM_HOST:-pi@10.0.0.46}"
@@ -13,8 +14,8 @@ WITH_RADIO=0
 [[ "${1:-}" == "--with-radio" ]] && WITH_RADIO=1
 SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=accept-new)
 
-if [[ "${1:-}" == "--web-only" || "${1:-}" == "--public-only" ]]; then
-  # Check syntax, transfer source only, and leave all audio and production jobs running.
+if [[ "${1:-}" == "--web-only" || "${1:-}" == "--public-only" || "${1:-}" == "--speech-only" ]]; then
+  # Check syntax and transfer source only. Leave both broadcasters running.
   bun build --no-bundle "${ROOT_DIR}/src/server.ts" >/dev/null
   stream_starts() {
     ssh "${SSH_OPTS[@]}" "${VM_HOST}" 'curl -fsS --max-time 4 http://127.0.0.1:8000/status-json.xsl' |
@@ -23,7 +24,19 @@ if [[ "${1:-}" == "--web-only" || "${1:-}" == "--public-only" ]]; then
   }
   before="$(stream_starts)"
   echo "==> Icecast before: ${before}"
-  rsync -rczi -e "ssh ${SSH_OPTS[*]}" "${ROOT_DIR}/public/" "${VM_HOST}:${APP_DIR}/public/"
+  if [[ "$1" == "--speech-only" ]]; then
+    # The producer imports the speech rules at startup. Only the web preview
+    # and producer need to reload. Never run the paid media builders here.
+    speech=(src/{pronunciation,hex-tts,nix-station-premiere,server}.ts scripts/build-omarchy-{ch2,bsides}.ts)
+    (
+      cd "${ROOT_DIR}"
+      for file in "${speech[@]}"; do bun build --no-bundle "$file" >/dev/null; done
+      rsync -rcziR -e "ssh ${SSH_OPTS[*]}" "${speech[@]}" "${VM_HOST}:${APP_DIR}/"
+    )
+    ssh "${SSH_OPTS[@]}" "${VM_HOST}" 'sudo systemctl restart nixfm-producer nixfm-web'
+  else
+    rsync -rczi -e "ssh ${SSH_OPTS[*]}" "${ROOT_DIR}/public/" "${VM_HOST}:${APP_DIR}/public/"
+  fi
   if [[ "$1" == "--web-only" ]]; then
     # The web service imports the Channel 2 share helpers. Its broadcaster stays running.
     rsync -rczi -e "ssh ${SSH_OPTS[*]}" "${ROOT_DIR}/src/"{server,station-links,omarchy-ch2,clip-engine,iptv}.ts "${VM_HOST}:${APP_DIR}/src/"

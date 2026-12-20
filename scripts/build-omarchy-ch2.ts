@@ -16,6 +16,7 @@
 import { ElevenLabsClient } from '@elevenlabs/elevenlabs-js';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { pronounceNixForSpeech } from '../src/pronunciation.ts';
 
 const ROOT_DIR = resolve(import.meta.dir, '..');
 const OUT_DIR = process.env.CH2_OUT_DIR || '/tmp/ch2-build/out';
@@ -154,7 +155,7 @@ async function generateVoice(
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
       const response = await client.textToSpeech.convert(scripts.voiceId, {
-        text: ttsText,
+        text: pronounceNixForSpeech(ttsText),
         modelId: scripts.modelId,
         outputFormat: 'mp3_44100_192',
         voiceSettings: {

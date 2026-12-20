@@ -11,7 +11,7 @@
 // Standing rules enforced on every single line:
 //   - Fred Nix is ON BOARD IN ORBIT alongside ALL 8 human hosts; ONLY salty Larry stayed in Atlanta Mission Control.
 //   - Fred ALWAYS speaks in first person with ZERO profanity.
-//   - Station URL is ALWAYS NixFM.com (pronounced "Nix F M dot com").
+//   - Station URL is ALWAYS NixFM.com (pronounced "Nicks F M dot com").
 //   - Zero em-dashes, zero en-dashes, zero stage directions.
 
 import { FRED_VOICE_KEY } from './fred-voice.ts';

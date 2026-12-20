@@ -1139,6 +1139,20 @@ export function expandUnknownCodeIdentifiers(text: string, isElevenLabs = false)
   return s;
 }
 
+const STATION_NAME = /\b(?:nix|n[. ]+i[. ]+x\.?|nicks|nike['’]?s)\s*[-/]?\s*f\.?\s*m\b/gi;
+
+// "Nix" rhymes with "sticks". Use the familiar word "Nicks" only at the
+// speech boundary. URL expansion, the tech lexicon and "live on Nix" need
+// the original spelling first. The prerecorded DJ scripts already contain
+// performance cues and phonetics, so they use just this final step.
+export function pronounceNixForSpeech(text: string): string {
+  return text
+    .replace(/\bradio dot nixfred dot com\b/gi, 'Nicks F M dot com')
+    .replace(STATION_NAME, 'Nicks F M')
+    .replace(/\bnixfred\b/gi, 'Nicks Fred')
+    .replace(/\bnix\b/gi, 'Nicks');
+}
+
 export function prepareForTts(
   raw: string,
   voice = '',
@@ -1159,7 +1173,6 @@ export function prepareForTts(
     .replace(/[*`#>~|]/g, '')
     .replace(/\[[^\]]{1,40}\]/g, ' ')
     .replace(/[—–]/g, ', ')
-    .replace(/\bNIX(?:\s*\/\s*|\s+)FM\b/gi, 'Nix F M')
     .replace(/\bStation\s+NIX[- ]1\b/gi, 'Station Nix One')
     .replace(/\b24\/7\b/g, 'twenty four seven')
     .replace(/\bhttps?:\/\/(www\.)?/gi, '')
@@ -1167,7 +1180,9 @@ export function prepareForTts(
     .trim();
 
   // Expand EVERY URL/domain/path cleanly (short paths spoken, long news slugs trimmed to clean root domain!)
-  text = expandUrls(text);
+  // Resolve complete hosts before splitting NixFM into spoken words.
+  text = expandUrls(text.replace(/\bnixfm\.nixfred\.com\b/gi, 'NixFM.com'))
+    .replace(STATION_NAME, 'Nix F M');
 
   // Convert any remaining standalone word/path slashes like "/portfolio" -> "slash portfolio"
   text = text.replace(/(^|\s)\/([a-z0-9][a-z0-9._-]*)/gi, (_, pre: string, seg: string) => `${pre}slash ${speakPathSegment(seg)}`);
@@ -1214,7 +1229,7 @@ export function prepareForTts(
   }
   text = fixReadHomograph(text);
   text = fixTechHomographs(text);
-  return smoothBroadcastCadence(text);
+  return smoothBroadcastCadence(pronounceNixForSpeech(text));
 }
 
 export function cleanDisplay(raw: string): string {

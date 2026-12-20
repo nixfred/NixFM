@@ -20,6 +20,12 @@ import { buildLiveCruiseUndertonePrompt, isOmarchyCruiseAll200Mode } from './oma
 import { prepareForTts } from './pronunciation.ts';
 
 describe('Fred Nix Permanent Every-3-Segments ElevenLabs v4 Voice & All-200 Ship-Only Cruise Mode', () => {
+  test('the Fred fallback uses the same surname and station pronunciation as the local voice', () => {
+    expect(prepareTextForFredElevenLabs("I'm Fred Nix. You're listening to NIX/FM. Visit NixFM.com.")).toBe(
+      "I'm Fred Nicks. You're listening to Nicks F M. Visit Nicks F M dot com.",
+    );
+  });
+
   test('identifies fred_elevenlabs voice, preserves natural Live from, and detects direct questions to Fred', () => {
     expect(isFredVoice(FRED_VOICE_KEY)).toBe(true);
     expect(isFredVoice('am_eric')).toBe(false);

@@ -49,22 +49,22 @@ describe('hex-tts local GPU Qwen3-TTS routing & batching', () => {
     expect(fredLine).toContain('I think');
     expect(fredLine.toLowerCase()).toContain('omartchi');
     expect(fredLine).toContain('Wi-Fi');
-    expect(fredLine).toContain('Nix F M');
+    expect(fredLine).toContain('Nicks F M');
 
     const stuartLine = prepareTextForHexTts('Welcome to NIX/FM on the SS Omarchy!', 'stuart_bell');
     expect(stuartLine.toLowerCase()).toContain('omartchi');
-    expect(stuartLine).toContain('Nix F M');
+    expect(stuartLine).toContain('Nicks F M');
 
     // Qwen3-TTS drifts broadcast "Live on/from" to verb /lɪv/ ("live in a house"),
     // so prepareTextForHexTts MUST rewrite broadcast "live" across ALL voices (including Fred)!
     for (const voice of ['fred_elevenlabs', 'stuart_bell', 'am_eric', 'jean', 'fantine', 'cosette', 'vera']) {
       const onNix = prepareTextForHexTts('Live on NIX/FM at NixFM.com!', voice);
       expect(onNix).not.toMatch(/\blive\b/i);
-      expect(onNix).toContain('On the air with Nix F M at Nix F M dot com');
+      expect(onNix).toContain('On the air with Nicks F M at Nicks F M dot com');
 
       const fromOrbit = prepareTextForHexTts('Live from Orbit aboard Station NIX-1 on NIX FM!', voice);
       expect(fromOrbit).not.toMatch(/\blive\b/i);
-      expect(fromOrbit).toContain('On the air from Orbit aboard Station Nix One on Nix F M');
+      expect(fromOrbit).toContain('On the air from Orbit aboard Station Nicks One on Nicks F M');
 
       const verbKeep = prepareTextForHexTts('We live in Atlanta right now.', voice);
       expect(verbKeep).toMatch(/\blive in Atlanta\b/i);
@@ -77,16 +77,19 @@ describe('hex-tts local GPU Qwen3-TTS routing & batching', () => {
 
     const fakeWav = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(2048, 7)]);
     let batchRequests = 0;
+    const spoken: string[] = [];
     const srv = Bun.serve({
       port: 0,
       async fetch(req) {
         const u = new URL(req.url);
         if (u.pathname === '/speak') {
+          spoken.push((await req.json() as { text: string }).text);
           return new Response(fakeWav, { headers: { 'Content-Type': 'audio/wav' } });
         }
         if (u.pathname === '/speak-batch') {
           batchRequests += 1;
           const body = (await req.json()) as { items: Array<{ voice: string; text: string }> };
+          spoken.push(...body.items.map(item => item.text));
           return Response.json({
             ok: true,
             results: body.items.map((_, i) => ({
@@ -119,11 +122,12 @@ describe('hex-tts local GPU Qwen3-TTS routing & batching', () => {
       [
         { text: 'Welcome aboard!', voice: 'stuart_bell', outWav: out0 },
         { text: 'Local guest line!', voice: 'cruise_tokyo_f', outWav: out1 },
-        { text: 'Glad to be here!', voice: 'fred_elevenlabs', outWav: out2 },
+        { text: "I'm Fred Nix, live on NIX/FM!", voice: 'fred_elevenlabs', outWav: out2 },
       ],
       { url },
     );
     expect(batchRequests).toBe(1);
+    expect(spoken).toEqual(['Hello Nicks F M!', 'Welcome aboard!', "I'm Fred Nicks, on the air with Nicks F M!"]);
     expect(map.get(0)).toBe(4.5);
     expect(map.has(1)).toBe(false);
     expect(map.get(2)).toBe(5.5);

@@ -62,6 +62,7 @@ import { Mp3RewindRing } from './rewind-ring.ts';
 import {
   listStudioPronunciationOverrides,
   prepareForTts,
+  pronounceNixForSpeech,
   saveStudioPronunciationOverride,
   TECH_LEXICON_COUNT,
 } from './pronunciation.ts';
@@ -4872,7 +4873,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           const res = await fetch(`${ttsUrl}/speak`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text: line, voice, speed: voice === 'am_eric' ? 0.92 : 1.0, temp: 0.80 }),
+            body: JSON.stringify({ text: pronounceNixForSpeech(line), voice, speed: voice === 'am_eric' ? 0.92 : 1.0, temp: 0.80 }),
             signal: AbortSignal.timeout(45_000),
           });
           if (!res.ok) return new Response('TTS failed', { status: 502 });
