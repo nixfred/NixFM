@@ -184,7 +184,7 @@ export const SEASON_REGISTRY: Record<SeasonId, SeasonMetadata> = {
     season: 4, slug: 'polar', name: 'NIX-POLE 1', subtitle: 'Line Nine · Ross Island, Antarctica',
     codePrefix: 'PL', badgePrefix: 'S4', cycleLabel: 'Winter', wireLead: 'LINE NINE',
     blueprintPath: '/polar', blueprintTitle: 'Season 4 · Line Nine field log',
-    ogImagePath: '/v2/og-nix-pole-1.jpg', ogVersion: '20261220-p1',
+    ogImagePath: '/v2/og-nix-pole-1.jpg', ogVersion: '20261220-photo',
     ogTitleLive: '{title} | Line Nine · NIX/FM', ogTitleFallback: 'NIX/FM · Line Nine | Season 4',
     ogDescription: 'A 1978 Antarctic outpost. A tape that plays 78 seconds ahead. Larry runs the broadcast. You decide what happens next.',
     ogImageAlt: 'The last light on Ross Island, NIX-POLE 1, Antarctica',

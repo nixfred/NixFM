@@ -110,403 +110,503 @@
   "projects": [
     [
       "The shortwave dial",
-      "tune a drifting carrier using a reference tone"
+      "tune a drifting carrier using a reference tone",
+      "a backlit shortwave dial with a thin red tuning needle behind curved glass"
     ],
     [
       "The pocket recorder",
-      "separate tape hiss from a quiet consonant"
+      "separate tape hiss from a quiet consonant",
+      "a scuffed pocket tape recorder with its silver microphone clipped to a field case"
     ],
     [
       "The snow microphone",
-      "compare a windscreen with a high pass filter"
+      "compare a windscreen with a high pass filter",
+      "a frost-coated microphone windscreen against a crosswind blowing snow"
     ],
     [
       "The cable hum",
-      "find the source of a mains harmonic by ear"
+      "find the source of a mains harmonic by ear",
+      "a long coil of braided audio cable beside a worn green oscilloscope"
     ],
     [
       "The last piano key",
-      "track pitch drift with a spectrogram"
+      "track pitch drift with a spectrogram",
+      "a single removed ivory piano key lying across the exposed felt hammers"
     ],
     [
       "The wall clock",
-      "measure elapsed time through a wall clock correction"
+      "measure elapsed time through a wall clock correction",
+      "two station clocks showing different times above a galvanized door"
     ],
     [
       "The two diaries",
-      "reconcile local time and UTC at midnight"
+      "reconcile local time and UTC at midnight",
+      "two leather-bound field diaries open on a dim mess table, a pencil laid between them"
     ],
     [
       "The folded map",
-      "distinguish a missing measurement from a measured zero"
+      "distinguish a missing measurement from a measured zero",
+      "a folded coastal survey chart held open by a brass compass"
     ],
     [
       "The tape counter",
-      "estimate the length of a reel from its changing speed"
+      "estimate the length of a reel from its changing speed",
+      "a mechanical three-wheel tape counter on a black deck in macro detail"
     ],
     [
       "The tunnel echo",
-      "measure reflection delay with a hand clap"
+      "measure reflection delay with a hand clap",
+      "frost-lined arched snow tunnel with a distant work lamp reflected on the ice"
     ],
     [
       "The red desk lamp",
-      "smooth a flickering sensor without hiding an alarm"
+      "smooth a flickering sensor without hiding an alarm",
+      "a red enamel desk lamp casting a hard circle on a dark steel workbench"
     ],
     [
       "The dial lamp",
-      "trace a dim indicator to a voltage drop"
+      "trace a dim indicator to a voltage drop",
+      "a faded orange bulb recessed inside a chrome tuning dial"
     ],
     [
       "The glove switch",
-      "measure button bounce in a burst of duplicate actions"
+      "measure button bounce in a burst of duplicate actions",
+      "an oversized metal toggle on a console beside an empty wool mitten"
     ],
     [
       "The spare battery",
-      "compare measured load with a power budget"
+      "compare measured load with a power budget",
+      "a heavy green battery pack in a canvas sling next to a voltmeter"
     ],
     [
       "The silent fan",
-      "find a stalled process using a missed heartbeat"
+      "find a stalled process using a missed heartbeat",
+      "a stopped ventilation fan with frost on its metal grille"
     ],
     [
       "The heater graph",
-      "show why a thermostat needs hysteresis"
+      "show why a thermostat needs hysteresis",
+      "a thermostatic chart recorder and its thin red pen on a revolving paper drum"
     ],
     [
       "The door seal",
-      "distinguish a slow leak from sensor drift using a control"
+      "distinguish a slow leak from sensor drift using a control",
+      "a split rubber gasket on a heavy ice-crusted pressure door"
     ],
     [
       "The cold room",
-      "measure thermal lag after the door closes"
+      "measure thermal lag after the door closes",
+      "an unoccupied walk-in freezer lined with numbered steel specimen drawers"
     ],
     [
       "The long extension",
-      "locate a phantom load from before and after readings"
+      "locate a phantom load from before and after readings",
+      "an orange extension cord snaking down a snowy walkway"
     ],
     [
       "The spare fuse tin",
-      "design an inventory that survives two people taking the last part"
+      "design an inventory that survives two people taking the last part",
+      "a small open biscuit tin of glass cartridge fuses on bare pine"
     ],
     [
       "The hand crank",
-      "size a buffer for a variable source of energy"
+      "size a buffer for a variable source of energy",
+      "a folding wooden crank on an olive portable field generator"
     ],
     [
       "The generator log",
-      "compare peak demand and sustained draw"
+      "compare peak demand and sustained draw",
+      "a paper log resting against a vibrating yellow diesel generator"
     ],
     [
       "The light meter",
-      "calibrate two disagreeing instruments against one reference"
+      "calibrate two disagreeing instruments against one reference",
+      "a battered selenium light meter and its leather case on the windowsill"
     ],
     [
       "The motion lamp",
-      "avoid false triggers from blowing snow"
+      "avoid false triggers from blowing snow",
+      "a caged exterior floodlight in gusts of fine spindrift"
     ],
     [
       "The freight scale",
-      "measure a changing tare weight with a fixed test mass"
+      "measure a changing tare weight with a fixed test mass",
+      "cast iron calibration weights on a suspended brass freight scale"
     ],
     [
       "The dispatch printer",
-      "recover a stuck print job without duplicating a page"
+      "recover a stuck print job without duplicating a page",
+      "a teletype printer spilling a long paper ribbon across a black rubber floor"
     ],
     [
       "The purple carbon copy",
-      "spot the character that optical recognition missed"
+      "spot the character that optical recognition missed",
+      "a purple carbon copy smudged beside the platen of a manual typewriter"
     ],
     [
       "The torn punch card",
-      "recover a missing row from the surrounding sequence"
+      "recover a missing row from the surrounding sequence",
+      "a torn manila punch card in a stainless computer tray"
     ],
     [
       "The label maker",
-      "fit a long name without losing its distinguishing suffix"
+      "fit a long name without losing its distinguishing suffix",
+      "a rotary embossing label maker with curled black tape"
     ],
     [
       "The pencil ledger",
-      "record a correction without erasing the original"
+      "record a correction without erasing the original",
+      "a red carpenter pencil balanced across an open ruled ledger"
     ],
     [
       "The supply manifest",
-      "sort part numbers naturally instead of alphabetically"
+      "sort part numbers naturally instead of alphabetically",
+      "a clipboard with a steel clip beside a strapped wooden supply crate"
     ],
     [
       "The overnight sheet",
-      "join two logs after one station changes its date format"
+      "join two logs after one station changes its date format",
+      "two overlapping paper shift sheets beside an almost burnt out desk light"
     ],
     [
       "The silent bell",
-      "test whether an alert can reach a person wearing headphones"
+      "test whether an alert can reach a person wearing headphones",
+      "A tarnished brass mechanical alarm bell with an exposed steel striker fastened to a worn teal steel instrument panel. Cloth-wrapped cable, an amber pilot light, fine frost at the window. Place the bell camera right"
     ],
     [
       "The spare keyboard",
-      "make a Linux shortcut work with gloves on"
+      "make a Linux shortcut work with gloves on",
+      "a spare cream mechanical keyboard with tall separated keycaps and a red return key"
     ],
     [
       "The trackball",
-      "diagnose pointer acceleration on a frozen desk"
+      "diagnose pointer acceleration on a frozen desk",
+      "a heavy red trackball sunk into the aluminum surface of an instrument console"
     ],
     [
       "The old terminal",
-      "fit a text dashboard into eighty columns"
+      "fit a text dashboard into eighty columns",
+      "a rounded green phosphor CRT terminal with a beige keyboard"
     ],
     [
       "The dead pixel",
-      "make a warning understandable without color"
+      "make a warning understandable without color",
+      "a single bright dot on the dusty curved glass of a dark cathode ray screen"
     ],
     [
       "The call light",
-      "test the contrast of an amber warning in sunlight"
+      "test the contrast of an amber warning in sunlight",
+      "a brilliant amber call light on an old black telephone exchange"
     ],
     [
       "The local map",
-      "make an offline map work when tiles go missing"
+      "make an offline map work when tiles go missing",
+      "a detailed relief model of the Antarctic coast under a clear acrylic sheet"
     ],
     [
       "The dial pointer",
-      "choose a scale a tired operator can read from a doorway"
+      "choose a scale a tired operator can read from a doorway",
+      "a chrome pointer suspended over the enamel scale of a black instrument"
     ],
     [
       "The window manager",
-      "restore an Omarchy workspace after a monitor disappears"
+      "restore an Omarchy workspace after a monitor disappears",
+      "two adjacent vintage desktop terminals, one dark and one softly glowing"
     ],
     [
       "The search box",
-      "rank exact call signs above partial matches"
+      "rank exact call signs above partial matches",
+      "open drawers of an old steel card catalogue with ivory index dividers"
     ],
     [
       "The radio menu",
-      "make keyboard focus return to the control that opened it"
+      "make keyboard focus return to the control that opened it",
+      "a bank of numbered mechanical selector keys under a shortwave receiver"
     ],
     [
       "The paper manual",
-      "compress a long restart checklist into one screen"
+      "compress a long restart checklist into one screen",
+      "a thick dog-eared service manual propped open by a maroon screwdriver"
     ],
     [
       "The caption spool",
-      "align captions to a delayed stream"
+      "align captions to a delayed stream",
+      "a pale strip of punched caption tape wound tightly on a wire spool"
     ],
     [
       "The echo booth",
-      "find a monitor loop by muting one path at a time"
+      "find a monitor loop by muting one path at a time",
+      "a soundproofed empty recording booth seen through double pane glass"
     ],
     [
       "The spare headset",
-      "compare mono compatibility against a wide stereo mix"
+      "compare mono compatibility against a wide stereo mix",
+      "a rugged pair of padded headphones hung on a brass hook"
     ],
     [
       "The needle meter",
-      "show how peaks differ from perceived loudness"
+      "show how peaks differ from perceived loudness",
+      "a red VU meter needle tilted against a softly lit cream scale"
     ],
     [
       "The spare preamp",
-      "set headroom for a whisper followed by a laugh"
+      "set headroom for a whisper followed by a laugh",
+      "small glass tubes glowing inside a compact radio preamplifier"
     ],
     [
       "The tape splice",
-      "hide a click using a short crossing fade"
+      "hide a click using a short crossing fade",
+      "a diagonal silver tape splice on a strip of brown quarter-inch recording tape"
     ],
     [
       "The music cart",
-      "level two records without flattening the drums"
+      "level two records without flattening the drums",
+      "a rack of brightly colored broadcast cartridges at a radio desk"
     ],
     [
       "The scratched record",
-      "tell a repeating groove from a digital buffer loop"
+      "tell a repeating groove from a digital buffer loop",
+      "a fine scratch in a black vinyl record under a turntable stylus"
     ],
     [
       "The missing beat",
-      "spot a skipped sample in a drum pattern"
+      "spot a skipped sample in a drum pattern",
+      "a wooden mechanical metronome reflected in a black piano lid"
     ],
     [
       "The stereo pair",
-      "locate a reversed microphone by summing both channels"
+      "locate a reversed microphone by summing both channels",
+      "a pair of matching wood veneer monitor speakers in an empty listening room"
     ],
     [
       "The midnight ident",
-      "fit a station identification into a narrow break"
+      "fit a station identification into a narrow break",
+      "a vintage radio microphone in front of a red illuminated studio lamp at midnight"
     ],
     [
       "The field mixer",
-      "duck a background bed while preserving a quiet voice"
+      "duck a background bed while preserving a quiet voice",
+      "a portable mixing desk inside a rugged aluminum flight case"
     ],
     [
       "The piano bench",
-      "separate a pedal thump from the fundamental of a note"
+      "separate a pedal thump from the fundamental of a note",
+      "a worn leather piano bench and three brass pedals"
     ],
     [
       "The second chair",
-      "estimate a sound source from two microphone arrival times"
+      "estimate a sound source from two microphone arrival times",
+      "an abandoned swiveling chair behind a second desk in an empty control room"
     ],
     [
       "The rescue reel",
-      "make a working copy before touching a damaged original"
+      "make a working copy before touching a damaged original",
+      "a dented steel reel in an open circular padded transport case"
     ],
     [
       "The slow cassette",
-      "correct a warped recording with a pilot tone"
+      "correct a warped recording with a pilot tone",
+      "a worn compact cassette with its window revealing uneven tape spools"
     ],
     [
       "The teletype line",
-      "deliver a message once after a lost acknowledgement"
+      "deliver a message once after a lost acknowledgement",
+      "a brass teletype key mechanism with paper feeding up behind it"
     ],
     [
       "The satellite link",
-      "keep a call readable through a burst of packet loss"
+      "keep a call readable through a burst of packet loss",
+      "a parabolic satellite dish tilted toward the horizon above the ice shelf"
     ],
     [
       "The spare aerial",
-      "compare signal strength with useful throughput"
+      "compare signal strength with useful throughput",
+      "a spare aerial leaning against a stack of aluminum mast sections"
     ],
     [
       "The ridge repeater",
-      "measure the delay added by a second network hop"
+      "measure the delay added by a second network hop",
+      "a radio repeater perched high on a ridge above a sea of clouds"
     ],
     [
       "The frozen router",
-      "prioritize voice over a large file transfer"
+      "prioritize voice over a large file transfer",
+      "a bank of frosted network sockets beside a thick insulated data cable"
     ],
     [
       "The spare modem",
-      "test an automatic failover without losing the return route"
+      "test an automatic failover without losing the return route",
+      "a black telephone handset in a rubber-cup acoustic modem"
     ],
     [
       "The dispatch queue",
-      "prevent a long job from starving a short message"
+      "prevent a long job from starving a short message",
+      "a row of metal wire trays piled with yellow dispatch slips"
     ],
     [
       "The tiny cache",
-      "decide when a stale reading should disappear"
+      "decide when a stale reading should disappear",
+      "a green memory board fitted with tiny black chips and a gold edge connector"
     ],
     [
       "The bulletin board",
-      "keep two editors from overwriting each other"
+      "keep two editors from overwriting each other",
+      "a grid of physical brass clips holding dispatch slips and folded maps"
     ],
     [
       "The missing envelope",
-      "reconstruct the order of messages received out of sequence"
+      "reconstruct the order of messages received out of sequence",
+      "a cream airmail envelope halfway beneath a radio logbook"
     ],
     [
       "The station phone",
-      "distinguish an echo from a delayed duplicate call"
+      "distinguish an echo from a delayed duplicate call",
+      "a yellow rotary phone with a tightly coiled black cord"
     ],
     [
       "The power monitor",
-      "sample a fast spike without filling the disk"
+      "sample a fast spike without filling the disk",
+      "a large analog power meter built into a slate colored switch cabinet"
     ],
     [
       "The pressure chart",
-      "preserve local extremes while downsampling a graph"
+      "preserve local extremes while downsampling a graph",
+      "a barograph with a brass pen tracing atmospheric pressure on a revolving drum"
     ],
     [
       "The archive drive",
-      "verify a restored file against its original size and content"
+      "verify a restored file against its original size and content",
+      "a massive magnetic disk drive cabinet with a tinted inspection window"
     ],
     [
       "The spare disk",
-      "budget recording time against free bytes"
+      "budget recording time against free bytes",
+      "a removable stack of reflective disk platters in a smoked acrylic case"
     ],
     [
       "The blank directory",
-      "distinguish an empty folder from a missing mount"
+      "distinguish an empty folder from a missing mount",
+      "one empty green filing drawer pulled out in a cold records room"
     ],
     [
       "The logbook service",
-      "rotate a busy log without losing a line"
+      "rotate a busy log without losing a line",
+      "a thick black ring binder with pages of old station logs beneath a desk clock"
     ],
     [
       "The tape index",
-      "find a recording by an approximate date and a voice"
+      "find a recording by an approximate date and a voice",
+      "a row of index cards sticking out of gray reel boxes"
     ],
     [
       "The courier bag",
-      "move a bulky file in resumable pieces"
+      "move a bulky file in resumable pieces",
+      "a weathered orange canvas courier satchel on a snow-dusted crate"
     ],
     [
       "The split archive",
-      "reassemble a session from overlapping recordings"
+      "reassemble a session from overlapping recordings",
+      "two separated halves of a reel collection divided by a red metal bookend"
     ],
     [
       "The task board",
-      "expose a hidden dependency between two startup jobs"
+      "expose a hidden dependency between two startup jobs",
+      "colored work tickets slotted into rails on a steel dispatch panel"
     ],
     [
       "The first terminal",
-      "inspect a slow Linux boot with a timeline"
+      "inspect a slow Linux boot with a timeline",
+      "a solitary pale ivory computer terminal at the entrance to an empty machine hall"
     ],
     [
       "The clock job",
-      "avoid sending the same scheduled message twice"
+      "avoid sending the same scheduled message twice",
+      "a brass clockwork timer with exposed cogs above a row of switches"
     ],
     [
       "The failing daemon",
-      "add a bounded delay between service restarts"
+      "add a bounded delay between service restarts",
+      "a trip relay with a red fault light among dark indicator bulbs"
     ],
     [
       "The rescue console",
-      "recover the last working configuration by version"
+      "recover the last working configuration by version",
+      "an emergency radio console with an orange guarded reset button"
     ],
     [
       "The old package",
-      "test an upgrade in isolation before switching a workstation"
+      "test an upgrade in isolation before switching a workstation",
+      "a twine-tied brown parcel beside a dismantled computer chassis"
     ],
     [
       "The overnight batch",
-      "cap background CPU usage during a recording"
+      "cap background CPU usage during a recording",
+      "stacks of punched cards on a metal cart waiting beside a mainframe"
     ],
     [
       "The busy workstation",
-      "locate memory pressure before blaming the processor"
+      "locate memory pressure before blaming the processor",
+      "a long radio workbench crowded with meters, cables and oscilloscopes"
     ],
     [
       "The shared accelerator",
-      "measure queue time separately from model runtime"
+      "measure queue time separately from model runtime",
+      "parallel rows of black finned heat sinks inside a vintage computing cabinet"
     ],
     [
       "The speech engine",
-      "catch a swapped vowel with a minimal pair"
+      "catch a swapped vowel with a minimal pair",
+      "a studio condenser microphone and a green oscilloscope trace"
     ],
     [
       "The voice archive",
-      "check a transcript against the speaker and timestamp"
+      "check a transcript against the speaker and timestamp",
+      "shelves full of old magnetic voice tape in circular aluminum tins"
     ],
     [
       "The model card",
-      "compare two local speech models on the same ten words"
+      "compare two local speech models on the same ten words",
+      "a small electronic voice synthesizer card beside a matching spare on an antistatic mat"
     ],
     [
       "The mislabeled tape",
-      "measure false matches in an audio search"
+      "measure false matches in an audio search",
+      "a blank adhesive label curling off a cracked blue tape cassette"
     ],
     [
       "The station notebook",
-      "trace a generated claim back to a dated entry"
+      "trace a generated claim back to a dated entry",
+      "a black spiral field notebook curled from humidity on a timber bench"
     ],
     [
       "The quiet channel",
-      "tell silence from a failed microphone"
+      "tell silence from a failed microphone",
+      "a dark mixing console with a single lowered volume fader"
     ],
     [
       "The word list",
-      "protect a surname while expanding a technical acronym"
+      "protect a surname while expanding a technical acronym",
+      "a stack of yellow phonetic flash cards beside a desk microphone"
     ],
     [
       "The weather reader",
-      "reject an old observation without guessing new conditions"
+      "reject an old observation without guessing new conditions",
+      "an ice-encrusted anemometer on a weather mast above the snowfield"
     ],
     [
       "The listener desk",
-      "count a changed vote without double counting the voter"
+      "count a changed vote without double counting the voter",
+      "an empty operator desk with a bakelite intercom and a row of steel switches"
     ],
     [
       "The spare receiver",
-      "compare a browser buffer with the live broadcast clock"
+      "compare a browser buffer with the live broadcast clock",
+      "a silver portable field receiver and collapsible antenna on a deep window sill"
     ],
     [
       "The final patch cord",
-      "prove a repair by repeating the original failure test"
+      "prove a repair by repeating the original failure test",
+      "a single vivid red patch cord joining two sockets in a field switchboard"
     ]
   ]
 }

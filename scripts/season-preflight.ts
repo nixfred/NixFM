@@ -297,7 +297,7 @@ async function polarPreflight(opts:PreflightOpts) {
       ...(data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{})});
     const startPreview=async()=>{
       const srv=Bun.spawn([process.execPath,'src/server.ts'],{cwd:root,env:{...process.env,
-        NIXFM_ACTIVE_SEASON:'4',NIXFM_STATE_DIR:stateDir,NIXFM_PORT:String(port),BIND_HOST:'127.0.0.1',
+        NIXFM_ACTIVE_SEASON:'4',NIXFM_STATE_DIR:stateDir,NIXFM_PORT:String(port),BIND_HOST:'127.0.0.1',NIXFM_STREAM_DELAY_MS:'0',
         ICECAST_URL:'http://127.0.0.1:1',HEX_METRICS_URL:'http://127.0.0.1:1',OLLAMA_URL:'http://127.0.0.1:1'},
         stdout:'ignore',stderr:'inherit'});
       close=async()=>{srv.kill();await srv.exited;close=undefined};
@@ -316,6 +316,7 @@ async function polarPreflight(opts:PreflightOpts) {
     await writeFile(join(folder,'line-nine.mp3'),special);
     const partial=await fetch(base+'/polar/opening.mp3',{headers:{Range:'bytes=512-1535'}});
     check(partial.status===206&&Buffer.from(await partial.arrayBuffer()).equals(special.subarray(512,1536)),'opening seek');
+    const photos=new Set<string>();
     const cues:SegmentMeta[]=[];
     let duration=0, turns=0;
     const ids:string[]=[];
@@ -337,7 +338,11 @@ async function polarPreflight(opts:PreflightOpts) {
       check(score.length===meta.lines.length && meta.lines.every((line,j)=>line.text===score[j] &&
         line.startSec>=0 && line.startSec<line.endSec && line.endSec<=sec+.1 &&
         (j===0||line.startSec>=meta.lines[j-1]!.endSec)),ep.code+' script / timing');
-      check(meta.artUrl?.startsWith('/art/') && (await request(meta.artUrl!)).ok,ep.code+' cover');
+      check(meta.artUrl?.startsWith('/art/'),ep.code+' photo path');
+      const cover=await request(meta.artUrl!);
+      const pixels=Buffer.from(await cover.arrayBuffer());
+      check(cover.ok && pixels.length>4096 && pixels.readUInt16BE(0)===0xffd8,ep.code+' JPEG');
+      photos.add(new Bun.CryptoHasher('sha256').update(pixels).digest('hex'));
       const clip=await request('/clips/clip-'+meta.id+'.mp3');
       check(clip.ok&&Buffer.from(await clip.arrayBuffer()).equals(await readFile(master)),ep.code+' replay');
       ids.push(meta.id);duration+=sec;turns+=score.length;
@@ -348,6 +353,7 @@ async function polarPreflight(opts:PreflightOpts) {
     check(Math.abs(cues[2]!.lines[7]!.startSec-cues[2]!.lines[2]!.startSec-78)<.002,'pocket watch');
     const cutSec=await probeDuration(join(bank,'line-nine.mp3'));
     check(Math.abs(duration-cutSec)<.75,'uninterrupted master length');
+    check(photos.size===11,'distinct photographs for all chapters');
     passed('Both predictions timed at 78 seconds / full replay seeks / '+cutSec.toFixed(1)+' seconds');
     passed(turns+' turns / '+duration.toFixed(2)+' seconds / 11 lossless replay copies');
     check(log.status().airedCount===0,'production is not air time');
@@ -381,6 +387,9 @@ async function polarPreflight(opts:PreflightOpts) {
     check((await request('/internal/on-air',{id:bumper.id})).ok,'confirmed bumper');
     check((await transcripts()).filter(row=>row.id===bumper.id).length===1,'confirmed bumper in transcript');
     passed('Restart during prefetch / single transcript at first confirmed broadcast');
+    const photoId=ids[3]!;
+    check((await (await request('/internal/next')).text()).includes(photoId),'next episode for photograph check');
+    check((await request('/internal/on-air',{id:photoId})).ok,'photograph test on air');
     const vote=await request('/api/line-nine',{watch:0,side:4});
     check(vote.status===400,'invalid ballot');
     for(const suffix of ['/sub','/space','/train','/vault','/sky','/library','/4','/v3'])check((await request(suffix)).ok,suffix);
@@ -396,6 +405,7 @@ with sync_playwright() as pw:
     p.on('pageerror',lambda err:errors.append(str(err)))
     p.goto(base+"/polar")
     p.wait_for_selector(".option:enabled")
+    p.wait_for_function("document.querySelector('#scene').style.backgroundImage.includes('polar-pl-0003-')")
     for w,h in [(1600,1000),(1920,1080),(1024,768),(834,700),(844,390),(390,844),(375,743),(320,568)]:
         p.set_viewport_size({"width":w,"height":h})
         p.wait_for_timeout(60)
@@ -420,7 +430,17 @@ with sync_playwright() as pw:
     p.set_viewport_size({"width":1366,"height":768})
     p.goto(base+"/",wait_until="domcontentloaded")
     p.wait_for_selector('#seasonProgressBadge[href="/polar"]')
+    p.wait_for_function("()=>{const img=document.querySelector('#programArt');return img.naturalWidth>900 && img.src.includes('polar-pl-0003-')}")
     p.screenshot(path=folder+"/player.jpg",quality=87)
+    # Replace just the private preview's image as a slow renderer would.
+    from pathlib import Path
+    art=Path(folder)/'art'
+    original=p.locator('#programArt').get_attribute('src')
+    temp=art/'ready.tmp'
+    temp.write_bytes(next(art.glob('*-polar-nd-final-*.jpg')).read_bytes())
+    temp.replace(next(art.glob('*-polar-pl-0003-*.jpg')))
+    p.wait_for_function("""old=>{const i=document.querySelector('#programArt');return i.getAttribute('src')!==old &&
+        i.src.includes('polar-pl-0003-') && i.complete && i.naturalWidth===1200}""",arg=original,timeout=10000)
     assert not errors,errors
     for name in ["v3","train","vault","sky","sub","space"]:
         p.goto(base+"/"+name,wait_until="domcontentloaded")
@@ -435,6 +455,7 @@ with sync_playwright() as pw:
     b.close()
 `,base,stateDir],45000);
     if(browser.code) throw Error(browser.stderr.slice(0,400)+' / '+browser.stderr.slice(-400));
+    passed('11 distinct photographs / open browser picked up late photo for the same episode');
     check(log.resolve(11)?.choice===1,'listener vote');
     check((await request('/api/line-nine',{watch:0,side:0})).status===409,'stale ballot');
     passed('Eight viewports / listener changes / stale ballots / three Season 5 destinations');

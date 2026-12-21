@@ -92,7 +92,8 @@ import {
   getActiveSeasonNumber,
   type SeasonPollOptionSpec,
 } from './season-engine.ts';
-import { PolarLog, POLAR_ARCS, POLAR_MODULES, POLAR_SECTORS, isPolar } from './polar-log.ts';
+import { PolarLog, POLAR_ARCS, POLAR_MODULES, POLAR_SECTORS, isPolar, polarEpisode } from './polar-log.ts';
+import { polarPhotoUrl, reservePhoto } from './polar-photos.ts';
 import {
   canonicalBumperTrackKey,
   interleaveBumperTracks,
@@ -3628,7 +3629,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
                 sourceUrl: stationLink(heardSeg.sourceUrl),
                 sourceLabel: heardSeg.sourceLabel,
                 durationSec: heardSeg.durationSec,
-                artUrl: heardSeg.artUrl || null,
+                artUrl: isPolar(heardSeg.id) ? await polarPhotoUrl(ART_DIR, heardSeg.id) : heardSeg.artUrl || null,
                 artRenderSec: heardSeg.artRenderSec || null,
                 artModel: heardSeg.artModel || null,
                 artStamp: heardSeg.artStamp || null,
@@ -3682,7 +3683,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
                 subtitle: seg.subtitle,
                 durationSec: seg.durationSec,
                 sourceUrl: stationLink(seg.sourceUrl),
-                artUrl: seg.artUrl ? `${publicOrigin}${seg.artUrl}` : `${publicOrigin}/v2/studio-hero-default.jpg`,
+                artUrl: publicOrigin + (isPolar(seg.id) ? await polarPhotoUrl(ART_DIR, seg.id) : seg.artUrl || '/v2/studio-hero-default.jpg'),
                 hosts: (seg.hosts || []).map((h) => h.name),
                 verifiedFred: Boolean(seg.verifiedFred),
               }
@@ -3888,7 +3889,9 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         if(!lineNine.vote(body.watch!,voter,body.side))
           return Response.json({ok:false,error:'The watch changed. Please choose again.'},{status:409,headers});
       }
-      return Response.json({ok:true,field:lineNine.status(),ballot:lineNine.view(voter)},{headers});
+      const field = lineNine.status();
+      const photo = field.lastEpisodeId ? await polarPhotoUrl(ART_DIR, field.lastEpisodeId) : null;
+      return Response.json({ok:true,field,photo,ballot:lineNine.view(voter)},{headers});
     }
 
     if (path === '/api/season-poll' && req.method === 'GET') {
@@ -4963,11 +4966,25 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       const inState = stateArtPath ? await stat(stateArtPath).then((s) => s.size > 4096).catch(() => false) : false;
       const inPublic = !inState && publicArtPath ? await stat(publicArtPath).then((s) => s.size > 4096).catch(() => false) : false;
       const exists = inState || inPublic;
-      const target = inState ? stateArtPath : inPublic ? publicArtPath : join(PUBLIC_DIR, 'v2', 'studio-hero-default.jpg');
+      const polar = isPolar(segId);
+      let fallback = '/v2/studio-hero-default.jpg';
+      if (polar && !exists) {
+        // The rotating art cache is bounded. Resolve older recordings by
+        // confirmed broadcast order, even after their original JPEG ages out.
+        const serial = lineNine?.serialFor(segId);
+        if (serial != null) {
+          fallback = polarEpisode(serial).object === 'The silent bell'
+            ? '/v2/polar-photos/bell.jpg' : reservePhoto(serial);
+        } else {
+          const number = Number(/-pl-(\d{4})-/.exec(segId)?.[1] || 0);
+          fallback = reservePhoto(number);
+        }
+      }
+      const target = inState ? stateArtPath : inPublic ? publicArtPath : join(PUBLIC_DIR, fallback);
       return new Response(Bun.file(target), {
         headers: {
           'Content-Type': 'image/jpeg',
-          'Cache-Control': exists ? 'public, max-age=86400' : 'public, max-age=300',
+          'Cache-Control': polar ? 'public, no-cache' : exists ? 'public, max-age=86400' : 'public, max-age=300',
           'Access-Control-Allow-Origin': '*',
         },
       });

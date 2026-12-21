@@ -53,7 +53,7 @@ export function polarEpisode(serial:number) {
   // strands of the current act instead of talking about one clue for hours.
   const project = (Math.max(n,1)-1+beat*29)%100;
   const clue = arc[2+(project+beat)%4]!;
-  const [object, task] = catalogue.projects[project]!;
+  const [object, task, photo] = catalogue.projects[project]!;
   const section = catalogue.stations[(n+act+beat+spin)%6]!;
   const test = challenges[(project*7+beat*13+spin*19)%challenges.length]!;
   const premiere = POLAR_OPENING[n];
@@ -61,7 +61,7 @@ export function polarEpisode(serial:number) {
     serial, pos, n, code:polarCode(n), cycle:spin+1, arc:arc[0]!, mission:arc[1]!, clue, section, test,
     title:premiere?.title ?? (beat%2 ? clue+' / '+object : object+' / '+clue),
     hook:premiere?.scene ?? ('Use '+clue.toLowerCase()+' to '+task+'. Constraint: '+test+'.'),
-    task:task!, object:object!, beat,
+    task:task!, object:object!, beat, photo:premiere?.scene ?? photo!,
     reveal:pos%100===0 && pos>0,
   };
 }
@@ -135,6 +135,10 @@ export class PolarLog {
   }
   record(serial:number,id:string,title:string,summary:string) {
     this.db.run('INSERT INTO episode VALUES(?,?,?,?,NULL)',[serial,id,title,summary]);
+  }
+  serialFor(id:string):number|null {
+    const row=this.db.query('SELECT serial FROM episode WHERE id=?').get(id) as Pick<Row,'serial'>|null;
+    return row?.serial ?? null;
   }
   airedAt(id:string):number|null {
     const row=this.db.query('SELECT aired FROM episode WHERE id=?').get(id) as Pick<Row,'aired'>|null;

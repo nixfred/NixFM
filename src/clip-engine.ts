@@ -8,6 +8,7 @@ import { copyFile, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 
 import { dirname, join } from 'node:path';
 import { publicOrigin as stationOrigin, stationLink } from './station-links.ts';
 import { isPolar } from './polar-log.ts';
+import { polarPhotoUrl } from './polar-photos.ts';
 import { lookupGitHubOwnerXHandle } from './dev-bait.ts';
 import type { HostInfo, SegmentMeta, TranscriptLine } from './producer.ts';
 import { isSafePublicHttpUrl, parseGitHubRepoUrl } from './source-art.ts';
@@ -143,6 +144,7 @@ export class ClipEngine {
       if (mp3Stat.size < 2000) return null;
       const rec = JSON.parse(raw) as ClipRecord;
       rec.mp3Path = mp3Path;
+      if (isPolar(rec.segmentId)) rec.artUrl = await polarPhotoUrl(join(this.cfg.stateDir, 'art'), rec.segmentId);
       return rec;
     } catch {
       return null;

@@ -5,6 +5,7 @@ import type { SegmentMeta } from './producer.ts';
 import { POLAR_CAST, POLAR_OPENING, type PolarCue, type PolarHost, type PolarItem, type PolarScript } from './nix-pole-premiere.ts';
 import { polarSpoken, renderPolarMaster } from './polar-audio.ts';
 import { PolarLog, polarEpisode, weatherLine, type Weather, type Decision } from './polar-log.ts';
+import { PolarPhotos } from './polar-photos.ts';
 
 export const POLAR_CANON = 'NIX/FM Season Four, Line Nine. Fred handed Larry full creative control of this show. Fred and all eight human hosts now live at NIX-POLE 1, a fictional 1978 research station on Ross Island, Antarctica. Only Larry is stuck at the remote relay hut on the ridge. His return signal is mixed automatically. No other settings. Station address NixFM.com.';
 const GRUDGES = [
@@ -122,38 +123,7 @@ export async function finishPolarHandoff(log:PolarLog,deps:NixDeepDeps) {
     await rename(source,join(deps.queueDir,row.id+'.'+ext)).catch(e=>{ if(e.code!=='ENOENT') throw e; });
   }
 }
-// Never stall audio for an illustration. A single speculative job paints the
-// next story while this one airs. A missed frame gets a print of its own sound.
-let painting = false;
-function prepaint(serial:number,deps:NixDeepDeps) {
-  if (painting) return;
-  const ep = polarEpisode(serial);
-  painting = true;
-  void deps.artEngine.generateSegmentArt({
-    segmentId:'proof-polar-'+ep.code.toLowerCase(),kind:'polar',title:ep.title,
-    topicSummary:ep.section+', '+ep.object+', '+ep.clue,
-  }).catch(e=>console.warn('[polar] scene',String(e))).finally(()=>{painting=false});
-}
-
-async function episodeCover(deps:NixDeepDeps,id:string,code:string,source:string,mp3:string) {
-  const output=join(deps.stateDir,'art',id+'.jpg');
-  const url='/art/'+id+'.jpg';
-  try {
-    await mkdir(join(deps.stateDir,'art'),{recursive:true});
-    if ((await stat(source).catch(()=>null))?.isFile()) {
-      await copyFile(source,output);
-      return url;
-    }
-    const poster=join(import.meta.dir,'../public/v2/line-nine-still.jpg');
-    const stripes='[1:a]aformat=channel_layouts=mono,showwavespic=s=372x74:colors=0x9fe8d9:scale=sqrt[sound]';
-    const label='drawtext=font=monospace:fontsize=33:fontcolor=0xff985d:text='+code+':x=110:y=181';
-    const result=await deps.runCmd(['ffmpeg','-nostdin','-v','error','-filter_complex_threads','1','-i',poster,
-      '-i',mp3,'-filter_complex',stripes+';[0:v][sound]overlay=110:215,'+label,'-frames:v','1','-q:v','3',output]);
-    if(!result.code)return url;
-    console.warn('[polar] cover',result.stderr.slice(-160));
-  }catch(e){console.warn('[polar] cover',String(e))}
-  return '/v2/og-nix-pole-1.jpg';
-}
+const photos = new PolarPhotos();
 
 export async function buildPolarSegment(seq:number,log:PolarLog,deps:NixDeepDeps,queuedTalks=0):Promise<SegmentMeta>{
   await finishPolarHandoff(log,deps);
@@ -162,29 +132,32 @@ export async function buildPolarSegment(seq:number,log:PolarLog,deps:NixDeepDeps
   const id=String(seq).padStart(6,'0')+'-polar-'+ep.code.toLowerCase()+'-'+Date.now();
   const work=join(deps.stateDir,HOLD);
   await mkdir(work,{recursive:true});
-  const weather=await log.refresh();
-  const script=await writePolarScript(serial,log,weather,deps.ollamaChat);
   const taped=serial<POLAR_OPENING.length;
   const stage=join(deps.stateDir,'polar-opening','stage-'+ep.code.toLowerCase());
-  const fallback='/v2/og-nix-pole-1.jpg';
-  const frame=()=>episodeCover(deps,id,ep.code,taped?stage+'.jpg':
-    join(deps.stateDir,'art','proof-polar-'+ep.code.toLowerCase()+'.jpg'),join(work,id+'.mp3'));
+  const dir=join(deps.stateDir,'art');
+  const artUrl=await photos.prepare(dir,id,ep,taped?stage+'.jpg':undefined);
+  const job={id,dir,episode:ep,engine:deps.artEngine};
+  // Use the lead time of the audio queue. When short on music and speech,
+  // let the recording reach the mixer queue before starting GPU work.
+  if(!taped && queuedTalks>=2) void photos.request(job);
+  const weather=await log.refresh();
+  const script=await writePolarScript(serial,log,weather,deps.ollamaChat);
   let meta:SegmentMeta;
   const audioPath=join(deps.queueDir,id+'.mp3');
   if(taped && await stat(stage+'.mp3').catch(()=>null)){
     const master=JSON.parse(await readFile(stage+'.json','utf8')) as SegmentMeta;
     if(master.title!==script.title || master.lines.length!==script.items.filter(t=>'host' in t).length) throw Error('Wrong premiere master '+ep.code);
     await copyFile(stage+'.mp3',join(work,id+'.mp3'));
-    meta={...master,seq,id,audioPath,artUrl:await frame()};
+    meta={...master,seq,id,audioPath,artUrl};
   } else {
-    const audio=await renderPolarMaster(deps,script,id,seq,ep.code,work,fallback,weather?.windKt);
-    meta={...audio,audioPath,artUrl:await frame()};
+    const audio=await renderPolarMaster(deps,script,id,seq,ep.code,work,artUrl,weather?.windKt);
+    meta={...audio,audioPath,artUrl};
   }
   await writeFile(join(work,id+'.json'),JSON.stringify(meta,null,2));
   const hook=meta.lines.slice(-2).map(l=>l.text).join(' ').slice(-225);
   log.record(serial,id,meta.title,hook);
   await finishPolarHandoff(log,deps);
-  if(!taped && queuedTalks>=2)prepaint(serial+1,deps);
+  if(!taped && queuedTalks<2) void photos.request(job);
   if(taped && deps.autoSaveToLibrary){
     const saved=await deps.autoSaveToLibrary(id).catch(()=>false);
     if(!saved)console.warn('[polar] library save deferred until air',id);

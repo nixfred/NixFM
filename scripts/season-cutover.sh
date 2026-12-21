@@ -29,9 +29,8 @@ if [[ "$SEASON" == 4 ]]; then
   [[ "$(grep -Evc '^[a-f0-9]{64}  (line-nine\.mp3|stage-(nd-final|pl-00(0[1-9]|10))\.(json|mp3|jpg))$' "$proof.sha256" || :)" == 0 ]]
   release=(
     data/nix-pole.json
-    public/v2/line-nine-still.jpg
+    public/v2/polar-photos/*.jpg
     public/v2/line-nine.html
-    public/v2/line-nine.svg
     public/v2/new.html
     public/v2/og-nix-pole-1.jpg
     public/v2/sky.html
@@ -45,6 +44,7 @@ if [[ "$SEASON" == 4 ]]; then
     src/nix-pole.ts
     src/polar-audio.ts
     src/polar-log.ts
+    src/polar-photos.ts
     src/producer.ts
     src/season-engine.ts
     src/segment-art.ts

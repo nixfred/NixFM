@@ -32,6 +32,7 @@ export interface SegmentArtRequest {
   topicSummary?: string;
   sourceUrl?: string;
   landmarkName?: string;
+  format?: 'social' | 'broadcast';
   hosts?: string[];
   kind?: 'talk' | 'street' | 'qa' | 'takeover' | 'deepdive' | 'larry' | 'cruise' | 'station' | 'sub' | 'polar';
 }
@@ -283,30 +284,34 @@ export function pickSubmarineCameraShot(segmentId: string): { id: string; scene:
   return SUBMARINE_CAMERA_SHOTS[Math.abs(h) % SUBMARINE_CAMERA_SHOTS.length]!;
 }
 
+// Camera direction varies independently of the object. Never swap a story's
+// subject for a stock scene just because its episode number wraps around.
 export const POLAR_SHOTS = [
-  'Exterior, wide low angle. A solitary burnt-orange Antarctic station on stilts, warm windows below a radio tower. Wind scours blue ice at dusk. Place the hut at right.',
-  'Close still life. A chipped scarlet enamel mug steams in a shaft of winter light against a frozen porthole.',
-  'Straight overhead, two brass stopwatches on an open field journal in pools of desk light.',
-  'Telephoto, nine cables converge in a trench of electric blue ice beneath an Antarctic relay mast.',
-  'Intimate side view, empty chair and yellow upright piano, dust in the light of a single tungsten bulb.',
-  'Macro shot of an amber lamp on a bakelite switchboard with eight fabric jumpers and a single empty jack.',
-  'Vanishing point down an industrial generator hall, orange conduit and deep indigo shadows.',
-  'Vertical view of a topographic chart and an ice core on a mint green light table.',
-  'Low view through the spinning spools of an amber reel to reel tape machine.',
-  'Cinematic insert, a continuous roll of perforated paper curls from a 1978 olive minicomputer.',
-  'Through a round ice rimmed window, a single golden light glows in the distance across snow at blue hour.',
-  'High aerial view of a tiny vermilion snow tractor and two tracks crossing the vast white expanse of Antarctica.',
-  'Full frame close-up of frost on a pair of field headphones, blue enamel panels in the background.',
-  'Symmetrical view into a snow tunnel, a steel door ajar reveals a thin vertical line of warm light.',
-  'Worms eye beneath a huge copper receiving dish and ice crystals drifting against a cobalt sky.',
-  'Wide from the ridge, a tiny row of ochre huts under an immense polar sky and blowing spindrift.',
+  'Wide environmental shot, low skylight on wind-scoured snow.',
+  'Tight still life, frost catching a shaft of winter sunlight.',
+  'Straight overhead, the pool of a tungsten task light.',
+  'Oblique side view, late sun skimming worn surfaces.',
+  'From the open doorway, shallow focus and a single amber light.',
+  'Extreme close-up of weathered materials and fine mechanical detail.',
+  'Level shot down the long axis, soft daylight and deep shadows.',
+  'Three-quarter view from above, crisp winter morning.',
+  'Low viewpoint, a blurred edge of equipment in the foreground.',
+  'Medium close-up, bounced light from an overcast sky.',
+  'View through a frost-rimmed window at blue hour.',
+  'Slightly elevated view, natural midday light, broad depth of field.',
+  'Tight profile, hard rim light and quiet dark background.',
+  'Eye-level composition, side lighting just before dusk.',
+  'Low angle, raking light reveals minute scratches and condensation.',
+  'Off-center framing, blue reflected snow light and one practical bulb.',
 ] as const;
-const POLAR_STYLE = '1978 Antarctic research outpost, tactile documentary photograph, deep petrol blues, tungsten and safety orange, analog film grain, cinematic 16:9 frame, no people, no lettering, no watermarks';
+const POLAR_STYLE = 'Unretouched 35mm documentary photograph at a 1978 Antarctic research outpost. Real materials, subtle film grain, natural colors, fine detail. Empty scene, no people, no lettering, no watermarks.';
 export function polarPrompt(req:SegmentArtRequest) {
-  const hit = /polar-pl-(\d{4})/.exec(req.segmentId);
-  const angle = hit ? Number(hit[1]) : Number.parseInt(req.segmentId,10)||0;
-  const scene = (req.topicSummary || '').slice(0,140);
-  return POLAR_SHOTS[angle%16]+' '+scene+' '+POLAR_STYLE;
+  const episode = /polar-pl-(\d{4})/.exec(req.segmentId);
+  let hash = 0;
+  for (const ch of req.segmentId) hash = (Math.imul(hash, 31) + ch.charCodeAt(0)) >>> 0;
+  const subject = req.topicSummary || (episode?.[1] === '0001' ? 'Red enamel mug at a frosted window' : req.title);
+  const scene = HUMAN_LEAK_RE.test(subject) ? 'An unattended shortwave receiver and ice crystals' : subject;
+  return 'Photograph of ' + scene.slice(0,240) + '. ' + POLAR_SHOTS[hash % POLAR_SHOTS.length] + ' ' + POLAR_STYLE;
 }
 
 export function activeArtStyleSuffix(env: Record<string, string | undefined> = process.env): string {
@@ -820,7 +825,10 @@ export class SegmentArtEngine {
       for (let attempt = 1; attempt <= 2; attempt++) {
         const seed = Math.floor(Math.random() * 2_000_000_000) + 1;
         // On retry after a corrupted frame, vary negative prompt slightly to bypass any stale embed cache entry
-        const negPrompt = attempt === 1 ? NEGATIVE_PROMPT : `${NEGATIVE_PROMPT}, vertical stripes, color bars, glitch bars`;
+        const negative = req.kind === 'polar' || getActiveSeasonNumber() === 4
+          ? `${NEGATIVE_PROMPT}, cartoon, illustration, animation, drawing, flat vector, painting, 3d render, video game, neon, waveform, logo, typography`
+          : NEGATIVE_PROMPT;
+        const negPrompt = attempt === 1 ? negative : `${negative}, vertical stripes, color bars, glitch bars`;
         const payload = {
           data: [
             MOSS_MODEL,
@@ -909,11 +917,12 @@ export class SegmentArtEngine {
       const stagedJpg = join(workDir, `${safeId}.jpg`);
       const finalJpg = join(this.artDir, `${safeId}.jpg`);
 
-      // Clean full-bleed Lanczos 1024x576 studio artwork — aspect-preserving crop, zero distortion, zero baked-in metadata!
+      // Keep the studio and social crops separate, both from the original render.
+      const crop = req.format === 'social' ? '1200:630' : '1024:576';
       const { code, stderr } = await runCmd([
         'ffmpeg', '-y', '-v', 'error',
         '-i', rawPng,
-        '-vf', 'scale=1024:576:force_original_aspect_ratio=increase:flags=lanczos,crop=1024:576',
+        '-vf', `scale=${crop}:force_original_aspect_ratio=increase:flags=lanczos,crop=${crop}`,
         '-frames:v', '1',
         '-q:v', '2',
         stagedJpg,

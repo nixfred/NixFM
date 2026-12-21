@@ -8,6 +8,7 @@ import {polarSpoken,polarSound} from './polar-audio.ts';
 import {POLAR_CAST,POLAR_OPENING,CUES} from './nix-pole-premiere.ts';
 import {writePolarScript,finishPolarHandoff} from './nix-pole.ts';
 import {POLAR_ARCS,POLAR_MODULES,POLAR_SECTORS,PolarLog,polarEpisode,parseWeather,weatherLine} from './polar-log.ts';
+import {PolarPhotos,polarPhotoUrl,reservePhoto} from './polar-photos.ts';
 import {polarPrompt,POLAR_SHOTS,shouldScrapeSourceArt} from './segment-art.ts';
 import {planArchiveMp4Jobs} from '../scripts/nixfm-render-archive-mp4s.ts';
 import type {NixDeepDeps} from './nix-deep.ts';
@@ -84,6 +85,73 @@ describe('Line Nine',()=>{
     expect(prompt).toContain('enamel mug');
     expect(shouldScrapeSourceArt({sourceUrl:'https://example.org',kind:'talk'},env)).toBe(false);
   });
+  test('every object directs its own photograph, independently of camera angle',()=>{
+    const scenes=Array.from({length:100},(_,i)=>polarEpisode(101+i));
+    expect(new Set(scenes.map(ep=>ep.photo)).size).toBe(100);
+    for(const ep of scenes) {
+      const text=polarPrompt({segmentId:'frame-polar-'+ep.code.toLowerCase()+'-123',title:ep.title,topicSummary:ep.photo,kind:'polar'});
+      expect(text).toContain(ep.photo);
+      expect(text).toContain('35mm documentary photograph');
+      expect(text).not.toMatch(/illustration|vector|cartoon|waveform/i);
+    }
+    const bell=polarEpisode(203);
+    expect(bell.code).toBe('PL-0275');
+    expect(bell.photo).toContain('brass mechanical alarm bell');
+    expect(bell.photo).not.toMatch(/trench/);
+  });
+  test('48 different local photographs, including across the rotation boundary',async()=>{
+    const paths=Array.from({length:48},(_,i)=>reservePhoto(i+11));
+    expect(new Set(paths).size).toBe(48);
+    const fingerprints=new Set<string>();
+    for(const file of paths){
+      const bytes=await readFile(join(import.meta.dir,'../public',file));
+      expect(bytes.byteLength).toBeGreaterThan(4096);
+      expect(bytes.readUInt16BE()).toBe(0xffd8);
+      fingerprints.add(new Bun.CryptoHasher('sha256').update(bytes).digest('hex'));
+    }
+    expect(fingerprints.size).toBe(48);
+    for(let serial=1;serial<=7990;serial++){
+      expect(reservePhoto(serial)).not.toBe(reservePhoto(serial-1));
+    }
+  });
+  test('a slow photo updates only its own recording, identical results keep the reserve',()=>isolated(async (_,dir)=>{
+    const photos=new PolarPhotos();
+    const gate=Promise.withResolvers<void>();
+    const seen:string[]=[];
+    const image=await readFile(join(import.meta.dir,'../public/v2/polar-photos/bell.jpg'));
+    const engine={generateSegmentArt:async ({segmentId}:{segmentId:string})=>{
+      seen.push(segmentId);
+      await gate.promise;
+      const artPath=join(dir,segmentId+'.jpg');
+      await writeFile(artPath,image);
+      return {artPath,artUrl:'',artPrompt:'',stampLabel:'',model:'test',renderSec:10};
+    }};
+    const ids=['000203-polar-pl-0275-1','000204-polar-pl-0212-2'];
+    for(const [i,id] of ids.entries())await photos.prepare(dir,id,polarEpisode(i+203));
+    const urls=await Promise.all(ids.map(id=>polarPhotoUrl(dir,id)));
+    const pending=ids.map((id,i)=>photos.request({engine,dir,id,episode:polarEpisode(i+203)}));
+    await Promise.resolve();
+    expect(seen).toEqual(['frame-'+ids[0]]);
+    expect(await polarPhotoUrl(dir,ids[0]!)).toBe(urls[0]!);
+    gate.resolve();
+    await Promise.all(pending);
+    expect(seen).toEqual(ids.map(id=>'frame-'+id));
+    expect(await readFile(join(dir,ids[0]+'.jpg'))).toEqual(image);
+    expect(await polarPhotoUrl(dir,ids[0]!)).not.toBe(urls[0]!);
+    expect(await polarPhotoUrl(dir,ids[1]!)).toBe(urls[1]!);
+  }));
+  test('a missing, invalid or failed render leaves the prepared photograph intact',()=>isolated(async (_,dir)=>{
+    const photos=new PolarPhotos();
+    const id='000021-polar-pl-0048-1', episode=polarEpisode(12);
+    const artPath=join(dir,'bad.jpg');
+    await writeFile(artPath,'broken');
+    const expected=await readFile(join(import.meta.dir,'../public',reservePhoto(12)));
+    await photos.prepare(dir,id,episode,artPath);
+    for(const generateSegmentArt of [async()=>null,offline,async()=>({artPath,artUrl:'',artPrompt:'',stampLabel:'',model:'test',renderSec:0})]){
+      await photos.request({engine:{generateSegmentArt},dir,id,episode});
+      expect((await readFile(join(dir,id+'.jpg'))).equals(expected)).toBe(true);
+    }
+  }));
   test('production, air time and the one-shot coda are separate',()=>isolated(async l=>{
     l.record(0,'a','Finale','cup');
     l.record(1,'b','Arrival','snow');
