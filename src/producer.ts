@@ -163,7 +163,7 @@ import {
 } from './urlguard.ts';
 import { formatBeatSheetForPrompt, planSegmentBeatSheet } from './writers-room.ts';
 
-import { isStudioFormat, StudioHistory, studioBrief, recentStudioPlayout, studioConversation } from './studio-format.ts';
+import { isStudioFormat, StudioHistory, studioBrief, recentStudioPlayout, studioConversation, changeEvidence } from './studio-format.ts';
 const STATE_DIR = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
 const studio = isStudioFormat();
 const studioHistory = new StudioHistory();
@@ -1792,7 +1792,9 @@ async function buildTalkSegment(
   if (studio) {
     if (verifiedTurns.some(t => !isHexTtsVoice(t.voice))) throw new Error('[studio] unrecognized host voice');
     if (new Set(verifiedTurns.map(t => t.speaker)).size < 2) throw new Error('[studio] missing second voice');
-    const reason = studioConversation(verifiedTurns, fredOnAir.voice) ?? studioHistory.inspect(topic.id, studioLines);
+    const reason = studioConversation(verifiedTurns, fredOnAir.voice)
+      ?? changeEvidence(topic, studioLines.join(' '))
+      ?? studioHistory.inspect(topic.id, studioLines);
     if (reason) throw new Error('[studio] ' + reason);
   }
   const resolvedTalkSource = resolveArtworkSourceFromScript({

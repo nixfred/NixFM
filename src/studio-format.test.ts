@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { isStudioFormat, studioSlot, studioBrief, StudioHistory, studioConversation, linuxSubject } from './studio-format.ts';
+import { isStudioFormat, studioSlot, studioBrief, StudioHistory, studioConversation, linuxSubject, changeEvidence } from './studio-format.ts';
 import { FRED_VOICE_KEY } from './fred-voice.ts';
 import { isHexTtsVoice, renderStudioVoice, VoiceUnavailableError } from './hex-tts.ts';
 import { CORE_HUMAN_MALE_CAST, CORE_HUMAN_FEMALE_CAST } from './cast-lore.ts';
@@ -163,4 +163,13 @@ test('studio stories require an audible Linux connection and substantive Fred au
   expect(studioConversation([fred,host,{...fred,text:'Linux exposes the display settings.'}],FRED_VOICE_KEY)).toBeNull();
   expect(linuxSubject('A new cloud service for code review')).toBe(false);
   expect(linuxSubject('A Waybar module for audio control')).toBe(true);
+});
+
+test('the case study gate rejects invented setup steps, timing and numeric claims', () => {
+  const change = {...topic, id:'linux-change:org/repo/123', facts:['Idle power dropped from 4.65 W to 4.39 W.']};
+  expect(changeEvidence(change,'It dropped from 4.65 to 4.39 watts.')).toBeNull();
+  expect(changeEvidence(change,'That saves nearly half a watt.')).toBe('derived measurement');
+  expect(changeEvidence(change,'An improvement of 0.46 watts.')).toBe('unsupported number');
+  expect(changeEvidence(change,'Omarchy users need to run the migration script.')).toBe('unsupported setup instructions');
+  expect(changeEvidence(change,'The latest release fixes this.')).toBe('unverified release timing');
 });
