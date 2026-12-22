@@ -7,6 +7,7 @@
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { TopicBrief } from './sources.ts';
+import { linuxSubject } from './studio-format.ts';
 
 const STATE_DIR = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
 const PULSE_AIRED_FILE = join(STATE_DIR, 'community-pulse-aired.json');
@@ -213,6 +214,7 @@ export class CommunityPulseHarvester {
     const cutoff = Date.now() - 48 * 3600_000;
     const fresh = this.cache.filter(r => studio
       ? r.id.startsWith('repo:') && r.description.length >= 35 && (this.aired[r.id] || 0) < cutoff
+        && linuxSubject(r.fullName + ' ' + r.description)
       : !this.aired[r.id]);
     if (studio && !fresh.length) return null;
     const pool = fresh.length > 0 ? fresh : this.cache;

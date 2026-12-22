@@ -100,6 +100,7 @@ import {
   interleaveBumperTracks,
   loadOmarchyBumperTracks,
   pickNextNonRepeatingBumper,
+  nearbyBreaks,
   readSharedMusicHistory,
   recordSharedMusicPlay,
   type OmarchyBumperTrack,
@@ -781,7 +782,11 @@ async function indexFullOmarchyTracks(): Promise<void> {
 async function drawNextNonRepeatingBufferTrack(): Promise<FullOmarchyTrack | null> {
   if (!fullOmarchyTracks.length) return null;
   const recentHistory = await readSharedMusicHistory(STATE_DIR);
-  const { track, nextCursor } = pickNextNonRepeatingBumper(fullOmarchyTracks, fullOmarchyCursor, recentHistory);
+  const protectedKeys = await readFile(join(STATE_DIR, 'bumper-index.json'), 'utf8')
+    .then(raw => nearbyBreaks(JSON.parse(raw))).catch(() => new Set<string>());
+  const { track, nextCursor } = pickNextNonRepeatingBumper(
+    fullOmarchyTracks, fullOmarchyCursor, recentHistory, {protectedKeys},
+  );
   fullOmarchyCursor = nextCursor;
   void writeFileAtomic(
     BUFFER_SONG_INDEX_FILE,
@@ -4163,7 +4168,11 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           if(lineNine && isPolar(meta.id)) {
             try { lineNine.onAir(meta.id,nowMs); } catch(e) { console.warn('[polar] start marker',String(e)); }
           }
-          await writeFileAtomic(NOW_AIRING_FILE, JSON.stringify({ segment: meta, startedAtMs: current.startedAtMs })).catch(() => {});
+          const previous = history[0];
+          await writeFileAtomic(NOW_AIRING_FILE, JSON.stringify({
+            segment: meta, startedAtMs: current.startedAtMs,
+            precedingReserve: previous?.id.startsWith('buffer-song-') ? previous.title : undefined,
+          })).catch(() => {});
           await archiveTranscript(meta, current.startedAtMs).catch((e) =>
             console.error('[transcript-archive] failed:', (e as Error).message),
           );

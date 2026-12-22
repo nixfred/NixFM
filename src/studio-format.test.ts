@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { isStudioFormat, studioSlot, studioBrief, StudioHistory } from './studio-format.ts';
+import { isStudioFormat, studioSlot, studioBrief, StudioHistory, studioConversation, linuxSubject } from './studio-format.ts';
 import { FRED_VOICE_KEY } from './fred-voice.ts';
 import { isHexTtsVoice, renderStudioVoice, VoiceUnavailableError } from './hex-tts.ts';
 import { CORE_HUMAN_MALE_CAST, CORE_HUMAN_FEMALE_CAST } from './cast-lore.ts';
@@ -37,7 +37,8 @@ test('a feed outage falls through to a project before unrelated subjects', async
   const h = new UniverseHarvester();
   const sources = { nextLinuxTopic: async () => { throw Error('feed down'); } };
   Object.assign(h, { ensureCooldownsLoaded:async()=>{}, ensureDecksLoaded:async()=>{}, loadOmarchyCatalog:async()=>[],
-    newsHarvester:sources, nextOmarchyCatalogSegment:async (single: boolean)=>single ? topic : null,
+    newsHarvester:sources, communityPulse:{nextDesktopChange:async()=>null},
+    omarchyNewsHarvester:{nextOmarchyNewsTopic:async()=>null}, nextOmarchyCatalogSegment:async (single: boolean)=>single ? topic : null,
     markUsed:(t: TopicBrief)=>t });
   expect(await h.nextStudioTopic(1)).toEqual(topic);
 });
@@ -152,4 +153,14 @@ test('the journal migrates queued and aired scripts independent of title and hos
   expect(h.duplicateScript([line.toUpperCase()])).toBe(true);
   expect(h.inspect('new',['Two.',line])).toBe('recycled dialogue');
   expect(h.inspect('new',['A first try at a change.'])).toBeNull();
+});
+
+test('studio stories require an audible Linux connection and substantive Fred audio', () => {
+  const fred = { voice:FRED_VOICE_KEY, text:'I would check the window rule first.' };
+  const host = {voice:'anna', text:'What would Fred do on Omarchy?'};
+  expect(studioConversation([host,fred],FRED_VOICE_KEY)).toContain('Fred');
+  expect(studioConversation([fred,fred],FRED_VOICE_KEY)).toContain('Linux');
+  expect(studioConversation([fred,host,{...fred,text:'Linux exposes the display settings.'}],FRED_VOICE_KEY)).toBeNull();
+  expect(linuxSubject('A new cloud service for code review')).toBe(false);
+  expect(linuxSubject('A Waybar module for audio control')).toBe(true);
 });

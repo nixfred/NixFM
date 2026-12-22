@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import {
   canonicalBumperTrackKey,
   breakSeconds,
+  nearbyBreaks,
+  reserveMatches,
   resumeBreaks,
   computeBumperSeekStart,
   interleaveBumperTracks,
@@ -149,4 +151,28 @@ test('short break recovery ignores full songs and advances past an interrupted i
     expect(breakSeconds(seconds)).toBeGreaterThanOrEqual(8);
     expect(breakSeconds(seconds)).toBeLessThanOrEqual(12);
   }
+});
+
+test('a reserve pick cannot collide with nearby breaks even when all other songs are in history', () => {
+  const order = catalogue.map(canonicalBumperTrackKey);
+  const recent = catalogue.map(t => ({key:t.coverId,artist:t.artist}));
+  for (let cursor=0; cursor<order.length; cursor++) {
+    const protectedKeys = nearbyBreaks({order,cursor});
+    expect(protectedKeys.size).toBe(32);
+    expect(protectedKeys.has(order[cursor]!)).toBe(true);
+    expect(protectedKeys.has(order[(cursor+96)%97]!)).toBe(true);
+    for (const history of [[],recent]) {
+      const result = pickNextNonRepeatingBumper(catalogue,cursor,history,{protectedKeys,noRepeatWindow:96});
+      expect(protectedKeys.has(result.track.coverId)).toBe(false);
+    }
+  }
+});
+
+test('a stale prefetched reserve holds the same break across its talk handoff', () => {
+  const track = catalogue[0]!;
+  const title = track.title + ' — ' + track.artist;
+  expect(reserveMatches(track,{segment:{id:'buffer-song-10',title}})).toBe(true);
+  expect(reserveMatches(track,{segment:{id:'1-talk-11',title:'Linux'},precedingReserve:title})).toBe(true);
+  expect(reserveMatches(track,{segment:{id:'2-talk-12',title:'Omarchy'}})).toBe(false);
+  expect(reserveMatches({...track,artist:'Other'}, {precedingReserve:title})).toBe(false);
 });

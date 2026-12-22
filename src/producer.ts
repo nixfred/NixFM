@@ -48,6 +48,7 @@ import {
   computeBumperSeekStart,
   loadOmarchyBumperTracks,
   resumeBreaks,
+  reserveMatches,
   breakSeconds,
   type BreakIndex,
   recordSharedMusicPlay,
@@ -162,7 +163,7 @@ import {
 } from './urlguard.ts';
 import { formatBeatSheetForPrompt, planSegmentBeatSheet } from './writers-room.ts';
 
-import { isStudioFormat, StudioHistory, studioBrief, recentStudioPlayout } from './studio-format.ts';
+import { isStudioFormat, StudioHistory, studioBrief, recentStudioPlayout, studioConversation } from './studio-format.ts';
 const STATE_DIR = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
 const studio = isStudioFormat();
 const studioHistory = new StudioHistory();
@@ -1791,9 +1792,7 @@ async function buildTalkSegment(
   if (studio) {
     if (verifiedTurns.some(t => !isHexTtsVoice(t.voice))) throw new Error('[studio] unrecognized host voice');
     if (new Set(verifiedTurns.map(t => t.speaker)).size < 2) throw new Error('[studio] missing second voice');
-    if (verifiedTurns.filter(t => isFredVoice(t.voice) && t.text.trim().split(/\s+/).length >= 4).length < 2)
-      throw new Error('[studio] missing substantive Fred turns');
-    const reason = studioHistory.inspect(topic.id, studioLines);
+    const reason = studioConversation(verifiedTurns, fredOnAir.voice) ?? studioHistory.inspect(topic.id, studioLines);
     if (reason) throw new Error('[studio] ' + reason);
   }
   const resolvedTalkSource = resolveArtworkSourceFromScript({
@@ -2265,6 +2264,14 @@ class OmarchyBumperPicker {
     console.log(
       `[bumpers] indexed ${this.tracks.length} artist-interleaved Official Omarchy Radio tracks (${countdownCount} Countdown + ${bsidesCount} B-Sides, cursor=${this.cursor + 1}/${this.tracks.length})`,
     );
+  }
+
+  async followsSameReserve() {
+    const track = this.tracks[this.cursor];
+    if (!track) return false;
+    const now = await readFile(join(STATE_DIR, 'now-airing.json'), 'utf8')
+      .then(s => JSON.parse(s)).catch(() => null);
+    return reserveMatches(track, now);
   }
 
   async pickRandomSafeTrack(): Promise<{ title: string; artist: string; path: string } | null> {
@@ -4267,7 +4274,7 @@ async function main() {
   let lastSegmentWasSpecial = false;
 
   console.log(
-    `[producer] NIX/FM Talk Show Producer started (Ollama=${OLLAMA_URL} model=${PRIMARY_MODEL}, bumper=${BUMPER_SEC}s, voices=${ALL_CAST.length} real PocketTTS hosts + Larry, takeoverChance=${Math.round(takeoverScheduler.chance * 100)}%, minGap=${takeoverScheduler.minGapTalks} talks, next=F${takeoverScheduler.nextFormat()}, deepDiveEvery=${deepDiveScheduler.everyNTalks} talks, nextPart=${deepDiveScheduler.nextScript().partNumber}/12, streetAtlEvery=${streetAtlScheduler.everyNTalks} talks)`,
+    `[producer] NIX/FM Talk Show Producer started (Ollama=${OLLAMA_URL} model=${PRIMARY_MODEL}, bumper=${BUMPER_SEC}s, voices=${studio ? 'local Qwen3-TTS cast including Fred' : ALL_CAST.length + ' hosts + Larry'}, takeoverChance=${Math.round(takeoverScheduler.chance * 100)}%, minGap=${takeoverScheduler.minGapTalks} talks, next=F${takeoverScheduler.nextFormat()}, deepDiveEvery=${deepDiveScheduler.everyNTalks} talks, nextPart=${deepDiveScheduler.nextScript().partNumber}/12, streetAtlEvery=${streetAtlScheduler.everyNTalks} talks)`,
   );
 
   const drainListenerQuestions = async (): Promise<boolean> => {
@@ -4867,10 +4874,15 @@ async function main() {
         // Check immediately if an audience question arrived while rendering the talk segment!
         await drainListenerQuestions();
 
-        // 2. Follow with one crisp 12-second sequential Official Omarchy Radio music bumper
-        seq += 1;
-        await saveSeq(seq);
-        await bumpers.nextBumper(seq, BUMPER_SEC);
+        // A reserve can sit prefetched for hours. If it just aired and also
+        // occupies the next slot, hold that slot for the next conversation.
+        if (studio && await bumpers.followsSameReserve()) {
+          console.log('[bumpers] holding the next break because its song just aired as reserve');
+        } else {
+          seq += 1;
+          await saveSeq(seq);
+          await bumpers.nextBumper(seq, BUMPER_SEC);
+        }
 
         // 2b. Every 6th regular talk (skipped in All-200 Ship-Only Cruise Mode), drop Larry's solo hot take
         if (allowSpecials && !runTakeoverNow && !runStreetAtlNow && !runMirrorNow && larryDropInScheduler.isDue()) {

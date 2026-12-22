@@ -13,6 +13,18 @@ export function studioSlot(cursor: number) {
   return slots[cursor % slots.length]!;
 }
 
+// A GitHub search match alone does not establish a connection to the desktop.
+export function linuxSubject(copy: string) {
+  return /\b(?:linux|omarchy|archlinux|hyprland|waybar|wayland|pipewire|pacman|systemd|xwayland|btrfs|wlroots|flatpak|xorg)\b/i.test(copy);
+}
+
+export function studioConversation(turns: readonly { voice: string; text: string }[], fredVoice: string) {
+  if (turns.filter(t => t.voice === fredVoice && words(t.text).length >= 4).length < 2)
+    return 'missing substantive Fred turns';
+  if (!/\b(?:linux|omarchy)\b/i.test(turns.map(t => t.text).join(' '))) return 'missing Linux or Omarchy context';
+  return null;
+}
+
 // No pregenerated drama or fixed exchange. Rotate the question the hosts have to answer.
 const angles = [
   'Start with a specific friction point on a working desktop. Decide who actually needs this.',
@@ -38,6 +50,7 @@ export function studioBrief(topic: TopicBrief, names: string[], turn: number, vo
     'Use exactly two voices. Alternate ' + a + ': and ' + b + ': in plain dialogue.',
     short ? 'This is a short item. Use 6 to 8 lines, at most 125 words. Stop as soon as the facts run out.'
       : 'Aim for 10 to 14 lines, at most 280 words. Keep some turns to a single sentence.',
+    'Explain the specific consequence for a Linux or Omarchy user in this exchange. Say Linux or Omarchy by name in the dialogue. Do not invent support, defaults, or a compatibility claim.',
     'Write for the ear. Use contractions, concrete nouns and a little wit. Vary the pace. No generic praise or lead-ins like "The problem is".',
     'Do not infer compatibility, installation steps, safety, benchmark results or recommendations from a headline. Never claim an update solves a problem unless the source says so.',
     'Start in the middle of a concrete problem. Name the subject right away. Give the listener a useful answer early.',

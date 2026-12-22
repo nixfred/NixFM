@@ -6,7 +6,7 @@
 
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { studioSlot } from './studio-format.ts';
+import { linuxSubject, studioSlot } from './studio-format.ts';
 import { CommunityPulseHarvester } from './community-pulse.ts';
 import { GithubTrendingHarvester } from './github-trending.ts';
 import { RealNewsHarvester } from './news.ts';
@@ -1142,10 +1142,12 @@ export class UniverseHarvester {
       desktop: () => this.communityPulse.nextDesktopChange(fresh, vote),
     };
     const first = vote === 'omarchy' ? 'community' : vote ? 'desktop' : studioSlot(turn);
-    const order = new Set<keyof typeof pick>([first, 'project', 'community', 'linux', 'desktop']);
+    const order = new Set<keyof typeof pick>([first, first === 'linux' ? 'desktop' : 'project',
+      'project', 'community', 'linux', 'desktop']);
     for (const key of order) {
       const topic = await pick[key]().catch(() => null);
       if (!topic || !fresh(topic)) continue;
+      if (key === 'linux' && !linuxSubject([topic.title, ...topic.facts].join(' '))) continue;
       console.log('[studio] selected', key, topic.id);
       return this.markUsed(topic);
     }

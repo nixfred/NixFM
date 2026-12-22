@@ -251,13 +251,14 @@ export function pickNextNonRepeatingBumper<T extends Pick<OmarchyBumperTrack, 'c
   tracks: readonly T[],
   cursor: number,
   recentHistory: readonly Pick<SharedMusicHistoryEntry, 'key' | 'artist'>[],
-  opts: { noRepeatWindow?: number } = {},
+  opts: { noRepeatWindow?: number; protectedKeys?: ReadonlySet<string> } = {},
 ): { track: T; pickedIndex: number; nextCursor: number } {
   const n = tracks.length;
   if (n === 0) throw new Error('No bumper tracks available');
   const win = Math.min(Math.max(1, opts.noRepeatWindow ?? Math.floor(n * 0.65)), Math.max(1, n - 1));
   const recentSlice = recentHistory.slice(-win);
   const recentKeys = new Set(recentSlice.map((e) => e.key));
+  for (const key of opts.protectedKeys ?? []) recentKeys.add(key);
   const lastArtist = recentHistory.length > 0 ? normalizeArtistKey(recentHistory[recentHistory.length - 1]!.artist) : '';
   const start = ((Math.floor(cursor) % n) + n) % n;
 
@@ -277,7 +278,19 @@ export function pickNextNonRepeatingBumper<T extends Pick<OmarchyBumperTrack, 'c
       return { track: t, pickedIndex: idx, nextCursor: (idx + 1) % n };
     }
   }
-  // Pass 3: Fallback least-recently-played (oldest key in history or start cursor)
+  // A busy reserve can fill the soft cooldown. Keep the short breaks
+  // protected even then, and choose the oldest eligible full song.
+  if (opts.protectedKeys?.size) {
+    const age = new Map(recentSlice.map((e,i) => [e.key,i]));
+    let best = -1, oldest = Infinity;
+    for (let idx = 0; idx < n; idx++) {
+      const key = canonicalBumperTrackKey(tracks[idx]!);
+      const at = age.get(key) ?? -1;
+      if (!opts.protectedKeys.has(key) && at < oldest) { best = idx; oldest = at; }
+    }
+    if (best >= 0) return { track:tracks[best]!, pickedIndex:best, nextCursor:(best+1)%n };
+  }
+  // Tiny or legacy catalogues still keep the station on air.
   return { track: tracks[start]!, pickedIndex: start, nextCursor: (start + 1) % n };
 }
 
@@ -329,4 +342,24 @@ export function resumeBreaks(
   const upcoming = fromCursor.filter(t => !played.has(canonicalBumperTrackKey(t)))
     .concat([...played].map(k => byKey.get(k)!));
   return { tracks: upcoming.slice(n - cursor).concat(upcoming.slice(0, n - cursor)), cursor };
+}
+
+// The reserve may be prefetched well before it plays. Keep a wide margin
+// on both sides of the producer's cursor, including across the 97 -> 1 wrap.
+export function nearbyBreaks(index: Partial<BreakIndex>): Set<string> {
+  const held = new Set<string>();
+  if (!Array.isArray(index?.order) || !Number.isSafeInteger(index.cursor)) return held;
+  const n = index.order.length;
+  const radius = Math.min(16, Math.floor((n - 1) / 2));
+  for (let offset = -radius; offset < radius; offset++) {
+    held.add(index.order[((index.cursor! + offset) % n + n) % n]!);
+  }
+  return held;
+}
+
+export function reserveMatches(track: Pick<OmarchyBumperTrack, 'title' | 'artist'>,
+  now: {segment?: {id:string; title:string}; precedingReserve?:string} | null) {
+  const title = track.title + ' — ' + track.artist;
+  return now?.segment?.id?.startsWith('buffer-song-') ? now.segment.title === title
+    : now?.precedingReserve === title;
 }
