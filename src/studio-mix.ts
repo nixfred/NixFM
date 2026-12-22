@@ -127,3 +127,39 @@ export function planBroadcastMixTimeline(items: MixTurnCandidate[]): {
     totalDurationSec: Number(maxEnd.toFixed(3)),
   };
 }
+
+// Meter the decoded MP3, including fades and encoder overshoot. If necessary
+// re-render from the same lossless inputs. Never normalize a lossy copy twice.
+export const PROGRAM_LUFS = -16;
+type MixCommand = (args:string[]) => Promise<{code:number; stderr:string}>;
+export function programMeter(report: string) {
+  const lufs = Number(/\bI:\s+(-?\d+(?:\.\d+)?) LUFS/.exec(report)?.[1]);
+  const peak = Number(/\bPeak:\s+(-?\d+(?:\.\d+)?) dBFS/.exec(report)?.[1]);
+  if (!Number.isFinite(lufs) || !Number.isFinite(peak) || lufs < -40)
+    throw new Error('[studio-mix] silent or unmeasured programme');
+  return {lufs, peak};
+}
+
+export async function renderProgramMaster(
+  file: string, run: MixCommand, render: (post: string) => Promise<void>, studio: boolean,
+) {
+  await render('');
+  if (!studio) return;
+  const measure = async () => {
+    const res = await run(['ffmpeg', '-nostdin', '-hide_banner', '-nostats', '-i', file,
+      '-af', 'ebur128=peak=true:framelog=verbose', '-f', 'null', '-']);
+    if (res.code !== 0) throw new Error('[studio-mix] meter failed: ' + res.stderr.slice(-160));
+    return programMeter(res.stderr);
+  };
+  let meter = await measure();
+  const gain = PROGRAM_LUFS - meter.lufs;
+  if (Math.abs(gain) > 0.5 || meter.peak > -1.1) {
+    if (Math.abs(gain) > 6) throw new Error('[studio-mix] suspect master level ' + meter.lufs);
+    await render(',aresample=44100,volume=' + gain.toFixed(2) +
+      'dB,alimiter=limit=0.76:attack=5:release=70:level=0:latency=1');
+    meter = await measure();
+  }
+  console.log('[studio-mix]', file.split('/').pop(), meter.lufs, 'LUFS,', meter.peak, 'dBTP');
+  if (Math.abs(PROGRAM_LUFS - meter.lufs) > 1 || meter.peak > -1)
+    throw new Error('[studio-mix] refusing out-of-range master');
+}

@@ -6,7 +6,7 @@ import { CORE_HUMAN_MALE_CAST, CORE_HUMAN_FEMALE_CAST } from './cast-lore.ts';
 import { isNixStationSeason2Enabled } from './nix-station.ts';
 import { isOmarchyCruiseAll200Mode } from './omarchy-cruise.ts';
 import { buildDeterministicPrompt, isCruiseArtThemeActive, shouldScrapeSourceArt } from './segment-art.ts';
-import { CommunityPulseHarvester } from './community-pulse.ts';
+import { CommunityPulseHarvester, desktopChange } from './community-pulse.ts';
 import { OmarchyNewsHarvester } from './omarchy-news.ts';
 import { UniverseHarvester, type TopicBrief } from './sources.ts';
 
@@ -17,6 +17,7 @@ const topic: TopicBrief = { id:'desk', kind:'app-spotlight', title:'Omarchy / De
 
 test('the production studio config turns off every travel format', () => {
   expect(isStudioFormat(env)).toBe(true);
+  expect(env.FRED_CREW_EVERY_N_SEGMENTS).toBe('1');
   expect(isStudioFormat({...env, NIXFM_ACTIVE_SEASON:'4'})).toBe(false);
   expect(isStudioFormat({})).toBe(false);
   expect(isNixStationSeason2Enabled(env)).toBe(false);
@@ -89,7 +90,7 @@ test('history compares actual dialogue even with a new topic and different punct
   expect(h.inspect('loop',[line,line])).toBe('duplicate turn');
   for (let i = 0; i < 48; i++) h.record(String(i), ['Another ' + i]);
   expect(h.turn).toBe(49);
-  expect(h.inspect('docking',[line])).toBeNull();
+  expect(h.inspect('docking',[line])).toBe('recent topic');
 });
 
 test('a real Linux bootloader story survives, retired lines cannot air', () => {
@@ -115,4 +116,40 @@ test('studio uses distinct photographic prompts for consecutive stories', () => 
   expect(shouldScrapeSourceArt(request,env)).toBe(false);
   expect(prompt).toContain('35mm editorial photograph');
   expect(prompt).not.toBe(buildDeterministicPrompt({...request,segmentId:'112-talk'},env));
+});
+
+test('the studio yields to music with no fresh Linux material, including after votes', async () => {
+  const h = new UniverseHarvester();
+  const none = async () => null;
+  let external = 0;
+  const general = async () => { external++; return topic; };
+  Object.assign(h, { ensureCooldownsLoaded:none, ensureDecksLoaded:none, loadOmarchyCatalog:none,
+    nextOmarchyCatalogSegment:async()=>topic, newsHarvester:{nextLinuxTopic:none, nextRealNewsTopic:general},
+    communityPulse:{nextDesktopChange:none}, omarchyNewsHarvester:{nextOmarchyNewsTopic:none},
+    nextTopic:general, nextPortalRegistrySite:general, nextV8BSideTopic:general });
+  for (const vote of [undefined,'omarchy','ai','nix'] as const)
+    expect(await h.nextStudioTopic(0, () => false, vote)).toBeNull();
+  expect(external).toBe(0);
+});
+
+test('an older merged change needs substance and cannot be sold as release news', () => {
+  const row = { number:2, title:'Permit another option', merged_at:'2025-01-01T00:00:00Z',
+    body:'The application used to request the output size before the display was ready. This change waits for the monitor settings before it asks for the position.' };
+  const item = desktopChange('hyprwm/Hyprland',row)!;
+  expect(item.sourceUrl).toBe('https://github.com/hyprwm/Hyprland/pull/2');
+  expect(item.facts[0]).toContain('2025-01-01');
+  expect(desktopChange('hyprwm/Hyprland',{...row,merged_at:null})).toBeNull();
+  expect(desktopChange('hyprwm/Hyprland',{...row,body:'One line.'})).toBeNull();
+  expect(desktopChange('ollama/ollama',row)).toBeNull();
+});
+
+test('the journal migrates queued and aired scripts independent of title and host', async () => {
+  const h = new StudioHistory();
+  const line = 'Which panel uses the connector on the front edge?';
+  await h.load('/var/empty/studio-history.json', [{id:'old',seq:4,type:'talk',sourceUrl:topic.sourceUrl,title:'Old',
+    lines:[{name:'Test',text:line}]}]);
+  expect(h.fresh({...topic,id:'other',sourceUrl:topic.sourceUrl+'/?tracking=1'})).toBe(false);
+  expect(h.duplicateScript([line.toUpperCase()])).toBe(true);
+  expect(h.inspect('new',['Two.',line])).toBe('recycled dialogue');
+  expect(h.inspect('new',['A first try at a change.'])).toBeNull();
 });

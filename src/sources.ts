@@ -1128,9 +1128,10 @@ export class UniverseHarvester {
     };
   }
 
-  // Existing public-source readers own attribution, verification and deduplication.
-  // A failed feed falls through to another Linux/Omarchy source before general news.
-  async nextStudioTopic(turn: number): Promise<TopicBrief> {
+  // Poll votes steer the Linux desk. Even if every reader is down a
+  // studio slot never falls back to general news or an old programme.
+  async nextStudioTopic(turn: number, fresh: (t:TopicBrief) => boolean = () => true,
+                        vote?: 'omarchy' | 'ai' | 'nix'): Promise<TopicBrief | null> {
     await this.ensureCooldownsLoaded();
     await this.ensureDecksLoaded();
     await this.loadOmarchyCatalog();
@@ -1138,19 +1139,17 @@ export class UniverseHarvester {
       project: () => this.nextOmarchyCatalogSegment(true),
       community: () => this.omarchyNewsHarvester.nextOmarchyNewsTopic(true),
       linux: () => this.newsHarvester.nextLinuxTopic(),
-      bside: () => this.nextV8BSideTopic(),
-      site: () => this.nextPortalRegistrySite(),
-      wire: () => this.newsHarvester.nextRealNewsTopic(),
+      desktop: () => this.communityPulse.nextDesktopChange(fresh, vote),
     };
-    const first = studioSlot(turn);
-    const order = new Set<keyof typeof pick>([first, 'project', 'community', 'linux', 'wire', 'bside', 'site']);
+    const first = vote === 'omarchy' ? 'community' : vote ? 'desktop' : studioSlot(turn);
+    const order = new Set<keyof typeof pick>([first, 'project', 'community', 'linux', 'desktop']);
     for (const key of order) {
       const topic = await pick[key]().catch(() => null);
-      if (!topic) continue;
+      if (!topic || !fresh(topic)) continue;
       console.log('[studio] selected', key, topic.id);
       return this.markUsed(topic);
     }
-    return this.nextTopic();
+    return null;
   }
 
   async nextTopic(preferredCategory?: 'omarchy' | 'ai' | 'nix'): Promise<TopicBrief> {

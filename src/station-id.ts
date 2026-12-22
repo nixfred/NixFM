@@ -24,7 +24,10 @@ import type { HostInfo, SegmentMeta, TranscriptLine } from './producer.ts';
 import type { SegmentArtRequest, SegmentArtResult } from './segment-art.ts';
 import { pickFallbackSfx, renderSfxWav, type SfxKind } from './sfx-library.ts';
 
+import { renderProgramMaster } from './studio-mix.ts';
+
 export interface StationIdDeps {
+  studioScript?: (script: string, rendered: boolean) => Promise<void>;
   stateDir: string;
   tmpDir: string;
   queueDir: string;
@@ -246,7 +249,7 @@ ${cruiseUndertone}`
     : `You are writing a crisp, ultra-cool 12-to-18-second Top-of-the-Hour FM Station ID for NIX/FM (NixFM.com).
 Write 2 to 3 punchy spoken sentences (35 to 55 words total) read by one confident FM voice.
 MUST include:
-1. Station callout: NIX/FM at NixFM.com (nonstop tech, Linux, Omarchy, and AI talk from the Nix Universe).
+1. Station callout: NIX/FM at NixFM.com, Linux and Omarchy from Atlanta. Vary the wording around the call letters and clock.
 2. Exact top-of-the-hour Eastern Time provided below (and Atlanta weather if provided).
 3. If an upcoming event note is provided, include a tight 1-line plug for it.
 4. Keep it sleek, modern cyberpunk FM radio — zero cheesy radio clichés, zero "wild"/"terrifying"/"insane".
@@ -298,7 +301,8 @@ Write the crisp 12-to-18-second Station ID now.`;
     script = ['This is Nix FM. Line Nine from Nix Pole One, Antarctica.', fieldReport, stationLines[timeInfo.hour24%4], 'NixFM.com.'].filter(Boolean).join(' ');
   } else try {
     script = mixUpOverusedAdjectives(cleanDisplay(await deps.ollamaChat(system, user, 220)));
-  } catch {
+  } catch (err) {
+    if (deps.studioScript) throw err;
     script = subActive && subStatus
       ? `Live from two miles beneath the Atlantic aboard NIX Deep One in ${subStatus.clock.sector.name}! Cruising at minus ${subStatus.clock.depthFeet.toLocaleString()} feet with ${subStatus.clock.waterTempC}-degree ocean cooling while salty Larry rides the swells on our Azores surface barge. You are locked into NIX FM at NixFM.com.`
       : stationActive && stationStatus
@@ -323,6 +327,7 @@ Write the crisp 12-to-18-second Station ID now.`;
     stateDir: deps.stateDir,
   });
   script = sidFc.turns[0]?.text || script;
+  await deps.studioScript?.(script, false);
 
   const targetDir = opts.outDir || deps.queueDir;
   await mkdir(targetDir, { recursive: true });
@@ -388,15 +393,16 @@ Write the crisp 12-to-18-second Station ID now.`;
 
     const stagedMp3 = join(workDir, 'out.mp3');
     const outMp3 = join(targetDir, `${id}.mp3`);
-    const { code, stderr } = await deps.runCmd([
-      'ffmpeg', '-y',
-      '-f', 'concat', '-safe', '0', '-i', listFile,
-      '-af', BROADCAST_MASTER_AF,
-      '-ar', '44100', '-ac', '2', '-c:a', 'libmp3lame', '-b:a', '192k',
-      stagedMp3,
-    ]);
-    if (code !== 0) throw new Error(`ffmpeg station-id failed: ${stderr.slice(-250)}`);
-
+    await renderProgramMaster(stagedMp3, deps.runCmd, async post => {
+      const { code, stderr } = await deps.runCmd([
+        'ffmpeg', '-y',
+        '-f', 'concat', '-safe', '0', '-i', listFile,
+        '-af', BROADCAST_MASTER_AF + post,
+        '-ar', '44100', '-ac', '2', '-c:a', 'libmp3lame', '-b:a', '192k',
+        stagedMp3,
+      ]);
+      if (code !== 0) throw new Error(`ffmpeg station-id failed: ${stderr.slice(-250)}`);
+    }, Boolean(deps.studioScript));
     const [durationSec, artRes] = await Promise.all([deps.probeDuration(stagedMp3), artPromise]);
     if (durationSec <= 0) throw new Error('ffmpeg station-id produced unreadable audio');
     await rename(stagedMp3, outMp3).catch(async (err: any) => {
@@ -442,6 +448,7 @@ Write the crisp 12-to-18-second Station ID now.`;
       lines: timeline,
     };
 
+    await deps.studioScript?.(script, true);
     await writeFileAtomic(join(targetDir, `${id}.json`), JSON.stringify(meta, null, 2));
     if (opts.recordState !== false) {
       await scheduler.markDone(timeInfo.hourKey);

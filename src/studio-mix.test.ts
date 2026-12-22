@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import {
   computeTurnTransitionSec,
+  programMeter,
+  renderProgramMaster,
   getHostBoothEqFilter,
   planBroadcastMixTimeline,
   type MixTurnCandidate,
@@ -73,4 +75,16 @@ describe('Studio voice mixing (per-host EQ + natural micro-overlaps)', () => {
     expect(placements[2]!.startSec).toBe(5.515);
     expect(totalDurationSec).toBe(placements[3]!.endSec);
   });
+});
+
+test('decoded programme loudness is rechecked with a bounded correction from source',async () => {
+  const summary = (l:number,p:number) => ({code:0,stderr:'I: '+l+' LUFS\nPeak: '+p+' dBFS'});
+  const readings = [summary(-17.4,-1.9),summary(-16.1,-1.8)];
+  const renders:string[] = [];
+  await renderProgramMaster('sample.mp3', async()=>readings.shift()!,async post=>{ renders.push(post); },true);
+  expect(renders[0]).toBe('');
+  expect(renders[1]).toContain('volume=1.40dB,alimiter=');
+  expect(readings).toHaveLength(0);
+  expect(() => programMeter('I: -70.0 LUFS\nPeak: -inf dBFS')).toThrow();
+  await expect(renderProgramMaster('bad.mp3',async()=>summary(-16,0.2),async()=>{},true)).rejects.toThrow();
 });

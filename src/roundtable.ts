@@ -184,6 +184,7 @@ export interface RoundtableStitchSfx {
 export type RoundtableStitchItem = RoundtableStitchTurn | RoundtableStitchSfx;
 
 export interface RoundtableDeps {
+  studioHost?: HostInfo;
   stateDir: string;
   tmpDir: string;
   queueDir: string;
@@ -463,6 +464,10 @@ export async function buildRoundtableSegment(
   } = {},
 ): Promise<SegmentMeta> {
   const hosts = pickFiveRoundtableHosts(topic.preferredHosts, deps.larryVoice);
+  if (deps.studioHost) {
+    const seat = hosts.findIndex(h => h.slot === 'host1');
+    if (seat >= 0) hosts[seat] = { ...deps.studioHost, slot:'host1' };
+  }
   const hostLabels = hosts.map((h) => h.name.toUpperCase());
   const ts = Date.now();
   const id = opts.priority
@@ -529,6 +534,7 @@ FORMAT & PACING RULES (STRICT — DO NOT RAMBLE!):
     const raw = await deps.ollamaChat(system, prompt, budget.maxTokens);
     const parsed = parseRoundtableDialogue(raw, hosts);
     const turns = parsed.filter((x) => x.kind === 'turn');
+    if (deps.studioHost && !turns.some(t => t.kind === 'turn' && t.voice === deps.studioHost!.voice)) continue;
     if (turns.length > best.filter((x) => x.kind === 'turn').length) best = parsed;
     if (turns.length >= Math.min(10, budget.targetMinTurns)) {
       best = parsed;

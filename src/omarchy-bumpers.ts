@@ -280,3 +280,53 @@ export function pickNextNonRepeatingBumper<T extends Pick<OmarchyBumperTrack, 'c
   // Pass 3: Fallback least-recently-played (oldest key in history or start cursor)
   return { track: tracks[start]!, pickedIndex: start, nextCursor: (start + 1) % n };
 }
+
+// The full-song reserve has its own cursor. A prefetch on that lane is not
+// a short break, and must never advance, skip or reorder one of these slots.
+export interface BreakIndex {
+  cursor: number;
+  order?: string[];
+  seq?: number;
+}
+
+export function breakSeconds(requested: number) {
+  // Leave room for MP3 framing at 44.1 kHz.
+  return Math.max(8, Math.min(11.94, Number.isFinite(requested) ? requested : 10));
+}
+
+export function resumeBreaks(
+  catalogue: readonly OmarchyBumperTrack[],
+  saved: Partial<BreakIndex>,
+  published: readonly {seq: number; title: string; id: string}[],
+) {
+  const byKey = new Map(catalogue.map(t => [canonicalBumperTrackKey(t), t]));
+  const ordered = interleaveBumperTracks([...byKey.values()]);
+  const n = ordered.length;
+  if (!n) return { tracks: ordered, cursor: 0 };
+  const cursor = Number.isSafeInteger(saved.cursor) ? ((saved.cursor! % n) + n) % n : 0;
+  const byTitle = new Map(ordered.map(t => [t.title + ' — ' + t.artist, canonicalBumperTrackKey(t)]));
+  const recent = published.filter(e => /^\d+-bumper-\d+$/.test(e.id) && byTitle.has(e.title))
+    .sort((a,b) => a.seq - b.seq);
+  const last = recent.at(-1);
+  const keys = Array.isArray(saved.order) ? saved.order : [];
+  if (keys.length === n && new Set(keys).size === n && keys.every(k => byKey.has(k))) {
+    // A process may exit between publishing the queue JSON and writing the
+    // index. The published song wins in that case, even before it goes on air.
+    const recovered = last && last.seq > (saved.seq ?? -1)
+      ? (keys.indexOf(byTitle.get(last.title)!) + 1) % n : cursor;
+    return { tracks: keys.map(k => byKey.get(k)!), cursor: recovered };
+  }
+
+  // Migrate the old windowed picker or a changed library once. Keep the most
+  // recent distinct breaks at the back so the switch itself cannot replay them.
+  const played = new Set<string>();
+  for (const entry of recent) {
+    const key = byTitle.get(entry.title)!;
+    played.delete(key);
+    played.add(key);
+  }
+  const fromCursor = ordered.slice(cursor).concat(ordered.slice(0, cursor));
+  const upcoming = fromCursor.filter(t => !played.has(canonicalBumperTrackKey(t)))
+    .concat([...played].map(k => byKey.get(k)!));
+  return { tracks: upcoming.slice(n - cursor).concat(upcoming.slice(0, n - cursor)), cursor };
+}

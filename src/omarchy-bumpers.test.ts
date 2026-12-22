@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   canonicalBumperTrackKey,
+  breakSeconds,
+  resumeBreaks,
   computeBumperSeekStart,
   interleaveBumperTracks,
   loadOmarchyBumperTracks,
@@ -113,4 +115,38 @@ describe('loadOmarchyBumperTracks (Sequential Countdown + B-Sides Bumper Catalog
     }
     expect(seenInFirst63.size).toBe(63);
   });
+});
+const catalogue = Array.from({length:97}, (_, i) => ({
+  title: 'Recording ' + i, artist: 'Band ' + i % 9, coverId: 'cover-' + i, order:i,
+  file:String(i), fullPath:String(i), songStartOffsetSec:0, sourceCollection:'countdown' as const,
+}));
+
+test('short breaks play every eligible recording before wrapping even across restarts', () => {
+  let state = {cursor:0, order:[] as string[], seq:0};
+  const played = [];
+  for (let seq = 1; seq <= 291; seq++) {
+    const {tracks,cursor} = resumeBreaks(catalogue, state, []);
+    expect(cursor).toBe((seq - 1) % 97);
+    played.push(tracks[cursor]!.coverId);
+    state = {seq, cursor:(cursor + 1) % tracks.length, order:tracks.map(canonicalBumperTrackKey)};
+  }
+  for (let i = 0; i <= 194; i++) expect(new Set(played.slice(i,i+97)).size).toBe(97);
+});
+
+test('short break recovery ignores full songs and advances past an interrupted index write', () => {
+  const event = (i:number, seq:number) => ({seq,id:seq+'-bumper-123',title:'Recording '+i+' — Band '+i%9});
+  const previous = [event(0,10),event(1,11), {...event(2,12),id:'buffer-song-123'}];
+  const {tracks,cursor} = resumeBreaks(catalogue, {cursor:2}, previous);
+  const order = tracks.map(canonicalBumperTrackKey);
+  expect(order.slice(0,2)).toEqual(['cover-0','cover-1']);
+  const saved = {cursor,seq:11,order};
+  expect(resumeBreaks(catalogue,saved,previous).cursor).toBe(2);
+  expect(resumeBreaks(catalogue,saved,[...previous,event(tracks[2]!.order,13)]).cursor).toBe(3);
+  const changed = resumeBreaks(catalogue.slice(1),saved,previous);
+  expect(changed.tracks).toHaveLength(96);
+  expect(changed.tracks[changed.cursor]!.coverId).not.toBe('cover-1');
+  for (const seconds of [0,8,10,12,24,NaN]) {
+    expect(breakSeconds(seconds)).toBeGreaterThanOrEqual(8);
+    expect(breakSeconds(seconds)).toBeLessThanOrEqual(12);
+  }
 });

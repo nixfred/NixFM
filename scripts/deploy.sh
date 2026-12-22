@@ -5,6 +5,7 @@
 # For public/ and the listener web modules listed below, use --web-only.
 # For static player changes, --public-only leaves all services running.
 # For the Atlanta programming change, use --studio-only between renders.
+# For studio rotation changes only, --producer-only leaves the web player up.
 # For speech normalization and the DJ voice builders, use --speech-only.
 set -euo pipefail
 
@@ -15,7 +16,7 @@ WITH_RADIO=0
 [[ "${1:-}" == "--with-radio" ]] && WITH_RADIO=1
 SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=accept-new)
 
-if [[ "${1:-}" == "--web-only" || "${1:-}" == "--public-only" || "${1:-}" == "--speech-only" || "${1:-}" == "--studio-only" ]]; then
+if [[ "${1:-}" == "--web-only" || "${1:-}" == "--public-only" || "${1:-}" == "--speech-only" || "${1:-}" == "--studio-only" || "${1:-}" == "--producer-only" ]]; then
   # Check syntax and transfer source only. Leave both broadcasters running.
   bun build --no-bundle "${ROOT_DIR}/src/server.ts" >/dev/null
   stream_starts() {
@@ -25,26 +26,47 @@ if [[ "${1:-}" == "--web-only" || "${1:-}" == "--public-only" || "${1:-}" == "--
   }
   before="$(stream_starts)"
   echo "==> Icecast before: ${before}"
-  if [[ "$1" == "--studio-only" ]]; then
+  if [[ "$1" == "--studio-only" || "$1" == "--producer-only" ]]; then
     (
       cd "${ROOT_DIR}"
-      studio=(src/{producer,server,sources,news,omarchy-news,community-pulse,studio-format,segment-art,hex-tts}.ts)
+      studio=(src/{producer,sources,community-pulse,studio-format,studio-mix,station-id,roundtable,omarchy-bumpers}.ts)
+      if [[ "$1" == "--studio-only" ]]; then
+        studio+=(src/{server,news,omarchy-news,segment-art,hex-tts}.ts)
+      fi
       for file in "${studio[@]}"; do bun build --no-bundle "$file" >/dev/null; done
-      studio+=(public/v2/new.html deploy/config/studio.env.example deploy/systemd/studio.conf)
+      studio+=(deploy/config/studio.env.example)
+      if [[ "$1" == "--studio-only" ]]; then
+        studio+=(public/v2/new.html deploy/systemd/studio.conf)
+      fi
       rsync -rcziR -e "ssh ${SSH_OPTS[*]}" "${studio[@]}" "${VM_HOST}:${APP_DIR}/"
     )
     # Keep local credentials in the original environment file. Do not replace
     # an operator's custom studio override during a programming change.
-    ssh "${SSH_OPTS[@]}" "${VM_HOST}" 'set -eu
+    ssh "${SSH_OPTS[@]}" "${VM_HOST}" "mode=$1;" 'set -eu
       cd /opt/nixfm/app
       install_config() {
         if sudo test -e "$2"; then
-          sudo cmp "$1" "$2" || { echo "Custom studio config at $2" >&2; exit 1; }
+          if sudo cmp -s "$1" "$2"; then return; fi
+          if [ "$2" = /etc/nixfm/studio.env ] &&
+             sed "s/^FRED_CREW_EVERY_N_SEGMENTS=1$/FRED_CREW_EVERY_N_SEGMENTS=2/" "$1" | sudo cmp -s - "$2"; then
+            sudo cp -pn "$2" "$2.before-daily-host"
+            sudo install -m 0644 "$1" "$2"
+          else
+            echo "Custom studio config at $2" >&2; exit 1
+          fi
         else
           sudo install -D -m 0644 "$1" "$2"
         fi
       }
+      if [ "$mode" = --producer-only ]; then
+        sudo cmp -s deploy/systemd/studio.conf /etc/systemd/system/nixfm-producer.service.d/30-studio.conf ||
+          { echo "Install the studio format first" >&2; exit 1; }
+      fi
       install_config deploy/config/studio.env.example /etc/nixfm/studio.env
+      if [ "$mode" = --producer-only ]; then
+        sudo systemctl restart nixfm-producer
+        exit
+      fi
       for unit in nixfm-producer nixfm-web; do
         install_config deploy/systemd/studio.conf "/etc/systemd/system/$unit.service.d/30-studio.conf"
       done

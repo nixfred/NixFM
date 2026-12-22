@@ -80,6 +80,51 @@ export class CommunityPulseHarvester {
     }
   }
 
+  // When today's feeds run dry, open the actual merged change. Dated
+  // engineering stories are evergreen, never presented as release news.
+  private pages = new Map<string, {page:number; retryAt:number; stories:TopicBrief[]}>();
+  private desktopTurn = 0;
+  async nextDesktopChange(
+    fresh: (topic: TopicBrief) => boolean,
+    vote?: 'omarchy' | 'ai' | 'nix',
+  ): Promise<TopicBrief | null> {
+    const projects = ['omacom/omarchy', 'hyprwm/Hyprland', 'Alexays/Waybar', 'systemd/systemd',
+      'ghostty-org/ghostty', 'neovim/neovim', 'swaywm/sway', 'flatpak/flatpak', 'wezterm/wezterm',
+      'kovidgoyal/kitty', 'linuxmint/cinnamon', 'ValveSoftware/Proton', 'fish-shell/fish-shell',
+      'alacritty/alacritty', 'helix-editor/helix', 'containers/podman'];
+    const preferred = vote === 'omarchy' ? projects[0] : vote === 'ai' ? 'ollama/ollama'
+      : vote === 'nix' ? 'NixOS/nix' : undefined;
+    const start = this.desktopTurn++ % projects.length;
+    const order = new Set([preferred, ...projects.slice(start), ...projects.slice(0,start)]);
+    let requests = 0;
+    for (const repo of order) {
+      if (!repo) continue;
+      const state = this.pages.get(repo) ?? {page:1, retryAt:0, stories:[]};
+      this.pages.set(repo, state);
+      if (Date.now() < state.retryAt) continue;
+      while (state.stories.length && !fresh(state.stories[0]!)) state.stories.shift();
+      if (!state.stories.length && requests < 2) {
+        requests++;
+        const rows = await this.fetchJson<Record<string, unknown>[]>(
+          'https://api.github.com/repos/' + repo + '/pulls?state=closed&per_page=100&page=' + state.page,
+        );
+        if (!Array.isArray(rows) || !rows.length) {
+          state.retryAt = Date.now() + CACHE_TTL_MS;
+          state.page = 1;
+          continue;
+        }
+        state.page++;
+        for (const row of rows) {
+          const topic = desktopChange(repo, row);
+          if (topic && fresh(topic)) state.stories.push(topic);
+        }
+      }
+      const story = state.stories.shift();
+      if (story) return story;
+    }
+    return null;
+  }
+
   private async refreshIfStale(studio: boolean): Promise<void> {
     if (this.cache.length > 0 && Date.now() - this.lastFetchAt < CACHE_TTL_MS) return;
     const sinceDate = new Date(Date.now() - 45 * 86400_000).toISOString().slice(0, 10);
@@ -198,4 +243,33 @@ export class CommunityPulseHarvester {
       angle: `Give ${picked.owner} a genuine, grounded builder shoutout for shipping ${picked.name}, break down what problem it solves for Omarchy/Linux folks using ONLY the verified summary above, and tell listeners (and the builder!) they can just click the graphic to open the link or press the clip button to share it on X.`,
     };
   }
+}
+
+export function desktopChange(repo: string, row: Record<string, unknown>): TopicBrief | null {
+  if (!Number.isSafeInteger(row?.number) || Number(row.number) <= 0 || typeof row.merged_at !== 'string') return null;
+  const date = Date.parse(row.merged_at);
+  if (!Number.isFinite(date) || date > Date.now()) return null;
+  const title = String(row.title || '').replace(/\s+/g, ' ').trim().slice(0,140);
+  if (!title || /^(?:bump|chore|ci:|release\b|update dependencies|merge branch|sync translations)/i.test(title)) return null;
+  // Discard templates, code, badges and checklists. A title alone isn't evidence.
+  const detail = String(row.body || '').slice(0, 12000)
+    .replace(/<!--[\s\S]*?-->|```[\s\S]*?```|https?:\/\/\S+/g, ' ')
+    .split('\n').filter(line => !/^\s*(?:#|>|[-*]\s*\[|!?\[|[$]|[|])/.test(line))
+    .join(' ').replace(/\s+/g,' ').trim().slice(0,1200);
+  if (detail.split(/\s+/).length < 25) return null;
+  if (repo === 'ollama/ollama' && !/\b(?:linux|ubuntu|arch linux|systemd|rocm)\b/i.test(title + ' ' + detail)) return null;
+  const name = repo.split('/')[1]!;
+  const url = 'https://github.com/' + repo + '/pull/' + row.number;
+  return {
+    id:'linux-change:' + repo + '/' + row.number, kind:'github',
+    title:(repo === 'omacom/omarchy' ? 'Omarchy' : 'Linux / ' + name) + ' / ' + title,
+    sourceUrl:url, sourceLabel:repo + ' #' + row.number,
+    subtitle:'Linux engineering · ' + repo + ' · ' + row.merged_at.slice(0,10),
+    facts:[
+      'Engineering case study for Linux users. ' + repo + ' merged this change on ' + row.merged_at.slice(0,10) +
+        '. Do not call it new, assume a shipped version or claim Omarchy includes this change.',
+      'Title from the project: ' + title, 'Excerpt from the contributor: ' + detail,
+    ],
+    angle:'What problem did the contributor see, and which trade-off made this worth changing?',
+  };
 }
