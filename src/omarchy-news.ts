@@ -359,10 +359,17 @@ export class OmarchyNewsHarvester {
     return this.upstreamCache;
   }
 
-  private async nextUpstreamTopic(): Promise<TopicBrief | null> {
+  private async nextUpstreamTopic(studio = false): Promise<TopicBrief | null> {
     const items = await this.loadUpstreamOmarchy();
     if (!items.length) return null;
-    const fresh = items.filter((it) => !this.airedState.aired[`up:${it.id}`]);
+    const latestRelease = items.find(item => item.kind === 'release');
+    const fresh = items.filter((it) => {
+      if (this.airedState.aired[`up:${it.id}`]) return false;
+      if (!studio) return true;
+      // A new-to-us release candidate from last month is not today's news.
+      if (it.kind === 'release' && it !== latestRelease) return false;
+      return Date.parse(it.date) >= Date.now() - AIRED_RETENTION_MS;
+    });
     if (!fresh.length) return null;
 
     const pick = fresh[0]!;
@@ -388,12 +395,18 @@ export class OmarchyNewsHarvester {
   }
 
   // Rotates cleanly across: Popular Omarchy X Posts -> Upstream Omarchy PRs/Releases -> Omarchy Community GitHub Repos
-  async nextOmarchyNewsTopic(): Promise<TopicBrief | null> {
+  async nextOmarchyNewsTopic(studio = false): Promise<TopicBrief | null> {
     await this.ensureAiredLoaded();
-    const slot = this.airedState.cursor % 3;
+    const slot = this.airedState.cursor % (studio ? 2 : 3);
     this.airedState.cursor += 1;
     await this.saveAired();
 
+    // A social post is a lead. A studio story needs the project or change itself.
+    if (studio) {
+      const upstream = () => this.nextUpstreamTopic(true).catch(() => null);
+      const builder = () => this.communityPulse.nextPulseTopic(true).catch(() => null);
+      return slot === 0 ? (await upstream()) ?? builder() : (await builder()) ?? upstream();
+    }
     const runners: Array<() => Promise<TopicBrief | null>> =
       slot === 0
         ? [

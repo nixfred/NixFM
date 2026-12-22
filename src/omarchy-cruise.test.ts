@@ -107,9 +107,9 @@ describe('The Omarchy World Cruise 2.0 (5 Big Arcs, 12 Parody Celebs, Exact IANA
       const sched = new OmarchyCruiseScheduler(dir, 2);
       await sched.load();
       await sched.recordOtherTalk();
-      expect(sched.isDue()).toBe(false);
+      expect(sched.isDue({ OMARCHY_CRUISE_ENABLED: '1' })).toBe(false);
       await sched.recordOtherTalk();
-      expect(sched.isDue()).toBe(true);
+      expect(sched.isDue({ OMARCHY_CRUISE_ENABLED: '1' })).toBe(true);
 
       const lateNight = new Date('2026-12-14T04:00:00Z');
       const daytime = new Date('2026-12-14T16:00:00Z');

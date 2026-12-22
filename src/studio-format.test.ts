@@ -1,0 +1,118 @@
+import { expect, test } from 'bun:test';
+import { isStudioFormat, studioSlot, studioBrief, StudioHistory } from './studio-format.ts';
+import { FRED_VOICE_KEY } from './fred-voice.ts';
+import { isHexTtsVoice, renderStudioVoice, VoiceUnavailableError } from './hex-tts.ts';
+import { CORE_HUMAN_MALE_CAST, CORE_HUMAN_FEMALE_CAST } from './cast-lore.ts';
+import { isNixStationSeason2Enabled } from './nix-station.ts';
+import { isOmarchyCruiseAll200Mode } from './omarchy-cruise.ts';
+import { buildDeterministicPrompt, isCruiseArtThemeActive, shouldScrapeSourceArt } from './segment-art.ts';
+import { CommunityPulseHarvester } from './community-pulse.ts';
+import { OmarchyNewsHarvester } from './omarchy-news.ts';
+import { UniverseHarvester, type TopicBrief } from './sources.ts';
+
+const env = Object.fromEntries((await Bun.file(new URL('../deploy/config/studio.env.example', import.meta.url)).text())
+  .split('\n').filter(l => l && !l.startsWith('#')).map(l => l.split('=')));
+const topic: TopicBrief = { id:'desk', kind:'app-spotlight', title:'Omarchy / Demo', subtitle:'A desktop project',
+  sourceUrl:'https://example.org/demo', sourceLabel:'Demo', facts:['A tile manager'], angle:'Why tiling?' };
+
+test('the production studio config turns off every travel format', () => {
+  expect(isStudioFormat(env)).toBe(true);
+  expect(isStudioFormat({...env, NIXFM_ACTIVE_SEASON:'4'})).toBe(false);
+  expect(isStudioFormat({})).toBe(false);
+  expect(isNixStationSeason2Enabled(env)).toBe(false);
+  expect(isOmarchyCruiseAll200Mode(env)).toBe(false);
+  expect(isCruiseArtThemeActive(env)).toBe(false);
+});
+
+test('all normal slots start on Linux, Omarchy community news or a distinct desktop project', () => {
+  const cycle = Array.from({length:700}, (_, i) => studioSlot(i));
+  expect(cycle.filter(k => k === 'linux')).toHaveLength(300);
+  expect(cycle.filter(k => k === 'project')).toHaveLength(200);
+  expect(cycle.filter(k => k === 'community')).toHaveLength(200);
+  expect(cycle.some((k,i) => k === cycle[i+1])).toBe(false);
+});
+
+test('a feed outage falls through to a project before unrelated subjects', async () => {
+  const h = new UniverseHarvester();
+  const sources = { nextLinuxTopic: async () => { throw Error('feed down'); } };
+  Object.assign(h, { ensureCooldownsLoaded:async()=>{}, ensureDecksLoaded:async()=>{}, loadOmarchyCatalog:async()=>[],
+    newsHarvester:sources, nextOmarchyCatalogSegment:async (single: boolean)=>single ? topic : null,
+    markUsed:(t: TopicBrief)=>t });
+  expect(await h.nextStudioTopic(1)).toEqual(topic);
+});
+
+test('Atlanta briefs stand alone, reflect listener votes and change treatment', () => {
+  const {system,user} = studioBrief(topic, ['Anna','Marcus'], 0, 'Linux', 'A comment on tiling');
+  expect(system).toContain('Atlanta');
+  expect(user).toContain(topic.facts[0]!);
+  expect(user).toContain('Listener vote: Linux');
+  expect(user).toContain('comment on tiling');
+  expect(system+user).not.toMatch(/cruise|aboard|coffee|78 seconds|line nine|nix-pole|previous episode/i);
+  const feature = {...topic, facts:['long account '.repeat(40)]};
+  expect(studioBrief(feature, ['A','B'], 0).user).not.toBe(studioBrief(feature, ['A','B'], 10).user);
+  expect(system).toContain('at most 125 words');
+});
+
+test('a depleted community feed yields instead of recycling a repo or building a story from a social post', async () => {
+  const pulse = new CommunityPulseHarvester();
+  const item = { id: 'repo:demo', description:'A simple tool for working on a Linux desktop.' };
+  Object.assign(pulse, { loaded:true, lastFetchAt:Date.now(), aired:{[item.id]:Date.now()}, cache:[item] });
+  expect(await pulse.nextPulseTopic(true)).toBeNull();
+  const news = new OmarchyNewsHarvester();
+  let social = 0;
+  Object.assign(news, { ensureAiredLoaded:async()=>{}, saveAired:async()=>{}, airedState:{cursor:0},
+    nextPopularXTopic:async()=>{ social++; return topic; }, nextUpstreamTopic:async()=>null, communityPulse:pulse });
+  expect(await news.nextOmarchyNewsTopic(true)).toBeNull();
+  expect(social).toBe(0);
+});
+
+test('old release candidates cannot masquerade as current news after the latest release airs', async () => {
+  const news = new OmarchyNewsHarvester();
+  const date = new Date().toISOString().slice(0,10);
+  const items = [{id:'rel:stable',kind:'release',date}, {id:'rel:rc',kind:'release',date},
+    {id:'pr:old',kind:'pr',date:'2001-01-01'}];
+  Object.assign(news, {ensureAiredLoaded:async()=>{}, saveAired:async()=>{},
+    airedState:{cursor:0,aired:{'up:rel:stable': Date.now()}}, loadUpstreamOmarchy:async()=>items,
+    communityPulse:{nextPulseTopic:async()=>null}});
+  expect(await news.nextOmarchyNewsTopic(true)).toBeNull();
+});
+
+test('history compares actual dialogue even with a new topic and different punctuation', () => {
+  const h = new StudioHistory();
+  const line = "The second display disappears every time I unplug the dock.";
+  const serialized = h.record('docking', [line, 'Which connector is wired to the other graphics card?']);
+  expect(serialized).not.toContain('display');
+  expect(h.inspect('docking', ['New writing'])).toBe('recent topic');
+  expect(h.inspect('usb',['THE second display disappears every time I start the app.'])).toBe('repeated opening');
+  expect(h.inspect('display',['Try this.', 'What if ' + line])).toBe('recycled dialogue');
+  expect(h.inspect('gpu',['One approach.', 'Which connector is wired to the other graphics card!'])).toBe('recycled dialogue');
+  expect(h.inspect('loop',[line,line])).toBe('duplicate turn');
+  for (let i = 0; i < 48; i++) h.record(String(i), ['Another ' + i]);
+  expect(h.turn).toBe(49);
+  expect(h.inspect('docking',[line])).toBeNull();
+});
+
+test('a real Linux bootloader story survives, retired lines cannot air', () => {
+  const h = new StudioHistory();
+  expect(h.inspect('linux', ['Which boot loader is Linux using on this machine?'])).toBeNull();
+  for (const phrase of ['coffee ration','gain knob','offset of 78 seconds','seventy-eight second offset','78 offset','Line Nine','Live from the Omarchy Cruise!','SS Omarchy','Station NIX-1']) {
+    expect(h.inspect('different', [phrase])).toBe('retired storyline or stock line');
+  }
+});
+
+test('a studio voice failure never substitutes a different speaker', async () => {
+  for (const voice of [...CORE_HUMAN_FEMALE_CAST, ...CORE_HUMAN_MALE_CAST].map(c=>c.voice).concat([FRED_VOICE_KEY,'am_eric'])) {
+    expect(isHexTtsVoice(voice)).toBe(true);
+    await expect(renderStudioVoice(voice, async () => { throw Error('HTTP 503'); })).rejects.toBeInstanceOf(VoiceUnavailableError);
+  }
+  await expect(renderStudioVoice(FRED_VOICE_KEY, async () => 0)).rejects.toBeInstanceOf(VoiceUnavailableError);
+  expect(await renderStudioVoice('anna', async () => 4.5)).toBe(4.5);
+});
+
+test('studio uses distinct photographic prompts for consecutive stories', () => {
+  const request = { segmentId:'110-talk', title:topic.title, sourceUrl:topic.sourceUrl };
+  const prompt = buildDeterministicPrompt(request, env);
+  expect(shouldScrapeSourceArt(request,env)).toBe(false);
+  expect(prompt).toContain('35mm editorial photograph');
+  expect(prompt).not.toBe(buildDeterministicPrompt({...request,segmentId:'112-talk'},env));
+});

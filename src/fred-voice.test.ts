@@ -60,7 +60,9 @@ describe('Fred Nix Permanent Every-3-Segments ElevenLabs v4 Voice & All-200 Ship
 
   test('FredCrewScheduler defaults to every-segment (every 1) cadence on local GPU and supports explicit multi-segment cadences', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'nixfm-fred-crew-'));
+    const previous = process.env.FRED_CREW_EVERY_N_SEGMENTS;
     try {
+      delete process.env.FRED_CREW_EVERY_N_SEGMENTS;
       const env = { ELEVENLABS_API_KEY: 'sk_test_key' };
       // Default ($0 local hex GPU): Fred is in EVERY segment and EVERY public Q&A!
       const sched = new FredCrewScheduler(dir);
@@ -98,13 +100,17 @@ describe('Fred Nix Permanent Every-3-Segments ElevenLabs v4 Voice & All-200 Ship
         await rm(dir2, { recursive: true, force: true });
       }
     } finally {
+      if (previous === undefined) delete process.env.FRED_CREW_EVERY_N_SEGMENTS;
+      else process.env.FRED_CREW_EVERY_N_SEGMENTS = previous;
       await rm(dir, { recursive: true, force: true });
     }
   });
 
   test('buildLiveCruiseUndertonePrompt keeps hosts & Fred strictly on the ship with zero Atlanta studio framing', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'nixfm-cruise-under-'));
+    const previous = process.env.OMARCHY_CRUISE_ENABLED;
     try {
+      process.env.OMARCHY_CRUISE_ENABLED = "1";
       const regular = await buildLiveCruiseUndertonePrompt(dir, { segmentKind: 'news' });
       expect(regular).toContain('Live from the Omarchy Cruise');
       expect(regular).toContain('SS Omarchy');
@@ -116,6 +122,8 @@ describe('Fred Nix Permanent Every-3-Segments ElevenLabs v4 Voice & All-200 Ship
       const stationId = await buildLiveCruiseUndertonePrompt(dir, { segmentKind: 'station-id' });
       expect(stationId).toContain('NO ATLANTA STUDIO');
     } finally {
+      if (previous === undefined) delete process.env.OMARCHY_CRUISE_ENABLED;
+      else process.env.OMARCHY_CRUISE_ENABLED = previous;
       await rm(dir, { recursive: true, force: true });
     }
   });

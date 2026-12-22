@@ -16,7 +16,7 @@ export function isHexTtsCircuitOpen(nowMs = Date.now()): boolean {
 
 function tripHexTtsCircuitBreaker(reason: string): void {
   hexTtsCircuitOpenUntilMs = Date.now() + CIRCUIT_BREAKER_MS;
-  console.warn(`[hex-tts] circuit breaker tripped for 60s (${reason}); routing temporarily to local CPU TTS`);
+  console.warn(`[hex-tts] circuit breaker tripped for 60s (${reason}); pausing requests to the voice service`);
 }
 
 /**
@@ -121,6 +121,23 @@ export async function synthesizeHexTtsTurn(
   }
   await writeFile(outWav, wavBytes);
   return await opts.probeDuration(outWav);
+}
+
+// Studio voices are part of the identity of each host. A busy model must
+// never turn a cast member into a different person halfway through a show.
+export class VoiceUnavailableError extends Error {}
+
+export async function renderStudioVoice(voice: string, render: () => Promise<number>): Promise<number> {
+  if (!isHexTtsVoice(voice) || !isHexTtsEnabled()) {
+    throw new VoiceUnavailableError('No primary studio voice for ' + voice);
+  }
+  try {
+    const seconds = await render();
+    if (!Number.isFinite(seconds) || seconds <= 0.1) throw new Error('unusable audio');
+    return seconds;
+  } catch (err) {
+    throw new VoiceUnavailableError('Holding ' + voice + ' for original voice: ' + (err as Error).message);
+  }
 }
 
 export interface HexTtsBatchItem {

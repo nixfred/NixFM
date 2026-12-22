@@ -10,6 +10,10 @@ Listen live at **[NIX/FM](https://nixfm.com/)** or go straight to [Official Omar
 
 NIX/FM was inspired by [SUB/WAVE](https://www.getsubwave.com/), an open source self-hosted AI radio project. This repo is a separate station with its own cast, show formats and infrastructure.
 
+## Atlanta studio
+
+Channel 1 starts with a Linux story, a tool from the Omarchy catalogue, or a community project. Listeners can ask questions, share projects and vote for a topic. Studio programming uses the existing cast. A busy voice server holds a core host's recording while the queues and music continue. The producer checks dialogue before synthesis and persists hashes of the last 48 recorded talks. The studio excludes a topic for 12 talks and rejects recycled openings, whole lines of seven or more words and exact ten-word passages.
+
 ## Contents
 
 - [Screenshots](#screenshots)
@@ -368,7 +372,10 @@ Development happens in a working copy, and `scripts/deploy.sh` ships it to `/opt
 ```bash
 ./scripts/deploy.sh               # sync src, public, scripts; restart producer and web only
 ./scripts/deploy.sh --with-radio  # also validate radio.liq and restart Liquidsoap
+./scripts/deploy.sh --studio-only # Atlanta programming, voice safeguards and the player
 ```
+
+Run the studio deployment between voice renders. It installs the settings in `deploy/config/studio.env.example` via a systemd drop-in for the producer and web service. It preserves the main environment, refuses to replace customized overrides and checks that the Icecast start times stay unchanged. To revert the format, move only the two `30-studio.conf` overrides out of their service directories, reload systemd and restart the producer and web service. Archived recordings, listener questions and the separate music channel stay in place.
 
 The script type-checks the main modules with `bun build`, records the Icecast stream start time before and after, syncs files with rsync, publishes a scrubbed list of recent commit subjects for the Mirror segment, restarts the services, and triggers a RAG refresh. Because Icecast and Liquidsoap are left alone by default, a normal deploy does not drop listeners.
 

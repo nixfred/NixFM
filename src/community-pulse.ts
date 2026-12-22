@@ -80,12 +80,12 @@ export class CommunityPulseHarvester {
     }
   }
 
-  private async refreshIfStale(): Promise<void> {
+  private async refreshIfStale(studio: boolean): Promise<void> {
     if (this.cache.length > 0 && Date.now() - this.lastFetchAt < CACHE_TTL_MS) return;
     const sinceDate = new Date(Date.now() - 45 * 86400_000).toISOString().slice(0, 10);
     const [omarchySearch, omarchyReleases] = await Promise.all([
       this.fetchJson<{ items?: Array<Record<string, any>> }>(
-        `https://api.github.com/search/repositories?q=omarchy+pushed:>=${sinceDate}&sort=updated&order=desc&per_page=14`,
+        `https://api.github.com/search/repositories?q=omarchy+pushed:>=${sinceDate}&sort=updated&order=desc&per_page=${studio ? 100 : 14}`,
       ),
       this.fetchJson<Array<Record<string, any>>>(
         'https://api.github.com/repos/omacom/omarchy/releases?per_page=4',
@@ -157,13 +157,19 @@ export class CommunityPulseHarvester {
     }
   }
 
-  async nextPulseTopic(): Promise<TopicBrief | null> {
+  async nextPulseTopic(studio = false): Promise<TopicBrief | null> {
     await this.ensureLoaded();
-    await this.refreshIfStale();
+    await this.refreshIfStale(studio);
     if (this.cache.length === 0) return null;
 
     // Prefer repos not aired in the last 48h, prioritizing non-aired fresh pushes
-    const fresh = this.cache.filter((r) => !this.aired[r.id]);
+    // Upstream owns releases in the studio. Exhaustion yields to another
+    // source instead of picking another of the first six recently aired repos.
+    const cutoff = Date.now() - 48 * 3600_000;
+    const fresh = this.cache.filter(r => studio
+      ? r.id.startsWith('repo:') && r.description.length >= 35 && (this.aired[r.id] || 0) < cutoff
+      : !this.aired[r.id]);
+    if (studio && !fresh.length) return null;
     const pool = fresh.length > 0 ? fresh : this.cache;
     const picked = pool[Math.floor(Math.random() * Math.min(pool.length, 6))]!;
 
@@ -178,13 +184,13 @@ export class CommunityPulseHarvester {
       `Primary language/stack: ${picked.language}${picked.stars > 0 ? ` (${picked.stars} GitHub stars)` : ''}.`,
       `Latest GitHub activity recorded on ${pushedDate}.`,
       ...(picked.topics.length ? [`Topics tagged on the repo: ${picked.topics.join(', ')}.`] : []),
-      'Shout out the builder handle cleanly by name and remind them they can press the Clip button on NixFM.com to share this mention on X!',
+      ...(studio ? [] : ['Shout out the builder handle cleanly by name and remind them they can press the Clip button on NixFM.com to share this mention on X!']),
     ];
 
     return {
       id: `community-pulse-${picked.id.replace(/[^a-z0-9]+/gi, '-')}`,
       kind: 'github',
-      title: `Who Shipped Today: ${picked.fullName}`,
+      title: studio ? `Omarchy builders / ${picked.fullName}` : `Who Shipped Today: ${picked.fullName}`,
       subtitle: `Community Pulse · ${picked.kindLabel} · github.com/${picked.owner}`,
       sourceUrl: picked.url,
       sourceLabel: `github.com/${picked.fullName}`,

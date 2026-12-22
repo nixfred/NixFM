@@ -4,6 +4,7 @@
 # never drop active listeners. Pass --with-radio ONLY when radio.liq changed.
 # For public/ and the listener web modules listed below, use --web-only.
 # For static player changes, --public-only leaves all services running.
+# For the Atlanta programming change, use --studio-only between renders.
 # For speech normalization and the DJ voice builders, use --speech-only.
 set -euo pipefail
 
@@ -14,7 +15,7 @@ WITH_RADIO=0
 [[ "${1:-}" == "--with-radio" ]] && WITH_RADIO=1
 SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=accept-new)
 
-if [[ "${1:-}" == "--web-only" || "${1:-}" == "--public-only" || "${1:-}" == "--speech-only" ]]; then
+if [[ "${1:-}" == "--web-only" || "${1:-}" == "--public-only" || "${1:-}" == "--speech-only" || "${1:-}" == "--studio-only" ]]; then
   # Check syntax and transfer source only. Leave both broadcasters running.
   bun build --no-bundle "${ROOT_DIR}/src/server.ts" >/dev/null
   stream_starts() {
@@ -24,7 +25,32 @@ if [[ "${1:-}" == "--web-only" || "${1:-}" == "--public-only" || "${1:-}" == "--
   }
   before="$(stream_starts)"
   echo "==> Icecast before: ${before}"
-  if [[ "$1" == "--speech-only" ]]; then
+  if [[ "$1" == "--studio-only" ]]; then
+    (
+      cd "${ROOT_DIR}"
+      studio=(src/{producer,server,sources,news,omarchy-news,community-pulse,studio-format,segment-art,hex-tts}.ts)
+      for file in "${studio[@]}"; do bun build --no-bundle "$file" >/dev/null; done
+      studio+=(public/v2/new.html deploy/config/studio.env.example deploy/systemd/studio.conf)
+      rsync -rcziR -e "ssh ${SSH_OPTS[*]}" "${studio[@]}" "${VM_HOST}:${APP_DIR}/"
+    )
+    # Keep local credentials in the original environment file. Do not replace
+    # an operator's custom studio override during a programming change.
+    ssh "${SSH_OPTS[@]}" "${VM_HOST}" 'set -eu
+      cd /opt/nixfm/app
+      install_config() {
+        if sudo test -e "$2"; then
+          sudo cmp "$1" "$2" || { echo "Custom studio config at $2" >&2; exit 1; }
+        else
+          sudo install -D -m 0644 "$1" "$2"
+        fi
+      }
+      install_config deploy/config/studio.env.example /etc/nixfm/studio.env
+      for unit in nixfm-producer nixfm-web; do
+        install_config deploy/systemd/studio.conf "/etc/systemd/system/$unit.service.d/30-studio.conf"
+      done
+      sudo systemctl daemon-reload
+      sudo systemctl restart nixfm-producer nixfm-web'
+  elif [[ "$1" == "--speech-only" ]]; then
     # The producer imports the speech rules at startup. Only the web preview
     # and producer need to reload. Never run the paid media builders here.
     speech=(src/{pronunciation,hex-tts,nix-station-premiere,server}.ts scripts/build-omarchy-{ch2,bsides}.ts)

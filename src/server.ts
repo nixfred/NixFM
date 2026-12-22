@@ -93,6 +93,7 @@ import {
   type SeasonPollOptionSpec,
 } from './season-engine.ts';
 import { PolarLog, POLAR_ARCS, POLAR_MODULES, POLAR_SECTORS, isPolar, polarEpisode } from './polar-log.ts';
+import { isStudioFormat } from './studio-format.ts';
 import { polarPhotoUrl, reservePhoto } from './polar-photos.ts';
 import {
   canonicalBumperTrackKey,
@@ -489,7 +490,7 @@ await listenerChat.load();
 let cachedCruiseStatus: LiveCruisePublicStatus | null = null;
 let cachedCruiseStatusAt = 0;
 async function getCachedCruiseStatus(): Promise<LiveCruisePublicStatus | null> {
-  if (lineNine || isNixStationSeason2Enabled()) return null;
+  if (isStudioFormat() || lineNine || isNixStationSeason2Enabled()) return null;
   const now = Date.now();
   if (cachedCruiseStatus && now - cachedCruiseStatusAt < 60_000) return cachedCruiseStatus;
   try {
@@ -3560,7 +3561,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       }
       const priorityLeadSec = remCurrentSec + prioOrdered.reduce((sum, m) => sum + (Number(m.durationSec) || 0), 0) + 4;
       const queuedLeadSec = remCurrentSec + ordered.reduce((sum, m) => sum + (Number(m.durationSec) || 0), 0) + 4;
-      const [pollState, seasonPollState] = await Promise.all([readTopicPoll(), readSeasonPoll()]);
+      const [pollState, seasonPollState] = await Promise.all([readTopicPoll(), isStudioFormat() ? null : readSeasonPoll()]);
       const pollOptions = (['omarchy', 'ai', 'nix'] as PollOptionId[]).map((id) => ({
         id,
         label: POLL_LABELS[id],
@@ -3570,7 +3571,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         getTrustedClientIp(req, peerIp),
         url.searchParams.get('cid'),
       );
-      const seasonPoll = buildSeasonPollPayload(seasonPollState, seasonVoterKey);
+      const seasonPoll = seasonPollState ? buildSeasonPollPayload(seasonPollState, seasonVoterKey) : null;
       const verifiedFred = isDirectVerifiedFred(req, peerIp);
       const reqChannel: 1 | 2 = url.searchParams.get('ch') === '2' ? 2 : 1;
       geoAtlas.recordVisit(req, peerIp, verifiedFred, reqChannel);
@@ -4372,6 +4373,10 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
     if ((path === '/api/station-orbit' || path === '/api/season-status') && req.method === 'GET') {
       const geoSnap = geoAtlas.getSnapshot();
       const liveCityNames = (geoSnap.cities || []).filter((c) => c.live > 0).map((c) => c.label).slice(0, 4);
+      if (isStudioFormat()) return Response.json(
+        { ok:true, active:false, format:'studio', season:null, meta:null, status:null, modules:[], sectors:[], arcs:[] },
+        { headers: { ...CORS_HEADERS, 'Cache-Control': 'no-cache' } },
+      );
       const status = await getCachedStationOrbitStatus(liveCityNames);
       const activeSeason = getActiveSeasonNumber();
       const meta = getActiveSeasonMeta();
@@ -5303,7 +5308,13 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
         const pathBsideMatch = /^\/omarchy\/bside\/(\d{1,2})\/?$/.exec(path);
         const requestedTrackNum = safeTrackNumber(pathTrackMatch?.[1] || url.searchParams.get('track'));
         const requestedBsideNum = safeBsideNumber(pathBsideMatch?.[1] || url.searchParams.get('bside'));
-        const activeSeasonMeta = getActiveSeasonMeta();
+        const activeSeasonMeta = isStudioFormat() ? {
+          ogTitleLive: '{title} | NIX/FM', ogTitleFallback: 'NIX/FM · Linux and Omarchy talk radio',
+          ogDescription: 'Linux, Omarchy and open source projects from Atlanta. Ask Larry a question or share your repo.',
+          ogImagePath: '/v2/studio-hero-default.jpg', ogVersion: 'studio1', ogImageAlt: 'NIX/FM Atlanta studio',
+          noscriptHeadline: 'NIX/FM · Linux and Omarchy talk radio',
+          noscriptSummary: 'Hear project demos, open source news and answers to listener questions. Channel 2 plays Omarchy Radio.',
+        } : getActiveSeasonMeta();
         let ogTitle = seg?.title
           ? activeSeasonMeta.ogTitleLive.replace('{title}', seg.title)
           : activeSeasonMeta.ogTitleFallback;

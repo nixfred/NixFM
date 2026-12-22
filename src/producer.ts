@@ -135,6 +135,9 @@ import {
 import {
   isHexTtsEnabled,
   isHexTtsVoice,
+  isHexTtsCircuitOpen,
+  renderStudioVoice,
+  VoiceUnavailableError,
   synthesizeHexTtsBatch,
   synthesizeHexTtsTurn,
   type HexTtsBatchItem,
@@ -158,7 +161,12 @@ import {
 } from './urlguard.ts';
 import { formatBeatSheetForPrompt, planSegmentBeatSheet } from './writers-room.ts';
 
+import { isStudioFormat, StudioHistory, studioBrief } from './studio-format.ts';
 const STATE_DIR = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
+const studio = isStudioFormat();
+const studioHistory = new StudioHistory();
+const fredOnAir = studio ? { ...FRED_CREW_HOST_INFO, role: 'Founder and co-host in Atlanta' } : FRED_CREW_HOST_INFO;
+const studioLog = join(STATE_DIR, 'studio-history.json');
 const QUEUE_DIR = join(STATE_DIR, 'queue');
 const PRIORITY_DIR = join(STATE_DIR, 'priority');
 const AIRING_DIR = join(STATE_DIR, 'airing');
@@ -923,6 +931,9 @@ async function synthesizeTurn(text: string, voice: string, outWav: string): Prom
     console.warn(`[fact-check-tts-guard] patched last-line canonical error (${safeTurn.patchedCodes.join(', ')})`);
   }
   // Primary 100% local GPU TTS on hex (ai CT 300 :8885 — Qwen3-TTS 1.7B + 0.6B, $0/mo, zero cloud credits!)
+  if (studio && isHexTtsVoice(voice)) {
+    return renderStudioVoice(voice, () => synthesizeHexTtsTurn(safeText, voice, outWav, { probeDuration }));
+  }
   if (isHexTtsEnabled() && isHexTtsVoice(voice)) {
     try {
       return await synthesizeHexTtsTurn(safeText, voice, outWav, { probeDuration });
@@ -1457,41 +1468,22 @@ async function consumeTopicPollWinner(): Promise<{ id: 'omarchy' | 'ai' | 'nix';
   }
 }
 
-async function buildTalkSegment(
-  seq: number,
-  topic: TopicBrief,
-  cast: VoiceCastRotator,
-  forceLarry = false,
-  nextTopicTitle?: string,
-  pollWinnerLabel?: string,
-  opts: { outDir?: string; idOverride?: string } = {},
-): Promise<SegmentMeta> {
-  const id = opts.idOverride || `${String(seq).padStart(6, '0')}-talk-${Date.now()}`;
-  const isNews = topic.kind === 'news';
-  const isDeepDive = topic.id.startsWith('station-deepdive:');
-  // Now that all 10 voices (including Fred) run $0/mo locally on hex GPU, Fred joins EVERY talk segment!
-  await fredCrewScheduler.load();
-  const isFredCrewDrop = !isDeepDive && fredCrewScheduler.isCrewDropDue();
-  const pickedPair = await cast.nextTalkPair(isNews ? false : forceLarry);
-  const host1: HostInfo =
-    isFredCrewDrop && forceLarry
-      ? { slot: 'host1', name: 'Larry', role: 'Salty Atlanta Mission Control CAPCOM', voice: LARRY_GUEST_VOICE }
-      : pickedPair.host1;
-  const host2: HostInfo = isFredCrewDrop ? { ...FRED_CREW_HOST_INFO } : pickedPair.host2;
-  const isLarryGuest = forceLarry || (!isFredCrewDrop && pickedPair.isLarryGuest);
+async function draftTalk({
+  topic, seq, host1, host2, isNews, isDeepDive, isFredCrewDrop, isLarryGuest, isDebate,
+  includeClipPromo, cleanNextTease, pollWinnerLabel, sfxMode, opts,
+}: {
+  topic: TopicBrief; seq: number; host1: HostInfo; host2: HostInfo; isNews: boolean; isDeepDive: boolean;
+  isFredCrewDrop: boolean; isLarryGuest: boolean; isDebate: boolean; includeClipPromo: boolean;
+  cleanNextTease: string; pollWinnerLabel?: string; sfxMode: 'news' | 'larry' | 'talk'; opts: { outDir?: string };
+}) {
+  if (studio) {
+    const liveChatWeave = topic.kind === 'chat-buzz' ? null : await chatAirTracker.selectLiveWeaveForTopic(topic).catch(() => null);
+    const brief = studioBrief(topic, [host1.name, host2.name], studioHistory.turn, pollWinnerLabel, liveChatWeave?.promptBlock);
+    const raw = await ollamaChat(brief.system, brief.user, 1450);
+    return { raw, liveChatWeave, advanceArcThisShow: false, arcPacket: null };
+  }
   const h1 = host1.name.toUpperCase();
   const h2 = host2.name.toUpperCase();
-
-  // Every 6th regular 2-host show becomes a Steel-Man Engineering Debate
-  const debateEvery = Math.max(3, Number(process.env.DEBATE_EVERY_N_TALKS || '6') || 6);
-  const isDebate = !isLarryGuest && !isFredCrewDrop && !isDeepDive && (++regularTalkCounter % debateEvery === 0);
-  // Alternate closing hooks: odd shows remind listeners to press the clip button; even shows tease the exact next topic!
-  const includeClipPromo = (++clipPromoCounter % 2 === 1);
-  const cleanNextTease =
-    !includeClipPromo && nextTopicTitle
-      ? nextTopicTitle.replace(/^(?:Tech News \([^)]+\):\s*|B-Side Deep Cut:\s*|Real App B-Side:\s*|Debate Desk:\s*)/i, '').trim()
-      : '';
-
   const hostBlock = isDeepDive
     ? `DEEP TECHNICAL ARCHITECTURE DESK — "INSIDE NIX/FM" (FOR EXTREMELY TECHNICAL ENGINEERS!):
 - ${h1}: Veteran systems-architect FM host who opens by weaving a brand-new, clever custom wrapper story anchored directly to the LAST 5 AIRED STORIES listed below (setting the exact tone and energy from what just aired!) before pulling back the curtain on how NIX/FM actually works under the hood.
@@ -1533,7 +1525,6 @@ ${FRED_CREW_PERSONA_BLOCK}`
     ? `You are writing an honest, rigorously grounded TECH & LINUX NEWS DESK segment for NIX/FM (NixFM.com). Cover ONLY the real verified news story provided below — cite the real publication/outlet clearly, break down what actually happened using ONLY the verified article facts, and discuss why it matters to engineers and builders. Do NOT shoehorn Fred Nix, nixfred.com, Omarchy, NixNet, or Cognition Mesh into an unrelated news story!`
     : `You are writing an honest, grounded broadcast talk radio segment for NIX/FM (NixFM.com), a 24/7 tech talk show covering the nixfred.com portal, the open-source APPs Fred Nix builds, his 80+ active websites & B-Side deep cuts, and NixNet (nixfred.cloud). Stay focused tightly on the assigned TOPIC below — do NOT shoehorn Cognition Mesh into unrelated episodes unless Cognition Mesh IS the assigned topic.`;
 
-  const sfxMode: 'news' | 'larry' | 'talk' = isNews ? 'news' : isLarryGuest ? 'larry' : 'talk';
   const sfxPalette = formatPromptSfxPalette(sfxMode, 18);
   // Compute exact dynamic queue lead time (including Liquidsoap prefetched track + Icecast buffer)
   // BEFORE building the cruise undertone so BOTH spoken Atlanta time and Cruise port time match listener air time!
@@ -1685,6 +1676,47 @@ ${topic.facts.map((f) => `- ${f}`).join('\n')}
 Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 3 tasteful standalone [SFX:...] cues from this episode's board. ${isLarryGuest ? `NATURAL BOOTH GREETING: When ${h1} welcomes LARRY into the booth, LARRY responds naturally and differently every episode like a real studio collaborator jumping right into the topic — NEVER repeat stock greetings like "Always glad to grab a chair here" or deflect weirdly, and never mock hex (Larry runs on hex too!). ` : ''}Keep every technical fact and everyday real-world analogy 100% sharp and logically sensible, lean hard into each host's fresh RGMS personality and weave in at least one real callback or studio beef receipt from RGMS above, write smooth breathable radio English with zero canned catchphrases or dad jokes, EVERY SINGLE SEGMENT naturally tell listeners to click the graphic/artwork on screen to open the link, and close cleanly with a quick, warm FM toss into an Omarchy music track.`;
 
   const raw = await ollamaChat(system, user, 1450);
+  return { raw, liveChatWeave, advanceArcThisShow, arcPacket };
+}
+
+async function buildTalkSegment(
+  seq: number,
+  topic: TopicBrief,
+  cast: VoiceCastRotator,
+  forceLarry = false,
+  nextTopicTitle?: string,
+  pollWinnerLabel?: string,
+  opts: { outDir?: string; idOverride?: string } = {},
+): Promise<SegmentMeta> {
+  const id = opts.idOverride || `${String(seq).padStart(6, '0')}-talk-${Date.now()}`;
+  const isNews = topic.kind === 'news';
+  const isDeepDive = topic.id.startsWith('station-deepdive:');
+  // Host cadence is configured by the station. Keep the same voices across formats.
+  await fredCrewScheduler.load();
+  const isFredCrewDrop = !isDeepDive && fredCrewScheduler.isCrewDropDue();
+  const pickedPair = await cast.nextTalkPair(isNews ? false : forceLarry);
+  const host1: HostInfo =
+    isFredCrewDrop && forceLarry
+      ? { slot: 'host1', name: 'Larry', role: 'Salty Atlanta Mission Control CAPCOM', voice: LARRY_GUEST_VOICE }
+      : pickedPair.host1;
+  const host2: HostInfo = isFredCrewDrop ? { ...fredOnAir } : pickedPair.host2;
+  const isLarryGuest = forceLarry || (!isFredCrewDrop && pickedPair.isLarryGuest);
+
+  // Every 6th regular 2-host show becomes a Steel-Man Engineering Debate
+  const debateEvery = Math.max(3, Number(process.env.DEBATE_EVERY_N_TALKS || '6') || 6);
+  const isDebate = !studio && !isLarryGuest && !isFredCrewDrop && !isDeepDive && (++regularTalkCounter % debateEvery === 0);
+  // Alternate closing hooks: odd shows remind listeners to press the clip button; even shows tease the exact next topic!
+  const includeClipPromo = !studio && (++clipPromoCounter % 2 === 1);
+  const cleanNextTease =
+    !includeClipPromo && nextTopicTitle
+      ? nextTopicTitle.replace(/^(?:Tech News \([^)]+\):\s*|B-Side Deep Cut:\s*|Real App B-Side:\s*|Debate Desk:\s*)/i, '').trim()
+      : '';
+
+  const sfxMode: 'news' | 'larry' | 'talk' = isNews ? 'news' : isLarryGuest ? 'larry' : 'talk';
+  const { raw, liveChatWeave, advanceArcThisShow, arcPacket } = await draftTalk({
+    topic, seq, host1, host2, isNews, isDeepDive, isFredCrewDrop, isLarryGuest, isDebate,
+    includeClipPromo, cleanNextTease, pollWinnerLabel, sfxMode, opts,
+  });
   const parsedBody = parseDialogue(raw, host1.name, host2.name);
   const parsedTurnsCount = parsedBody.filter((x) => x.kind === 'turn').length;
   if (parsedTurnsCount < 4) {
@@ -1723,7 +1755,7 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
     stateDir: STATE_DIR,
   });
   const scrubbedTurns = scrubOverusedCrutchesInTurns(talkFactChecked.turns, seq).turns;
-  const cbResult = ensureMandatoryCallbackInTurns(scrubbedTurns, {
+  const cbResult = !arcPacket ? {turns: scrubbedTurns, injected: false, reason: 'studio'} : ensureMandatoryCallbackInTurns(scrubbedTurns, {
     hosts: [host1.name, host2.name],
     featuredGimmick: arcPacket.featuredGimmick,
     selectedArc: arcPacket.selectedArc,
@@ -1733,6 +1765,13 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
     console.log(`[story-arc] enforced mandatory callback (${cbResult.reason}) in ${host1.name}/${host2.name} talk`);
   }
   const verifiedTurns = cbResult.turns;
+  const studioLines = verifiedTurns.map(t => t.text);
+  if (studio) {
+    if (verifiedTurns.some(t => !isHexTtsVoice(t.voice))) throw new Error('[studio] unrecognized host voice');
+    if (new Set(verifiedTurns.map(t => t.speaker)).size < 2) throw new Error('[studio] missing second voice');
+    const reason = studioHistory.inspect(topic.id, studioLines);
+    if (reason) throw new Error('[studio] ' + reason);
+  }
   const resolvedTalkSource = resolveArtworkSourceFromScript({
     baseSourceUrl: verifiedSourceUrl,
     baseSourceLabel: resolvedSourceLabel,
@@ -1747,7 +1786,7 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
       resolvedSourceLabel = formatSourceLabelForUrl(upgraded, resolvedSourceLabel);
     }
   }
-  if (advanceArcThisShow && arcPacket.selectedArc) {
+  if (advanceArcThisShow && arcPacket?.selectedArc) {
     void storyArcEngine
       .recordArcBeatAired(arcPacket.selectedArc.id, [host1.name, host2.name], topic.title, { llmChat: ollamaChat })
       .catch((err) => console.warn(`[story-arc] advance failed: ${(err as Error).message}`));
@@ -1774,7 +1813,7 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
     ];
     const targetIdx = verifiedTurns.length >= 2 ? verifiedTurns.length - 2 : verifiedTurns.length - 1;
     const t = verifiedTurns[targetIdx]!;
-    const suffix = callouts[seq % callouts.length]!;
+    const suffix = studio ? ' ' + pickFreshGraphicCallout(studioHistory.turn) : callouts[seq % callouts.length]!;
     t.text = `${t.text.replace(/\s+$/, '')}${/[.!?]$/.test(t.text.trim()) ? '' : '.'}${suffix}`;
   }
 
@@ -1808,7 +1847,7 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
   const targetDir = opts.outDir || QUEUE_DIR;
   await mkdir(targetDir, { recursive: true });
   const outMp3 = join(targetDir, `${id}.mp3`);
-  const segTitle = isFredCrewDrop
+  const segTitle = studio ? topic.title : isFredCrewDrop
     ? `With Fred Nix: ${topic.title}`
     : isLarryGuest
       ? `Special Guest Larry: ${topic.title}`
@@ -1854,9 +1893,13 @@ Write the ${turnTarget}-turn ${h1} and ${h2} broadcast discussion now with 2 to 
     lines: timeline,
   };
   await writeFileAtomic(join(targetDir, `${id}.json`), JSON.stringify(meta, null, 2));
+  if (studio) {
+    await writeFileAtomic(studioLog, studioHistory.record(topic.id, studioLines))
+      .catch(err => console.warn('[studio] could not persist rotation', err.message));
+  }
   if (isFredCrewDrop) {
     await fredCrewScheduler.recordAppearance('talk', segTitle);
-    console.log(`[fred-crew] Permanent every-segment Fred Nix crew segment ready: ${id} (${durationSec.toFixed(1)}s)`);
+    console.log(`[fred-crew] Fred Nix crew segment ready: ${id} (${durationSec.toFixed(1)}s)`);
   } else {
     await fredCrewScheduler.recordOtherSegment();
   }
@@ -2796,12 +2839,12 @@ async function buildListenerQaSegment(
     !resolvedCast.isExplicitCast &&
     fredCrewScheduler.shouldJoinPublicQa(q.question);
   const host1: HostInfo = resolvedCast.host1;
-  const host2: HostInfo = isFredAnsweringQa ? { ...FRED_CREW_HOST_INFO } : resolvedCast.host2;
+  const host2: HostInfo = isFredAnsweringQa ? { ...fredOnAir } : resolvedCast.host2;
   const h1 = host1.name.toUpperCase();
   const h2 = host2.name.toUpperCase();
   const isLarryInBooth = isFredAnsweringQa ? false : resolvedCast.isLarryInBooth;
   if (isFredAnsweringQa) {
-    console.log(`[fred-crew] Fred Nix (ElevenLabs v4) answering listener Q&A directly from aboard the SS Omarchy alongside ${host1.name}`);
+    console.log(`[fred-crew] Fred Nix answering listener Q&A alongside ${host1.name}`);
   }
   const isHeatedShowdown = resolvedCast.directives.isHeatedBeef && !isSpotlight && !isImpersonator && !isStudioNote;
   const isExtendedDeepDive = resolvedCast.directives.wantExtended && !isSpotlight && !isImpersonator && !isStudioNote && !hasCallerAudio;
@@ -2918,7 +2961,9 @@ async function buildListenerQaSegment(
     isSpotlight ||
     (q.facts || []).some((f) => /LISTENER (?:WEBSITE|GITHUB REPO) SHOWCASE/i.test(f));
 
-  const host2BioLine = isFredAnsweringQa
+  const host2BioLine = isFredAnsweringQa && studio
+    ? '- FRED: You use Omarchy and build tools on top of it. Answer as yourself, plainly and warmly, from the Atlanta studio. No profanity, invented experiences or claims you created Omarchy.'
+    : isFredAnsweringQa
     ? `- FRED: ${FRED_CREW_PERSONA_BLOCK}\n  TONIGHT ON LISTENER Q&A FROM THE SHIP: FRED OWNS THE ANSWER (60%+ of the spoken airtime across multiple rich turns)! Answer this listener's question warmly, directly, deeply, and candidly in your own voice as Fred Nix RIGHT FROM THE SS OMARCHY DECK — zero stiffness, real builder-to-builder energy, cheering on indie builders and giving straight honest engineering answers while weaving in the ship vibe!`
     : isLarryInBooth
     ? isListenerShowcase
@@ -2944,7 +2989,7 @@ async function buildListenerQaSegment(
 
   const qaLeadMin = await estimateLeadMinutes(true);
   const { airDate: qaAirDate } = computeForecastAirDate(Date.now(), qaLeadMin * 60, 50, 12);
-  const qaCruiseUndertone = getActiveSeasonNumber()===4 ? POLAR_CANON : isNixStationSeason2Enabled()
+  const qaCruiseUndertone = studio ? 'Broadcasting from the NIX/FM studio in Atlanta. Give a direct answer, no storyline.' : getActiveSeasonNumber()===4 ? POLAR_CANON : isNixStationSeason2Enabled()
     ? await buildLiveStationUndertonePrompt(STATE_DIR, {
         now: qaAirDate,
         isFredInBooth: isFredAnsweringQa,
@@ -3482,6 +3527,7 @@ async function main() {
   await artEngine.init();
   await loreJournal.load();
   await freshnessEngine.load();
+  if (studio) await studioHistory.load(studioLog);
   await gimmickEngine.load();
   await storyArcEngine.load();
   await fredMemory.load();
@@ -4241,6 +4287,11 @@ async function main() {
           handled = true;
           continue;
         }
+        if (err instanceof VoiceUnavailableError && isHexTtsCircuitOpen()) {
+          // A model outage must not consume the caller's retry budget or their recording.
+          await rename(claim.inflightPath, claim.inflightPath.replace(/\.inflight$/, '.json'));
+          throw err;
+        }
         if (claim.q.isDevBait && (claim.q.attempts || 0) + 1 >= MAX_QA_ATTEMPTS) {
           await updateDevBaitStatus(STATE_DIR, claim.q.devBaitId || claim.q.id, {
             status: 'failed',
@@ -4265,7 +4316,7 @@ async function main() {
   let pendingTopic: TopicBrief | null = null;
   let queuedNextTopic: TopicBrief | null = null;
   try {
-    const savedNext = JSON.parse(await readFile(NEXT_TOPIC_FILE, 'utf8')) as TopicBrief | null;
+    const savedNext = studio ? null : JSON.parse(await readFile(NEXT_TOPIC_FILE, 'utf8')) as TopicBrief | null;
     if (savedNext && typeof savedNext.id === 'string' && typeof savedNext.title === 'string') {
       queuedNextTopic = savedNext;
     }
@@ -4274,12 +4325,17 @@ async function main() {
 
   while (true) {
     try {
+      // Keep queued audio and the music bed running during a voice outage.
+      if (studio && isHexTtsCircuitOpen()) {
+        await Bun.sleep(1000);
+        continue;
+      }
       // 0. Instant priority lane: slide listener questions straight to the front of the air queue!
       if (await drainListenerQuestions()) continue;
 
       // 0a. One-time immediate launch premiere for the 5-min New Look Broadcast Control Wall Special
       const newLookPremiere = newLookSpecialScheduler.getDue(Date.now(), 0);
-      if (newLookPremiere.due && newLookPremiere.reason === 'premiere') {
+      if (!studio && newLookPremiere.due && newLookPremiere.reason === 'premiere') {
         try {
           seq += 1;
           await saveSeq(seq);
@@ -4308,7 +4364,7 @@ async function main() {
         }
         // 0c. Top-of-the-Hour 5-Min New Look Broadcast Control Wall Intro (runs hourly through 12:00 AM ET 2026-12-10!)
         const newLookHourly = newLookSpecialScheduler.getDue(Date.now(), liveLeadMin);
-        if (newLookHourly.due && newLookHourly.reason === 'top-of-hour') {
+        if (!studio && newLookHourly.due && newLookHourly.reason === 'top-of-hour') {
           try {
             seq += 1;
             await saveSeq(seq);
@@ -4322,19 +4378,20 @@ async function main() {
         const subSeason3 = isNixDeepSeason3Enabled();
         const stationSeason2 = !polar && !subSeason3 && isNixStationSeason2Enabled();
         const all200CruiseOnly = !!polar || subSeason3 || stationSeason2 || isOmarchyCruiseAll200Mode();
+        const allowSpecials = !studio && !all200CruiseOnly;
         const pollWinner = await consumeTopicPollWinner();
-        const runDeepDiveNow = !all200CruiseOnly && !pollWinner && (await deepDiveScheduler.isDueFresh());
-        const runStreetAtlNow = !all200CruiseOnly && !pollWinner && !runDeepDiveNow && streetAtlScheduler.isDue();
+        const runDeepDiveNow = allowSpecials && !pollWinner && (await deepDiveScheduler.isDueFresh());
+        const runStreetAtlNow = allowSpecials && !pollWinner && !runDeepDiveNow && streetAtlScheduler.isDue();
         const runMirrorNow =
-          !all200CruiseOnly && !pollWinner && !runDeepDiveNow && !runStreetAtlNow && larryMirrorScheduler.isDue(lastSegmentWasSpecial);
+          allowSpecials && !pollWinner && !runDeepDiveNow && !runStreetAtlNow && larryMirrorScheduler.isDue(lastSegmentWasSpecial);
         const runRoundtableNow =
-          !all200CruiseOnly &&
+          allowSpecials &&
           !pollWinner &&
           !runDeepDiveNow &&
           !runStreetAtlNow &&
           !runMirrorNow &&
           roundtableScheduler.isDue(lastSegmentWasSpecial);
-        const runCruiseNow = all200CruiseOnly
+        const runCruiseNow = studio ? false : all200CruiseOnly
           ? true
           : !pollWinner &&
             !runDeepDiveNow &&
@@ -4343,7 +4400,7 @@ async function main() {
             !runRoundtableNow &&
             omarchyCruiseScheduler.isDue();
         const runGimmickNow =
-          !all200CruiseOnly &&
+          allowSpecials &&
           !pollWinner &&
           !runDeepDiveNow &&
           !runStreetAtlNow &&
@@ -4652,7 +4709,7 @@ async function main() {
             lastSegmentWasSpecial = false;
           }
         } else {
-          runTakeoverNow = takeoverScheduler.isDue();
+          runTakeoverNow = !studio && takeoverScheduler.isDue();
           // Rare juicy-chat segment check: only when eligible (>=10 talks & >=90m cooldown), not after a special,
           // no poll winner/takeover due, and the showrunner judge scores the live chat >= 8/10!
           const juicyChat =
@@ -4668,6 +4725,8 @@ async function main() {
           } else if (pollWinner) {
             console.log(`[poll] listener vote winner: ${pollWinner.label} (${pollWinner.votes} votes)`);
             topic = await harvester.nextTopic(pollWinner.id);
+          } else if (studio) {
+            topic = pendingTopic ?? await harvester.nextStudioTopic(studioHistory.turn);
           } else {
             topic = pendingTopic ?? queuedNextTopic ?? (await harvester.nextTopic());
             if (topic === queuedNextTopic) {
@@ -4678,7 +4737,7 @@ async function main() {
           if (!juicyChat) pendingTopic = topic;
           seq += 1;
           await saveSeq(seq);
-          if (!runTakeoverNow && !juicyChat && !queuedNextTopic) {
+          if (!studio && !runTakeoverNow && !juicyChat && !queuedNextTopic) {
             queuedNextTopic = await harvester.nextTopic().catch(() => null);
             if (queuedNextTopic) {
               await writeFileAtomic(NEXT_TOPIC_FILE, JSON.stringify(queuedNextTopic, null, 2)).catch(() => {});
@@ -4733,7 +4792,7 @@ async function main() {
               pendingTopicAttempts = 0;
             } else {
               // A busy hex is infrastructure, not the topic's fault: never burn a topic off the deck for it.
-              if (!(err instanceof LlmBusyError)) pendingTopicAttempts += 1;
+              if (!(err instanceof LlmBusyError || err instanceof VoiceUnavailableError)) pendingTopicAttempts += 1;
               if (pendingTopicAttempts >= 3) {
                 console.error(`[producer] dropping topic "${topic.title}" after ${pendingTopicAttempts} failed renders`);
                 pendingTopic = null;
@@ -4754,7 +4813,7 @@ async function main() {
         await bumpers.nextBumper(seq, BUMPER_SEC);
 
         // 2b. Every 6th regular talk (skipped in All-200 Ship-Only Cruise Mode), drop Larry's solo hot take
-        if (!all200CruiseOnly && !runTakeoverNow && !runStreetAtlNow && !runMirrorNow && larryDropInScheduler.isDue()) {
+        if (allowSpecials && !runTakeoverNow && !runStreetAtlNow && !runMirrorNow && larryDropInScheduler.isDue()) {
           try {
             await drainListenerQuestions();
             seq += 1;
@@ -4788,7 +4847,7 @@ async function main() {
         }
 
         // 3. Old Atlanta commercial/promo breaks are retired during All-200 Ship-Only Cruise Mode!
-        if (!all200CruiseOnly && talkCount % COMMERCIAL_EVERY_N_TALKS === 0) {
+        if (allowSpecials && talkCount % COMMERCIAL_EVERY_N_TALKS === 0) {
           await drainListenerQuestions();
           commercialBreakCount += 1;
           seq += 1;

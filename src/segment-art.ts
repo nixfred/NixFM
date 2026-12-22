@@ -8,6 +8,7 @@
 
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { isStudioFormat } from './studio-format.ts';
 import { fetchSourceGraphic } from './source-art.ts';
 import { getActiveSeasonNumber } from './season-engine.ts';
 
@@ -63,7 +64,7 @@ export function shouldScrapeSourceArt(
   req: Pick<SegmentArtRequest, 'sourceUrl' | 'kind'>,
   env: Record<string, string | undefined> = process.env,
 ): boolean {
-  if (!req.sourceUrl) return false;
+  if (!req.sourceUrl || isStudioFormat(env)) return false;
   if (req.kind === 'cruise' || req.kind === 'station' || req.kind === 'sub' || req.kind === 'polar') return false;
   if (getActiveSeasonNumber(env) === 4 || isSubmarineArtThemeActive(env) || isSpaceStationArtThemeActive(env)) return false;
   return true;
@@ -315,6 +316,7 @@ export function polarPrompt(req:SegmentArtRequest) {
 }
 
 export function activeArtStyleSuffix(env: Record<string, string | undefined> = process.env): string {
+  if (isStudioFormat(env)) return 'Realistic 35mm editorial photograph, natural light, believable equipment, fine material detail, shallow depth of field. No text, logos, people, illustration or graphics.';
   if (getActiveSeasonNumber(env) === 4) return POLAR_STYLE;
   if (isSubmarineArtThemeActive(env)) return SUBMARINE_OVERTONE_SUFFIX;
   if (isSpaceStationArtThemeActive(env)) return SPACE_STATION_OVERTONE_SUFFIX;
@@ -531,6 +533,23 @@ export function buildDeterministicPrompt(
 ): string {
   const t = `${req.title} ${req.subtitle || ''} ${req.topicSummary || ''}`.toLowerCase();
   const styleSuffix = activeArtStyleSuffix(env);
+  if (isStudioFormat(env)) {
+    const shots = [
+      'at a community Linux install table with a borrowed ThinkPad',
+      'beside a sunlit Atlanta studio window, side view across a split keyboard',
+      'in a repair shop, overhead view of a laptop with a lifted backplate',
+      'at an evening open source meetup, wide view with rows of workstations',
+      'on a worn wooden desk in a converted brick loft, low angle',
+      'in a small server room near the open rack, shot through patch cables',
+      'on a test bench in a campus lab, macro detail of the hardware',
+    ];
+    const sequence = Number.parseInt(req.segmentId, 10) || req.title.length;
+    const subject = /kernel|driver|firmware|gpu|chip/.test(t) ? 'Linux development board with exposed connectors'
+      : /audio|music|sound/.test(t) ? 'studio headphones and an audio interface'
+      : /network|server|cloud/.test(t) ? 'compact home server and Ethernet switch'
+      : 'Linux laptop showing a softly blurred tiled desktop';
+    return subject + ' ' + shots[sequence % shots.length] + '. ' + styleSuffix;
+  }
 
   if (req.kind === 'polar' || getActiveSeasonNumber(env) === 4) return polarPrompt(req);
   if (req.kind === 'sub' || isSubmarineArtThemeActive(env)) {
@@ -610,7 +629,7 @@ async function buildPromptWithOllama(
 ): Promise<string> {
   const spaceMode = req.kind === 'station' || isSpaceStationArtThemeActive();
   const styleSuffix = activeArtStyleSuffix();
-  if (!ollamaChat || req.kind === 'polar' || getActiveSeasonNumber() === 4) return buildDeterministicPrompt(req);
+  if (!ollamaChat || isStudioFormat() || req.kind === 'polar' || getActiveSeasonNumber() === 4) return buildDeterministicPrompt(req);
   try {
     const shot = spaceMode ? pickOrbitalCameraShot(req.segmentId || req.title) : null;
     const sys = spaceMode
@@ -825,7 +844,7 @@ export class SegmentArtEngine {
       for (let attempt = 1; attempt <= 2; attempt++) {
         const seed = Math.floor(Math.random() * 2_000_000_000) + 1;
         // On retry after a corrupted frame, vary negative prompt slightly to bypass any stale embed cache entry
-        const negative = req.kind === 'polar' || getActiveSeasonNumber() === 4
+        const negative = isStudioFormat() || req.kind === 'polar' || getActiveSeasonNumber() === 4
           ? `${NEGATIVE_PROMPT}, cartoon, illustration, animation, drawing, flat vector, painting, 3d render, video game, neon, waveform, logo, typography`
           : NEGATIVE_PROMPT;
         const negPrompt = attempt === 1 ? negative : `${negative}, vertical stripes, color bars, glitch bars`;

@@ -108,13 +108,17 @@ describe('STATION NIX-1 Season 2 (Future-Ghetto Low Earth Orbit, 500 Episodes + 
     expect(seen.size).toBe(16);
 
     const dir = await mkdtemp(join(tmpdir(), 'nixfm-station-under-'));
+    const previous = process.env.NIX_STATION_SEASON2;
     try {
+      process.env.NIX_STATION_SEASON2 = "1";
       const prompt = await buildLiveStationUndertonePrompt(dir, { isFredInBooth: true, segmentKind: 'qa' });
       expect(prompt).toContain('STATION NIX-1');
       expect(prompt).toContain('FUTURE GHETTO');
       expect(prompt).toContain('NixFM.com');
       expect(prompt).toContain('NO CRUISE SHIP');
     } finally {
+      if (previous === undefined) delete process.env.NIX_STATION_SEASON2;
+      else process.env.NIX_STATION_SEASON2 = previous;
       await rm(dir, { recursive: true, force: true });
     }
   });

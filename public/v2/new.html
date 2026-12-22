@@ -3717,7 +3717,7 @@
           <div class="poll-ask-body">
             <div class="poll-inline">
               <div class="poll-row-head">
-                <span id="pollRowTitle">Vote Next Season (S3)</span>
+                <span id="pollRowTitle">Vote on the next topic</span>
                 <a id="pollHowLink" class="poll-how-link" href="/space" target="_blank" rel="noopener noreferrer" title="See the live Season 2 Station NIX-1 500-segment blueprint showing how seasons are made">How S2 Is Made &#8599;</a>
               </div>
               <div id="pollOpts" class="poll-grid"></div>
@@ -5522,8 +5522,12 @@
         el.pollTotal.textContent = `${tot} vote${tot === 1 ? '' : 's'}`;
         const pollRowTitle = document.getElementById('pollRowTitle');
         const pollHowLink = document.getElementById('pollHowLink');
-        if (pollRowTitle && poll.seasonTarget) {
-          pollRowTitle.textContent = `Vote Next Season (S${poll.seasonTarget})`;
+        if (pollRowTitle) pollRowTitle.textContent = poll.seasonTarget
+          ? `Vote Next Season (S${poll.seasonTarget})` : 'Vote on the next topic';
+        if (pollHowLink && !poll.seasonTarget) {
+          pollHowLink.href = '/library';
+          pollHowLink.title = 'Browse archived shows';
+          pollHowLink.textContent = 'Past shows ↗';
         }
         if (pollHowLink && poll.howItsMadeUrl && poll.howItsMadeLabel) {
           pollHowLink.href = poll.howItsMadeUrl;

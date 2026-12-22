@@ -461,7 +461,10 @@ describe('NIX/FM /new Broadcast Transmission Monitor', () => {
     expect(seasonEngineSrc).toContain('SEASON_3_POLL_CANDIDATES');
     expect(seasonEngineSrc).toContain('SEASON_4_POLL_CANDIDATES');
     expect(serverSrc).toContain('renderSeasonDeckBallotHtml');
-    expect(html).toContain('Vote Next Season (S3)');
+    expect(html).toContain('Vote Next Season (S${poll.seasonTarget})');
+    expect(html).toContain('Vote on the next topic');
+    expect(html).toContain('renderPoll(d.seasonPoll || d.topicPoll)');
+    expect(html).toContain("pollHowLink.href = '/library'");
     expect(html).toContain('href="/space"');
     expect(html).toContain('How S2 Is Made');
     expect(html).toContain('/api/season-vote');

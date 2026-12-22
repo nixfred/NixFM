@@ -721,6 +721,12 @@ export class RealNewsHarvester {
     };
   }
 
+  async nextLinuxTopic() {
+    await this.ensureHistoryLoaded();
+    // Use the existing aired-item journal, including when a story crossed feeds.
+    return (await this.pickFromLwn().catch(() => null)) ?? this.pickFromPhoronix().catch(() => null);
+  }
+
   // Strictly rotates through all 7 infinite feeds (spilling cleanly to the next feed if one feed's window is caught up).
   async nextRealNewsTopic(): Promise<TopicBrief | null> {
     await this.ensureHistoryLoaded();

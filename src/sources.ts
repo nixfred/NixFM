@@ -6,6 +6,7 @@
 
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { studioSlot } from './studio-format.ts';
 import { CommunityPulseHarvester } from './community-pulse.ts';
 import { GithubTrendingHarvester } from './github-trending.ts';
 import { RealNewsHarvester } from './news.ts';
@@ -1127,6 +1128,31 @@ export class UniverseHarvester {
     };
   }
 
+  // Existing public-source readers own attribution, verification and deduplication.
+  // A failed feed falls through to another Linux/Omarchy source before general news.
+  async nextStudioTopic(turn: number): Promise<TopicBrief> {
+    await this.ensureCooldownsLoaded();
+    await this.ensureDecksLoaded();
+    await this.loadOmarchyCatalog();
+    const pick = {
+      project: () => this.nextOmarchyCatalogSegment(true),
+      community: () => this.omarchyNewsHarvester.nextOmarchyNewsTopic(true),
+      linux: () => this.newsHarvester.nextLinuxTopic(),
+      bside: () => this.nextV8BSideTopic(),
+      site: () => this.nextPortalRegistrySite(),
+      wire: () => this.newsHarvester.nextRealNewsTopic(),
+    };
+    const first = studioSlot(turn);
+    const order = new Set<keyof typeof pick>([first, 'project', 'community', 'linux', 'wire', 'bside', 'site']);
+    for (const key of order) {
+      const topic = await pick[key]().catch(() => null);
+      if (!topic) continue;
+      console.log('[studio] selected', key, topic.id);
+      return this.markUsed(topic);
+    }
+    return this.nextTopic();
+  }
+
   async nextTopic(preferredCategory?: 'omarchy' | 'ai' | 'nix'): Promise<TopicBrief> {
     await this.ensureCooldownsLoaded();
     await this.ensureDecksLoaded();
@@ -1336,7 +1362,7 @@ export class UniverseHarvester {
     return [...shuffleStrings(never), ...earlier];
   }
 
-  private async nextOmarchyCatalogSegment(): Promise<TopicBrief | null> {
+  private async nextOmarchyCatalogSegment(single = false): Promise<TopicBrief | null> {
     const catalog = await this.loadOmarchyCatalog();
     if (!catalog.length) return null;
     await this.ensureOmarchyDeckLoaded(catalog);
@@ -1352,13 +1378,14 @@ export class UniverseHarvester {
     }
 
     // Deal strictly from the front of the remaining exhaustive deck (2-4 apps, or final 1 app to finish 55/55 cleanly!)
-    const desiredCount = Math.min(this.omarchyDeck.length, 2 + Math.floor(Math.random() * 3));
+    const desiredCount = single ? 1 : Math.min(this.omarchyDeck.length, 2 + Math.floor(Math.random() * 3));
     const picks: OmarchyCatalogItem[] = [];
     const pickedIds = new Set<string>();
     for (const id of this.omarchyDeck) {
       if (picks.length >= desiredCount) break;
       const item = byId.get(id);
       if (!item || pickedIds.has(id)) continue;
+      if (single && this.isOmarchyItemOnCooldown(item, now)) continue;
       picks.push(item);
       pickedIds.add(id);
     }
@@ -1397,6 +1424,18 @@ export class UniverseHarvester {
         .filter(Boolean)
         .join(' — ');
       facts.push(details);
+    }
+
+    if (single) {
+      const project = picks[0]!;
+      return {
+        id: project.id, kind: 'app-spotlight', title: 'Omarchy / ' + project.name,
+        subtitle: 'Linux desktop · ' + project.family,
+        sourceUrl: project.repoUrl, sourceLabel: project.repo || 'omarchy.nixfred.com',
+        facts: ['An Omarchy desktop project by Nix.', ...facts.slice(1),
+          ...(project.status ? ['Catalogue status: ' + project.status] : [])],
+        angle: 'What specific desktop problem does ' + project.name + ' solve, and when would you use it?',
+      };
     }
 
     const primaryRepoUrl =
