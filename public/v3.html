@@ -506,8 +506,11 @@ if (host) {
     if (s.spin) {
       render({...s.data, now:{...s.spin, elapsedSec:s.time}}, performance.now());
       signal('Request');
-    } else if (s.data && s.data !== feed) {
-      render(s.data, performance.now() - s.age + s.rewind * 1000);
+    } else if (s.data) {
+      // The parent already follows the decoder, including rewind and stalls.
+      const at = performance.now() - s.age;
+      if (s.data !== feed) render(s.data, at);
+      else if (!s.music) anchor = at;
       if (s.rewind) signal('Rewind');
     }
     tick();

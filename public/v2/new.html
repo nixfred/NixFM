@@ -4157,6 +4157,9 @@
         chat: { messages: [], pinned: null, rev: 0 },
         elapsedFetchedAt: performance.now(),
         ch1FetchedAt: performance.now(),
+        ch1Origin: null,
+        ch1Start: null,
+        ch1Cue: null,
         ch2FetchedAt: performance.now(),
         studioBanner: null,
         lastRenderedBannerKey: '',
@@ -4584,6 +4587,8 @@
         if (forceReload || !audio.src || !audio.src.includes(streamPath) || audio.ended || audio.error) {
           try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch {}
           const sep = streamPath.includes('?') ? '&' : '?';
+          state.ch1Origin = state.ch1Start = state.ch1Cue = null;
+          if (state.channel === 1 && !isTvMode) connectClock(performance.now(), state.rewindBackSec);
           audio.src = `${streamPath}${sep}ts=${Date.now()}`;
         }
         audio.muted = state.muted;
@@ -4621,6 +4626,7 @@
       function stopLiveStream() {
         if (four) ++channelSwitchSeq;
         state.userPaused = true;
+        state.ch1Origin = state.ch1Start = state.ch1Cue = null;
         state.connecting = false;
         state.autoplayBlocked = false;
         state.reconnectAttempts = 0;
@@ -4676,6 +4682,7 @@
         if (four) claimAudioOwnership();
         state.connecting = false;
         state.playing = true;
+        if (state.channel === 1) void pollNowPlaying();
         state.autoplayBlocked = false;
         state.reconnectAttempts = 0;
         if (state.waitingTimer) { clearTimeout(state.waitingTimer); state.waitingTimer = null; }
@@ -5219,10 +5226,7 @@
           el.segTitle.title = el.segTitle.textContent;
           appendRichText(el.segSubtitle, seg.subtitle || `${hostStr} · Local AI Studio`);
 
-          const ch1LiveElapsed = Math.max(
-            0,
-            (Number(d.elapsedSec) || 0) + Math.max(0, (performance.now() - state.ch1FetchedAt) / 1000) - (Number(state.rewindBackSec) || 0)
-          );
+          const ch1LiveElapsed = ch1Elapsed();
           const artResolved = resolveActiveArtworkLink(seg, ch1LiveElapsed);
           applyActiveArtworkLink(artResolved.url, artResolved.label);
 
@@ -5408,28 +5412,68 @@
         });
       }
 
-      // 150ms real-time transcript sync: /api/now-playing elapsedSec ALREADY includes
-      // STREAM_PLAYOUT_DELAY_MS compensation, so NEVER double-subtract streamDelaySec!
+      // A live MP3 begins with Icecast's burst (65,535 bytes at 192 kb/s).
+      // Anchor once per connection. currentTime already accounts for buffering,
+      // pauses and decoder stalls, even when buffered.end() stays unchanged.
+      const liveBurstMs = 65535 * 8 / 192;
+      function connectClock(now, backSec) {
+        // Rewind starts at the first complete frame of a one-second ring bucket.
+        const leadMs = backSec ? (backSec - 0.5) * 1000 : liveBurstMs;
+        state.ch1Origin = now - leadMs;
+      }
+
+      function heardTime(now = performance.now()) {
+        if (!isTvMode && state.channel === 1 && state.ch1Origin != null &&
+            !state.userPaused && !state.autoplayBlocked && (state.playing || audio.currentTime > 0)) {
+          return state.ch1Origin + audio.currentTime * 1000;
+        }
+        return now - (state.ch1?.streamDelaySec ?? 0) * 1000;
+      }
+
+      function ch1Elapsed() {
+        if (state.ch1Start == null) {
+          // Legacy server or preview without audio. elapsedSec already includes playout delay.
+          return Math.max(0, (state.ch1?.elapsedSec || 0) + (performance.now() - state.ch1FetchedAt) / 1000);
+        }
+        return Math.max(0, (heardTime() - state.ch1Start) / 1000);
+      }
+
+      function applyProgram(data, midpoint) {
+        const cue = data.playout?.following;
+        state.ch1Start = data.playout ? midpoint - data.playout.ageMs : null;
+        state.ch1Cue = cue ? { ...cue, at: midpoint - cue.ageMs } : null;
+        state.ch1 = data;
+        advanceProgram();
+      }
+
+      function advanceProgram() {
+        const cue = state.ch1Cue;
+        if (!cue || heardTime() < cue.at) return false;
+        const prev = state.ch1;
+        state.ch1Start = cue.at;
+        state.ch1Cue = null;
+        state.ch1 = {
+          ...prev, nowPlaying: cue.nowPlaying, reactions: cue.reactions, elapsedSec: ch1Elapsed(),
+          upcoming: prev.upcoming.filter(row => row.id !== cue.nowPlaying.id),
+          history: [prev.nowPlaying, ...prev.history].slice(0, 12),
+        };
+        return true;
+      }
+
+      function speakingLine(lines, elapsed) {
+        // The incoming voice takes the highlight at its actual mix entrance,
+        // even during a deliberate overlap with the previous speaker.
+        let index = 0;
+        while (index + 1 < lines.length && lines[index + 1].startSec <= elapsed) index++;
+        return index;
+      }
+
       function syncScriptHighlight(forceScroll = false) {
         if (state.channel !== 1 || !state.ch1) return;
         const lines = state.scriptLinesCache;
         if (!lines || !lines.length) return;
-        const dt = Math.max(0, (performance.now() - state.ch1FetchedAt) / 1000);
-        const duration = Number(state.ch1.nowPlaying?.durationSec) || 0;
-        const rawElapsed = (Number(state.ch1.elapsedSec) || 0) + dt - (Number(state.rewindBackSec) || 0);
-        const liveElapsed = duration > 0 ? Math.min(duration, Math.max(0, rawElapsed)) : Math.max(0, rawElapsed);
-
-        let activeIdx = -1;
-        for (let i = 0; i < lines.length; i++) {
-          const st = Number(lines[i].startSec || 0);
-          const en = Number(lines[i].endSec || 0);
-          if (liveElapsed >= st && en > st && liveElapsed < en) {
-            activeIdx = i;
-            break;
-          }
-          if (liveElapsed >= st) activeIdx = i;
-        }
-        if (activeIdx === -1) activeIdx = 0;
+        const liveElapsed = ch1Elapsed();
+        const activeIdx = speakingLine(lines, liveElapsed);
 
         const changed = activeIdx !== state.activeScriptIdx;
         if (!changed && !forceScroll) return;
@@ -5482,8 +5526,7 @@
       function renderProgress() {
         let elapsed = 0, duration = 0;
         if (state.channel === 1 && state.ch1) {
-          const dt = Math.max(0, (performance.now() - state.ch1FetchedAt) / 1000);
-          elapsed = (Number(state.ch1.elapsedSec) || 0) + dt - (Number(state.rewindBackSec) || 0);
+          elapsed = ch1Elapsed();
           duration = Number(state.ch1.nowPlaying?.durationSec) || 0;
         } else if (four && state.channel === 2 && state.ch2SpinTrack) {
           elapsed = audio.currentTime || 0;
@@ -5901,10 +5944,14 @@
         try {
           const fetchStartedAt = performance.now();
           const voterCid = getSeasonVoterId();
-          const url = `/api/now-playing?ch=${state.channel === 2 ? 2 : 1}${voterCid ? '&cid=' + encodeURIComponent(voterCid) : ''}`;
+          const source = state.ch1Origin;
+          const clock = isTvMode ? '&tv=1' : source != null && state.playing
+            ? '&playoutMs=' + Math.round(fetchStartedAt - heardTime(fetchStartedAt)) : '';
+          const url = `/api/now-playing?ch=${state.channel === 2 ? 2 : 1}${clock}${voterCid ? '&cid=' + encodeURIComponent(voterCid) : ''}`;
           const data = await readStation(1, url);
-          if (!data) return;
-          state.ch1 = data;
+          if (!data || (clock && source !== state.ch1Origin)) return;
+          state.ch1FetchedAt = (fetchStartedAt + performance.now()) / 2;
+          applyProgram(data, state.ch1FetchedAt);
           state.studioBanner = state.ch1?.studioBanner || null;
           state.verifiedFredViewer = Boolean(state.ch1?.verifiedFredViewer);
           syncStudioAuthUi();
@@ -5912,7 +5959,6 @@
           if (typeof state.ch1?.serverNowMs === 'number') {
             state.liveBoothSkewMs = state.ch1.serverNowMs - Date.now();
           }
-          state.ch1FetchedAt = (fetchStartedAt + performance.now()) / 2;
           if (state.channel === 1) {
             state.elapsedFetchedAt = state.ch1FetchedAt;
           }
@@ -6708,7 +6754,7 @@
               music, playing: state.playing, connecting: state.connecting,
               retrying: Boolean(state.reconnectTimer), volume: state.volume, muted: state.muted,
               data: music ? state.ch2 : state.ch1,
-              age: performance.now() - (music ? state.ch2FetchedAt : state.ch1FetchedAt),
+              age: music ? performance.now() - state.ch2FetchedAt : (ch1Elapsed() - (state.ch1?.elapsedSec || 0)) * 1000,
               rewind: state.rewindBackSec, spin: state.ch2SpinTrack, time: audio.currentTime,
             };
           },
@@ -7245,11 +7291,13 @@
 
         if (now - lastScriptSync >= 150) {
           lastScriptSync = now;
-          syncScriptHighlight(false);
+          if (state.channel === 1 && advanceProgram()) renderActiveChannel();
+          else syncScriptHighlight(false);
+          if (state.channel === 1) renderProgress();
         }
         if (now - lastSec >= 1000) {
           lastSec = now;
-          renderProgress();
+          if (state.channel === 2) renderProgress();
           if (state.liveBooth && (state.liveBooth.phase === 'countdown' || state.liveBooth.phase === 'live' || state.liveBooth.phase === 'wrapping')) {
             renderLiveBoothCurtain();
           }

@@ -649,9 +649,10 @@ async function archiveTranscript(meta: SegmentMeta, airedAtMs: number): Promise<
 }
 
 await loadExistingArchivedIds();
-// Backfill any already-aired segments currently in AIRING_DIR that are not yet in the text archive
+// In Atlanta AIRING_DIR includes both queued requests and standby songs.
+// Only the saved on-air marker below can confirm a missing studio entry.
 try {
-  const airingJsons = (await readdir(AIRING_DIR)).filter((f) => f.endsWith('.json')).sort();
+  const airingJsons = isStudioFormat() ? [] : (await readdir(AIRING_DIR)).filter((f) => f.endsWith('.json')).sort();
   for (const f of airingJsons) {
     try {
       const full = join(AIRING_DIR, f);
@@ -663,8 +664,7 @@ try {
         const airedAt = lineNine?.airedAt(meta.id);
         if (airedAt != null) await archiveTranscript(meta, airedAt);
       } else if (!lineNine) {
-        // Preserve legacy backfill outside Season 4. During Line Nine only
-        // the saved live state below can confirm a bumper or priority item.
+        // Preserve file-based recovery only for older, non-studio formats.
         await archiveTranscript(meta, st.mtimeMs || Date.now());
       }
     } catch {}
@@ -705,33 +705,61 @@ let current: NowPlayingState = {
 // - ?tv=1 YouTube/X encoder (measured directly via loopback UDP cross-correlation r=0.998): ~2.95s
 const STREAM_PLAYOUT_DELAY_MS = Math.max(0, Number(process.env.NIXFM_STREAM_DELAY_MS || '5900'));
 const TV_STREAM_PLAYOUT_DELAY_MS = Math.max(0, Number(process.env.NIXFM_TV_STREAM_DELAY_MS || '2950'));
-const airingTimeline: Array<{ segment: SegmentMeta; startedAtMs: number }> = [];
+// The rewind ring covers five minutes. Keep the segment crossing its oldest
+// sample, including runs of very short bumpers, plus room for decoder startup.
+const MAX_PLAYOUT_MS = 330_000;
+type Airing = { segment: SegmentMeta; startedAtMs: number };
+const airingTimeline: Airing[] = [];
 
 function recordAiringTimeline(segment: SegmentMeta, startedAtMs: number): void {
-  const prev = airingTimeline[airingTimeline.length - 1];
-  if (prev && prev.segment.id === segment.id) return;
+  const prev = airingTimeline.at(-1);
+  if (prev?.segment.id === segment.id) return;
   airingTimeline.push({ segment, startedAtMs });
-  if (airingTimeline.length > 6) airingTimeline.shift();
+  while (airingTimeline.length > 1 && airingTimeline[1]!.startedAtMs <= startedAtMs - MAX_PLAYOUT_MS) {
+    airingTimeline.shift();
+  }
 }
 
-function getListenerHeardState(
-  nowMs = Date.now(),
-  delayMs = STREAM_PLAYOUT_DELAY_MS,
-): { segment: SegmentMeta | null; elapsedSec: number } {
+function getListenerHeardState(nowMs = Date.now(), delayMs = STREAM_PLAYOUT_DELAY_MS) {
   const heardAtMs = nowMs - delayMs;
-  for (let i = airingTimeline.length - 1; i >= 0; i--) {
-    const entry = airingTimeline[i]!;
-    if (entry.startedAtMs <= heardAtMs) {
-      const dur = Number(entry.segment.durationSec || 0);
-      const raw = Math.max(0, (heardAtMs - entry.startedAtMs) / 1000);
-      return { segment: entry.segment, elapsedSec: dur > 0 ? Math.min(dur, raw) : raw };
-    }
-  }
-  const fallback = airingTimeline[0] || (current.segment ? { segment: current.segment, startedAtMs: current.startedAtMs } : null);
-  if (!fallback) return { segment: null, elapsedSec: 0 };
-  const dur = Number(fallback.segment.durationSec || 0);
-  const raw = Math.max(0, (heardAtMs - fallback.startedAtMs) / 1000);
-  return { segment: fallback.segment, elapsedSec: dur > 0 ? Math.min(dur, raw) : raw };
+  const index = Math.max(0, airingTimeline.findLastIndex(entry => entry.startedAtMs <= heardAtMs));
+  const entry = airingTimeline[index] ?? current;
+  const duration = Number(entry.segment?.durationSec || 0);
+  const ageMs = nowMs - entry.startedAtMs;
+  const elapsed = entry.segment ? Math.max(0, (ageMs - delayMs) / 1000) : 0;
+  return {
+    segment: entry.segment, ageMs,
+    elapsedSec: duration > 0 ? Math.min(duration, elapsed) : elapsed,
+    // Only confirmed on-air markers. The queue can still change before a cut.
+    ahead: airingTimeline.slice(index + 1),
+  };
+}
+
+// Both sides of a handoff use the same public allowlist.
+async function listenerSegment(heardSeg: SegmentMeta) {
+  return {
+    id: heardSeg.id,
+    type: heardSeg.type,
+    title: heardSeg.title,
+    subtitle: heardSeg.subtitle,
+    sourceUrl: stationLink(heardSeg.sourceUrl),
+    sourceLabel: heardSeg.sourceLabel,
+    durationSec: heardSeg.durationSec,
+    artUrl: isPolar(heardSeg.id) ? await polarPhotoUrl(ART_DIR, heardSeg.id) : heardSeg.artUrl || null,
+    artRenderSec: heardSeg.artRenderSec || null,
+    artModel: heardSeg.artModel || null,
+    artStamp: heardSeg.artStamp || null,
+    questionId: heardSeg.questionId || null,
+    verifiedFred: Boolean(heardSeg.verifiedFred),
+    hosts: heardSeg.hosts || [],
+    xHandle: extractStoryXHandle({
+      title: heardSeg.title,
+      subtitle: heardSeg.subtitle,
+      sourceUrl: stationLink(heardSeg.sourceUrl),
+      lines: heardSeg.lines,
+    }),
+    lines: heardSeg.lines,
+  };
 }
 
 let prefetchedPriority: SegmentMeta | null = null;
@@ -858,8 +886,9 @@ try {
       ch2Listeners: 0,
     };
     recordAiringTimeline(saved.segment, current.startedAtMs);
-    if (lineNine && typeof saved.startedAtMs === 'number' && Number.isFinite(saved.startedAtMs) && saved.startedAtMs > 0) {
-      if (isPolar(saved.segment.id)) lineNine.onAir(saved.segment.id, current.startedAtMs);
+    if ((lineNine || isStudioFormat()) && typeof saved.startedAtMs === 'number' &&
+        Number.isFinite(saved.startedAtMs) && saved.startedAtMs > 0) {
+      if (isPolar(saved.segment.id)) lineNine?.onAir(saved.segment.id, current.startedAtMs);
       await archiveTranscript(saved.segment, current.startedAtMs);
     }
     console.log(`[server] restored airing segment: ${saved.segment.id} (${saved.segment.title})`);
@@ -3537,7 +3566,19 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           ordered.push(m);
         }
       }
-      const combined = ordered.slice(0, 6).map((m) => ({
+      const nowMs = Date.now();
+      const isTvQuery = url.searchParams.get('tv') === '1';
+      const requested = url.searchParams.get('playoutMs');
+      const timed = !isTvQuery && url.searchParams.get('ch') === '1' && /^\d{1,6}$/.test(requested || '');
+      const delayMs = isTvQuery ? TV_STREAM_PLAYOUT_DELAY_MS :
+        timed ? Math.min(MAX_PLAYOUT_MS, Number(requested)) : STREAM_PLAYOUT_DELAY_MS;
+      const heard = getListenerHeardState(nowMs, delayMs);
+      const heardSeg = heard.segment;
+      const elapsedSec = heard.elapsedSec;
+      const ahead = timed ? heard.ahead : [];
+      const next = ahead[0];
+      const recent = history.slice(ahead.length, ahead.length + 12);
+      const combined = [...ahead.map(e => e.segment), ...ordered].slice(0, 6).map((m) => ({
         id: m.id,
         type: m.type,
         title: m.title,
@@ -3552,10 +3593,6 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       const prioOnDeck = prefetchedPriority && prefetchedPriority.id !== current.segment?.id ? 1 : 0;
       const rawElapsedSec = current.segment ? Math.max(0, (Date.now() - current.startedAtMs) / 1000) : 0;
       const remCurrentSec = current.segment ? Math.max(0, (current.segment.durationSec || 0) - rawElapsedSec) : 0;
-      const isTvQuery = url.searchParams.get('tv') === '1';
-      const heard = getListenerHeardState(Date.now(), isTvQuery ? TV_STREAM_PLAYOUT_DELAY_MS : STREAM_PLAYOUT_DELAY_MS);
-      const heardSeg = heard.segment;
-      const elapsedSec = heard.elapsedSec;
       const prioOrdered: SegmentMeta[] = [];
       const seenPrio = new Set<string>(current.segment ? [current.segment.id] : []);
       for (const m of [...(prefetchedPriority ? [prefetchedPriority] : []), ...prioMetas]) {
@@ -3625,36 +3662,21 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
             totalVotes: pollOptions.reduce((a, b) => a + b.votes, 0),
           },
           seasonPoll,
-          streamDelaySec: Number((STREAM_PLAYOUT_DELAY_MS / 1000).toFixed(2)),
-          nowPlaying: heardSeg
-            ? {
-                id: heardSeg.id,
-                type: heardSeg.type,
-                title: heardSeg.title,
-                subtitle: heardSeg.subtitle,
-                sourceUrl: stationLink(heardSeg.sourceUrl),
-                sourceLabel: heardSeg.sourceLabel,
-                durationSec: heardSeg.durationSec,
-                artUrl: isPolar(heardSeg.id) ? await polarPhotoUrl(ART_DIR, heardSeg.id) : heardSeg.artUrl || null,
-                artRenderSec: heardSeg.artRenderSec || null,
-                artModel: heardSeg.artModel || null,
-                artStamp: heardSeg.artStamp || null,
-                questionId: heardSeg.questionId || null,
-                verifiedFred: Boolean(heardSeg.verifiedFred),
-                hosts: heardSeg.hosts || [],
-                xHandle: extractStoryXHandle({
-                  title: heardSeg.title,
-                  subtitle: heardSeg.subtitle,
-                  sourceUrl: stationLink(heardSeg.sourceUrl),
-                  lines: heardSeg.lines,
-                }),
-                lines: heardSeg.lines,
-              }
-            : null,
+          streamDelaySec: delayMs / 1000,
+          nowPlaying: heardSeg ? await listenerSegment(heardSeg) : null,
+          // Cue one confirmed handoff before the next poll, without exposing queue metadata.
+          ...(timed && heardSeg ? { playout: {
+            ageMs: heard.ageMs,
+            following: next && next.startedAtMs - (nowMs - delayMs) <= 7500 ? {
+              ageMs: nowMs - next.startedAtMs,
+              nowPlaying: await listenerSegment(next.segment),
+              reactions: getReactionsFor(next.segment.id),
+            } : null,
+          } } : {}),
           upcoming: combined,
-          history: history.slice(0, 12),
+          history: recent,
         },
-        { headers: CORS_HEADERS },
+        { headers: { ...CORS_HEADERS, 'Cache-Control': 'no-store' } },
       );
     }
 

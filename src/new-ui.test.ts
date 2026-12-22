@@ -376,6 +376,95 @@ describe('NIX/FM /new Broadcast Transmission Monitor', () => {
     expect((html.match(/id="dbHofWrap"/g) || []).length).toBe(1);
   });
 
+  test('station restarts ignore staged files and a five-minute rewind crosses more than six cuts', async () => {
+    // Exercise the station's actual startup blocks with a fake filesystem. No listeners,
+    // external services, system clock changes, or writes to the station state directory.
+    const startup = (from: string, until: string) => {
+      const start = serverSrc.indexOf(from);
+      const end = serverSrc.indexOf(until, start);
+      expect(start).toBeGreaterThan(0);
+      expect(end).toBeGreaterThan(start);
+      return serverSrc.slice(start, end);
+    };
+    const script = new Bun.Transpiler({loader: 'ts'}).transformSync([
+      startup('const MAX_PLAYOUT_MS', '// Both sides of a handoff'),
+      startup('// In Atlanta AIRING_DIR', 'const clipEngine ='),
+      startup('const NOW_AIRING_FILE', 'const history:'),
+    ].join('\n'));
+    const exercise = new Function('readFile','archiveTranscript','join','stat','readdir',
+      'return (async () => { const isStudioFormat=()=>true, lineNine=null, isPolar=()=>false,' +
+      'STATE_DIR="test", AIRING_DIR="staged", console={log(){}}; let current={};\n' +
+      script + '\nreturn {recordAiringTimeline,getListenerHeardState}; })()');
+    const saved = {segment:{id:'talk',durationSec:60},startedAtMs:1000};
+    const recovered: unknown[] = [];
+    const clock = await exercise(
+      async (path:string) => JSON.stringify(path.includes('now-airing') ? saved : {id:'prefetch'}),
+      (meta:{id:string}, at:number) => recovered.push([meta.id,at]), join,
+      async () => ({mtimeMs:1001}), async () => ['loaded-bumper.json','standby.json']);
+    expect(recovered).toEqual([['talk',1000]]);
+    for (let n=0; n<25; n++) clock.recordAiringTimeline({id:String(n), durationSec:12},61000+n*12000);
+    const before = clock.getListenerHeardState(360000,300000);
+    expect(before.segment.id).toBe('talk');
+    expect(before.elapsedSec).toBe(59);
+    expect(before.ahead[0].segment.id).toBe('0');
+    expect(clock.getListenerHeardState(361000,300000).segment.id).toBe('0');
+    expect(clock.getListenerHeardState(400000,1000).elapsedSec).toBe(12);
+  });
+
+  test('one decoder clock holds the final host through a stall and takes both bumper boundaries', () => {
+    const begin = html.indexOf('const liveBurstMs =');
+    const end = html.indexOf('function syncScriptHighlight(', begin);
+    expect(begin).toBeGreaterThan(0);
+    let now = 10_000;
+    const audio = { currentTime: 0 };
+    const state: any = { channel: 1, playing: true };
+    const clock = new Function('performance', 'state', 'audio', 'isTvMode',
+      html.slice(begin, end) + '\nreturn { connectClock, heardTime, ch1Elapsed, applyProgram, advanceProgram, speakingLine };'
+    )({now: () => now}, state, audio, false);
+    clock.connectClock(now, 0);
+    const origin = clock.heardTime();
+    expect(now - origin).toBeCloseTo(2730.625);
+    const talk = {id:'one'}, bumper = {id:'music'}, next = {id:'two'};
+    now += 4000;
+    audio.currentTime = 1;
+    const cue = origin + 3000;
+    const data = (first: any, second: any, start: number, cut: number) => ({
+      nowPlaying: first, history: [], upcoming: [second], streamDelaySec: 5.9,
+      playout: {ageMs: now - start, following: {nowPlaying: second, ageMs: now - cut}}
+    });
+    clock.applyProgram(data(talk, bumper, cue - 40000, cue), now);
+    expect(clock.ch1Elapsed()).toBeCloseTo(38);
+    now += 6200; // Decoder stalled. A wall-clock player shows the bumper here.
+    clock.applyProgram(data(talk, bumper, cue - 40000, cue), now);
+    expect(clock.ch1Elapsed()).toBeCloseTo(38);
+    expect(state.ch1.nowPlaying).toBe(talk);
+    audio.currentTime = 3;
+    expect(clock.advanceProgram()).toBe(true);
+    expect(state.ch1.nowPlaying).toBe(bumper);
+    expect(state.ch1.history[0]).toBe(talk);
+    expect(clock.ch1Elapsed()).toBe(0);
+    audio.currentTime = 14.9;
+    now += 13900;
+    clock.applyProgram(data(bumper, next, cue, cue + 12000), now);
+    expect(state.ch1.nowPlaying).toBe(bumper);
+    audio.currentTime = 15.05;
+    expect(clock.advanceProgram()).toBe(true);
+    expect(state.ch1.nowPlaying).toBe(next);
+    expect(clock.ch1Elapsed()).toBeCloseTo(.05);
+    expect(clock.advanceProgram()).toBe(false);
+    expect(clock.speakingLine([{startSec:0,endSec:4.1},{startSec:4,endSec:9}],4)).toBe(1);
+    audio.currentTime = 0;
+    clock.connectClock(now, 30);
+    expect(clock.heardTime()).toBe(now - 29500);
+    clock.connectClock(now, 0);
+    expect(clock.heardTime()).toBeCloseTo(now - 2730.625);
+    state.playing = false;
+    clock.applyProgram({elapsedSec: 7,streamDelaySec: 5.9}, now);
+    state.ch1FetchedAt = now;
+    now += 1000;
+    expect(clock.ch1Elapsed()).toBe(8);
+  });
+
   test('transcript sync runs every 150ms in place without double-subtracting server streamDelaySec', () => {
     expect(html).toContain('function syncScriptHighlight(');
     expect(html).toContain('now - lastScriptSync >= 150');
