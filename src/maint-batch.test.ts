@@ -4,6 +4,8 @@ import {
   computeTelemetrySummary,
   extractJsonBlock,
   isColabSlotSafeToStart,
+  readReview,
+  reviewOutcome,
   packSegmentsWithinBudget,
   parseBatchArgs,
   renderMaintDossierHtml,
@@ -23,6 +25,37 @@ describe('NIX/FM off-peak Colab maintenance batch helpers', () => {
     expect(custom.pushVm).toBe(false);
     expect(custom.dryRun).toBe(true);
     expect(custom.model).toBe('colab-coder-max');
+  });
+
+  test('replay fixes the UTC cutoff without changing ordinary scheduled runs', () => {
+    expect(parseBatchArgs([]).asOf).toBeUndefined();
+    expect(parseBatchArgs(['--as-of', '2026-12-24T08:30:00Z']).asOf).toBe('2026-12-24T08:30:00.000Z');
+    expect(() => parseBatchArgs(['--as-of', 'today'])).toThrow();
+    expect(() => parseBatchArgs(['--as-of'])).toThrow();
+  });
+
+  test('an HTTP 200 without all requested findings is not a clean review', () => {
+    const check = (content: string) => readReview('fact-lore-deck-qa', {ok: true, content});
+    expect(check('truncated').error).toContain('factAndLoreFlags');
+    expect(check('{"factAndLoreFlags":[]}').error).toContain('deckAndArchiveQa');
+    expect(check('{"factAndLoreFlags":[],"deckAndArchiveQa":[null]}').error).toContain('deckAndArchiveQa');
+    expect(check('{"factAndLoreFlags":[],"deckAndArchiveQa":[]}').report?.deckAndArchiveQa).toEqual([]);
+  });
+
+  test('only complete batches publish, unavailable reviews remain visible', () => {
+    const rejected = {ok:false,step:'semantic-cliches',error:'HTTP 503: Colab GPU capacity unavailable'};
+    const passed = {ok:true,step:'pronunciation-lexicon'};
+    const fact = {...rejected,step:'fact-lore-deck-qa'};
+    const calls = [rejected, fact, passed];
+    expect(reviewOutcome([]).ok).toBe(false);
+    expect(reviewOutcome(calls).ok).toBe(false);
+    expect(reviewOutcome([rejected,fact,{...passed,ok:false}]).summary).toContain('0/3 reviews completed. Colab GPU capacity unavailable');
+    expect(reviewOutcome([{...rejected,ok:true},{...fact,ok:true}]).ok).toBe(true);
+    const html = renderMaintDossierHtml({telemetry:{calls}});
+    expect(html).toContain('1/3 reviews completed');
+    expect(html.match(/Review unavailable/g)).toHaveLength(3);
+    expect(html.match(/None flagged/g)).toHaveLength(1);
+    expect(html).not.toContain('Clean.');
   });
 
   test('extractJsonBlock recovers fenced or embedded JSON without crashing', () => {

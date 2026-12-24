@@ -353,6 +353,9 @@ export async function chatMaintLlm(opts: {
           streamError = String(obj.error.message);
           return;
         }
+        if (obj.choices?.[0]?.finish_reason === 'length') {
+          streamError = 'Review truncated at the completion token limit';
+        }
         const reasoningDelta =
           obj.choices?.[0]?.delta?.reasoning ?? obj.choices?.[0]?.delta?.reasoning_content;
         if (typeof reasoningDelta === 'string' && reasoningDelta.length > 0) {
@@ -403,7 +406,8 @@ export async function chatMaintLlm(opts: {
         : 0);
     const tokPerSec = decodeMs > 0 && estTokens > 0 ? Number(((estTokens * 1000) / decodeMs).toFixed(1)) : undefined;
 
-    if (streamError && !trimmed) {
+    // Nonempty partial output must never turn a failed audit into success.
+    if (streamError) {
       return {
         ok: false,
         content: '',
@@ -418,6 +422,8 @@ export async function chatMaintLlm(opts: {
         rateCuHr,
         ...(reasoningChars > 0 ? { reasoningChars } : {}),
         baseUrl: cfg.baseUrl,
+        promptTokens,
+        completionTokens,
         error: streamError,
       };
     }

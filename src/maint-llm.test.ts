@@ -74,6 +74,22 @@ describe('NIX/FM off-air Colab maintenance LLM client', () => {
     expect(seen[0]?.body.options?.num_ctx).toBeUndefined();
   });
 
+  test('a token-limit finish or late stream error invalidates a partial report', async () => {
+    for (const final of [{choices:[{finish_reason:'length'}]}, {error:{message:'connection lost'}}]) {
+      const events = [
+        {choices:[{delta:{content:'{"factAndLoreFlags":['}}]},
+        final,
+        {choices:[],usage:{completion_tokens:2400}},
+      ];
+      const fetchImpl = (async () => new Response(events.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join(''))) as typeof fetch;
+      const result = await chatMaintLlm({prompt:'audit', fetchImpl});
+      expect(result.ok).toBe(false);
+      expect(result.completionTokens).toBe(2400);
+      expect(result.error).toMatch(/truncated|connection lost/);
+      expect(result.content).toBe('');
+    }
+  });
+
   test('checkMaintColabStatus, getMaintColabUsage, and stopMaintColabIfUnowned honor Core proxy contract', async () => {
     const calls: Array<{ url: string; method: string; caller: string }> = [];
     const mockFetch = (async (url: string, init?: RequestInit) => {
