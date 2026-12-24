@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import guard from './worker.js';
 import redirect from './site.toml';
 import edge from './wrangler.toml';
@@ -25,6 +26,26 @@ describe('NIX/FM public domains', () => {
       { hostname: 'example.com', path: '^/stream\\.mp3$', service: 'http://<EDGE_HOST_IP>:8000' },
       { hostname: 'example.com', service: 'http://<EDGE_HOST_IP>:7700' },
     ]);
+  });
+
+  test('the player hits the timing mirror even when the public MP3 bypasses nginx', () => {
+    const source = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+    const page = source('../../public/v2/new.html');
+    const engine = page.slice(page.indexOf('function activeStreamUrl()'), page.indexOf('function syncRewindUi()'));
+    const stream = new Function('state', 'isTvMode', engine + '\nreturn activeStreamUrl();');
+    const path = stream({channel:1}, false);
+    expect(stream({channel:1}, true)).toBe('/stream.mp3');
+    expect(stream({channel:2}, false)).toBe('/omarchy.mp3');
+    expect(stream({channel:1, rewindBackSec:30}, false)).toBe('/api/rewind/stream.mp3?back=30');
+    for (const host of ['example.com', 'live.example.com', 'radio.example.com']) {
+      const rule = tunnel.config.ingress.find(r => r.hostname === host && (!r.path || new RegExp(r.path).test(path)));
+      expect(rule?.service).toBe('http://<EDGE_HOST_IP>:7700');
+    }
+    expect(directRoutes.some(r => r.script === null && ('nixfm.com' + path).startsWith(r.pattern.slice(0,-1)))).toBe(true);
+    const nginx = source('../edge/nginx-nixfm-edge.conf');
+    expect(nginx).toContain('location = ' + path + ' {\n        rewrite ^ /stream.mp3 last;');
+    expect(nginx).toContain('location = /stream.mp3 {\n        mirror /_geo_ping_ch1;');
+    expect(nginx).toContain('proxy_set_header X-NixFM-Tune $arg_tune;');
   });
 
   test('direct routes bypass the page guard for media while preserving health and listener APIs', () => {

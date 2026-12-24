@@ -4464,7 +4464,7 @@
         }
         return state.rewindBackSec > 0
           ? `/api/rewind/stream.mp3?back=${state.rewindBackSec}`
-          : '/stream.mp3';
+          : isTvMode ? '/stream.mp3' : '/stream.mp3/live.mp3';
       }
 
       function syncRewindUi() {

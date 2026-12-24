@@ -4327,7 +4327,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       }
     }
 
-    if (path === '/stream.mp3') {
+    if (path === '/stream.mp3' || path === '/stream.mp3/live.mp3') {
       let keepAlive: ReturnType<typeof setInterval> | null = null;
       const isInternalRelay = isInternalNonListener(req, peerIp);
       let relayReleased = false;
