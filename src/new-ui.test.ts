@@ -411,6 +411,123 @@ describe('NIX/FM /new Broadcast Transmission Monitor', () => {
     expect(clock.getListenerHeardState(400000,1000).elapsedSec).toBe(12);
   });
 
+  test('a denied tune releases the old stream and waits for an eligible tap without stealing audio', async () => {
+    const start = html.indexOf('function unlockFromTap(');
+    const end = html.indexOf('// Cross-tab audio mutex:', start);
+    const engine = html.slice(html.indexOf('function startLiveStream('), html.indexOf('function scheduleReconnect('));
+    const clock = html.slice(html.indexOf('const liveBurstMs ='), html.indexOf('function heardTime('));
+    const listeners = new Map<string, Function>();
+    const win = {
+      addEventListener: (event: string, cb: Function) => listeners.set(event, cb),
+      removeEventListener: (event: string) => listeners.delete(event),
+    };
+    let denied = true, retried = 0, claims = 0;
+    const sources: string[] = [];
+    const audio = { src: '', pause() {}, load() {}, removeAttribute() { this.src = ''; },
+      play() {
+        sources.push(this.src);
+        return denied ? Promise.reject({name:'NotAllowedError'}) : Promise.resolve();
+      }
+    };
+    const state: any = { channel: 1, userPaused: false, reconnectAttempts: 3 };
+    const controller = new Function('window', 'state', 'audio', 'navigator', 'scheduleReconnect', 'claimAudioOwnership',
+      'let channelSwitchSeq=0; const four={watchStart(){}}, isIosWebKit=true, isTvMode=false, audioCtx=null; ' +
+      'function activeStreamUrl(){return "/stream.mp3"} function syncTransportUi(){} function ensureAudioContext(){} function armAudioCtxAttach(){}\n' +
+      html.slice(start,end) + clock + engine + '\nreturn { startLiveStream, stopLiveStream }'
+    )(win, state, audio, {}, () => retried++, () => claims++);
+    const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+    controller.startLiveStream(true, true);
+    await settle();
+    expect(state.autoplayBlocked).toBe(true);
+    expect(audio.src).toBe('');
+    expect(state.ch1Origin).toBeNull();
+    const tap = (trusted: boolean, editing: boolean) => listeners.get('click')?.({
+      isTrusted:trusted, target:{closest:() => editing},
+    });
+    tap(true, true);
+    tap(false, false);
+    expect(sources).toHaveLength(1);
+    tap(true, false);
+    await settle();
+    expect(state.autoplayBlocked).toBe(true);
+    expect(state.reconnectAttempts).toBe(0);
+    expect(retried).toBe(0);
+    expect(claims).toBe(0);
+    denied = false;
+    tap(true, false);
+    await settle();
+    expect(new Set(sources.map(src => src.split('tune=')[1])).size).toBe(3);
+    expect(state.playing).toBe(true);
+    expect(listeners.size).toBe(0);
+    controller.stopLiveStream();
+    tap(true, false);
+    controller.startLiveStream(true, true);
+    expect(sources).toHaveLength(3);
+    expect(state.userPaused).toBe(true);
+  });
+
+  test('a delayed stream opening and a slow metadata response cannot move the host or music cue', () => {
+    const begin = html.indexOf('const liveBurstMs =');
+    const end = html.indexOf('function syncScriptHighlight(', begin);
+    let now = 1000;
+    const audio = { currentTime: 0 };
+    const state: any = { channel: 1, playing: true };
+    const clock = new Function('performance', 'state', 'audio', 'isTvMode',
+      html.slice(begin, end) + '\nreturn { connectClock, ch1Elapsed, applyProgram, advanceProgram, speakingLine };'
+    )({now: () => now}, state, audio, false);
+    clock.connectClock(now, 0);
+    // The station opened this mount 2.8s after src assignment. Its epoch
+    // and performance.now() are unrelated. The host starts at media time 4.
+    const zero = 1797991400000;
+    const program = (at: number, opening = false) => ({
+      nowPlaying: {id:'talk'}, history: [], upcoming: [],
+      playout: { sampledAtMs: zero + at, ...(opening ? {mediaZeroMs: zero} : {}),
+        ageMs: at + 6000, following: {ageMs: at - 5500, nowPlaying: {id:'music'}} }
+    });
+    now = 8100;
+    audio.currentTime = 4;
+    clock.applyProgram(program(7000, true), now);
+    expect(clock.ch1Elapsed()).toBeCloseTo(10);
+    expect(clock.speakingLine([{startSec:0}, {startSec:10}], clock.ch1Elapsed())).toBe(1);
+    now += 8200; // an asymmetric API delay while the decoder is stalled
+    clock.applyProgram(program(13500), now);
+    expect(clock.ch1Elapsed()).toBeCloseTo(10);
+    expect(clock.advanceProgram()).toBe(false);
+    audio.currentTime = 5.5;
+    expect(clock.advanceProgram()).toBe(true);
+    expect(state.ch1.nowPlaying.id).toBe('music');
+    clock.connectClock(now, 30);
+    audio.currentTime = 0;
+    // At 35s the 29.5s rewind lands exactly on the music cue. One
+    // and a half seconds earlier it is still the host's turn.
+    clock.applyProgram(program(33500), now);
+    expect(clock.ch1Elapsed()).toBeCloseTo(10);
+    expect(state.ch1.nowPlaying.id).toBe('talk');
+    audio.currentTime = 1.5;
+    expect(clock.advanceProgram()).toBe(true);
+    expect(clock.ch1Elapsed()).toBe(0);
+  });
+
+  test('stream stamps are bounded, short-lived and selected by an opaque per-load key', () => {
+    const start = serverSrc.indexOf('const MAX_PLAYOUT_MS');
+    const end = serverSrc.indexOf('// Both sides of a handoff', start);
+    const code = new Bun.Transpiler({loader:'ts'}).transformSync(serverSrc.slice(start,end));
+    const { markStream, mediaZeroFor, streamStarts } = new Function(code +
+      '\nreturn {markStream,mediaZeroFor,streamStarts};')();
+    const id = 'd'.repeat(32);
+    markStream(null, 42000);
+    markStream('invalid', 42000);
+    expect(streamStarts.size).toBe(0);
+    markStream(id, 42000);
+    expect(mediaZeroFor(id, 47000)).toBeCloseTo(42000 - 65535 * 8 / 192);
+    expect(mediaZeroFor('a'.repeat(32), 47000)).toBeUndefined();
+    expect(mediaZeroFor(id, 197000)).toBeUndefined();
+    for (let n = 0; n < 2100; n++) markStream(n.toString(16).padStart(32, '0'), 200000+n);
+    expect(streamStarts.size).toBeLessThanOrEqual(2048);
+    markStream(id, 210000, 12000); // rewind ring actually sent half a second
+    expect(mediaZeroFor(id, 210100)).toBe(209500);
+  });
+
   test('one decoder clock holds the final host through a stall and takes both bumper boundaries', () => {
     const begin = html.indexOf('const liveBurstMs =');
     const end = html.indexOf('function syncScriptHighlight(', begin);
@@ -465,9 +582,9 @@ describe('NIX/FM /new Broadcast Transmission Monitor', () => {
     expect(clock.ch1Elapsed()).toBe(8);
   });
 
-  test('transcript sync runs every 150ms in place without double-subtracting server streamDelaySec', () => {
+  test('transcript sync runs every 50ms in place without double-subtracting server streamDelaySec', () => {
     expect(html).toContain('function syncScriptHighlight(');
-    expect(html).toContain('now - lastScriptSync >= 150');
+    expect(html).toContain('now - lastScriptSync >= 50');
     expect(html).toContain('state.scriptRenderKey === renderKey');
     // /api/now-playing elapsedSec ALREADY subtracts STREAM_PLAYOUT_DELAY_MS — never double-subtract delaySec!
     expect(html).not.toContain('(Number(elapsedSec) || 0) - (Number(delaySec) || 0)');

@@ -4158,6 +4158,8 @@
         elapsedFetchedAt: performance.now(),
         ch1FetchedAt: performance.now(),
         ch1Origin: null,
+        ch1Tune: '',
+        ch1MediaZeroMs: null,
         ch1Start: null,
         ch1Cue: null,
         ch2FetchedAt: performance.now(),
@@ -4167,7 +4169,7 @@
         scriptRenderKey: '',
         scriptLinesCache: [],
         activeScriptIdx: -1,
-        userScrolledScriptAt: 0,
+        userScrolledScriptAt: -Infinity,
         reconnectTimer: null,
         waitingTimer: null,
         reconnectAttempts: 0,
@@ -4194,7 +4196,6 @@
       let analyserR = null;
       let freqL = new Uint8Array(64);
       let freqR = new Uint8Array(64);
-      let unlockArmed = false;
       let ctxAttachArmed = false;
       let channelSwitchSeq = 0;
 
@@ -4211,7 +4212,17 @@
             const AC = window.AudioContext || window.webkitAudioContext;
             if (!AC) return;
             audioCtx = new AC();
+          }
+          // Do not divert a working native stream into a blocked graph.
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume().then(() => {
+              if (audioCtx.state === 'running' && !analyserL) ensureAudioContext();
+            }).catch(() => {});
+            return;
+          }
+          if (!analyserL && audioCtx.state === 'running') {
             const src = audioCtx.createMediaElementSource(audio);
+            src.connect(audioCtx.destination);
             const splitter = audioCtx.createChannelSplitter(2);
             analyserL = audioCtx.createAnalyser();
             analyserR = audioCtx.createAnalyser();
@@ -4224,10 +4235,6 @@
             src.connect(splitter);
             splitter.connect(analyserL, 0);
             splitter.connect(analyserR, 1);
-            src.connect(audioCtx.destination);
-          }
-          if (audioCtx.state === 'suspended') {
-            audioCtx.resume().catch(() => {});
           }
         } catch {}
       }
@@ -4237,11 +4244,11 @@
         ctxAttachArmed = true;
         const attach = () => {
           ctxAttachArmed = false;
-          window.removeEventListener('pointerdown', attach, true);
+          window.removeEventListener('click', attach, true);
           window.removeEventListener('keydown', attach, true);
           if (state.playing) ensureAudioContext(true);
         };
-        window.addEventListener('pointerdown', attach, { capture: true });
+        window.addEventListener('click', attach, { capture: true });
         window.addEventListener('keydown', attach, { capture: true });
       }
 
@@ -4505,7 +4512,7 @@
             : state.connecting
               ? 'Tuning In...'
               : state.autoplayBlocked
-                ? 'Tap Anywhere · Audio'
+                ? 'Tap to play'
                 : 'Tune In Live';
         el.tuneIcon.innerHTML = state.playing
           ? '<rect x="5" y="5" width="14" height="14"></rect>'
@@ -4514,28 +4521,23 @@
         four?.transport(isReconnecting);
       }
 
+      // A tap becomes a trusted click after touch activation. Ignore scrolling,
+      // editing and controls with their own audio action without spending the retry.
+      function unlockFromTap(event) {
+        if (!event.isTrusted || !state.autoplayBlocked || state.userPaused || state.playing || state.connecting) return;
+        const target = event.target;
+        if (target.closest?.('input, textarea, select, a, label, [contenteditable], [role=button], #onAirPill, dialog')) return;
+        if (target.closest?.('button') && !target.closest('button[data-pane], #btnModeCrew, #btnModeScript')) return;
+        startLiveStream(true, false);
+      }
+
       function armFirstGestureUnlock() {
-        if (unlockArmed) return;
-        unlockArmed = true;
-        const unlock = (ev) => {
-          unlockArmed = false;
-          window.removeEventListener('pointerdown', unlock, true);
-          window.removeEventListener('keydown', unlock, true);
-          if (state.userPaused || state.playing || ev.target === v3Btn) return;
-          const t = ev && ev.target;
-          if (four && (ev.type === 'keydown' || t?.closest?.('input,textarea,button,select,a,[role=button]'))) return;
-          if (t && (
-            t === el.tuneMasterBtn || el.tuneMasterBtn.contains(t) ||
-            t === el.ch1Btn || el.ch1Btn.contains(t) ||
-            t === el.ch2Btn || el.ch2Btn.contains(t) ||
-            t === el.chSwapBtn || el.chSwapBtn.contains(t) ||
-            t === el.libLivePill || el.libLivePill.contains(t)
-          )) return;
-          if (ev.type === 'keydown' && t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
-          startLiveStream(false, false);
-        };
-        window.addEventListener('pointerdown', unlock, { capture: true });
-        window.addEventListener('keydown', unlock, { capture: true });
+        window.addEventListener('click', unlockFromTap, true);
+      }
+
+      function releaseStream() {
+        clearClock();
+        try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch {}
       }
 
       // Cross-tab audio mutex: ensures only one NIX/FM tab/window plays at a time (never CH 1 + CH 2 overlap)
@@ -4548,7 +4550,7 @@
       }
       function handleOtherTabAudio(ownerId) {
         if (!ownerId || ownerId === AUDIO_TAB_ID) return;
-        if (state.playing || audio.src) stopLiveStream();
+        if (state.playing || state.connecting || state.reconnectTimer || audio.src) stopLiveStream();
       }
       if (audioBus) {
         audioBus.onmessage = (ev) => { if (ev?.data?.type === 'claim') handleOtherTabAudio(ev.data.owner); };
@@ -4562,7 +4564,8 @@
       });
 
       function startLiveStream(forceReload = false, isAuto = false) {
-        if (isAuto && state.userPaused) return;
+        if (isAuto && (state.userPaused || state.autoplayBlocked)) return;
+        window.removeEventListener('click', unlockFromTap, true);
         if (state.reconnectTimer) {
           clearTimeout(state.reconnectTimer);
           state.reconnectTimer = null;
@@ -4575,8 +4578,7 @@
           state.userPaused = false;
           state.autoplayBlocked = false;
         }
-        // A refused autoplay must not silence another tab with a working stream.
-        if (!four || !isAuto) claimAudioOwnership();
+        // Only a confirmed 'playing' event may take over from another tab.
         if (four && forceReload) state.playing = false;
         state.connecting = true;
         syncTransportUi();
@@ -4585,11 +4587,11 @@
         four?.watchStart();
         const streamPath = activeStreamUrl();
         if (forceReload || !audio.src || !audio.src.includes(streamPath) || audio.ended || audio.error) {
-          try { audio.pause(); audio.removeAttribute('src'); audio.load(); } catch {}
+          releaseStream();
           const sep = streamPath.includes('?') ? '&' : '?';
-          state.ch1Origin = state.ch1Start = state.ch1Cue = null;
           if (state.channel === 1 && !isTvMode) connectClock(performance.now(), state.rewindBackSec);
-          audio.src = `${streamPath}${sep}ts=${Date.now()}`;
+          const tune = state.ch1Tune ? '&tune=' + state.ch1Tune : '';
+          audio.src = `${streamPath}${sep}ts=${Date.now()}${tune}`;
         }
         audio.muted = state.muted;
         if (!isIosWebKit) audio.volume = state.volume;
@@ -4609,9 +4611,12 @@
             state.connecting = false;
             state.playing = false;
             const isPolicyBlock = err?.name === 'NotAllowedError';
-            if (isAuto && isPolicyBlock) {
+            if (isPolicyBlock) {
               state.autoplayBlocked = true;
-              armFirstGestureUnlock();
+              state.reconnectAttempts = 0;
+              // A rejected play can still buffer stale material and count as a listener.
+              releaseStream();
+              if (!state.userPaused && !isTvMode) armFirstGestureUnlock();
             } else if (!state.userPaused && !isTvMode) {
               // Network / 503 / router-reboot outage: never trap on autoplayBlocked — keep retrying!
               state.autoplayBlocked = false;
@@ -4624,9 +4629,9 @@
       }
 
       function stopLiveStream() {
-        if (four) ++channelSwitchSeq;
+        ++channelSwitchSeq;
+        window.removeEventListener('click', unlockFromTap, true);
         state.userPaused = true;
-        state.ch1Origin = state.ch1Start = state.ch1Cue = null;
         state.connecting = false;
         state.autoplayBlocked = false;
         state.reconnectAttempts = 0;
@@ -4638,11 +4643,7 @@
           clearTimeout(state.waitingTimer);
           state.waitingTimer = null;
         }
-        try {
-          audio.pause();
-          audio.removeAttribute('src');
-          audio.load();
-        } catch {}
+        releaseStream();
         state.playing = false;
         syncTransportUi();
         if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
@@ -4678,8 +4679,8 @@
       }
 
       audio.addEventListener('playing', () => {
-        if (four && (state.userPaused || audio.paused)) return;
-        if (four) claimAudioOwnership();
+        if (state.userPaused || state.autoplayBlocked || audio.paused) return;
+        if (!state.playing) claimAudioOwnership();
         state.connecting = false;
         state.playing = true;
         if (state.channel === 1) void pollNowPlaying();
@@ -4764,6 +4765,7 @@
           });
           navigator.mediaSession.setActionHandler('play', () => startLiveStream(false));
           navigator.mediaSession.setActionHandler('pause', () => stopLiveStream());
+          navigator.mediaSession.setActionHandler('stop', () => stopLiveStream());
         } catch {}
       }
 
@@ -5412,12 +5414,18 @@
         });
       }
 
-      // A live MP3 begins with Icecast's burst (65,535 bytes at 192 kb/s).
-      // Anchor once per connection. currentTime already accounts for buffering,
-      // pauses and decoder stalls, even when buffered.end() stays unchanged.
+      // Use the request time only until the station reports which audio
+      // sample opened this connection. Startup latency can be several seconds.
       const liveBurstMs = 65535 * 8 / 192;
+      function clearClock() {
+        state.ch1Origin = state.ch1Start = state.ch1Cue = state.ch1MediaZeroMs = null;
+        state.ch1Tune = '';
+      }
+
       function connectClock(now, backSec) {
-        // Rewind starts at the first complete frame of a one-second ring bucket.
+        clearClock();
+        const key = crypto.getRandomValues(new Uint8Array(16));
+        state.ch1Tune = Array.from(key, byte => byte.toString(16).padStart(2, '0')).join('');
         const leadMs = backSec ? (backSec - 0.5) * 1000 : liveBurstMs;
         state.ch1Origin = now - leadMs;
       }
@@ -5440,6 +5448,17 @@
 
       function applyProgram(data, midpoint) {
         const cue = data.playout?.following;
+        // Subtract station readings from each other. This cancels API transit
+        // time and avoids comparing the listener's wall clock to the studio's.
+        if (state.ch1Origin != null && Number.isFinite(data.playout?.sampledAtMs)) {
+          if (state.ch1Tune && Number.isFinite(data.playout.mediaZeroMs)) {
+            state.ch1MediaZeroMs = data.playout.mediaZeroMs;
+            state.ch1Tune = '';
+          }
+          if (state.ch1MediaZeroMs != null) {
+            state.ch1Origin = midpoint - (data.playout.sampledAtMs - state.ch1MediaZeroMs);
+          }
+        }
         state.ch1Start = data.playout ? midpoint - data.playout.ageMs : null;
         state.ch1Cue = cue ? { ...cue, at: midpoint - cue.ageMs } : null;
         state.ch1 = data;
@@ -5476,6 +5495,11 @@
         const activeIdx = speakingLine(lines, liveElapsed);
 
         const changed = activeIdx !== state.activeScriptIdx;
+        // Resume following even during a long turn after a manual scroll.
+        if (Number.isFinite(state.userScrolledScriptAt) && performance.now() - state.userScrolledScriptAt >= 5000) {
+          state.userScrolledScriptAt = -Infinity;
+          forceScroll = true;
+        }
         if (!changed && !forceScroll) return;
 
         if (changed) {
@@ -5515,13 +5539,13 @@
                 targetTop = Math.max(0, activeBottom - paneH + 16);
               }
             }
-            el.scriptPane.scrollTo({ top: targetTop, behavior: forceScroll ? 'auto' : 'smooth' });
+            el.scriptPane.scrollTop = targetTop;
           }
         }
       }
 
       el.scriptPane.addEventListener('wheel', () => { state.userScrolledScriptAt = performance.now(); }, { passive: true });
-      el.scriptPane.addEventListener('touchstart', () => { state.userScrolledScriptAt = performance.now(); }, { passive: true });
+      el.scriptPane.addEventListener('touchmove', () => { state.userScrolledScriptAt = performance.now(); }, { passive: true });
 
       function renderProgress() {
         let elapsed = 0, duration = 0;
@@ -5944,12 +5968,20 @@
         try {
           const fetchStartedAt = performance.now();
           const voterCid = getSeasonVoterId();
-          const source = state.ch1Origin;
-          const clock = isTvMode ? '&tv=1' : source != null && state.playing
-            ? '&playoutMs=' + Math.round(fetchStartedAt - heardTime(fetchStartedAt)) : '';
-          const url = `/api/now-playing?ch=${state.channel === 2 ? 2 : 1}${clock}${voterCid ? '&cid=' + encodeURIComponent(voterCid) : ''}`;
+          const seq = channelSwitchSeq;
+          const clock = isTvMode ? '&tv=1' : state.ch1Origin != null && state.playing
+            ? '&playoutMs=' + Math.max(0, Math.round(fetchStartedAt - heardTime(fetchStartedAt))) : '';
+          const tune = clock && state.ch1Tune
+            ? '&tune=' + state.ch1Tune + '&mediaMs=' + Math.round(audio.currentTime * 1000) : '';
+          const url = `/api/now-playing?ch=${state.channel === 2 ? 2 : 1}${clock}${tune}${voterCid ? '&cid=' + encodeURIComponent(voterCid) : ''}`;
           const data = await readStation(1, url);
-          if (!data || (clock && source !== state.ch1Origin)) return;
+          if (!data) return;
+          // An in-flight preview can occupy the feed when 'playing' fires.
+          // Replace it immediately instead of showing the previous channel.
+          if (seq !== channelSwitchSeq || (!clock && state.playing && state.ch1Origin != null)) {
+            if (state.channel === 1 && !state.userPaused) void pollNowPlaying();
+            return;
+          }
           state.ch1FetchedAt = (fetchStartedAt + performance.now()) / 2;
           applyProgram(data, state.ch1FetchedAt);
           state.studioBanner = state.ch1?.studioBanner || null;
@@ -7283,16 +7315,20 @@
       // =====================================================================
       let lastSec = performance.now();
       let lastScriptSync = performance.now();
+      let lastProgress = lastScriptSync;
       function tick(now) {
         const d = new Date();
         const ff = String(Math.floor((d.getMilliseconds() / 1000) * 24)).padStart(2, '0');
         el.smpteClock.textContent =
           `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:${String(d.getSeconds()).padStart(2, '0')}:${ff}`;
 
-        if (now - lastScriptSync >= 150) {
+        if (now - lastScriptSync >= 50) {
           lastScriptSync = now;
           if (state.channel === 1 && advanceProgram()) renderActiveChannel();
           else syncScriptHighlight(false);
+        }
+        if (now - lastProgress >= 150) {
+          lastProgress = now;
           if (state.channel === 1) renderProgress();
         }
         if (now - lastSec >= 1000) {
@@ -7867,7 +7903,7 @@
       el.hostPic.addEventListener('load', () => { el.hostPic.style.visibility = 'visible'; });
 
       if (document.getElementById('fourMusic')) {
-        four = mountFour({ state, el, audio, isTvMode, resizeCanvases, scheduleReconnect,
+        four = mountFour({ state, el, audio, isTvMode, resizeCanvases, syncScriptHighlight, scheduleReconnect,
           startLiveStream, pollNowPlaying, pollCh2, renderCh2SpinList, openCh2SpinModal, setCh2SpinTab });
         four.program();
       }

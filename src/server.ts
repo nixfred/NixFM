@@ -708,6 +708,28 @@ const TV_STREAM_PLAYOUT_DELAY_MS = Math.max(0, Number(process.env.NIXFM_TV_STREA
 // The rewind ring covers five minutes. Keep the segment crossing its oldest
 // sample, including runs of very short bumpers, plus room for decoder startup.
 const MAX_PLAYOUT_MS = 330_000;
+
+// The edge already mirrors the start of each MP3 request without blocking
+// Icecast. A one-use random URL key joins that event to the first player
+// poll. No listener identity, client wall clock or persistent storage.
+const streamStarts = new Map<string, { openedMs: number; zeroMs: number }>();
+function markStream(key: string | null, openedMs: number, bytes = 65535): void {
+  if (!key || !/^[a-f0-9]{32}$/.test(key)) return;
+  streamStarts.delete(key);
+  for (const [id, entry] of streamStarts) {
+    if (streamStarts.size < 2048 && openedMs - entry.openedMs < 120_000) break;
+    streamStarts.delete(id);
+  }
+  // Channel 1 is 192 kb/s CBR. Live gets the edge burst. Rewind gets
+  // the bytes in the requested portion of the ring, even during warmup.
+  streamStarts.set(key, {openedMs, zeroMs: openedMs - bytes * 8 / 192});
+}
+
+function mediaZeroFor(key: string | null, nowMs: number): number | undefined {
+  const entry = key ? streamStarts.get(key) : undefined;
+  if (entry && nowMs >= entry.openedMs && nowMs - entry.openedMs < 120_000) return entry.zeroMs;
+}
+
 type Airing = { segment: SegmentMeta; startedAtMs: number };
 const airingTimeline: Airing[] = [];
 
@@ -1913,6 +1935,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       }
       const ch: 1 | 2 = url.searchParams.get('ch') === '2' ? 2 : 1;
       const verifiedFred = isDirectVerifiedFred(req, peerIp);
+      if (ch === 1) markStream(req.headers.get('x-nixfm-tune'), Date.now());
       geoAtlas.recordVisit(req, peerIp, verifiedFred, ch, 90 * 60_000);
       return new Response(null, { status: 204 });
     }
@@ -3570,8 +3593,12 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       const isTvQuery = url.searchParams.get('tv') === '1';
       const requested = url.searchParams.get('playoutMs');
       const timed = !isTvQuery && url.searchParams.get('ch') === '1' && /^\d{1,6}$/.test(requested || '');
+      const mediaMs = url.searchParams.get('mediaMs');
+      const mediaZeroMs = timed && /^\d{1,9}$/.test(mediaMs || '')
+        ? mediaZeroFor(url.searchParams.get('tune'), nowMs) : undefined;
+      const offset = mediaZeroMs == null ? Number(requested) : nowMs - mediaZeroMs - Number(mediaMs);
       const delayMs = isTvQuery ? TV_STREAM_PLAYOUT_DELAY_MS :
-        timed ? Math.min(MAX_PLAYOUT_MS, Number(requested)) : STREAM_PLAYOUT_DELAY_MS;
+        timed ? Math.max(0, Math.min(MAX_PLAYOUT_MS, offset)) : STREAM_PLAYOUT_DELAY_MS;
       const heard = getListenerHeardState(nowMs, delayMs);
       const heardSeg = heard.segment;
       const elapsedSec = heard.elapsedSec;
@@ -3666,6 +3693,7 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           nowPlaying: heardSeg ? await listenerSegment(heardSeg) : null,
           // Cue one confirmed handoff before the next poll, without exposing queue metadata.
           ...(timed && heardSeg ? { playout: {
+            sampledAtMs: nowMs, mediaZeroMs,
             ageMs: heard.ageMs,
             following: next && next.startedAtMs - (nowMs - delayMs) <= 7500 ? {
               ageMs: nowMs - next.startedAtMs,
@@ -4329,6 +4357,8 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
           { once: true },
         );
 
+        // Direct studio access bypasses the public nginx mirror.
+        markStream(url.searchParams.get('tune'), Date.now());
         const upstream = await fetch(`${ICECAST_URL}/stream.mp3`, {
           headers: { 'Icy-MetaData': '0' },
           signal: req.signal,
@@ -4459,6 +4489,11 @@ Bun.serve<{ kind: 'live-booth'; sessionId: string; sampleRate: number }>({
       }
       const rawBack = Number(url.searchParams.get('back') || '30');
       const backSec = Math.max(10, Math.min(300, Number.isFinite(rawBack) ? Math.round(rawBack) : 30));
+      const tune = url.searchParams.get('tune');
+      if (tune && status.lastChunkAt) {
+        const bytes = rewindRing.snapshotFromBack(backSec).reduce((n, chunk) => n + chunk.byteLength, 0);
+        markStream(tune, Date.parse(status.lastChunkAt), bytes);
+      }
       const stream = rewindRing.createRewindStream(backSec);
       return new Response(stream, {
         status: 200,

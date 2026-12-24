@@ -368,6 +368,12 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible {o
   #fourPanels button {font-size:11px}
   .hud-btn {padding-inline:4px}
 }
+@media (max-width:350px) {
+  .station-id {padding-left:6px; gap:3px}
+  .station-mark {gap:2px; font-size:20px}
+  .station-id .tally-pill {margin-left:0}
+  #studioAuthBtn {padding-inline:5px}
+}
 @media (max-height:715px) {
   .seg-title[data-long] {font-size:clamp(18px,5.6vw,23px); -webkit-line-clamp:3}
   .chyron-top-row,.chyron-strip {gap:5px}

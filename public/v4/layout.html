@@ -42,7 +42,7 @@
   <button type="button" id="spinAll" class="spin-tab" role="tab" aria-selected="false">All</button>
 </template>
 <script>
-  function mountFour({ state, el, audio, isTvMode, resizeCanvases, scheduleReconnect,
+  function mountFour({ state, el, audio, isTvMode, resizeCanvases, syncScriptHighlight, scheduleReconnect,
     startLiveStream, pollNowPlaying, pollCh2, renderCh2SpinList, openCh2SpinModal, setCh2SpinTab }) {
     const $ = selector => document.querySelector(selector);
     const shell = $('.mcr-shell');
@@ -91,6 +91,7 @@
         panel.hidden = !(key === name || (desk.matches && ['chat','script','map'].includes(key)));
       }
       panelBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.pane === name)));
+      if (name === 'script') syncScriptHighlight(true);
       requestAnimationFrame(resizeCanvases);
     }
     panelBtns.forEach(b => b.addEventListener('click', () => choosePane(b.dataset.pane)));
@@ -156,7 +157,14 @@
     desk.addEventListener('change', layout);
     wide.addEventListener('change', layout);
     small.addEventListener('change', placeGain);
-    const observer = new ResizeObserver(resizeCanvases);
+    const observer = new ResizeObserver(entries => {
+      resizeCanvases();
+      // Reparenting the script for landscape or desktop can reset scrollTop
+      // without changing speakers. Recenter only when the pane is visible.
+      if (entries.some(e => e.target === el.scriptPane && e.contentRect.height > 0) &&
+          performance.now() - state.userScrolledScriptAt >= 5000) syncScriptHighlight(true);
+    });
+    observer.observe(el.scriptPane);
     observer.observe(meter);
     observer.observe($('#spectrumCanvas'));
     observer.observe(monitor);
@@ -356,9 +364,9 @@
     function transport(retrying) {
       el.onAirPill.setAttribute('aria-disabled', String(state.playing));
       el.tuneMasterLabel.textContent = state.playing ? 'Stop' : retrying ? 'Cancel retry' :
-        state.connecting ? 'Cancel' : 'Listen live';
+        state.connecting ? 'Cancel' : state.autoplayBlocked ? 'Tap to play' : 'Listen live';
       el.onAirLabel.textContent = state.playing ? el.onAirLabel.textContent :
-        retrying ? 'Retrying' : state.connecting ? 'Tuning' : 'Standby';
+        retrying ? 'Retrying' : state.connecting ? 'Tuning' : state.autoplayBlocked ? 'Tap to play' : 'Standby';
     }
     const stream = createFourMonitor({ state, audio, isTvMode, scheduleReconnect, notice:$('#feedDelay') });
     if (!isTvMode) {
