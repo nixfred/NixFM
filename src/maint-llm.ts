@@ -21,6 +21,7 @@ export interface MaintColabStatus {
   inFlight: number;
   idleSeconds: number;
   coreLeaseActive: boolean;
+  l4BackoffSec?: number;
   estRateCuHr: number;
   lastColdBootMs: number;
   error?: string;
@@ -117,6 +118,7 @@ export async function checkMaintColabStatus(
       inFlight: Number(d.in_flight || 0),
       idleSeconds: Number(d.idle_seconds || 0),
       coreLeaseActive: Boolean(d.core_lease_active),
+      l4BackoffSec: Math.max(0, Number(d.gpu_backoff_seconds?.L4) || 0),
       estRateCuHr: Number(d.est_rate_cu_hr || 0),
       lastColdBootMs: Number(d.last_cold_boot_ms || 0),
     };

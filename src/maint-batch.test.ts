@@ -173,6 +173,21 @@ describe('NIX/FM off-peak Colab maintenance batch helpers', () => {
     expect(html).toContain('real talk');
   });
 
+  test('a known L4 cooldown blocks allocation but allows reuse of a warm L4', () => {
+    const cold = {
+      ok: true, state: 'cold' as const, inFlight: 0, idleSeconds: 0, coreLeaseActive: false,
+      estRateCuHr: 0, lastColdBootMs: 0, l4BackoffSec: 116,
+    };
+    for (const model of ['colab-l4-qwen3-coder-30b', 'colab-l4-gpt-oss-20b']) {
+      expect(isColabSlotSafeToStart(cold, model)).toBe(false);
+      expect(isColabSlotSafeToStart({ ...cold, l4BackoffSec: 0 }, model)).toBe(true);
+      expect(isColabSlotSafeToStart({ ...cold, l4BackoffSec: undefined }, model)).toBe(true);
+      expect(isColabSlotSafeToStart({ ...cold, state: 'warm', activeGpu: 'L4' }, model)).toBe(true);
+      expect(isColabSlotSafeToStart({ ...cold, state: 'warm', activeGpu: 'G4' }, model)).toBe(false);
+    }
+    expect(isColabSlotSafeToStart(cold, 'colab-a100-qwen3-32b')).toBe(true);
+  });
+
   test('isColabSlotSafeToStart waits on warming/in_flight and allows cold or compatible warm reuse', () => {
     expect(
       isColabSlotSafeToStart(

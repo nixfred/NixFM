@@ -705,12 +705,15 @@ export function renderMaintDossierHtml(dossier: Record<string, any>): string {
 export function isColabSlotSafeToStart(st: MaintColabStatus, requestedModel: string): boolean {
   if (!st.ok || st.state === 'offline') return false;
   if (st.state === 'warming' || st.inFlight > 0) return false;
+  // A cold proxy can still be rejecting new L4 allocations. Wait within the existing
+  // slot budget without sending a completion or disturbing an unrelated warm GPU.
+  const needsL4 = requestedModel === 'colab-l4-qwen3-coder-30b' || requestedModel === 'colab-l4-gpt-oss-20b';
+  const warmL4 = st.state === 'warm' && st.activeGpu === 'L4';
+  if (needsL4 && !warmL4 && (st.l4BackoffSec ?? 0) > 0) return false;
   if (st.state === 'cold') return true;
   if (!st.coreLeaseActive) return true;
   // During a Core warm lease, only piggyback if our alias safely reuses the active GPU tier.
-  if (requestedModel === 'colab-l4-qwen3-coder-30b' || requestedModel === 'colab-l4-gpt-oss-20b') {
-    return st.activeGpu === 'L4';
-  }
+  if (needsL4) return warmL4;
   const compatible =
     requestedModel === 'colab-high-grunt' ||
     requestedModel === 'colab-coder-max' ||
@@ -726,15 +729,15 @@ async function waitForColabSlot(opts: {
   const deadline = Date.now() + opts.maxWaitSec * 1000;
   let st = await checkMaintColabStatus();
   while (!isColabSlotSafeToStart(st, opts.requestedModel)) {
-    if (Date.now() >= deadline) {
+    const remaining = deadline - Date.now();
+    const status = `state=${st.state}, inFlight=${st.inFlight}, gpu=${st.activeGpu ?? 'none'}, coreLease=${st.coreLeaseActive}, L4 cooldown=${st.l4BackoffSec ?? 0}s`;
+    if (remaining <= 0) {
       throw new Error(
-        `Colab proxy busy or unsafe to share after ${opts.maxWaitSec}s (state=${st.state}, inFlight=${st.inFlight}, activeGpu=${st.activeGpu}, coreLease=${st.coreLeaseActive})`,
+        `Colab proxy busy or unsafe to share after ${opts.maxWaitSec}s (${status})`,
       );
     }
-    console.log(
-      `[maint-batch] Waiting for Core Colab slot (state=${st.state}, inFlight=${st.inFlight}, gpu=${st.activeGpu ?? 'none'}, coreLease=${st.coreLeaseActive})...`,
-    );
-    await new Promise((r) => setTimeout(r, opts.pollMs ?? 15_000));
+    console.log(`[maint-batch] Waiting for Core Colab slot (${status})...`);
+    await new Promise((r) => setTimeout(r, Math.min(remaining, opts.pollMs ?? 15_000)));
     st = await checkMaintColabStatus();
   }
   return st;

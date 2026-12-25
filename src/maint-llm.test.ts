@@ -107,6 +107,7 @@ describe('NIX/FM off-air Colab maintenance LLM client', () => {
             in_flight: 0,
             idle_seconds: 0,
             core_lease_active: false,
+            gpu_backoff_seconds: { L4: 116, A100: 1700 },
             est_rate_cu_hr: 0,
             last_cold_boot_ms: 264200,
           }),
@@ -129,6 +130,7 @@ describe('NIX/FM off-air Colab maintenance LLM client', () => {
     expect(st.ok).toBe(true);
     expect(st.state).toBe('cold');
     expect(st.lastColdBootMs).toBe(264200);
+    expect(st.l4BackoffSec).toBe(116);
 
     const usage = await getMaintColabUsage({ refresh: true, fetchImpl: mockFetch });
     expect(usage.ok).toBe(true);
