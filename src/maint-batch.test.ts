@@ -3,9 +3,11 @@ import {
   compactSegmentForAudit,
   computeTelemetrySummary,
   extractJsonBlock,
+  isColabCapacityError,
   isColabSlotSafeToStart,
   readReview,
   reviewOutcome,
+  runReviewWithWarmRetry,
   packSegmentsWithinBudget,
   parseBatchArgs,
   renderMaintDossierHtml,
@@ -230,8 +232,120 @@ describe('NIX/FM off-peak Colab maintenance batch helpers', () => {
           estRateCuHr: 2.73,
           lastColdBootMs: 220000,
         },
+        'colab-l4-qwen3-coder-30b',
+      ),
+    ).toBe(true);
+
+    expect(
+      isColabSlotSafeToStart(
+        {
+          ok: true,
+          state: 'warm',
+          activeGpu: 'A100',
+          inFlight: 0,
+          idleSeconds: 10,
+          coreLeaseActive: true,
+          estRateCuHr: 10.0,
+          lastColdBootMs: 220000,
+        },
+        'colab-l4-qwen3-coder-30b',
+      ),
+    ).toBe(false);
+
+    expect(
+      isColabSlotSafeToStart(
+        {
+          ok: true,
+          state: 'warm',
+          activeGpu: 'L4',
+          inFlight: 0,
+          idleSeconds: 10,
+          coreLeaseActive: true,
+          estRateCuHr: 2.73,
+          lastColdBootMs: 220000,
+        },
         'colab-a100-qwen3-32b',
       ),
     ).toBe(false);
+  });
+
+  test('runReviewWithWarmRetry recovers after truncation or bad JSON but never retries HTTP 503', async () => {
+    expect(isColabCapacityError('HTTP 503: Colab GPU capacity cooldown active')).toBe(true);
+    expect(isColabCapacityError('Review truncated at the completion token limit')).toBe(false);
+
+    // 1. Truncation recovers cleanly on the warm retry and merges coldStart/warmMs/elapsedMs
+    let calls = 0;
+    const truncRecover = await runReviewWithWarmRetry(
+      'semantic-cliches',
+      { model: 'colab-l4-qwen3-coder-30b', system: 'JSON only.', prompt: 'audit', maxTokens: 4096 },
+      (async () => {
+        calls++;
+        if (calls === 1) {
+          return {
+            ok: false,
+            content: '',
+            requestedModel: 'colab-l4-qwen3-coder-30b',
+            resolvedModel: 'qwen3-coder:30b',
+            gpuTier: 'L4',
+            coldStart: true,
+            warmMs: 280000,
+            ttftMs: 290000,
+            decodeMs: 50000,
+            elapsedMs: 340000,
+            rateCuHr: 2.73,
+            baseUrl: 'http://10.0.0.87:11437/v1',
+            error: 'Review truncated at the completion token limit',
+          };
+        }
+        return {
+          ok: true,
+          content: '{"semanticCliches":[{"pattern":"wild","host":"Marcus","evidence":"3x","fix":"trim"}]}',
+          requestedModel: 'colab-l4-qwen3-coder-30b',
+          resolvedModel: 'qwen3-coder:30b',
+          gpuTier: 'L4',
+          coldStart: false,
+          warmMs: 0,
+          ttftMs: 4000,
+          decodeMs: 12000,
+          elapsedMs: 16000,
+          rateCuHr: 2.73,
+          baseUrl: 'http://10.0.0.87:11437/v1',
+        };
+      }) as any,
+    );
+    expect(calls).toBe(2);
+    expect(truncRecover.retried).toBe(true);
+    expect(truncRecover.review.report?.semanticCliches).toHaveLength(1);
+    expect(truncRecover.result.coldStart).toBe(true);
+    expect(truncRecover.result.warmMs).toBe(280000);
+    expect(truncRecover.result.elapsedMs).toBe(356000);
+
+    // 2. HTTP 503 capacity error fails fast without retrying
+    let capCalls = 0;
+    const capFail = await runReviewWithWarmRetry(
+      'semantic-cliches',
+      { model: 'colab-l4-qwen3-coder-30b', system: 'JSON only.', prompt: 'audit', maxTokens: 4096 },
+      (async () => {
+        capCalls++;
+        return {
+          ok: false,
+          content: '',
+          requestedModel: 'colab-l4-qwen3-coder-30b',
+          resolvedModel: 'colab-l4-qwen3-coder-30b',
+          gpuTier: '',
+          coldStart: false,
+          warmMs: 0,
+          ttftMs: 0,
+          decodeMs: 0,
+          elapsedMs: 100,
+          rateCuHr: 0,
+          baseUrl: 'http://10.0.0.87:11437/v1',
+          error: 'HTTP 503: Colab GPU capacity cooldown active',
+        };
+      }) as any,
+    );
+    expect(capCalls).toBe(1);
+    expect(capFail.retried).toBe(false);
+    expect(capFail.review.error).toContain('HTTP 503');
   });
 });

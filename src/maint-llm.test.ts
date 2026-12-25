@@ -15,7 +15,7 @@ describe('NIX/FM off-air Colab maintenance LLM client', () => {
     });
     expect(cfg.baseUrl).toBe('http://10.0.0.87:11437/v1');
     expect(cfg.colabRootUrl).toBe('http://10.0.0.87:11437');
-    expect(cfg.model).toBe('colab-high-grunt');
+    expect(cfg.model).toBe('colab-l4-qwen3-coder-30b');
     expect(cfg.caller).toBe('nixfm-maint');
 
     const custom = getMaintLlmConfig({
@@ -165,5 +165,23 @@ describe('NIX/FM off-air Colab maintenance LLM client', () => {
     expect(res.content).toBe('{"ok":true}');
     expect(res.reasoningChars).toBe(23);
     expect(res.gpuTier).toBe('G4');
+  });
+
+  test('chatMaintLlm fails fast without retrying when proxy sends capacity cooldown Retry-After > 15s', async () => {
+    let attempts = 0;
+    const mockFetch = (async () => {
+      attempts++;
+      return new Response('Colab GPU capacity cooldown active', {
+        status: 503,
+        headers: { 'retry-after': '120' },
+      });
+    }) as unknown as typeof fetch;
+
+    const t0 = Date.now();
+    const res = await chatMaintLlm({ prompt: 'test', fetchImpl: mockFetch });
+    expect(attempts).toBe(1);
+    expect(res.ok).toBe(false);
+    expect(res.error).toContain('HTTP 503');
+    expect(Date.now() - t0).toBeLessThan(2000);
   });
 });

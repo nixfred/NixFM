@@ -11,7 +11,7 @@ WorkingDirectory=/home/pi/nas/Projects/nixfm-radio
 Environment=HOME=/home/pi
 Environment=PATH=/home/pi/.local/share/mise/installs/bun/latest/bin:/usr/local/bin:/usr/bin:/bin
 Environment=NIXFM_MAINT_LLM_URL=http://10.0.0.87:11437/v1
-Environment=NIXFM_MAINT_LLM_MODEL=colab-high-grunt
+Environment=NIXFM_MAINT_LLM_MODEL=colab-l4-qwen3-coder-30b
 ExecStart=/home/pi/.local/share/mise/installs/bun/latest/bin/bun run /home/pi/nas/Projects/nixfm-radio/scripts/maint-batch.ts --segments 160
 TimeoutStartSec=900
 

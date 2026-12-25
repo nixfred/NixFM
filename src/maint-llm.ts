@@ -62,7 +62,7 @@ export interface MaintLlmResult {
 }
 
 const DEFAULT_MAINT_LLM_URL = 'http://10.0.0.87:11437/v1';
-const DEFAULT_MAINT_LLM_MODEL = 'colab-high-grunt';
+const DEFAULT_MAINT_LLM_MODEL = 'colab-l4-qwen3-coder-30b';
 const DEFAULT_CALLER = 'nixfm-maint';
 
 export function getMaintLlmConfig(
@@ -266,7 +266,8 @@ export async function chatMaintLlm(opts: {
 
   try {
     let res: Response | null = null;
-    // Bounded retry (max 1) only for transient 503 all-tier exhaustion per Core proxy contract.
+    // Bounded retry (max 1) only for short transient 503s (Retry-After <= 15s).
+    // When the proxy signals a capacity cooldown (Retry-After > 15s), fail fast immediately.
     for (let attempt = 0; attempt < 2; attempt++) {
       res = await f(`${cfg.baseUrl}/chat/completions`, {
         method: 'POST',
@@ -279,7 +280,9 @@ export async function chatMaintLlm(opts: {
         signal: ac.signal,
       });
       if (res.status !== 503 || attempt === 1) break;
-      const retrySec = Math.max(1, Math.min(15, Number(res.headers.get('retry-after')) || 10));
+      const rawRetry = Number(res.headers.get('retry-after'));
+      if (Number.isFinite(rawRetry) && rawRetry > 15) break;
+      const retrySec = Math.max(1, Math.min(15, Number.isFinite(rawRetry) && rawRetry > 0 ? rawRetry : 10));
       await res.text().catch(() => '');
       await new Promise((r) => setTimeout(r, retrySec * 1000));
     }
