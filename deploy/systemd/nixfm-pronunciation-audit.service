@@ -1,0 +1,33 @@
+[Unit]
+Description=Audit NIX/FM pronunciation on the studio VM
+Wants=network-online.target mnt-nixfm.mount
+After=network-online.target mnt-nixfm.mount nixfm-tts.service
+
+[Service]
+Type=oneshot
+User=pi
+Group=pi
+WorkingDirectory=/opt/nixfm/app
+Environment=HOME=/home/pi
+Environment=TZ=America/New_York
+Environment=PATH=/home/pi/.bun/bin:/usr/local/bin:/usr/bin:/bin
+Nice=15
+CPUWeight=10
+IOWeight=10
+TimeoutStartSec=50min
+NoNewPrivileges=yes
+PrivateTmp=yes
+# Reuse a successful run today if the NAS was unavailable or the timer caught up.
+ExecStart=/usr/bin/bash -euc 'base=/var/lib/nixfm/pronunciation-audit-latest; \
+    if [[ -s "$base.html" && -s "$base.json" ]] && \
+       stamp=$(jq -er .generatedAt "$base.json") && [[ -n "$stamp" ]] && \
+       [[ "$(date -d "$stamp" +%%F)" == "$(date +%%F)" ]] && grep -Fq "$stamp" "$base.html"; then \
+        echo "Reusing the completed report for today"; \
+    else exec /home/pi/.bun/bin/bun run scripts/pronunciation-audit.ts --all --limit 8 --out "$base.html"; fi'
+ExecStartPost=/usr/bin/bash -euc 'base=/var/lib/nixfm/pronunciation-audit-latest; dst=/mnt/nixfm/audits; \
+    findmnt -rn -M /mnt/nixfm -t nfs,nfs4 >/dev/null; \
+    stamp=$(jq -er .generatedAt "$base.json"); grep -Fq "$stamp" "$base.html"; \
+    day=$(date -d "$stamp" +%%F); mkdir -p "$dst"; \
+    for ext in html json; do rsync -c "$base.$ext" "$dst/$day.$ext"; cmp "$base.$ext" "$dst/$day.$ext"; done; \
+    rsync -c "$base.html" "$dst/latest.html"; cmp "$base.html" "$dst/latest.html"; \
+    echo "Verified $day pronunciation reports on the station archive"'

@@ -1,0 +1,10 @@
+[Unit]
+Description=Run the NIX/FM pronunciation audit at 04:15 Eastern
+
+[Timer]
+OnCalendar=*-*-* 04:15:00 America/New_York
+Persistent=true
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target
