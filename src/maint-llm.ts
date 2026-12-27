@@ -13,6 +13,9 @@ export interface MaintLlmConfig {
   caller: string;
 }
 
+// The shared proxy routes can reuse a warm GPU on any of these tiers.
+export const SHARED_COLAB_TIERS = ['L4', 'A100', 'G4', 'H100'];
+
 export interface MaintColabStatus {
   ok: boolean;
   state: 'cold' | 'warming' | 'warm' | 'offline';
@@ -22,6 +25,7 @@ export interface MaintColabStatus {
   idleSeconds: number;
   coreLeaseActive: boolean;
   l4BackoffSec?: number;
+  sharedBackoffSec?: number;
   estRateCuHr: number;
   lastColdBootMs: number;
   error?: string;
@@ -110,6 +114,8 @@ export async function checkMaintColabStatus(
     }
     const d = (await res.json()) as Record<string, any>;
     const st = d.state === 'warm' || d.state === 'warming' || d.state === 'cold' ? d.state : 'cold';
+    // The proxy only lists tiers with an active cooldown. A missing tier is eligible.
+    const backoff = (tier: string) => Math.max(0, Number(d.gpu_backoff_seconds?.[tier]) || 0);
     return {
       ok: Boolean(d.ok ?? true),
       state: st,
@@ -118,7 +124,8 @@ export async function checkMaintColabStatus(
       inFlight: Number(d.in_flight || 0),
       idleSeconds: Number(d.idle_seconds || 0),
       coreLeaseActive: Boolean(d.core_lease_active),
-      l4BackoffSec: Math.max(0, Number(d.gpu_backoff_seconds?.L4) || 0),
+      l4BackoffSec: backoff('L4'),
+      sharedBackoffSec: Math.min(...SHARED_COLAB_TIERS.map(backoff)),
       estRateCuHr: Number(d.est_rate_cu_hr || 0),
       lastColdBootMs: Number(d.last_cold_boot_ms || 0),
     };

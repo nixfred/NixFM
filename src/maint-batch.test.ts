@@ -173,6 +173,30 @@ describe('NIX/FM off-peak Colab maintenance batch helpers', () => {
     expect(html).toContain('real talk');
   });
 
+  test('the scheduled service uses the L4-first radio route without a CLI override', async () => {
+    const unit = await Bun.file(new URL('../deploy/maint/nixfm-maint-batch.service', import.meta.url)).text();
+    expect(unit.match(/^Environment=NIXFM_MAINT_LLM_MODEL=.*$/gm)).toEqual([
+      'Environment=NIXFM_MAINT_LLM_MODEL=colab-radio-maint',
+    ]);
+    expect(unit).not.toMatch(/^ExecStart=.*--model/m);
+  });
+
+  test('radio waits when every tier is cooling, while allowing idle warm reuse or a fallback', () => {
+    const model = 'colab-radio-maint';
+    const cold = {
+      ok: true, state: 'cold' as const, inFlight: 0, idleSeconds: 0, coreLeaseActive: false,
+      estRateCuHr: 0, lastColdBootMs: 0, l4BackoffSec: 120, sharedBackoffSec: 90,
+    };
+    expect(isColabSlotSafeToStart(cold, model)).toBe(false);
+    expect(isColabSlotSafeToStart({ ...cold, sharedBackoffSec: 0 }, model)).toBe(true);
+    const warm = { ...cold, state: 'warm' as const, coreLeaseActive: true };
+    for (const activeGpu of ['L4', 'A100', 'G4', 'H100']) {
+      expect(isColabSlotSafeToStart({ ...warm, activeGpu }, model)).toBe(true);
+      expect(isColabSlotSafeToStart({ ...warm, activeGpu, inFlight: 1 }, model)).toBe(false);
+    }
+    expect(isColabSlotSafeToStart({ ...warm, activeGpu: 'T4' }, model)).toBe(false);
+  });
+
   test('a known L4 cooldown blocks allocation but allows reuse of a warm L4', () => {
     const cold = {
       ok: true, state: 'cold' as const, inFlight: 0, idleSeconds: 0, coreLeaseActive: false,

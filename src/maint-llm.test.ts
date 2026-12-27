@@ -131,6 +131,7 @@ describe('NIX/FM off-air Colab maintenance LLM client', () => {
     expect(st.state).toBe('cold');
     expect(st.lastColdBootMs).toBe(264200);
     expect(st.l4BackoffSec).toBe(116);
+    expect(st.sharedBackoffSec).toBe(0); // Other tiers are eligible.
 
     const usage = await getMaintColabUsage({ refresh: true, fetchImpl: mockFetch });
     expect(usage.ok).toBe(true);
@@ -143,6 +144,17 @@ describe('NIX/FM off-air Colab maintenance LLM client', () => {
     expect(calls[2]?.url).toContain('only_if_unowned=1');
     expect(calls[2]?.url).not.toContain('force=1');
     expect(calls.every((c) => c.caller === 'nixfm-maint')).toBe(true);
+  });
+
+  test('the shared route waits only until the first eligible GPU cooldown expires', async () => {
+    const st = await checkMaintColabStatus({
+      fetchImpl: (async () => Response.json({
+        state: 'cold',
+        gpu_backoff_seconds: { L4: 114, A100: 1150, G4: 80, H100: 1230, T4: 5 },
+      })) as typeof fetch,
+    });
+    expect(st.l4BackoffSec).toBe(114);
+    expect(st.sharedBackoffSec).toBe(80);
   });
 
   test('chatMaintLlm retries once on transient HTTP 503 and tracks reasoning_content', async () => {

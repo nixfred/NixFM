@@ -22,6 +22,7 @@ import {
   checkMaintColabStatus,
   getMaintColabUsage,
   getMaintLlmConfig,
+  SHARED_COLAB_TIERS,
   stopMaintColabIfUnowned,
   type MaintColabStatus,
   type MaintColabStopResult,
@@ -705,20 +706,20 @@ export function renderMaintDossierHtml(dossier: Record<string, any>): string {
 export function isColabSlotSafeToStart(st: MaintColabStatus, requestedModel: string): boolean {
   if (!st.ok || st.state === 'offline') return false;
   if (st.state === 'warming' || st.inFlight > 0) return false;
-  // A cold proxy can still be rejecting new L4 allocations. Wait within the existing
-  // slot budget without sending a completion or disturbing an unrelated warm GPU.
   const needsL4 = requestedModel === 'colab-l4-qwen3-coder-30b' || requestedModel === 'colab-l4-gpt-oss-20b';
-  const warmL4 = st.state === 'warm' && st.activeGpu === 'L4';
-  if (needsL4 && !warmL4 && (st.l4BackoffSec ?? 0) > 0) return false;
-  if (st.state === 'cold') return true;
-  if (!st.coreLeaseActive) return true;
-  // During a Core warm lease, only piggyback if our alias safely reuses the active GPU tier.
-  if (needsL4) return warmL4;
-  const compatible =
+  const shared =
     requestedModel === 'colab-high-grunt' ||
     requestedModel === 'colab-coder-max' ||
     requestedModel === 'colab-radio-maint';
-  return Boolean(compatible && st.activeGpu && ['G4', 'H100', 'A100', 'L4'].includes(st.activeGpu));
+  // Cooldowns apply only to new allocations. Never displace a leased warm GPU.
+  if (st.state === 'warm') {
+    if (needsL4 && st.activeGpu === 'L4') return true;
+    if (shared && st.activeGpu && SHARED_COLAB_TIERS.includes(st.activeGpu)) return true;
+    if (st.coreLeaseActive) return false;
+  }
+  if (needsL4) return (st.l4BackoffSec ?? 0) <= 0;
+  if (shared) return (st.sharedBackoffSec ?? 0) <= 0;
+  return true;
 }
 
 async function waitForColabSlot(opts: {
@@ -730,7 +731,7 @@ async function waitForColabSlot(opts: {
   let st = await checkMaintColabStatus();
   while (!isColabSlotSafeToStart(st, opts.requestedModel)) {
     const remaining = deadline - Date.now();
-    const status = `state=${st.state}, inFlight=${st.inFlight}, gpu=${st.activeGpu ?? 'none'}, coreLease=${st.coreLeaseActive}, L4 cooldown=${st.l4BackoffSec ?? 0}s`;
+    const status = `state=${st.state}, inFlight=${st.inFlight}, gpu=${st.activeGpu ?? 'none'}, coreLease=${st.coreLeaseActive}, L4 cooldown=${st.l4BackoffSec ?? 0}s, shared cooldown=${st.sharedBackoffSec ?? 0}s`;
     if (remaining <= 0) {
       throw new Error(
         `Colab proxy busy or unsafe to share after ${opts.maxWaitSec}s (${status})`,
@@ -914,7 +915,9 @@ async function runMaintBatch() {
       }
     }
   } finally {
-    if (!opts.keepWarm) {
+    // A rejected allocation owns no GPU. Another caller may already be starting one.
+    const rejected = calls.length > 0 && !calls[0]!.gpuTier && isColabCapacityError(calls[0]!.error);
+    if (!opts.keepWarm && !rejected) {
       stopResult = await stopMaintColabIfUnowned();
       console.log(`[maint-batch] Colab immediate stop: stopped=${stopResult.stopped} reason=${stopResult.reason}`);
     }
