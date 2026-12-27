@@ -181,6 +181,21 @@ describe('NIX/FM off-air Colab maintenance LLM client', () => {
     expect(res.gpuTier).toBe('G4');
   });
 
+  test('a configured CPU fallback never reopens allocation on a short 503', async () => {
+    let attempts = 0;
+    const result = await chatMaintLlm({
+      prompt: 'test',
+      env: {NIXFM_MAINT_CPU_DIR: '/test'},
+      fetchImpl: (async () => {
+        attempts++;
+        return new Response('busy', {status:503, headers:{'retry-after':'1'}});
+      }) as unknown as typeof fetch,
+    });
+    expect(attempts).toBe(1);
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain('HTTP 503');
+  });
+
   test('chatMaintLlm fails fast without retrying when proxy sends capacity cooldown Retry-After > 15s', async () => {
     let attempts = 0;
     const mockFetch = (async () => {

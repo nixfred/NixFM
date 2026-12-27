@@ -288,7 +288,8 @@ export async function chatMaintLlm(opts: {
         body: payload,
         signal: ac.signal,
       });
-      if (res.status !== 503 || attempt === 1) break;
+      // The scheduled batch can finish locally. Do not start a second allocation chain.
+      if (res.status !== 503 || attempt === 1 || (opts.env ?? process.env).NIXFM_MAINT_CPU_DIR?.trim()) break;
       const rawRetry = Number(res.headers.get('retry-after'));
       if (Number.isFinite(rawRetry) && rawRetry > 15) break;
       const retrySec = Math.max(1, Math.min(15, Number.isFinite(rawRetry) && rawRetry > 0 ? rawRetry : 10));

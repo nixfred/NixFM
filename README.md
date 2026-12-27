@@ -393,6 +393,32 @@ Unit tests run with `bun test`.
 - **Rebuild.** `scripts/bootstrap-vm.sh` reinstalls packages, Bun, the Python voice environment and the systemd units on a fresh Debian 13 VM.
 - **Health endpoint.** `/api/health` returns status, listener count, current segment type and RAG chunk count.
 
+### Off-air reviews
+
+The maintenance timer runs at 03:30 and 15:30 Eastern. The batch stages up to 160 aired segments once and prepares a sample for each review. The radio route tries L4 first. If the proxy is offline, busy, cooling down or refuses capacity with HTTP 503, the configured CPU worker finishes outstanding reviews from the same sample. Completed GPU findings stay intact. The worker has no dependency on the on-air model server.
+
+The report lists local checks in `cpuReview` and Colab attempts in `telemetry.calls`. Check the top-level `ok` and `summary` for the overall result. A missing runtime, invalid review or missed deadline returns a failure and preserves the previous station report. CPU inference uses three low-priority threads per check. Each check waits for host load at or below the CPU count and 3 GiB of free RAM. The worker has a 28-minute budget from batch start within a 30-minute service timeout.
+
+Local suggestions require human review. The worker checks repetition counts against sampled transcripts, requires cited text for new fact flags, and filters previously logged titles. For terms already flagged by speech recognition, it shows the observed words for a listening check. The batch never applies corrections to the station.
+
+To provision the optional backup, build [llama.cpp v1.2.0](https://github.com/ggml-org/llama.cpp/tree/7b923e60af99239b876f33c192b736623ab573cf) in the service account's private `NIXFM_MAINT_CPU_DIR` on the batch host. The deployment unit supplies the directory. Removing that setting restores the Colab-only path. For a new empty directory, run these commands from inside it.
+
+```bash
+git clone --depth 1 --branch v1.2.0 --single-branch https://github.com/ggml-org/llama.cpp.git llama.cpp
+test "$(git -C llama.cpp rev-parse HEAD)" = 7b923e60af99239b876f33c192b736623ab573cf || exit 1
+cmake -S llama.cpp -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+  -DGGML_NATIVE=ON -DGGML_CUDA=OFF -DGGML_VULKAN=OFF -DGGML_HIP=OFF \
+  -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_SERVER=OFF \
+  -DLLAMA_BUILD_APP=OFF -DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF -DLLAMA_OPENSSL=OFF
+nice -n 10 cmake --build build --target llama-completion --parallel 4
+```
+
+Place the [Qwen3.5 4B text GGUF](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_K_M.gguf) in that same directory. Verify the file before enabling the service. The combined Ollama vision export has incompatible metadata.
+
+```bash
+echo '00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4  Qwen3.5-4B-Q4_K_M.gguf' | sha256sum --check -
+```
+
 ## Run your own
 
 This repo is tuned for one station and one set of machines, so expect to edit it. Hostnames, the cast, the topic deck and several default URLs are specific to this deployment.
