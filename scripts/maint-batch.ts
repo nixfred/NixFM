@@ -15,6 +15,7 @@
  *      JSON + dark HTML Grunt Dossier for Neon to review and fix surgically.
  */
 
+import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import {
@@ -39,6 +40,7 @@ export interface MaintBatchOpts {
   waitSec: number;
   model?: string;
   asOf?: string;
+  manualReview?: string;
   outPath: string;
   pushVm: boolean;
 }
@@ -126,6 +128,9 @@ export function parseBatchArgs(argv: string[], now = new Date()): MaintBatchOpts
   };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
+    // A malformed manual import must never fall through to a billable run.
+    if (['--segments', '--wait-sec', '--ssh', '--model', '--out'].includes(a!) &&
+        (!argv[i + 1] || argv[i + 1]!.startsWith('--'))) throw new Error('Missing value for ' + a);
     if (a === '--local') {
       opts.localMode = true;
       opts.pushVm = false;
@@ -134,6 +139,10 @@ export function parseBatchArgs(argv: string[], now = new Date()): MaintBatchOpts
     else if (a === '--no-push-vm') opts.pushVm = false;
     else if (a === '--wait-sec' && argv[i + 1]) {
       opts.waitSec = Math.max(0, Math.min(1800, Number(argv[++i]) || 0));
+    } else if (a === '--manual-review') {
+      const path = argv[++i];
+      if (!path || path.startsWith('--')) throw new Error('Expected --manual-review JSON path');
+      opts.manualReview = path;
     } else if (a === '--as-of') {
       // Match the UTC air log, not the earlier time the producer rendered it.
       const stamp = argv[++i];
@@ -148,8 +157,11 @@ export function parseBatchArgs(argv: string[], now = new Date()): MaintBatchOpts
       opts.model = argv[++i]!;
     } else if (a === '--out' && argv[i + 1]) {
       opts.outPath = argv[++i]!;
+    } else {
+      throw new Error('Unknown maintenance option');
     }
   }
+  if (opts.manualReview && !opts.asOf) throw new Error('Manual reviews require --as-of');
   return opts;
 }
 
@@ -520,6 +532,49 @@ export function isColabCapacityError(error?: string): boolean {
   return /HTTP 503|GPU capacity unavailable|capacity cooldown/i.test(error || '');
 }
 
+// A manual recovery imports a completed review. It never simulates a provider response.
+export function verifyManualReview(
+  input: Record<string, any>, segments: MaintSegmentInput[], asOf: string,
+) {
+  const transcriptSha256 = createHash('sha256').update(JSON.stringify(segments)).digest('hex');
+  const ids = new Set(segments.map(s => s.id));
+  if (!asOf || !segments.length || ids.has('') || ids.size !== segments.length ||
+      input.asOf !== asOf || input.segmentsAnalyzed !== segments.length ||
+      input.transcriptSha256 !== transcriptSha256) {
+    throw new Error('Manual review does not match the staged transcript window');
+  }
+  const required = (s: unknown, label: string) => {
+    if (typeof s !== 'string' || !s.trim()) throw new Error('Missing manual review ' + label);
+    return s.trim();
+  };
+  const reviewer = required(input.reviewer, 'reviewer');
+  const reviewedAt = required(input.reviewedAt, 'timestamp');
+  if (!Number.isFinite(Date.parse(reviewedAt)) || Date.parse(reviewedAt) < Date.parse(asOf) ||
+      Date.parse(reviewedAt) > Date.now()) throw new Error('Invalid manual review timestamp');
+
+  const fields = {
+    semanticCliches: ['pattern', 'host', 'evidence', 'fix'],
+    factAndLoreFlags: ['segmentId', 'issue', 'correction'],
+    deckAndArchiveQa: ['area', 'finding', 'action'],
+    pronunciationSuggestions: ['term', 'spoken', 'reason'],
+  };
+  const findings: Record<string, Record<string, string>[]> = {};
+  const checks = Object.entries(sections).map(([step, keys]) => {
+    const evidence = required(input.evidence?.[step], step);
+    for (const key of keys) {
+      const rows = input.findings?.[key];
+      if (!Array.isArray(rows)) throw new Error('Missing manual review ' + key);
+      findings[key] = rows.map(row => {
+        const item = Object.fromEntries(fields[key].map(k => [k, required(row?.[k], key + '.' + k)]));
+        if (key === 'factAndLoreFlags' && !ids.has(item.segmentId)) throw new Error('Unknown review segment');
+        return item;
+      });
+    }
+    return { step, ok: true, evidence };
+  });
+  return { manualReview: { reviewer, reviewedAt, transcriptSha256, checks }, findings };
+}
+
 export function isRetryableReviewOutputError(
   result: Pick<MaintLlmResult, 'ok' | 'error'>,
   reviewError?: string,
@@ -611,9 +666,12 @@ function esc(s: unknown): string {
 
 export function renderMaintDossierHtml(dossier: Record<string, any>): string {
   const tel = dossier.telemetry as MaintTelemetrySummary;
-  const outcome = reviewOutcome(tel.calls);
+  const manual = dossier.manualReview as ReturnType<typeof verifyManualReview>['manualReview'] | undefined;
+  const checks = manual?.checks ?? tel.calls;
+  const outcome = reviewOutcome(checks);
+  const label = manual ? 'Manual' : 'Colab';
   const empty = (step: string) => {
-    const call = tel.calls.find(c => c.step === step);
+    const call = checks.find(c => c.step === step);
     return '<p class="sub">' + (!call ? 'Not requested.' : call.ok ? 'None flagged.' : 'Review unavailable.') + '</p>';
   };
   const f = dossier.findings || {};
@@ -628,7 +686,7 @@ export function renderMaintDossierHtml(dossier: Record<string, any>): string {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>NIX/FM Colab Maintenance Dossier (${esc(String(dossier.generatedAt || '').slice(0, 16))})</title>
+<title>NIX/FM ${label} Maintenance Dossier (${esc(String(dossier.generatedAt || '').slice(0, 16))})</title>
 <style>
   :root { --bg:#07090d; --card:#0d1117; --border:#1f2937; --ink:#f2f5f9; --dim:#94a3b8; --mint:#10d981; --amber:#f59e0b; --mono:ui-monospace,SFMono-Regular,Menlo,monospace; --sans:system-ui,-apple-system,Segoe UI,sans-serif; }
   * { box-sizing:border-box; }
@@ -653,14 +711,19 @@ export function renderMaintDossierHtml(dossier: Record<string, any>): string {
 <div class="wrap">
   <header class="hdr">
     <div>
-      <h1>NIX/FM Off-Peak Colab Maintenance Dossier</h1>
+      <h1>NIX/FM Off-Peak ${label} Maintenance Dossier</h1>
       <p>${esc(outcome.summary)}</p>
-      <div class="meta">Generated ${esc(dossier.generatedAt)} | Source ${esc(dossier.source)} (${esc(dossier.segmentsAnalyzed)} segs) | Stop: ${esc(tel.stopResult?.reason || 'n/a')}</div>
+      <div class="meta">Generated ${esc(dossier.generatedAt)} | Source ${esc(dossier.source)} (${esc(dossier.segmentsAnalyzed)} segs) | ${manual ? 'Through ' + esc(dossier.transcriptWindow.asOf) : 'Stop: ' + esc(tel.stopResult?.reason || 'n/a')}</div>
     </div>
-    <div class="val" style="color:var(--mint)">${esc(tel.gpuTier)}</div>
+    <div class="val" style="color:var(--mint)">${manual ? '0 CU' : esc(tel.gpuTier)}</div>
   </header>
 
-  <section class="grid4">
+  ${manual ? `<section class="card">
+    <h2>Manual review by ${esc(manual.reviewer)}</h2>
+    <div class="meta">Reviewed ${esc(manual.reviewedAt)} | No GPU requested</div>
+    ${manual.checks.map(c => `<p><strong>${esc(c.step)}</strong><br>${esc(c.evidence)}</p>`).join('')}
+    <div class="mono">Transcript SHA-256 ${esc(manual.transcriptSha256)}</div>
+  </section>` : `<section class="grid4">
     <div class="card"><h2>Model &amp; Speed</h2><div class="val">${esc(tel.avgTokPerSec ?? '?')} tok/s</div><div class="sub">${esc(tel.resolvedModel)} | cold=${esc(tel.coldStart)}</div></div>
     <div class="card"><h2>Load vs Work</h2><div class="val">${esc(tel.efficiencyPct)}% eff</div><div class="sub">warm=${esc((tel.warmMs / 1000).toFixed(1))}s | prefill=${esc((tel.totalPrefillMs / 1000).toFixed(1))}s | decode=${esc((tel.totalDecodeMs / 1000).toFixed(1))}s | wall=${esc((tel.totalColabWallMs / 1000).toFixed(1))}s</div></div>
     <div class="card"><h2>Compute Units</h2><div class="val">${esc(tel.cuBurned ?? tel.estCuBurn)} CU</div><div class="sub">before=${esc(tel.cuBefore)} after=${esc(tel.cuAfter)} (est=${esc(tel.estCuBurn)})</div></div>
@@ -672,7 +735,7 @@ export function renderMaintDossierHtml(dossier: Record<string, any>): string {
     <table><thead><tr><th>Step</th><th>GPU / Model</th><th>Warm</th><th>Prefill</th><th>Decode</th><th>Elapsed</th><th>Speed</th><th>Status</th></tr></thead><tbody>
       ${tel.calls.map((c) => `<tr><td class="mono">${esc(c.step)}</td><td class="mono">${esc(c.gpuTier)} / ${esc(c.resolvedModel)}</td><td class="mono">${esc((c.warmMs / 1000).toFixed(1))}s</td><td class="mono">${esc((c.prefillMs / 1000).toFixed(1))}s</td><td class="mono">${esc((c.decodeMs / 1000).toFixed(1))}s</td><td class="mono">${esc((c.elapsedMs / 1000).toFixed(1))}s</td><td class="mono">${esc(c.tokPerSec ?? '-')}</td><td class="mono">${c.ok ? 'OK' : esc(c.error)}</td></tr>`).join('')}
     </tbody></table>
-  </section>
+  </section>`}
 
   <section class="card">
     <h2>1. Semantic Cliches, Host Tics &amp; Structural Openers (${esc(cliches.length)})</h2>
@@ -746,6 +809,19 @@ async function waitForColabSlot(opts: {
 
 async function runMaintBatch() {
   const opts = parseBatchArgs(process.argv.slice(2));
+  if (opts.manualReview) {
+    const bundle = await stageMaintBundle(opts);
+    const input = JSON.parse(await readFile(opts.manualReview, 'utf8'));
+    const review = verifyManualReview(input, bundle.segments, opts.asOf!);
+    const outcome = reviewOutcome(review.manualReview.checks);
+    console.log(`[maint-batch] Manual review by ${review.manualReview.reviewer}, ${bundle.segmentCount} segments through ${opts.asOf}. No proxy requests.`);
+    for (const check of review.manualReview.checks) console.log(`[maint-batch] Verified ${check.step}`);
+    if (opts.dryRun) return;
+    return publishDossier(opts, bundle, {
+      ...review, ...outcome,
+      telemetry: { calls: [], cuBurned: 0, gpuTier: null, stopResult: null },
+    });
+  }
   const cfg = getMaintLlmConfig(opts.model ? { ...process.env, NIXFM_MAINT_LLM_MODEL: opts.model } : process.env);
   const tPrep0 = Date.now();
 
@@ -936,21 +1012,27 @@ async function runMaintBatch() {
     calls,
   });
 
-  const outcome = reviewOutcome(calls);
+  return publishDossier(opts, bundle, { ...reviewOutcome(calls), telemetry, findings });
+}
+
+async function publishDossier(opts: MaintBatchOpts, bundle: StagedMaintBundle, result: {
+  ok: boolean;
+  summary: string;
+} & (
+  | { telemetry: MaintTelemetrySummary; findings: Record<string, unknown[]> }
+  | (ReturnType<typeof verifyManualReview> & { telemetry: { calls: []; cuBurned: 0; gpuTier: null; stopResult: null } })
+)) {
   const dossier = {
     generatedAt: new Date().toISOString(),
-    ok: outcome.ok,
-    summary: outcome.summary,
+    ...result,
     transcriptWindow: { asOf: opts.asOf, first: bundle.segments[0]?.id, last: bundle.segments.at(-1)?.id },
     source: bundle.source,
     segmentsAnalyzed: bundle.segmentCount,
-    telemetry,
     stagedContext: {
       gimmickSummary: bundle.gimmickSummary,
       factCheckSummary: bundle.factCheckSummary,
       ch2AndArchiveSummary: bundle.ch2AndArchiveSummary,
     },
-    findings,
   };
 
   const jsonPath = opts.outPath.replace(/\.html$/i, '.json');
@@ -963,8 +1045,8 @@ async function runMaintBatch() {
   await writeFile(`${jsonPath}.tmp`, jsonText, 'utf8');
   await rename(`${jsonPath}.tmp`, jsonPath);
 
-  if (!outcome.ok) {
-    console.error(`[maint-batch] FAILED: ${outcome.summary}. Local report at ${opts.outPath}. Station report preserved.`);
+  if (!result.ok) {
+    console.error(`[maint-batch] FAILED: ${result.summary}. Local report at ${opts.outPath}. Station report preserved.`);
     process.exit(1);
   }
 
@@ -990,6 +1072,11 @@ async function runMaintBatch() {
     }
   }
 
+  if ('manualReview' in result) {
+    console.log(`[maint-batch] DONE -> ${opts.outPath} | manual | ${result.summary} | cu=0`);
+    return;
+  }
+  const { telemetry } = result;
   console.log(
     `[maint-batch] DONE -> ${opts.outPath} | gpu=${telemetry.gpuTier} model=${telemetry.resolvedModel} warm=${(telemetry.warmMs / 1000).toFixed(1)}s work=${(telemetry.totalWorkMs / 1000).toFixed(1)}s eff=${telemetry.efficiencyPct}% cu=${telemetry.cuBurned ?? telemetry.estCuBurn}`,
   );

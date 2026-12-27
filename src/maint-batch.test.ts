@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { createHash } from 'node:crypto';
 import {
   compactSegmentForAudit,
   computeTelemetrySummary,
@@ -11,6 +12,7 @@ import {
   packSegmentsWithinBudget,
   parseBatchArgs,
   renderMaintDossierHtml,
+  verifyManualReview,
 } from '../scripts/maint-batch.ts';
 
 describe('NIX/FM off-peak Colab maintenance batch helpers', () => {
@@ -34,6 +36,42 @@ describe('NIX/FM off-peak Colab maintenance batch helpers', () => {
     expect(parseBatchArgs(['--as-of', '2026-12-24T08:30:00Z']).asOf).toBe('2026-12-24T08:30:00.000Z');
     expect(() => parseBatchArgs(['--as-of', 'today'])).toThrow();
     expect(() => parseBatchArgs(['--as-of'])).toThrow();
+  });
+
+  test('manual import requires a fixed window, three reviews and the exact ordered transcripts', () => {
+    const asOf = '2025-01-01T12:00:00.000Z';
+    expect(() => parseBatchArgs(['--manual-review'])).toThrow();
+    expect(() => parseBatchArgs(['--manual-review=review.json', '--as-of', asOf])).toThrow();
+    expect(() => parseBatchArgs(['--out', '--manual-review', 'review.json', '--as-of', asOf])).toThrow();
+    expect(() => parseBatchArgs(['--manual-review', 'review.json'])).toThrow();
+    const args = parseBatchArgs(['--manual-review', 'review.json', '--as-of', asOf]);
+    expect(args.manualReview).toBe('review.json');
+    expect(parseBatchArgs([]).manualReview).toBeUndefined();
+    const segments = ['a', 'b', 'c'].map(id => ({ id, title: id, createdAt: asOf, kind: 'talk', lines: [{ name: 'A', text: 'hello' }] }));
+    const findings = { semanticCliches: [], factAndLoreFlags: [], deckAndArchiveQa: [], pronunciationSuggestions: [] };
+    const input = {
+      reviewer: '<editor>', reviewedAt: '2025-01-01T14:00:00Z', asOf, segmentsAnalyzed: 3,
+      transcriptSha256: createHash('sha256').update(JSON.stringify(segments)).digest('hex'),
+      evidence: { 'semantic-cliches': 'Turn counts', 'fact-lore-deck-qa': 'Source audit', 'pronunciation-lexicon': 'Lexicon review' },
+      findings,
+    };
+    for (const changes of [
+      { reviewer: '' }, { reviewedAt: 'invalid' }, { asOf: 'another window' }, { segmentsAnalyzed: 2 },
+      { evidence: { ...input.evidence, 'pronunciation-lexicon': ' ' } },
+      { findings: { ...findings, deckAndArchiveQa: undefined } },
+      { findings: { ...findings, semanticCliches: [{}] } },
+      { findings: { ...findings, factAndLoreFlags: [{ segmentId: 'unknown', issue: 'x', correction: 'y' }] } },
+    ]) expect(() => verifyManualReview({ ...input, ...changes }, segments, asOf)).toThrow();
+    const changed = structuredClone(segments);
+    changed[1]!.lines[0]!.text = 'different';
+    expect(() => verifyManualReview(input, changed, asOf)).toThrow();
+    expect(() => verifyManualReview(input, [...segments].reverse(), asOf)).toThrow();
+    const verified = verifyManualReview(input, segments, asOf);
+    expect(reviewOutcome(verified.manualReview.checks)).toEqual({ ok: true, summary: '3/3 reviews completed' });
+    const html = renderMaintDossierHtml({ ...verified, telemetry: { calls: [] }, transcriptWindow: { asOf } });
+    expect(html).toContain('Manual review by &lt;editor&gt;');
+    expect(html).toContain('3/3 reviews completed');
+    expect(html).not.toContain('tok/s');
   });
 
   test('an HTTP 200 without all requested findings is not a clean review', () => {
