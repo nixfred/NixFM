@@ -16,7 +16,7 @@
 import { createHash } from 'node:crypto';
 import { appendFile, copyFile, mkdir, readdir, readFile, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import { availableParallelism, loadavg } from 'node:os';
+import { cpus, loadavg } from 'node:os';
 import { renderAudiogramMp4File, type ClipRecord } from '../src/clip-engine.ts';
 
 export interface Season2IndexEntry {
@@ -506,8 +506,10 @@ async function runCli(): Promise<void> {
         const mem = await readFile('/proc/meminfo', 'utf8');
         const free = Number(mem.match(/^MemFree:\s+(\d+)/m)?.[1] ?? 0);
         const review = Bun.spawnSync(['systemctl', 'show', '-p', 'ActiveState', '--value', 'nixfm-maint-batch.service']);
+        // Load is VM-wide. availableParallelism() counts this service's
+        // fractional CPU quota as one core even on a four-core station.
         if (!review.success || !['inactive', 'failed'].includes(review.stdout.toString().trim())
-          || loadavg()[0]! > availableParallelism() || free < 3 * 1024 * 1024) {
+          || loadavg()[0]! > cpus().length || free < 3 * 1024 * 1024) {
           console.log('[nixfm-mp4-archive] Deferring pending renders until the station has headroom');
           return;
         }

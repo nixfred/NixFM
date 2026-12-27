@@ -84,7 +84,7 @@ check_and_heal "ch2-mount" 2 \
 
 # 2c. RGMS memory sidecar (zero stream drop on restart)
 check_and_heal "rgms" 2 \
-  'curl -sf --max-time 4 http://127.0.0.1:8890/health | jq -e ".ok == true"' \
+  'curl -sf --max-time 4 http://127.0.0.1:7710/v1/health | jq -e ".ok == true"' \
   'systemctl restart nixfm-rgms'
 
 # 3. Web/API coordinator (zero stream drop on restart)

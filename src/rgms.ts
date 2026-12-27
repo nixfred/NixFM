@@ -1664,7 +1664,7 @@ export class RgmsStore {
     return { query, segments, fredComments, beefs };
   }
 
-  async backfillFromStateDir(stateDir: string): Promise<{
+  async backfillFromStateDir(stateDir: string, { onlyMissing = false } = {}): Promise<{
     transcriptSegments: number;
     clipSegments: number;
     airingSegments: number;
@@ -1674,6 +1674,11 @@ export class RgmsStore {
     let clipSegments = 0;
     let airingSegments = 0;
     let fredComments = 0;
+    // A normal reboot should only fill holes. Rewriting the entire FTS index
+    // prevents a large station from ever finishing startup under its watchdog.
+    const lookup = onlyMissing ? this.db.query('SELECT 1 FROM segments WHERE id = ?') : null;
+    const indexed = (id: unknown) => Boolean(lookup?.get(String(id || '').trim()));
+    let scanned = 0;
 
     // 1. Daily transcript JSONL archives (/var/lib/nixfm/transcripts/YYYY-MM-DD.jsonl)
     try {
@@ -1685,7 +1690,9 @@ export class RgmsStore {
           const trimmed = line.trim();
           if (!trimmed) continue;
           try {
+            if (onlyMissing && ++scanned % 64 === 0) await Bun.sleep(1);
             const obj = JSON.parse(trimmed) as any;
+            if (indexed(obj.id)) continue;
             const hosts = Array.isArray(obj.hosts)
               ? obj.hosts.map((h: any) => (typeof h === 'string' ? h : h?.name)).filter(Boolean)
               : [];
@@ -1715,6 +1722,7 @@ export class RgmsStore {
         try {
           const obj = JSON.parse(await readFile(join(cDir, f), 'utf8')) as any;
           const segId = String(obj.segmentId || obj.clipId || f.replace(/\.json$/, '')).replace(/^clip-/, '');
+          if (indexed(segId)) continue;
           const hosts = Array.isArray(obj.hosts)
             ? obj.hosts.map((h: any) => (typeof h === 'string' ? h : h?.name)).filter(Boolean)
             : [];
@@ -1742,6 +1750,7 @@ export class RgmsStore {
       for (const f of files) {
         try {
           const obj = JSON.parse(await readFile(join(aDir, f), 'utf8')) as any;
+          if (indexed(obj.id || f.replace(/\.json$/, ''))) continue;
           const hosts = Array.isArray(obj.hosts)
             ? obj.hosts.map((h: any) => (typeof h === 'string' ? h : h?.name)).filter(Boolean)
             : [];

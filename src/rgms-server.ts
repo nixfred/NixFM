@@ -66,17 +66,7 @@ async function embedBackfillTick(): Promise<void> {
   embedBusy = false;
 }
 
-const initBackfill = await store.backfillFromStateDir(STATE_DIR);
-const initStats = store.getStats();
-console.log(
-  `[rgms] Radio Global Memory System online at http://${HOST}:${PORT} (db=${DB_PATH}, segments=${initStats.segments}, moments=${initStats.moments}, hostTraits=${initStats.hostTraits}, embedded=${initStats.embeddedSegments}, fredComments=${initStats.fredComments}, beefs=${initStats.beefs.length}, newlyBackfilled=${initBackfill.transcriptSegments + initBackfill.clipSegments + initBackfill.airingSegments})`,
-);
-
-setInterval(() => {
-  void embedBackfillTick();
-}, 12_000);
-void embedBackfillTick();
-
+// The SQLite store is ready. Serve live requests while filling gaps in the archive.
 Bun.serve({
   hostname: HOST,
   port: PORT,
@@ -213,3 +203,14 @@ Bun.serve({
     return Response.json({ ok: false, error: 'Not found' }, { status: 404 });
   },
 });
+
+const initBackfill = await store.backfillFromStateDir(STATE_DIR, { onlyMissing: true });
+const initStats = store.getStats();
+console.log(
+  `[rgms] Radio Global Memory System online at http://${HOST}:${PORT} (db=${DB_PATH}, segments=${initStats.segments}, moments=${initStats.moments}, hostTraits=${initStats.hostTraits}, embedded=${initStats.embeddedSegments}, fredComments=${initStats.fredComments}, beefs=${initStats.beefs.length}, newlyBackfilled=${initBackfill.transcriptSegments + initBackfill.clipSegments + initBackfill.airingSegments})`,
+);
+
+setInterval(() => {
+  void embedBackfillTick();
+}, 12_000);
+void embedBackfillTick();

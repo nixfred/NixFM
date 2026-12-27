@@ -235,6 +235,20 @@ describe('RGMS — Radio Global Memory System (SQLite FTS5 + vectors + Host Beef
       expect(rec.segments.length).toBe(1);
       expect(rec.segments[0]!.segment.title).toBe('Old Show About Blip iMessage Bridge');
       expect(rec.fredComments.length).toBe(1);
+
+      const changed = { id: '003001-talk-old', type: 'talk', title: 'Changed Blip iMessage title',
+        lines: [{ name: 'Claire', text: 'New Blip iMessage archive record.' }] };
+      await writeFile(join(dir, 'transcripts', '2026-11-30.jsonl'),
+        JSON.stringify(changed) + '\n' + JSON.stringify({ ...changed, id: '003002-talk-other' }) + '\n');
+      const startup = await store.backfillFromStateDir(dir, { onlyMissing: true });
+      expect(startup.transcriptSegments).toBe(1);
+      expect(startup.fredComments).toBe(0);
+      const titles = () => store.recall({ query: 'Blip iMessage' }).segments.map(s => s.segment.title);
+      expect(titles()).toContain('Old Show About Blip iMessage Bridge');
+      expect(titles()).toContain(changed.title);
+      expect((await store.backfillFromStateDir(dir, { onlyMissing: true })).transcriptSegments).toBe(0);
+      await store.backfillFromStateDir(dir);
+      expect(titles()).not.toContain('Old Show About Blip iMessage Bridge');
       store.close();
     } finally {
       await rm(dir, { recursive: true, force: true });
