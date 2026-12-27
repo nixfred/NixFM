@@ -1,14 +1,14 @@
-// NIX/FM Live HLS HTTP Server (LAN origin behind Broadcast Edge CT 131 nginx)
+// NIX/FM Live HLS HTTP Server (loopback origin on Broadcast Edge CT 131)
 // Serves atomic RAM-backed HLS playlists and MPEG-TS segments for CH 1 and CH 2 from /dev/shm/nixfm-hls.
 
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const PORT = Number(process.env.NIXFM_HLS_PORT || '19380');
-const BIND_HOST = process.env.NIXFM_HLS_BIND || '0.0.0.0';
+const BIND_HOST = process.env.NIXFM_HLS_BIND || '127.0.0.1';
 const HLS_ROOT = process.env.NIXFM_HLS_DIR || '/dev/shm/nixfm-hls';
 
-const SAFE_PATH_RE = /^\/(ch1|ch2)\/(stream\.m3u8|seg-\d{1,9}\.ts)$/;
+const SAFE_PATH_RE = /^\/(ch1|ch2)\/(stream\.m3u8|seg-\d{1,10}\.ts)$/;
 
 const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',

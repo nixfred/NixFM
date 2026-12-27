@@ -16,6 +16,7 @@
 import { createHash } from 'node:crypto';
 import { appendFile, copyFile, mkdir, readdir, readFile, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
+import { availableParallelism, loadavg } from 'node:os';
 import { renderAudiogramMp4File, type ClipRecord } from '../src/clip-engine.ts';
 
 export interface Season2IndexEntry {
@@ -255,7 +256,7 @@ export async function planArchiveMp4Jobs(opts: {
   const existingSeason2Codes = new Set<string>();
   for (const f of existingSeason2Files) {
     if (!f.endsWith('.mp4')) continue;
-    const m = /^(NX-\d{3})(?:-|\.mp4)/i.exec(f);
+    const m = /^(N[XD]-\d{3})(?:-|\.mp4$)/i.exec(f);
     if (m && (await fileExistsValid(join(season2Dir, f)))) {
       existingSeason2Codes.add(m[1]!.toUpperCase());
     }
@@ -500,6 +501,17 @@ async function runCli(): Promise<void> {
       const job = batch[idx];
       if (!job) return;
 
+      // Backup still runs when playout or the scheduled review needs CPU.
+      if (process.env.NIXFM_LOCAL_STATE === '1') {
+        const mem = await readFile('/proc/meminfo', 'utf8');
+        const free = Number(mem.match(/^MemFree:\s+(\d+)/m)?.[1] ?? 0);
+        const review = Bun.spawnSync(['systemctl', 'show', '-p', 'ActiveState', '--value', 'nixfm-maint-batch.service']);
+        if (!review.success || !['inactive', 'failed'].includes(review.stdout.toString().trim())
+          || loadavg()[0]! > availableParallelism() || free < 3 * 1024 * 1024) {
+          console.log('[nixfm-mp4-archive] Deferring pending renders until the station has headroom');
+          return;
+        }
+      }
       // Re-check tank free space before every single render!
       const curFreeGb = await getFreeSpaceGb(dstRoot).catch(() => 0);
       if (!isTankFreeSpaceSafe(curFreeGb, minFreeGb)) {
@@ -515,7 +527,7 @@ async function runCli(): Promise<void> {
           artPath: job.artPath,
           outMp4Path: job.outMp4Path,
           tmpDir,
-          threads: 3,
+          threads: process.env.NIXFM_LOCAL_STATE === '1' ? 1 : 3,
           niceLevel: 15,
         });
 

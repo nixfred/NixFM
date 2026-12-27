@@ -161,7 +161,7 @@ flowchart LR
         HEX[Hex metrics endpoint]
     end
 
-    subgraph SVM["Studio VM 130: Debian 13, 8 GB hot-RAM"]
+    subgraph SVM["Studio VM 130, Debian 13, 12 GiB"]
         PROD[Producer<br/>src/producer.ts]
         SRCART[Source-first art +<br/>33 album covers]
         TTS[Voice server<br/>PocketTTS + Kokoro]
@@ -170,9 +170,10 @@ flowchart LR
         LS[Liquidsoap 2.3.2]
     end
 
-    subgraph BEDGE["Broadcast Edge CT 131: Debian 13 LXC, 512 MB"]
+    subgraph BEDGE["Broadcast Edge CT 131, Debian 13 LXC, 6 GiB"]
         EIC[Edge Icecast :8000<br/>/stream.mp3 + /standby.mp3]
         STBY[Zero-CPU standby loop<br/>6 Omarchy tracks]
+        HLS[Two HLS encoders and local origin]
         NGX[nginx :7700<br/>502 -> countdown page]
         CSYNC[Live-cities sync<br/>/edge/status.json]
     end
@@ -183,6 +184,7 @@ flowchart LR
         MS[Multistream encoder<br/>YT Live + X Live]
     end
 
+    EIC --> HLS --> NGX
     NEWS --> PROD
     UNI --> PROD
     GH --> PROD
@@ -209,7 +211,7 @@ flowchart LR
 
 Separating the **Broadcast Edge (`CT 131`)** from the **Studio VM (`VM 130`)** eliminates single-box downtime:
 
-- **Audio never drops on Studio reboots.** Liquidsoap on VM 130 pushes `/stream.mp3` natively to Edge Icecast (`CT 131:8000`, configured with `<fallback-mount>/standby.mp3</fallback-mount>` and `<fallback-override>1</fallback-override>`). If VM 130 shuts down or restarts, Edge Icecast seamlessly crossfades every web listener, YouTube Live, and X Live onto the zero-CPU `/standby.mp3` Official Omarchy Radio loop with zero TCP disconnect, then switches everyone automatically back to live hosts when Liquidsoap reconnects.
+- **Edge audio.** VM 130 sends both audio channels to Icecast on CT 131. Each has a configured standby mount. Check that the standby URL actually decodes before maintenance. A reachable mount alone cannot prove seamless failover.
 - **Website never shows a Cloudflare 502.** Edge `nginx` (`CT 131:7700`) proxies `/`, `/api/*`, and `/art/*` to VM 130 while keeping `/stream.mp3` local to Edge Icecast. On `502/503/504` (or when `nixfm-edge-ctl maintenance on` is flipped before a reboot), Edge serves a live-cities countdown screen (`deploy/edge/maintenance.html`) backed by `/edge/status.json` (synced every 20 seconds from live listeners) plus an embedded standby music player that auto-reloads when `/api/health` returns `200`.
 - **Two tunnel paths.** Cloudflare Tunnel (`CT 140`) routes `^/stream\.mp3$` straight to `CT 131:8000` and other traffic to `CT 131:7700` on the broadcast origin and both older hosts. The web player uses `/stream.mp3/live.mp3` so nginx can mirror a per-connection timing key to the studio before serving the same Icecast mount. Keep that alias under the `/stream.mp3*` Worker exclusion and outside the tunnel's exact-match rule. Deploy the nginx alias before the player. Hardware players and TV keep the direct path.
 
@@ -249,8 +251,8 @@ Every track start calls `/internal/on-air`, which is how the web app knows what 
 | :-- | :-- | :-- |
 | Hypervisor | Proxmox VE | Hosts the Studio VM, Broadcast Edge LXC, GPU container, and tunnel container |
 | GPU host | Mini PC with AMD Ryzen AI Max+ 395, Radeon 8060S, 128 GB unified memory | Local LLM, fallback artwork, and transcription. Around 80 GB is available as GPU memory |
-| Studio VM (VM 130) | Debian 13, 4 vCPU, 8 GB hot-plug RAM (4 GB balloon floor, NUMA + udev auto-online), 24 GB disk | Runs Producer, Web/API, PocketTTS/Kokoro voice server, FFmpeg mastering, and Liquidsoap |
-| Broadcast Edge (CT 131) | Debian 13 unprivileged LXC, 1 vCPU, 512 MB RAM (~47 MB used), 4 GB disk | Always-on Icecast2 (`/stream.mp3` + `/standby.mp3` zero-CPU loop), nginx `:7700` reverse proxy, live-cities countdown screen |
+| Studio VM (VM 130) | Debian 13, 4 vCPU, 12 GiB RAM, 64 GiB disk | Producer, web, audio playout, speech, maintenance and archive jobs |
+| Broadcast Edge (CT 131) | Debian 13 unprivileged LXC, 8 vCPU, 6 GiB RAM, 16 GiB disk | Icecast, nginx, both video encoders and the HLS origin |
 | LLM server | Ollama in a container. Primary `qwen3-coder:30b`, fallbacks `gemma3:27b` and `gpt-oss:20b`, embeddings `nomic-embed-text` | Scripts, Q&A answers, memory extraction, call screening |
 | Artwork | Source-first README/sharesheet fetcher + 33 cached album covers + MOSS-Image-SFT on ROCm | Real repo/article graphics and 0s-GPU album covers first, local MOSS-Image fallback |
 | Speech to text | whisper.cpp on the GPU | Voice call-in transcription |
@@ -282,6 +284,9 @@ There is no database. All state is JSON or JSONL on disk, written atomically so 
 | `nixfm-watchdog.timer` | Local liveness check every 60 seconds |
 | `nixfm-mem-watchdog.timer` | VM 130 RAM and swap check every 5 minutes (alerts if available RAM < 700 MB or swap > 256 MB) |
 | `nixfm-external-watchdog.timer` | Public check every 2 minutes from another machine |
+| `nixfm-ch1-hls`, `nixfm-ch2-hls`, `nixfm-hls-server` | Two channels on CT 131, served through nginx from loopback |
+| `nixfm-maint-batch.timer` | Twice-daily reviews using VM 130's own air log |
+| `nixfm-archive-media.timer` | Archive aired media every ten minutes from VM 130 |
 | `nixfm-sync-transcripts.timer` | Hourly transcript backup |
 | `nixfm-larry-activity.timer` | Builds the scrubbed activity digest every 30 minutes |
 | `nixfm-multistream-*`, `nixfm-youtube`, `nixfm-x-live`, `nixfm-x-chat` | Optional multistream and X comment bridge |
@@ -383,21 +388,31 @@ Unit tests run with `bun test`.
 
 ## Reliability and monitoring
 
-- **Broadcast Edge failover (CT 131).** Studio VM reboots and RAM upgrades run with zero dropped listeners: `nixfm-edge-ctl maintenance on <sec>` displays the live-cities countdown banner across web and TV mode while Edge Icecast crossfades `/stream.mp3` to `/standby.mp3` music and automatically restores live hosts on reconnect.
+- **Broadcast Edge failover (CT 131).** The maintenance command shows a countdown. Check both audio sources, the standby mount and the active HLS sequence numbers before and after any intervention.
 - **RAM and swap watchdog** (`nixfm-mem-watchdog.timer`, every 5 minutes on VM 130). Logs a warning if available RAM falls below 700 MB or swap exceeds 256 MB. Hot-plug memory (`numa=1`, `hotplug=memory`, udev auto-online) lets RAM expand live without rebooting.
 - **Local watchdog** (`nixfm-watchdog.timer`, every 60 seconds). Requires consecutive failures before restarting a service and enforces a 5-minute restart cooldown per service.
 - **External watchdog** (every 2 minutes, from a different machine). Checks that `/api/health` reports `on-air` and that `/stream.mp3` returns at least 16 KB in 3 seconds. After three failures in a row it triggers the local watchdog over SSH, or starts the VM if it is stopped.
 - **Systemd restarts.** Units use `Restart=always`.
 - **Disk guard.** The clip store has a size cap, and the VM has disk-usage thresholds in the watchdog.
-- **Backups.** Transcripts sync hourly to a NAS. The VM trims files older than 30 days only after confirming the NAS copy exists. Audio and generated art are not backed up.
+- **Backups.** VM 130 writes transcripts hourly and media every ten minutes to a dedicated NAS export. The archive checks bytes before pruning older local copies. The separate cloud mirror runs on the NAS.
 - **Rebuild.** `scripts/bootstrap-vm.sh` reinstalls packages, Bun, the Python voice environment and the systemd units on a fresh Debian 13 VM.
 - **Health endpoint.** `/api/health` returns status, listener count, current segment type and RAG chunk count.
 
+### Station jobs
+
+Use system units on the station guests. The public audio services do not mount remote storage. A NAS outage must only affect backup and metadata jobs.
+
+1. On the studio VM, stage the matching `src`, `data`, maintenance, archive and activity scripts plus the metadata allowlist in `/opt/nixfm/ops`. Include the JSON catalogs used by the renderer. Install Bun, FFmpeg, rsync, NFS tools and vmtouch on this guest.
+2. Export only the station directory and restrict access to the studio VM. Install the matching `mnt-nixfm.mount` from `deploy/systemd`. Use the station-only DNS alias or set `What` in a private mount drop-in. Check the NFS mount and write access as the service account. Only the two archive services require that mount.
+3. Configure an SSH alias `nixfm-nas` with its own identity and a pinned host key. Restrict the key on the NAS to the fixed mirror operation (`nixfm-mirror`) and allowlisted commit metadata (`nixfm-titles`, tab-separated project, short hash, ISO time and subject). Reject other requests and disable forwarding.
+4. Install the three station services from `deploy/systemd`, the corresponding timer files from its `larry-user` subdirectory, and the maintenance service and timer from `deploy/maint`. Install all eight as system units. Verify a local dry run, retire the previous timers and enable each replacement exactly once. The legacy workstation service files are for rollback only.
+5. On the broadcast edge install the two HLS scripts, server and matching units from `deploy/multistream`. Use local Chromium, Xvfb, FFmpeg and Bun. Confirm advancing playlists and playable segments from the loopback origin on port 19380 before reloading nginx. Keep the public audio mounts up during the transition.
+
 ### Off-air reviews
 
-The maintenance timer runs at 03:30 and 15:30 Eastern. The batch stages up to 160 aired segments once and prepares a sample for each review. The radio route tries L4 first. If the proxy is offline, busy, cooling down or refuses capacity with HTTP 503, the configured CPU worker finishes outstanding reviews from the same sample. Completed GPU findings stay intact. The worker has no dependency on the on-air model server.
+The maintenance timer on VM 130 runs at 03:30 and 15:30 Eastern. The batch stages up to 160 aired segments once and prepares a sample for each review. The radio route tries L4 first. If the proxy is offline, busy, cooling down or refuses capacity with HTTP 503, the configured CPU worker finishes outstanding reviews from the same sample. Completed GPU findings stay intact. The worker has no dependency on the on-air model server.
 
-The report lists local checks in `cpuReview` and Colab attempts in `telemetry.calls`. Check the top-level `ok` and `summary` for the overall result. A missing runtime, invalid review or missed deadline returns a failure and preserves the previous station report. CPU inference uses three low-priority threads per check. Each check waits for host load at or below the CPU count and 3 GiB of free RAM. The worker has a 28-minute budget from batch start within a 30-minute service timeout.
+The report lists local checks in `cpuReview` and Colab attempts in `telemetry.calls`. Check the top-level `ok` and `summary` for the overall result. A missing runtime, invalid review or missed deadline returns a failure and preserves the previous station report. CPU inference uses three low-priority threads per check. Each check waits for host load at or below the CPU count and 3 GiB of free RAM. When available, vmtouch releases the cached model file after each review. The worker has a 28-minute budget from batch start within a 30-minute service timeout.
 
 Local suggestions require human review. The worker checks repetition counts against sampled transcripts, requires cited text for new fact flags, and filters previously logged titles. For terms already flagged by speech recognition, it shows the observed words for a listening check. The batch never applies corrections to the station.
 

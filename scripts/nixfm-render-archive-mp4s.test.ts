@@ -72,8 +72,17 @@ describe('nixfm-render-archive-mp4s', () => {
       // Already-archived season2-mp4s/NX-015 -> must NOT be scheduled again!
       await writeFile(join(dir, 'season2-mp4s', 'NX-015-already-done.mp4'), dummyMp4);
 
+      // Nix Deep uses the same archive directory. Both the direct copy and
+      // render paths must respect the existing file, even with a new slug.
+      await writeFile(join(dir, 'season2-mp4s', 'ND-011-original.mp4'), dummyMp4);
+      const deep = 'clip-020011-sub-nd-011-1';
+      await writeFile(join(dir, 'clips', '2026-12-15', deep + '.mp3'), dummyMp3);
+      await writeFile(join(dir, 'clips', '2026-12-15', deep + '.mp4'), dummyMp4);
+      await writeFile(join(dir, 'clips', '2026-12-15', deep + '.json'), JSON.stringify({ title: 'Later title' }));
+
       // Episodes: NX-015 (already archived), NX-022 aired TWICE (Cycle 1 + Cycle 2 -> only 1 job!)
       for (const [date, file] of [
+        ['2026-12-15', '020011-sub-nd-011-1'],
         ['2026-12-15', '019670-station-nx-015-1'],
         ['2026-12-15', '019672-station-nx-022-1'],
         ['2026-12-16', '020500-station-nx-022-2'],
@@ -88,12 +97,14 @@ describe('nixfm-render-archive-mp4s', () => {
       const plan = await planArchiveMp4Jobs({
         dstRoot: dir,
         bookmarkIds: new Set([
+          deep,
           'clip-019642-station-nx-001-1',
           'clip-019644-station-nx-002-1',
           'clip-000000-boss-opener-1',
         ]),
       });
 
+      expect(plan.existingSeason2Codes.has('ND-011')).toBe(true);
       expect(plan.directSeason2Copies.map((c) => c.code)).toEqual(['NX-002']);
       expect(plan.jobs.map((j) => `${j.kind}:${j.season2Code || j.id}`)).toEqual([
         'premiere-clip:NX-001',

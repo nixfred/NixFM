@@ -317,6 +317,31 @@ describe('NIX/FM off-peak Colab maintenance batch helpers', () => {
       'Environment=NIXFM_MAINT_LLM_MODEL=colab-radio-maint',
     ]);
     expect(unit).not.toMatch(/^ExecStart=.*--model/m);
+    expect(unit).toMatch(/^ExecStart=.*maint-batch\.ts --local --segments 160$/m);
+    expect(unit).toContain('StateDirectory=nixfm-reviews');
+    expect(unit).toContain('Environment=NIXFM_MAINT_CPU_DIR=/opt/nixfm/maint-cpu');
+    expect(unit).not.toMatch(/\/home\/pi\/nas|--ssh/);
+  });
+
+  test('station backup units require a live NAS while the activity feed stays independent', async () => {
+    for (const job of ['archive-media', 'sync-transcripts', 'larry-activity']) {
+      const service = await Bun.file(new URL(`../deploy/systemd/nixfm-${job}.service`, import.meta.url)).text();
+      expect(service).toContain('Environment=NIXFM_LOCAL_STATE=1');
+      expect(service).toContain('WorkingDirectory=/opt/nixfm/ops');
+      expect(service).not.toContain('/home/pi/nas');
+      if (job === 'larry-activity') {
+        expect(service).not.toContain('RequiresMountsFor=');
+        continue;
+      }
+      expect(service).toContain('RequiresMountsFor=/mnt/nixfm');
+      expect(service).toContain('Environment=DST_ROOT=/mnt/nixfm');
+      const script = new URL(`../scripts/nixfm-${job}.sh`, import.meta.url);
+      const check = Bun.spawnSync(['bash', script.pathname], {
+        env: { ...process.env, NIXFM_LOCAL_STATE: '1', VM_STATE: '/var/empty', DST_ROOT: '/dev/null' },
+      });
+      expect(check.exitCode).toBe(1);
+      expect(check.stderr.toString()).toMatch(/Invalid station state|archive mount unavailable/i);
+    }
   });
 
   test('radio waits when every tier is cooling, while allowing idle warm reuse or a fallback', () => {

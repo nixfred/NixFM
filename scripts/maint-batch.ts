@@ -125,7 +125,7 @@ export function parseBatchArgs(argv: string[], now = new Date()): MaintBatchOpts
     dryRun: false,
     keepWarm: false,
     waitSec: 600,
-    outPath: join(repoRoot, 'tmp', 'maint-dossiers', `nixfm-maint-${stamp}.html`),
+    outPath: join(process.env.NIXFM_MAINT_REPORT_DIR || join(repoRoot, 'tmp', 'maint-dossiers'), `nixfm-maint-${stamp}.html`),
     pushVm: true,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -938,14 +938,21 @@ async function reviewOnCpu(job: ReviewJob, dir: string, deadline: number) {
   const remaining = deadline - Date.now();
   if (remaining < 10_000) throw new Error('CPU review time budget exhausted');
   const { prompt, schema } = cpuReviewInput(job);
+  const weights = join(dir, 'Qwen3.5-4B-Q4_K_M.gguf');
   const res = await runCmd([
     '/usr/bin/nice', '-n', '15', join(dir, 'build/bin/llama-completion'),
-    '--model', join(dir, 'Qwen3.5-4B-Q4_K_M.gguf'), '--gpu-layers', '0',
+    '--model', weights, '--gpu-layers', '0',
     '--threads', '3', '--threads-batch', '3', '--poll', '0', '--poll-batch', '0', '--ctx-size', '32768',
     '--no-conversation', '--no-display-prompt', '--no-escape', '--no-context-shift',
     '--temp', '0', '--predict', '1800', '--json-schema', JSON.stringify(schema),
     '--file', '/dev/stdin',
   ], prompt, remaining, {PATH: '/usr/bin:/bin', LANG: 'C.UTF-8', OMP_THREAD_LIMIT: '3'});
+  // Each review runs in its own process. Cached weights from the last one
+  // otherwise count against the next 3 GiB MemFree preflight on small VMs.
+  if (await Bun.file('/usr/bin/vmtouch').exists()) {
+    const released = await runCmd(['/usr/bin/vmtouch', '-e', weights], undefined, 10_000);
+    if (!released.ok) console.warn('[maint-batch] Could not release the model file cache');
+  }
   if (!res.ok) {
     // Never include a prompt or runtime diagnostic containing transcript text in a report.
     const reason = res.code === 127 ? 'runtime missing' : Date.now() >= deadline ? 'timeout' : 'exit ' + res.code;

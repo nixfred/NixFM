@@ -7,7 +7,7 @@
 //   3. herdr workspace labels + agent_status (done/idle)
 //   4. larry-live updates.jsonl project + timestamp ONLY
 
-import { readFile, rm, writeFile } from 'node:fs/promises';
+import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -24,6 +24,7 @@ const UPDATES_JSONL = process.env.LARRY_LIVE_UPDATES || join(homedir(), '.local'
 const VM_HOST = process.env.VM_HOST || 'pi@10.0.0.46';
 const REMOTE_PATH = process.env.REMOTE_ACTIVITY_PATH || '/var/lib/nixfm/larry-activity.json';
 const WINDOW_HOURS = 12;
+const station = process.env.NIXFM_LOCAL_STATE === '1';
 
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
@@ -41,6 +42,22 @@ function runSync(cmd: string[]): { ok: boolean; stdout: string } {
 
 async function collectGitCommits(allowlist: Set<string>): Promise<RawActivityItem[]> {
   const items: RawActivityItem[] = [];
+  if (station) {
+    // The NAS chooses the repositories. No shell, file access or repo arguments.
+    const titles = runSync(['ssh', '-T', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes',
+      '-o', 'ConnectTimeout=6', 'nixfm-nas', 'nixfm-titles']);
+    if (!titles.ok) throw new Error('NAS metadata unavailable, keeping previous digest');
+    for (const line of titles.stdout.split('\n')) {
+      const [name, sha, at, ...words] = line.split('\t');
+      const repo = name?.toLowerCase();
+      const subject = words.join(' ').trim();
+      if (!repo || !allowlist.has(repo) || !sha || !/^[a-f0-9]{7,64}$/.test(sha)
+        || !at || !Number.isFinite(Date.parse(at)) || !subject) continue;
+      items.push({ id: `git-${repo}-${sha}`, source: 'git', project: repo,
+        summary: `Committed to ${repo}: ${subject}`, at });
+    }
+    return items;
+  }
   for (const repo of allowlist) {
     // Try exact name in PROJECTS_DIR (case-sensitive match + capitalized fallback)
     let repoDir = join(PROJECTS_DIR, repo);
@@ -97,7 +114,7 @@ async function collectLgmsTitles(allowlist: Set<string>, sinceIso: string): Prom
 
     const res = await fetch(`${base}/v1/sql`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-larry-host': 'larry', 'x-larry-client': 'nixfm-activity-digest' },
+      headers: { 'content-type': 'application/json', 'x-larry-host': station ? 'nixfm' : 'larry', 'x-larry-client': 'nixfm-activity-digest' },
       body: JSON.stringify({ queries }),
       signal: AbortSignal.timeout(10_000),
     });
@@ -205,8 +222,8 @@ async function main() {
   const [gitItems, lgmsItems, herdrItems, liveItems] = await Promise.all([
     collectGitCommits(allowlist),
     collectLgmsTitles(allowlist, sinceIso),
-    collectHerdrWorkspaces(allowlist, now.toISOString()),
-    collectLarryLiveMetadata(allowlist, cutoffMs),
+    station ? [] : collectHerdrWorkspaces(allowlist, now.toISOString()),
+    station ? [] : collectLarryLiveMetadata(allowlist, cutoffMs),
   ]);
 
   const digest = buildScrubbedDigest([...gitItems, ...lgmsItems, ...herdrItems, ...liveItems], allowlist, {
@@ -215,6 +232,13 @@ async function main() {
   });
 
   const payload = JSON.stringify(digest, null, 2) + '\n';
+  if (station && !dryRun) {
+    const temp = `${REMOTE_PATH}.${process.pid}.tmp`;
+    await writeFile(temp, payload, { flag: 'wx', mode: 0o644 });
+    await rename(temp, REMOTE_PATH);
+    console.log(`[larry-activity] wrote ${digest.items.length} scrubbed items locally`);
+    return;
+  }
   await writeFile(outPath, payload, 'utf8');
 
   if (dryRun) {
@@ -224,7 +248,7 @@ async function main() {
 
   // Push atomically to VM 130 via scp -> rename (zero new open ports, same SSH channel as deploy.sh)
   const remoteTmp = `${REMOTE_PATH}.tmp`;
-  const sshOpts = ['-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null', '-o', 'LogLevel=ERROR'];
+  const sshOpts = ['-o', 'StrictHostKeyChecking=yes', '-o', 'BatchMode=yes', '-o', 'LogLevel=ERROR'];
   const cp = Bun.spawnSync(['scp', ...sshOpts, outPath, `${VM_HOST}:${remoteTmp}`], { stdout: 'pipe', stderr: 'pipe' });
   if (cp.exitCode !== 0) {
     throw new Error(`scp failed: ${new TextDecoder().decode(cp.stderr).trim()}`);

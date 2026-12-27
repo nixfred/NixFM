@@ -10,7 +10,8 @@ User=pi
 Group=pi
 Nice=5
 MemoryMax=256M
-ExecStart=/home/pi/.local/share/mise/installs/bun/latest/bin/bun run /opt/nixfm-youtube/hls-server.ts
+Environment=NIXFM_HLS_BIND=127.0.0.1
+ExecStart=/home/pi/.bun/bin/bun run /opt/nixfm-youtube/hls-server.ts
 Restart=always
 RestartSec=3
 

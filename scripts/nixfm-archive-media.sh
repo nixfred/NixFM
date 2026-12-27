@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# NIX/FM Historical Media Archiver (VM 130 -> ZFS NAS /home/pi/nas/NixFm)
+# NIX/FM Historical Media Archiver (station -> dedicated NAS archive)
 #
 # Saves ALL aired episodes (.mp3 + .json + .jpg art) and ALL generated clips (.mp4 + .mp3 + .json)
 # permanently onto the NAS in date-partitioned folders (YYYY-MM-DD/), additive-only (NEVER --delete on NAS!).
@@ -36,10 +36,29 @@ for arg in "$@"; do
   esac
 done
 
-SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=10)
+SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o LogLevel=ERROR -o ConnectTimeout=10)
+SOURCE_PREFIX="${VM_HOST}:"
+if [[ "${NIXFM_LOCAL_STATE:-0}" == 1 ]]; then
+  SOURCE_PREFIX=""
+  [[ "${VM_STATE}" =~ ^/[a-zA-Z0-9_./-]+$ && -d "${VM_STATE}/airing" ]] || { echo "Invalid station state" >&2; exit 1; }
+  if ! mountpoint -q "${DST_ROOT}" || ! findmnt -rn -M "${DST_ROOT}" -t nfs,nfs4 >/dev/null; then
+    echo "Station archive mount unavailable" >&2
+    exit 1
+  fi
+fi
+
+# Calls below are fixed operations with file lists on stdin. The station never
+# SSHes to itself and needs no private key for reading its own media.
+station_command() {
+  if [[ -z "${SOURCE_PREFIX}" ]]; then
+    bash -euo pipefail -c "$1"
+  else
+    ssh "${SSH_OPTS[@]}" "${VM_HOST}" "$1"
+  fi
+}
 
 # Safety guard: ensure NAS is genuinely mounted (never write to an empty local stub!)
-if ! mountpoint -q "${NAS_ROOT}" 2>/dev/null && [[ ! -d "${NAS_ROOT}/NixFm" ]] && [[ ! -d "${NAS_ROOT}/Projects" ]]; then
+if [[ -n "$SOURCE_PREFIX" ]] && ! mountpoint -q "${NAS_ROOT}" 2>/dev/null && [[ ! -d "${NAS_ROOT}/NixFm" ]] && [[ ! -d "${NAS_ROOT}/Projects" ]]; then
   echo "[nixfm-archive-media] ERROR: NAS ${NAS_ROOT} not mounted/available" >&2
   exit 1
 fi
@@ -57,12 +76,12 @@ if [[ "${DRY_RUN}" -eq 0 ]]; then
   rsync -az --ignore-existing \
     --include='*.jpg' --include='*.png' --include='*.webp' --exclude='*' \
     -e "ssh ${SSH_OPTS[*]}" \
-    "${VM_HOST}:${VM_STATE}/art/" "${DST_ROOT}/art/"
+    "${SOURCE_PREFIX}${VM_STATE}/art/" "${DST_ROOT}/art/"
 fi
 
 # 2. Archive ALL aired episodes (.mp3 + .json) from /var/lib/nixfm/airing into episodes/YYYY-MM-DD/
 EP_NEW=0
-EP_LIST="$(ssh "${SSH_OPTS[@]}" "${VM_HOST}" \
+EP_LIST="$(station_command \
   "find '${VM_STATE}/airing' -maxdepth 1 -type f \( -name '*.mp3' -o -name '*.json' \) -mmin +1 -printf '%TY-%Tm-%Td\t%s\t%f\n' 2>/dev/null | sort || true")"
 
 if [[ -n "${EP_LIST}" ]]; then
@@ -87,7 +106,7 @@ if [[ -n "${EP_LIST}" ]]; then
     else
       rsync -az --partial --checksum --files-from="${tmp_list}" \
         -e "ssh ${SSH_OPTS[*]}" \
-        "${VM_HOST}:${VM_STATE}/airing/" "${DST_ROOT}/episodes/${fdate}/"
+        "${SOURCE_PREFIX}${VM_STATE}/airing/" "${DST_ROOT}/episodes/${fdate}/"
       EP_NEW=$((EP_NEW + n_files))
     fi
     rm -f "${tmp_list}"
@@ -96,7 +115,7 @@ fi
 
 # 3. Archive ALL clips (.mp4 + .mp3 + .json) from /var/lib/nixfm/clips into clips/YYYY-MM-DD/
 CLIP_NEW=0
-CLIP_LIST="$(ssh "${SSH_OPTS[@]}" "${VM_HOST}" \
+CLIP_LIST="$(station_command \
   "find '${VM_STATE}/clips' -maxdepth 1 -type f \( -name '*.mp4' -o -name '*.mp3' -o -name '*.json' \) -mmin +1 -printf '%TY-%Tm-%Td\t%s\t%f\n' 2>/dev/null | sort || true")"
 
 if [[ -n "${CLIP_LIST}" ]]; then
@@ -120,7 +139,7 @@ if [[ -n "${CLIP_LIST}" ]]; then
     else
       rsync -az --partial --checksum --files-from="${tmp_list}" \
         -e "ssh ${SSH_OPTS[*]}" \
-        "${VM_HOST}:${VM_STATE}/clips/" "${DST_ROOT}/clips/${fdate}/"
+        "${SOURCE_PREFIX}${VM_STATE}/clips/" "${DST_ROOT}/clips/${fdate}/"
       CLIP_NEW=$((CLIP_NEW + n_files))
     fi
     rm -f "${tmp_list}"
@@ -130,7 +149,7 @@ fi
 # 3b. Archive ALL Fred Live Booth video sessions (.mp4 + .mp3 + .jpg + .json) from
 #     /var/lib/nixfm/live-sessions into nas:/NixFm/live-sessions/YYYY-MM-DD/ (additive-only!).
 LIVE_NEW=0
-LIVE_LIST="$(ssh "${SSH_OPTS[@]}" "${VM_HOST}" \
+LIVE_LIST="$(station_command \
   "find '${VM_STATE}/live-sessions' -maxdepth 1 -type f ! -name '.tmp*' \( -name '*.mp4' -o -name '*.mp3' -o -name '*.jpg' -o -name '*.json' \) -mmin +1 -printf '%TY-%Tm-%Td\t%s\t%f\n' 2>/dev/null | sort || true")"
 
 if [[ -n "${LIVE_LIST}" ]]; then
@@ -160,7 +179,7 @@ if [[ -n "${LIVE_LIST}" ]]; then
     else
       rsync -az --partial --checksum --files-from="${tmp_list}" \
         -e "ssh ${SSH_OPTS[*]}" \
-        "${VM_HOST}:${VM_STATE}/live-sessions/" "${DST_ROOT}/live-sessions/${fdate}/"
+        "${SOURCE_PREFIX}${VM_STATE}/live-sessions/" "${DST_ROOT}/live-sessions/${fdate}/"
       LIVE_NEW=$((LIVE_NEW + n_files))
       while IFS= read -r lfname; do
         [[ -z "${lfname}" ]] && continue
@@ -185,7 +204,7 @@ PRUNED_COUNT=0
 PRUNED_BYTES=0
 if [[ "${PRUNE_VM_MP4}" -eq 1 ]]; then
   MIN_AGE_MIN=$((KEEP_MP4_HOURS_VM * 60))
-  OLD_MP4S="$(ssh "${SSH_OPTS[@]}" "${VM_HOST}" \
+  OLD_MP4S="$(station_command \
     "find '${VM_STATE}/clips' -maxdepth 1 -type f -name '*.mp4' -mmin +${MIN_AGE_MIN} -printf '%TY-%Tm-%Td\t%s\t%f\n' 2>/dev/null | sort || true")"
 
   if [[ -n "${OLD_MP4S}" ]]; then
@@ -230,13 +249,13 @@ if [[ "${PRUNE_VM_MP4}" -eq 1 ]]; then
         else
           echo "[nixfm-archive-media] ERROR SHA-256 mismatch for ${fname} (vm=${r_sha} nas=${l_sha}); refusing to delete!" >&2
         fi
-      done < <(printf '%s\0' "${REMOTE_PATHS[@]}" | ssh "${SSH_OPTS[@]}" "${VM_HOST}" "xargs -0 sha256sum")
+      done < <(printf '%s\0' "${REMOTE_PATHS[@]}" | station_command "xargs -0 sha256sum")
 
       if [[ "${#VERIFIED_TO_PRUNE[@]}" -gt 0 ]]; then
         if [[ "${DRY_RUN}" -eq 1 ]]; then
           echo "[nixfm-archive-media] DRY-RUN would prune ${#VERIFIED_TO_PRUNE[@]} SHA-256-verified old MP4(s) from VM 130 ($((PRUNED_BYTES / 1048576)) MB)"
         else
-          printf '%s\0' "${VERIFIED_TO_PRUNE[@]}" | ssh "${SSH_OPTS[@]}" "${VM_HOST}" "cd '${VM_STATE}/clips' && xargs -0 rm -f --"
+          printf '%s\0' "${VERIFIED_TO_PRUNE[@]}" | station_command "cd '${VM_STATE}/clips' && xargs -0 rm -f --"
           PRUNED_COUNT="${#VERIFIED_TO_PRUNE[@]}"
         fi
       fi
@@ -245,7 +264,7 @@ if [[ "${PRUNE_VM_MP4}" -eq 1 ]]; then
 
   # 4b. Reclaim heavy live-session .mp4 files older than KEEP_MP4_HOURS_VM from VM 130
   #     ONLY AFTER verifying exact byte size AND SHA-256 match in nas:/NixFm/live-sessions/YYYY-MM-DD/!
-  OLD_LIVE_MP4S="$(ssh "${SSH_OPTS[@]}" "${VM_HOST}" \
+  OLD_LIVE_MP4S="$(station_command \
     "find '${VM_STATE}/live-sessions' -maxdepth 1 -type f ! -name '.tmp*' -name '*.mp4' -mmin +${MIN_AGE_MIN} -printf '%TY-%Tm-%Td\t%s\t%f\n' 2>/dev/null | sort || true")"
   if [[ -n "${OLD_LIVE_MP4S}" ]]; then
     declare -A REMOTE_LIVE_META=()
@@ -293,13 +312,13 @@ if [[ "${PRUNE_VM_MP4}" -eq 1 ]]; then
         else
           echo "[nixfm-archive-media] ERROR SHA-256 mismatch for live session ${fname}; refusing to delete!" >&2
         fi
-      done < <(printf '%s\0' "${REMOTE_LIVE_PATHS[@]}" | ssh "${SSH_OPTS[@]}" "${VM_HOST}" "xargs -0 sha256sum")
+      done < <(printf '%s\0' "${REMOTE_LIVE_PATHS[@]}" | station_command "xargs -0 sha256sum")
 
       if [[ "${#VERIFIED_LIVE_PRUNE[@]}" -gt 0 ]]; then
         if [[ "${DRY_RUN}" -eq 1 ]]; then
           echo "[nixfm-archive-media] DRY-RUN would prune ${#VERIFIED_LIVE_PRUNE[@]} SHA-256-verified old live-session MP4(s) from VM 130"
         else
-          printf '%s\0' "${VERIFIED_LIVE_PRUNE[@]}" | ssh "${SSH_OPTS[@]}" "${VM_HOST}" "cd '${VM_STATE}/live-sessions' && xargs -0 rm -f --"
+          printf '%s\0' "${VERIFIED_LIVE_PRUNE[@]}" | station_command "cd '${VM_STATE}/live-sessions' && xargs -0 rm -f --"
           PRUNED_COUNT=$((PRUNED_COUNT + ${#VERIFIED_LIVE_PRUNE[@]}))
         fi
       fi
@@ -307,7 +326,7 @@ if [[ "${PRUNE_VM_MP4}" -eq 1 ]]; then
   fi
 fi
 
-# 4c. Auto-render broadcast audiogram MP4s on larry (zero load on VM 130) for:
+# 4c. Auto-render broadcast audiogram MP4s at low priority for:
 #     - Season 2 Premiere Pack (NX-001..NX-010)
 #     - Any bookmarked /library clip missing an .mp4
 #     - 1 canonical MP4 per unique Season 2 episode (NX-001..NX-500, skipping Orbit Cycle 2+ repeats)
@@ -321,7 +340,7 @@ if [[ "${RENDER_ARCHIVE_MP4S}" -eq 1 ]]; then
     fi
   done
   if [[ -n "${BUN_BIN}" ]] && [[ -f "${SCRIPT_DIR}/nixfm-render-archive-mp4s.ts" ]]; then
-    RENDER_ARGS=(--max "${MAX_MP4_PER_RUN}" --concurrency 2 --min-free-gb "${MIN_TANK_FREE_GB}" --dst "${DST_ROOT}")
+    RENDER_ARGS=(--max "${MAX_MP4_PER_RUN}" --concurrency "${NIXFM_RENDER_CONCURRENCY:-2}" --min-free-gb "${MIN_TANK_FREE_GB}" --dst "${DST_ROOT}")
     [[ "${DRY_RUN}" -eq 1 ]] && RENDER_ARGS+=(--dry-run)
     if ! "${BUN_BIN}" "${SCRIPT_DIR}/nixfm-render-archive-mp4s.ts" "${RENDER_ARGS[@]}"; then
       echo "[nixfm-archive-media] WARNING: MP4 archive renderer exited non-zero (continuing with sync)" >&2
@@ -349,18 +368,21 @@ echo "[nixfm-archive-media] done: +${EP_NEW} episode files, +${CLIP_NEW} clip fi
 #    Runs directly on NAS via rclone copy (bypasses NFS + FUSE VFS 10G cache!) with gentle
 #    4 TPS pacing, 64M chunks, 2 concurrent transfers, 25 MB/s cap, and stop-on-upload-limit.
 #    Non-fatal if Google Drive has a transient WAN blip; retries automatically on the next tick.
-if [[ "${SYNC_GDRIVE}" -eq 1 ]]; then
-  GDRIVE_EXTRA=""
-  [[ "${DRY_RUN}" -eq 1 ]] && GDRIVE_EXTRA="--dry-run"
-  if ssh "${SSH_OPTS[@]}" "${NAS_HOST}" \
-    "flock -n -E 0 /tmp/nixfm-gdrive-copy.lock rclone copy '${NAS_LOCAL_NIXFM}' '${GDRIVE_DEST}' \
+if [[ "${SYNC_GDRIVE}" -eq 1 && "${DRY_RUN}" -eq 0 ]]; then
+  if [[ -z "${SOURCE_PREFIX}" ]]; then
+    # The NAS key accepts a fixed verb only. Paths and flags live on the NAS.
+    mirror_cmd=nixfm-mirror
+  else
+    mirror_cmd="flock -n -E 0 /tmp/nixfm-gdrive-copy.lock rclone copy '${NAS_LOCAL_NIXFM}' '${GDRIVE_DEST}' \
       --config '${NAS_RCLONE_CONF}' \
       --fast-list --transfers 2 --checkers 4 \
       --tpslimit 4 --tpslimit-burst 8 \
       --drive-chunk-size 64M --bwlimit 25M \
       --drive-stop-on-upload-limit \
       --exclude '.archive.lock' --exclude '.staging/**' --exclude '.tmp*' \
-      --stats-one-line --stats=30s ${GDRIVE_EXTRA}"; then
+      --stats-one-line --stats=30s"
+  fi
+  if ssh "${SSH_OPTS[@]}" "${NAS_HOST}" "${mirror_cmd}"; then
     echo "[nixfm-archive-media] gdrive mirror OK -> ${GDRIVE_DEST} (visible at smb://nas/google/NixFm)"
   else
     rc=$?

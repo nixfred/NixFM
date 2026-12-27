@@ -1,0 +1,12 @@
+[Unit]
+Description=Station-only NAS export for NIX/FM archives
+Wants=network-online.target
+After=network-online.target
+
+[Mount]
+# Override What in a private drop-in when the NAS lacks this DNS alias.
+What=nixfm-archive:/
+Where=/mnt/nixfm
+Type=nfs4
+Options=vers=4.2,proto=tcp,hard,nosuid,nodev,noexec,noatime,retry=0
+TimeoutSec=20s

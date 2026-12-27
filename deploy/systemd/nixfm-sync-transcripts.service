@@ -1,0 +1,24 @@
+[Unit]
+Description=NIX/FM Archive station transcript logs
+Wants=network-online.target
+After=network-online.target
+RequiresMountsFor=/mnt/nixfm
+
+[Service]
+Type=oneshot
+User=pi
+Group=pi
+WorkingDirectory=/opt/nixfm/ops
+Environment=HOME=/home/pi
+Environment=PATH=/home/pi/.bun/bin:/usr/local/bin:/usr/bin:/bin
+Environment=NIXFM_LOCAL_STATE=1
+Environment=DST_ROOT=/mnt/nixfm
+CPUQuota=60%
+Nice=15
+CPUWeight=10
+IOWeight=10
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+PrivateTmp=yes
+TimeoutStartSec=5min
+ExecStart=/usr/bin/bash scripts/nixfm-sync-transcripts.sh

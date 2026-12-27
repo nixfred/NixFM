@@ -21,10 +21,11 @@ if systemctl is-active --quiet nixfm-youtube.service; then
     -map 0:v:0 -map 0:a:0 \
     -c:v copy -c:a copy \
     -f hls \
+    -hls_start_number_source epoch \
     -hls_time 2 \
     -hls_list_size 6 \
     -hls_delete_threshold 3 \
-    -hls_flags delete_segments+independent_segments+omit_endlist+temp_file \
+    -hls_flags discont_start+delete_segments+independent_segments+omit_endlist+temp_file \
     -hls_segment_filename "${HLS_DIR}/seg-%06d.ts" \
     "${HLS_DIR}/stream.m3u8"
 fi
@@ -58,7 +59,7 @@ Xvfb "$DISP" -screen 0 1280x720x24 -ac -nolisten tcp >/dev/null 2>&1 &
 XVFB_PID=$!
 sleep 1.5
 
-DISPLAY="$DISP" chromium \
+HOME="$PROFILE_DIR" XDG_CONFIG_HOME="$PROFILE_DIR/config" XDG_CACHE_HOME="$PROFILE_DIR/cache" DISPLAY="$DISP" chromium \
   --kiosk \
   --no-sandbox \
   --disable-dev-shm-usage \
@@ -77,6 +78,10 @@ DISPLAY="$DISP" chromium \
 CHROME_PID=$!
 
 sleep 5
+if ! kill -0 "$CHROME_PID" 2>/dev/null; then
+  echo "TV browser exited during startup. Refusing to encode an empty screen." >&2
+  exit 1
+fi
 
 echo "[nixfm-ch1-hls] Standalone 1280x720@15fps HLS live -> ${HLS_DIR}/stream.m3u8"
 ffmpeg -hide_banner -loglevel warning -nostats \
@@ -87,11 +92,12 @@ ffmpeg -hide_banner -loglevel warning -nostats \
   -g 30 -keyint_min 30 -sc_threshold 0 -pix_fmt yuv420p \
   -c:a aac -b:a 128k -ar 44100 -ac 2 \
   -f hls \
+  -hls_start_number_source epoch \
   -hls_time 2 \
   -hls_list_size 6 \
   -hls_delete_threshold 3 \
-  -hls_flags delete_segments+independent_segments+omit_endlist+temp_file \
+  -hls_flags discont_start+delete_segments+independent_segments+omit_endlist+temp_file \
   -hls_segment_filename "${HLS_DIR}/seg-%06d.ts" \
   "${HLS_DIR}/stream.m3u8" &
 FFMPEG_PID=$!
-wait "$FFMPEG_PID"
+wait -n "$CHROME_PID" "$XVFB_PID" "$FFMPEG_PID"

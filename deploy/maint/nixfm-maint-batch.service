@@ -1,5 +1,5 @@
 [Unit]
-Description=NIX/FM Off-Peak Colab Maintenance Batch & Grunt Dossier
+Description=NIX/FM Scheduled station reviews
 After=network-online.target
 Wants=network-online.target
 
@@ -7,15 +7,24 @@ Wants=network-online.target
 Type=oneshot
 User=pi
 Group=pi
-WorkingDirectory=/home/pi/nas/Projects/nixfm-radio
+WorkingDirectory=/opt/nixfm/ops
+StateDirectory=nixfm-reviews
+StateDirectoryMode=0700
+Environment=NIXFM_MAINT_REPORT_DIR=/var/lib/nixfm-reviews
+UMask=0077
+Nice=12
+CPUWeight=15
+IOWeight=15
+MemoryHigh=6G
+MemoryMax=7G
 Environment=HOME=/home/pi
-Environment=PATH=/home/pi/.local/share/mise/installs/bun/latest/bin:/usr/local/bin:/usr/bin:/bin
+Environment=PATH=/home/pi/.bun/bin:/usr/local/bin:/usr/bin:/bin
 Environment=NIXFM_MAINT_LLM_URL=http://10.0.0.87:11437/v1
 # The proxy owns L4-first allocation and per-tier cooldowns for this route.
 Environment=NIXFM_MAINT_LLM_MODEL=colab-radio-maint
 # On a capacity refusal, finish on this host without touching on-air inference.
-Environment=NIXFM_MAINT_CPU_DIR=/home/pi/.local/share/nixfm-maint-cpu
-ExecStart=/home/pi/.local/share/mise/installs/bun/latest/bin/bun run /home/pi/nas/Projects/nixfm-radio/scripts/maint-batch.ts --segments 160
+Environment=NIXFM_MAINT_CPU_DIR=/opt/nixfm/maint-cpu
+ExecStart=/home/pi/.bun/bin/bun run scripts/maint-batch.ts --local --segments 160
 TimeoutStartSec=1800
 
 [Install]

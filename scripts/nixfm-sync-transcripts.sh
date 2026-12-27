@@ -6,10 +6,29 @@ set -euo pipefail
 
 VM_HOST="${VM_HOST:-pi@10.0.0.46}"
 SRC_DIR="/var/lib/nixfm/transcripts/"
-NAS_ROOT="/home/pi/nas"
-DST_DIR="${NAS_ROOT}/NixFm/transcripts"
+NAS_ROOT="${NAS_ROOT:-/home/pi/nas}"
+ARCHIVE="${DST_ROOT:-${NAS_ROOT}/NixFm}"
+DST_DIR="${ARCHIVE}/transcripts"
 KEEP_DAYS_VM="${KEEP_DAYS_VM:-30}"
-SSH_OPTS=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=8)
+SSH_OPTS=(-o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=8)
+
+if [[ "${NIXFM_LOCAL_STATE:-0}" == 1 ]]; then
+  # Do not write to a local stub or prune anything during a storage outage.
+  if ! mountpoint -q "${ARCHIVE}" || ! findmnt -rn -M "${ARCHIVE}" -t nfs,nfs4 >/dev/null; then
+    echo "Station archive mount unavailable" >&2
+    exit 1
+  fi
+  mkdir -p "${DST_DIR}"
+  rsync -a --checksum --include='*.jsonl' --exclude='*' "${SRC_DIR}" "${DST_DIR}/"
+  while IFS= read -r -d '' src; do
+    target="${DST_DIR}/${src##*/}"
+    if [[ -s "$target" && ! -L "$target" ]] && cmp -s -- "$src" "$target"; then
+      rm -f -- "$src"
+    fi
+  done < <(find "${SRC_DIR}" -maxdepth 1 -type f -name '*.jsonl' -mtime +"${KEEP_DAYS_VM}" -print0)
+  echo "[nixfm-sync-transcripts] verified station sync to ${DST_DIR}"
+  exit 0
+fi
 
 # Safety guard: ensure NAS is actually mounted (not an empty local stub directory)
 if ! mountpoint -q "${NAS_ROOT}" 2>/dev/null && [[ ! -d "${NAS_ROOT}/NixFm" ]] && [[ ! -d "${NAS_ROOT}/Projects" ]]; then

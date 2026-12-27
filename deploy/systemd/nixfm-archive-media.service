@@ -1,0 +1,29 @@
+[Unit]
+Description=NIX/FM Archive station media and render missing videos
+Wants=network-online.target
+After=network-online.target
+RequiresMountsFor=/mnt/nixfm
+
+[Service]
+Type=oneshot
+User=pi
+Group=pi
+WorkingDirectory=/opt/nixfm/ops
+Environment=HOME=/home/pi
+Environment=PATH=/home/pi/.bun/bin:/usr/local/bin:/usr/bin:/bin
+Environment=NIXFM_LOCAL_STATE=1
+Environment=DST_ROOT=/mnt/nixfm
+Environment=NAS_HOST=nixfm-nas
+Environment=NIXFM_RENDER_CONCURRENCY=1
+Environment=NIXFM_WEB_URL=http://127.0.0.1:7700
+CPUQuota=140%
+MemoryHigh=1900M
+MemoryMax=2800M
+Nice=15
+CPUWeight=10
+IOWeight=10
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+PrivateTmp=yes
+TimeoutStartSec=45min
+ExecStart=/usr/bin/bash scripts/nixfm-archive-media.sh
