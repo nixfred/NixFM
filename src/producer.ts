@@ -188,6 +188,53 @@ const BUMPER_SEC = Number(process.env.BUMPER_SEC || '12');
 const TIME_OFFSET_MIN = Number(process.env.TIME_OFFSET_MIN || '8');
 const COMMERCIAL_EVERY_N_TALKS = Number(process.env.COMMERCIAL_EVERY_N_TALKS || '14');
 
+// A weekly evaluation can request one short gap between routine builds.
+// Never depend on the evaluator or a network mount to keep producing.
+const weeklySignal = `/run/user/${process.getuid?.()}/nixnet-weekly-window`;
+let lastWeeklyRun = '';
+async function yieldRoutineBuild(): Promise<boolean> {
+  const started = performance.now();
+  let active = '';
+  try {
+    while (performance.now() - started < 60_000) {
+      const signal = await readFile(weeklySignal, 'utf8');
+      const match = /^([a-f0-9]{32}) (\d{13})$/.exec(signal.trim());
+      if (!match) break;
+      const [, run, stamp] = match;
+      const age = Date.now() - Number(stamp);
+      if (age < 0 || age >= 12_000 || (active ? run !== active : run === lastWeeklyRun)) break;
+
+      const remaining = Math.floor(60_000 - (performance.now() - started));
+      if (remaining <= 0) break;
+      const res = await fetch(`${WEB_INTERNAL_URL}/api/now-playing`, {
+        signal: AbortSignal.timeout(Math.min(remaining, 400)), cache: 'no-store',
+      });
+      if (!res.ok) break;
+      const state = await res.json() as {
+        nowPlaying?: { id?: string }; pendingQuestions?: number; queuedLeadSec?: number; priorityLeadSec?: number;
+      };
+      if (!state.nowPlaying?.id || state.pendingQuestions !== 0) break;
+      const { queuedLeadSec: lead, priorityLeadSec: priority } = state;
+      // Subtract the playing track, priority lane and Icecast padding.
+      if (typeof lead !== 'number' || typeof priority !== 'number' ||
+          !Number.isFinite(lead - priority) || priority < 4 || lead - priority < 180) break;
+      if ((await readdir(QUESTIONS_DIR)).some(f => f.endsWith('.json'))) break;
+      const wait = Math.min(500, 60_000 - (performance.now() - started), Number(stamp) + 12_000 - Date.now());
+      if (wait <= 0) break;
+      if (!active) {
+        lastWeeklyRun = active = run;
+        console.log(`[producer] weekly window started with ${(lead - priority).toFixed(1)}s queued`);
+      }
+      await Bun.sleep(wait);
+    }
+  } catch (err: any) {
+    if (err?.code !== 'ENOENT') console.warn('[producer] weekly window unavailable', err?.message);
+  }
+  if (active) console.log(`[producer] weekly window released after ${Math.round(performance.now() - started)}ms`);
+  // Recheck listener requests and station IDs before touching the next topic.
+  return !!active;
+}
+
 // Dynamically calculate exact minutes until a newly rendered segment actually hits listeners' speakers
 // (remaining currently airing audio + Liquidsoap prefetched track + priority/normal queue + 4s Icecast buffer).
 async function estimateLeadMinutes(forPriority = false): Promise<number> {
@@ -4434,6 +4481,8 @@ async function main() {
             console.warn(`[new-look-special] top-of-hour skipped cleanly: ${(err as Error).message}`);
           }
         }
+
+        if (await yieldRoutineBuild()) continue;
 
         // 1. ACTIVE SEASON ENGINE (Season 3 NIX-DEEP 1 Submarine or Season 2 STATION NIX-1 Orbital)
         const subSeason3 = isNixDeepSeason3Enabled();
