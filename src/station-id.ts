@@ -21,7 +21,7 @@ import {
 } from './nix-deep.ts';
 import { cleanDisplay, mixUpOverusedAdjectives } from './pronunciation.ts';
 import type { HostInfo, SegmentMeta, TranscriptLine } from './producer.ts';
-import type { SegmentArtRequest, SegmentArtResult } from './segment-art.ts';
+import { audioWithArt, type SegmentArtRequest, type SegmentArtResult } from './segment-art.ts';
 import { pickFallbackSfx, renderSfxWav, type SfxKind } from './sfx-library.ts';
 
 import { renderProgramMaster } from './studio-mix.ts';
@@ -403,7 +403,7 @@ Write the crisp 12-to-18-second Station ID now.`;
       ]);
       if (code !== 0) throw new Error(`ffmpeg station-id failed: ${stderr.slice(-250)}`);
     }, Boolean(deps.studioScript));
-    const [durationSec, artRes] = await Promise.all([deps.probeDuration(stagedMp3), artPromise]);
+    const [durationSec, artRes] = await audioWithArt(deps.probeDuration(stagedMp3), artPromise, Boolean(deps.studioScript));
     if (durationSec <= 0) throw new Error('ffmpeg station-id produced unreadable audio');
     await rename(stagedMp3, outMp3).catch(async (err: any) => {
       if (err?.code === 'EXDEV') {
@@ -443,7 +443,7 @@ Write the crisp 12-to-18-second Station ID now.`;
             artModel: artRes.model,
             artStamp: artRes.stampLabel,
           }
-        : {}),
+        : deps.studioScript ? { artUrl: '/art/' + encodeURIComponent(id) + '.jpg' } : {}),
       hosts: [{ slot: 'announcer', name: `${voiceHost.name} (Station ID)`, role: 'Top of Hour', voice: voiceHost.voice }],
       lines: timeline,
     };

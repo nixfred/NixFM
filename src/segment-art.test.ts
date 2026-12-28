@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import {
   activeArtStyleSuffix,
   analyzeArtPixelsRgb24,
+  audioWithArt,
   buildDeterministicPrompt,
   bumperCoverId,
   isCruiseArtThemeActive,
@@ -16,6 +17,15 @@ import {
   shouldScrapeSourceArt,
   shouldYieldMossToStudio,
 } from './segment-art.ts';
+
+test('studio audio can queue with a pending cover and still requires a valid audio render', async () => {
+  const pending = new Promise<null>(() => {});
+  const cached = { artUrl: '/cover', artPath: '', artPrompt: 'cached', stampLabel: '', renderSec: 0, model: 'cache' };
+  expect(await audioWithArt(Promise.resolve(16), pending, true)).toEqual([16, null]);
+  expect(await audioWithArt(Promise.resolve(16), Promise.resolve(cached), true)).toEqual([16, cached]);
+  await expect(audioWithArt(Promise.reject(new Error('audio')), pending, true)).rejects.toThrow('audio');
+  expect(await audioWithArt(Promise.resolve(16), Bun.sleep(5).then(() => cached), false)).toEqual([16, cached]);
+});
 
 describe('permanent bumper album cover cache', () => {
   test('a held render returns the real local studio image before source, prompt or GPU work', async () => {

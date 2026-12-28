@@ -252,7 +252,9 @@ export function desktopChange(repo: string, row: Record<string, unknown>): Topic
   const date = Date.parse(row.merged_at);
   if (!Number.isFinite(date) || date > Date.now()) return null;
   const title = String(row.title || '').replace(/\s+/g, ' ').trim().slice(0,140);
-  if (!title || /^(?:bump|chore|ci:|release\b|update dependencies|merge branch|sync translations)/i.test(title)) return null;
+  // Dependency bots also prefix the same bump with a conventional commit
+  // scope. Skip it before drafting, just like an unprefixed bump.
+  if (!title || /^(?:(?:build\(deps(?:-dev)?\):\s*)?bump|chore|ci:|release\b|update dependencies|merge branch|sync translations)/i.test(title)) return null;
   // Discard templates, code, badges and checklists. A title alone isn't evidence.
   const detail = String(row.body || '').slice(0, 12000)
     .replace(/<!--[\s\S]*?-->|```[\s\S]*?```|https?:\/\/\S+/g, ' ')

@@ -44,6 +44,20 @@ export interface SegmentArtResult {
   model: string;
 }
 
+// Live studio speech may use a cover that has already finished. Otherwise
+// /art/<id>.jpg serves the studio cache until the artist publishes there.
+export async function audioWithArt<T>(
+  audio: Promise<T>, art: Promise<SegmentArtResult | null>, studio: boolean,
+): Promise<[T, SegmentArtResult | null]> {
+  if (!studio) return Promise.all([audio, art]);
+  const ready = art.catch(err => {
+    console.warn('[studio] artwork unavailable', err?.message);
+    return null;
+  });
+  const rendered = await audio;
+  return [rendered, await Promise.race([ready, Promise.resolve(null)])];
+}
+
 const MOSS_URL = (process.env.MOSS_URL || 'http://10.0.0.201:7860').replace(/\/+$/, '');
 const MOSS_MODEL = process.env.MOSS_MODEL || '/opt/moss-image/models/MOSS-Image-SFT';
 export function isSubmarineArtThemeActive(env: Record<string, string | undefined> = process.env): boolean {

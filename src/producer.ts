@@ -54,7 +54,7 @@ import {
   recordSharedMusicPlay,
   type OmarchyBumperTrack,
 } from './omarchy-bumpers.ts';
-import { SegmentArtEngine } from './segment-art.ts';
+import { audioWithArt, SegmentArtEngine } from './segment-art.ts';
 import { cleanDisplay, expandSpokenGeoAbbreviations, isPureStageDirection, mixUpOverusedAdjectives, pickEpisodeAdjectiveHints, prepareForTts } from './pronunciation.ts';
 import {
   formatPromptSfxPalette,
@@ -1978,14 +1978,13 @@ async function buildTalkSegment(
     },
     ollamaChat,
   );
-  // Cover generation can outlast a talk. It publishes to the same URL
-  // when ready, so let it finish while the audio waits in the queue.
   const artReady = artPromise.catch(err => {
     console.warn('[studio] artwork unavailable', id, err.message);
     return null;
   });
-  const { durationSec, timeline, sfxCount } = await stitchSpokenMp3(stitchItems, join(TMP_DIR, id), outMp3);
-  const artRes = studio ? await Promise.race([artReady, Bun.sleep(2500).then(() => null)]) : await artReady;
+  const [{ durationSec, timeline, sfxCount }, artRes] = await audioWithArt(
+    stitchSpokenMp3(stitchItems, join(TMP_DIR, id), outMp3), artReady, studio,
+  );
   const meta: SegmentMeta = {
     id,
     seq,
@@ -3433,7 +3432,7 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
             : isBoss
               ? `Fred (Studio Line): ${shortQ}`
               : `Audience Q&A (${q.name}${loc ? `, ${loc}` : ''}): ${shortQ}`;
-  const [{ durationSec, timeline, sfxCount }, artRes] = await Promise.all([
+  const [{ durationSec, timeline, sfxCount }, artRes] = await audioWithArt(
     stitchSpokenMp3(stitchQaItems, join(TMP_DIR, id), outMp3),
     artEngine.generateSegmentArt(
       {
@@ -3462,7 +3461,8 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
       },
       ollamaChat,
     ),
-  ]);
+    studio,
+  );
   if (hasCallerAudio && q.callerAudioPath) {
     await rm(q.callerAudioPath, { force: true }).catch(() => {});
   }
@@ -3547,7 +3547,8 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
     durationSec: Number(durationSec.toFixed(1)),
     audioPath: outMp3,
     createdAt: new Date().toISOString(),
-    ...(artRes ? { artUrl: artRes.artUrl, artRenderSec: artRes.renderSec, artModel: artRes.model, artStamp: artRes.stampLabel } : {}),
+    ...(artRes ? { artUrl: artRes.artUrl, artRenderSec: artRes.renderSec, artModel: artRes.model, artStamp: artRes.stampLabel }
+      : studio ? { artUrl: '/art/' + encodeURIComponent(id) + '.jpg' } : {}),
     questionId: q.id,
     verifiedFred: isBoss,
     hosts: hostsList,

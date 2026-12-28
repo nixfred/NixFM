@@ -241,6 +241,10 @@ test('an older merged change needs substance and cannot be sold as release news'
   expect(item.facts[0]).toContain('2025-01-01');
   expect(desktopChange('hyprwm/Hyprland',{...row,merged_at:null})).toBeNull();
   expect(desktopChange('hyprwm/Hyprland',{...row,body:'One line.'})).toBeNull();
+  for (const title of ['Bump a library', 'build(deps): bump cachix/cachix-action from 17 to 18', 'build(deps-dev): Bump tooling']) {
+    expect(desktopChange('ghostty-org/ghostty', { ...row, title })).toBeNull();
+  }
+  expect(desktopChange('ghostty-org/ghostty', { ...row, title: 'build(deps): fix missing Linux headers' })).not.toBeNull();
   expect(desktopChange('ollama/ollama',row)).toBeNull();
 });
 
