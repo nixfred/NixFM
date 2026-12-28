@@ -13,6 +13,42 @@ export function studioSlot(cursor: number) {
   return slots[cursor % slots.length]!;
 }
 
+export const MAX_TALK_ATTEMPTS = 3;
+export class StudioDraftRejected extends Error {}
+
+// The producer has one optional early slot per weekly run. Only a
+// confirmed draft rejection is safe to retry. A later failure could
+// already have written queue metadata, so keep the slot closed.
+export class WeeklyTalkSlot {
+  private run = '';
+  private attempts = 0;
+  private state: 'closed' | 'retry' | 'queued' = 'closed';
+
+  available(run: string) {
+    return this.run !== run || this.state === 'retry';
+  }
+
+  queued(run: string) {
+    return this.run === run && this.state === 'queued';
+  }
+
+  async render<T>(run: string | undefined, build: () => Promise<T>): Promise<T> {
+    if (!run) return build();
+    if (!this.available(run)) throw new Error('Weekly talk slot already claimed');
+    this.attempts = this.run === run ? this.attempts + 1 : 1;
+    this.run = run;
+    this.state = 'closed';
+    try {
+      const result = await build();
+      this.state = 'queued';
+      return result;
+    } catch (err) {
+      if (err instanceof StudioDraftRejected && this.attempts < MAX_TALK_ATTEMPTS) this.state = 'retry';
+      throw err;
+    }
+  }
+}
+
 // A GitHub search match alone does not establish a connection to the desktop.
 export function linuxSubject(copy: string) {
   return /\b(?:linux|omarchy|archlinux|hyprland|waybar|wayland|pipewire|pacman|systemd|xwayland|btrfs|wlroots|flatpak|xorg)\b/i.test(copy);

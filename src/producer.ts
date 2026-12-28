@@ -163,7 +163,10 @@ import {
 } from './urlguard.ts';
 import { formatBeatSheetForPrompt, planSegmentBeatSheet } from './writers-room.ts';
 
-import { isStudioFormat, StudioHistory, studioBrief, recentStudioPlayout, studioConversation, changeEvidence } from './studio-format.ts';
+import {
+  isStudioFormat, StudioHistory, studioBrief, recentStudioPlayout, studioConversation, changeEvidence,
+  MAX_TALK_ATTEMPTS, StudioDraftRejected, WeeklyTalkSlot,
+} from './studio-format.ts';
 const STATE_DIR = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
 const studio = isStudioFormat();
 const studioHistory = new StudioHistory();
@@ -192,7 +195,8 @@ const COMMERCIAL_EVERY_N_TALKS = Number(process.env.COMMERCIAL_EVERY_N_TALKS || 
 // Never depend on the evaluator or a network mount to keep producing.
 const weeklySignal = `/run/user/${process.getuid?.()}/nixnet-weekly-window`;
 let lastWeeklyRun = '';
-let earlyTalkRun = '';
+const weeklyTalk = new WeeklyTalkSlot();
+
 async function weeklyRequest() {
   const match = /^([a-f0-9]{32}) (\d{13})$/.exec((await readFile(weeklySignal, 'utf8')).trim());
   if (!match) return;
@@ -207,7 +211,7 @@ async function earlyTalkRequest(studio: boolean, target: number, queued: number)
   if (!studio || target !== 3 || queued !== 3) return;
   try {
     const request = await weeklyRequest();
-    if (!request || request.run === earlyTalkRun || request.run === lastWeeklyRun) return;
+    if (!request || request.run === lastWeeklyRun || !weeklyTalk.available(request.run)) return;
     const res = await fetch(`${WEB_INTERNAL_URL}/api/now-playing`, {
       signal: AbortSignal.timeout(400), cache: 'no-store',
     });
@@ -229,7 +233,7 @@ async function yieldRoutineBuild(requireEarlyTalk = false): Promise<boolean> {
       const request = await weeklyRequest();
       if (!request) break;
       const { run, stamp } = request;
-      if (requireEarlyTalk && earlyTalkRun !== run) break;
+      if (requireEarlyTalk && !weeklyTalk.queued(run)) break;
       if (active ? run !== active : run === lastWeeklyRun) break;
 
       const remaining = Math.floor(60_000 - (performance.now() - started));
@@ -1329,7 +1333,7 @@ async function stitchSpokenMp3Inner(
     const reason = outMp3.startsWith(QUEUE_DIR + '/') && outMp3.includes('-talk-')
       ? studioHistory.inspect(outMp3, finalCopy)
       : studioHistory.duplicateScript(finalCopy) ? 'duplicate script' : null;
-    if (reason) throw new Error('[studio] ' + reason);
+    if (reason) throw new StudioDraftRejected('[studio] ' + reason);
   }
   const prebatchedByJob = await synthesizeTurnsBatch(stitchBatchJobs);
   const prebatchedByItem = new Map<number, { wav: string; dur: number }>();
@@ -1819,7 +1823,7 @@ async function buildTalkSegment(
   const parsedTurnsCount = parsedBody.filter((x) => x.kind === 'turn').length;
   if (parsedTurnsCount < 4) {
     console.warn(`[parse] raw sample (${raw.length}c): ${raw.slice(0, 260).replace(/\n/g, ' \\n ')}`);
-    throw new Error(`Parsed only ${parsedTurnsCount} dialogue turns for ${host1.name}/${host2.name}`);
+    throw new StudioDraftRejected(`Parsed only ${parsedTurnsCount} dialogue turns for ${host1.name}/${host2.name}`);
   }
 
   // Keep up to 14 spoken turns while preserving interleaved SFX cues
@@ -1866,11 +1870,11 @@ async function buildTalkSegment(
   const studioLines = verifiedTurns.map(t => isFredVoice(t.voice) ? sanitizeFredSpokenLine(t.text) : t.text);
   if (studio) {
     if (verifiedTurns.some(t => !isHexTtsVoice(t.voice))) throw new Error('[studio] unrecognized host voice');
-    if (new Set(verifiedTurns.map(t => t.speaker)).size < 2) throw new Error('[studio] missing second voice');
+    if (new Set(verifiedTurns.map(t => t.speaker)).size < 2) throw new StudioDraftRejected('[studio] missing second voice');
     const reason = studioConversation(verifiedTurns, fredOnAir.voice)
       ?? changeEvidence(topic, studioLines.join(' '))
       ?? studioHistory.inspect(topic.id, studioLines);
-    if (reason) throw new Error('[studio] ' + reason);
+    if (reason) throw new StudioDraftRejected('[studio] ' + reason);
   }
   const resolvedTalkSource = resolveArtworkSourceFromScript({
     baseSourceUrl: verifiedSourceUrl,
@@ -4519,10 +4523,6 @@ async function main() {
         if (earlyRun) {
           if (await drainListenerQuestions() || await listQueuedTalks() !== 3) continue;
           if ((await weeklyRequest().catch(() => undefined))?.run !== earlyRun) continue;
-          // Claim before rendering. A failed render must not keep requesting
-          // extra work, and an in-flight segment should finish normally.
-          earlyTalkRun = earlyRun;
-          console.log('[producer] weekly test preparing one fourth talk, normal target remains three');
         } else if (await yieldRoutineBuild(studio && TARGET_QUEUED_TALKS === 3)) continue;
 
         // 1. ACTIVE SEASON ENGINE (Season 3 NIX-DEEP 1 Submarine or Season 2 STATION NIX-1 Orbital)
@@ -4920,7 +4920,10 @@ async function main() {
               await chatAirTracker.recordNonTalkSegment();
               lastSegmentWasSpecial = true;
             } else {
-              const builtMeta = await buildTalkSegment(seq, topic, cast, false, queuedNextTopic?.title, pollWinner?.label);
+              const builtMeta = await weeklyTalk.render(earlyRun, () => {
+                if (earlyRun) console.log('[producer] weekly test preparing one fourth talk, normal target remains three');
+                return buildTalkSegment(seq, topic, cast, false, queuedNextTopic?.title, pollWinner?.label);
+              });
               if (juicyChat) {
                 await chatAirTracker.recordJuicySegmentAired(juicyChat.messageIds);
                 void notifyChatOnAir(juicyChat.messageIds, builtMeta.id, builtMeta.title);
@@ -4952,7 +4955,7 @@ async function main() {
             } else {
               // A busy hex is infrastructure, not the topic's fault: never burn a topic off the deck for it.
               if (!(err instanceof LlmBusyError || err instanceof VoiceUnavailableError)) pendingTopicAttempts += 1;
-              if (pendingTopicAttempts >= 3) {
+              if (pendingTopicAttempts >= MAX_TALK_ATTEMPTS) {
                 console.error(`[producer] dropping topic "${topic.title}" after ${pendingTopicAttempts} failed renders`);
                 pendingTopic = null;
                 pendingTopicAttempts = 0;

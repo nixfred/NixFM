@@ -1,5 +1,8 @@
 import { expect, test } from 'bun:test';
-import { isStudioFormat, studioSlot, studioBrief, StudioHistory, studioConversation, linuxSubject, changeEvidence } from './studio-format.ts';
+import {
+  isStudioFormat, studioSlot, studioBrief, StudioHistory, studioConversation, linuxSubject, changeEvidence,
+  StudioDraftRejected, WeeklyTalkSlot,
+} from './studio-format.ts';
 import { FRED_VOICE_KEY } from './fred-voice.ts';
 import { isHexTtsVoice, renderStudioVoice, VoiceUnavailableError } from './hex-tts.ts';
 import { CORE_HUMAN_MALE_CAST, CORE_HUMAN_FEMALE_CAST } from './cast-lore.ts';
@@ -14,6 +17,50 @@ const env = Object.fromEntries((await Bun.file(new URL('../deploy/config/studio.
   .split('\n').filter(l => l && !l.startsWith('#')).map(l => l.split('=')));
 const topic: TopicBrief = { id:'desk', kind:'app-spotlight', title:'Omarchy / Demo', subtitle:'A desktop project',
   sourceUrl:'https://example.org/demo', sourceLabel:'Demo', facts:['A tile manager'], angle:'Why tiling?' };
+
+test('two rejected drafts leave room for one queued talk on the third attempt', async () => {
+  const slot = new WeeklyTalkSlot();
+  for (const reason of ['recycled dialogue', 'repeated opening']) {
+    const rejected = new StudioDraftRejected(reason);
+    await expect(slot.render('one', async () => { throw rejected; })).rejects.toBe(rejected);
+    expect(slot.queued('one')).toBe(false);
+    expect(slot.available('one')).toBe(true);
+  }
+  let writes = 0;
+  const build = async () => ++writes;
+  expect(await slot.render('one', build)).toBe(1);
+  expect(slot.queued('one')).toBe(true);
+  expect(slot.available('one')).toBe(false);
+  await expect(slot.render('one', build)).rejects.toThrow('already claimed');
+  expect(writes).toBe(1);
+});
+
+test('three rejections exhaust only this weekly slot and never authorize a delay', async () => {
+  const slot = new WeeklyTalkSlot();
+  for (let i = 0; i < 3; i++) {
+    await expect(slot.render('one', async () => { throw new StudioDraftRejected('duplicate'); }))
+      .rejects.toThrow('duplicate');
+  }
+  expect(slot.available('one')).toBe(false);
+  expect(slot.queued('one')).toBe(false);
+  await expect(slot.render('one', async () => 1)).rejects.toThrow('already claimed');
+  expect(await slot.render(undefined, async () => 'regular')).toBe('regular');
+  expect(slot.queued('one')).toBe(false);
+  expect(slot.available('two')).toBe(true);
+  expect(await slot.render('two', async () => 'new')).toBe('new');
+  expect(slot.queued('two')).toBe(true);
+});
+
+test('in-flight or ambiguous failures cannot start a second early render', async () => {
+  const slot = new WeeklyTalkSlot();
+  await expect(slot.render('one', async () => {
+    expect(slot.available('one')).toBe(false);
+    expect(slot.queued('one')).toBe(false);
+    throw new Error('write status unknown');
+  })).rejects.toThrow('write status unknown');
+  expect(slot.available('one')).toBe(false);
+  expect(slot.queued('one')).toBe(false);
+});
 
 test('the production studio config turns off every travel format', () => {
   expect(isStudioFormat(env)).toBe(true);
