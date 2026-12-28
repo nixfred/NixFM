@@ -53,7 +53,7 @@ fi
 # shellcheck disable=SC1090
 source "${ENV_FILE}"
 
-echo "==> [3/6] Rendering /etc/icecast2/icecast.xml (/stream.mp3 -> /standby.mp3 fallback)"
+echo "==> [3/6] Rendering /etc/icecast2/icecast.xml with separate live and file fallbacks"
 sed \
   -e "s|__ICECAST_SOURCE_PASSWORD__|${ICECAST_SOURCE_PASSWORD}|g" \
   -e "s|__ICECAST_ADMIN_PASSWORD__|${ICECAST_ADMIN_PASSWORD}|g" \
@@ -63,7 +63,7 @@ chown root:icecast /etc/icecast2/icecast.xml
 chmod 0640 /etc/icecast2/icecast.xml
 sed -i 's/^ENABLE=.*/ENABLE=true/' /etc/default/icecast2 2>/dev/null || true
 
-echo "==> [4/6] Seeding normalized 192k 44.1kHz stereo /standby.mp3 playlist"
+echo "==> [4/6] Seeding normalized 192k 44.1kHz stereo /standby-live.mp3 playlist"
 : > /var/lib/nixfm-edge/standby-playlist.txt
 SEEDED=0
 if [[ -n "${STANDBY_SRC_DIR}" && -d "${STANDBY_SRC_DIR}" ]]; then

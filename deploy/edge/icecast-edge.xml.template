@@ -24,18 +24,20 @@
     </listen-socket>
     <mount type="normal">
         <mount-name>/stream.mp3</mount-name>
-        <fallback-mount>/standby.mp3</fallback-mount>
+        <fallback-mount>/standby-live.mp3</fallback-mount>
         <fallback-override>1</fallback-override>
         <fallback-when-full>1</fallback-when-full>
     </mount>
     <mount type="normal">
         <mount-name>/omarchy.mp3</mount-name>
-        <fallback-mount>/standby.mp3</fallback-mount>
+        <fallback-mount>/standby-live.mp3</fallback-mount>
         <fallback-override>1</fallback-override>
         <fallback-when-full>1</fallback-when-full>
     </mount>
     <mount type="normal">
-        <mount-name>/standby.mp3</mount-name>
+        <mount-name>/standby-live.mp3</mount-name>
+        <fallback-mount>/standby.mp3</fallback-mount>
+        <fallback-override>1</fallback-override>
         <hidden>0</hidden>
     </mount>
     <fileserve>1</fileserve>

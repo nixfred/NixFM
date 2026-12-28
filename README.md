@@ -171,7 +171,7 @@ flowchart LR
     end
 
     subgraph BEDGE["Broadcast Edge CT 131, Debian 13 LXC, 6 GiB"]
-        EIC[Edge Icecast :8000<br/>/stream.mp3 + /standby.mp3]
+        EIC[Edge Icecast :8000<br/>/stream.mp3 + /standby-live.mp3]
         STBY[Zero-CPU standby loop<br/>6 Omarchy tracks]
         HLS[Two HLS encoders and local origin]
         NGX[nginx :7700<br/>502 -> countdown page]
@@ -259,7 +259,7 @@ Every track start calls `/internal/on-air`, which is how the web app knows what 
 | Text to speech | Kyutai PocketTTS (21 voices) with Kokoro-82M ONNX fallback, on CPU, served by a small Python HTTP server on loopback | All voices |
 | Audio | FFmpeg | Mastering, SFX synthesis, clip and MP4 rendering, zero-CPU Edge standby loop |
 | Playout | Liquidsoap 2.3.2 | Queue management, fades, native push to Broadcast Edge Icecast |
-| Streaming | Icecast 2 on Broadcast Edge (`CT 131:8000`), mount `/stream.mp3` with `/standby.mp3` fallback, MP3 192 kbps 44.1 kHz stereo with ICY metadata | Zero-drop listener stream, up to 500 clients |
+| Streaming | Icecast 2 on Broadcast Edge (`CT 131:8000`), mount `/stream.mp3` with `/standby-live.mp3` fallback, MP3 192 kbps 44.1 kHz stereo with ICY metadata | Zero-drop listener stream, up to 500 clients |
 | App runtime | Bun (TypeScript) | `src/server.ts` on port 7700 and `src/producer.ts` |
 | Voice server runtime | Python with CPU PyTorch, FastAPI deps, `pocket-tts`, `kokoro-onnx`, `onnxruntime` | `src/tts.py` |
 | Tunnel | Cloudflare Tunnel (`cloudflared` in CT 140) | Public HTTPS routed to Broadcast Edge (`10.0.0.47`), no inbound ports opened |
@@ -272,7 +272,7 @@ There is no database. All state is JSON or JSONL on disk, written atomically so 
 
 | Unit | What it runs |
 | :-- | :-- |
-| `icecast2` | Icecast (primary public mount on Broadcast Edge CT 131 with `/standby.mp3` fallback) |
+| `icecast2` | Both channels fall back to `/standby-live.mp3`. Keep `/standby.mp3` in the Icecast webroot for emergency file playback only. Nginx maps the public `/standby.mp3` to the live feed. |
 | `nixfm-edge-standby` | Zero-CPU `-c:a copy` Official Omarchy Radio standby loop on CT 131 |
 | `nixfm-edge-cities.timer` | Syncs live listener cities to `/edge/status.json` every 20 seconds on CT 131 |
 | `nginx` (CT 131) | Broadcast Edge reverse proxy on `:7700` with `502/503/504 -> maintenance.html` |

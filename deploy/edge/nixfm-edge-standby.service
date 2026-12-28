@@ -1,5 +1,5 @@
 [Unit]
-Description=NIX/FM Edge Standby Radio Loop (/standby.mp3)
+Description=NIX/FM Edge Standby Radio Loop (/standby-live.mp3)
 After=network-online.target icecast2.service
 Wants=icecast2.service
 
@@ -7,7 +7,7 @@ Wants=icecast2.service
 Type=simple
 ExecStart=/usr/local/bin/standby-feed.sh
 Restart=always
-RestartSec=2
+RestartSec=15
 
 [Install]
 WantedBy=multi-user.target
