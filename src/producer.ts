@@ -4498,7 +4498,7 @@ async function main() {
       const seconds = queuedAudioSec(state);
       // Observe the high watermark even when the producer is idle.
       if (studio) artReserve.update(seconds);
-      const refill = studio ? needsStudioAudio(seconds, queuedTalks, TARGET_QUEUED_TALKS)
+      const refill = studio ? needsStudioAudio(seconds, queuedTalks, TARGET_QUEUED_TALKS, state)
         : queuedTalks < TARGET_QUEUED_TALKS;
       let earlyRun = await earlyTalkRequest(studio, TARGET_QUEUED_TALKS, queuedTalks);
       if (refill || earlyRun) {

@@ -38,6 +38,18 @@ test('three short talks continue refilling, two long ones can suffice, unknown r
   expect(needsStudioAudio(undefined, 3, 3)).toBe(false);
 });
 
+test('a slow replacement cannot spend the reserve unnoticed across short items', () => {
+  const upcoming = [12, 33.2, 12, 31, 12, 36.6].map(durationSec => ({ durationSec }));
+  const snapshot = { upcoming, priorityLeadSec: 5.1 };
+  expect(needsStudioAudio(264.2, 5, 3, snapshot)).toBe(true);
+  expect(needsStudioAudio(325, 6, 3, snapshot)).toBe(false);
+  expect(needsStudioAudio(264.2, 5, 3, { ...snapshot, priorityLeadSec: 124 })).toBe(false);
+  expect(needsStudioAudio(240, 4, 3, { priorityLeadSec: 5, upcoming: [{ durationSec: 60 }] })).toBe(false);
+  expect(needsStudioAudio(240, 4, 3, { priorityLeadSec: 5, upcoming: [{ durationSec: 61 }] })).toBe(true);
+  expect(needsStudioAudio(240, 8, 3, snapshot)).toBe(false);
+  expect(needsStudioAudio(240, 4, 3, { priorityLeadSec: 5, upcoming: [{ durationSec: Infinity }] })).toBe(false);
+});
+
 test('artwork stays cached across the refill until the high watermark is passed', () => {
   const gate = new StudioArtReserve();
   expect([12, 180, 240, 241, 205, 180, 179.9, 201, 241, undefined, 202].map(s => gate.update(s)))

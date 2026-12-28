@@ -24,6 +24,7 @@ export interface QueueSnapshot {
   priorityLeadSec?: number;
   pendingQuestions?: number;
   nowPlaying?: { id?: string };
+  upcoming?: { durationSec?: number }[];
 }
 
 // Both leads include the current segment, priority audio and stream padding.
@@ -35,10 +36,27 @@ export function queuedAudioSec(state?: QueueSnapshot) {
   return Math.round((lead - priority) * 10) / 10;
 }
 
-export function needsStudioAudio(seconds: number | undefined, queued: number, target: number) {
+export function needsStudioAudio(seconds: number | undefined, queued: number, target: number, state?: QueueSnapshot) {
   // Keep the old count policy during a web restart. Bound a stuck reading.
   if (seconds === undefined) return queued < target;
-  return seconds < TARGET_AUDIO_SEC && queued < Math.max(8, target);
+  if (queued >= Math.max(8, target)) return false;
+  if (seconds < TARGET_AUDIO_SEC) return true;
+
+  // Two rejected topics plus a replacement took 120s. Start early only
+  // where actual upcoming starts would break the three-minute floor in
+  // that time. Each item leaves the reserve in full the moment it starts.
+  if (!Array.isArray(state?.upcoming) || typeof state.priorityLeadSec !== 'number') return false;
+  let untilStart = state.priorityLeadSec - 4;
+  let remaining = seconds;
+  for (const item of state.upcoming) {
+    if (untilStart > 120) break;
+    const duration = item?.durationSec;
+    if (typeof duration !== 'number' || !Number.isFinite(duration) || duration <= 0 || duration > remaining) break;
+    remaining = Math.round((remaining - duration) * 10) / 10;
+    if (remaining < HEALTHY_AUDIO_SEC) return true;
+    untilStart += duration;
+  }
+  return false;
 }
 
 export class StudioArtReserve {
