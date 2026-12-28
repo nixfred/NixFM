@@ -29,9 +29,9 @@ if [[ "${1:-}" == "--web-only" || "${1:-}" == "--public-only" || "${1:-}" == "--
   if [[ "$1" == "--studio-only" || "$1" == "--producer-only" ]]; then
     (
       cd "${ROOT_DIR}"
-      studio=(src/{producer,sources,community-pulse,studio-format,studio-mix,station-id,roundtable,omarchy-bumpers}.ts)
+      studio=(src/{producer,sources,community-pulse,studio-format,studio-mix,station-id,roundtable,omarchy-bumpers,segment-art}.ts)
       if [[ "$1" == "--studio-only" ]]; then
-        studio+=(src/{server,news,omarchy-news,segment-art,hex-tts}.ts)
+        studio+=(src/{server,news,omarchy-news,hex-tts}.ts)
       fi
       for file in "${studio[@]}"; do bun build --no-bundle "$file" >/dev/null; done
       studio+=(deploy/config/studio.env.example)

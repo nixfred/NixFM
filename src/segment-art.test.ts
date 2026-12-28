@@ -18,6 +18,28 @@ import {
 } from './segment-art.ts';
 
 describe('permanent bumper album cover cache', () => {
+  test('a held render returns the real local studio image before source, prompt or GPU work', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'nixfm-art-test-'));
+    try {
+      const engine = new SegmentArtEngine(dir, async () => false);
+      await engine.init();
+      const request = { segmentId: 'studio-hold', title: 'Studio', sourceUrl: 'https://example.invalid/' };
+      for (const kind of ['talk', 'station', 'qa'] as const) {
+        const result = await engine.generateSegmentArt({ ...request, kind }, async () => {
+          throw new Error('art prompt called');
+        });
+        expect(result?.artUrl).toBe('/v2/studio-hero-default.jpg');
+        expect(result?.renderSec).toBe(0);
+        expect(Bun.file(result!.artPath).size).toBeGreaterThan(4096);
+      }
+      expect(await readdir(join(dir, 'tmp'))).toEqual([]);
+      await writeFile(join(dir, 'art', 'studio-hold.jpg'), new Uint8Array(5000));
+      expect((await engine.generateSegmentArt(request))?.artUrl).toBe('/art/studio-hold.jpg');
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   test('bumperCoverId formats deterministic zero-padded track IDs', () => {
     expect(bumperCoverId(1)).toBe('bumper-cover-01');
     expect(bumperCoverId(9)).toBe('bumper-cover-09');

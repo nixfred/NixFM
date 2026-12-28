@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import {
   isStudioFormat, studioSlot, studioBrief, StudioHistory, studioConversation, linuxSubject, changeEvidence,
   StudioDraftRejected, WeeklyTalkSlot,
+  needsStudioAudio, queuedAudioSec, StudioArtReserve, weeklyTalkWindow,
 } from './studio-format.ts';
 import { FRED_VOICE_KEY } from './fred-voice.ts';
 import { isHexTtsVoice, renderStudioVoice, VoiceUnavailableError } from './hex-tts.ts';
@@ -17,6 +18,46 @@ const env = Object.fromEntries((await Bun.file(new URL('../deploy/config/studio.
   .split('\n').filter(l => l && !l.startsWith('#')).map(l => l.split('=')));
 const topic: TopicBrief = { id:'desk', kind:'app-spotlight', title:'Omarchy / Demo', subtitle:'A desktop project',
   sourceUrl:'https://example.org/demo', sourceLabel:'Demo', facts:['A tile manager'], angle:'Why tiling?' };
+
+test('reserve excludes current, priority and padding even when they dominate gross lead', () => {
+  expect(queuedAudioSec({ queuedLeadSec: 21.5, priorityLeadSec: 9.5 })).toBe(12);
+  expect(queuedAudioSec({ queuedLeadSec: 311.9, priorityLeadSec: 132.9 })).toBe(179);
+  expect(queuedAudioSec({ queuedLeadSec: 256.4, priorityLeadSec: 16.4 })).toBe(240);
+  for (const lead of [undefined, NaN, Infinity, 3, -100]) {
+    expect(queuedAudioSec({ queuedLeadSec: lead, priorityLeadSec: 4 })).toBeUndefined();
+  }
+  expect(queuedAudioSec({ queuedLeadSec: 250, priorityLeadSec: 3 })).toBeUndefined();
+});
+
+test('three short talks continue refilling, two long ones can suffice, unknown readings are bounded', () => {
+  expect(needsStudioAudio(179, 3, 3)).toBe(true);
+  expect(needsStudioAudio(239.9, 4, 3)).toBe(true);
+  expect(needsStudioAudio(240, 2, 3)).toBe(false);
+  expect(needsStudioAudio(0, 8, 3)).toBe(false);
+  expect(needsStudioAudio(undefined, 2, 3)).toBe(true);
+  expect(needsStudioAudio(undefined, 3, 3)).toBe(false);
+});
+
+test('artwork stays cached across the refill until the high watermark is passed', () => {
+  const gate = new StudioArtReserve();
+  expect([12, 180, 240, 241, 205, 180, 179.9, 201, 241, undefined, 202].map(s => gate.update(s)))
+    .toEqual([false, false, false, true, true, true, false, false, true, false, false]);
+});
+
+test('weekly pause opens only on an actual long talk and releases on loss of safety', () => {
+  const state = { nowPlaying: { id: 'listener' }, pendingQuestions: 0, priorityLeadSec: 39, queuedLeadSec: 219 };
+  const segment = { id: 'current', type: 'talk', durationSec: 40 };
+  const airing = { segment, startedAtMs: 1000 };
+  expect(weeklyTalkWindow(state, airing, 6000, '')).toBe(true);
+  expect(weeklyTalkWindow(state, airing, 6001, '')).toBe(false);
+  expect(weeklyTalkWindow(state, airing, 6100, 'current')).toBe(true);
+  expect(weeklyTalkWindow(state, airing, 6000, 'previous')).toBe(false);
+  expect(weeklyTalkWindow(state, { ...airing, segment: { ...segment, type: 'bumper' } }, 6000, '')).toBe(false);
+  expect(weeklyTalkWindow({ ...state, priorityLeadSec: 50, queuedLeadSec: 250 }, airing, 6000, '')).toBe(false);
+  expect(weeklyTalkWindow({ ...state, pendingQuestions: 1 }, airing, 6000, 'current')).toBe(false);
+  expect(weeklyTalkWindow({ ...state, queuedLeadSec: 218.9 }, airing, 6000, 'current')).toBe(false);
+  expect(weeklyTalkWindow({ ...state, priorityLeadSec: 4 }, airing, 41000, 'current')).toBe(false);
+});
 
 test('two rejected drafts leave room for one queued talk on the third attempt', async () => {
   const slot = new WeeklyTalkSlot();

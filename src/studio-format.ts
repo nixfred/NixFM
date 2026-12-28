@@ -16,6 +16,56 @@ export function studioSlot(cursor: number) {
 export const MAX_TALK_ATTEMPTS = 3;
 export class StudioDraftRejected extends Error {}
 
+export const HEALTHY_AUDIO_SEC = 180;
+export const TARGET_AUDIO_SEC = 240;
+
+export interface QueueSnapshot {
+  queuedLeadSec?: number;
+  priorityLeadSec?: number;
+  pendingQuestions?: number;
+  nowPlaying?: { id?: string };
+}
+
+// Both leads include the current segment, priority audio and stream padding.
+// Only the difference measures finished regular audio, including prefetch.
+export function queuedAudioSec(state?: QueueSnapshot) {
+  const lead = state?.queuedLeadSec, priority = state?.priorityLeadSec;
+  if (typeof lead !== 'number' || typeof priority !== 'number' ||
+      !Number.isFinite(lead - priority) || priority < 4 || lead < priority) return;
+  return Math.round((lead - priority) * 10) / 10;
+}
+
+export function needsStudioAudio(seconds: number | undefined, queued: number, target: number) {
+  // Keep the old count policy during a web restart. Bound a stuck reading.
+  if (seconds === undefined) return queued < target;
+  return seconds < TARGET_AUDIO_SEC && queued < Math.max(8, target);
+}
+
+export class StudioArtReserve {
+  private held = true;
+
+  update(seconds: number | undefined) {
+    if (seconds === undefined || seconds < HEALTHY_AUDIO_SEC) this.held = true;
+    else if (seconds > TARGET_AUDIO_SEC) this.held = false;
+    return !this.held;
+  }
+}
+
+// Use the mixer's current item, not the delayed listener display. Reject
+// priority audio that would make a short item look like a long opening.
+export function weeklyTalkWindow(state: QueueSnapshot, airing: {
+  segment?: { id?: string; type?: string; durationSec?: number }; startedAtMs?: number;
+}, now: number, activeId: string) {
+  const { segment, startedAtMs } = airing;
+  if (!state.nowPlaying?.id || state.pendingQuestions !== 0 ||
+      (queuedAudioSec(state) ?? 0) < HEALTHY_AUDIO_SEC ||
+      !segment?.id || segment.type !== 'talk' || typeof segment.durationSec !== 'number' ||
+      typeof startedAtMs !== 'number' || startedAtMs > now) return false;
+  const left = segment.durationSec - (now - startedAtMs) / 1000;
+  if (Math.abs(state.priorityLeadSec! - 4 - left) > 1) return false;
+  return activeId ? activeId === segment.id && left > 0 : left >= 35;
+}
+
 // The producer has one optional early slot per weekly run. Only a
 // confirmed draft rejection is safe to retry. A later failure could
 // already have written queue metadata, so keep the slot closed.

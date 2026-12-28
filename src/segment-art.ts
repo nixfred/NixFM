@@ -1,8 +1,5 @@
 // NIX/FM 2.0 Local Per-Segment Artwork Engine (MOSS-Image-SFT on hex CT 300)
-// Renders bespoke 16:9 editorial cover artwork for EVERY segment directly on hex CT 300
-// (http://10.0.0.201:7860, MOSS-Image-SFT hybrid ROCm offload on Radeon 8060S, 640x368, 8 steps, ~42s warm,
-// coexisting cleanly in 80GB unified GTT next to Ollama qwen3-coder:30b with zero OOM risk),
-// running in parallel during VM 130 CPU TTS synthesis for ZERO added latency to the live broadcast!
+// The live producer can hold new renders while it rebuilds the audio queue.
 // Composites a crisp, spell-checked NixNet broadcast stamp (person / @handle / ATL landmark / topic)
 // via libass at top-left so names are always 100% accurate and never collide with the bottom play controls.
 
@@ -695,7 +692,7 @@ export class SegmentArtEngine {
   private readonly bookmarksPath: string;
   private lastStats: { renderSec: number; model: string; updatedAt: string; segmentId: string; title: string } | null = null;
 
-  constructor(stateDir: string) {
+  constructor(stateDir: string, private readonly canRender?: () => Promise<boolean>) {
     this.artDir = join(stateDir, 'art');
     this.tmpDir = join(stateDir, 'tmp');
     this.telemetryPath = join(stateDir, 'art-telemetry.json');
@@ -761,6 +758,16 @@ export class SegmentArtEngine {
         model: 'MOSS-Image-SFT',
       };
     }
+
+    const cachedStudio = (): SegmentArtResult => {
+      console.log(`[art] using cached studio image for ${safeId} to protect audio`);
+      return {
+        artUrl: '/v2/studio-hero-default.jpg',
+        artPath: join(import.meta.dir, '../public/v2/studio-hero-default.jpg'),
+        artPrompt: 'cached', stampLabel: '', renderSec: 0, model: 'Studio cache',
+      };
+    };
+    if (this.canRender && !await this.canRender()) return cachedStudio();
 
     const workDir = join(this.tmpDir, `art-${safeId}-${Date.now()}`);
     await mkdir(workDir, { recursive: true });
@@ -837,11 +844,13 @@ export class SegmentArtEngine {
         );
       }
 
+      if (this.canRender && !await this.canRender()) return cachedStudio();
       const prompt = await buildPromptWithOllama(req, ollamaChat);
       const rawPng = join(workDir, 'raw.png');
       let lastRejectReason = '';
 
       for (let attempt = 1; attempt <= 2; attempt++) {
+        if (this.canRender && !await this.canRender()) return cachedStudio();
         const seed = Math.floor(Math.random() * 2_000_000_000) + 1;
         // On retry after a corrupted frame, vary negative prompt slightly to bypass any stale embed cache entry
         const negative = isStudioFormat() || req.kind === 'polar' || getActiveSeasonNumber() === 4

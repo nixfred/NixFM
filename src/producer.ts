@@ -166,6 +166,7 @@ import { formatBeatSheetForPrompt, planSegmentBeatSheet } from './writers-room.t
 import {
   isStudioFormat, StudioHistory, studioBrief, recentStudioPlayout, studioConversation, changeEvidence,
   MAX_TALK_ATTEMPTS, StudioDraftRejected, WeeklyTalkSlot,
+  needsStudioAudio, queuedAudioSec, type QueueSnapshot, StudioArtReserve, weeklyTalkWindow,
 } from './studio-format.ts';
 const STATE_DIR = process.env.NIXFM_STATE_DIR || '/var/lib/nixfm';
 const studio = isStudioFormat();
@@ -196,6 +197,21 @@ const COMMERCIAL_EVERY_N_TALKS = Number(process.env.COMMERCIAL_EVERY_N_TALKS || 
 const weeklySignal = `/run/user/${process.getuid?.()}/nixnet-weekly-window`;
 let lastWeeklyRun = '';
 const weeklyTalk = new WeeklyTalkSlot();
+const artReserve = new StudioArtReserve();
+
+async function queueSnapshot(timeout = 400): Promise<QueueSnapshot | undefined> {
+  try {
+    const res = await fetch(`${WEB_INTERNAL_URL}/api/now-playing`, {
+      signal: AbortSignal.timeout(timeout), cache: 'no-store',
+    });
+    if (res.ok) return await res.json() as QueueSnapshot;
+  } catch {}
+}
+
+async function canRenderStudioArt() {
+  const state = await queueSnapshot();
+  return artReserve.update(queuedAudioSec(state)) && state?.pendingQuestions === 0;
+}
 
 async function weeklyRequest() {
   const match = /^([a-f0-9]{32}) (\d{13})$/.exec((await readFile(weeklySignal, 'utf8')).trim());
@@ -205,19 +221,14 @@ async function weeklyRequest() {
   if (age >= 0 && age < 12_000) return { run: match[1]!, stamp };
 }
 
-// Claim only the fourth slot in a three-talk studio. The normal target
-// never changes, even if the request expires during rendering.
+// Only the fourth slot may be expedited. Routine refills remain independent.
 async function earlyTalkRequest(studio: boolean, target: number, queued: number) {
   if (!studio || target !== 3 || queued !== 3) return;
   try {
     const request = await weeklyRequest();
     if (!request || request.run === lastWeeklyRun || !weeklyTalk.available(request.run)) return;
-    const res = await fetch(`${WEB_INTERNAL_URL}/api/now-playing`, {
-      signal: AbortSignal.timeout(400), cache: 'no-store',
-    });
-    if (!res.ok) return;
-    const state = await res.json() as { nowPlaying?: { id?: string }; pendingQuestions?: number };
-    if (!state.nowPlaying?.id || state.pendingQuestions !== 0) return;
+    const state = await queueSnapshot();
+    if (!state?.nowPlaying?.id || state.pendingQuestions !== 0) return;
     if ((await readdir(QUESTIONS_DIR)).some(f => f.endsWith('.json'))) return;
     return request.run;
   } catch (err: any) {
@@ -225,9 +236,10 @@ async function earlyTalkRequest(studio: boolean, target: number, queued: number)
   }
 }
 
-async function yieldRoutineBuild(requireEarlyTalk = false): Promise<boolean> {
+async function yieldRoutineBuild(stationIds: StationIdScheduler, requireEarlyTalk: boolean): Promise<boolean> {
   const started = performance.now();
   let active = '';
+  let activeId = '';
   try {
     while (performance.now() - started < 60_000) {
       const request = await weeklyRequest();
@@ -238,24 +250,19 @@ async function yieldRoutineBuild(requireEarlyTalk = false): Promise<boolean> {
 
       const remaining = Math.floor(60_000 - (performance.now() - started));
       if (remaining <= 0) break;
-      const res = await fetch(`${WEB_INTERNAL_URL}/api/now-playing`, {
-        signal: AbortSignal.timeout(Math.min(remaining, 400)), cache: 'no-store',
-      });
-      if (!res.ok) break;
-      const state = await res.json() as {
-        nowPlaying?: { id?: string }; pendingQuestions?: number; queuedLeadSec?: number; priorityLeadSec?: number;
-      };
-      if (!state.nowPlaying?.id || state.pendingQuestions !== 0) break;
-      const { queuedLeadSec: lead, priorityLeadSec: priority } = state;
-      // Subtract the playing track, priority lane and Icecast padding.
-      if (typeof lead !== 'number' || typeof priority !== 'number' ||
-          !Number.isFinite(lead - priority) || priority < 4 || lead - priority < 180) break;
+      const state = await queueSnapshot(Math.min(remaining, 400));
+      if (!state) break;
+      const airing = JSON.parse(await readFile(join(STATE_DIR, 'now-airing.json'), 'utf8'));
+      if (!weeklyTalkWindow(state, airing, Date.now(), activeId) ||
+          stationIds.isDue(state.queuedLeadSec! / 60)) break;
       if ((await readdir(QUESTIONS_DIR)).some(f => f.endsWith('.json'))) break;
+      if ((await readdir(PRIORITY_DIR)).some(f => f.endsWith('.json'))) break;
       const wait = Math.min(500, 60_000 - (performance.now() - started), stamp + 12_000 - Date.now());
       if (wait <= 0) break;
       if (!active) {
         lastWeeklyRun = active = run;
-        console.log(`[producer] weekly window started with ${(lead - priority).toFixed(1)}s queued`);
+        activeId = airing.segment.id;
+        console.log(`[producer] weekly window started on ${activeId} with ${queuedAudioSec(state)}s queued`);
       }
       await Bun.sleep(wait);
     }
@@ -384,7 +391,7 @@ const EXTRA_VOICES_CAST: CastMember[] = [
 ];
 
 const ALL_CAST: CastMember[] = [...MALE_CAST, ...FEMALE_CAST, ...EXTRA_VOICES_CAST];
-const artEngine = new SegmentArtEngine(STATE_DIR);
+const artEngine = new SegmentArtEngine(STATE_DIR, studio ? canRenderStudioArt : undefined);
 const loreJournal = new StudioLoreJournal(STATE_DIR);
 const freshnessEngine = new FreshnessEngine(STATE_DIR);
 // Self-Regenerating 10-Gimmick Engine (runs every 2 talks so Fred & listeners hear unforgettable gimmicks regularly;
@@ -1958,7 +1965,7 @@ async function buildTalkSegment(
       : isDebate
         ? `Debate Desk: ${topic.title}`
         : topic.title;
-  // Paint bespoke local FLUX.1-schnell artwork on hex IN PARALLEL while VM 130 synthesizes voices (0s added wait!)
+  // The art engine can return the cached studio image while we refill.
   const artPromise = artEngine.generateSegmentArt(
     {
       segmentId: id,
@@ -3462,7 +3469,7 @@ HARD CONTENT REQUIREMENTS (DO NOT SKIP):
   void bumpOdometer({
     totalSegmentsBuilt: 1,
     totalVoiceSec: durationSec,
-    totalArtPainted: artRes ? 1 : 0,
+    totalArtPainted: artRes && artRes.renderSec > 0 ? 1 : 0,
     totalVoiceCallIns: hasCallerAudio ? 1 : 0,
   });
   void setPipelineStage('queued', `Queued: ${qaTitle.slice(0, 48)}`, { title: qaTitle });
@@ -4487,23 +4494,31 @@ async function main() {
       }
 
       const queuedTalks = await listQueuedTalks();
-      const earlyRun = await earlyTalkRequest(studio, TARGET_QUEUED_TALKS, queuedTalks);
-      if (queuedTalks < TARGET_QUEUED_TALKS || earlyRun) {
+      const state = studio ? await queueSnapshot() : undefined;
+      const seconds = queuedAudioSec(state);
+      // Observe the high watermark even when the producer is idle.
+      if (studio) artReserve.update(seconds);
+      const refill = studio ? needsStudioAudio(seconds, queuedTalks, TARGET_QUEUED_TALKS)
+        : queuedTalks < TARGET_QUEUED_TALKS;
+      let earlyRun = await earlyTalkRequest(studio, TARGET_QUEUED_TALKS, queuedTalks);
+      if (refill || earlyRun) {
         // 0b. Top-of-the-Hour Station ID + Live Atlanta Weather + Event Countdowns (using exact live queue lead time!)
-        const liveLeadMin = await estimateLeadMinutes(false);
+        const liveLeadMin = seconds !== undefined ? state!.queuedLeadSec! / 60 : await estimateLeadMinutes(false);
         stationIdDeps.timeOffsetMin = liveLeadMin;
         takeoverDeps.timeOffsetMin = liveLeadMin;
         if (stationIdScheduler.isDue(liveLeadMin)) {
           // Keep the station ID in its original slot. No early talk ahead of it.
-          if (earlyRun) {
+          if (earlyRun && !refill) {
             await Bun.sleep(500);
             continue;
           }
+          earlyRun = undefined;
           try {
             seq += 1;
             await saveSeq(seq);
             const idVoice = studio ? { ...fredOnAir, slot:'announcer' as const } : await cast.nextCommercialVoice();
             await buildStationIdSegment(seq, idVoice, stationIdScheduler, stationIdDeps);
+            if (studio) continue; // Recheck the reserve and listeners after the ID.
           } catch (err) {
             console.warn(`[station-id] skipped cleanly: ${(err as Error).message}`);
           }
@@ -4523,7 +4538,10 @@ async function main() {
         if (earlyRun) {
           if (await drainListenerQuestions() || await listQueuedTalks() !== 3) continue;
           if ((await weeklyRequest().catch(() => undefined))?.run !== earlyRun) continue;
-        } else if (await yieldRoutineBuild(studio && TARGET_QUEUED_TALKS === 3)) continue;
+        } else if (await yieldRoutineBuild(stationIdScheduler, studio && TARGET_QUEUED_TALKS === 3)) continue;
+        if (studio && seconds !== undefined && queuedTalks >= TARGET_QUEUED_TALKS && !earlyRun) {
+          console.log(`[producer] refilling ${seconds}s of regular audio with ${queuedTalks} items ready`);
+        }
 
         // 1. ACTIVE SEASON ENGINE (Season 3 NIX-DEEP 1 Submarine or Season 2 STATION NIX-1 Orbital)
         const subSeason3 = isNixDeepSeason3Enabled();
@@ -4921,7 +4939,7 @@ async function main() {
               lastSegmentWasSpecial = true;
             } else {
               const builtMeta = await weeklyTalk.render(earlyRun, () => {
-                if (earlyRun) console.log('[producer] weekly test preparing one fourth talk, normal target remains three');
+                if (earlyRun) console.log('[producer] weekly test preparing one early fourth talk');
                 return buildTalkSegment(seq, topic, cast, false, queuedNextTopic?.title, pollWinner?.label);
               });
               if (juicyChat) {
