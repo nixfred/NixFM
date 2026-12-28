@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
+import { stationHasHeadroom } from './maint-llm.ts';
 import {
   compactSegmentForAudit,
   completeOnCpu,
-  cpuHasRoom,
   cpuReviewInput,
   parseCpuReview,
   reviewJobs,
@@ -105,9 +105,17 @@ describe('NIX/FM off-peak Colab maintenance batch helpers', () => {
       JSON.stringify(valid).replace('talk-1','outside'),JSON.stringify(valid).replace('check',' ')]) {
       expect(() => parseCpuReview(fact, bad)).toThrow();
     }
-    expect(cpuHasRoom(12, 4 * 1024 ** 3, 16)).toBe(true);
-    expect(cpuHasRoom(17, 4 * 1024 ** 3, 16)).toBe(false);
-    expect(cpuHasRoom(12, 2 * 1024 ** 3, 16)).toBe(false);
+  });
+
+  test('station CPU reviews and renders admit reclaimable cache only on the station', () => {
+    const mem = 'MemFree: 1426060 kB\nMemAvailable: 6291456 kB\n';
+    expect(stationHasHeadroom('nixfm', mem, 4, 4)).toBe(true);
+    expect(stationHasHeadroom('nixfm', mem, 4.1, 4)).toBe(false);
+    expect(stationHasHeadroom('nixfm', 'MemAvailable: 6291455 kB', 0, 4)).toBe(false);
+    expect(stationHasHeadroom('nixfm', 'MemFree: 8000000 kB', 0, 4)).toBe(false);
+    expect(stationHasHeadroom('nixfm', '', 0, 4)).toBe(false);
+    expect(stationHasHeadroom('other', mem, 0, 4)).toBe(false);
+    expect(stationHasHeadroom('other', 'MemFree: 3145728 kB', 0, 4)).toBe(true);
   });
 
   test('a mid-review 503 preserves successful GPU findings and lists CPU work separately', async () => {

@@ -17,7 +17,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { availableParallelism, loadavg } from 'node:os';
+import { availableParallelism, hostname, loadavg } from 'node:os';
 import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import {
@@ -26,6 +26,7 @@ import {
   getMaintColabUsage,
   getMaintLlmConfig,
   SHARED_COLAB_TIERS,
+  stationHasHeadroom,
   stopMaintColabIfUnowned,
   type MaintColabStatus,
   type MaintColabStopResult,
@@ -921,16 +922,10 @@ export function parseCpuReview(job: ReviewJob, text: string): Record<string, unk
   return report;
 }
 
-export function cpuHasRoom(load: number, free: number, cores: number) {
-  return load <= cores && free >= 3 * 1024 ** 3;
-}
-
 async function reviewOnCpu(job: ReviewJob, dir: string, deadline: number) {
   while (true) {
-    // Bun reports reclaimable cache in os.freemem(). Use the kernel's free count.
     const mem = await readFile('/proc/meminfo', 'utf8');
-    const freeKiB = Number(mem.match(/^MemFree:\s+(\d+) kB/m)?.[1] ?? 0);
-    if (cpuHasRoom(loadavg()[0]!, freeKiB * 1024, availableParallelism())) break;
+    if (stationHasHeadroom(hostname(), mem, loadavg()[0]!, availableParallelism())) break;
     if (deadline - Date.now() < 30_000) throw new Error('CPU review deferred: host too busy');
     console.log('[maint-batch] Waiting for CPU or memory headroom');
     await Bun.sleep(15_000);
@@ -947,8 +942,7 @@ async function reviewOnCpu(job: ReviewJob, dir: string, deadline: number) {
     '--temp', '0', '--predict', '1800', '--json-schema', JSON.stringify(schema),
     '--file', '/dev/stdin',
   ], prompt, remaining, {PATH: '/usr/bin:/bin', LANG: 'C.UTF-8', OMP_THREAD_LIMIT: '3'});
-  // Each review runs in its own process. Cached weights from the last one
-  // otherwise count against the next 3 GiB MemFree preflight on small VMs.
+  // Each review runs in its own process. Release its weights between passes.
   if (await Bun.file('/usr/bin/vmtouch').exists()) {
     const released = await runCmd(['/usr/bin/vmtouch', '-e', weights], undefined, 10_000);
     if (!released.ok) console.warn('[maint-batch] Could not release the model file cache');

@@ -6,6 +6,16 @@
  * generation on hex stays 100% uncontended and untouched.
  */
 
+// Only the station's CPU reviews and offline MP4 renders use this guard.
+// MemFree excludes reclaimable file cache, which grows as the archive runs.
+export function stationHasHeadroom(host: string, meminfo: string, load: number, cores: number): boolean {
+  const station = host.split('.')[0] === 'nixfm';
+  const field = station ? /^MemAvailable:\s+(\d+) kB$/m : /^MemFree:\s+(\d+) kB$/m;
+  const kib = Number(meminfo.match(field)?.[1]);
+  return Number.isSafeInteger(kib) && kib >= (station ? 6 : 3) * 1024 ** 2 &&
+    Number.isFinite(load) && load >= 0 && cores > 0 && load <= cores;
+}
+
 export interface MaintLlmConfig {
   baseUrl: string;
   colabRootUrl: string;

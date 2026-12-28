@@ -16,7 +16,8 @@
 import { createHash } from 'node:crypto';
 import { appendFile, copyFile, mkdir, readdir, readFile, rename, rm, stat, statfs, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import { cpus, loadavg } from 'node:os';
+import { cpus, hostname, loadavg } from 'node:os';
+import { stationHasHeadroom } from '../src/maint-llm.ts';
 import { renderAudiogramMp4File, type ClipRecord } from '../src/clip-engine.ts';
 
 export interface Season2IndexEntry {
@@ -504,12 +505,11 @@ async function runCli(): Promise<void> {
       // Backup still runs when playout or the scheduled review needs CPU.
       if (process.env.NIXFM_LOCAL_STATE === '1') {
         const mem = await readFile('/proc/meminfo', 'utf8');
-        const free = Number(mem.match(/^MemFree:\s+(\d+)/m)?.[1] ?? 0);
         const review = Bun.spawnSync(['systemctl', 'show', '-p', 'ActiveState', '--value', 'nixfm-maint-batch.service']);
         // Load is VM-wide. availableParallelism() counts this service's
         // fractional CPU quota as one core even on a four-core station.
         if (!review.success || !['inactive', 'failed'].includes(review.stdout.toString().trim())
-          || loadavg()[0]! > cpus().length || free < 3 * 1024 * 1024) {
+          || !stationHasHeadroom(hostname(), mem, loadavg()[0]!, cpus().length)) {
           console.log('[nixfm-mp4-archive] Deferring pending renders until the station has headroom');
           return;
         }
