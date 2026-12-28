@@ -192,17 +192,45 @@ const COMMERCIAL_EVERY_N_TALKS = Number(process.env.COMMERCIAL_EVERY_N_TALKS || 
 // Never depend on the evaluator or a network mount to keep producing.
 const weeklySignal = `/run/user/${process.getuid?.()}/nixnet-weekly-window`;
 let lastWeeklyRun = '';
-async function yieldRoutineBuild(): Promise<boolean> {
+let earlyTalkRun = '';
+async function weeklyRequest() {
+  const match = /^([a-f0-9]{32}) (\d{13})$/.exec((await readFile(weeklySignal, 'utf8')).trim());
+  if (!match) return;
+  const stamp = Number(match[2]);
+  const age = Date.now() - stamp;
+  if (age >= 0 && age < 12_000) return { run: match[1]!, stamp };
+}
+
+// Claim only the fourth slot in a three-talk studio. The normal target
+// never changes, even if the request expires during rendering.
+async function earlyTalkRequest(studio: boolean, target: number, queued: number) {
+  if (!studio || target !== 3 || queued !== 3) return;
+  try {
+    const request = await weeklyRequest();
+    if (!request || request.run === earlyTalkRun || request.run === lastWeeklyRun) return;
+    const res = await fetch(`${WEB_INTERNAL_URL}/api/now-playing`, {
+      signal: AbortSignal.timeout(400), cache: 'no-store',
+    });
+    if (!res.ok) return;
+    const state = await res.json() as { nowPlaying?: { id?: string }; pendingQuestions?: number };
+    if (!state.nowPlaying?.id || state.pendingQuestions !== 0) return;
+    if ((await readdir(QUESTIONS_DIR)).some(f => f.endsWith('.json'))) return;
+    return request.run;
+  } catch (err: any) {
+    if (err?.code !== 'ENOENT') console.warn('[producer] early talk unavailable', err?.message);
+  }
+}
+
+async function yieldRoutineBuild(requireEarlyTalk = false): Promise<boolean> {
   const started = performance.now();
   let active = '';
   try {
     while (performance.now() - started < 60_000) {
-      const signal = await readFile(weeklySignal, 'utf8');
-      const match = /^([a-f0-9]{32}) (\d{13})$/.exec(signal.trim());
-      if (!match) break;
-      const [, run, stamp] = match;
-      const age = Date.now() - Number(stamp);
-      if (age < 0 || age >= 12_000 || (active ? run !== active : run === lastWeeklyRun)) break;
+      const request = await weeklyRequest();
+      if (!request) break;
+      const { run, stamp } = request;
+      if (requireEarlyTalk && earlyTalkRun !== run) break;
+      if (active ? run !== active : run === lastWeeklyRun) break;
 
       const remaining = Math.floor(60_000 - (performance.now() - started));
       if (remaining <= 0) break;
@@ -219,7 +247,7 @@ async function yieldRoutineBuild(): Promise<boolean> {
       if (typeof lead !== 'number' || typeof priority !== 'number' ||
           !Number.isFinite(lead - priority) || priority < 4 || lead - priority < 180) break;
       if ((await readdir(QUESTIONS_DIR)).some(f => f.endsWith('.json'))) break;
-      const wait = Math.min(500, 60_000 - (performance.now() - started), Number(stamp) + 12_000 - Date.now());
+      const wait = Math.min(500, 60_000 - (performance.now() - started), stamp + 12_000 - Date.now());
       if (wait <= 0) break;
       if (!active) {
         lastWeeklyRun = active = run;
@@ -4455,12 +4483,18 @@ async function main() {
       }
 
       const queuedTalks = await listQueuedTalks();
-      if (queuedTalks < TARGET_QUEUED_TALKS) {
+      const earlyRun = await earlyTalkRequest(studio, TARGET_QUEUED_TALKS, queuedTalks);
+      if (queuedTalks < TARGET_QUEUED_TALKS || earlyRun) {
         // 0b. Top-of-the-Hour Station ID + Live Atlanta Weather + Event Countdowns (using exact live queue lead time!)
         const liveLeadMin = await estimateLeadMinutes(false);
         stationIdDeps.timeOffsetMin = liveLeadMin;
         takeoverDeps.timeOffsetMin = liveLeadMin;
         if (stationIdScheduler.isDue(liveLeadMin)) {
+          // Keep the station ID in its original slot. No early talk ahead of it.
+          if (earlyRun) {
+            await Bun.sleep(500);
+            continue;
+          }
           try {
             seq += 1;
             await saveSeq(seq);
@@ -4482,7 +4516,14 @@ async function main() {
           }
         }
 
-        if (await yieldRoutineBuild()) continue;
+        if (earlyRun) {
+          if (await drainListenerQuestions() || await listQueuedTalks() !== 3) continue;
+          if ((await weeklyRequest().catch(() => undefined))?.run !== earlyRun) continue;
+          // Claim before rendering. A failed render must not keep requesting
+          // extra work, and an in-flight segment should finish normally.
+          earlyTalkRun = earlyRun;
+          console.log('[producer] weekly test preparing one fourth talk, normal target remains three');
+        } else if (await yieldRoutineBuild(studio && TARGET_QUEUED_TALKS === 3)) continue;
 
         // 1. ACTIVE SEASON ENGINE (Season 3 NIX-DEEP 1 Submarine or Season 2 STATION NIX-1 Orbital)
         const subSeason3 = isNixDeepSeason3Enabled();
