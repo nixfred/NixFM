@@ -191,7 +191,7 @@ const LEXICON_RULES: Array<[RegExp, string]> = SORTED_LEXICON_ENTRIES.map((entry
   entry.spoken,
 ]);
 
-// Dedicated lexicon pass for ElevenLabs v4 (Fred Nix's cloned voice): uses natural
+// Neural lexicon shared by ElevenLabs and all Hex voices. Uses natural
 // `elevenLabsSpoken` overrides when provided (skipping identity entries so ElevenLabs keeps
 // fluent native pronunciation for world cities while STILL fixing genuine traps like
 // Omarchy -> omartchi, Circular Quay -> Circular Key, Oia -> Eeya, USA -> U S A, etc.).
@@ -1155,10 +1155,20 @@ export function pronounceNixForSpeech(text: string): string {
     .replace(/\bnix\b/gi, 'Nicks');
 }
 
+// The shared lexicon (including spoken URLs) emits "omartchi". The DJ scripts
+// also use "Omachee" and "Oh-MAH-chee". Keep Infomarchy and Sonomarchy intact.
+function pronounceFredOmarchy(text: string): string {
+  return text.replace(/\b(?:omarchy|omartchi|omachee|oh-mah-chee)\b/gi, 'Oh-ma-che');
+}
+
+export function pronounceFredDjScript(text: string): string {
+  return pronounceNixForSpeech(pronounceFredOmarchy(text));
+}
+
 export function prepareForTts(
   raw: string,
   voice = '',
-  opts: { preserveLive?: boolean } = {},
+  opts: { preserveLive?: boolean; neuralLexicon?: boolean } = {},
 ): string {
   let text = stripStageDirections(scrubNonLatinForSpeech(sanitizeStaleVersions(stripMarkdownLinks(raw))))
     .replace(/```[\s\S]*?```/g, ' ')
@@ -1216,16 +1226,18 @@ export function prepareForTts(
   // Normalize stray ALL-CAPS words (CARO, JANE, VOLT, SLAM) before lexicon pass
   text = normalizeAllCapsForTts(text);
 
-  const isElevenLabs = String(voice).toLowerCase() === 'fred_elevenlabs';
-  const activeCorrections = isElevenLabs ? ELEVENLABS_CORRECTIONS : CORRECTIONS;
+  const isFred = /^(?:fred_elevenlabs|fred)$/i.test(String(voice).trim());
+  const neuralLexicon = opts.neuralLexicon ?? isFred;
+  const activeCorrections = neuralLexicon ? ELEVENLABS_CORRECTIONS : CORRECTIONS;
   for (const [re, rep] of activeCorrections) {
     text = text.replace(re, rep);
   }
-  text = expandUnknownCodeIdentifiers(text, isElevenLabs);
+  text = expandUnknownCodeIdentifiers(text, neuralLexicon);
+  if (isFred) text = pronounceFredOmarchy(text);
   if (studioHits.length > 0) {
     text = text.replace(/\uE000(\d+)\uE001/g, (_, idxStr: string) => studioHits[Number(idxStr)] ?? '');
   }
-  const keepLive = opts.preserveLive !== undefined ? Boolean(opts.preserveLive) : isElevenLabs;
+  const keepLive = opts.preserveLive ?? isFred;
   if (!keepLive) {
     text = fixLiveHomograph(text);
   }

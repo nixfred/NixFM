@@ -3,6 +3,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  HEX_TTS_VOICE_SET,
   isHexTtsCircuitOpen,
   isHexTtsEnabled,
   isHexTtsVoice,
@@ -43,11 +44,20 @@ describe('hex-tts local GPU Qwen3-TTS routing & batching', () => {
     expect(isHexTtsEnabled({ HEX_TTS_ENABLED: '0' })).toBe(false);
   });
 
+  test('only Nixfred gets Oh-ma-che across Hex voice aliases', () => {
+    for (const voice of HEX_TTS_VOICE_SET) {
+      const name = ['fred', 'fred_elevenlabs'].includes(voice) ? 'Oh-ma-che' : 'omartchi';
+      expect(prepareTextForHexTts("OMARCHY, omarchy's SS Omarchy!", voice)).toBe(
+        `${name}, ${name}'s S S ${name}!`,
+      );
+    }
+  });
+
   test('prepares clean neural pronunciation and enforces Fred zero-profanity + first-person', () => {
     const fredLine = prepareTextForHexTts('Fred thinks this damn WiFi on the SS Omarchy is awesome on NIX/FM!', 'fred_elevenlabs');
     expect(fredLine.toLowerCase()).not.toContain('damn');
     expect(fredLine).toContain('I think');
-    expect(fredLine.toLowerCase()).toContain('omartchi');
+    expect(fredLine).toContain('S S Oh-ma-che');
     expect(fredLine).toContain('Wi-Fi');
     expect(fredLine).toContain('Nicks F M');
 
@@ -107,7 +117,7 @@ describe('hex-tts local GPU Qwen3-TTS routing & batching', () => {
 
     // 1. Single /speak
     const singleOut = join(dir, 'single.wav');
-    const singleDur = await synthesizeHexTtsTurn('Hello NIX/FM!', 'am_eric', singleOut, {
+    const singleDur = await synthesizeHexTtsTurn('Hello Omarchy on NIX/FM!', 'fred', singleOut, {
       url,
       probeDuration: async () => 3.25,
     });
@@ -120,14 +130,18 @@ describe('hex-tts local GPU Qwen3-TTS routing & batching', () => {
     const out2 = join(dir, 't2.wav');
     const map = await synthesizeHexTtsBatch(
       [
-        { text: 'Welcome aboard!', voice: 'stuart_bell', outWav: out0 },
+        { text: 'Welcome aboard the SS Omarchy!', voice: 'stuart_bell', outWav: out0 },
         { text: 'Local guest line!', voice: 'cruise_tokyo_f', outWav: out1 },
-        { text: "I'm Fred Nix, live on NIX/FM!", voice: 'fred_elevenlabs', outWav: out2 },
+        { text: "I'm Fred Nix, live on NIX/FM with Omarchy!", voice: 'fred_elevenlabs', outWav: out2 },
       ],
       { url },
     );
     expect(batchRequests).toBe(1);
-    expect(spoken).toEqual(['Hello Nicks F M!', 'Welcome aboard!', "I'm Fred Nicks, on the air with Nicks F M!"]);
+    expect(spoken).toEqual([
+      'Hello Oh-ma-che on Nicks F M!',
+      'Welcome aboard the S S omartchi!',
+      "I'm Fred Nicks, on the air with Nicks F M with Oh-ma-che!",
+    ]);
     expect(map.get(0)).toBe(4.5);
     expect(map.has(1)).toBe(false);
     expect(map.get(2)).toBe(5.5);

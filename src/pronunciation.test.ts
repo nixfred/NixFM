@@ -6,6 +6,7 @@ import {
   cleanDisplay,
   listStudioPronunciationOverrides,
   prepareForTts,
+  pronounceFredDjScript,
   pronounceNixForSpeech,
   resetStudioOverrideCache,
   saveStudioPronunciationOverride,
@@ -247,6 +248,9 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
       const updated = saveStudioPronunciationOverride(dir, 'zellij', 'zel ledge');
       expect(updated.totalOverrides).toBe(1);
       expect(prepareForTts('Open ZELLIJ now.', 'am_eric')).toBe('Open zel ledge now.');
+
+      saveStudioPronunciationOverride(dir, 'Omarchy', 'Omachee');
+      expect(prepareForTts('Omarchy!', 'fred_elevenlabs')).toBe('Omachee!');
     } finally {
       if (prevDir === undefined) delete process.env.NIXFM_STATE_DIR;
       else process.env.NIXFM_STATE_DIR = prevDir;
@@ -440,15 +444,25 @@ describe('Broadcast "live" homograph elimination across all voices including Lar
     expect(pronounceNixForSpeech('NixStation, NixDeep and NixNet')).toBe('Nicks Station, Nicks Deep and Nicks Net');
   });
 
+  test('Nixfred says Oh-ma-che in words and URLs without changing captions or related names', () => {
+    const line = 'Omarchy, Infomarchy and Sonomarchy at omarchy.nixfred.com!';
+    expect(cleanDisplay(line)).toBe(line);
+    expect(prepareForTts(line, 'fred_elevenlabs')).toBe(
+      'Oh-ma-che, infomartchi and sonomartchi at Oh-ma-che dot Nicks fred dot com!',
+    );
+  });
+
   test('Channel 2 voice input retains performance cues and leaves captions alone', () => {
-    expect(pronounceNixForSpeech("[excited] I'm nixfred on NIX F M!")).toBe("[excited] I'm Nicks Fred on Nicks F M!");
-    expect(pronounceNixForSpeech('radio dot nixfred dot com')).toBe('Nicks F M dot com');
+    expect(pronounceFredDjScript("[excited] I'm nixfred on NIX F M!")).toBe("[excited] I'm Nicks Fred on Nicks F M!");
+    expect(pronounceFredDjScript('radio dot nixfred dot com')).toBe('Nicks F M dot com');
+    expect(pronounceFredDjScript('Omarchy, Omachee, Oh-MAH-chee!')).toBe('Oh-ma-che, Oh-ma-che, Oh-ma-che!');
     for (const file of ['omarchy-ch2-scripts.json', 'omarchy-ch2-bsides-scripts.json']) {
       const data = JSON.parse(readFileSync(join(import.meta.dir, '../data', file), 'utf8'));
       for (const part of [data.opener, ...data.sweepers, ...data.tracks]) {
-        const spoken = pronounceNixForSpeech(part.ttsText);
+        const spoken = pronounceFredDjScript(part.ttsText);
         expect(spoken).not.toMatch(/\bnix(?:fred|fm)?\b/i);
-        expect(pronounceNixForSpeech(spoken)).toBe(spoken);
+        expect(spoken).not.toMatch(/\b(?:omarchy|omachee|oh-mah-chee)\b/i);
+        expect(pronounceFredDjScript(spoken)).toBe(spoken);
         expect(spoken.match(/\[[^\]]+\]/g)).toEqual(part.ttsText.match(/\[[^\]]+\]/g));
       }
     }

@@ -49,8 +49,8 @@ describe('Fred Nix Permanent Every-3-Segments ElevenLabs v4 Voice & All-200 Ship
     expect(isOmarchyCruiseAll200Mode({ OMARCHY_CRUISE_ALL_200: '0' })).toBe(false);
 
     const fredSpoken = prepareTextForFredElevenLabs('Live from the Omarchy Cruise aboard the SS Omarchy!');
-    expect(fredSpoken).toContain('Live from the omartchi Cruise');
-    expect(fredSpoken).toContain('S S omartchi');
+    expect(fredSpoken).toContain('Live from the Oh-ma-che Cruise');
+    expect(fredSpoken).toContain('S S Oh-ma-che');
 
     // PocketTTS voices still rewrite "Live from" -> "on the air from" to avoid /lɪv/ drift!
     const pocketSpoken = prepareForTts('Live from the Omarchy Cruise aboard the SS Omarchy!', 'jean');

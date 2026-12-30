@@ -75,7 +75,7 @@ if [[ "${1:-}" == "--web-only" || "${1:-}" == "--public-only" || "${1:-}" == "--
   elif [[ "$1" == "--speech-only" ]]; then
     # The producer imports the speech rules at startup. Only the web preview
     # and producer need to reload. Never run the paid media builders here.
-    speech=(src/{pronunciation,hex-tts,nix-station-premiere,server}.ts scripts/build-omarchy-{ch2,bsides}.ts)
+    speech=(src/{pronunciation,hex-tts,fred-voice,nix-station-premiere,server}.ts scripts/build-omarchy-{ch2,bsides}.ts)
     (
       cd "${ROOT_DIR}"
       for file in "${speech[@]}"; do bun build --no-bundle "$file" >/dev/null; done

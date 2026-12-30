@@ -306,7 +306,7 @@ export function isQuestionAddressedToFred(question: string): boolean {
 
 /**
  * Prepare text specifically for Fred's ElevenLabs v4 cloned voice:
- * Applies NIX/FM tech/brand phonetics (Omarchy -> omartchi, SS Omarchy -> S S omartchi,
+ * Applies NIX/FM tech/brand phonetics (Omarchy -> Oh-ma-che, SS Omarchy -> S S Oh-ma-che,
  * Proxmox, Tailscale, LUFS, etc.) while PRESERVING natural "Live from..." because
  * ElevenLabs v4 pronounces broadcast "Live" accurately from context!
  */
