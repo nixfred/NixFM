@@ -30,12 +30,14 @@ describe('NIX/FM off-peak Colab maintenance batch helpers', () => {
     expect(def.pushVm).toBe(true);
     expect(def.outPath).toContain('nixfm-maint-20261219-0330.html');
 
-    const custom = parseBatchArgs(['--segments', '999', '--local', '--dry-run', '--model', 'colab-coder-max']);
+    const custom = parseBatchArgs(['--segments', '999', '--local', '--dry-run', '--backend', 'hex', '--model', 'gemma4:26b-a4b-it-qat']);
     expect(custom.segments).toBe(300);
     expect(custom.localMode).toBe(true);
     expect(custom.pushVm).toBe(false);
     expect(custom.dryRun).toBe(true);
-    expect(custom.model).toBe('colab-coder-max');
+    expect(custom.backend).toBe('hex');
+    expect(custom.model).toBe('gemma4:26b-a4b-it-qat');
+    expect(() => parseBatchArgs(['--backend', 'invalid'])).toThrow();
   });
 
   test('replay fixes the UTC cutoff without changing ordinary scheduled runs', () => {
@@ -319,16 +321,51 @@ describe('NIX/FM off-peak Colab maintenance batch helpers', () => {
     expect(html).toContain('real talk');
   });
 
-  test('the scheduled service uses the L4-first radio route without a CLI override', async () => {
+  test('the scheduled service uses yield-gated local hex with zero Colab URLs or models', async () => {
     const unit = await Bun.file(new URL('../deploy/maint/nixfm-maint-batch.service', import.meta.url)).text();
-    expect(unit.match(/^Environment=NIXFM_MAINT_LLM_MODEL=.*$/gm)).toEqual([
-      'Environment=NIXFM_MAINT_LLM_MODEL=colab-radio-maint',
-    ]);
+    expect(unit).toContain('Environment=NIXFM_MAINT_BACKEND=hex');
+    expect(unit).toContain('Environment=NIXFM_MAINT_HEX_URL=http://10.0.0.201:11439');
+    expect(unit).toContain('Environment=NIXFM_MAINT_HEX_MODEL=gemma4:26b-a4b-it-qat');
+    expect(unit).toContain('Environment=NIXFM_STATION_URL=http://127.0.0.1:7700');
+    expect(unit).not.toMatch(/10\.0\.0\.87|11437|colab-/i);
     expect(unit).not.toMatch(/^ExecStart=.*--model/m);
     expect(unit).toMatch(/^ExecStart=.*maint-batch\.ts --local --segments 160$/m);
     expect(unit).toContain('StateDirectory=nixfm-reviews');
     expect(unit).toContain('Environment=NIXFM_MAINT_CPU_DIR=/opt/nixfm/maint-cpu');
     expect(unit).not.toMatch(/\/home\/pi\/nas|--ssh/);
+
+    const hexHtml = renderMaintDossierHtml({
+      generatedAt: '2026-12-31T05:35:00Z',
+      source: 'local',
+      segmentsAnalyzed: 80,
+      telemetry: computeTelemetrySummary({
+        requestedModel: 'gemma4:26b-a4b-it-qat',
+        prepLocalMs: 900,
+        totalColabWallMs: 62_000,
+        cuBefore: 0,
+        cuAfter: 0,
+        stopResult: { ok: true, stopped: false, reason: 'local-hex-resident' },
+        calls: [{
+          step: 'semantic-cliches',
+          ok: true,
+          gpuTier: 'hex-local',
+          resolvedModel: 'gemma4:26b-a4b-it-qat',
+          coldStart: false,
+          warmMs: 0,
+          prefillMs: 4200,
+          ttftMs: 4200,
+          decodeMs: 12000,
+          elapsedMs: 16200,
+          rateCuHr: 0,
+          tokPerSec: 42.1,
+        }],
+      }),
+      findings: { semanticCliches: [], factAndLoreFlags: [], pronunciationSuggestions: [], deckAndArchiveQa: [] },
+    });
+    expect(hexHtml).toContain('Local Hex Maintenance Dossier');
+    expect(hexHtml).toContain('hex · 0 CU');
+    expect(hexHtml).toContain('local hex resident GPU ($0)');
+    expect(hexHtml).not.toMatch(/[—–]/);
   });
 
   test('station backup units require a live NAS while the activity feed stays independent', async () => {

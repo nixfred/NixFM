@@ -1,19 +1,19 @@
 #!/usr/bin/env bun
 /**
- * NIX/FM Off-Peak Maintenance Batch & Colab Grunt Dossier Builder
+ * NIX/FM Off-Peak Maintenance Batch & Grunt Dossier Builder
  *
  * Designed strictly for offline/off-peak maintenance (03:30 ET & 15:30 ET, plus manual runs).
- * Live on-air generation stays untouched on hex (OLLAMA_URL=10.0.0.201:11439).
  *
- * Lifecycle:
+ * Default backend (`hex`):
  *   1. Stage ALL transcripts, gimmick deck, fact-check stats, Ch2/archive metadata, and
- *      uncovered pronunciation tokens locally FIRST (0.00 CU/hr while prepping).
- *   2. Wake Core's shared Colab proxy (http://10.0.0.87:11437/v1) once, drain all grunt
- *      passes sequentially (stream:true, uniform 65k ctx, x-nixnet-caller: nixfm-maint).
- *   3. Call POST /colab/stop?only_if_unowned=1 immediately in `finally` when finished.
- *   4. When a CPU runtime is configured, finish refused reviews locally after release.
- *   5. Measure and persist full phase timings + CU burn + efficiencyPct into a compact
- *      JSON + dark HTML Grunt Dossier for Neon to review and fix surgically.
+ *      uncovered pronunciation tokens locally FIRST.
+ *   2. Gate EACH review pass on local `hex` (already-resident `gemma4:26b-a4b-it-qat`,
+ *      zero VRAM swaps, zero num_ctx override) ONLY when nixfm-producer has >= 180s of
+ *      buffered audio, zero pending listener Q&As, and is not actively scripting.
+ *   3. Fall back to local CPU (`NIXFM_MAINT_CPU_DIR`) if hex is unavailable or busy past
+ *      the yield budget, never touching Google Colab.
+ *   4. Google Colab (`NIXFM_MAINT_BACKEND=colab` / `--backend colab`) is strictly opt-in
+ *      so Colab quota/sessions remain 100% free for Colab Factory.
  */
 
 import { createHash } from 'node:crypto';
@@ -22,12 +22,15 @@ import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import {
   chatMaintLlm,
+  checkHexMaintSlot,
   checkMaintColabStatus,
   getMaintColabUsage,
   getMaintLlmConfig,
   SHARED_COLAB_TIERS,
   stationHasHeadroom,
   stopMaintColabIfUnowned,
+  type HexMaintSlotStatus,
+  type MaintBackend,
   type MaintColabStatus,
   type MaintColabStopResult,
   type MaintLlmResult,
@@ -41,6 +44,7 @@ export interface MaintBatchOpts {
   dryRun: boolean;
   keepWarm: boolean;
   waitSec: number;
+  backend?: MaintBackend;
   model?: string;
   asOf?: string;
   manualReview?: string;
@@ -132,7 +136,7 @@ export function parseBatchArgs(argv: string[], now = new Date()): MaintBatchOpts
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     // A malformed manual import must never fall through to a billable run.
-    if (['--segments', '--wait-sec', '--ssh', '--model', '--out'].includes(a!) &&
+    if (['--segments', '--wait-sec', '--ssh', '--model', '--out', '--backend'].includes(a!) &&
         (!argv[i + 1] || argv[i + 1]!.startsWith('--'))) throw new Error('Missing value for ' + a);
     if (a === '--local') {
       opts.localMode = true;
@@ -140,7 +144,13 @@ export function parseBatchArgs(argv: string[], now = new Date()): MaintBatchOpts
     } else if (a === '--dry-run') opts.dryRun = true;
     else if (a === '--keep-warm') opts.keepWarm = true;
     else if (a === '--no-push-vm') opts.pushVm = false;
-    else if (a === '--wait-sec' && argv[i + 1]) {
+    else if (a === '--backend' && argv[i + 1]) {
+      const b = argv[++i]!.trim().toLowerCase();
+      if (b !== 'hex' && b !== 'cpu' && b !== 'colab') {
+        throw new Error('Expected --backend hex|cpu|colab');
+      }
+      opts.backend = b;
+    } else if (a === '--wait-sec' && argv[i + 1]) {
       opts.waitSec = Math.max(0, Math.min(1800, Number(argv[++i]) || 0));
     } else if (a === '--manual-review') {
       const path = argv[++i];
@@ -598,6 +608,7 @@ export async function runReviewWithWarmRetry(
     prompt: string;
     maxTokens: number;
     temperature?: number;
+    env?: Record<string, string | undefined>;
   },
   chatFn: typeof chatMaintLlm = chatMaintLlm,
 ): Promise<{ result: MaintLlmResult; review: ReturnType<typeof readReview>; retried: boolean }> {
@@ -675,7 +686,18 @@ export function renderMaintDossierHtml(dossier: Record<string, any>): string {
   const cpu = dossier.cpuReview as CpuReview | undefined;
   const checks = manual?.checks ?? reviewChecks(tel.calls, cpu);
   const outcome = reviewOutcome(checks);
-  const label = manual ? 'Manual' : !cpu ? 'Colab' : tel.calls.some(c => c.ok) ? 'Colab + CPU' : 'Local CPU';
+  const isHex =
+    tel.gpuTier === 'hex-local' ||
+    tel.stopResult?.reason === 'local-hex-resident' ||
+    tel.calls.some((c) => c.gpuTier === 'hex-local');
+  const gpuName = isHex ? 'Local Hex' : 'Colab';
+  const label = manual
+    ? 'Manual'
+    : !cpu
+      ? gpuName
+      : tel.calls.some((c) => c.ok)
+        ? `${isHex ? 'Hex' : 'Colab'} + CPU`
+        : 'Local CPU';
   const empty = (step: string) => {
     const call = checks.find(c => c.step === step);
     return '<p class="sub">' + (!call ? 'Not requested.' : call.ok ? 'None flagged.' : 'Review unavailable.') + '</p>';
@@ -721,7 +743,7 @@ export function renderMaintDossierHtml(dossier: Record<string, any>): string {
       <p>${esc(outcome.summary)}</p>
       <div class="meta">Generated ${esc(dossier.generatedAt)} | Source ${esc(dossier.source)} (${esc(dossier.segmentsAnalyzed)} segs) | ${manual ? 'Through ' + esc(dossier.transcriptWindow.asOf) : 'Stop: ' + esc(tel.stopResult?.reason || 'n/a')}</div>
     </div>
-    <div class="val" style="color:var(--mint)">${manual ? '0 CU' : cpu ? (tel.cuBurned == null ? 'CU unavailable' : esc(tel.cuBurned) + ' CU') : esc(tel.gpuTier)}</div>
+    <div class="val" style="color:var(--mint)">${manual ? '0 CU' : cpu ? (tel.cuBurned == null ? 'CU unavailable' : esc(tel.cuBurned) + ' CU') : isHex ? 'hex · 0 CU' : esc(tel.gpuTier)}</div>
   </header>
 
   ${manual ? `<section class="card">
@@ -735,17 +757,17 @@ export function renderMaintDossierHtml(dossier: Record<string, any>): string {
     <p class="sub">Local findings need human review. Proposals withheld after checking source material · ${esc(cpu.withheld ?? 0)}</p>
     <table><thead><tr><th>Review</th><th>Processor</th><th>Elapsed</th><th>Outcome</th></tr></thead>
     <tbody>${[...tel.calls, ...cpu.checks].map(c =>
-      `<tr><td class="mono">${esc(c.step)}</td><td>${'gpuTier' in c ? esc(c.gpuTier || 'Colab') : 'Local CPU'}</td><td>${(c.elapsedMs / 1000).toFixed(1)}s</td><td style="color:var(${c.ok ? '--mint' : '--amber'})">${c.ok ? 'Completed' : isColabCapacityError(c.error) ? 'GPU unavailable (HTTP 503)' : esc(c.error)}</td></tr>`
+      `<tr><td class="mono">${esc(c.step)}</td><td>${'gpuTier' in c ? esc(c.gpuTier || gpuName) : 'Local CPU'}</td><td>${(c.elapsedMs / 1000).toFixed(1)}s</td><td style="color:var(${c.ok ? '--mint' : '--amber'})">${c.ok ? 'Completed' : isColabCapacityError(c.error) ? 'GPU unavailable (HTTP 503)' : esc(c.error)}</td></tr>`
     ).join('')}</tbody></table>
   </section>` : `<section class="grid4">
     <div class="card"><h2>Model &amp; Speed</h2><div class="val">${esc(tel.avgTokPerSec ?? '?')} tok/s</div><div class="sub">${esc(tel.resolvedModel)} | cold=${esc(tel.coldStart)}</div></div>
     <div class="card"><h2>Load vs Work</h2><div class="val">${esc(tel.efficiencyPct)}% eff</div><div class="sub">warm=${esc((tel.warmMs / 1000).toFixed(1))}s | prefill=${esc((tel.totalPrefillMs / 1000).toFixed(1))}s | decode=${esc((tel.totalDecodeMs / 1000).toFixed(1))}s | wall=${esc((tel.totalColabWallMs / 1000).toFixed(1))}s</div></div>
-    <div class="card"><h2>Compute Units</h2><div class="val">${esc(tel.cuBurned ?? tel.estCuBurn)} CU</div><div class="sub">before=${esc(tel.cuBefore)} after=${esc(tel.cuAfter)} (est=${esc(tel.estCuBurn)})</div></div>
+    <div class="card"><h2>Compute Units</h2><div class="val">${isHex ? '0 CU' : esc(tel.cuBurned ?? tel.estCuBurn) + ' CU'}</div><div class="sub">${isHex ? 'local hex resident GPU ($0)' : 'before=' + esc(tel.cuBefore) + ' after=' + esc(tel.cuAfter) + ' (est=' + esc(tel.estCuBurn) + ')'}</div></div>
     <div class="card"><h2>Findings For Neon</h2><div class="val">${esc(cliches.length + facts.length + pron.length + deckQa.length)}</div><div class="sub">cliches=${esc(cliches.length)} facts=${esc(facts.length)} pron=${esc(pron.length)} qa=${esc(deckQa.length)}</div></div>
   </section>
 
   <section class="card">
-    <h2>Colab Phase Timing &amp; Load Measurement Log</h2>
+    <h2>${gpuName} Phase Timing &amp; Load Measurement Log</h2>
     <table><thead><tr><th>Step</th><th>GPU / Model</th><th>Warm</th><th>Prefill</th><th>Decode</th><th>Elapsed</th><th>Speed</th><th>Status</th></tr></thead><tbody>
       ${tel.calls.map((c) => `<tr><td class="mono">${esc(c.step)}</td><td class="mono">${esc(c.gpuTier)} / ${esc(c.resolvedModel)}</td><td class="mono">${esc((c.warmMs / 1000).toFixed(1))}s</td><td class="mono">${esc((c.prefillMs / 1000).toFixed(1))}s</td><td class="mono">${esc((c.decodeMs / 1000).toFixed(1))}s</td><td class="mono">${esc((c.elapsedMs / 1000).toFixed(1))}s</td><td class="mono">${esc(c.tokPerSec ?? '-')}</td><td class="mono">${c.ok ? 'OK' : esc(c.error)}</td></tr>`).join('')}
     </tbody></table>
@@ -823,6 +845,38 @@ async function waitForColabSlot(opts: {
   return st;
 }
 
+async function waitForHexMaintSlot(opts: {
+  model: string;
+  stationUrl: string;
+  pipelinePath?: string;
+  maxWaitSec: number;
+  pollMs?: number;
+  env?: Record<string, string | undefined>;
+  checkFn?: typeof checkHexMaintSlot;
+}): Promise<HexMaintSlotStatus> {
+  const check = opts.checkFn ?? checkHexMaintSlot;
+  const deadline = Date.now() + opts.maxWaitSec * 1000;
+  let st = await check({
+    model: opts.model,
+    stationUrl: opts.stationUrl,
+    pipelinePath: opts.pipelinePath,
+    env: opts.env,
+  });
+  while (!st.safe) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) return st;
+    console.log(`[maint-batch] Yielding hex slot (${st.reason}); retrying in ${Math.min(Math.ceil(remaining / 1000), Math.ceil((opts.pollMs ?? 10_000) / 1000))}s...`);
+    await new Promise((r) => setTimeout(r, Math.min(remaining, opts.pollMs ?? 10_000)));
+    st = await check({
+      model: opts.model,
+      stationUrl: opts.stationUrl,
+      pipelinePath: opts.pipelinePath,
+      env: opts.env,
+    });
+  }
+  return st;
+}
+
 type ReviewStep = keyof typeof sections;
 interface ReviewJob {
   step: ReviewStep;
@@ -836,14 +890,26 @@ interface ReviewJob {
 }
 
 // Pack the inputs just once. A late refusal cannot move the transcript window.
-export function reviewJobs(bundle: StagedMaintBundle): ReviewJob[] {
+// When running on resident 32k-context hex, trim prompt budgets slightly so each pass
+// finishes in ~20-40s with wide context headroom and never monopolizes live-air VRAM.
+export function reviewJobs(
+  bundle: StagedMaintBundle,
+  opts?: { maxContextTokens?: number | null },
+): ReviewJob[] {
   const { segments, pronunciationSummary: pron } = bundle;
   if (!segments.length) throw new Error('No talk segments to review');
+  const tightCtx = typeof opts?.maxContextTokens === 'number' && opts.maxContextTokens <= 32_768;
   const p1 = packSegmentsWithinBudget(segments, {
-    maxSegments: 80, maxChars: 72_000, maxLines: 14, maxLineChars: 210,
+    maxSegments: tightCtx ? 60 : 80,
+    maxChars: tightCtx ? 54_000 : 72_000,
+    maxLines: 14,
+    maxLineChars: 210,
   });
   const p2 = packSegmentsWithinBudget(segments, {
-    maxSegments: 36, maxChars: 48_000, maxLines: 12, maxLineChars: 210,
+    maxSegments: tightCtx ? 30 : 36,
+    maxChars: tightCtx ? 40_000 : 48_000,
+    maxLines: 12,
+    maxLineChars: 210,
   });
   const fixes = bundle.factCheckSummary.recentFixes;
   const jobs: ReviewJob[] = [
@@ -1045,14 +1111,193 @@ async function runMaintBatch() {
       telemetry: { calls: [], cuBurned: 0, gpuTier: null, stopResult: null },
     });
   }
-  const cfg = getMaintLlmConfig(opts.model ? { ...process.env, NIXFM_MAINT_LLM_MODEL: opts.model } : process.env);
+  const runEnv: Record<string, string | undefined> = {
+    ...process.env,
+    ...(opts.backend ? { NIXFM_MAINT_BACKEND: opts.backend } : {}),
+    ...(opts.model
+      ? (opts.backend === 'colab' || (!opts.backend && process.env.NIXFM_MAINT_BACKEND?.toLowerCase() === 'colab'))
+        ? { NIXFM_MAINT_LLM_MODEL: opts.model }
+        : { NIXFM_MAINT_HEX_MODEL: opts.model }
+      : {}),
+  };
+  const cfg = getMaintLlmConfig(runEnv);
   const tPrep0 = Date.now();
+  const cpuDir = runEnv.NIXFM_MAINT_CPU_DIR?.trim();
 
-  console.log(`[maint-batch] Staging <=${opts.segments} segments + state locally (0.00 CU/hr)...`);
+  if (cfg.backend === 'cpu') {
+    console.log(`[maint-batch] Staging <=${opts.segments} segments + state locally (backend=cpu, 0 Colab calls)...`);
+    const bundle = await stageMaintBundle(opts);
+    const prepLocalMs = Date.now() - tPrep0;
+    console.log(`[maint-batch] Staged ${bundle.segmentCount} segments in ${(prepLocalMs / 1000).toFixed(1)}s | backend=cpu`);
+    if (opts.dryRun) {
+      console.log(JSON.stringify({ dryRun: true, backend: 'cpu', prepLocalMs, cpuDir: cpuDir || null, segmentCount: bundle.segmentCount }, null, 2));
+      return;
+    }
+    if (!cpuDir) throw new Error('NIXFM_MAINT_CPU_DIR is required for --backend cpu');
+    const jobs = reviewJobs(bundle);
+    const findings: Record<string, unknown[]> = {
+      semanticCliches: [], factAndLoreFlags: [], deckAndArchiveQa: [], pronunciationSuggestions: [],
+    };
+    const cpuReview = await completeOnCpu(jobs, [], findings, 'Local CPU mode (Colab disabled)', cpuDir, tPrep0 + 28 * 60_000);
+    const telemetry = computeTelemetrySummary({
+      requestedModel: cpuReview.model,
+      prepLocalMs,
+      waitedForSlotMs: 0,
+      totalColabWallMs: 0,
+      cuBefore: 0,
+      cuAfter: 0,
+      stopResult: { ok: true, stopped: false, reason: 'local-cpu-only' },
+      calls: [],
+    });
+    return publishDossier(opts, bundle, { ...reviewOutcome(cpuReview.checks), telemetry, findings, cpuReview });
+  }
+
+  if (cfg.backend === 'hex') {
+    const stateDir = runEnv.NIXFM_STATE_DIR || '/var/lib/nixfm';
+    const stationUrl = (
+      runEnv.NIXFM_STATION_URL ||
+      (opts.localMode ? 'http://127.0.0.1:7700' : 'http://10.0.0.46:7700')
+    ).trim();
+    const pipelinePath = opts.localMode ? join(stateDir, 'studio-pipeline.json') : undefined;
+
+    console.log(`[maint-batch] Staging <=${opts.segments} segments + state locally (backend=hex, 0 Colab calls)...`);
+    const [bundle, hexSlotBefore] = await Promise.all([
+      stageMaintBundle(opts),
+      checkHexMaintSlot({ model: cfg.model, stationUrl, pipelinePath, env: runEnv }),
+    ]);
+    const prepLocalMs = Date.now() - tPrep0;
+    console.log(
+      `[maint-batch] Staged ${bundle.segmentCount} segments in ${(prepLocalMs / 1000).toFixed(1)}s | hex resident=${hexSlotBefore.resident} (${hexSlotBefore.residentModel ?? 'none'}, ctx=${hexSlotBefore.contextLength ?? '?'}) queued=${hexSlotBefore.queuedAudioSec ?? '?'}s safe=${hexSlotBefore.safe}`,
+    );
+
+    if (opts.dryRun) {
+      console.log(
+        JSON.stringify(
+          {
+            dryRun: true,
+            backend: 'hex',
+            prepLocalMs,
+            proxy: cfg,
+            hexSlot: hexSlotBefore,
+            stagedSummary: {
+              segmentCount: bundle.segmentCount,
+              gimmickSummary: bundle.gimmickSummary,
+              ch2AndArchiveSummary: bundle.ch2AndArchiveSummary,
+              minedCaps: bundle.pronunciationSummary.minedCaps.length,
+              minedMixed: bundle.pronunciationSummary.minedMixed.length,
+            },
+          },
+          null,
+          2,
+        ),
+      );
+      return;
+    }
+
+    const jobs = reviewJobs(bundle, { maxContextTokens: hexSlotBefore.contextLength ?? 32_768 });
+    const calls: CallTimingRecord[] = [];
+    const findings: Record<string, unknown[]> = {
+      semanticCliches: [], factAndLoreFlags: [], deckAndArchiveQa: [], pronunciationSuggestions: [],
+    };
+    const recordHex = (
+      step: keyof typeof sections,
+      res: MaintLlmResult,
+      chars: number,
+      precomputed?: ReturnType<typeof readReview>,
+    ): CallTimingRecord => {
+      const review = precomputed ?? readReview(step, res);
+      const call = toCallRecord(step, res, chars);
+      if (review.report) {
+        for (const field of sections[step]) findings[field] = review.report[field]!;
+      } else {
+        call.ok = false;
+        call.error = review.error;
+      }
+      calls.push(call);
+      return call;
+    };
+
+    const tWork0 = Date.now();
+    let waitedForSlotMs = 0;
+    let fallbackReason = '';
+    const perPassWaitSec = Math.min(opts.waitSec, 180);
+
+    for (const job of jobs) {
+      if (fallbackReason) continue;
+      const tWaitPass = Date.now();
+      const slot = await waitForHexMaintSlot({
+        model: cfg.model,
+        stationUrl,
+        pipelinePath,
+        maxWaitSec: perPassWaitSec,
+        env: runEnv,
+      });
+      waitedForSlotMs += Date.now() - tWaitPass;
+      if (!slot.safe) {
+        fallbackReason = `Local hex yielded (${slot.reason})`;
+        if (!cpuDir) {
+          calls.push({
+            step: job.step,
+            ok: false,
+            gpuTier: 'hex-local',
+            resolvedModel: cfg.model,
+            coldStart: false,
+            warmMs: 0,
+            prefillMs: 0,
+            ttftMs: 0,
+            decodeMs: 0,
+            elapsedMs: 0,
+            rateCuHr: 0,
+            error: fallbackReason,
+          });
+        }
+        continue;
+      }
+      const { step, prompt, system, maxTokens, temperature } = job;
+      console.log(`[maint-batch] Hex review: ${step} (${prompt.length} chars, queued=${slot.queuedAudioSec ?? '?'}s)`);
+      const run = await runReviewWithWarmRetry(step, {
+        model: cfg.model,
+        prompt,
+        system,
+        maxTokens,
+        temperature,
+        env: runEnv,
+      });
+      const call = recordHex(step, run.result, prompt.length, run.review);
+      if (!call.ok) {
+        fallbackReason = `Local hex review failed on ${step} (${call.error || 'unknown'})`;
+      }
+    }
+
+    const totalWorkWallMs = Date.now() - tWork0;
+    const telemetry = computeTelemetrySummary({
+      requestedModel: cfg.model,
+      prepLocalMs,
+      waitedForSlotMs,
+      totalColabWallMs: totalWorkWallMs,
+      cuBefore: 0,
+      cuAfter: 0,
+      stopResult: { ok: true, stopped: false, reason: 'local-hex-resident' },
+      calls,
+    });
+
+    let cpuReview: CpuReview | undefined;
+    if (cpuDir && fallbackReason) {
+      console.warn(`[maint-batch] ${fallbackReason}. Switching unfinished reviews to local CPU.`);
+      cpuReview = await completeOnCpu(jobs, calls, findings, fallbackReason, cpuDir, tPrep0 + 28 * 60_000);
+    }
+    const checks = reviewChecks(calls, cpuReview);
+    if (checks.length !== jobs.length || !jobs.every(j => checks.some(c => c.step === j.step))) {
+      throw new Error('Missing required review result');
+    }
+    return publishDossier(opts, bundle, { ...reviewOutcome(checks), telemetry, findings, cpuReview });
+  }
+
+  console.log(`[maint-batch] Staging <=${opts.segments} segments + state locally (backend=colab, 0.00 CU/hr)...`);
   const [bundle, statusBefore, usageBefore] = await Promise.all([
     stageMaintBundle(opts),
-    checkMaintColabStatus(),
-    getMaintColabUsage({ refresh: true }),
+    checkMaintColabStatus({ env: runEnv }),
+    getMaintColabUsage({ refresh: true, env: runEnv }),
   ]);
   const prepLocalMs = Date.now() - tPrep0;
   console.log(
@@ -1064,6 +1309,7 @@ async function runMaintBatch() {
       JSON.stringify(
         {
           dryRun: true,
+          backend: 'colab',
           prepLocalMs,
           proxy: cfg,
           colabStatus: statusBefore,
@@ -1086,7 +1332,6 @@ async function runMaintBatch() {
 
   const tWait0 = Date.now();
   const jobs = reviewJobs(bundle);
-  const cpuDir = process.env.NIXFM_MAINT_CPU_DIR?.trim();
   let fallbackReason = '';
   if (cpuDir && !isColabSlotSafeToStart(statusBefore, cfg.model)) {
     fallbackReason = statusBefore.ok ? 'Colab busy or cooling down' : 'Colab proxy offline';
@@ -1096,7 +1341,7 @@ async function runMaintBatch() {
   const waitedForSlotMs = Date.now() - tWait0;
   // Refresh CU balance AFTER waiting for Core so Core's CUs are never billed to NixFM.
   const effectiveUsageBefore =
-    waitedForSlotMs > 5_000 ? await getMaintColabUsage({ refresh: true }) : usageBefore;
+    waitedForSlotMs > 5_000 ? await getMaintColabUsage({ refresh: true, env: runEnv }) : usageBefore;
 
   const calls: CallTimingRecord[] = [];
   const findings: Record<string, unknown[]> = {
@@ -1145,7 +1390,7 @@ async function runMaintBatch() {
       }
       const { step, prompt, system, maxTokens, temperature } = job;
       console.log(`[maint-batch] Colab review: ${step} (${prompt.length} chars)`);
-      const run = await runReviewWithWarmRetry(step, {model: cfg.model, prompt, system, maxTokens, temperature});
+      const run = await runReviewWithWarmRetry(step, {model: cfg.model, prompt, system, maxTokens, temperature, env: runEnv});
       const call = record(step, run.result, prompt.length, run.review);
       if (!call.ok && isColabCapacityError(call.error)) {
         fallbackReason = 'Colab GPU capacity unavailable (HTTP 503)';
@@ -1155,13 +1400,13 @@ async function runMaintBatch() {
     // Never stop a GPU we did not acquire. Release a warm GPU before CPU work.
     const rejected = calls.length > 0 && !calls[0]!.gpuTier && isColabCapacityError(calls[0]!.error);
     if (!opts.keepWarm && calls.length && !rejected) {
-      stopResult = await stopMaintColabIfUnowned();
+      stopResult = await stopMaintColabIfUnowned({ env: runEnv });
       console.log(`[maint-batch] Colab immediate stop: stopped=${stopResult.stopped} reason=${stopResult.reason}`);
     }
   }
 
   const totalColabWallMs = Date.now() - tColab0;
-  const usageAfter = calls.length ? await getMaintColabUsage({ refresh: true }) : effectiveUsageBefore;
+  const usageAfter = calls.length ? await getMaintColabUsage({ refresh: true, env: runEnv }) : effectiveUsageBefore;
   const telemetry = computeTelemetrySummary({
     requestedModel: cfg.model,
     prepLocalMs,

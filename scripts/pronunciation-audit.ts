@@ -14,7 +14,13 @@
 
 import { readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { chatMaintLlm, checkMaintColabStatus, stopMaintColabIfUnowned } from '../src/maint-llm.ts';
+import {
+  chatMaintLlm,
+  checkHexMaintSlot,
+  checkMaintColabStatus,
+  getMaintLlmConfig,
+  stopMaintColabIfUnowned,
+} from '../src/maint-llm.ts';
 import { prepareForTts } from '../src/pronunciation.ts';
 import techLexicon from '../src/tech-pronunciation.json' with { type: 'json' };
 
@@ -590,14 +596,55 @@ if (import.meta.main) {
         .map((m) => `${m.scriptWord} (heard="${m.whisperContext}")`),
     ];
     if (terms.length > 0) {
-      const st = await checkMaintColabStatus();
-      if (!st.ok || st.state === 'warming' || st.inFlight > 0) {
-        console.log(
-          `[llm-suggest] skipped: shared Colab proxy busy/offline (state=${st.state}, inFlight=${st.inFlight})`,
-        );
+      const cfg = getMaintLlmConfig();
+      if (cfg.backend === 'cpu') {
+        console.log('[llm-suggest] skipped: NIXFM_MAINT_BACKEND=cpu');
+      } else if (cfg.backend === 'colab') {
+        const st = await checkMaintColabStatus();
+        if (!st.ok || st.state === 'warming' || st.inFlight > 0) {
+          console.log(
+            `[llm-suggest] skipped: shared Colab proxy busy/offline (state=${st.state}, inFlight=${st.inFlight})`,
+          );
+        } else {
+          console.log(`[llm-suggest] drafting lexicon phonetics via opt-in Colab proxy for ${terms.length} items...`);
+          try {
+            const res = await chatMaintLlm({
+              system:
+                'You are a broadcast pronunciation engineer. Suggest concise spoken phonetic spellings for tech terms for PocketTTS.',
+              prompt: `Return ONLY JSON array [{"term":"...","spoken":"..."}] for:\n${terms.join('\n')}`,
+              maxTokens: 1600,
+            });
+            report.llmSuggestions = res.ok
+              ? {
+                  model: res.resolvedModel,
+                  gpuTier: res.gpuTier,
+                  warmMs: res.warmMs,
+                  elapsedMs: res.elapsedMs,
+                  raw: res.content,
+                }
+              : { error: res.error };
+            console.log(
+              res.ok
+                ? `[llm-suggest] received suggestions (${res.gpuTier}/${res.resolvedModel}, ${res.elapsedMs}ms)`
+                : `[llm-suggest] skipped: ${res.error}`,
+            );
+          } finally {
+            if (!args.includes('--keep-warm')) {
+              const stopRes = await stopMaintColabIfUnowned();
+              console.log(`[llm-suggest] colab stop: stopped=${stopRes.stopped} reason=${stopRes.reason}`);
+            }
+          }
+        }
       } else {
-        console.log(`[llm-suggest] drafting lexicon phonetics via shared Colab proxy for ${terms.length} items...`);
-        try {
+        // Default: yield-gated local resident hex (0 CU, never touches Colab).
+        const hexSlot = await checkHexMaintSlot({
+          model: cfg.model,
+          pipelinePath: join(STATE_DIR, 'studio-pipeline.json'),
+        });
+        if (!hexSlot.safe) {
+          console.log(`[llm-suggest] skipped: local hex yielded (${hexSlot.reason})`);
+        } else {
+          console.log(`[llm-suggest] drafting lexicon phonetics via resident hex (${cfg.model}) for ${terms.length} items...`);
           const res = await chatMaintLlm({
             system:
               'You are a broadcast pronunciation engineer. Suggest concise spoken phonetic spellings for tech terms for PocketTTS.',
@@ -618,11 +665,6 @@ if (import.meta.main) {
               ? `[llm-suggest] received suggestions (${res.gpuTier}/${res.resolvedModel}, ${res.elapsedMs}ms)`
               : `[llm-suggest] skipped: ${res.error}`,
           );
-        } finally {
-          if (!args.includes('--keep-warm')) {
-            const stopRes = await stopMaintColabIfUnowned();
-            console.log(`[llm-suggest] colab stop: stopped=${stopRes.stopped} reason=${stopRes.reason}`);
-          }
         }
       }
     }

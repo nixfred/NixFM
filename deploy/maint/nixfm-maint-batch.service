@@ -19,10 +19,12 @@ MemoryHigh=6G
 MemoryMax=7G
 Environment=HOME=/home/pi
 Environment=PATH=/home/pi/.bun/bin:/usr/local/bin:/usr/bin:/bin
-Environment=NIXFM_MAINT_LLM_URL=http://10.0.0.87:11437/v1
-# The proxy owns L4-first allocation and per-tier cooldowns for this route.
-Environment=NIXFM_MAINT_LLM_MODEL=colab-radio-maint
-# On a capacity refusal, finish on this host without touching on-air inference.
+# Yield-gated resident local hex (0 CU, never calls nnm Colab proxy, never swaps VRAM).
+Environment=NIXFM_MAINT_BACKEND=hex
+Environment=NIXFM_MAINT_HEX_URL=http://10.0.0.201:11439
+Environment=NIXFM_MAINT_HEX_MODEL=gemma4:26b-a4b-it-qat
+Environment=NIXFM_STATION_URL=http://127.0.0.1:7700
+# If hex yields past the wait budget or is unreachable, finish on this host's CPU.
 Environment=NIXFM_MAINT_CPU_DIR=/opt/nixfm/maint-cpu
 ExecStart=/home/pi/.bun/bin/bun run scripts/maint-batch.ts --local --segments 160
 TimeoutStartSec=1800

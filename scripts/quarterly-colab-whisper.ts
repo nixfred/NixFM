@@ -114,10 +114,18 @@ print("QUARTERLY_WHISPER_OK", json.dumps(report["timingsSec"]))
 }
 
 async function main() {
-  const opts = parseArgs(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  const allowColab = argv.includes('--allow-colab') || process.env.NIXFM_ALLOW_COLAB === '1';
+  if (!allowColab) {
+    throw new Error(
+      'DEPRECATED/OPT-IN: Google Colab is reserved for Colab Factory. Use local GPU Whisper (scripts/pronunciation-audit.ts --all) instead, or pass --allow-colab / NIXFM_ALLOW_COLAB=1 explicitly.',
+    );
+  }
+  const opts = parseArgs(argv.filter((a) => a !== '--allow-colab'));
+  const colabEnv = { ...process.env, NIXFM_MAINT_BACKEND: 'colab' };
   const [status, usage] = await Promise.all([
-    checkMaintColabStatus(),
-    getMaintColabUsage({ refresh: true }),
+    checkMaintColabStatus({ env: colabEnv }),
+    getMaintColabUsage({ refresh: true, env: colabEnv }),
   ]);
 
   if (status.state !== 'cold' || status.inFlight > 0 || status.coreLeaseActive) {

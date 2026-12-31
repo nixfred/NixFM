@@ -1,10 +1,17 @@
 /**
- * Dedicated NIX/FM off-air maintenance LLM client routed to NixCore's shared
- * Google Colab GPU proxy on nnm (10.0.0.87:11437 over vmbr0 LAN).
+ * Dedicated NIX/FM off-air maintenance LLM client.
  *
- * Strictly decoupled from live-air OLLAMA_URL (10.0.0.201:11439) so live show
- * generation on hex stays 100% uncontended and untouched.
+ * Default backend: yield-gated local `hex` (already-resident `gemma4:26b-a4b-it-qat`
+ * on http://10.0.0.201:11439/v1, $0, zero VRAM swaps, zero num_ctx override).
+ * Every review pass yields to live air whenever queued audio < 180s, a listener
+ * question is pending, or nixfm-producer is actively scripting.
+ *
+ * Google Colab (nnm 10.0.0.87:11437) is strictly opt-in via NIXFM_MAINT_BACKEND=colab
+ * so Colab quota/sessions remain 100% dedicated to Colab Factory.
  */
+
+import { readFile } from 'node:fs/promises';
+import { HEALTHY_AUDIO_SEC, queuedAudioSec, type QueueSnapshot } from './studio-format.ts';
 
 // Only the station's CPU reviews and offline MP4 renders use this guard.
 // MemFree excludes reclaimable file cache, which grows as the archive runs.
@@ -16,11 +23,28 @@ export function stationHasHeadroom(host: string, meminfo: string, load: number, 
     Number.isFinite(load) && load >= 0 && cores > 0 && load <= cores;
 }
 
+export type MaintBackend = 'hex' | 'cpu' | 'colab';
+
 export interface MaintLlmConfig {
+  backend: MaintBackend;
   baseUrl: string;
+  rootUrl: string;
   colabRootUrl: string;
   model: string;
   caller: string;
+}
+
+export interface HexMaintSlotStatus {
+  ok: boolean;
+  resident: boolean;
+  residentModel: string | null;
+  contextLength: number | null;
+  queuedAudioSec: number | null;
+  pendingQuestions: number | null;
+  producerScripting: boolean;
+  producerStage: string | null;
+  safe: boolean;
+  reason: string;
 }
 
 // The shared proxy routes can reuse a warm GPU on any of these tiers.
@@ -76,23 +100,206 @@ export interface MaintLlmResult {
   error?: string;
 }
 
-const DEFAULT_MAINT_LLM_URL = 'http://10.0.0.87:11437/v1';
-const DEFAULT_MAINT_LLM_MODEL = 'colab-l4-qwen3-coder-30b';
+const DEFAULT_HEX_URL = 'http://10.0.0.201:11439';
+const DEFAULT_HEX_MODEL = 'gemma4:26b-a4b-it-qat';
+const DEFAULT_COLAB_LLM_URL = 'http://10.0.0.87:11437/v1';
+const DEFAULT_COLAB_LLM_MODEL = 'colab-l4-qwen3-coder-30b';
 const DEFAULT_CALLER = 'nixfm-maint';
+
+export function resolveMaintBackend(
+  env: Record<string, string | undefined> = process.env,
+): MaintBackend {
+  const raw = String(env.NIXFM_MAINT_BACKEND || '').trim().toLowerCase();
+  if (raw === 'colab') return 'colab';
+  if (raw === 'cpu') return 'cpu';
+  return 'hex';
+}
 
 export function getMaintLlmConfig(
   env: Record<string, string | undefined> = process.env,
 ): MaintLlmConfig {
-  // Never fall back to live-air OLLAMA_URL so maintenance sweeps cannot contend with hex.
-  const rawUrl = String(env.NIXFM_MAINT_LLM_URL || DEFAULT_MAINT_LLM_URL)
+  const backend = resolveMaintBackend(env);
+  const caller = String(env.NIXFM_MAINT_CALLER || DEFAULT_CALLER).trim() || DEFAULT_CALLER;
+  const rawColab = String(env.NIXFM_MAINT_LLM_URL || DEFAULT_COLAB_LLM_URL)
     .trim()
     .replace(/\/+$/, '');
-  const baseUrl = rawUrl.endsWith('/v1') ? rawUrl : `${rawUrl}/v1`;
-  const colabRootUrl = baseUrl.replace(/\/v1$/i, '');
+  const colabBaseUrl = rawColab.endsWith('/v1') ? rawColab : `${rawColab}/v1`;
+  const colabRootUrl = colabBaseUrl.replace(/\/v1$/i, '');
+
+  if (backend === 'colab') {
+    const model =
+      String(env.NIXFM_MAINT_LLM_MODEL || DEFAULT_COLAB_LLM_MODEL).trim() || DEFAULT_COLAB_LLM_MODEL;
+    return {
+      backend,
+      baseUrl: colabBaseUrl,
+      rootUrl: colabRootUrl,
+      colabRootUrl,
+      model,
+      caller,
+    };
+  }
+
+  // Default ('hex') and 'cpu': never route to nnm Colab proxy.
+  const rawHex = String(env.NIXFM_MAINT_HEX_URL || env.OLLAMA_URL || DEFAULT_HEX_URL)
+    .trim()
+    .replace(/\/+$/, '');
+  const rootUrl = rawHex.replace(/\/v1$/i, '');
+  const baseUrl = `${rootUrl}/v1`;
   const model =
-    String(env.NIXFM_MAINT_LLM_MODEL || DEFAULT_MAINT_LLM_MODEL).trim() || DEFAULT_MAINT_LLM_MODEL;
-  const caller = String(env.NIXFM_MAINT_CALLER || DEFAULT_CALLER).trim() || DEFAULT_CALLER;
-  return { baseUrl, colabRootUrl, model, caller };
+    String(env.NIXFM_MAINT_HEX_MODEL || env.OLLAMA_MODEL || DEFAULT_HEX_MODEL).trim() ||
+    DEFAULT_HEX_MODEL;
+  return { backend, baseUrl, rootUrl, colabRootUrl, model, caller };
+}
+
+/**
+ * Pure safety gate for running an off-air maintenance pass on resident `hex`:
+ * - Target model must ALREADY be loaded in VRAM (never trigger a model swap).
+ * - Producer must not currently be scripting on `hex`.
+ * - Station must have >= minQueuedSec (default 180s) of buffered regular audio
+ *   and zero pending listener Q&A questions.
+ */
+export function isHexSlotSafeForMaint(input: {
+  ok: boolean;
+  resident: boolean;
+  queuedAudioSec: number | null;
+  pendingQuestions: number | null;
+  producerScripting: boolean;
+  minQueuedSec?: number;
+  requireStationTelemetry?: boolean;
+}): { safe: boolean; reason: string } {
+  const minQueued = input.minQueuedSec ?? HEALTHY_AUDIO_SEC;
+  const requireStation = input.requireStationTelemetry ?? true;
+  if (!input.ok) return { safe: false, reason: 'Local hex Ollama unreachable' };
+  if (!input.resident) return { safe: false, reason: 'Target model not resident in hex VRAM (refusing VRAM swap)' };
+  if (input.producerScripting) return { safe: false, reason: 'Producer actively scripting on hex' };
+  if (input.queuedAudioSec === null) {
+    if (requireStation) return { safe: false, reason: 'Station queue telemetry unavailable' };
+    return { safe: true, reason: 'Resident hex ready (station telemetry bypassed)' };
+  }
+  if ((input.pendingQuestions ?? 0) > 0) {
+    return { safe: false, reason: `Yielding for ${input.pendingQuestions} pending listener question(s)` };
+  }
+  if (input.queuedAudioSec < minQueued) {
+    return { safe: false, reason: `Yielding to live air (queued=${input.queuedAudioSec}s < ${minQueued}s floor)` };
+  }
+  return { safe: true, reason: `Resident hex ready (queued=${input.queuedAudioSec}s >= ${minQueued}s)` };
+}
+
+/**
+ * Probe local `hex` Ollama (/api/ps), live station queue (/api/now-playing), and
+ * optional local studio-pipeline.json to verify it is safe to run one review pass
+ * without delaying live air or triggering any VRAM swap.
+ */
+export async function checkHexMaintSlot(
+  opts: {
+    model?: string;
+    stationUrl?: string;
+    pipelinePath?: string;
+    minQueuedSec?: number;
+    requireStationTelemetry?: boolean;
+    timeoutMs?: number;
+    env?: Record<string, string | undefined>;
+    fetchImpl?: typeof fetch;
+    nowMs?: number;
+  } = {},
+): Promise<HexMaintSlotStatus> {
+  const env = opts.env ?? process.env;
+  const cfg = getMaintLlmConfig({ ...env, NIXFM_MAINT_BACKEND: 'hex' });
+  const targetModel = (opts.model || cfg.model).trim() || cfg.model;
+  const f = opts.fetchImpl || fetch;
+  const timeoutMs = opts.timeoutMs ?? 4_000;
+  const nowMs = opts.nowMs ?? Date.now();
+
+  let ok = false;
+  let resident = false;
+  let residentModel: string | null = null;
+  let contextLength: number | null = null;
+  try {
+    const psRes = await f(`${cfg.rootUrl}/api/ps`, {
+      method: 'GET',
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (psRes.ok) {
+      ok = true;
+      const d = (await psRes.json()) as {
+        models?: Array<{ name?: string; model?: string; context_length?: number }>;
+      };
+      const models = Array.isArray(d.models) ? d.models : [];
+      const hit = models.find((m) => {
+        const n = String(m.name || m.model || '').trim();
+        return n === targetModel || (n.endsWith(':latest') && n.slice(0, -7) === targetModel);
+      });
+      if (hit) {
+        resident = true;
+        residentModel = String(hit.name || hit.model || targetModel);
+        if (typeof hit.context_length === 'number' && hit.context_length > 0) {
+          contextLength = hit.context_length;
+        }
+      } else if (models[0]) {
+        residentModel = String(models[0].name || models[0].model || '') || null;
+      }
+    }
+  } catch {}
+
+  let queuedSec: number | null = null;
+  let pendingQuestions: number | null = null;
+  const stationUrl = (opts.stationUrl || env.NIXFM_STATION_URL || 'http://127.0.0.1:7700')
+    .trim()
+    .replace(/\/+$/, '');
+  if (stationUrl) {
+    try {
+      const npRes = await f(`${stationUrl}/api/now-playing`, {
+        method: 'GET',
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (npRes.ok) {
+        const snap = (await npRes.json()) as QueueSnapshot;
+        const q = queuedAudioSec(snap);
+        if (q !== undefined) queuedSec = q;
+        if (typeof snap.pendingQuestions === 'number') pendingQuestions = snap.pendingQuestions;
+      }
+    } catch {}
+  }
+
+  let producerScripting = false;
+  let producerStage: string | null = null;
+  if (opts.pipelinePath) {
+    try {
+      const raw = JSON.parse(await readFile(opts.pipelinePath, 'utf8')) as {
+        stage?: string;
+        updatedAt?: string;
+      };
+      producerStage = typeof raw.stage === 'string' ? raw.stage : null;
+      const updatedMs = raw.updatedAt ? Date.parse(raw.updatedAt) : NaN;
+      const fresh = Number.isFinite(updatedMs) && nowMs - updatedMs >= -5_000 && nowMs - updatedMs < 90_000;
+      if (producerStage === 'scripting' && fresh) {
+        producerScripting = true;
+      }
+    } catch {}
+  }
+
+  const verdict = isHexSlotSafeForMaint({
+    ok,
+    resident,
+    queuedAudioSec: queuedSec,
+    pendingQuestions,
+    producerScripting,
+    minQueuedSec: opts.minQueuedSec,
+    requireStationTelemetry: opts.requireStationTelemetry,
+  });
+
+  return {
+    ok,
+    resident,
+    residentModel,
+    contextLength,
+    queuedAudioSec: queuedSec,
+    pendingQuestions,
+    producerScripting,
+    producerStage,
+    safe: verdict.safe,
+    reason: verdict.reason,
+  };
 }
 
 export async function checkMaintColabStatus(
@@ -254,7 +461,7 @@ export async function chatMaintLlm(opts: {
   if (opts.system?.trim()) messages.push({ role: 'system', content: opts.system.trim() });
   messages.push({ role: 'user', content: opts.prompt });
 
-  const timeoutMs = Math.max(60_000, opts.timeoutMs ?? 540_000);
+  const timeoutMs = Math.max(60_000, opts.timeoutMs ?? (cfg.backend === 'hex' ? 240_000 : 540_000));
   const ac = new AbortController();
   let hardTimedOut = false;
   const hardTimer = setTimeout(() => {
@@ -262,7 +469,7 @@ export async function chatMaintLlm(opts: {
     ac.abort();
   }, timeoutMs);
 
-  let gpuTier = '';
+  let gpuTier = cfg.backend === 'hex' ? 'hex-local' : '';
   let resolvedModel = requestedModel;
   let coldStart = false;
   let warmMs = 0;
@@ -274,19 +481,24 @@ export async function chatMaintLlm(opts: {
   let completionTokens: number | undefined;
   let streamError = '';
 
-  const payload = JSON.stringify({
+  const payloadObj: Record<string, unknown> = {
     model: requestedModel,
     messages,
     max_tokens: opts.maxTokens ?? 2600,
     temperature: opts.temperature ?? 0.2,
     stream: true,
     stream_options: { include_usage: true },
-  });
+  };
+  // Disable hidden reasoning traces on local resident gemma4 so JSON completes fast within budget.
+  if (cfg.backend === 'hex') {
+    payloadObj.reasoning_effort = 'none';
+  }
+  const payload = JSON.stringify(payloadObj);
 
   try {
     let res: Response | null = null;
-    // Bounded retry (max 1) only for short transient 503s (Retry-After <= 15s).
-    // When the proxy signals a capacity cooldown (Retry-After > 15s), fail fast immediately.
+    // Bounded retry (max 1) only for short transient Colab proxy 503s (Retry-After <= 15s).
+    // Local hex never hammers on 503; it yields back to the caller's live-air safety gate.
     for (let attempt = 0; attempt < 2; attempt++) {
       res = await f(`${cfg.baseUrl}/chat/completions`, {
         method: 'POST',
@@ -294,12 +506,18 @@ export async function chatMaintLlm(opts: {
           'content-type': 'application/json',
           'x-nixnet-caller': cfg.caller,
         },
-        // Always stream:true and omit options.num_ctx per Core's shared proxy contract.
+        // Always stream:true and omit options.num_ctx so resident VRAM stays pinned with zero reloads.
         body: payload,
         signal: ac.signal,
       });
-      // The scheduled batch can finish locally. Do not start a second allocation chain.
-      if (res.status !== 503 || attempt === 1 || (opts.env ?? process.env).NIXFM_MAINT_CPU_DIR?.trim()) break;
+      if (
+        cfg.backend !== 'colab' ||
+        res.status !== 503 ||
+        attempt === 1 ||
+        (opts.env ?? process.env).NIXFM_MAINT_CPU_DIR?.trim()
+      ) {
+        break;
+      }
       const rawRetry = Number(res.headers.get('retry-after'));
       if (Number.isFinite(rawRetry) && rawRetry > 15) break;
       const retrySec = Math.max(1, Math.min(15, Number.isFinite(rawRetry) && rawRetry > 0 ? rawRetry : 10));
@@ -308,7 +526,7 @@ export async function chatMaintLlm(opts: {
     }
 
     if (!res) {
-      throw new Error('No HTTP response from Colab proxy');
+      throw new Error(`No HTTP response from ${cfg.backend} maintenance endpoint`);
     }
 
     const headerGpu = res.headers.get('x-colab-gpu-tier');

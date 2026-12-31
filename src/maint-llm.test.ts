@@ -1,34 +1,134 @@
 import { describe, expect, test } from 'bun:test';
 import {
   chatMaintLlm,
+  checkHexMaintSlot,
   checkMaintColabStatus,
   getMaintColabUsage,
   getMaintLlmConfig,
+  isHexSlotSafeForMaint,
   stopMaintColabIfUnowned,
 } from './maint-llm.ts';
 
-describe('NIX/FM off-air Colab maintenance LLM client', () => {
-  test('defaults to nnm vmbr0 Colab proxy and never falls back to live-air OLLAMA_URL', () => {
+describe('NIX/FM off-air maintenance LLM client (local hex default, Colab opt-in)', () => {
+  test('defaults to local resident hex and never touches nnm Colab proxy unless opted in', () => {
     const cfg = getMaintLlmConfig({
       OLLAMA_URL: 'http://10.0.0.201:11439',
       OLLAMA_MODEL: 'gemma4:26b-a4b-it-qat',
+      NIXFM_MAINT_LLM_URL: 'http://10.0.0.87:11437/v1',
+      NIXFM_MAINT_LLM_MODEL: 'colab-radio-maint',
     });
-    expect(cfg.baseUrl).toBe('http://10.0.0.87:11437/v1');
-    expect(cfg.colabRootUrl).toBe('http://10.0.0.87:11437');
-    expect(cfg.model).toBe('colab-l4-qwen3-coder-30b');
+    expect(cfg.backend).toBe('hex');
+    expect(cfg.baseUrl).toBe('http://10.0.0.201:11439/v1');
+    expect(cfg.rootUrl).toBe('http://10.0.0.201:11439');
+    expect(cfg.model).toBe('gemma4:26b-a4b-it-qat');
     expect(cfg.caller).toBe('nixfm-maint');
 
-    const custom = getMaintLlmConfig({
+    const optInColab = getMaintLlmConfig({
+      NIXFM_MAINT_BACKEND: 'colab',
       NIXFM_MAINT_LLM_URL: 'http://10.0.0.87:11437',
       NIXFM_MAINT_LLM_MODEL: 'colab-radio-maint',
       NIXFM_MAINT_CALLER: 'nixfm-audit',
     });
-    expect(custom.baseUrl).toBe('http://10.0.0.87:11437/v1');
-    expect(custom.model).toBe('colab-radio-maint');
-    expect(custom.caller).toBe('nixfm-audit');
+    expect(optInColab.backend).toBe('colab');
+    expect(optInColab.baseUrl).toBe('http://10.0.0.87:11437/v1');
+    expect(optInColab.colabRootUrl).toBe('http://10.0.0.87:11437');
+    expect(optInColab.model).toBe('colab-radio-maint');
+    expect(optInColab.caller).toBe('nixfm-audit');
+
+    const cpuOnly = getMaintLlmConfig({ NIXFM_MAINT_BACKEND: 'cpu' });
+    expect(cpuOnly.backend).toBe('cpu');
   });
 
-  test('chatMaintLlm forces stream:true without num_ctx, parses : colab-meta and SSE chunks', async () => {
+  test('isHexSlotSafeForMaint and checkHexMaintSlot guard resident VRAM, live queue floor, Q&A, and scripting stage', async () => {
+    expect(
+      isHexSlotSafeForMaint({
+        ok: true, resident: true, queuedAudioSec: 220, pendingQuestions: 0, producerScripting: false,
+      }).safe,
+    ).toBe(true);
+    expect(
+      isHexSlotSafeForMaint({
+        ok: true, resident: false, queuedAudioSec: 260, pendingQuestions: 0, producerScripting: false,
+      }).safe,
+    ).toBe(false);
+    expect(
+      isHexSlotSafeForMaint({
+        ok: true, resident: true, queuedAudioSec: 175, pendingQuestions: 0, producerScripting: false,
+      }).safe,
+    ).toBe(false);
+    expect(
+      isHexSlotSafeForMaint({
+        ok: true, resident: true, queuedAudioSec: 260, pendingQuestions: 1, producerScripting: false,
+      }).safe,
+    ).toBe(false);
+    expect(
+      isHexSlotSafeForMaint({
+        ok: true, resident: true, queuedAudioSec: 260, pendingQuestions: 0, producerScripting: true,
+      }).safe,
+    ).toBe(false);
+    expect(
+      isHexSlotSafeForMaint({
+        ok: true, resident: true, queuedAudioSec: null, pendingQuestions: null, producerScripting: false,
+      }).safe,
+    ).toBe(false);
+
+    const mockFetch = (async (url: string) => {
+      if (url.endsWith('/api/ps')) {
+        return Response.json({
+          models: [{ name: 'gemma4:26b-a4b-it-qat', context_length: 32768 }],
+        });
+      }
+      if (url.endsWith('/api/now-playing')) {
+        return Response.json({
+          queuedLeadSec: 256,
+          priorityLeadSec: 6,
+          pendingQuestions: 0,
+        });
+      }
+      return new Response('not found', { status: 404 });
+    }) as unknown as typeof fetch;
+
+    const slot = await checkHexMaintSlot({
+      model: 'gemma4:26b-a4b-it-qat',
+      stationUrl: 'http://127.0.0.1:7700',
+      fetchImpl: mockFetch,
+    });
+    expect(slot.ok).toBe(true);
+    expect(slot.resident).toBe(true);
+    expect(slot.contextLength).toBe(32768);
+    expect(slot.queuedAudioSec).toBe(250);
+    expect(slot.pendingQuestions).toBe(0);
+    expect(slot.safe).toBe(true);
+  });
+
+  test('chatMaintLlm on default hex backend disables hidden reasoning, omits num_ctx, and marks hex-local 0 CU', async () => {
+    const seen: { url: string; body: any }[] = [];
+    const sse = [
+      'data: {"choices":[{"delta":{"content":"{\\"ok\\":true}"}}],"usage":{"prompt_tokens":400,"completion_tokens":12}}\n\n',
+      'data: [DONE]\n\n',
+    ].join('');
+    const mockFetch = (async (url: string, init: RequestInit) => {
+      seen.push({ url, body: JSON.parse(String(init.body || '{}')) });
+      return new Response(sse, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    }) as unknown as typeof fetch;
+
+    const res = await chatMaintLlm({
+      system: 'Return JSON only.',
+      prompt: 'Audit transcripts.',
+      env: {},
+      fetchImpl: mockFetch,
+    });
+
+    expect(res.ok).toBe(true);
+    expect(res.gpuTier).toBe('hex-local');
+    expect(res.rateCuHr).toBe(0);
+    expect(res.coldStart).toBe(false);
+    expect(seen[0]?.url).toBe('http://10.0.0.201:11439/v1/chat/completions');
+    expect(seen[0]?.body.stream).toBe(true);
+    expect(seen[0]?.body.reasoning_effort).toBe('none');
+    expect(seen[0]?.body.options?.num_ctx).toBeUndefined();
+  });
+
+  test('chatMaintLlm forces stream:true without num_ctx, parses : colab-meta and SSE chunks in opt-in colab mode', async () => {
     const seen: { url: string; headers: Record<string, string>; body: any }[] = [];
     const sse = [
       ': colab-warming\n\n',
@@ -57,6 +157,7 @@ describe('NIX/FM off-air Colab maintenance LLM client', () => {
     const res = await chatMaintLlm({
       system: 'Return JSON only.',
       prompt: 'Audit recent transcripts.',
+      env: { NIXFM_MAINT_BACKEND: 'colab' },
       fetchImpl: mockFetch,
     });
 
@@ -82,7 +183,7 @@ describe('NIX/FM off-air Colab maintenance LLM client', () => {
         {choices:[],usage:{completion_tokens:2400}},
       ];
       const fetchImpl = (async () => new Response(events.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join(''))) as typeof fetch;
-      const result = await chatMaintLlm({prompt:'audit', fetchImpl});
+      const result = await chatMaintLlm({prompt:'audit', env: { NIXFM_MAINT_BACKEND: 'colab' }, fetchImpl});
       expect(result.ok).toBe(false);
       expect(result.completionTokens).toBe(2400);
       expect(result.error).toMatch(/truncated|connection lost/);
@@ -157,7 +258,7 @@ describe('NIX/FM off-air Colab maintenance LLM client', () => {
     expect(st.sharedBackoffSec).toBe(80);
   });
 
-  test('chatMaintLlm retries once on transient HTTP 503 and tracks reasoning_content', async () => {
+  test('chatMaintLlm retries once on transient HTTP 503 and tracks reasoning_content in colab mode', async () => {
     let attempts = 0;
     const mockFetch = (async () => {
       attempts++;
@@ -173,7 +274,7 @@ describe('NIX/FM off-air Colab maintenance LLM client', () => {
       return new Response(sse, { status: 200, headers: { 'content-type': 'text/event-stream' } });
     }) as unknown as typeof fetch;
 
-    const res = await chatMaintLlm({ prompt: 'test', fetchImpl: mockFetch });
+    const res = await chatMaintLlm({ prompt: 'test', env: { NIXFM_MAINT_BACKEND: 'colab' }, fetchImpl: mockFetch });
     expect(attempts).toBe(2);
     expect(res.ok).toBe(true);
     expect(res.content).toBe('{"ok":true}');
@@ -185,7 +286,7 @@ describe('NIX/FM off-air Colab maintenance LLM client', () => {
     let attempts = 0;
     const result = await chatMaintLlm({
       prompt: 'test',
-      env: {NIXFM_MAINT_CPU_DIR: '/test'},
+      env: { NIXFM_MAINT_BACKEND: 'colab', NIXFM_MAINT_CPU_DIR: '/test' },
       fetchImpl: (async () => {
         attempts++;
         return new Response('busy', {status:503, headers:{'retry-after':'1'}});
@@ -207,7 +308,7 @@ describe('NIX/FM off-air Colab maintenance LLM client', () => {
     }) as unknown as typeof fetch;
 
     const t0 = Date.now();
-    const res = await chatMaintLlm({ prompt: 'test', fetchImpl: mockFetch });
+    const res = await chatMaintLlm({ prompt: 'test', env: { NIXFM_MAINT_BACKEND: 'colab' }, fetchImpl: mockFetch });
     expect(attempts).toBe(1);
     expect(res.ok).toBe(false);
     expect(res.error).toContain('HTTP 503');
